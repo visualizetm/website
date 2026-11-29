@@ -2,6 +2,8 @@
 // Rob pastes handles inconsistently ("@mrburgers", "instagram.com/x", full URLs),
 // so every value is normalized to a full https URL before it's stored or linked.
 
+import { safeHref } from './safeUrl.js';
+
 export const SOCIAL_KEYS = [
   'website', 'instagram', 'facebook', 'tiktok', 'google', 'yelp', 'linkedin', 'x', 'youtube',
 ];
@@ -77,4 +79,34 @@ export const hasAnySocial = (obj) => SOCIAL_KEYS.some(k => obj?.[k]);
 export function instagramHandle(url) {
   const m = String(url || '').match(/instagram\.com\/([A-Za-z0-9._]+)/i);
   return m ? m[1].replace(/^@+/, '') : '';
+}
+
+/** Every link on file for a lead, in SOCIAL_KEYS order, each through the
+ * render guard (safeHref) and with repeats dropped: what Open all opens. */
+export function socialLinks(lead) {
+  const seen = new Set(); const out = [];
+  for (const key of SOCIAL_KEYS) {
+    const url = safeHref(lead?.socials?.[key]);
+    if (url && !seen.has(url)) { seen.add(url); out.push({ key, url }); }
+  }
+  return out;
+}
+
+/** Opens each url in its own tab from one click. A browser that blocks pop
+ * ups lets the first through and returns null for the rest, so the count of
+ * blocked tabs is returned for the toast. Each opened tab loses its opener. */
+export function openLinks(urls, win = typeof window !== 'undefined' ? window : null) {
+  let blocked = 0;
+  for (const url of urls) {
+    const tab = win?.open?.(url, '_blank');
+    if (!tab) { blocked += 1; continue; }
+    try { tab.opener = null; } catch { /* already cross origin */ }
+  }
+  return { opened: urls.length - blocked, blocked };
+}
+
+/** The toast line after Open all. */
+export function openAllMessage({ opened, blocked }) {
+  if (!blocked) return `Opened ${opened} tab${opened === 1 ? '' : 's'}.`;
+  return `Opened ${opened} of ${opened + blocked}. Your browser blocked the rest. Allow pop ups for this site from the address bar, then tap Open all again.`;
 }

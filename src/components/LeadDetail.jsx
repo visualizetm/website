@@ -47,6 +47,7 @@ import { durationMs } from '../ui/motion';
 import { RecordHeader, NextActionStrip, SocialsStrip, FactsGrid, AnglePara, SectionRows, SECTIONS, SECTIONS_BY_MODE, checkpointAction, runKeyFor, tasksSummary, tasksBar, ProfileCard, ProfileSection, WorkspaceCards, QuickActions } from './record';
 import { plannerStatus, conceptsStatus } from '../lib/workspace';
 import { completePatch } from '../lib/taskWrite';
+import { socialLinks, openLinks, openAllMessage } from '../lib/socials';
 
 const FIRST = { lead: 'playbook', deal: 'checkpoints', client: 'project' };
 /* Next up (CRM revamp, step 2): a row's control opens the record on the section that does the thing. */
@@ -254,6 +255,7 @@ export default function LeadDetail({ lead: rawLead, submissions = [], onPatch, o
     { id: 'fb', label: 'Facebook', icon: 'ThumbsUp', disabled: !social('facebook'), onSelect: () => openUrl(social('facebook')) },
     { id: 'web', label: 'Website', icon: 'Globe01', disabled: !social('website'), onSelect: () => openUrl(social('website')) },
     { id: 'maps', label: 'Maps', icon: 'MarkerPin01', disabled: !social('google'), onSelect: () => openUrl(social('google')) },
+    ...(socialLinks(lead).length > 1 ? [{ id: 'openall', label: `Open all ${socialLinks(lead).length} links`, icon: 'LinkExternal01', onSelect: () => { const r = openLinks(socialLinks(lead).map(l => l.url)); (r.blocked ? toast.error : toast.success)(openAllMessage(r)); } }] : []),
     { id: 'copy', label: 'Copy phone', icon: 'Copy01', disabled: !lead.phone, onSelect: () => copyText(toast, formatPhone(lead.phone), 'Number') },
     ...(clientMode ? [{ id: 'brand', label: 'Copy brand', icon: 'Copy01', onSelect: () => copyText(toast, brandText(lead), 'Brand block') }] : []),
     'divider',

@@ -78,6 +78,8 @@ export const leadDetailStyles = `
   /* The socials strip: one row per channel the business has, an icon, the name, the handle or address, and the way out. Nothing for a channel it lacks. */
   .rc-soc { display: flex; flex-direction: column; gap: var(--v-space-2); min-width: 0; }
   .rc-soc-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--v-space-2); margin: 0; font-size: var(--v-text-xs); line-height: var(--v-lh-xs); letter-spacing: var(--v-ls-xs); text-transform: uppercase; font-weight: var(--v-weight-bold); color: var(--v-text-3); }
+  .rc-soc-top { display: flex; align-items: center; justify-content: space-between; gap: var(--v-space-2); }
+  .rc-soc-top .rc-soc-head { flex: 1; min-width: 0; }
   .rc-soc-count { text-transform: none; letter-spacing: 0; color: var(--v-text-3); }
   .rc-soc-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr)); gap: var(--v-space-2); }
   .rc-soc-link { display: flex; align-items: center; gap: var(--v-space-3); min-height: var(--v-tap); padding: var(--v-space-2) var(--v-space-3); border: 1px solid var(--v-border); border-radius: var(--v-radius-md); background: var(--v-surface-2); color: var(--v-text); text-decoration: none; min-width: 0; transition: background var(--v-dur-fast) var(--v-ease-out), border-color var(--v-dur-fast) var(--v-ease-out); }

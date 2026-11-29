@@ -44,6 +44,7 @@ import { fmtMins, fmtDate } from '../shared/dates';
 import { ADMIN_HOME } from '../lib/adminPaths';
 import { durationMs } from '../ui/motion';
 import IMPORT_LEADS from '../data/call-leads-import.json';
+import OpenAllLinks from '../components/OpenAllLinks';
 
 /* Call Console 3.0 (Prompt 7). Mobile first: builder, queue, call room, summary.
  * Desktop from 1024px: queue | room | history and notes. */
@@ -127,6 +128,7 @@ function RoomHeader({ lead, pulse, onEdit, onDecline, onEmail, timerMs, onCallTa
       {(socials.length > 0 || scan != null) && (
         <Row gap={2} wrap className="cc-head-links">
           {socials.map(([k, icon, label]) => <Button key={k} variant="ghost" size="md" icon={icon} href={lead.socials[k]} target="_blank" rel="noopener noreferrer">{label}</Button>)}
+          <OpenAllLinks lead={lead} variant="secondary" className="cc-open-all" />
           <span style={{ flex: 1 }} />
           {scan != null && <Tooltip label={`Scanned ${fmtDate(lead.enrichment.lastScanAt)}, ${lead.enrichment.scanCount || 1} scans`}><span className={`lc-scan ${scan <= 7 ? 'is-fresh' : 'is-stale'}`} tabIndex={0} aria-label="Enrichment status" /></Tooltip>}
         </Row>
@@ -843,7 +845,7 @@ export default function AdminCalls({ embedded = false, onDataChanged, builderPre
               <Pill id={current.callStatus || 'not-called'} list={CALL_STATUSES} size="sm" />
             </Row>
             {current.descriptor && <p className="cc-desc">{current.descriptor}</p>}
-            <Row gap={2} wrap>{['website', 'instagram', 'facebook', 'google'].filter(k => current.socials?.[k]).map(k => <Button key={k} variant="secondary" size="md" href={current.socials[k]} target="_blank" rel="noopener noreferrer">{{ website: 'Website', instagram: 'Instagram', facebook: 'Facebook', google: 'Maps' }[k]}</Button>)}</Row>
+            <Row gap={2} wrap>{['website', 'instagram', 'facebook', 'google'].filter(k => current.socials?.[k]).map(k => <Button key={k} variant="secondary" size="md" href={current.socials[k]} target="_blank" rel="noopener noreferrer">{{ website: 'Website', instagram: 'Instagram', facebook: 'Facebook', google: 'Maps' }[k]}</Button>)}<OpenAllLinks lead={current} variant="secondary" className="cc-open-all" /></Row>
             <Section title="Intel"><IntelCards lead={current} /></Section>
             <Section title="Notes"><LeadNotes lead={current} onSave={saveNotes} /></Section>
             <Section title="History"><LeadHistory lead={current} /></Section>

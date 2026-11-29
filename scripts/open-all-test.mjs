@@ -1,0 +1,13 @@
+import { socialLinks, openLinks, openAllMessage } from '../src/lib/socials.js';
+let n=0, f=0; const ok=(c,m)=>{n++; if(!c){f++;console.log('FAIL',m);}};
+const lead={socials:{website:'https://a.com',instagram:'https://instagram.com/x',google:'https://www.google.com/maps/search/x',facebook:'javascript:alert(1)',yelp:'https://a.com',tiktok:''}};
+const l=socialLinks(lead);
+ok(l.length===3,'three safe unique links'); ok(l.map(x=>x.key).join()==='website,instagram,google','SOCIAL_KEYS order');
+ok(!l.some(x=>/javascript/.test(x.url)),'javascript: dropped');
+ok(socialLinks({}).length===0 && socialLinks(null).length===0,'empty');
+const opened=[]; const win={open:(u)=>{opened.push(u); return opened.length===1?{opener:'x'}:null;}};
+const r=openLinks(l.map(x=>x.url),win); ok(r.opened===1&&r.blocked===2,'blocked counted'); ok(opened.length===3,'tried all');
+const t={opener:'me'}; openLinks(['https://a.com'],{open:()=>t}); ok(t.opener===null,'opener cut');
+ok(openAllMessage({opened:3,blocked:0})==='Opened 3 tabs.','msg ok'); ok(/Allow pop ups/.test(openAllMessage(r)),'blocked msg');
+ok(!/[–—]/.test(openAllMessage(r)),'no dashes');
+console.log(`${n-f}/${n} pass`); process.exit(f?1:0);
