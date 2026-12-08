@@ -136,9 +136,9 @@ for (const width of [1280, 390]) {
   /* A phone's editor is an overview (planner Less Clutter): a line, the pictures, rows that each open their step, Send at the bottom. */
   if (phone) {
     const rows = await p.locator('.ps-page .ps-row .v-lrow-title').allInnerTexts();
-    ok(/Draft, .+ sees it after you send/.test(await p.locator('.ps-ov-line').innerText()) && await p.locator('.ps-pics').count() === 1, 'the overview says Draft, <name> sees it after you send, over one sideways picture row');
+    ok(/Draft, .+ sees it after you send/.test(await p.locator('.ps-ov-line').innerText({ timeout: 3000 }).catch(() => '')) && await p.locator('.ps-pics').count() === 1, 'the overview says Draft, <name> sees it after you send, over one sideways picture row');
     ok(['Kind', 'Day and time', 'Caption', 'Hashtags', 'Note for client'].every(t => rows.includes(t)), `the rows are Kind, Day and time, Caption, Hashtags, Note for client (${rows.join(' | ')})`);
-    ok(/^Send to .+ for approval$/.test(await p.locator('.ps-send').innerText()), 'the one call to action is Send to <name> for approval');
+    ok(/^Send to .+ for approval$/.test(await p.locator('.ps-send').innerText({ timeout: 3000 }).catch(() => '')), 'the one call to action is Send to <name> for approval');
     ok(await p.locator('.ps-page .ps-status, .ps-page textarea, .ps-page input').count() === 0, 'no field sits on the overview: each is a step');
   }
   const openStep = async (id) => { if (phone) { await p.locator(`.ps-row[data-step="${id}"] .v-stretch`).click(); await p.waitForTimeout(400); } };
