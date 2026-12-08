@@ -436,7 +436,7 @@ async function panelOnScreen(page, what, sel = '.pl-sheet') {
   if (!v.onTop) throw new Error(`${what}: ${sel} is behind ${v.hit} at its own centre`);
 }
 
-await step('13. Planner v2: Home, Review mode (approve one, ask for a change on the other), Plan, send an idea', async () => {
+await step('13. Planner: Home, Review (approve one into Approved, ask for a change on the other), All caught up, Calendar, Suggest an idea', async () => {
   const TOKEN = 'plnrREGRESSIONtoken01234567';
   const MONTH = `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}`;
   const bodies = [];
@@ -491,23 +491,31 @@ await step('13. Planner v2: Home, Review mode (approve one, ask for a change on 
   await page.getByLabel('Your code').fill('4831');
   await page.getByRole('button', { name: 'Sign in' }).click();
   await page.waitForURL(/\/app\/planner$|\/app\/planner\?/, { timeout: 8000 }).catch(() => {});
-  await page.waitForSelector('.pl-needs', { timeout: 8000 }).catch(() => {});
+  await page.waitForSelector('.pl-review-now', { timeout: 8000 }).catch(() => {});
+  /* Planner Less Clutter: Home is the greeting, one line, one red button and what is ready; three tabs and the round +. */
   if (!/Site Check Co/i.test(await page.locator('.pl-top-name').innerText())) throw new Error('the client name is not in the top bar');
-  if (!/^Hey\.$/i.test((await page.locator('.pl-h1').first().innerText()).trim())) throw new Error('with no first name the greeting is not "Hey."');
-  if (!/2 to review/i.test(await page.locator('.pl-needs .pl-pill').innerText())) throw new Error('the Needs you card does not say 2 to review');
-  if (await page.locator('.pl-tab').count() !== 4) throw new Error('the four tabs are not there');
-  if (!await page.locator('.pl-tab[data-tab="home"] .pl-tab-dot').count()) throw new Error('Home carries no red dot while two posts wait');
-  if (!/1 of 8 ready/i.test(await page.locator('.pl-stat').innerText())) throw new Error('the month line is wrong before approving');
+  if (!/^Hey$/i.test((await page.locator('.pl-hey').first().innerText()).trim())) throw new Error('with no first name the greeting is not "Hey"');
+  if (!/2 posts need your yes/i.test(await page.locator('.pl-lead').first().innerText())) throw new Error('the line does not say 2 posts need your yes');
+  if (!/^Review 2 posts$/.test((await page.locator('.pl-review-now').innerText()).trim())) throw new Error('the red button does not say Review 2 posts');
+  if (await page.locator('.pl-tab').count() !== 3) throw new Error('the three tabs (Home, Review, Calendar) are not there');
+  if ((await page.locator('.pl-tab[data-tab="review"] .pl-tab-badge').innerText()).trim() !== '2') throw new Error('Review carries no red count of 2 while two posts wait');
+  if (await page.locator('.pl-fab').count() !== 1) throw new Error('the round + for an idea is not beside the tabs');
+  if (await page.locator('.pl-stat, .pl-progress-bar').count()) throw new Error('Home still carries a counter or a progress bar');
 
-  // Review mode: focused, one post at a time, the tab bar hidden.
+  // Review: focused, one post at a time, the tab bar hidden, no caption on the post.
   await page.locator('.pl-review-now').click();
   await page.waitForSelector('.pl-review', { timeout: 4000 });
-  if (!/1 of 2/.test(await page.locator('.pl-top-count').innerText())) throw new Error('the top bar does not say 1 of 2');
-  if (!await page.locator('.pl-tabs.is-hidden').count()) throw new Error('the tab bar is still up in Review mode');
-  if (!await page.locator('.pl-ig-caption').isVisible()) throw new Error('the caption is not visible on the post');
+  if (!/1 of 2/.test(await page.locator('.pl-top-title').innerText())) throw new Error('the top bar does not say 1 of 2');
+  if (!await page.locator('.pl-tabs.is-hidden, .pl-tabs-row.is-hidden').count()) throw new Error('the tab bar is still up in Review');
+  if (await page.locator('.pl-review .pl-ig-caption').count()) throw new Error('the caption is on the Review page (it belongs to Approved)');
   await page.locator('.pl-approve').click();
-  await page.waitForFunction(() => /2 of 2/.test(document.querySelector('.pl-top-count')?.textContent || ''), null, { timeout: 4000 });
+  // After Approve: how it goes out, the caption to copy, then Next post.
+  await page.waitForSelector('.pl-approved', { timeout: 4000 });
   if (bodies.at(-1)?.action !== 'approve' || bodies.at(-1)?.postId !== 'RG1') throw new Error(`the approve body was ${JSON.stringify(bodies.at(-1))}`);
+  if (!/Peach dumplings, back on Friday/.test(await page.locator('.pl-approved').innerText())) throw new Error('the Approved screen does not carry the caption to copy');
+  if (!/Next post, 1 left/.test(await page.locator('.pl-next').innerText())) throw new Error('the Approved screen does not offer Next post, 1 left');
+  await page.locator('.pl-next').click();
+  await page.waitForFunction(() => /2 of 2/.test(document.querySelector('.pl-top-title')?.textContent || ''), null, { timeout: 4000 });
 
   // Ask for a change: the sheet, refused empty, then a reason and a note.
   await page.locator('.pl-ask').click();
@@ -518,44 +526,38 @@ await step('13. Planner v2: Home, Review mode (approve one, ask for a change on 
   await page.waitForTimeout(300);
   if (!await page.locator('.pl-sheet .pl-formerr').count()) throw new Error('a change with no reason and no note was not refused on the page');
   if (bodies.length !== before) throw new Error('an empty change reached the endpoint');
-  await page.locator('.pl-sheet .pl-chip', { hasText: 'Change the words' }).click();
+  await page.locator('.pl-sheet [data-reason="words"]').click();
   await page.fill('#pl-change-note', 'Can we shoot this one outside instead?');
   await page.locator('.pl-send-change').click();
   await page.waitForSelector('.pl-review-done', { timeout: 4000 });
   const sent = bodies.at(-1);
   if (sent?.action !== 'request-change' || sent?.postId !== 'RG2' || sent?.reason !== 'words' || sent?.note !== 'Can we shoot this one outside instead?') throw new Error(`the change body was ${JSON.stringify(sent)}`);
-  if (!/1 approved, 1 sent back with changes/.test(await page.locator('.pl-review-done').innerText())) throw new Error('the done screen does not sum up the two answers');
+  const done = await page.locator('.pl-review-done').innerText();
+  if (!/All caught up/i.test(done) || !/1 approved, 1 change asked/.test(done)) throw new Error(`All caught up does not sum up the two answers (${done.replace(/\s+/g, ' ').slice(0, 120)})`);
   await page.locator('.pl-back-home').click();
-  await page.waitForSelector('.pl-caught', { timeout: 4000 });
-  if (!/all caught up/i.test(await page.locator('.pl-caught').innerText())) throw new Error('Home did not settle after the last answer');
-  if (await page.locator('.pl-tab[data-tab="home"] .pl-tab-dot').count()) throw new Error('the red dot stayed with nothing waiting');
-  if (!/2 of 8 ready/i.test(await page.locator('.pl-stat').innerText())) throw new Error('the ready count did not rise');
+  await page.waitForSelector('.pl-hey', { timeout: 4000 });
+  if (!/all set for this week/i.test(await page.locator('.pl-lead').first().innerText())) throw new Error('Home did not settle on You\'re all set after the last answer');
+  if (await page.locator('.pl-tab[data-tab="review"] .pl-tab-badge').count()) throw new Error('the red count stayed with nothing waiting');
 
-  // Plan, the list: three rows, the changed one says Changes sent.
-  await page.locator('.pl-tab[data-tab="plan"]').click();
-  await page.waitForTimeout(400);
-  await page.getByRole('radio', { name: 'List' }).click();
-  await page.waitForTimeout(300);
-  if (await page.locator('.pl-row').count() !== 3) throw new Error(`${await page.locator('.pl-row').count()} rows on Plan, wanted 3`);
-  if (!await page.locator('.pl-row').filter({ hasText: 'Changes sent' }).count()) throw new Error('the post did not come back as Changes sent');
+  // Calendar, the list: the three posts of the month as flat rows.
+  await page.locator('.pl-tab[data-tab="calendar"]').click();
+  await page.waitForSelector('.pl-frow', { timeout: 4000 });
+  if (await page.locator('.pl-frow').count() !== 3) throw new Error(`${await page.locator('.pl-frow').count()} rows on Calendar, wanted 3`);
 
-  // Ideas: nothing yet, the composer refuses an empty idea, then one is sent and tracked.
-  await page.locator('.pl-tab[data-tab="ideas"]').click();
-  await page.waitForSelector('.pl-composer', { timeout: 4000 });
-  if (!await page.locator('.pl-empty[data-state="empty"]').count()) throw new Error('Ideas has no first time state');
-  await page.locator('.pl-send-idea').click();
+  // Suggest an idea: the + opens the sheet, an empty one is refused, then one is sent with the same suggest write.
+  await page.locator('.pl-fab').click();
+  await page.waitForSelector('.pl-ideasheet', { timeout: 4000 });
+  await page.locator('.pl-sheet-ok').click();
   await page.waitForTimeout(300);
-  if (!await page.locator('.pl-composer .pl-formerr').count()) throw new Error('an idea with no subject was not refused on the page');
+  if (!await page.locator('.pl-ideasheet .pl-formerr').count()) throw new Error('an empty idea was not refused on the page');
   if (bodies.some(b => b.action === 'suggest')) throw new Error('an empty idea reached the endpoint');
-  await page.locator('.pl-composer .pl-chip', { hasText: 'A video' }).click();
-  await page.fill('#pl-idea-about', 'The headlight restoration');
-  await page.locator('.pl-composer .pl-chip', { hasText: 'Show my work' }).click();
-  await page.locator('.pl-send-idea').click();
-  await page.waitForSelector('.pl-idea', { timeout: 4000 });
+  await page.fill('#pl-idea-text', 'The headlight restoration');
+  await page.locator('.pl-ideasheet .pl-chip', { hasText: 'Video' }).click();
+  await page.locator('.pl-sheet-ok').click();
+  await page.waitForSelector('.pl-ideasheet', { state: 'detached', timeout: 4000 });
   const idea = bodies.at(-1);
-  if (idea?.action !== 'suggest' || idea?.kind !== 'video' || idea?.subject !== 'The headlight restoration' || idea?.goal !== 'work') throw new Error(`the idea body was ${JSON.stringify(idea)}`);
-  if (!await page.locator('.pl-idea').filter({ hasText: 'The headlight restoration' }).filter({ hasText: 'Sent' }).count()) throw new Error('the idea is not tracked as Sent');
-  return 'Home with Needs you and the red dot, Review mode approving one and sending the other back with a reason, the done screen, Home caught up, Plan listing Changes sent, and an idea refused empty then sent and tracked';
+  if (idea?.action !== 'suggest' || idea?.kind !== 'video' || idea?.subject !== 'The headlight restoration') throw new Error(`the idea body was ${JSON.stringify(idea)}`);
+  return 'Home with the line, Review 2 posts and the red count, Review approving one into the Approved screen and sending the other back with a reason, All caught up, Home all set, the Calendar\'s three rows, and an idea refused empty then sent from the + sheet';
 });
 
 /* The Concepts rebuild: the presentation a client opens with their token,

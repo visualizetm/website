@@ -2,12 +2,12 @@
 /* The client planner's pure logic (src/lib/plannerView.js, Planner v2 part 1):
  * week dots, the review queue, the feed order, the idea tracker, the Post it
  * steps, the month progress, the ad sentence and the timeline.
- *   node scripts/planner-view-test.mjs
+ *   node scripts/planner-view-test.mjs      (PL_ROOT=<copy> reads the code from a copy)
  */
 import path from 'path';
 import { pathToFileURL } from 'url';
 
-const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+const root = process.env.PL_ROOT || path.resolve(path.dirname(new URL(import.meta.url).pathname), '..'); // PL_ROOT: a copy, for scripts/planner-lc-guard-proof.mjs
 const V = await import(pathToFileURL(path.join(root, 'src', 'lib', 'plannerView.js')).href);
 
 let fails = 0; let n = 0;

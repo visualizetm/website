@@ -208,6 +208,17 @@ shows the values. The public page (src/pages/Portal.jsx) is not kit: it is
 the planner's flat client shell on the marketing token set, one drawing per
 module id in its CARD map.
 
+### The client planner's pieces (Planner Less Clutter)
+Not kit: the client planner draws with its own parts (src/components/planner/parts.jsx: Layer, Sheet with an optional `confirm` for a
+send in the head, TopBar with `close` and `center`, TabBar with three tabs and `onAdd` for the round +) on the --v-* tokens.
+`ApprovedCard({ item, client, today, left, onNext, toast, preview })` (src/components/planner/Review.jsx): the screen after an approve answered
+ok; how it goes out, Caption and Hashtags each with Copy, Save n through `saveMany`/`saveMedia`, Next post or Done; an ad gets its date
+row and Next only; in Rob's preview there is no Save. States: a post, a carousel, an ad, the preview.
+`IdeaSheet({ onSend, onClose })` (src/components/planner/Ideas.jsx): one box, Add photos, Post or Video, the send in the head; refuses an
+empty idea on the page. `ChangeSheet({ onClose, onSend, slideLine })`: the four reason rows, the picture row naming the slide on view.
+Rob's side: `PostOverview` inside PostSheet (`asPage` on a phone): the status line, the sideways picture row, a ListRow per step, each
+step a kit Sheet, and Send to <first name> for approval (`who`, `onSend`).
+
 ### PageHeader (the nav revamp)
 `crumbs [{ id, label, onClick }]`, `title`, `onBack`, `actions`, children (the centre). The one header shape: the breadcrumb (the workspace, then the page; the workspace crumb opens its dashboard), the title, Back when the history entry has one, the actions on the right. The shell's top bar renders it for every screen from useTopBar, so a screen never draws its own.
 

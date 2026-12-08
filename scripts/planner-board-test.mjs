@@ -136,7 +136,7 @@ seed();
 
 /* ── The board's pure logic (src/lib/plannerBoard.js) ── */
 {
-  const B = await import(pathToFileURL(path.join(repoRoot, 'src', 'lib', 'plannerBoard.js')).href);
+  const B = await import(pathToFileURL(path.join(process.env.PL_ROOT || repoRoot, 'src', 'lib', 'plannerBoard.js')).href); // PL_ROOT: a copy, for scripts/planner-lc-guard-proof.mjs
   const NOW = Date.parse('2026-12-16T15:00:00Z');
   const ago = (h) => new Date(NOW - h * 3600e3).toISOString();
   ok(['making', 'review', 'approved', 'posted', 'live', 'finished', undefined].map(s => B.columnOf({ status: s })).join() === 'making,review,approved,done,done,done,making', 'each status sits in its column');

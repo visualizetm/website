@@ -620,12 +620,12 @@ for (const width of WIDTHS) {
        marketing splash used to be sitting on top of the finished page, and
        it is the one state the stuck overlay check has to see. */
     await check('marketing: Planner (the moment it opens)');
-    await page.locator('.pl-needs').first().waitFor({ timeout: 5000 }).catch(() => {});
+    await page.locator('.pl-review-now').first().waitFor({ timeout: 5000 }).catch(() => {});
     await check('marketing: Planner (Home, posts waiting)');
     await appSignIn(page, APP_CLEAR_TOKEN);
     await goto(PT);
-    await page.locator('.pl-caught').first().waitFor({ timeout: 5000 }).catch(() => {});
-    await check('marketing: Planner (Home, all caught up)');
+    await page.locator('.pl-hey').first().waitFor({ timeout: 5000 }).catch(() => {});
+    await check('marketing: Planner (Home, all set)');
     await appSignIn(page, APP_PLANNER_TOKEN);
     await goto(PT);
     await page.locator('.pl-review-now').first().click({ timeout: 3000 }).catch(() => {});
@@ -636,6 +636,10 @@ for (const width of WIDTHS) {
     await check('marketing: Planner (Review mode, the change sheet)');
     await page.keyboard.press('Escape').catch(() => {}); await page.waitForTimeout(300);
     await check('marketing: Planner (Review mode, the sheet closed again)');
+    /* After Approve (planner Less Clutter): how it goes out, the caption and the tags to copy, Save, Next post. */
+    await page.locator('.pl-approve').first().click({ timeout: 3000 }).catch(() => {});
+    await page.locator('.pl-approved').first().waitFor({ timeout: 4000 }).catch(() => {});
+    await check('marketing: Planner (Review mode, Approved)');
     await appSignIn(page, APP_CLEAR_TOKEN);
     await goto(`${PT}?review=1`);
     await check('marketing: Planner (Review mode, done)');
@@ -644,15 +648,22 @@ for (const width of WIDTHS) {
     await page.locator('.pl-car').first().waitFor({ timeout: 5000 }).catch(() => {});
     await check('marketing: Planner (Review mode, a carousel)');
     await appSignIn(page, APP_PLANNER_TOKEN);
-    await goto(`${PT}?tab=plan`);
-    for (const v of ['Calendar', 'Feed', 'List']) {
-      await page.getByRole('radio', { name: v }).first().click({ timeout: 2000 }).catch(() => {});
+    /* The Calendar tab: the list first, then Month and Feed from its more menu. */
+    await goto(`${PT}?tab=calendar`);
+    await page.locator('.pl-frow').first().waitFor({ timeout: 5000 }).catch(() => {});
+    await check('marketing: Planner (Calendar, the list)');
+    await page.locator('.pl-cal-more').first().click({ timeout: 3000 }).catch(() => {});
+    await page.waitForTimeout(400);
+    await check('marketing: Planner (Calendar, the views sheet)');
+    for (const v of ['Month', 'Feed', 'List']) {
+      if (!await page.locator('.pl-sheet').count()) { await page.locator('.pl-cal-more').first().click({ timeout: 3000 }).catch(() => {}); await page.waitForTimeout(300); }
+      await page.getByRole('radio', { name: new RegExp(`^${v}`) }).first().click({ timeout: 2000 }).catch(() => {});
       await page.waitForTimeout(400);
-      await check(`marketing: Planner (Plan, ${v.toLowerCase()})`);
+      await check(`marketing: Planner (Calendar, ${v.toLowerCase()})`);
     }
     await page.locator('.pl-monthbar button').last().click({ timeout: 3000 }).catch(() => {});
     await page.waitForTimeout(700);
-    await check('marketing: Planner (Plan, a month with nothing in it)');
+    await check('marketing: Planner (Calendar, a month with nothing in it)');
     for (const [id, what] of [['PO1', 'waiting'], ['PO6', 'a first draft and a new version'], ['PO25', 'Post it in 4 taps'], ['PO23', 'a video with a file'], ['PO20', 'a live ad'], ['PO21', 'a planned video ad, waiting'], ['PO31', 'a carousel, waiting'], ['PO32', 'a carousel, Save 5 to photos']]) {
       await goto(`${PT}?post=${id}`);
       await check(`marketing: Planner (post page, ${what})`);
@@ -661,18 +672,21 @@ for (const width of WIDTHS) {
     await page.getByRole('radio', { name: 'First draft' }).first().click({ timeout: 2000 }).catch(() => {});
     await page.waitForTimeout(300);
     await check('marketing: Planner (post page, the first draft shown)');
+    /* The old Ads tab lands on the Calendar's Ads segment; the old Ideas tab on Your ideas (a Settings row). */
     await goto(`${PT}?tab=ads`);
-    await check('marketing: Planner (Ads)');
+    await check('marketing: Planner (Calendar, ads)');
     await goto(`${PT}?tab=ideas`);
-    await check('marketing: Planner (Ideas)');
-    await page.getByRole('button', { name: 'Pick a date' }).first().click({ timeout: 2000 }).catch(() => {});
-    await page.waitForTimeout(300);
-    await check('marketing: Planner (Ideas, the date open)');
-    /* Planner v2, part 3: the Alerts sheet from the bell. */
+    await check('marketing: Planner (Your ideas)');
+    /* The round + : Suggest an idea, a sheet with the keyboard up. */
     await goto(PT);
-    await page.getByRole('button', { name: 'Alerts' }).first().click({ timeout: 3000 }).catch(() => {});
+    await page.locator('.pl-fab').first().click({ timeout: 3000 }).catch(() => {});
+    await page.locator('.pl-ideasheet').first().waitFor({ timeout: 4000 }).catch(() => {});
+    await check('marketing: Planner (Suggest an idea)');
+    await page.keyboard.press('Escape').catch(() => {}); await page.waitForTimeout(300);
+    /* Settings from Home's gear: Tell me when, Add to Home Screen, Your ideas, Text Rob. */
+    await page.locator('.pl-gear').first().click({ timeout: 3000 }).catch(() => {});
     await page.waitForTimeout(400);
-    await check('marketing: Planner (the Alerts sheet)');
+    await check('marketing: Planner (the Settings sheet)');
     await page.keyboard.press('Escape').catch(() => {}); await page.waitForTimeout(300);
     await appSignIn(page, PORTAL_TOKEN);
     await goto(PT);
@@ -1261,21 +1275,41 @@ for (const width of WIDTHS) {
     await goto('/admin/clients/L11/planner');
     await page.locator('.pb-card').first().waitFor({ timeout: 4000 }).catch(() => {});
     await check('planner editor (enabled, the board)');
+    /* A computer switches views on the segment; a phone keeps them in the top bar's more menu (planner Less Clutter). */
+    const pickView = async (re) => {
+      if (!phoneW) { await page.getByRole('radio', { name: re }).first().click({ timeout: 3000 }).catch(() => {}); return; }
+      await page.getByRole('button', { name: 'More', exact: true }).first().click({ timeout: 3000 }).catch(() => {}); await page.waitForTimeout(250);
+      await page.getByRole('menuitem', { name: re }).first().click({ timeout: 3000 }).catch(() => {});
+    };
     if (phoneW) {
-      await page.locator('.pb-chips .v-chip').nth(1).click({ timeout: 3000 }).catch(() => {});
+      await page.locator('.pb-seg [role="radio"]').nth(1).click({ timeout: 3000 }).catch(() => {});
       await page.waitForTimeout(400);
-      await check('planner editor (the board on Waiting, a chip)');
+      await check('planner editor (the board on With the client)');
+      await page.getByRole('button', { name: 'More', exact: true }).first().click({ timeout: 3000 }).catch(() => {}); await page.waitForTimeout(300);
+      await check('planner editor (the board\'s more menu)');
+      await page.keyboard.press('Escape').catch(() => {}); await page.waitForTimeout(200);
     }
-    await page.getByRole('radio', { name: 'Calendar' }).first().click({ timeout: 3000 }).catch(() => {});
+    await pickView(/^Calendar/);
     await page.waitForTimeout(400);
     await check('planner editor (the calendar)');
-    await page.getByRole('radio', { name: /^Ideas/ }).first().click({ timeout: 3000 }).catch(() => {});
+    await pickView(/^Ideas/);
     await page.waitForTimeout(400);
     await check('planner editor (the Ideas view)');
-    await page.getByRole('radio', { name: 'Board' }).first().click({ timeout: 3000 }).catch(() => {});
+    await pickView(/^Board/);
     await page.waitForTimeout(400);
     await openEditor('PO3', '');
     await check('planner editor (post editor, a change asked)');
+    if (phoneW) {
+      /* The phone's editor is an overview; each row opens its step as a sheet. */
+      await page.locator('.ps-row[data-step="caption"] .v-stretch').first().click({ timeout: 3000 }).catch(() => {});
+      await page.waitForTimeout(400);
+      await check('planner editor (post editor, the Caption step)');
+      await page.keyboard.press('Escape').catch(() => {}); await page.waitForTimeout(300);
+      await page.locator('.ps-row[data-step="more"] .v-stretch').first().click({ timeout: 3000 }).catch(() => {});
+      await page.waitForTimeout(400);
+      await check('planner editor (post editor, the Platforms and status step)');
+      await page.keyboard.press('Escape').catch(() => {}); await page.waitForTimeout(300);
+    }
     await closeEditor();
     /* The editor closed again: no backdrop left behind over the page. */
     await check('planner editor (post editor, closed again)');
@@ -1289,6 +1323,7 @@ for (const width of WIDTHS) {
     await closeEditor();
     /* Carousel posts (carousel job): the slide strip of a seven slide carousel, scrolled into view, its 44px Move and Remove buttons. */
     await openEditor('PO30', 'Before and after');
+    if (phoneW) { await page.locator('.ps-pic').first().click({ timeout: 3000 }).catch(() => {}); await page.waitForTimeout(400); }
     await page.locator('.ss').first().scrollIntoViewIfNeeded({ timeout: 3000 }).catch(() => {});
     await page.waitForTimeout(300);
     await check('planner editor (post editor, a carousel of seven)');

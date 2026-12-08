@@ -45,4 +45,6 @@ export const lcStyles = `
   .pl-quiet .pl-words { color: var(--v-text-2); }
   .pl-tl-line { margin: 0; }
   .pl-robnote-line { margin: 0; font-size: var(--v-text-sm); line-height: var(--v-lh-sm); color: var(--v-text-2); }
+  /* This week at a narrow phone: seven 44px days do not fit inside the gutters, so the row runs to the screen's edges (the old week card's rule). */
+  @media (max-width: 399px) { .pl-sec > .pl-week { margin: 0 calc(-1 * var(--v-gutter-r)) 0 calc(-1 * var(--v-gutter-l)); gap: 0; } }
 `;

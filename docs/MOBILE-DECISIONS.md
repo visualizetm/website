@@ -768,3 +768,34 @@ Milestone 6, the computer, the docs and the gate
 - The doc's reading width is 720px.
 - Screenshots are 1x, like every other file in docs/screens, under docs/screens/less-clutter/.
 - Commits: milestones 1 to 5 are one commit, because the shell, the kit and the screens share their files (AppShell, AdminApp, the kit's index, the audit table): a commit per milestone would have put trees on main that do not build between them. The gate, the docs and the screenshots are the second.
+
+## Planner Less Clutter (the content planner: Home, Review, after Approve, Calendar, Rob's side)
+Each call made by the job's decision rules, in the order it came up.
+
+Milestones 1 and 2, the type, the shell, Home and Calendar
+- The planner, the client app's door and its Settings carry `data-v-type="crm"`, so Inter titles in sentence case at 30/17/15/13 come from the same tokens as the CRM. The portal keeps its own scale: the job names the planner and the app, and the portal's cards were not in it.
+- The pill holds three labelled tabs (Home, Review, Calendar). Review carries the red count of posts waiting (9+ past nine); Home carries no dot. The round red + beside the pill is Suggest an idea, never on in Rob's preview.
+- Old links land on the screen they became: ?tab=plan, posts and calendar are Calendar; ?tab=ads is Calendar on Ads; ?tab=ideas and ?ideas=1 are Your ideas; ?review=1 is Review. Nothing 404s.
+- Settings is a sheet from Home's gear, not a page: it is three switches and three rows, and a sheet keeps Home under it. The third switch is labelled "I answer one of your ideas" because that is what the `ideas` boolean does; the job's wording would have promised a push the server does not send.
+- Home has no counter and no progress bar. The line is "5 posts need your yes. About 2 minutes." (`reviewMinutes`: half a minute a post, at least one) or "You're all set for this week." Ready to post is approved posts dated today or later, soonest first, three at most (`readyToPost`). This week's dots are red while anything that day needs a yes, green once all of it is approved (`dayTone`).
+- Calendar opens on the list; the month grid and the feed are views in its more menu (remembered per device). Rows are flat, grouped This week, Coming up and Earlier this month, each with a 10px dot; a row that needs a yes opens Review at that post, any other opens its post page.
+- Milestones 1 and 2 are one commit: the shell's tab bar and Home share Planner.jsx and parts.jsx.
+
+Milestone 3, Review, the change sheet, after Approve
+- Review is a focused screen (the X, "1 of 6", a progress line) with only the post on it: no caption, no hashtags. The carousel's arrows are a computer's and sit outside the picture; a phone swipes.
+- Ask for a change is four rows; The picture names the slide on view ("Picture 3 of 7") and the optional line rides in the same request-change body the server already takes (reason plus note). Nothing new on the server.
+- After Approve is a screen of its own (ApprovedCard), shown only once the approve answered ok. An ad gets the date row ("Rob runs this ad from...") and Next, nothing to copy or save.
+- All caught up sums the answers ("2 approved, 1 change asked.") and lists what goes out this week. Nothing to review is its own state with See the calendar.
+- Rob's preview draws Review without the bar, a quiet line in its place, and a link to the Approved screen that writes nothing and has no Save.
+
+Milestone 4, Post it, Suggest an idea, the empty states
+- The post page leads with the 72px thumbnail, the title and when in green; an approved post's four numbered steps come first, the last being "Tell Rob it's up" (the posted write, a post of kind post only). The caption is one quiet block; the eye opens the whole post in a sheet.
+- Suggest an idea is a sheet with the keyboard up: one box (the first line is the subject, the rest the details), Add photos and Post or Video. The same suggest write; goal is "other". The old Ideas screen is Your ideas, a Settings row.
+
+Milestone 5, Rob's side, the docs and the gate
+- The board on a phone: the client's planner as the title, New post and more in the top bar (the views, Setup, the client link, Copy last month across, Add ad, Add reel, Preview as the client), one quiet line, the month switcher, Send n for approval in red above the list, then one segment, All, With the client (n), Change asked (n), over flat rows. The activity strip is a computer's only; the segment carries the counts. A computer's board is unchanged.
+- The segment's options are as wide as their words, so "With the client 7" fits at 320.
+- The post editor on a phone is an overview: one line for where it stands ("Draft, Max sees it after you send"), the pictures in a sideways row, then Kind, Day and time, Caption, Hashtags, Note for client and Platforms and status as rows. Each row opens its step as a sheet holding the same fields as the computer's side sheet, on the one draft that useAutoSave writes. Send to <first name> for approval is the board's own status move. Back saves first (the planner's leave). Hashtag sets stay in the Hashtags step, not in the board's more menu.
+- The first name is `portalFirstName` (the contact's first word), the client app's own rule; with none, the business name.
+- planner-board-ui-test had a date typed into it ("Nov 30 post") that went stale when the month turned; it reads PO3's day from the fixture now.
+- The computer's side sheet keeps its Done and Preview buttons; the job's editor rules are the phone's.

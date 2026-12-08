@@ -526,3 +526,10 @@ If the answers are strong, the interface is much closer to the mobile design phi
 * A row's swipes are shortcuts too: on an invoice right is Mark paid and left drafts a reminder; on a lead right calls and left sets a callback for tomorrow at nine; both are in the row's menu.
 * Swipe up on the tab pill opens Search; Home's search field is its visible equivalent.
 * The first time state of a list is a full EmptyState that points at the +; no results names the words and offers the way out (Clear the search, or clear the filters).
+
+## The client planner and Rob's board (Planner Less Clutter)
+
+* The client planner is the client app's own screen, in the CRM's type (`data-v-type="crm"`). Its pill holds three labelled tabs, Home, Review (a red count while posts wait) and Calendar, and the round red + beside it is Suggest an idea. Focused screens (Review, a post page, Your ideas) hide the pill and the +.
+* One screen one job: Home says what to do now (one line, one red Review n posts, Ready to post, This week, one From Rob line) with no counter or progress bar; Review shows only the post and its bar (Ask for a change, Approve, 56px); the Approved screen is where the caption, the hashtags and Save live; Calendar is the month as flat rows with dots, its other views in its more menu.
+* A sheet is a step, not a page: Ask for a change (four rows and one optional line), Suggest an idea (the keyboard up, the send in the head), Settings (from Home's gear), the Calendar's views.
+* Rob's board on a phone is one segment (All, With the client, Change asked) over flat rows, with Send n for approval in red above them; the post editor on a phone is an overview of rows, each opening its step as a sheet, and one Send to <first name> for approval at the bottom. Back saves first.

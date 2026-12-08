@@ -168,9 +168,12 @@ export const SCREENS = [
   { id: 'planner-off', screen: 'Planner editor', noFit: true, label: 'disabled', path: '/admin/clients/L13/planner', resource: 'leads' },
   { id: 'planner-empty', screen: 'Planner editor', noFit: true, label: 'a month with no posts', path: '/admin/clients/L11/planner?month=2030-07', resource: 'leads' },
   { id: 'planner-sheet', screen: 'Planner editor', label: 'post editor (a sheet on a computer, its own screen on a phone), a change asked', path: '/admin/clients/L11/planner', region: plannerEditorRegion, resource: 'leads', detail: true, act: openPlannerPost('PO3', '') },
-  /* Planner v2: the board's other two views, and the phone's column chips moved to Waiting. */
-  { id: 'planner-calendar', screen: 'Planner editor', noFit: true, label: 'the month as a calendar', path: '/admin/clients/L11/planner', resource: 'leads', act: async (p) => { await click(p.getByRole('radio', { name: 'Calendar' })); await p.waitForTimeout(400); } },
-  { id: 'planner-board-waiting', screen: 'Planner editor', noFit: true, label: 'the board on Waiting (a chip on a phone)', path: '/admin/clients/L11/planner', resource: 'leads', act: async (p, w) => { if (w < 768) { await click(p.locator('.pb-chips .v-chip').nth(1)); await p.waitForTimeout(400); } } },
+  /* Planner v2: the board's other two views (the segment on a computer, the top bar's more menu on a phone), and the phone's one
+     segment moved to With the client (planner Less Clutter). */
+  { id: 'planner-calendar', screen: 'Planner editor', noFit: true, label: 'the month as a calendar', path: '/admin/clients/L11/planner', resource: 'leads', act: async (p, w) => { if (w < 768) { await click(p.getByRole('button', { name: 'More', exact: true })); await p.waitForTimeout(250); await click(p.getByRole('menuitem', { name: /^Calendar/ })); } else await click(p.getByRole('radio', { name: 'Calendar' })); await p.waitForTimeout(400); } },
+  { id: 'planner-board-waiting', screen: 'Planner editor', noFit: true, label: 'the board on With the client (the segment on a phone)', path: '/admin/clients/L11/planner', resource: 'leads', act: async (p, w) => { if (w < 768) { await click(p.locator('.pb-seg [role="radio"]').nth(1)); await p.waitForTimeout(400); } } },
+  /* The phone's post editor is an overview of rows; a row opens its step as a sheet. On a computer it is the side sheet as before. */
+  { id: 'planner-sheet-caption', screen: 'Planner editor', label: 'post editor, the Caption step (a phone) or the side sheet (a computer)', path: '/admin/clients/L11/planner', region: (w) => (w < 768 ? '.ps-step' : '.v-sheet'), resource: 'leads', detail: true, act: async (p, w) => { await openPlannerPost('PO1', 'Peach dumplings')(p, w); if (w < 768) { await click(p.locator('.ps-row[data-step="caption"] .v-stretch')); await p.waitForTimeout(400); } } },
   /* The format control and the platform chips, on a post that is a story
      (no hashtag field) and on one that is blocked from approval. */
   /* Tasks (the task system, milestone 5): a focused screen; a checklist is a step on a phone; Quick add and the template picker are sheets. */
@@ -261,23 +264,27 @@ export const SCREENS = [
     const CLEAR = '/app/planner';
     const base = { screen: 'Planner (marketing)', session: false, static: true, marketing: true, app: true, client: 'plnrTESTtoken0123456789abcdEF' };
     const clear = { client: 'plnrCLEARtoken0123456789abcd' };
-    const view = (name) => async (p) => { await click(p.getByRole('radio', { name }), 2000); await p.waitForTimeout(300); };
+    const view = (name) => async (p) => { await click(p.locator('.pl-cal-more'), 2000); await p.waitForTimeout(300); await click(p.getByRole('radio', { name: new RegExp(`^${name}`) }), 2000); await p.waitForTimeout(300); };
     return [
       { ...base, id: 'mkt-planner-home', label: 'Home, posts waiting on them', path: T },
-      { ...base, ...clear, id: 'mkt-planner-home-clear', label: 'Home, all caught up', path: CLEAR },
+      { ...base, ...clear, id: 'mkt-planner-home-clear', label: 'Home, all set for this week', path: CLEAR },
       { ...base, id: 'mkt-planner-review', label: 'Review mode, the first post', path: `${T}?review=1` },
       { ...base, id: 'mkt-planner-review-change', label: 'Review mode, the change sheet', path: `${T}?review=1`, detail: true, region: '[role="dialog"]', act: async (p) => { await click(p.locator('.pl-ask')); await p.waitForSelector('[role="dialog"]', { timeout: 3000 }).catch(() => {}); } },
       { ...base, ...clear, id: 'mkt-planner-review-done', label: 'Review mode, done', path: `${CLEAR}?review=1` },
-      { ...base, id: 'mkt-planner-plan-cal', label: 'Plan, the calendar', path: `${T}?tab=plan`, act: view('Calendar') },
-      { ...base, id: 'mkt-planner-plan-feed', label: 'Plan, the feed', path: `${T}?tab=plan`, act: view('Feed') },
-      { ...base, id: 'mkt-planner-plan-list', label: 'Plan, the list', path: `${T}?tab=plan`, act: view('List') },
+      /* After Approve (planner Less Clutter): how it goes out, the caption and tags to copy, Save, Next post. */
+      { ...base, id: 'mkt-planner-review-approved', label: 'Review, the Approved screen', path: `${T}?review=1`, act: async (p) => { await click(p.locator('.pl-approve')); await p.waitForSelector('.pl-approved', { timeout: 4000 }).catch(() => {}); } },
+      /* The Calendar tab: the list first; Month and Feed from its more menu. */
+      { ...base, id: 'mkt-planner-plan-list', label: 'Calendar, the list', path: `${T}?tab=calendar` },
+      { ...base, id: 'mkt-planner-plan-cal', label: 'Calendar, the month', path: `${T}?tab=calendar`, act: view('Month') },
+      { ...base, id: 'mkt-planner-plan-feed', label: 'Calendar, the feed', path: `${T}?tab=calendar`, act: view('Feed') },
       { ...base, id: 'mkt-planner-post', label: 'a post page, waiting on them', path: `${T}?post=PO1` },
       { ...base, id: 'mkt-planner-post-previous', label: 'a post page with a first draft and a new version', path: `${T}?post=PO6` },
       { ...base, id: 'mkt-planner-post-postit', label: 'a post page, Post it in 4 taps', path: `${T}?post=PO25` },
       { ...base, id: 'mkt-planner-post-ad', label: 'an ad page, live', path: `${T}?post=PO20` },
-      { ...base, id: 'mkt-planner-ads', label: 'Ads', path: `${T}?tab=ads` },
-      { ...base, id: 'mkt-planner-ideas', label: 'Ideas, the composer and the tracker', path: `${T}?tab=ideas` },
-      { ...base, id: 'mkt-planner-alerts', label: 'the Alerts sheet from the bell', path: T, detail: true, region: '[role="dialog"]', act: async (p) => { await click(p.getByRole('button', { name: 'Alerts' })); await p.waitForSelector('[role="dialog"]', { timeout: 3000 }).catch(() => {}); } },
+      { ...base, id: 'mkt-planner-ads', label: 'Calendar, ads (the old Ads link)', path: `${T}?tab=ads` },
+      { ...base, id: 'mkt-planner-ideas', label: 'Your ideas, the tracker (the old Ideas link)', path: `${T}?tab=ideas` },
+      { ...base, id: 'mkt-planner-suggest', label: 'Suggest an idea, the sheet from the round +', path: T, detail: true, region: '[role="dialog"]', act: async (p) => { await click(p.locator('.pl-fab')); await p.waitForSelector('[role="dialog"]', { timeout: 3000 }).catch(() => {}); } },
+      { ...base, id: 'mkt-planner-alerts', label: 'the Settings sheet from the gear (Tell me when)', path: T, detail: true, region: '[role="dialog"]', act: async (p) => { await click(p.locator('.pl-gear')); await p.waitForSelector('[role="dialog"]', { timeout: 3000 }).catch(() => {}); } },
       { ...base, client: 'prtlTESTtoken0123456789abcd', id: 'mkt-planner-dead', label: 'a signed in client whose planner is not active', path: '/app/planner' },
       /* Carousel job: a carousel's post page waiting on them, moved to slide 3 by the arrow keys, ready to post (Save 5 to photos),
          one slide that did not save (its fetch refused), Review opening on a carousel (plnrCARO: only the carousel waits) with
