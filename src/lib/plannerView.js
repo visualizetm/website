@@ -209,3 +209,76 @@ export function timelineOf(item) {
 
 /** Which earlier draft to show (the post page's First draft / New version): the newest version only, as the read carries it. */
 export const hasPrevious = (item) => !!(item?.previous && (slidesOf(item.previous).length || item.previous.caption));
+
+/* ── Less Clutter (the planner's own job) ── */
+/** About how long a review takes: half a minute a post, at least one minute. */
+export const reviewMinutes = (n) => Math.max(1, Math.round(Number(n || 0) * 0.4));
+/** The tone of one day in Home's week: red while a post that day needs them, green when everything that day is approved or up, '' when
+ *  nothing is planned (or only things still being made). */
+export function dayTone(items, key) {
+  const day = (items || []).filter(i => whenOf(i) === key);
+  if (day.some(i => i.status === 'review')) return 'needs';
+  if (day.some(i => ['approved', 'posted', 'live'].includes(i.status))) return 'approved';
+  return '';
+}
+/** Ready to post: approved posts (kind post) due today or next, soonest first, at most `max`. */
+export const readyToPost = (items, today, max = 3) => (items || []).filter(i => kindOf(i) === 'post' && i.status === 'approved' && i.date && i.date >= today).sort(byWhen).slice(0, max);
+/** The 10px dot a Calendar row carries: red needs them, green approved, grey up already; '' while it is being made. */
+export function rowDot(item) {
+  const s = item?.status;
+  if (s === 'review') return 'needs';
+  if (s === 'approved') return 'approved';
+  if (s === 'posted' || s === 'live' || s === 'finished') return 'done';
+  return '';
+}
+/** The Calendar's list: the month's posts or ads (`seg`), split into This week (today to Sunday) and Coming up (after), each in date
+ *  order; anything dated before today sits in Earlier. Counts for the segment and the dots line come with it. */
+export function calendarList(items, today, seg = 'posts') {
+  const want = seg === 'ads' ? 'ad' : 'post';
+  const list = (items || []).filter(i => kindOf(i) === want).sort(byWhen);
+  const sunday = addDays(today, 6 - dowIndex(today));
+  const week = list.filter(i => whenOf(i) && whenOf(i) >= today && whenOf(i) <= sunday);
+  const later = list.filter(i => !whenOf(i) || whenOf(i) > sunday);
+  const earlier = list.filter(i => whenOf(i) && whenOf(i) < today);
+  return { week, later, earlier };
+}
+export const calendarCounts = (items) => {
+  const all = items || [];
+  return { posts: all.filter(i => kindOf(i) === 'post').length, ads: all.filter(i => kindOf(i) === 'ad').length, needs: all.filter(i => i.status === 'review').length, approved: all.filter(i => i.status === 'approved').length };
+};
+const WEEKDAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+/** "9:00 AM" for "09:00", '' when it is not a time. */
+export function timeWords(t) {
+  const m = /^(\d{1,2}):(\d{2})/.exec(String(t || ''));
+  if (!m) return '';
+  const h = Number(m[1]); const min = m[2];
+  return `${((h + 11) % 12) + 1}:${min} ${h < 12 ? 'AM' : 'PM'}`;
+}
+/** When it goes out, in words: "Today, Tue Dec 8 at 9:00 AM", "Tomorrow, Wed Dec 9", "Sat Dec 12 at 6:00 PM"; '' with no date. */
+export function whenWords(item, today) {
+  const key = whenOf(item);
+  if (!key) return '';
+  const d = fromKey(key);
+  const base = `${WEEKDAY[d.getDay()]} ${shortDate(key)}`;
+  const lead = key === today ? 'Today, ' : key === addDays(today, 1) ? 'Tomorrow, ' : '';
+  const t = timeWords(item?.time);
+  return `${lead}${base}${t ? ` at ${t}` : ''}`;
+}
+/** A short day and time for a row: "Tue 9:00 AM" this week, else "Dec 12, 9:00 AM". */
+export function rowWhen(item, today) {
+  const key = whenOf(item);
+  if (!key) return '';
+  const sunday = addDays(today, 6 - dowIndex(today));
+  const t = timeWords(item?.time);
+  const day = key >= today && key <= sunday ? (key === today ? 'Today' : WEEKDAY[fromKey(key).getDay()]) : shortDate(key);
+  return t ? `${day}${key >= today && key <= sunday ? ' ' : ', '}${t}` : day;
+}
+/** A short title: the caption's first line cut at a word near 40 characters, else the ad's name, else the kind and the day. */
+export function shortTitle(item, max = 40) {
+  if (kindOf(item) === 'ad') return item?.ad?.name || 'Ad';
+  const first = String(item?.caption || '').trim().split('\n')[0].trim();
+  if (!first) return shortDate(item?.date) ? `Post, ${shortDate(item.date)}` : 'Post';
+  if (first.length <= max) return first;
+  const cut = first.slice(0, max); const sp = cut.lastIndexOf(' ');
+  return `${(sp > max * 0.5 ? cut.slice(0, sp) : cut).replace(/[\s,.;:!-]+$/, '')}...`;
+}

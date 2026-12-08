@@ -23,7 +23,7 @@ export default function Settings({ me, onSignedOut }) {
   };
   const back = () => { if (window.history.state?.idx > 0) navigate(-1); else navigate(appPath(me?.portal ? '/' : '/planner'), { replace: true }); };
   return (
-    <main className="lay-root ca-page" aria-label={C.title}>
+    <main className="lay-root ca-page" data-v-type="crm" aria-label={C.title}>
       <header className="ca-bar">
         <IconButton icon="ChevronLeft" label={C.back} onClick={back} />
         <h1 className="ca-bar-title">{C.title}</h1>

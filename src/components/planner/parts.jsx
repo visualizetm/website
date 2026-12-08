@@ -2,8 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Home02 from '@untitled-ui/icons-react/build/esm/Home02';
 import CalendarDate from '@untitled-ui/icons-react/build/esm/CalendarDate';
-import Announcement01 from '@untitled-ui/icons-react/build/esm/Announcement01';
-import Lightbulb02 from '@untitled-ui/icons-react/build/esm/Lightbulb02';
+import CheckCircle from '@untitled-ui/icons-react/build/esm/CheckCircle';
+import Plus from '@untitled-ui/icons-react/build/esm/Plus';
+import Check from '@untitled-ui/icons-react/build/esm/Check';
 import ChevronLeft from '@untitled-ui/icons-react/build/esm/ChevronLeft';
 import XClose from '@untitled-ui/icons-react/build/esm/XClose';
 import Play from '@untitled-ui/icons-react/build/esm/Play';
@@ -30,7 +31,7 @@ const C = () => COPY.planner;
  * ancestor, not the screen. */
 export function Layer({ children }) {
   if (typeof document === 'undefined') return children;
-  return createPortal(<div className="lay-root pl-layer">{children}</div>, document.body);
+  return createPortal(<div className="lay-root pl-layer" data-v-type="crm">{children}</div>, document.body);
 }
 
 /** The status pill in the client's words, coloured from the --v-status-* set. */
@@ -206,7 +207,7 @@ export function Segmented({ label, options, value, onChange, full = false }) {
 }
 
 /** A sheet: a dialog from the bottom on a phone, centred on a computer. Labelled, focus held inside, Escape closes, focus goes back. */
-export function Sheet({ title, onClose, children, foot, busy = false }) {
+export function Sheet({ title, onClose, children, foot, busy = false, confirm = null, className = '' }) {
   const ref = useRef(null);
   useEffect(() => {
     const back = document.activeElement;
@@ -228,10 +229,14 @@ export function Sheet({ title, onClose, children, foot, busy = false }) {
     <Layer>
       <div className="pl-sheet-wrap" role="dialog" aria-modal="true" aria-label={title}>
         <button type="button" className="pl-scrim" aria-label={C().post.close} onClick={() => { if (!busy) onClose(); }} tabIndex={-1} />
-        <div className="pl-sheet" ref={ref}>
-          <div className="pl-sheet-head">
+        <div className={`pl-sheet ${className}`.trim()} ref={ref}>
+          {/* With `confirm` (Less Clutter's sheet): the X on the left, the title, the check or send on the right. */}
+          <div className={`pl-sheet-head${confirm ? ' pl-sheet-head--confirm' : ''}`}>
+            {confirm && <button type="button" className="pl-iconbtn" onClick={onClose} disabled={busy} aria-label={C().post.close}><XClose width={18} height={18} aria-hidden="true" /></button>}
             <h2 className="pl-sheet-title">{title}</h2>
-            <button type="button" className="pl-iconbtn" onClick={onClose} disabled={busy} aria-label={C().post.close}><XClose width={18} height={18} aria-hidden="true" /></button>
+            {confirm
+              ? <button type="button" className="pl-iconbtn pl-sheet-ok" onClick={confirm.onClick} disabled={busy || confirm.disabled} aria-label={confirm.label}>{confirm.icon || <Check width={20} height={20} aria-hidden="true" />}</button>
+              : <button type="button" className="pl-iconbtn" onClick={onClose} disabled={busy} aria-label={C().post.close}><XClose width={18} height={18} aria-hidden="true" /></button>}
           </div>
           <div className="pl-sheet-body">{children}</div>
           {foot && <div className="pl-sheet-foot">{foot}</div>}
@@ -242,13 +247,13 @@ export function Sheet({ title, onClose, children, foot, busy = false }) {
 }
 
 /** The top bar. On a tab root: the client's mark, the business and a quiet line. On a focused screen: Back, the title, nothing else. */
-export function TopBar({ client, month, focused, title, onBack, portal = '', right = null }) {
+export function TopBar({ client, focused, title, onBack, portal = '', right = null, close = false, center = null }) {
   const P = C();
   if (focused) {
     return (
       <header className="pl-top pl-top--focused">
-        <button type="button" className="pl-iconbtn pl-top-back" onClick={onBack} aria-label={P.back}><ChevronLeft width={20} height={20} aria-hidden="true" /></button>
-        <h1 className="pl-top-title">{title}</h1>
+        <button type="button" className="pl-iconbtn pl-top-back" onClick={onBack} aria-label={close ? C().post.close : P.back}>{close ? <XClose width={20} height={20} aria-hidden="true" /> : <ChevronLeft width={20} height={20} aria-hidden="true" />}</button>
+        {center || <h1 className="pl-top-title">{title}</h1>}
         {right}
       </header>
     );
@@ -259,34 +264,39 @@ export function TopBar({ client, month, focused, title, onBack, portal = '', rig
       <Avatar client={client} size={36} />
       <span className="pl-top-who">
         <span className="pl-top-name">{client?.displayName || P.heading}</span>
-        <span className="pl-top-line">{P.from(month)}</span>
+        <span className="pl-top-line">{P.fromRob}</span>
       </span>
       {right}
     </header>
   );
 }
 
-const TAB_ICON = { home: Home02, plan: CalendarDate, ads: Announcement01, ideas: Lightbulb02 };
-export const TABS = ['home', 'plan', 'ads', 'ideas'];
-/** The glass tab bar (a copy of the CRM's src/shell/TabBar.jsx look): a floating pill, four icon-only tabs, a red dot on Home while
- *  anything needs them. Hidden on a focused screen. */
-export function TabBar({ tab, onPick, needs, hidden }) {
+const TAB_ICON = { home: Home02, review: CheckCircle, calendar: CalendarDate };
+export const TABS = ['home', 'review', 'calendar'];
+/** The glass tab bar (Less Clutter, the CRM's src/shell/TabBar.jsx look): a floating pill of three labelled tabs (Home, Review,
+ *  Calendar), Review carrying a red count while posts wait, and beside it the round red + that opens Suggest an idea (`onAdd`;
+ *  none in Rob's preview). Review is a focused screen, so its tab opens it rather than being a root. Hidden on a focused screen. */
+export function TabBar({ tab, onPick, needs, hidden, onAdd = null }) {
   const P = C();
   return (
     <Layer>
       <nav className={`pl-tabs${hidden ? ' is-hidden' : ''}`} aria-label={P.tabsNav} inert={hidden ? '' : undefined} aria-hidden={hidden || undefined}>
-        <div className="pl-tabs-glass">
-          {TABS.map(id => {
-            const Icon = TAB_ICON[id];
-            const active = tab === id;
-            const dot = id === 'home' && needs > 0;
-            return (
-              <button key={id} type="button" className={`pl-tab${active ? ' is-active' : ''}`} data-tab={id} onClick={() => onPick(id)} aria-current={active ? 'page' : undefined}
-                aria-label={dot ? `${P.tabs[id]}, ${P.needsDot}` : P.tabs[id]}>
-                <span className="pl-tab-icon"><Icon width={20} height={20} aria-hidden="true" />{dot && <span className="pl-tab-dot" aria-hidden="true" />}</span>
-              </button>
-            );
-          })}
+        <div className="pl-tabs-row">
+          <div className="pl-tabs-glass">
+            {TABS.map(id => {
+              const Icon = TAB_ICON[id];
+              const active = tab === id;
+              const count = id === 'review' ? needs : 0;
+              return (
+                <button key={id} type="button" className={`pl-tab${active ? ' is-active' : ''}`} data-tab={id} onClick={() => onPick(id)} aria-current={active ? 'page' : undefined}
+                  aria-label={count ? `${P.tabs[id]}, ${P.waiting(count)}` : P.tabs[id]}>
+                  <span className="pl-tab-icon"><Icon width={20} height={20} aria-hidden="true" />{count > 0 && <span className="pl-tab-badge" aria-hidden="true">{count > 9 ? '9+' : count}</span>}</span>
+                  <span className="pl-tab-label" aria-hidden="true">{P.tabs[id]}</span>
+                </button>
+              );
+            })}
+          </div>
+          {onAdd && <button type="button" className="pl-fab" onClick={onAdd} aria-label={P.ideaSheet.open}><Plus width={26} height={26} aria-hidden="true" /></button>}
         </div>
       </nav>
     </Layer>

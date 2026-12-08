@@ -31,7 +31,7 @@ export function MonthBar({ month, onShift }) {
   );
 }
 
-function Calendar({ items, month, today, day, onPick, onOpen }) {
+export function MonthGrid({ items, month, today, day, onPick, onOpen }) {
   const P = COPY.planner;
   const weeks = useMemo(() => weeksOf(month), [month]);
   const dayItems = items.filter(i => whenOf(i) === day).sort(byWhen);
@@ -67,7 +67,7 @@ function Calendar({ items, month, today, day, onPick, onOpen }) {
   );
 }
 
-function Feed({ items, onOpen }) {
+export function Feed({ items, onOpen }) {
   const P = COPY.planner;
   const list = feedOrder(items);
   if (!list.length) return <Empty {...P.empty.feed} kind="feed" />;
@@ -113,7 +113,7 @@ export default function PlanScreen({ items, month, today, day: dayParam, onShift
       <Segmented label={P.plan.title} options={options} value={view} onChange={pick} full />
       {!items.length ? <Empty {...P.empty.planMonth} kind="plan" /> : (
         <>
-          {view === 'calendar' && <Calendar items={items} month={month} today={today} day={day} onPick={setDay} onOpen={onOpen} />}
+          {view === 'calendar' && <MonthGrid items={items} month={month} today={today} day={day} onPick={setDay} onOpen={onOpen} />}
           {view === 'feed' && <Feed items={items} onOpen={onOpen} />}
           {view === 'list' && <List items={items} month={month} onOpen={onOpen} />}
         </>

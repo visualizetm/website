@@ -15,7 +15,7 @@ const digits = (v) => String(v || '').replace(/\D/g, '').slice(0, 4);
 
 function DoorCard({ label, title, lead, children, as = 'div', onSubmit }) {
   return (
-    <main className="lay-root ca-door" aria-label={label || title}>
+    <main className="lay-root ca-door" data-v-type="crm" aria-label={label || title}>
       <Reveal as={as} onSubmit={onSubmit} className="ca-door-form" noValidate={as === 'form' ? true : undefined}>
         <Card className="ca-door-card">
           <Stack gap={2} align="center">
@@ -33,7 +33,7 @@ function DoorCard({ label, title, lead, children, as = 'div', onSubmit }) {
 /** The skeleton while the door asks who this is. */
 export function DoorSkeleton() {
   return (
-    <main className="lay-root ca-door" aria-label={C.loading} aria-busy="true">
+    <main className="lay-root ca-door" data-v-type="crm" aria-label={C.loading} aria-busy="true">
       <div className="ca-door-form">
         <Card className="ca-door-card">
           <Stack gap={2} align="center"><SkeletonBlock width={112} height={28} /><SkeletonBlock width={180} height={32} /><SkeletonText lines={2} /></Stack>

@@ -1,36 +1,35 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Check from '@untitled-ui/icons-react/build/esm/Check';
 import Camera01 from '@untitled-ui/icons-react/build/esm/Camera01';
-import CalendarDate from '@untitled-ui/icons-react/build/esm/CalendarDate';
 import XClose from '@untitled-ui/icons-react/build/esm/XClose';
 import Send01 from '@untitled-ui/icons-react/build/esm/Send01';
 import { COPY } from '../../shared/copy';
-import { Empty } from './parts';
+import { Empty, Sheet } from './parts';
 import { ideaProgress, shortDate } from '../../lib/plannerView';
-import { SUGGESTION_KINDS, SUGGESTION_GOALS } from '../../shared/semantics';
+import { SUGGESTION_GOALS } from '../../shared/semantics';
 import { cloudinaryEnabled, uploadToCloudinary, ACCEPT_ATTR } from '../../lib/cloudinary';
 
-/* Ideas (Planner v2, part 1 H). The composer is a card at the top (no
- * sheet on a phone): what they want, what it is for, a labelled box, Add
- * photos and Pick a date, Send to Rob. Below, their ideas, each with the
- * four step line (Sent, Seen, In the plan, Made) and one sentence. */
+/* Ideas (Planner v2, part 1 H; Less Clutter). The composer is the + now (IdeaSheet); Your ideas is their ideas as flat rows, each
+ * with the four step line (Sent, Seen, In the plan, Made) and one sentence. */
 
 const PHOTO_MAX = 3;
 const SUBJECT_MAX = 120;
 
-function Composer({ onSend }) {
+/* Suggest an idea (Less Clutter: the + beside the tabs): a sheet over the current screen with the keyboard already up. X, "Your idea"
+ * and a send button in its head; the box; then Add photos and Post or Video as one choice. The same `suggest` write as the old
+ * composer (a subject from the first line, the rest as details, goal other). */
+export function IdeaSheet({ onSend, onClose }) {
   const I = COPY.planner.ideas;
+  const S = COPY.planner.ideaSheet;
   const [kind, setKind] = useState('post');
-  const [goal, setGoal] = useState('');
   const [text, setText] = useState('');
   const [photos, setPhotos] = useState([]);
-  const [date, setDate] = useState('');
-  const [dating, setDating] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const fileRef = useRef(null);
-
+  const boxRef = useRef(null);
+  useEffect(() => { const t = setTimeout(() => boxRef.current?.focus(), 80); return () => clearTimeout(t); }, []);
   const pickFiles = async (files) => {
     const list = Array.from(files || []).slice(0, Math.max(0, PHOTO_MAX - photos.length));
     if (!list.length) return;
@@ -44,50 +43,24 @@ function Composer({ onSend }) {
     setPhotos(p => [...p, ...got].slice(0, PHOTO_MAX));
     setUploading(false);
   };
-
   const send = async () => {
     const body = text.trim();
-    if (!body) { setError(I.needSubject); return; }
-    /* The box is one field to them; the door keeps a short subject (its first line) and the rest as details. */
+    if (!body) { setError(I.needSubject); boxRef.current?.focus(); return; }
     const first = body.split('\n')[0].trim();
     const subject = first.slice(0, SUBJECT_MAX);
     const details = body === subject ? '' : body.slice(0, 1000);
     setBusy(true); setError('');
-    const r = await onSend({ kind, subject, goal: goal || 'other', details, preferredDate: date, link: '', photos });
+    const r = await onSend({ kind, subject, goal: 'other', details, preferredDate: '', link: '', photos });
     setBusy(false);
-    if (r === true) { setText(''); setGoal(''); setPhotos([]); setDate(''); setDating(false); setKind('post'); }
+    if (r === true) onClose();
     else setError(r === 400 ? I.needSubject : r === 429 ? I.tooMany : COPY.planner.toast.failed);
   };
-
   return (
-    <section className="pl-card pl-composer" aria-labelledby="pl-composer-h">
-      <h2 className="pl-card-title" id="pl-composer-h">{I.composer}</h2>
-      <fieldset className="pl-field">
-        <legend className="pl-label">{I.what}</legend>
-        <div className="pl-chips" role="radiogroup" aria-label={I.what}>
-          {SUGGESTION_KINDS.map(k => (
-            <button key={k.id} type="button" role="radio" aria-checked={kind === k.id} className={`pl-chip${kind === k.id ? ' is-on' : ''}`} onClick={() => setKind(k.id)}>
-              {kind === k.id && <Check width={14} height={14} aria-hidden="true" />}{I.kinds[k.id] || k.label}
-            </button>
-          ))}
-        </div>
-      </fieldset>
-      <fieldset className="pl-field">
-        <legend className="pl-label">{I.forWhat} <span className="pl-opt">{COPY.planner.change.optional}</span></legend>
-        <div className="pl-chips" role="radiogroup" aria-label={I.forWhat}>
-          {SUGGESTION_GOALS.map(g => (
-            <button key={g.id} type="button" role="radio" aria-checked={goal === g.id} className={`pl-chip${goal === g.id ? ' is-on' : ''}`} onClick={() => setGoal(goal === g.id ? '' : g.id)}>
-              {goal === g.id && <Check width={14} height={14} aria-hidden="true" />}{g.label}
-            </button>
-          ))}
-        </div>
-      </fieldset>
-      <div className="pl-field">
-        <label className="pl-label" htmlFor="pl-idea-about">{I.about}</label>
-        <textarea id="pl-idea-about" className="pl-textarea" rows={3} maxLength={1000} value={text} placeholder={I.aboutPlaceholder} onChange={(e) => { setText(e.target.value.slice(0, 1000)); if (error) setError(''); }} />
-      </div>
+    <Sheet title={S.title} onClose={onClose} busy={busy} className="pl-ideasheet" confirm={{ label: S.send, onClick: send, disabled: uploading, icon: <Send01 width={20} height={20} aria-hidden="true" /> }}>
+      <label className="v-sr-only" htmlFor="pl-idea-text">{S.title}</label>
+      <textarea id="pl-idea-text" ref={boxRef} className="pl-textarea pl-idea-text" rows={5} maxLength={1000} value={text} placeholder={S.placeholder} onChange={(e) => { setText(e.target.value.slice(0, 1000)); if (error) setError(''); }} />
       {photos.length > 0 && (
-        <div className="pl-photos" role="group" aria-label={I.photos}>
+        <div className="pl-photos" role="group" aria-label={S.addPhotos}>
           {photos.map((u, i) => (
             <span key={u} className="pl-photo">
               <img src={u} alt="" width={64} height={64} loading="lazy" decoding="async" />
@@ -96,27 +69,23 @@ function Composer({ onSend }) {
           ))}
         </div>
       )}
-      {dating && (
-        <div className="pl-field">
-          <label className="pl-label" htmlFor="pl-idea-date">{I.dateLabel}</label>
-          <div className="pl-daterow">
-            <input id="pl-idea-date" className="pl-input" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
-            <button type="button" className="pl-iconbtn" onClick={() => { setDate(''); setDating(false); }} aria-label={I.clearDate}><XClose width={16} height={16} aria-hidden="true" /></button>
-          </div>
-        </div>
-      )}
-      <div className="pl-composer-actions">
+      <div className="pl-idea-foot">
         {cloudinaryEnabled && photos.length < PHOTO_MAX && (
           <button type="button" className="pl-btn pl-btn--secondary" onClick={() => fileRef.current?.click()} disabled={uploading} aria-busy={uploading ? 'true' : undefined}>
-            <Camera01 width={16} height={16} aria-hidden="true" />{uploading ? I.uploading : I.photos}
+            <Camera01 width={16} height={16} aria-hidden="true" />{uploading ? I.uploading : S.addPhotos}
           </button>
         )}
-        {!dating && <button type="button" className="pl-btn pl-btn--secondary" onClick={() => setDating(true)}><CalendarDate width={16} height={16} aria-hidden="true" />{I.date}</button>}
-        <button type="button" className="pl-btn pl-send-idea" onClick={send} disabled={busy || uploading} aria-busy={busy ? 'true' : undefined}><Send01 width={16} height={16} aria-hidden="true" />{busy ? I.sending : I.send}</button>
+        <div className="pl-chips" role="radiogroup" aria-label={S.what}>
+          {['post', 'video'].map(k => (
+            <button key={k} type="button" role="radio" aria-checked={kind === k} className={`pl-chip${kind === k ? ' is-on' : ''}`} onClick={() => setKind(k)}>
+              {kind === k && <Check width={14} height={14} aria-hidden="true" />}{S.kinds[k]}
+            </button>
+          ))}
+        </div>
         <input ref={fileRef} type="file" accept={ACCEPT_ATTR} multiple hidden onChange={(e) => { pickFiles(e.target.files); e.target.value = ''; }} />
       </div>
       {error && <p className="pl-formerr" role="alert">{error}</p>}
-    </section>
+    </Sheet>
   );
 }
 
@@ -126,7 +95,7 @@ function Idea({ s }) {
   const goal = SUGGESTION_GOALS.find(g => g.id === s.goal);
   const line = prog.state === 'declined' ? (s.note || I.line.declined) : I.line[prog.state];
   return (
-    <li className="pl-card pl-idea">
+    <li className="pl-idea">
       <div className="pl-card-head">
         <p className="pl-idea-subject">{s.subject}</p>
         <span className="pl-muted">{shortDate(String(s.createdAt || '').slice(0, 10))}</span>
@@ -143,18 +112,9 @@ function Idea({ s }) {
   );
 }
 
-export default function IdeasScreen({ suggestions, onSend }) {
-  const I = COPY.planner.ideas;
-  return (
-    <>
-      <h1 className="pl-h1">{I.title}</h1>
-      {onSend && <Composer onSend={onSend} />}
-      <section className="pl-week-group" aria-labelledby="pl-yours-h">
-        <h2 className="pl-h2" id="pl-yours-h">{I.yours}</h2>
-        {suggestions.length
-          ? <ul className="pl-rows pl-ideas">{suggestions.map(s => <Idea key={s.id} s={s} />)}</ul>
-          : <Empty {...COPY.planner.empty.ideas} kind="ideas" />}
-      </section>
-    </>
-  );
+/* Your ideas (Less Clutter: a row on Settings, its own focused page): what they sent and where each one is. The composer is the + now. */
+export default function IdeasScreen({ suggestions }) {
+  return suggestions.length
+    ? <ul className="pl-rows pl-ideas">{suggestions.map(s => <Idea key={s.id} s={s} />)}</ul>
+    : <Empty {...COPY.planner.ideasNone} kind="ideas" />;
 }

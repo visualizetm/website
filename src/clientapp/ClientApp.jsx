@@ -82,7 +82,7 @@ export default function ClientApp() {
           <Route path={appPath('/')} element={gate(home)} />
           <Route path={`${APP_BASE}/c/:token`} element={gate(<TokenDoor me={me} onSignedIn={signedIn} />)} />
           <Route path={`${APP_BASE}/planner/:token`} element={gate(<TokenDoor me={me} onSignedIn={signedIn} />)} />
-          <Route path={`${APP_BASE}/planner`} element={gate(me?.signedIn ? <InMain><Planner api="/api/planner" onSignIn={signInAgain} back={me.portal ? appPath('/') : ''} settingsHref={appPath('/settings')} /></InMain> : <Navigate to={appPath('/')} replace />)} />
+          <Route path={`${APP_BASE}/planner`} element={gate(me?.signedIn ? <InMain><Planner api="/api/planner" onSignIn={signInAgain} back={me.portal ? appPath('/') : ''} settingsHref={appPath('/settings')} textRob={me.textRob || ''} /></InMain> : <Navigate to={appPath('/')} replace />)} />
           <Route path={`${APP_BASE}/settings`} element={gate(me?.signedIn ? <Settings me={me} onSignedOut={signedOut} /> : <Navigate to={appPath('/')} replace />)} />
           <Route path="*" element={<Navigate to={appPath('/')} replace />} />
         </Routes>

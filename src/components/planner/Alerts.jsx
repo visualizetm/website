@@ -3,6 +3,10 @@ import { useEffect, useState } from 'react';
 import Bell01 from '@untitled-ui/icons-react/build/esm/Bell01';
 import { COPY } from '../../shared/copy';
 import { Sheet } from './parts';
+import { smsHref } from '../../lib/linkSend';
+import Lightbulb02 from '@untitled-ui/icons-react/build/esm/Lightbulb02';
+import MessageTextSquare01 from '@untitled-ui/icons-react/build/esm/MessageTextSquare01';
+import ChevronRight from '@untitled-ui/icons-react/build/esm/ChevronRight';
 
 /* The Alerts sheet (Planner v2, part 3), opened by the bell in the top bar. Turn on alerts saves this device through the planner's
  * own door (push_on, the portal's shared toggle: a device turned on in the portal is already on here). An iPhone shows alerts only
@@ -17,8 +21,11 @@ const keyBytes = (b64) => { const pad = '='.repeat((4 - (b64.length % 4)) % 4); 
 const worker = () => Promise.race([navigator.serviceWorker.ready, new Promise(r => setTimeout(() => r(null), 3000))]);
 
 /* settingsHref (the client app): the panel's Settings, where Sign out is, as a text link at the bottom of the sheet. */
-export default function AlertsSheet({ alerts, onClose, send, onAlerts, settingsHref = '' }) {
+/* Less Clutter: this is the planner's Settings (the gear on Home): Tell me when (the device and the three alerts switches), then
+   Add to Home Screen, Your ideas and Text Rob as rows, and the app's Settings (where Sign out is) as a text link. */
+export default function AlertsSheet({ alerts, onClose, send, onAlerts, settingsHref = '', onIdeas = null, textRob = '' }) {
   const A = COPY.planner.alerts;
+  const ST = COPY.planner.settings;
   const supported = pushSupported();
   const hint = !supported && isIOS() && !standalone();
   const [on, setOn] = useState(false);
@@ -67,7 +74,8 @@ export default function AlertsSheet({ alerts, onClose, send, onAlerts, settingsH
   };
 
   return (
-    <Sheet title={A.title} onClose={onClose} busy={busy === 'device'}>
+    <Sheet title={ST.title} onClose={onClose} busy={busy === 'device'} className="pl-settings">
+      <h3 className="pl-label pl-settings-h">{ST.tellMe}</h3>
       <div className="pl-alerts-device">
         <span className="pl-alerts-bell" aria-hidden="true"><Bell01 width={20} height={20} /></span>
         <div className="pl-alerts-text">
@@ -79,21 +87,32 @@ export default function AlertsSheet({ alerts, onClose, send, onAlerts, settingsH
         ? <button type="button" className="pl-btn pl-btn--secondary pl-btn--full" onClick={turnOff} disabled={!!busy} aria-busy={busy === 'device' ? 'true' : undefined}>{A.turnOff}</button>
         : <button type="button" className="pl-btn pl-btn--lg pl-btn--full pl-alerts-on" onClick={turnOn} disabled={!!busy} aria-busy={busy === 'device' ? 'true' : undefined}>{A.turnOn}</button>)}
       <fieldset className="pl-field pl-switches">
-        <legend className="pl-label">{A.which}</legend>
+        <legend className="v-sr-only">{ST.tellMe}</legend>
         {['review', 'today', 'ideas'].map(key => (
           <button key={key} type="button" role="switch" aria-checked={alerts[key] ? 'true' : 'false'} className="pl-switch" onClick={() => flip(key)} disabled={!!busy} aria-busy={busy === key ? 'true' : undefined}>
-            <span className="pl-switch-text"><span className="pl-switch-name">{A.switches[key]}</span><span className="pl-switch-help">{A.help[key]}</span></span>
+            <span className="pl-switch-text"><span className="pl-switch-name">{ST.switches[key]}</span><span className="pl-switch-help">{A.help[key]}</span></span>
             <span className="pl-switch-knob" aria-hidden="true"><span /></span>
           </button>
         ))}
       </fieldset>
       {said && <p className="pl-hint" role="status">{said}</p>}
+      <ul className="pl-setrows">
+        {hint && <li className="pl-setrow pl-setrow--text"><span className="pl-setrow-name">{ST.homeScreen}</span><span className="pl-muted">{ST.homeScreenLine}</span></li>}
+        {onIdeas && <li><button type="button" className="pl-setrow" onClick={() => { onClose(); onIdeas(); }}><Lightbulb02 width={18} height={18} aria-hidden="true" /><span className="pl-setrow-name">{ST.ideas}</span><ChevronRight width={16} height={16} aria-hidden="true" /></button></li>}
+        {textRob && <li><a className="pl-setrow" href={smsHref(textRob, '')}><MessageTextSquare01 width={18} height={18} aria-hidden="true" /><span className="pl-setrow-name">{ST.textRob}</span><ChevronRight width={16} height={16} aria-hidden="true" /></a></li>}
+      </ul>
     {settingsHref && <Link className="pl-alerts-settings" to={settingsHref} onClick={onClose}>{COPY.clientApp.settings.link}</Link>}
     </Sheet>
   );
 }
 
 export const alertsStyles = `
+  .pl-settings-h { margin: 0; }
+  .pl-setrows { list-style: none; margin: var(--v-space-2) 0 0; padding: 0; }
+  .pl-setrow { display: flex; align-items: center; gap: var(--v-space-3); width: 100%; min-height: var(--v-row, 52px); padding: 0; border: 0; border-bottom: 1px solid var(--v-border); background: transparent; color: var(--v-text); font: inherit; font-size: var(--v-text-md); line-height: var(--v-lh-md); text-align: left; text-decoration: none; cursor: pointer; }
+  .pl-setrow--text { flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; padding: var(--v-space-2) 0; cursor: default; }
+  .pl-setrow-name { flex: 1; min-width: 0; font-weight: var(--v-weight-semibold); }
+  .pl-setrow:focus-visible { outline: 2px solid var(--v-border-focus); outline-offset: 2px; border-radius: var(--v-radius-sm); }
   .pl-alerts-device { display: flex; align-items: flex-start; gap: var(--v-space-3); }
   .pl-alerts-bell { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: var(--v-tap); height: var(--v-tap); border-radius: 50%; background: var(--v-red-soft); color: var(--v-red-highlight); }
   .pl-alerts-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
