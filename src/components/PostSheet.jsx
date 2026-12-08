@@ -471,7 +471,7 @@ function PostOverview({ p, post, kind, shape, st, pics, client, who, readOnly, m
         {pics.map((s, i) => {
           const src = safeHref(s.url);
           return (
-            <button key={`${s.url}-${i}`} type="button" className="ps-pic" onClick={() => setStep('picture')} aria-label={pics.length > 1 ? `Picture ${i + 1} of ${pics.length}` : 'Picture'}>
+            <button key={`${s.url}-${i}`} type="button" className="ps-pic img-fit" onClick={() => setStep('picture')} aria-label={pics.length > 1 ? `Picture ${i + 1} of ${pics.length}` : 'Picture'}>
               {src ? <img src={src} alt="" loading="lazy" decoding="async" /> : <Icon icon="Image01" size={20} />}
             </button>
           );

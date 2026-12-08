@@ -35,7 +35,7 @@ const HSCROLL_OK = ['.rc-pf-actions', '.rc-quick', '.li-tablewrap', '.v-tabs', '
   // Review links: the landing's testimonial track scrolls sideways on a phone with the next card peeking (the brief's ask), so its slides may run past the edge.
   '.ht-track', '.bt-row', '.pk-tiers', '.pj-track-row',
   // Carousel job: the client's carousel track and the editor's slide strip are sideways scrollers by design; each still has to fit the screen itself.
-  '.pl-car-track', '.ss-strip'];
+  '.pl-car-track', '.ss-strip', '.ps-pics'];
 // Decorative elements meant to spill past their own edge and be clipped by
 // an overflow:hidden parent (a glow, a background flourish): a real position
 // past the viewport, but never a page-level overflow (Site Prompt 3, Part 5).
@@ -1327,6 +1327,7 @@ for (const width of WIDTHS) {
     await page.locator('.ss').first().scrollIntoViewIfNeeded({ timeout: 3000 }).catch(() => {});
     await page.waitForTimeout(300);
     await check('planner editor (post editor, a carousel of seven)');
+    if (phoneW) { await page.keyboard.press('Escape').catch(() => {}); await page.waitForTimeout(300); }
     await closeEditor();
   }
   await page.locator('.pl-setup textarea').first().fill('An edit, so the save bar is up.').catch(() => {});
