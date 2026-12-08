@@ -124,9 +124,10 @@ for (const width of [390, 1280]) {
     ok(await until(page, 'text=This link expired.'), 'an expired link says so');
     await appSignIn(page, APP_PLANNER_TOKEN, BASE);
     await go(page, '/app');
-    ok(await until(page, '.pl-needs') && /\/app\/planner$/.test(page.url()), 'a planner only client lands on the planner');
-    await page.getByRole('button', { name: 'Alerts' }).click().catch(() => {});
-    ok(await until(page, '.pl-alerts-settings'), 'the planner\'s Alerts sheet carries the Settings link');
+    /* Less Clutter: Home is the greeting and the Review button; Alerts are in Settings (the gear), which carries the app's Settings link. */
+    ok(await until(page, '.pl-review-now') && /\/app\/planner$/.test(page.url()), 'a planner only client lands on the planner');
+    await page.locator('.pl-gear').click().catch(() => {});
+    ok(await until(page, '.pl-alerts-settings'), "the planner's Settings sheet carries the app's Settings link");
     await appSignIn(page, '', BASE);
     await go(page, '/app/planner');
     ok(await until(page, '.ca-door-title:has-text("Your panel.")') && /\/app$/.test(page.url()), 'with no session the planner sends the device to Sign in');
@@ -167,7 +168,8 @@ for (const width of [390, 1280]) {
   {
     const { ctx, page, posts } = await fresh(width, { admin: true });
     await go(page, '/admin/clients/L11/planner');
-    if (width < 768) { await until(page, 'text=Client link', 8000); await page.getByRole('button', { name: /Client link/ }).first().click().catch(() => {}); }
+    /* Less Clutter: on a phone the client link is in the board's more menu. */
+    if (width < 768) { await until(page, '.sh-top [data-action="more"]', 8000); await page.locator('.sh-top [data-action="more"]').click().catch(() => {}); await page.getByRole('menuitem', { name: 'Client link' }).click().catch(() => {}); }
     ok(await until(page, '.pl-invite .ps-code-line', 8000) && /^Code: not set yet$/.test((await page.locator('.pl-invite .ps-code-line').innerText()).trim()), "the planner's Their link card says whether the client's code is set");
     ok(await page.locator('.pl-invite .ps-code-reset').count() === 0, 'with no code set, the planner card offers no Reset code');
     ok(!/no password/i.test(await page.locator('.pl-invite').innerText({ timeout: 5000 }).catch(() => 'no password')), 'the planner card no longer says there is no password');
@@ -182,11 +184,13 @@ for (const width of [390, 1280]) {
     ok(await until(page, '.pt-cards') && /Preview as the client/.test(await page.locator('.ca-preview-note').innerText()), "the portal preview draws the client's cards under the preview line");
     ok(await page.locator('[data-preview-card="approvals"]').count() === 1 && await page.getByRole('button', { name: 'Approve' }).count() === 0 && await page.locator('.pt-switch').count() === 0 && await page.locator('.pt-settings-link').count() === 0, 'the portal preview has no write control: approvals, reorder, a site change and pings show their title and one line');
     await go(page, '/admin/preview/planner/L11');
-    ok(await until(page, '.pl-needs') && await page.getByRole('button', { name: 'Alerts' }).count() === 0, 'the planner preview draws the month, with no bell');
+    ok(await until(page, '.pl-review-now') && await page.locator('.pl-gear').count() === 0 && await page.locator('.pl-fab').count() === 0, 'the planner preview draws Home, with no gear and no +');
     await page.locator('.pl-review-now').click().catch(() => {});
-    ok(await until(page, '.pl-review') && await page.locator('.pl-actionbar').count() === 0, 'Review mode in the preview has no approve or change bar');
+    ok(await until(page, '.pl-review') && await page.locator('.pl-actionbar').count() === 0 && await page.locator('.pl-preview-note').count() === 1, 'Review in the preview has no approve or change bar, only the quiet preview line');
+    await page.locator('.pl-preview-approved').click().catch(() => {});
+    ok(await until(page, '.pl-approved') && await page.locator('.pl-save').count() === 0, "See what they see after approving opens the Approved screen, with no Save");
     await go(page, '/admin/preview/planner/L11?tab=ideas');
-    ok(await until(page, '.pl-ideas, .pl-screen') && await page.locator('.pl-composer').count() === 0, 'Ideas in the preview has no composer');
+    ok(await until(page, '.pl-ideas, .pl-screen') && await page.locator('.pl-ideasheet, .pl-fab').count() === 0, 'Your ideas in the preview has no composer and no +');
     ok(posts.length === 0, `nothing was posted from either preview (${posts.join(' | ')})`);
     await ctx.close();
   }

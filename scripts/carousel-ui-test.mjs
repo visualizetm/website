@@ -197,7 +197,9 @@ for (const width of [390, 1280]) {
     await page.locator('.pl-car-track').focus(); await page.keyboard.press('ArrowRight'); await page.waitForTimeout(600);
     await page.locator('.pl-ask').click();
     await until(page, '[role="dialog"]');
-    await page.getByRole('radio', { name: 'Different photo' }).click().catch(() => {});
+    /* Less Clutter: the change sheet's rows; The picture names the slide on view. */
+    ok(/Picture 2 of 4/.test(await page.locator('[data-reason="photo"]').innerText()), 'the change sheet names the picture on view (Picture 2 of 4)');
+    await page.locator('[data-reason="photo"]').click().catch(() => {});
     await page.locator('.pl-send-change').click();
     await page.waitForTimeout(800);
     const ch = sent.find(b => b.action === 'request-change');
@@ -240,13 +242,13 @@ for (const width of [390, 1280]) {
   /* The List and the feed. */
   {
     const { ctx, page } = await client(width);
-    await page.goto(`${BASE}/app/planner?tab=plan`, { waitUntil: 'domcontentloaded' });
-    await until(page, '.pl-seg');
-    await page.getByRole('radio', { name: 'List' }).first().click();
-    await page.waitForTimeout(400);
-    const row = page.locator('.pl-row').filter({ hasText: 'Four kitchens' }).first();
-    ok((await row.locator('.pl-row-sub').innerText()).trim() === 'Carousel, 4 slides' && /Carousel, 4 slides/.test(await row.locator('.v-stretch').getAttribute('aria-label')), 'the List says Carousel, 4 slides under the caption, and the row names it');
-    ok(await page.locator('.pl-row').filter({ hasText: 'Peach dumplings' }).first().locator('.pl-row-sub').count() === 0, 'a single picture row has no carousel line');
+    /* Less Clutter: Calendar's list is the default; a carousel row names it and its thumbnail carries the stack; the feed is a view in the more menu. */
+    await page.goto(`${BASE}/app/planner?tab=calendar`, { waitUntil: 'domcontentloaded' });
+    await until(page, '.pl-frow');
+    const row = page.locator('.pl-frow').filter({ hasText: 'Four kitchens' }).first();
+    ok(/Carousel, 4 slides/.test(await row.locator('.v-stretch').getAttribute('aria-label')) && await row.locator('.pl-media-stack[aria-label="4 pictures"]').count() === 1, 'a carousel row names it (Carousel, 4 slides) and its thumbnail carries the stack and the count');
+    ok(!/Carousel/.test(await page.locator('.pl-frow').filter({ hasText: 'Peach dumplings' }).first().locator('.v-stretch').getAttribute('aria-label')), 'a single picture row has no carousel line');
+    await page.locator('.pl-cal-more').click(); await page.waitForTimeout(300);
     await page.getByRole('radio', { name: 'Feed' }).first().click();
     await page.waitForTimeout(400);
     ok(await page.locator('.pl-media-stack[aria-label="4 pictures"]').count() === 1 && await page.locator('.pl-media-stack[aria-label="7 pictures"]').count() === 1, 'the feed shows the cover with the stack icon and the count');

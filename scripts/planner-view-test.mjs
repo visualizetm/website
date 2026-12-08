@@ -124,5 +124,29 @@ eq(V.timelineOf(P('t', '2026-12-16', 'approved')).map(s => `${s.id}:${s.done}`),
 eq(V.timelineOf(P('t', '2026-12-16', 'posted', { postedAt: '2026-12-16T15:00:00.000Z' }))[2], { id: 'posted', done: true, at: '2026-12-16' }, 'posted carries the day it went up');
 ok(!V.hasPrevious(P('t', '', 'review')) && V.hasPrevious(P('t', '', 'review', { previous: { imageUrl: 'x', caption: '', note: '' } })), 'a previous draft shows only when the read carries one');
 
+/* Less Clutter (the planner's own job): the helpers the new Home, Calendar, Review and Approved screens read. */
+eq([0, 1, 2, 5, 6].map(V.reviewMinutes), [1, 1, 1, 2, 2], 'about half a minute a post, at least a minute');
+{
+  const T = '2026-12-08';
+  const items = [P('a', '2026-12-08', 'review'), P('b', '2026-12-09', 'approved'), P('c', '2026-12-09', 'making'), P('d', '2026-12-10', 'posted'), P('e', '2026-12-20', 'approved'), P('f', '2026-12-01', 'approved'), { ...P('g', '2026-12-11', 'live'), kind: 'ad', ad: { name: 'Winter ad', startDate: '2026-12-11' } }];
+  eq(['2026-12-08', '2026-12-09', '2026-12-10', '2026-12-12'].map(k => V.dayTone(items, k)), ['needs', 'approved', 'approved', ''], "a day is red while something needs them, green once it is approved or up, nothing when nothing waits");
+  eq(V.readyToPost(items, T).map(i => i.id), ['b', 'e'], 'Ready to post: approved posts due today or next, soonest first, never one already past');
+  eq(V.readyToPost(items, T, 1).map(i => i.id), ['b'], 'and it keeps its cap');
+  eq(['review', 'approved', 'posted', 'live', 'making'].map(st => V.rowDot({ status: st })), ['needs', 'approved', 'done', 'done', ''], "a row's dot: red needs you, green approved, grey up already, none while it is made");
+  const L = V.calendarList(items, T, 'posts');
+  eq([L.week.map(i => i.id), L.later.map(i => i.id), L.earlier.map(i => i.id)], [['a', 'b', 'c', 'd'], ['e'], ['f']], 'the Calendar list: This week (today to Sunday), Coming up, Earlier');
+  eq(V.calendarList(items, T, 'ads').week.map(i => i.id), ['g'], 'Ads is its own segment');
+  eq(V.calendarCounts(items), { posts: 6, ads: 1, needs: 1, approved: 3 }, 'the counts for the segment and the dots line');
+  eq(['09:00', '12:30', '00:05', '17:00', 'x'].map(V.timeWords), ['9:00 AM', '12:30 PM', '12:05 AM', '5:00 PM', ''], 'times in words');
+  eq(V.whenWords({ date: T, time: '09:00' }, T), 'Today, Tue Dec 8 at 9:00 AM', 'today, in words');
+  eq(V.whenWords({ date: '2026-12-09' }, T), 'Tomorrow, Wed Dec 9', 'tomorrow, with no time');
+  eq(V.whenWords({ kind: 'ad', ad: { startDate: '2026-12-12' } }, T), 'Sat Dec 12', "an ad's start");
+  eq(V.whenWords({ date: '' }, T), '', 'no date, no words');
+  eq([V.rowWhen({ date: T, time: '09:00' }, T), V.rowWhen({ date: '2026-12-10', time: '18:00' }, T), V.rowWhen({ date: '2026-12-20', time: '10:00' }, T)], ['Today 9:00 AM', 'Thu 6:00 PM', 'Dec 20, 10:00 AM'], 'a row says the weekday this week and the date after');
+  eq(V.shortTitle({ caption: 'Peach dumplings, back on the menu this Friday and every Friday after' }), 'Peach dumplings, back on the menu this...', 'a long caption is cut at a word');
+  eq(V.shortTitle({ caption: 'Short one\nsecond line' }), 'Short one', 'only the first line');
+  eq(V.shortTitle({ kind: 'ad', ad: { name: 'Winter ad' } }), 'Winter ad', "an ad's name");
+}
+
 console.log(fails ? `\n${fails} of ${n} failing.` : `\nAll ${n} planner view checks pass.`);
 process.exit(fails ? 1 : 0);

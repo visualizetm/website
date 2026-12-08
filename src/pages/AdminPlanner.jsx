@@ -22,7 +22,7 @@ import PostSheet, { postSheetStyles } from '../components/PostSheet';
 import { ActivityStrip, Board, MonthCalendar, plannerBoardStyles } from '../components/PlannerBoard';
 import { activityOf, approvalDays, approvalLine, sendable } from '../lib/plannerBoard';
 import ListSearch from '../components/ListSearch';
-import { CLIENT_APP_BASE } from '../shared/portalModules';
+import { CLIENT_APP_BASE, portalFirstName } from '../shared/portalModules';
 import { previewPath } from '../lib/adminPaths';
 
 /* The Content Planner editor (planner prompt 2), one page per client at
@@ -372,19 +372,38 @@ export default function AdminPlanner({
     if (phone && onOpenPostPath && lead) onOpenPostPath(String(lead._id), String(p._id));
     else setOpenId(String(p._id));
   }, [phone, onOpenPostPath, lead]);
-  const closePost = useCallback(() => { if (composing) onBack?.(); else setOpenId(null); }, [composing, onBack]);
+  /* Back saves first: on a phone the editor's Back is the planner's own leave (autosave has usually written it already). */
+  const closePost = useCallback(() => { if (composing) leave(); else setOpenId(null); }, [composing, leave]);
   useEffect(() => { try { document.querySelector('.pl-scroll')?.scrollTo({ top: 0 }); } catch { /* old browsers */ } }, [composing, postId]);
   /* A phone's toolbar collapses into the top bar's one declared action (the chrome rule: Back plus one) and the month's menu: Send n for
      approval when something is ready, else New post; New post, Copy across, Add ad and Add reel are always in the menu. */
-  const sendCount = useMemo(() => postsOf(posts, lead?._id).filter(p => p.month === month).map(p => ({ ...p, ...(postDrafts[String(p._id)] || {}) })).filter(sendable).length, [posts, lead, month, postDrafts]);
-  const rootActions = phone && !readOnly && lead?.planner?.enabled ? [
-    sendCount ? { id: 'send', label: `Send ${sendCount} for approval`, icon: 'Send01', onClick: () => sendBatchRef.current?.() } : { id: 'new', label: 'New post', icon: 'Plus', onClick: () => addPostRef.current?.() },
-  ] : undefined;
+  /* Less Clutter: a phone's board keeps two top bar actions, New post (+) and more (the other views, Setup, the client link, Copy across,
+     Add ad, Add reel, Preview as the client). Send n for approval is the red button above the list. */
+  /* The list is fixed at this render (the functions it runs are defined further down, so each item calls through actRef). */
+  const actRef = useRef({});
+  const viaRef = (id) => () => actRef.current[id]?.();
+  const on = !!lead?.planner?.enabled;
+  const moreMenu = [
+    ...(view !== 'board' ? [{ id: 'view-board', label: 'Board view', icon: 'Rows01', onSelect: () => setView('board') }] : []),
+    ...(view !== 'calendar' ? [{ id: 'view-calendar', label: 'Calendar view', icon: 'Calendar', onSelect: () => setView('calendar') }] : []),
+    ...(view !== 'ideas' ? [{ id: 'view-ideas', label: 'Ideas', icon: 'Lightbulb02', onSelect: () => setView('ideas') }] : []),
+    'divider',
+    { id: 'setup', label: 'Setup', icon: 'Settings01', onSelect: viaRef('setup') },
+    ...(on ? [{ id: 'link', label: 'Client link', icon: 'Link01', onSelect: viaRef('link') }, { id: 'copy', label: 'Copy last month across', icon: 'Copy01', onSelect: viaRef('copy') }, { id: 'add-ad', label: 'Add ad', icon: 'Zap', onSelect: viaRef('ad') }, { id: 'add-video', label: 'Add reel', icon: 'Play', onSelect: viaRef('reel') }, { id: 'preview', label: 'Preview as the client', icon: 'Eye', onSelect: viaRef('preview') }] : []),
+  ];
+  const rootActions = phone && !readOnly ? (on ? [
+    { id: 'new', label: 'New post', icon: 'Plus', onClick: () => addPostRef.current?.() },
+    { id: 'more', label: 'More', icon: 'DotsHorizontal', menu: moreMenu },
+  ] : [{ id: 'more', label: 'More', icon: 'DotsHorizontal', menu: moreMenu }]) : undefined;
   const sendBatchRef = useRef(null);
   const addPostRef = useRef(null);
   useTopBar(composing
-    ? { title: composerPost ? (kindOf(composerPost) === 'ad' && composerPost.ad?.name ? composerPost.ad.name : postLabel(composerPost)) : 'Post', back: closePost }
-    : { title: inStep ? step : (lead?.business || 'Planner'), back: inStep ? closeStep : leave, actions: inStep ? [{ id: 'done', label: 'Done', icon: 'Check', onClick: closeStep }] : rootActions });
+    ? { title: composerPost ? (kindOf(composerPost) === 'ad' && composerPost.ad?.name ? composerPost.ad.name : postLabel(composerPost)) : 'Post', back: closePost,
+      actions: readOnly || !composerPost ? undefined : [{ id: 'more', label: 'More', icon: 'DotsHorizontal', menu: [
+        ...(on ? [{ id: 'preview', label: 'Preview as the client', icon: 'Eye', onSelect: viaRef('preview') }] : []),
+        { id: 'delete', label: kindOf(composerPost) === 'ad' ? 'Delete ad' : 'Delete post', icon: 'Trash01', danger: true, onSelect: viaRef('del') },
+      ] }] }
+    : { title: inStep ? step : phone ? `${lead?.business || 'Client'} planner` : (lead?.business || 'Planner'), back: inStep ? closeStep : leave, actions: inStep ? [{ id: 'done', label: 'Done', icon: 'Check', onClick: closeStep }] : rootActions });
   /* The push for a new idea lands on ?ideas=1: on a phone that is the Ideas step, on a computer the inbox is already on the page. */
   useEffect(() => { if (openIdeas) setView('ideas'); }, [openIdeas]);
   /* Opening the Ideas view is Rob seeing them: each idea he has not seen yet is stamped seenAt (the client's tracker reads it). */
@@ -615,6 +634,7 @@ export default function AdminPlanner({
   const ctx = { lastViewedAt: lead.planner?.lastViewedAt || '', now: Date.now(), today: dayKeyLocal(new Date()) };
   const toSend = monthItems.filter(sendable);
   const viewOptions = [{ id: 'board', label: 'Board' }, { id: 'calendar', label: 'Calendar' }, { id: 'ideas', label: `Ideas · ${ideas.length}` }];
+  actRef.current = { setup: () => openStep('Setup'), link: () => openStep('Link'), copy: copyLastMonth, ad: () => addItem({ kind: 'ad' }), reel: () => addItem({ format: 'video' }), preview: () => { if (previewUrl) window.open(previewUrl, '_blank', 'noopener'); }, del: () => { if (composerPost) removePost(composerPost); } };
   const previewUrl = token ? previewPath('planner', lead._id) : ''; // Rob's read only preview on the admin host, never the client's own door
   const pickStrip = (id) => { if (id === 'ideas') { setView('ideas'); return; } setView('board'); setBoardPick(id); };
   const lastLabel = monthLabel(shiftMonth(month, -1)).split(' ')[0];
@@ -629,7 +649,8 @@ export default function AdminPlanner({
             <Stagger className="v-stack">
               {open
                 ? <PostSheet post={open} draft={postDrafts[String(open._id)] || {}} client={name} lastHashtags={lastHashtags} hashtagSets={hashtagSets} previewUrl={previewUrl}
-                    readOnly={readOnly} asPage focusImage={!!freshId && String(open._id) === freshId} onWrite={(next) => writePost(open._id, next)} onDelete={() => removePost(open)} onClose={closePost} />
+                    readOnly={readOnly} asPage who={portalFirstName(lead) || name} onSend={(po) => movePostTo(po, 'review')}
+                    focusImage={!!freshId && String(open._id) === freshId} onWrite={(next) => writePost(open._id, next)} onDelete={() => removePost(open)} onClose={closePost} />
                 : <Card><EmptyState icon="Image01" title="That post is not here" description="It may have been deleted, or it belongs to another month." action={<Button onClick={closePost}>Back to the planner</Button>} /></Card>}
             </Stagger>
           </div>
@@ -644,6 +665,8 @@ export default function AdminPlanner({
   return (
     <PageShell className="aa-main aa-main--wide pl-page sb-host">
       <ScrollArea wide className="pl-scroll">
+        {/* A phone says the client's name in the top bar and keeps Preview in the more menu: one quiet line here, no header block. */}
+        {phone ? (lead.planner?.enabled && <p className="pl-quiet pl-phquiet">{quiet}</p>) : (
         <div className="pl-topbar">
           <Row gap={2} align="center" justify="between" wrap>
             <Stack gap={0} style={{ minWidth: 0 }}>
@@ -659,6 +682,7 @@ export default function AdminPlanner({
               onClick={() => window.open(previewUrl, '_blank', 'noopener')}>Preview as {name}</Button>
           </Row>
         </div>
+        )}
 
         <div className="pl-page-body">
           {error && !mine.length ? (
@@ -670,17 +694,23 @@ export default function AdminPlanner({
             </Stack>
           ) : (
             <Stagger className="v-stack" style={{ gap: 'var(--v-space-4)' }}>
-              {!inStep && draft.enabled && <ActivityStrip act={act} client={name} onPick={pickStrip} columns={wideBoard ? 5 : undefined} />}
-              {phone && !step && (
-                <Stack gap={2}>
-                  <ListRow title="Setup" subtitle={!draft.enabled ? 'Off' : `On, ${cap} a month`} onClick={() => openStep('Setup')} />
-                  {draft.enabled && url && <ListRow title="Client link" subtitle="Share or regenerate" onClick={() => openStep('Link')} />}
-                </Stack>
-              )}
+              {!inStep && !phone && draft.enabled && <ActivityStrip act={act} client={name} onPick={pickStrip} columns={wideBoard ? 5 : undefined} />}
+              {phone && !step && !draft.enabled && <ListRow title="Setup" subtitle="Off" onClick={() => openStep('Setup')} />}
               {phone && step === 'Setup' && setupCard}
               {phone && step === 'Link' && inviteCard}
 
-              {!inStep && (
+              {/* A phone: the month switcher, then Send n for approval in red, then the board's one segment. */}
+              {!inStep && phone && draft.enabled && (
+                <div className="pl-phmonth">
+                  <Row gap={1} align="center" justify="between" wrap={false}>
+                    <IconButton icon="ChevronLeft" label="Previous month" variant="ghost" onClick={() => setMonth(m => shiftMonth(m, -1))} />
+                    <span className="pl-month-name">{monthLabel(month)}</span>
+                    <IconButton icon="ChevronDown" label="Next month" variant="ghost" className="pl-next" onClick={() => setMonth(m => shiftMonth(m, 1))} />
+                  </Row>
+                  {!readOnly && toSend.length > 0 && <Button full icon="Send01" onClick={sendBatch} loading={sending} className="pl-send-batch">Send {toSend.length} for approval</Button>}
+                </div>
+              )}
+              {!inStep && !phone && (
               <Card className="pl-month">
                 <Row gap={2} align="center" justify="between" wrap>
                   <Row gap={1} align="center">
@@ -760,6 +790,8 @@ const plStyles = `
   .pl-page-title { font-size: var(--v-text-lg); font-weight: 700; color: var(--v-text-1); margin: 0; min-width: 0; }
   .pl-quiet { font-size: var(--v-text-sm); line-height: var(--v-lh-sm); color: var(--v-text-3); }
   .pl-month { gap: var(--v-space-3); }
+  .pl-phmonth { display: flex; flex-direction: column; gap: var(--v-space-3); }
+  .pl-phmonth .pl-month-name { flex: 1; text-align: center; font-size: var(--v-text-xl); }
   .pl-views { align-self: flex-start; max-width: 100%; }
   .pl-preview { max-width: 100%; flex-shrink: 1; min-width: 0; }
   .pl-setup-grid { align-items: start; }

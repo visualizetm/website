@@ -4,6 +4,7 @@ import Check from '@untitled-ui/icons-react/build/esm/Check';
 import { COPY } from '../../shared/copy';
 import { Segmented, Media, Sheet, Empty } from './parts';
 import { MonthBar, MonthGrid, Feed } from './Plan';
+import { slidesOf, carouselAllowed } from '../../shared/slides';
 import { calendarList, calendarCounts, rowDot, rowWhen, shortTitle, kindOf } from '../../lib/plannerView';
 
 /* Calendar (Less Clutter; it was Plan and Ads). The month with Previous and Next, one line with a red dot (how many need their yes)
@@ -21,6 +22,8 @@ function Row({ item, today, onOpen }) {
   const dot = rowDot(item);
   const title = shortTitle(item);
   const when = rowWhen(item, today);
+  const n = slidesOf(item).length;
+  const car = carouselAllowed(item) && n > 1 && !item.video?.url ? COPY.carousel.listLine(n) : ''; // the carousel rule: the row names it (and the thumbnail carries the stack)
   return (
     <li className="pl-frow" data-dot={dot || 'none'}>
       <span className="pl-frow-thumb"><Media item={item} crop="1x1" /></span>
@@ -29,7 +32,7 @@ function Row({ item, today, onOpen }) {
         {when && <span className="pl-frow-when">{when}</span>}
       </span>
       {dot && <span className={`pl-sdot pl-sdot--${dot}`} aria-hidden="true" />}
-      <button type="button" className="pl-cover v-stretch" onClick={() => onOpen(item)} aria-label={[title, when, dot ? K.dot[dot] : ''].filter(Boolean).join(', ')}>{title}</button>
+      <button type="button" className="pl-cover v-stretch" onClick={() => onOpen(item)} aria-label={[title, car, when, dot ? K.dot[dot] : ''].filter(Boolean).join(', ')}>{title}</button>
     </li>
   );
 }

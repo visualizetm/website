@@ -210,6 +210,13 @@ export const COPY = {
       noAdsBody: 'When I plan one for you it shows here.',
     },
     ideasNone: { title: 'No ideas yet', body: 'Tap the + and tell me what you would like to see.' },
+    /* Rob's side (the post editor on a phone): where the post stands, in one line, and the one send. */
+    board: {
+      draftLine: (n) => `Draft, ${n} sees it after you send`,
+      waitingLine: (n) => `With ${n} for approval`,
+      approvedLine: (n) => `${n} approved it`,
+      sendOne: (n) => `Send to ${n} for approval`,
+    },
     needsDot: 'Something needs you',
     /* Statuses in the client's words. Changes sent is a post they asked me to redo. */
     status: { needs: 'Needs you', approved: 'Approved', done: { post: 'Posted', ad: 'Live' }, finished: 'Finished', changes: 'Changes sent', making: { post: 'Making', ad: 'Planned' } },

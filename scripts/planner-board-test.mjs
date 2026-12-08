@@ -181,6 +181,10 @@ seed();
   ok(B.approvalDays(many) === 1, 'only the last twenty decided posts count');
   ok(B.approvalLine(1) === 'usually approves within a day' && B.approvalLine(3) === 'usually approves within 3 days' && B.approvalLine(null) === '', 'the line');
   ok(B.chipTone({ status: 'review', kind: 'ad' }) === 'won' && B.chipTone({ status: 'live', kind: 'ad' }) === 'progress' && B.chipTone({ status: 'approved' }) === 'neutral', 'calendar chips: waiting red, an ad blue, the rest neutral');
+  /* Less Clutter: a phone's board is one segment (All, With the client, Change asked), not four columns of chips. */
+  ok(B.PHONE_SEGS.map(x => x.label).join() === 'All,With the client,Change asked', 'the phone segment: All, With the client, Change asked');
+  ok(B.inPhoneSeg({ status: 'review' }, 'review') && !B.inPhoneSeg({ status: 'approved' }, 'review') && B.inPhoneSeg({ status: 'approved' }, 'all'), 'With the client is what waits on them; All is everything');
+  ok(B.inPhoneSeg({ status: 'making', clientNote: 'New photo please', clientNoteAt: '2026-12-08T10:00:00.000Z', updatedAt: '2026-12-08T10:00:00.000Z' }, 'changes') && !B.inPhoneSeg({ status: 'making' }, 'changes'), 'Change asked is a post they sent back');
 }
 
 fs.rmSync(tmp, { recursive: true, force: true });

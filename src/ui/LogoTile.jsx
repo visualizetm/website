@@ -18,7 +18,7 @@ export default function LogoTile({ src, name = '', size = 'md', fill = false, hi
   useEffect(() => { setState(src ? 'loading' : 'empty'); }, [src]);
   const showImg = !!src && state !== 'failed';
   return (
-    <span className={`v-logo-tile v-logo-tile--${fill ? 'fill' : size}${showImg ? '' : ' is-empty'}${state === 'loaded' ? ' is-loaded' : ''} ${className}`.trim()} data-logo={showImg ? 'image' : 'initials'}>
+    <span className={`v-logo-tile img-fit v-logo-tile--${fill ? 'fill' : size}${showImg ? '' : ' is-empty'}${state === 'loaded' ? ' is-loaded' : ''} ${className}`.trim()} data-logo={showImg ? 'image' : 'initials'}>
       {showImg
         ? <img src={src} alt={`${name} logo`} loading="lazy" decoding="async" onLoad={() => setState('loaded')} onError={() => setState('failed')} />
         : <span className="v-logo-tile-in"><span className="v-logo-tile-ini" aria-hidden="true">{initialsOf(name)}</span>{hint && <span className="v-logo-tile-hint">{hint}</span>}</span>}

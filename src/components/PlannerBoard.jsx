@@ -1,8 +1,8 @@
 import { useMemo, useRef, useState } from 'react';
-import { Card, StatCard, Grid, Chip, Menu, Icon, Pill, Stack, Row, Stagger } from '../ui';
+import { Card, StatCard, Grid, SegmentedControl, Menu, Icon, Pill, Stack, Row, Stagger } from '../ui';
 import { postStatusOf } from '../shared/semantics';
 import { postDateLabel, postLabel, formatOf, kindOf } from '../lib/posts';
-import { BOARD_COLUMNS, columnOf, dragAllowed, menuMoves, flagOf, chipTone } from '../lib/plannerBoard';
+import { BOARD_COLUMNS, columnOf, dragAllowed, menuMoves, flagOf, chipTone, PHONE_SEGS, inPhoneSeg } from '../lib/plannerBoard';
 import Lightbulb02 from '@untitled-ui/icons-react/build/esm/Lightbulb02';
 import Announcement01 from '@untitled-ui/icons-react/build/esm/Announcement01';
 import HoldRow from './HoldRow';
@@ -54,7 +54,7 @@ function BoardCard({ post, client, ctx, onOpen, onMove, readOnly, phone, drag })
         </Stack>
         {moves.length > 0 && <Menu label={`${title} moves`} items={moves} />}
       </Row>
-      {post.status === 'live' && <Pill label={st.label} icon={st.icon} size="sm" variant="soft" style={{ '--sc': st.color }} className="pb-live" />}
+      {!phone && post.status === 'live' && <Pill label={st.label} icon={st.icon} size="sm" variant="soft" style={{ '--sc': st.color }} className="pb-live" />}
       {flag && <span className="pb-flag" role="note">{flag}</span>}
     </Card>
   );
@@ -68,17 +68,20 @@ export function Board({ posts, client, ctx, onOpen, onMove, readOnly, phone, pic
   const [dragFrom, setDragFrom] = useState(null); // { id, col }, for the columns' look
   const fromRef = useRef(null); // the same, read by dragover and drop at once (a fast drag arrives before the state does)
   const [over, setOver] = useState('');
+  /* A phone (Less Clutter): one segment (All, With the client, Change asked, with their counts) over flat rows; where a post stands
+     is the segment it is in, not a pill on the row. The moves are the row's long press and menu, as before. */
   if (phone) {
-    const col = groups.find(g => g.id === pick) || groups[0];
+    const seg = PHONE_SEGS.some(x => x.id === pick) ? pick : 'all';
+    const rows = posts.filter(p => inPhoneSeg(p, seg));
+    const label = (x) => x.label;
     return (
       <Stack gap={3}>
-        <Row gap={2} wrap className="pb-chips" role="group" aria-label="Column">
-          {groups.map(g => <Chip key={g.id} label={`${g.id === 'review' ? 'Waiting' : g.label} (${g.items.length})`} selected={col.id === g.id} onClick={() => onPick(g.id)} aria-label={`${g.label}, ${g.items.length}`} />)}
-        </Row>
-        <section aria-label={`${col.label}, ${col.items.length}`} className="pb-list">
-          {col.items.length
-            ? <Stagger className="pb-stack" cap={4}>{col.items.map(p => <BoardCard key={p._id} post={p} client={client} ctx={ctx} onOpen={() => onOpen(p)} onMove={onMove} readOnly={readOnly} phone />)}</Stagger>
-            : <p className="pb-col-empty">Nothing in {col.label} this month.</p>}
+        <SegmentedControl full label="Show" value={seg} onChange={onPick} className="pb-seg"
+          options={PHONE_SEGS.map(x => ({ id: x.id, label: label(x), count: x.id === 'all' ? undefined : posts.filter(p => inPhoneSeg(p, x.id)).length }))} />
+        <section aria-label={`${label(PHONE_SEGS.find(x => x.id === seg))}, ${rows.length}`} className="pb-list">
+          {rows.length
+            ? <Stagger className="pb-stack v-flat-cards" cap={4}>{rows.map(p => <BoardCard key={p._id} post={p} client={client} ctx={ctx} onOpen={() => onOpen(p)} onMove={onMove} readOnly={readOnly} phone />)}</Stagger>
+            : <p className="pb-col-empty">{seg === 'all' ? 'Nothing planned this month.' : seg === 'review' ? 'Nothing is with the client right now.' : 'No change asked right now.'}</p>}
         </section>
       </Stack>
     );
@@ -155,6 +158,9 @@ export function MonthCalendar({ posts, month, onOpen, phone }) {
 }
 
 export const plannerBoardStyles = `
+  /* The phone's one segment: each option as wide as its words, so All is short and With the client 7 never runs into the next. */
+  .pb-seg.v-seg--full .v-seg-opt { flex: 1 0 auto; padding: 0 var(--v-space-2); }
+  @media (max-width: 359px) { .pb-seg.v-seg--full .v-seg-opt { font-size: var(--v-text-xs); padding: 0 var(--v-space-1); } }
   .pb-strip .v-stat { height: 100%; }
   .pb-board { display: grid; grid-template-columns: repeat(4, minmax(200px, 1fr)); gap: var(--v-space-2); align-items: start; overflow-x: auto; padding: 2px; margin: -2px; scrollbar-width: thin; min-width: 0; max-width: calc(100% + 4px); }
   .pb-col { display: flex; flex-direction: column; gap: var(--v-space-2); min-width: 0; min-height: 120px; padding: var(--v-space-1); border-radius: var(--v-radius-md); border: 1px dashed transparent; transition: background var(--v-dur-fast) var(--v-ease-out), border-color var(--v-dur-fast) var(--v-ease-out); }

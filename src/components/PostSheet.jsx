@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Sheet, Stack, Row, Grid, Card, Button, Input, Textarea, Select, Chip, ChipGroup, Pill, Toggle, SegmentedControl, Icon } from '../ui';
+import { Sheet, Stack, Row, Grid, Card, Button, Input, Textarea, Select, Chip, ChipGroup, Pill, Toggle, SegmentedControl, Icon, ListRow } from '../ui';
+import { safeHref } from '../lib/safeUrl';
 import { PLATFORMS, POST_FORMATS, POST_KINDS, AD_GOALS, AD_PLACEMENTS, postStatusOf, postFormatOf } from '../shared/semantics';
 import { fmtDateTime } from '../shared/dates';
 import { postLabel, platformsOf, formatOf, kindOf, hashtagsOf, missingForReview, listPhrase, aspectNote } from '../lib/posts';
@@ -199,7 +200,7 @@ export function appendTags(current, add) {
   return out.join(' ').slice(0, 500);
 }
 
-export default function PostSheet({ post, draft = {}, client, readOnly = false, onWrite, onDelete, onClose, lastHashtags = '', focusImage = false, hashtagSets = [], previewUrl = '', asPage = false }) {
+export default function PostSheet({ post, draft = {}, client, readOnly = false, onWrite, onDelete, onClose, lastHashtags = '', focusImage = false, hashtagSets = [], previewUrl = '', asPage = false, who = '', onSend }) {
   const p = { ...post, ...draft };
   const kind = kindOf(p);
   const st = postStatusOf(p.status);
@@ -269,9 +270,7 @@ export default function PostSheet({ post, draft = {}, client, readOnly = false, 
       </Row>
     </Row>
   );
-  const body = (
-      <Stack gap={4}>
-        {post.clientNote && (
+  const noteCard = post.clientNote ? (
           <Card level={2} padding={3} className={`ps-note${noteIsNew ? ' is-new' : ''}`}>
             <Row gap={2} align="center" wrap>
               <Icon icon="MessageCircle01" size={14} />
@@ -282,18 +281,19 @@ export default function PostSheet({ post, draft = {}, client, readOnly = false, 
             <p className="ps-note-body">{post.clientNote}</p>
             {!noteIsNew && <p className="ps-note-foot">Kept as history. It stops showing as new once the {noun} goes back up for approval.</p>}
           </Card>
-        )}
+  ) : null;
 
-        {/* Kind first: a post or a reel the client puts up, or an ad Rob runs for them. */}
+  /* Kind first: a post or a reel the client puts up, or an ad Rob runs for them. */
+  const kindBlock = (
         <div className="v-field">
           <span className="v-field-label">Kind</span>
           <SegmentedControl label="Post, reel or ad" full value={shape} onChange={setShape}
             options={[{ id: 'post', label: 'Post', icon: POST_KINDS[0]?.icon }, { id: 'reel', label: 'Reel', icon: 'Play' }, { id: 'ad', label: 'Ad', icon: POST_KINDS[1]?.icon }]} />
           <p className="ps-hint">{kind === 'ad' ? 'They read: I run this for you.' : 'They read: You post this.'}</p>
         </div>
-
-        {/* Format next: it decides what the creative field is and what the
-            rest of this form requires. */}
+  );
+  /* Format next: it decides what the creative field is and what the rest of this form requires. */
+  const formatBlock = (
         <div className="v-field">
           <span className="v-field-label" id="ps-format-label">Format</span>
           <div className="ps-status" role="radiogroup" aria-labelledby="ps-format-label" ref={formatRef} onKeyDown={onFormatKey}>
@@ -315,8 +315,9 @@ export default function PostSheet({ post, draft = {}, client, readOnly = false, 
             })}
           </div>
         </div>
-
-        {format === 'video' ? (
+  );
+  const mediaBlock = (
+        format === 'video' ? (
           <div className="v-field">
             <span className="v-field-label">Video</span>
             <VideoField value={p.video} concept={p.concept || ''} readOnly={readOnly} onWrite={onWrite} />
@@ -345,15 +346,16 @@ export default function PostSheet({ post, draft = {}, client, readOnly = false, 
               </Row>
             )}
           </div>
-        )}
-
+        )
+  );
+  const captionBlock = (
         <Textarea label={kind === 'ad' ? 'What it says' : 'Caption'} rows={kind === 'ad' ? 4 : 8} maxLength={CAPTION_MAX} value={p.caption || ''} disabled={readOnly}
           placeholder={kind === 'ad' ? 'The words on the ad' : 'What goes with the picture'}
           onChange={(e) => onWrite({ caption: e.target.value.slice(0, CAPTION_MAX) })}
           hint={`${captionLen} / ${CAPTION_MAX}`} />
-
-        {kind === 'ad' && <AdSection ad={p.ad} readOnly={readOnly} onWrite={onWrite} />}
-
+  );
+  const adBlock = kind === 'ad' ? <AdSection ad={p.ad} readOnly={readOnly} onWrite={onWrite} /> : null;
+  const platformsBlock = (
         <div className="v-field">
           <span className="v-field-label">Platforms</span>
           <ChipGroup label="Platforms" multi allWhenEmpty={false}
@@ -368,17 +370,18 @@ export default function PostSheet({ post, draft = {}, client, readOnly = false, 
             }} />
           <p className="ps-hint">{kind === 'ad' ? 'Where the ad runs. At least one.' : 'One post, every place it goes. At least one.'}</p>
         </div>
-
+  );
+  const whenBlock = (
         <Grid minColumnWidth={150} gap={2}>
           <Input label={kind === 'ad' ? 'Date (calendar)' : 'Date'} type="date" value={p.date || ''} disabled={readOnly}
             onChange={(e) => onWrite({ date: e.target.value })} />
           <Input label="Time" type="time" value={p.time || ''} disabled={readOnly}
             onChange={(e) => onWrite({ time: e.target.value })} />
         </Grid>
-
-        {/* Hashtags belong to a feed post or a video. A story does not carry
-            them, so the field is not there to be filled in by mistake. */}
-        {format !== 'story' && kind === 'post' && (
+  );
+  /* Hashtags belong to a feed post or a video. A story does not carry them, so the field is not there to be filled in by mistake. */
+  const hasTags = format !== 'story' && kind === 'post';
+  const tagsBlock = hasTags ? (
           <div className="v-field">
             <Textarea label="Hashtags" rows={3} maxLength={500} value={p.hashtags || ''} disabled={readOnly}
               placeholder="#phillydetailing #ceramiccoating"
@@ -397,30 +400,104 @@ export default function PostSheet({ post, draft = {}, client, readOnly = false, 
               </Row>
             )}
           </div>
-        )}
-
+  ) : null;
+  const noteBlock = (
         <Textarea label="Note to the client" rows={2} maxLength={500} value={p.note || ''} disabled={readOnly}
           placeholder="Anything you want them to know about this one"
           onChange={(e) => onWrite({ note: e.target.value.slice(0, 500) })}
           hint={`They read this under the ${kind === 'ad' ? 'ad' : 'caption'}. ${String(p.note || '').length} of 500.`} />
-
+  );
+  const downloadBlock = (
         <Toggle label="Download allowed" description="On: they get a Save to photos button for the picture or the video. Off: they can look but not save."
           checked={p.allowDownload !== false} disabled={readOnly} onChange={(v) => onWrite({ allowDownload: v })} />
-
-        {/* A feed post needs something to look at, words and tags before a
-            client is asked to approve it; a story needs the picture; a video
-            needs a concept or the file; an ad needs a name. The row names
-            whichever of those is still missing. */}
+  );
+  /* A feed post needs something to look at, words and tags before a client is asked to approve it; a story needs the picture; a video
+     needs a concept or the file; an ad needs a name. The row names whichever of those is still missing. */
+  const statusBlock = (
         <StatusPicker kind={kind} value={p.status || 'making'} readOnly={readOnly} missing={missing}
           onChange={(v) => onWrite({ status: v })} />
+  );
+  const body = (
+      <Stack gap={4}>
+        {noteCard}{kindBlock}{formatBlock}{mediaBlock}{captionBlock}{adBlock}{platformsBlock}{whenBlock}{tagsBlock}{noteBlock}{downloadBlock}{statusBlock}
       </Stack>
   );
-  if (asPage) return <div className="ps-page">{body}{foot && <div className="ps-page-foot">{foot}</div>}</div>;
+  if (asPage) {
+    return <PostOverview {...{ p, post, kind, shape, st, pics, client, who, readOnly, missing, onSend, onDelete, tagCount, noteCard }}
+      steps={{ picture: mediaBlock, kind: <Stack gap={4}>{kindBlock}{formatBlock}</Stack>, when: whenBlock, caption: captionBlock, tags: tagsBlock, note: noteBlock,
+        more: <Stack gap={4}>{adBlock}{platformsBlock}{downloadBlock}{statusBlock}</Stack> }} />;
+  }
   return (
     <Sheet open onClose={onClose} title={kind === 'ad' && p.ad?.name ? p.ad.name : postLabel(p)} description={`${client}, ${kind === 'ad' ? 'ad, ' : ''}${st.label.toLowerCase()}`}
       tall width={520} className="ps-sheet" footer={foot || undefined}>
       {body}
     </Sheet>
+  );
+}
+
+/* The post editor on a phone (planner Less Clutter, Rob's side): an overview, not a form. The top bar holds Back (it saves first), the
+ * Saved chip and more (Preview as the client, Delete); here, one line says where the post stands, the pictures sit in one sideways row,
+ * and each part is a row that opens its own step with the same fields the computer's side sheet has, all on the one draft that
+ * autosave writes. The one call to action is Send to <first name> for approval at the bottom, the same status write the board makes. */
+const STEP_TITLE = { picture: 'Picture', kind: 'Kind', when: 'Day and time', caption: 'Caption', tags: 'Hashtags', note: 'Note for client', more: 'Platforms and status' };
+const SHAPE_LABEL = { post: 'Post', reel: 'Reel', ad: 'Ad' };
+const timeWords = (t) => { if (!t) return ''; const [h, m] = String(t).split(':').map(Number); if (!Number.isFinite(h)) return ''; const h12 = ((h + 11) % 12) + 1; return `${h12}:${String(m || 0).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`; };
+const dayWords = (d) => { if (!d) return ''; const x = new Date(`${d}T12:00:00`); return Number.isNaN(x.getTime()) ? '' : x.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }); };
+const firstLine = (t) => String(t || '').split('\n').find(x => x.trim()) || '';
+
+function PostOverview({ p, post, kind, shape, st, pics, client, who, readOnly, missing, onSend, tagCount, noteCard, steps }) {
+  const [step, setStep] = useState('');
+  const name = who || client;
+  const status = p.status || 'making';
+  const line = status === 'making' ? COPY.planner.board.draftLine(name)
+    : status === 'review' ? COPY.planner.board.waitingLine(name)
+      : status === 'approved' ? COPY.planner.board.approvedLine(name) : st.label;
+  const when = [dayWords(p.date), timeWords(p.time)].filter(Boolean).join(', ');
+  const rows = [
+    { id: 'kind', title: 'Kind', value: SHAPE_LABEL[shape] },
+    { id: 'when', title: 'Day and time', value: when || 'Pick a day' },
+    { id: 'caption', title: kind === 'ad' ? 'What it says' : 'Caption', value: firstLine(p.caption) || 'Add the words' },
+    ...(steps.tags ? [{ id: 'tags', title: 'Hashtags', value: tagCount ? `${tagCount} tag${tagCount === 1 ? '' : 's'}` : 'None yet' }] : []),
+    { id: 'note', title: 'Note for client', value: firstLine(p.note) || 'None' },
+    { id: 'more', title: kind === 'ad' ? 'The ad, platforms and status' : 'Platforms and status', value: st.label },
+  ];
+  const canSend = !readOnly && status === 'making' && typeof onSend === 'function';
+  const blocked = missing.length > 0;
+  return (
+    <div className="ps-page ps-ov">
+      <p className={`ps-ov-line ps-ov-line--${status}`}>{line}</p>
+      {noteCard}
+      <div className="ps-pics" role="group" aria-label="Pictures">
+        {pics.map((s, i) => {
+          const src = safeHref(s.url);
+          return (
+            <button key={`${s.url}-${i}`} type="button" className="ps-pic" onClick={() => setStep('picture')} aria-label={pics.length > 1 ? `Picture ${i + 1} of ${pics.length}` : 'Picture'}>
+              {src ? <img src={src} alt="" loading="lazy" decoding="async" /> : <Icon icon="Image01" size={20} />}
+            </button>
+          );
+        })}
+        {!readOnly && (
+          <button type="button" className="ps-pic ps-pic--add" onClick={() => setStep('picture')} aria-label={pics.length ? 'Change or add pictures' : 'Add a picture'}>
+            <Icon icon="Plus" size={20} /><span>{pics.length ? 'Edit' : 'Add'}</span>
+          </button>
+        )}
+      </div>
+      <div className="ps-rows v-flat-cards">
+        {rows.map(r => <ListRow key={r.id} title={r.title} subtitle={r.value} onClick={() => setStep(r.id)} data-step={r.id} className="ps-row" />)}
+      </div>
+      {canSend && (
+        <div className="ps-ov-foot">
+          {blocked && <p className="ps-hint">Add {listPhrase(missing)} before sending this for approval.</p>}
+          <Button full icon="Send01" disabled={blocked} onClick={() => onSend(post)} className="ps-send">{COPY.planner.board.sendOne(name)}</Button>
+        </div>
+      )}
+      {!!step && (
+        <Sheet open onClose={() => setStep('')} title={STEP_TITLE[step]} className="ps-step" data-step={step}
+          footer={<Button full onClick={() => setStep('')}>Done</Button>}>
+          {steps[step]}
+        </Sheet>
+      )}
+    </div>
   );
 }
 
@@ -437,6 +514,18 @@ export const postSheetStyles = slideStripStyles + `
   .ps-preview { max-width: 100%; min-width: 0; flex-shrink: 1; }
   .ps-page { display: flex; flex-direction: column; gap: var(--v-space-4); padding-bottom: var(--v-space-6); }
   .ps-page-foot { padding-top: var(--v-space-3); border-top: 1px solid var(--v-border); }
+  .ps-ov-line { margin: 0; font-size: var(--v-text-sm); color: var(--v-text-3); }
+  .ps-ov-line--review { color: var(--v-status-new-text); }
+  .ps-ov-line--approved { color: var(--v-status-booked-text); }
+  .ps-pics { display: flex; gap: var(--v-space-2); overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; margin: 0 calc(-1 * var(--v-space-4)); padding: 0 var(--v-space-4); }
+  .ps-pics::-webkit-scrollbar { display: none; }
+  .ps-pic { flex: 0 0 auto; width: 96px; aspect-ratio: 4 / 5; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--v-space-1);
+    padding: 0; overflow: hidden; border-radius: var(--v-radius-md); border: 1px solid var(--v-border-1); background: var(--v-surface-2); color: var(--v-text-3); cursor: pointer; font: inherit; font-size: var(--v-text-xs); }
+  .ps-pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .ps-pic:focus-visible { outline: 2px solid var(--v-border-focus); outline-offset: 2px; }
+  .ps-pic--add { border-style: dashed; }
+  .ps-rows { display: flex; flex-direction: column; }
+  .ps-ov-foot { display: flex; flex-direction: column; gap: var(--v-space-2); padding-top: var(--v-space-2); }
   .ps-note-who { font-size: var(--v-text-xs); font-weight: var(--v-weight-bold); color: var(--v-text-1); }
   .ps-note-body { margin: 0; font-size: var(--v-text-sm); line-height: var(--v-lh-sm); color: var(--v-text-2); overflow-wrap: anywhere; }
   .ps-note-foot { margin: 0; font-size: var(--v-text-xs); color: var(--v-text-3); }

@@ -112,3 +112,8 @@ export const approvalLine = (days) => (days == null ? '' : `usually approves wit
 
 /** The calendar chip's tone: waiting red, an ad blue, everything else neutral. */
 export const chipTone = (p) => (p?.status === 'review' ? 'won' : kindOf(p) === 'ad' ? 'progress' : 'neutral');
+
+/* The board on a phone (Less Clutter): one segment instead of four columns. All is every item; With the client is waiting on them
+   (review); Change asked is a post they sent back that Rob has not answered yet. */
+export const PHONE_SEGS = [{ id: 'all', label: 'All' }, { id: 'review', label: 'With the client' }, { id: 'changes', label: 'Change asked' }];
+export const inPhoneSeg = (p, seg) => (seg === 'review' ? columnOf(p) === 'review' : seg === 'changes' ? changeAsked(p) : true);

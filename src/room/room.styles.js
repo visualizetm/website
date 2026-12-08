@@ -117,8 +117,9 @@ export const roomStyles = `
     .rm-root { --v-tabbar-now: calc(var(--v-tabbar-h) + var(--v-space-3)); }
     .rm-root.is-focused { --v-tabbar-now: 0px; }
     .rm-root .sh-tabs { display: block; }
-    .rm-root .sh-tabs-glass { left: 50%; right: auto; width: min(360px, calc(100% - 2 * var(--v-space-4))); transform: translateX(-50%); }
-    .rm-root .sh-tabs.is-hidden .sh-tabs-glass { transform: translate(-50%, calc(100% + var(--v-inset-bottom) + var(--v-space-4))); }
+    /* Less Clutter: the pill sits in .sh-tabs-row (the row the admin's + shares); the room has no +, so the row is the pill, centred. */
+    .rm-root .sh-tabs-row { left: 50%; right: auto; width: min(360px, calc(100% - 2 * var(--v-space-4))); transform: translateX(-50%); }
+    .rm-root .sh-tabs.is-hidden .sh-tabs-row { transform: translate(-50%, calc(100% + var(--v-inset-bottom) + var(--v-space-4))); }
   }
   @media (prefers-reduced-motion: reduce) { .rm-line, .rm-slots, .rm-enter > li { animation: none; } }
   [data-v-motion='reduce'] .rm-line, [data-v-motion='reduce'] .rm-slots, [data-v-motion='reduce'] .rm-enter > li { animation: none; }
