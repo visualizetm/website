@@ -39,7 +39,13 @@ async function session(width) {
 }
 const until = (page, sel, t = 6000) => page.waitForSelector(sel, { timeout: t }).then(() => true).catch(() => false);
 const openEditor = async (page, width, id, text) => {
-  if (width < 768) { await page.goto(`${BASE}/admin/clients/L11/planner/${id}`, { waitUntil: 'domcontentloaded' }); return; }
+  if (width < 768) {
+    /* A phone's editor is an overview (planner Less Clutter): the pictures row opens the Picture step, where the strip or the image field is. */
+    await page.goto(`${BASE}/admin/clients/L11/planner/${id}`, { waitUntil: 'domcontentloaded' });
+    await until(page, '.ps-pic');
+    await page.locator('.ps-pic').first().click();
+    return;
+  }
   await page.goto(`${BASE}/admin/clients/L11/planner`, { waitUntil: 'domcontentloaded' });
   await until(page, '.pb-card');
   await page.locator('.pb-card').filter({ hasText: text }).first().locator('.v-stretch').click();
