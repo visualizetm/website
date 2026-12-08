@@ -11,6 +11,12 @@ const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 /* ── The record ──────────────────────────────────────────────────────── */
 /** His calls on a lead, oldest first: the log entries stamped by: billy. */
 export const billyCalls = (lead) => (Array.isArray(lead?.callLog) ? lead.callLog : []).filter(e => e && e.by === CALLER_ID);
+/** Calls made in a window, by who made them (Less Clutter: the Analytics row). A log entry with no `by` is Rob's own. */
+export function callsMade(leads, from, to) {
+  let rob = 0; let billy = 0;
+  for (const l of leads || []) for (const e of (Array.isArray(l?.callLog) ? l.callLog : [])) { const t = ms(e?.at); if (!t || t < from || t > to) continue; if (e.by === CALLER_ID) billy++; else rob++; }
+  return { rob, billy, total: rob + billy };
+}
 /** The Booked by Billy card: when he booked it, his notes from that call, his calls on the lead; null when he did not book it. */
 export function bookedByBilly(lead) {
   if (lead?.bookedBy?.who !== CALLER_ID) return null;

@@ -52,7 +52,7 @@ export const leadDetailStyles = `
   .rc-head-main { flex: 1 1 300px; min-width: 0; display: flex; flex-direction: column; gap: var(--v-space-1); }
   .rc-head-top { display: flex; align-items: center; gap: var(--v-space-1) var(--v-space-3); min-width: 0; min-height: var(--v-tap); flex-wrap: wrap; }
   /* The name wraps to two lines at every width (workspace redesign) instead of ending in an ellipsis; the profile card carries it whole. */
-  .rc-name { margin: 0; flex: 0 1 auto; min-width: 0; font-family: var(--v-font-display); font-size: var(--v-display-sm); line-height: var(--v-lh-display-sm); letter-spacing: var(--v-ls-display-sm); text-transform: uppercase; font-weight: var(--v-weight-bold); color: var(--v-text); white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; flex: 1 1 240px; }
+  .rc-name { margin: 0; flex: 0 1 auto; min-width: 0; font-family: var(--v-font-display); font-size: var(--v-display-sm); line-height: var(--v-lh-display-sm); letter-spacing: var(--v-ls-display-sm); text-transform: var(--v-title-case, uppercase); font-weight: var(--v-weight-bold); color: var(--v-text); white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; flex: 1 1 240px; }
   /* A phone: the pills wrap under the name and the name clamps to two lines instead of truncating. */
   @media (max-width: 767px) { .rc-head-top { flex-wrap: wrap; gap: var(--v-space-1) var(--v-space-3); } .rc-name { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow-wrap: anywhere; text-overflow: clip; } }
   .rc-pills { display: inline-flex; align-items: center; gap: var(--v-space-1); flex-shrink: 0; }
@@ -129,7 +129,7 @@ export const leadDetailStyles = `
   .rc-cp-pkg { max-width: 360px; }
   /* Money (law 1): the one figure, the bar, the table, the ledger behind a disclosure. */
   .rc-money-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--v-space-3); flex-wrap: wrap; min-width: 0; }
-  .rc-money-n { font-family: var(--v-font-display); font-size: var(--v-text-2xl); line-height: var(--v-lh-2xl); letter-spacing: var(--v-ls-2xl); text-transform: uppercase; font-weight: var(--v-weight-bold); color: var(--v-text); font-variant-numeric: tabular-nums; }
+  .rc-money-n { font-family: var(--v-font-display); font-size: var(--v-text-2xl); line-height: var(--v-lh-2xl); letter-spacing: var(--v-ls-2xl); text-transform: var(--v-title-case, uppercase); font-weight: var(--v-weight-bold); color: var(--v-text); font-variant-numeric: tabular-nums; }
   .rc-money-side { font-size: var(--v-text-sm); color: var(--v-text-2); min-width: 0; }
   .rc-money-bar .v-bar-track { height: 6px; }
   .rc-money-foot { display: flex; align-items: center; justify-content: space-between; gap: var(--v-space-3); flex-wrap: wrap; }
@@ -181,7 +181,7 @@ export const leadDetailStyles = `
   .rc-skel-ibtn { display: inline-flex; width: 44px; height: 44px; flex-shrink: 0; background: var(--v-surface-3); border-radius: var(--v-radius-md); }
   .rc-pf-avatar { flex-shrink: 0; }
   .rc-pf-id { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
-  .rc-pf-name { margin: 0; font-family: var(--v-font-display); font-size: var(--v-text-xl); line-height: var(--v-lh-xl); text-transform: uppercase; font-weight: var(--v-weight-bold); color: var(--v-text); overflow-wrap: anywhere; }
+  .rc-pf-name { margin: 0; font-family: var(--v-font-display); font-size: var(--v-text-xl); line-height: var(--v-lh-xl); text-transform: var(--v-title-case, uppercase); font-weight: var(--v-weight-bold); color: var(--v-text); overflow-wrap: anywhere; }
   .rc-pf-line { margin: 0; font-size: var(--v-text-sm); line-height: var(--v-lh-sm); color: var(--v-text-2); min-width: 0; overflow-wrap: anywhere; }
   .rc-pf-strong { color: var(--v-text); }
   /* Seven targets, never hidden: a channel the client lacks stays in the row, dimmed, and its tap opens the field. The row scrolls sideways when it does not fit. */

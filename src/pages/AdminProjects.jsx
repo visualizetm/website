@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
-  PageShell, ScrollArea, Section, Stack, Row, Card, Chip, Pill, Menu, Button, Table, EmptyState, NoResults, ErrorState, Stagger, SkeletonBlock, useDelayedLoading, useMediaQuery, useRetry,
+  PageShell, ScrollArea, Section, Stack, Row, Card, ListBar, FilterSheet, filterCount, Pill, Menu, Button, Table, EmptyState, NoResults, ErrorState, Stagger, SkeletonBlock, useDelayedLoading, useMediaQuery, useRetry,
 } from '../ui';
 import { COPY } from '../shared/copy';
 import { PROJECT_STAGES, INVOICE_STATUSES } from '../shared/semantics';
@@ -16,13 +16,18 @@ import { useScreenOrigin, useRestore } from '../shell/nav-history';
 import { invoicesOf, invoiceStatus, nextUnpaidInvoice, invoicesPastDue } from '../lib/invoices';
 import { liveNextAction } from '../lib/nextAction';
 import { packageOf } from '../shared/pricing';
+import { segmentOf } from '../lib/segment';
 
 /* Projects (CRM revamp, step 7): every project on one screen. A desktop
  * shows a table (Client, Package, Stage, Next action, Next invoice, Last
  * touch) sorted overdue first then by the next invoice's day, with a
  * summary strip above it; a phone shows the same as cards. A row opens the
- * client record on its Projects fold. Retainers sit in the list with a
- * Retainer pill; archived projects stay hidden behind a chip. */
+ * client record on its Projects fold.
+ * Less Clutter: one meta line (open, due this week, past due), one segment (Open, Retainers, Done, each with its count) and a
+ * Filter button; the stage, Unpaid, Overdue and Show archived live in the Filter sheet, never as a chip wall. A phone's rows
+ * are flat and New project is the + beside the tabs. A search looks across the three views. */
+const SEGS = [{ id: 'open', label: 'Open' }, { id: 'retainer', label: 'Retainers' }, { id: 'done', label: 'Done' }];
+const inSeg = (r, id) => (id === 'retainer' ? r.p.kind === 'retainer' : id === 'done' ? r.p.kind !== 'retainer' && r.p.stage === 'delivered' : r.p.kind !== 'retainer' && r.p.stage !== 'delivered');
 const DAY = 864e5;
 const fmtDay = (s) => (s ? fmtDate(`${String(s).slice(0, 10)}T12:00:00`) : '');
 export const projectIsOverdue = (p, ctx, now = Date.now()) => { const a = liveNextAction(p, ctx, now); return !!a && !a.doneAt && !!a.dueAt && new Date(a.dueAt).getTime() < now; };
@@ -34,6 +39,7 @@ export default function AdminProjects({ projects = [], leads = [], loading = fal
   const [retry, retrying] = useRetry(onRetry);
   const showSkel = useDelayedLoading(loading);
   const desktop = useMediaQuery('(min-width: 1024px)');
+  const phone = useMediaQuery('(max-width: 767px)');
   const [showArchived, setShowArchived] = useState(false);
   const [archived, setArchived] = useState(null); // loaded on demand
   const [q, setQ] = useState('');
@@ -56,12 +62,27 @@ export default function AdminProjects({ projects = [], leads = [], loading = fal
     }).sort((a, b) => Number(b.overdue) - Number(a.overdue) || a.nextKey.localeCompare(b.nextKey) || b.touch - a.touch);
   }, [projects, archived, showArchived, byId, ctx, now]);
   const allRows = rows;
-  /* Stage chips plus Unpaid and Overdue (prompt 3 of 3, audit item 25): one chip at a time; Unpaid is a project with a sent line not yet paid, Overdue one whose next action is late. */
-  const [chip, setChip] = useState('all');
-  const passes = (r, id) => (id === 'all' ? true : id === 'unpaid' ? !!r.next && invoiceStatus(r.next, now) !== 'draft' : id === 'overdue' ? r.overdue : id === 'retainer' ? r.p.kind === 'retainer' : r.p.stage === id && r.p.kind !== 'retainer');
-  const chipCountOf = (id) => allRows.filter(r => passes(r, id)).length;
-  const searched = useMemo(() => (q.trim() ? allRows.filter(r => (r.lead && matchesList(r.lead, q)) || String(r.p.name || '').toLowerCase().includes(q.trim().toLowerCase())) : allRows), [allRows, q]);
-  const shown = useMemo(() => searched.filter(r => passes(r, chip)), [searched, chip]); // eslint-disable-line react-hooks/exhaustive-deps
+  /* The segment is the view; the Filter sheet narrows inside it: any of the stages, Unpaid (a sent line not yet paid), Overdue (the next action is late). */
+  const [picked, setPicked] = useState('');
+  const [filters, setFilters] = useState({ stage: [], only: [] });
+  const [filterOpen, setFilterOpen] = useState(false);
+  const segCounts = Object.fromEntries(SEGS.map(c => [c.id, allRows.filter(r => inSeg(r, c.id)).length]));
+  const seg = segmentOf(picked, SEGS.map(c => c.id), segCounts);
+  const only = (r, id) => (id === 'unpaid' ? !!r.next && invoiceStatus(r.next, now) !== 'draft' : r.overdue);
+  const passes = (r) => (!filters.stage.length || filters.stage.includes(r.p.stage)) && filters.only.every(id => only(r, id));
+  const searching = !!q.trim();
+  const searched = useMemo(() => (searching ? allRows.filter(r => (r.lead && matchesList(r.lead, q)) || String(r.p.name || '').toLowerCase().includes(q.trim().toLowerCase())) : allRows), [allRows, q, searching]);
+  const shown = useMemo(() => searched.filter(r => (searching || inSeg(r, seg)) && passes(r)), [searched, seg, filters, searching]); // eslint-disable-line react-hooks/exhaustive-deps
+  const inView = allRows.filter(r => inSeg(r, seg));
+  const groups = [
+    { id: 'only', label: 'Only', options: [{ id: 'unpaid', label: 'Unpaid', count: inView.filter(r => only(r, 'unpaid')).length }, { id: 'overdue', label: 'Overdue', count: inView.filter(r => only(r, 'overdue')).length }] },
+    ...(seg === 'open' ? [{ id: 'stage', label: 'Stage', options: PROJECT_STAGES.filter(st => st.id !== 'delivered').map(st => ({ id: st.id, label: st.label, count: inView.filter(r => r.p.stage === st.id).length })) }] : []),
+    { id: 'more', label: 'Also show', options: [{ id: 'archived', label: 'Archived projects', count: showArchived && archived ? archived.length : undefined }] },
+  ];
+  const fValue = { ...filters, more: showArchived ? ['archived'] : [] };
+  const fCount = filterCount(groups, fValue);
+  const onFilter = (gid, next) => { if (gid === 'more') setShowArchived(next.includes('archived')); else setFilters(f => ({ ...f, [gid]: next })); };
+  const clearAll = () => { setQ(''); setFilters({ stage: [], only: [] }); setShowArchived(false); };
   const summary = useMemo(() => {
     const live = (projects || []).filter(p => !p.archived);
     const open = live.filter(p => p.stage !== 'delivered').length;
@@ -99,11 +120,11 @@ export default function AdminProjects({ projects = [], leads = [], loading = fal
   );
   const body = showSkel ? (
     desktop ? <div aria-busy="true"><Table.Skeleton rows={4} cols={5} /></div>
-      : <Stack gap={2} aria-busy="true">{[1, 2, 3, 4].map(i => <Card key={i} as="div" padding={3} style={{ height: 150, boxSizing: 'border-box', overflow: 'hidden' }}><Stack gap={2}><Row gap={2} justify="between" align="start"><SkeletonBlock width="55%" height={22} /><SkeletonBlock width={72} height={22} radius="var(--v-radius-pill)" /></Row><SkeletonBlock width="40%" height={18} /><SkeletonBlock width="70%" height={18} /><Row gap={2} align="center"><SkeletonBlock width={110} height={18} /><SkeletonBlock width={56} height={22} radius="var(--v-radius-pill)" /></Row><SkeletonBlock width="45%" height={14} /></Stack></Card>)}</Stack>
+      : <div className="pj-stack" aria-busy="true">{[1, 2, 3, 4].map(i => <div key={i} className="pj-card" style={{ height: 150, boxSizing: 'border-box', overflow: 'hidden' }}><Stack gap={2}><Row gap={2} justify="between" align="start"><SkeletonBlock width="55%" height={22} /><SkeletonBlock width={72} height={22} radius="var(--v-radius-pill)" /></Row><SkeletonBlock width="40%" height={18} /><SkeletonBlock width="70%" height={18} /><Row gap={2} align="center"><SkeletonBlock width={110} height={18} /><SkeletonBlock width={56} height={22} radius="var(--v-radius-pill)" /></Row><SkeletonBlock width="45%" height={14} /></Stack></div>)}</div>
   ) : error && !projects.length ? (
     <Card><ErrorState title={COPY.error.projects.title} description={COPY.error.projects.description} onRetry={retry} retrying={retrying} /></Card>
-  ) : !shown.length && (q.trim() || chip !== 'all') && allRows.length ? (
-    <Card><NoResults noun="projects" query={q} filters={[...(showArchived ? ['Archived included'] : []), ...(chip !== 'all' ? [chip] : [])]} onClear={() => { setQ(''); setChip('all'); }} /></Card>
+  ) : !shown.length && allRows.length ? (
+    <NoResults noun="projects" query={q} filters={searching ? [] : [SEGS.find(c => c.id === seg)?.label, ...filters.only.map(id => (id === 'unpaid' ? 'Unpaid' : 'Overdue')), ...filters.stage.map(id => PROJECT_STAGES.find(x => x.id === id)?.label || id)].filter(Boolean)} onClear={clearAll} />
   ) : !shown.length ? (
     <Card><EmptyState icon="Folder" title={E.title} description={E.description} action={{ label: E.action, icon: 'Briefcase01', onClick: () => shell?.go('clients') }} /></Card>
   ) : desktop ? (
@@ -111,9 +132,8 @@ export default function AdminProjects({ projects = [], leads = [], loading = fal
   ) : (
     <Stagger className="pj-stack" cap={6}>
       {shown.map(r => (
-        <HoldRow key={r.p._id} title={r.lead?.business || 'Unknown client'} subtitle={packageOf(r.p.packageId)?.label || r.p.name || ''} items={rowMenu(r)}
-          facts={[{ label: 'Stage', value: r.p.kind === 'retainer' ? 'Retainer' : (PROJECT_STAGES.find(x => x.id === r.p.stage) || {}).label }, { label: 'Next action', value: r.action && !r.action.doneAt ? r.action.label : '' }, { label: 'Next invoice', value: r.next ? `${money(r.next.amount)}, ${fmtDay(r.next.dueAt)}` : '' }, { label: 'Last touch', value: r.touch ? relativeTime(r.touch) : '' }]}>
-        <Card as="article" padding={3} interactive className={`pj-card${r.overdue ? ' is-overdue' : ''}`} data-row-id={r.lead?._id}>
+        <HoldRow key={r.p._id} title={r.lead?.business || 'Unknown client'} items={rowMenu(r)}>
+        <article className={`pj-card${r.overdue ? ' is-overdue' : ''}`} data-row-id={r.lead?._id}>
           <button type="button" className="v-stretch" onClick={() => open(r)} aria-label={`Open ${r.lead?.business || 'project'}`}>{`Open ${r.lead?.business || 'project'}`}</button>
           <Stack gap={1}>
             <Row gap={2} justify="between" align="start"><span className="pj-client lay-truncate">{r.lead?.business || 'Unknown client'}</span><span className="v-above">{stagePill(r.p)}</span></Row>
@@ -122,7 +142,7 @@ export default function AdminProjects({ projects = [], leads = [], loading = fal
             <span className="pj-line">{invoiceCell(r)}</span>
             <span className="pj-muted">{r.touch ? `Last touch ${relativeTime(r.touch)}` : ''}</span>
           </Stack>
-        </Card>
+        </article>
         </HoldRow>
       ))}
     </Stagger>
@@ -130,15 +150,15 @@ export default function AdminProjects({ projects = [], leads = [], loading = fal
   return (
     <PageShell className="aa-main aa-main--wide pj-shell">
       <ScrollArea wide>
-        <Section loading={showSkel} description={showSkel ? undefined : q.trim() ? matchLine(rows.length, 'projects', shown.length) : `${rows.filter(r => !r.p.archived).length} in the list`}
-          action={<Row gap={2} wrap><Chip label="Show archived" icon="Trash01" selected={showArchived} onClick={() => setShowArchived(v => !v)} count={showArchived && archived ? archived.length : undefined} />{onNew && <Button icon="Plus" onClick={onNew} className="pj-new">New project</Button>}</Row>} />
+        {/* One meta line. On a computer New project sits beside it; on a phone it is the + beside the tabs. */}
+        {!phone && <Section loading={showSkel} description={showSkel ? undefined : searching ? matchLine(rows.length, 'projects', shown.length) : `${rows.filter(r => !r.p.archived).length} in the list`}
+          action={onNew && <Button icon="Plus" onClick={onNew} className="pj-new">New project</Button>} />}
         {strip}
-        {!showSkel && allRows.length > 0 && (
-          <Row gap={2} wrap className="pj-chips" role="group" aria-label="Show">
-            {[{ id: 'all', label: 'All' }, ...PROJECT_STAGES.map(st => ({ id: st.id, label: st.label })), { id: 'retainer', label: 'Retainers' }, { id: 'unpaid', label: 'Unpaid' }, { id: 'overdue', label: 'Overdue' }].map(c => <Chip key={c.id} label={c.label} count={chipCountOf(c.id)} selected={chip === c.id} onClick={() => setChip(c.id)} className={`pj-chip pj-chip--${c.id}`} />)}
-          </Row>
-        )}
         {showSkel ? <div aria-busy="true" aria-hidden="true"><SkeletonBlock height={44} radius="var(--v-radius-md)" className="lsr-skel" /></div> : <ListSearch value={q} onChange={setQ} placeholder="Search client, project" label="Search projects" className="pj-search" />}
+        {showSkel ? <ListBar.Skeleton filter /> : allRows.length > 0 && (
+          <ListBar segments={SEGS.map(c => ({ ...c, count: segCounts[c.id] }))} value={searching ? '' : seg} onChange={(id) => { setQ(''); setPicked(id); setFilters(f => ({ ...f, stage: [] })); }} filter={{ count: fCount, onOpen: () => setFilterOpen(true) }} className="pj-bar" />
+        )}
+        <FilterSheet open={filterOpen} onClose={() => setFilterOpen(false)} noun="projects" resultCount={shown.length} groups={groups} value={fValue} onChange={onFilter} onClear={() => { setFilters({ stage: [], only: [] }); setShowArchived(false); }} />
         {body}
       </ScrollArea>
       {taskFor && <TaskSheet business={`${taskFor.lead?.business || 'Project'}, ${taskFor.p.name}`} task={isTask(taskFor.action) && !taskFor.action.doneAt ? taskFor.action : null} onClose={() => setTaskFor(null)} onSave={(na) => onPatch(taskFor.p._id, { nextAction: na })} onDone={isTask(taskFor.action) && !taskFor.action.doneAt ? () => onPatch(taskFor.p._id, { nextAction: { ...taskFor.action, doneAt: new Date().toISOString() } }) : null} />}
@@ -157,8 +177,9 @@ const pjStyles = `
   .pj-action { color: var(--v-status-progress-text); }
   .pj-action.is-overdue { color: var(--v-status-danger-text); font-weight: var(--v-weight-semibold); }
   .pj-row-overdue .v-td:first-child { box-shadow: inset 3px 0 0 var(--v-status-danger-solid); }
-  .pj-stack { display: flex; flex-direction: column; gap: var(--v-space-2); min-width: 0; }
+  /* A phone's rows are flat (Less Clutter): a hairline between, no card; a late one keeps its red action line. */
+  .pj-stack { display: flex; flex-direction: column; min-width: 0; }
   .pj-stack > .v-stagger-item { display: contents; }
-  .pj-card { position: relative; }
-  .pj-card.is-overdue { border-color: var(--v-status-danger-solid); }
+  .pj-card { position: relative; padding: var(--v-space-3) 0; border-bottom: 1px solid var(--v-border); background: var(--v-ground); }
+  .pj-card:has(.v-stretch:focus-visible) { outline: 2px solid var(--v-border-focus); outline-offset: 2px; border-radius: var(--v-radius-md); }
 `;

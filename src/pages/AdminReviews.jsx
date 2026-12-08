@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import Check from '@untitled-ui/icons-react/build/esm/Check';
 import Copy01 from '@untitled-ui/icons-react/build/esm/Copy01';
 import {
-  PageShell, ScrollArea, Section, Stack, Row, Grid, Card, Chip, Pill, Avatar, Input, Select, Button, InlineEdit, Toggle, ListRow, Sheet, EmptyState, NoResults, ErrorState, Stagger, IconTile, SkeletonBlock, RecordSkeleton, useDelayedLoading, useToast, useRetry,
+  PageShell, ScrollArea, Section, Stack, Row, Grid, Card, ListBar, FilterSheet, Pill, Avatar, Input, Select, Button, InlineEdit, Toggle, ListRow, Sheet, EmptyState, NoResults, ErrorState, Stagger, IconTile, SkeletonBlock, RecordSkeleton, useDelayedLoading, useToast, useRetry,
   QrCode, useConfirm,
 } from '../ui';
 import { COPY } from '../shared/copy';
@@ -15,7 +15,8 @@ import { REVIEW_CHANNELS, REVIEW_RESULTS, normalizeStage } from '../shared/seman
 import { fmtDate, fmtDateTime, relativeTime } from '../shared/dates';
 import { matchesSearch } from '../lib/leads';
 import { today } from '../lib/projects';
-import { reviewsOf, asksOf, lastAsk, reviewDelta, REVIEW_FILTERS, reviewPasses, askTexts, releasedProject, reviewAskDue, reviewUrl, visualizeOf, generateLinkPatch, markSentPatch, reviewMessage, submissionsOf, testimonialPatch } from '../lib/reviews';
+import { reviewsOf, asksOf, lastAsk, reviewDelta, REVIEW_FILTERS, REVIEW_SEGS, reviewSegOf, reviewPasses, askTexts, releasedProject, reviewAskDue, reviewUrl, visualizeOf, generateLinkPatch, markSentPatch, reviewMessage, submissionsOf, testimonialPatch } from '../lib/reviews';
+import { segmentOf } from '../lib/segment';
 import { projectsOf, deliveryStepsAfter } from '../lib/projects';
 import { canApprove, quoteOf, REVIEW_PULL_MAX } from '../lib/reviewPublic';
 
@@ -228,7 +229,9 @@ export default function AdminReviews({ leads = [], projects = [], submissions = 
   const patch = async (id, set) => { const ok = await onPatch(id, set); if (!ok) toast.error(COPY.error.save); return ok; };
   /* Back (done once): the open client rides on the history entry. */
   const { selId, open: openSel, close } = useSelection('reviews');
-  const [filter, setFilter] = useState('all');
+  const [filter, setFilter] = useState('all'); // the Filter sheet's choice, inside the segment
+  const [picked, setPicked] = useState('');
+  const [filterOpen, setFilterOpen] = useState(false);
   const [q, setQ] = useState('');
   const [linkSub, setLinkSub] = useState(null);
   const showSkel = useDelayedLoading(loading);
@@ -244,7 +247,10 @@ export default function AdminReviews({ leads = [], projects = [], submissions = 
 
   const clients = useMemo(() => leads.filter(l => normalizeStage(l) === 'client').sort((a, b) => (reviewAskDue(b, projects, now) ? 1 : 0) - (reviewAskDue(a, projects, now) ? 1 : 0) || String(a.business).localeCompare(String(b.business))), [leads, projects, now]);
   const counts = useMemo(() => Object.fromEntries(REVIEW_FILTERS.map(([id]) => [id, clients.filter(l => reviewPasses(l, projects, id, now)).length])), [clients, projects, now]);
-  const list = useMemo(() => clients.filter(l => reviewPasses(l, projects, filter, now) && (!q.trim() || matchesSearch(l, q))), [clients, projects, filter, q, now]);
+  const segCounts = useMemo(() => Object.fromEntries(REVIEW_SEGS.map(c => [c.id, clients.filter(l => reviewSegOf(l) === c.id).length])), [clients]);
+  const seg = segmentOf(picked, REVIEW_SEGS.map(c => c.id), segCounts);
+  const searching = !!q.trim();
+  const list = useMemo(() => clients.filter(l => (searching || reviewSegOf(l) === seg) && reviewPasses(l, projects, filter, now) && (!searching || matchesSearch(l, q))), [clients, projects, filter, q, now, seg, searching]);
   const sel = selId ? leads.find(l => String(l._id) === String(selId)) : null;
   const forms = useMemo(() => submissions.filter(s => s.type === 'review' && !s.deleted), [submissions]);
   /* Published showcase slug -> the client it belongs to, for matching a
@@ -264,22 +270,26 @@ export default function AdminReviews({ leads = [], projects = [], submissions = 
   return (
     <PageShell className="aa-main aa-main--wide cl-shell rv-shell">
       <ScrollArea wide className="cl-page">
-        <Section loading={loading} description={loading ? undefined : (q.trim() || filter !== 'all') ? matchLine(clients.length, 'clients', list.length) : summary}>
-          <Stack gap={2}>
+        {/* Less Clutter: one meta line, the search, one segment (To ask, Asked, Left one) and Filter (the NFC card, no Google link, asked this month, delivered not asked). */}
+        <Section loading={loading} description={loading ? undefined : (searching || filter !== 'all') ? matchLine(clients.length, 'clients', list.length) : summary}>
+          <Stack gap={3}>
             <ListSearch className="cl-search" placeholder="Search clients" value={q} onChange={setQ} label="Search clients" />
-            <Row gap={2} wrap className="rv-chips">{REVIEW_FILTERS.map(([id, label]) => <Chip key={id} label={label} count={counts[id]} selected={filter === id} onClick={() => setFilter(id)} />)}</Row>
+            {clients.length > 0 && <ListBar segments={REVIEW_SEGS.map(c => ({ ...c, count: segCounts[c.id] }))} value={searching ? '' : seg} onChange={(id) => { setQ(''); setPicked(id); }} filter={{ count: filter !== 'all' ? 1 : 0, onOpen: () => setFilterOpen(true) }} className="rv-bar" />}
           </Stack>
         </Section>
+        <FilterSheet open={filterOpen} onClose={() => setFilterOpen(false)} noun="clients" resultCount={list.length}
+          groups={[{ id: 'show', label: 'Only', single: true, base: 'all', options: REVIEW_FILTERS.map(([id, label]) => ({ id, label: id === 'all' ? 'Everyone in this view' : label, count: clients.filter(l => reviewSegOf(l) === seg && reviewPasses(l, projects, id, now)).length })) }]}
+          value={{ show: filter }} onChange={(_, id) => setFilter(id)} onClear={() => setFilter('all')} />
         {pending ? null : showSkel ? (
-          <Grid minColumnWidth={260} gap={3} aria-busy="true">{[1, 2, 3].map(i => <ReviewCard.Skeleton key={i} />)}</Grid>
+          <div className="v-flat-cards" aria-busy="true">{[1, 2, 3].map(i => <ReviewCard.Skeleton key={i} />)}</div>
         ) : error && !leads.length ? (
           <Card><ErrorState title={COPY.error.leads.title} description={COPY.error.leads.description} onRetry={retry} retrying={retrying} /></Card>
         ) : !clients.length ? (
           <Card><EmptyState icon="Star01" title={E('reviews.none').title} description={E('reviews.none').description} action={{ label: E('reviews.none').action, onClick: () => shell?.go('clients') }} /></Card>
         ) : !list.length ? (
-          <Card><NoResults noun="clients" query={q} filters={filter !== 'all' ? [(REVIEW_FILTERS.find(([id]) => id === filter) || [])[1]] : []} onClear={() => { setFilter('all'); setQ(''); }} /></Card>
+          <NoResults noun="clients" query={q} filters={[...(searching ? [] : [REVIEW_SEGS.find(c => c.id === seg)?.label]), ...(filter !== 'all' ? [(REVIEW_FILTERS.find(([id]) => id === filter) || [])[1]] : [])].filter(Boolean)} onClear={() => { setFilter('all'); setPicked(''); setQ(''); }} />
         ) : (
-          <Stagger className="rv-grid">{list.map(l => <ReviewCard key={l._id} lead={l} projects={projects} onOpen={() => openSel(l._id)} selected={sel && String(sel._id) === String(l._id)} />)}</Stagger>
+          <Stagger className="rv-grid v-flat-cards">{list.map(l => <ReviewCard key={l._id} lead={l} projects={projects} onOpen={() => openSel(l._id)} selected={sel && String(sel._id) === String(l._id)} />)}</Stagger>
         )}
         {!loading && (
           <Section title="Form submissions" description={forms.length ? `${forms.length} from the website review form` : undefined}>
@@ -305,7 +315,7 @@ export default function AdminReviews({ leads = [], projects = [], submissions = 
 
 const rvStyles = `
   @media (max-width: 767px) { .rv-skel { min-height: 148px; } }
-  .rv-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: var(--v-space-3); min-width: 0; }
+  .rv-grid { min-width: 0; } /* flat rows (Less Clutter): one direction, hairlines between */
   .rv-grid > .v-stagger-item { display: contents; }
   .rv-card { gap: var(--v-space-2); text-align: left; align-items: stretch; }
   .rv-card:has(> .v-stretch:focus-visible) { outline: 2px solid var(--v-border-focus); outline-offset: 2px; }
@@ -318,7 +328,7 @@ const rvStyles = `
   .rv-link-edit .v-inline-text { overflow-wrap: anywhere; }
   /* The two halves of a client's sheet (review links job): Their reviews, then Review Visualize. */
   .rv-half { display: flex; flex-direction: column; gap: 2px; padding-top: var(--v-space-2); }
-  .rv-half-h { margin: 0; font-family: var(--v-font-display); font-size: var(--v-text-lg); line-height: var(--v-lh-lg); font-weight: var(--v-weight-bold); color: var(--v-text); text-transform: uppercase; letter-spacing: var(--v-ls-lg); }
+  .rv-half-h { margin: 0; font-family: var(--v-font-display); font-size: var(--v-text-lg); line-height: var(--v-lh-lg); font-weight: var(--v-weight-bold); color: var(--v-text); text-transform: var(--v-title-case, uppercase); letter-spacing: var(--v-ls-lg); }
   .rv-half-sub { margin: 0; font-size: var(--v-text-sm); line-height: var(--v-lh-sm); color: var(--v-text-3); }
   .rv-vz { gap: var(--v-space-3); }
   .rv-vz-link { min-width: 0; }

@@ -23,6 +23,11 @@ for (const w of WIDTHS) {
   const ctx = await browser.newContext({ viewport: { width: w, height: phone ? 844 : 900 }, hasTouch: phone, serviceWorkers: 'block' }); // the worker would answer the API itself, past the mocks
   const page = await ctx.newPage();
   await page.addInitScript(() => { try { localStorage.setItem('vz_theme', 'dark'); localStorage.setItem('vz_boot', '1'); if (!sessionStorage.getItem('nu-test')) { localStorage.removeItem('vz_home_coming'); sessionStorage.setItem('nu-test', '1'); } } catch {} });
+  /* A phone's Home shows the first three of Today, so the fixture's callback (two hours from now) moves to the first minute of today for that
+     width: the call row law is then tested on a row the brief shows. The 1280 run reads the fixture as it is. */
+  const cbLead = FIXTURE_LEADS.find(l => l._id === 'L1'); const cbWas = cbLead?.callbackAt;
+  if (phone && cbLead) { const d = new Date(); d.setHours(0, 1, 0, 0); cbLead.callbackAt = d.toISOString(); } else if (cbLead && cbLead._cbWas) cbLead.callbackAt = cbLead._cbWas;
+  if (cbLead && !cbLead._cbWas) Object.defineProperty(cbLead, '_cbWas', { value: cbWas, enumerable: false });
   await mockRoutes(page, { session: true });
   const writes = [];
   await page.route('**/api/admin/call-leads**', (r) => { const req = r.request(); if (req.method() === 'GET') return r.fallback(); let body = null; try { body = JSON.parse(req.postData() || 'null'); } catch { /* not JSON */ } writes.push({ method: req.method(), body }); return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, item: {} }) }); });
@@ -35,9 +40,46 @@ for (const w of WIDTHS) {
   const lastWrite = () => writes[writes.length - 1];
   const nine = new Date(tomorrowNineNY(Date.now())).toISOString();
 
-  // Order: greeting, Next up, then the range control and the KPIs.
-  const y = await page.evaluate(() => { const top = (s) => document.querySelector(s)?.getBoundingClientRect().top ?? -1; return { greet: top('.an-greet'), today: top('[data-card="next-today"]'), range: top('.an-rangebar'), kpis: top('[data-card="kpis"]') }; });
-  ok(y.greet < y.today && y.today < y.range && y.range < y.kpis, `greeting, Next up, range, KPIs in that order (${JSON.stringify(y)})`);
+  if (phone) {
+    /* Less Clutter: a phone's Home shows today's first three rows, flat, under "Today, 3 of N" with See all. Coming up and Overdue are
+       one tap away on the Today tab. The laws hold on the rows it shows: one rule per row, a finished row stays, a call opens Log outcome. */
+    const head = (await today.locator('.nh-brief-h').textContent()).trim();
+    const m = head.match(/^Today, (\d+) of (\d+)$/) || [];
+    const shown = await today.locator('.nh-row').count();
+    ok(m.length === 3 && Number(m[1]) === shown && shown === Math.min(3, Number(m[2])) && Number(m[2]) > 3 === (shown === 3 && Number(m[2]) > 3), `the heading reads "${head}" over ${shown} rows, never more than three`);
+    ok(await page.locator('[data-card="next-coming"]').count() === 0 && await page.locator('[data-card="next-overdue"]').count() === 0, 'Coming up and Overdue are not on the phone\'s Home');
+    ok(await page.locator('.nh-card').count() === 0 && await today.evaluate(e => getComputedStyle(e).borderTopWidth === '0px' && getComputedStyle(e).backgroundColor === 'rgba(0, 0, 0, 0)'), 'the rows are flat: no card around them');
+    const yy = await page.evaluate(() => { const top = (s) => document.querySelector(s)?.getBoundingClientRect().top ?? -1; return { line: top('.hm-line'), search: top('.hm-search'), today: top('[data-card="next-today"]'), all: top('.hm-all') }; });
+    ok(yy.line >= 0 && yy.line < yy.search && yy.search < yy.today && yy.today < yy.all, `the line, the search field, Today, then everything else (${JSON.stringify(yy)})`);
+    const late = page.locator('.nh-brief-late');
+    ok(await late.count() === 1 && /^\d+ overdue$/.test((await late.textContent()).trim()) && /danger|248|239|169/.test(await late.evaluate(e => getComputedStyle(e).color)) , `what is late is one red line (${(await late.textContent().catch(() => '')).trim()})`);
+    const tCheck = today.getByRole('button', { name: /^Mark done:/ }).first();
+    const tName = (await tCheck.getAttribute('aria-label')).replace('Mark done: ', '');
+    const n0 = writes.length;
+    await tCheck.click(); await page.waitForTimeout(600);
+    ok(writes.length === n0 + 1 && Array.isArray(lastWrite().body?.set?.checklists), 'the check on a task patches its checklists');
+    const dRow = today.locator('.nh-row.is-done', { hasText: tName.slice(0, 18) });
+    ok(await dRow.count() === 1 && (await dRow.locator('.tr-when').textContent()).trim() === 'Done', 'the finished row stays in place and says Done');
+    ok(await page.getByText(/done for/).first().isVisible(), 'an Undo toast is up');
+    await page.getByRole('button', { name: 'Undo' }).first().click(); await page.waitForTimeout(700);
+    ok(await today.locator('.nh-row.is-done').count() === 0, 'Undo reopens it');
+    const cb = today.getByRole('button', { name: /^Log the outcome: Call back/ }).first();
+    if (await cb.count()) {
+      const n1 = writes.length;
+      await cb.click(); await page.waitForTimeout(500);
+      ok(await page.getByText('Log the outcome').first().isVisible() && writes.length === n1, 'the check on a callback opens the Log outcome sheet and writes nothing yet');
+      await page.keyboard.press('Escape'); await page.waitForTimeout(500);
+    } else ok(false, 'a callback row is among the three (the fixture has one due today)');
+    await today.getByRole('button', { name: 'See all' }).click(); await page.waitForTimeout(800);
+    ok(/\/admin\/tasks$/.test(new URL(page.url()).pathname), `See all opens the Today tab (${new URL(page.url()).pathname})`);
+    const order = await page.evaluate(() => [...document.querySelectorAll('.nu-sec')].map(e => e.getAttribute('aria-label')).join());
+    ok(/^Today,Coming up,Overdue/.test(order), `and there the sections run Today, Coming up, Overdue (${order})`);
+    await ctx.close();
+    continue;
+  }
+  // Order on a computer: the date and money line, then Next up. The range and the KPIs are on Analytics now, not on Home.
+  const y = await page.evaluate(() => { const top = (s) => document.querySelector(s)?.getBoundingClientRect().top ?? -1; return { greet: top('.sh-top-title'), line: top('.hm-line'), today: top('[data-card="next-today"]'), all: top('.hm-all'), range: document.querySelectorAll('.an-rangebar, [data-card="kpis"]').length }; });
+  ok(y.greet >= 0 && y.greet < y.line && y.line < y.today && y.today < y.all && y.range === 0 && /^(Morning|Afternoon|Evening), /.test(await page.locator('.sh-top-title').textContent()), `the greeting, the line, Next up, then everything else; no range and no KPIs on Home (${JSON.stringify(y)})`);
   ok(await page.locator('[data-card="open-tasks"]').count() === 0, 'the old Open tasks card is gone');
   /* The fixtures are dated against the clock, so what is due today moves through the day: the rows must equal what the chips count. */
   const nToday = await today.locator('.nh-row').count(); const nOver = await overdue.locator('.nh-row').count();

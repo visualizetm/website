@@ -6,7 +6,7 @@ export const roomStyles = `
   .rm-signin { min-height: 100vh; min-height: 100dvh; display: flex; align-items: center; justify-content: center; padding: var(--v-space-4); background: var(--v-ground); color: var(--v-text); font-family: var(--v-font-body); }
   .rm-signin-form { width: min(360px, 100%); }
   .rm-signin-card { display: flex; flex-direction: column; gap: var(--v-space-4); padding: var(--v-space-6) var(--v-space-5); box-shadow: var(--v-shadow-3); }
-  .rm-signin-title { margin: 0; font-family: var(--v-font-display); font-size: var(--v-text-2xl); line-height: var(--v-lh-2xl); text-transform: uppercase; font-weight: var(--v-weight-bold); }
+  .rm-signin-title { margin: 0; font-family: var(--v-font-display); font-size: var(--v-text-2xl); line-height: var(--v-lh-2xl); text-transform: var(--v-title-case, uppercase); font-weight: var(--v-weight-bold); }
   .rm-signin-help { margin: 0; text-align: center; font-size: var(--v-text-sm); line-height: var(--v-lh-sm); color: var(--v-text-3); }
   .rm-strip { width: 100%; }
   .rm-today, .rm-lead, .rm-summary, .rm-sections { display: flex; flex-direction: column; gap: var(--v-space-4); min-width: 0; }

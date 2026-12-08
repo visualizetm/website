@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import XClose from '@untitled-ui/icons-react/build/esm/XClose';
+import Check from '@untitled-ui/icons-react/build/esm/Check';
 import useFocusTrap from './useFocusTrap';
 import useScrollLock from './useScrollLock';
 import useMediaQuery, { DESKTOP_QUERY } from './useMediaQuery';
@@ -21,8 +22,9 @@ const FLICK = 0.5; // px per ms: a quick downward flick dismisses a bottom sheet
  * @param {number|string} [props.width=420] desktop panel width
  * @param {boolean} [props.tall] mobile: take the full height instead of fitting content
  * @param {string} [props.label] aria-label when there is no title
+ * @param {{label: string, onClick: Function, disabled?: boolean}} [props.confirm] Less Clutter: a check in the header, opposite the X (the X moves to the left of the title), for a sheet that applies a choice
  */
-export default function Sheet({ open, onClose, title, description, footer, width = 420, tall = false, label, className = '', children }) {
+export default function Sheet({ open, onClose, title, description, footer, width = 420, tall = false, label, confirm = null, className = '', children }) {
   const desktop = useMediaQuery(DESKTOP_QUERY);
   const [mounted, setMounted] = useState(open);
   const [closing, setClosing] = useState(false);
@@ -56,7 +58,7 @@ export default function Sheet({ open, onClose, title, description, footer, width
     if (dy > h / 3 || (v > FLICK && dy > 40)) close(); else setDragY(0);
   };
   const onPointerDown = (e) => {
-    if (desktop || e.target.closest?.('.v-sheet-x')) return;
+    if (desktop || e.target.closest?.('.v-sheet-x, .v-sheet-ok, button, a, input')) return; // a control in the header keeps its own tap: a captured pointer would hand the click to the header
     drag.current = { y0: e.clientY, t0: performance.now() };
     e.currentTarget.setPointerCapture?.(e.pointerId);
   };
@@ -85,13 +87,18 @@ export default function Sheet({ open, onClose, title, description, footer, width
   });
 
   /* The screen behind recedes while a bottom sheet is up: --v-recede runs 1 (sheet at rest) to 0 (sheet gone), following the drag. At most a 4 percent scale. */
+  /* A sheet that stays in the tree closed (FilterSheet keeps its Sheet and passes open) gives the screen back when it unmounts its
+     box: the recede it set is cleared then, and only a sheet that set it clears it. */
+  const receded = useRef(false);
   useEffect(() => {
     const root = document.querySelector('.lay-root');
-    if (!root || desktop || !mounted) return undefined;
+    if (!root || desktop) return undefined;
+    if (!mounted) { if (receded.current) { root.removeAttribute('data-v-recede'); root.style.removeProperty('--v-recede'); receded.current = false; } return undefined; }
     const h = boxRef.current?.getBoundingClientRect().height || 400;
     const r = closing ? 0 : Math.max(0, 1 - dragY / h);
     root.setAttribute('data-v-recede', dragY ? 'drag' : 'on');
     root.style.setProperty('--v-recede', String(r));
+    receded.current = true;
     return undefined;
   }, [mounted, closing, dragY, desktop]);
   useEffect(() => () => { const root = document.querySelector('.lay-root'); if (root) { root.removeAttribute('data-v-recede'); root.style.removeProperty('--v-recede'); } }, []);
@@ -107,12 +114,13 @@ export default function Sheet({ open, onClose, title, description, footer, width
         onClick={(e) => e.stopPropagation()}>
         {!desktop && <div className="v-sheet-handle" onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}><span /></div>}
         {(title || description) && (
-          <div className="v-sheet-head" onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}>
+          <div className={`v-sheet-head${confirm ? ' v-sheet-head--confirm' : ''}`} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}>
             <div className="v-sheet-text">
               {title && (typeof title === 'string' ? <h2 id="v-sheet-title" className="v-sheet-title">{title}</h2> : <div className="v-sheet-title" aria-hidden="true">{title}</div>)}
               {description && <p className="v-sheet-desc">{description}</p>}
             </div>
             <button type="button" className="v-sheet-x" onClick={close} aria-label="Close"><XClose width={18} height={18} /></button>
+            {confirm && <button type="button" className="v-sheet-ok" onClick={confirm.onClick} disabled={confirm.disabled} aria-label={confirm.label}><Check width={20} height={20} /></button>}
           </div>
         )}
         <div className="v-sheet-body">{children}</div>
@@ -143,11 +151,19 @@ export const sheetStyles = `
   .v-sheet-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--v-space-3); padding: var(--v-space-3) var(--v-space-5) var(--v-space-3); flex-shrink: 0; touch-action: none; }
   .v-sheet--side .v-sheet-head { padding-top: var(--v-space-5); border-bottom: 1px solid var(--v-border); touch-action: auto; }
   .v-sheet-text { display: flex; flex-direction: column; gap: var(--v-space-1); min-width: 0; }
-  .v-sheet-title { margin: 0; font-family: var(--v-font-display); font-size: var(--v-text-2xl); line-height: var(--v-lh-2xl); letter-spacing: var(--v-ls-2xl); text-transform: uppercase; font-weight: var(--v-weight-bold); }
+  .v-sheet-title { margin: 0; font-family: var(--v-font-display); font-size: var(--v-text-2xl); line-height: var(--v-lh-2xl); letter-spacing: var(--v-ls-2xl); text-transform: var(--v-title-case, uppercase); font-weight: var(--v-weight-bold); }
   .v-sheet-desc { margin: 0; font-size: var(--v-text-sm); line-height: var(--v-lh-sm); color: var(--v-text-3); }
   .v-sheet-x { flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; width: var(--v-tap); height: var(--v-tap); margin: -6px -10px 0 0; border-radius: var(--v-radius-md); border: 0; background: transparent; color: var(--v-text-2); cursor: pointer; }
   .v-sheet-x:hover { background: var(--v-surface-2); color: var(--v-text); }
   .v-sheet-x:focus-visible { outline: 2px solid var(--v-border-focus); outline-offset: 2px; }
+  /* A sheet that applies a choice: X, the title, a check. */
+  .v-sheet-head--confirm { align-items: center; }
+  .v-sheet-head--confirm .v-sheet-x { order: -1; margin: 0 0 0 -10px; }
+  .v-sheet-head--confirm .v-sheet-text { flex: 1; min-width: 0; }
+  .v-sheet-ok { flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; width: var(--v-tap); height: var(--v-tap); margin: 0 -10px 0 0; border-radius: var(--v-radius-md); border: 0; background: transparent; color: var(--v-red-highlight); cursor: pointer; }
+  .v-sheet-ok:hover:not(:disabled) { background: var(--v-surface-2); }
+  .v-sheet-ok:focus-visible { outline: 2px solid var(--v-border-focus); outline-offset: 2px; }
+  .v-sheet-ok:disabled { opacity: 0.4; cursor: default; }
   .v-sheet-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: var(--v-space-2) var(--v-space-5) var(--v-space-5); display: flex; flex-direction: column; gap: var(--v-space-4); }
   .v-sheet-foot { flex-shrink: 0; display: flex; gap: var(--v-space-2); justify-content: flex-end; padding: var(--v-space-3) var(--v-space-5); border-top: 1px solid var(--v-border); background: var(--v-surface-1); }
   .v-sheet-foot > .v-btn { flex: 1; }

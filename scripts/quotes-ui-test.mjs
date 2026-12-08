@@ -51,22 +51,31 @@ for (const w of [390, 1280]) {
   /* The list. */
   await page.goto(`${BASE}/admin/quotes`, { waitUntil: 'domcontentloaded' });
   await page.waitForSelector('.qs-row', { timeout: 15000 });
-  ok((await page.locator('.qs-row').count()) === 4 && /4 quotes/.test(await text(phone ? '.qs-count' : '.qs-page .v-section-desc')), 'the list holds every quote under its count line');
-  ok(/Draft\s*1/.test(await text('.qs-chip--draft')) && /All\s*4/.test(await text('.qs-chip--all')) && /Accepted\s*1/.test(await text('.qs-chip--accepted')), 'the chips carry their counts');
-  ok((await page.locator('.qs-row .v-stretch').count()) === 4 && (await page.locator('.qs-row button, .qs-row a').count()) === 4, 'one real control per row');
+  /* Less Clutter: one segment (Drafts, Sent, Accepted, each with its count), flat rows, Declined behind Filter, a search across every status. */
+  ok(/4 quotes/.test(await text(phone ? '.qs-count' : '.qs-page .v-section-desc')), 'the count line counts every quote');
+  const segs = (await page.locator('.qs-page [role="radiogroup"] [role="radio"]').allInnerTexts()).map(x => x.replace(/\s+/g, ' ').trim());
+  ok(segs.join() === 'Drafts 1,Sent 1,Accepted 1' && (await page.locator('.qs-page .v-chip').count()) === 0, `the segment is Drafts, Sent, Accepted with their counts, and there is no chip wall (${segs.join()})`);
+  ok((await page.locator('.qs-page [data-seg="draft"]').getAttribute('aria-checked')) === 'true' && (await page.locator('.qs-row').count()) === 1 && /Draft/.test(await text('.qs-row')), 'the list opens on Drafts, the first view with a quote in it');
+  await page.locator('.qs-page [data-seg="sent"]').click();
+  ok((await page.locator('.qs-row').count()) === 1, 'a segment narrows the list');
+  ok((await page.locator('.qs-row .v-stretch').count()) === 1 && (await page.locator('.qs-row button, .qs-row a').count()) === 1, 'one real control per row');
   ok(/Lead Business 11/.test(await text('.qs-row[data-row-id="QT1"]')) && /Q-0004/.test(await text('.qs-row[data-row-id="QT1"]')) && /\$325/.test(await text('.qs-row[data-row-id="QT1"] .qs-amt')) && /Sent/.test(await text('.qs-row[data-row-id="QT1"]')), 'a row reads the business, the number, the total and where it stands');
-  await page.locator('.qs-chip--sent').click();
-  ok((await page.locator('.qs-row').count()) === 1, 'a chip narrows the list');
-  await page.locator('.qs-chip--all').click();
+  ok(await page.locator('.qs-row').first().evaluate(e => { const cs = getComputedStyle(e); return cs.borderTopLeftRadius === '0px' && (cs.backgroundColor === 'rgba(0, 0, 0, 0)' || cs.backgroundColor === 'transparent'); }), 'the rows are flat (no card)');
+  await page.locator('.qs-page .v-lbar-filter').click(); await page.waitForTimeout(450);
+  ok((await page.locator('.v-fsheet [data-opt^="status:"]').count()) === 4, 'Filter holds every status, Declined among them');
+  await page.locator('[data-opt="status:declined"]').click(); await page.waitForTimeout(200);
+  await page.locator('.v-fsheet-show').click(); await page.waitForTimeout(450);
+  ok((await page.locator('.qs-row').count()) === 1 && /Declined/.test(await text('.qs-row')) && /Filter, 1/.test(await page.locator('.qs-page .v-lbar-filter').getAttribute('aria-label')), 'Declined is behind Filter, and the Filter button says one is on');
   await page.locator('.qs-search input').fill('q-0002');
-  ok((await page.locator('.qs-row').count()) === 1 && /Lead Business 12/.test(await text('.qs-row')), 'search finds a quote by its number');
+  ok((await page.locator('.qs-row').count()) === 1 && /Lead Business 12/.test(await text('.qs-row')), 'search finds a quote by its number, whatever its status');
   await page.locator('.qs-search input').fill('zzzz');
   await page.waitForSelector('[data-state="no-results"]', { timeout: 4000 }).catch(() => {});
   ok(/zzzz/.test(await text('[data-state="no-results"]')) && (await page.locator('.qs-row').count()) === 0, 'a search with no match names what was typed');
   await page.locator('.qs-search input').fill('');
 
   /* New quote. */
-  await page.locator('.qs-new').click();
+  /* On a phone New quote is the + beside the tabs; a computer keeps the button by the search. */
+  if (phone) { ok((await page.locator('.qs-new').count()) === 0, 'no New quote button in the page on a phone: the + makes one'); await page.locator('.sh-tabs .v-fab').click(); } else await page.locator('.qs-new').click();
   await page.waitForURL(/\/admin\/quotes\/QN5/, { timeout: 8000 });
   await page.waitForSelector(phone ? '.qb-over' : '.qb-cols', { timeout: 8000 });
   ok(R.quotes.length === 1 && R.quotes[0].method === 'POST' && R.quotes[0].body.lines.length === 0 && R.quotes[0].body.leadId === '', 'New quote makes one draft and opens it');

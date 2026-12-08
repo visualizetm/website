@@ -38,7 +38,14 @@ export const SETTINGS_TABS = [
   { id: 'profile', label: 'Profile', icon: 'User01' }, { id: 'notifications', label: 'Notifications', icon: 'Bell01' }, { id: 'integrations', label: 'Integrations', icon: 'Link01' }, { id: 'emails', label: 'Emails', icon: 'Mail01' }, { id: 'team', label: 'Team', icon: 'Users01' },
   { id: 'templates', label: 'Doc templates', icon: 'File02' }, { id: 'quotes', label: 'Quotes', icon: 'Receipt' }, { id: 'data', label: 'Data', icon: 'Database01' }, { id: 'danger', label: 'Danger zone', icon: 'AlertTriangle' },
 ];
-const SETTINGS_BLURB = { quotes: 'The items you quote again', team: 'Billy: his sign in, your open times, his day', profile: 'Your name, the call target, the theme, your hours', notifications: 'Push, email and which reminders you get', integrations: 'Stripe, Calendly, email, the daily jobs', emails: 'The sender, the templates, what goes out on its own', templates: 'What the New doc sheet offers', data: 'Import, export, recently deleted', danger: 'The things you cannot undo' };
+/* The phone's Settings page (Less Clutter): grouped flat rows, You, Business, Data, then Sign out as the text link at the bottom. The
+   theme lives in Profile, so Appearance is that one row's words, not a second row to the same place. */
+const SETTINGS_GROUPS = [
+  { id: 'you', label: 'You', ids: ['profile', 'notifications'] },
+  { id: 'business', label: 'Business', ids: ['team', 'emails', 'templates', 'quotes', 'integrations'] },
+  { id: 'data', label: 'Data', ids: ['data', 'deleted', 'design', 'danger'] },
+];
+const GROUP_LABEL = { profile: 'Profile, call target and appearance', emails: 'Emails and templates', integrations: 'Connections', data: 'Import and export', deleted: 'Recently deleted', design: 'Design system' };
 const post = (body) => apiFetch('/api/admin/settings', { method: 'POST', body });
 const patch = (set) => apiFetch('/api/admin/settings', { method: 'PATCH', body: { set } });
 const nextRun = (lastRunAt, minutes) => { const base = lastRunAt ? new Date(lastRunAt).getTime() : Date.now(); return new Date(base + minutes * 60e3); };
@@ -504,9 +511,20 @@ export default function AdminSettings({ leads = [], projects = [], orders = [], 
           <>
             <Section loading={fetching || loading} description={fetching || loading ? undefined : `${profile.name}, ${leads.length} leads loaded`} />
             {loadError && !data && !fetching && <Card><ErrorState title={COPY.error.settings.title} description={COPY.error.settings.description} onRetry={retry} retrying={retrying} /></Card>}
-            <Stagger className="v-stack" style={{ gap: 'var(--v-space-2)' }}>
-              {tabs.map(t => <ListRow key={t.id} leading={t.icon ? <Icon icon={t.icon} size="var(--v-icon-md)" /> : undefined} title={t.label} subtitle={SETTINGS_BLURB[t.id]} meta={t.count ? <span className="st-count">{t.count}</span> : undefined} onClick={() => pushTab(t.id, { tab: t.id })} />)}
-              <ListRow leading={<Icon icon="Palette" size="var(--v-icon-md)" />} title="Design system" subtitle="Every token and status, rendered live" onClick={() => pushRel('/design')} />
+            <Stagger className="st-groups">
+              {SETTINGS_GROUPS.map(g => (
+                <section key={g.id} className="st-group" aria-label={g.label}>
+                  <h2 className="st-group-h">{g.label}</h2>
+                  <ul className="v-flat st-rows">
+                    {g.ids.map(id => {
+                      if (id === 'deleted') return <li key={id}><ListRow flat leading={<Icon icon="Trash01" size="var(--v-icon-md)" />} title={GROUP_LABEL.deleted} onClick={() => pushRel('/settings/deleted')} data-nav="deleted" /></li>;
+                      if (id === 'design') return <li key={id}><ListRow flat leading={<Icon icon="Palette" size="var(--v-icon-md)" />} title={GROUP_LABEL.design} onClick={() => pushRel('/design')} data-nav="design" /></li>;
+                      const t = tabs.find(x => x.id === id); if (!t) return null;
+                      return <li key={id}><ListRow flat leading={t.icon ? <Icon icon={t.icon} size="var(--v-icon-md)" /> : undefined} title={GROUP_LABEL[id] || t.label} meta={t.count ? <span className="st-count">{t.count}</span> : undefined} onClick={() => pushTab(t.id, { tab: t.id })} data-tab={t.id} /></li>;
+                    })}
+                  </ul>
+                </section>
+              ))}
             </Stagger>
             <button type="button" className="st-signout" onClick={onLogout}>Sign out</button>
           </>
@@ -539,6 +557,10 @@ export default function AdminSettings({ leads = [], projects = [], orders = [], 
 
 const stStyles = `
   /* Sign out is a plain text link at the very bottom (the shell, milestone 3): a 44px target, nothing a thumb lands on by accident. */
+  .st-groups { display: flex; flex-direction: column; gap: var(--v-space-5); }
+  .st-group { display: flex; flex-direction: column; gap: var(--v-space-1); }
+  .st-group-h { margin: 0; font-size: var(--v-text-xs); line-height: var(--v-lh-xs); font-weight: var(--v-weight-semibold); color: var(--v-text-3); }
+  .st-rows { list-style: none; margin: 0; padding: 0; }
   .st-signout { align-self: center; margin-top: var(--v-space-6); min-height: var(--v-tap); padding: var(--v-space-2) var(--v-space-3); border: 0; background: none; color: var(--v-text-3); font: inherit; font-size: var(--v-text-sm); line-height: var(--v-lh-sm); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; border-radius: var(--v-radius-sm); }
   .st-signout:hover { color: var(--v-text); }
   .st-signout:focus-visible { outline: 2px solid var(--v-border-focus); outline-offset: 2px; }

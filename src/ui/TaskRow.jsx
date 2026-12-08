@@ -75,8 +75,8 @@ export const taskRowStyles = `
   .tr-row { position: relative; min-width: 0; box-sizing: border-box; transition: opacity var(--v-dur-slow) var(--v-ease-out); }
   .tr-row--list { border-top: 1px solid var(--v-border); }
   .tr-row--card, .tr-row--compact { border: 1px solid var(--v-border); border-radius: var(--v-radius-lg); background: var(--v-surface-1); }
-  .tr-inner { position: relative; display: flex; align-items: center; gap: var(--v-space-2); min-height: 88px; padding: var(--v-space-3) 0; box-sizing: border-box; min-width: 0; }
-  .tr-row--list .tr-inner { min-height: 87px; } /* the row's 1px top rule makes 88 */
+  .tr-inner { position: relative; display: flex; align-items: center; gap: var(--v-space-2); min-height: calc(var(--v-task-row, 87px) + 1px); padding: var(--v-space-3) 0; box-sizing: border-box; min-width: 0; }
+  .tr-row--list .tr-inner { min-height: var(--v-task-row, 87px); } /* the row's 1px top rule makes the round number */
   .tr-row--compact .tr-inner { min-height: 56px; padding: var(--v-space-2) var(--v-space-3); }
   .tr-row--card .tr-inner { padding: var(--v-space-3); min-height: 80px; }
   .tr-row .v-stretch { border-radius: var(--v-radius-md); }

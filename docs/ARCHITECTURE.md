@@ -51,7 +51,7 @@ reports/                   one build report per prompt
 scripts/                   layout-audit, feel-audit, a11y-audit, regression, render-profile, lighthouse, mock-server, audit-fixtures, audit-screens, fetch-fonts, hex-count, css-orphans, dates-test, migrate-mongo
 src/
   ui/                      the component kit (index.js exports everything and uiStyles); ErrorBoundary, motion, RecordSkeleton, useOnline
-  shell/                   AppShell, Sidebar, TopBar, TabBar, MoreSheet, CommandBar, NotificationsDrawer, BootFrame and bootFrame.js, appearance.js, ShellCrash, nav.js, notifications.js, shortcuts.js, install.js, storage.js, search.js
+  shell/                   AppShell, Sidebar (the Home list), TopBar, TabBar (four tabs and the +), QuickAdd, CommandBar (Search), NotificationsDrawer, BootFrame and bootFrame.js, appearance.js, ShellCrash, nav.js, notifications.js, shortcuts.js, install.js, storage.js, search.js
   pages/                   one file per admin screen (each a lazy chunk) plus the marketing pages (lazy too)
   components/              shared lead and client components, LeadPicker, imports
   lib/                     pure logic: leads, calls, defaultLead, booked, projects, orders, reviews, events, exports, ics, socials, spreadsheet
@@ -83,8 +83,10 @@ Seven steps rebuilt the pipeline on main; each is described once here and the de
 
 | Path | Screen | File |
 |---|---|---|
-| / | Analytics (the nav revamp, milestone 6): the greeting, Next up (Today, Coming up, Overdue: src/components/NextUpHome.jsx, rows Rob works from without leaving the page), the range (Month, 90 days, Year, remembered), six KPIs with the change against the period before (income received, outstanding, clients gained, tasks completed with Tracking since, leads added, MRR), the charts (income by week or month, clients gained, tasks completed, the funnel, income by package), meetings. Reads /api/admin/analytics; a phone shows the overview strip on one line above. | pages/AdminAnalytics.jsx, components/NextUpHome.jsx |
-| /tasks | Tasks (the Next up queue, moved here by the nav revamp): the greeting, then every lead and project next action, overdue first, then today, then Later this week folded; each row has the one control that does the action (call, log the outcome, build concepts, open payments, open the record), swipe right marks done and swipe left snoozes on a phone, a long press picks the snooze; a desktop shows the queue in the panel and the tapped record beside it; the numbers sit under Stats. Formerly the Dashboard: greeting, Today panel, the four numbers that matter, the pipeline strip, More stats (the rest and revenue) behind one tap, activity | pages/AdminTasksHome.jsx |
+| / | Home (Less Clutter): the greeting as the title, Home's bell and more; one line (the date, money in this month, money owed); on a phone a search field that opens Search, the brief Next up (the first three of Today, See all, the overdue line: src/components/NextUpHome.jsx, every one of its laws), Recent (the records opened last, logo tiles), then everything that is not a tab as grouped flat rows (HOME_GROUPS in src/shell/nav.js: Pipeline, Clients, Studio, Settings) with a count or status each. A computer keeps the full Next up, the Drafts card and Billy today above the same list. |
+| /analytics | Analytics (Less Clutter, its own page one level under Home): a phone shows the range, the collected number with its change and what is owed, six months of bars and four rows (clients gained, calls made by Rob and Billy, meetings held, tasks done); a computer shows the KPIs and the charts. |
+| /notifications | Notifications as a page on a phone (Today and Earlier, an unread dot, Snooze and Done per row, Mark all read); a computer keeps the drawer. |
+| /tasks | Today (the fourth tab; the Next up queue): Today, Coming up, Overdue (in that order), then Meetings and Lists ready. A phone shows flat rows and the top bar's Filter (the five kinds) and Calendar; the + is the task composer. A computer keeps the queue beside the record with its chips and search. |
 | /pipeline | Pipeline overview (the nav revamp, milestone 5; named Pipeline overview since the shell, milestone 3): the funnel bar (Triage, Leads, Contacted, Booked, Deals, Clients with the step conversion), the newest five in Triage with Accept (keepPatch, Undo) and Deny (the Decline sheet), calls today and the open hand list's progress against its target and due date, follow ups due, meetings in 7 days, deals ready to hand off. | pages/AdminPipeline.jsx |
 | /overview | Client overview (the nav revamp, milestone 5; named Client overview since the shell, milestone 3): active clients, projects in progress, retainers and their monthly total, unpaid invoices, tasks due across clients, the planner's state, recent activity; the same card grid as /pipeline. | pages/AdminOverview.jsx |
 | /leads | Leads: kanban and table, filters, bulk, duplicates, LeadDetail | pages/AdminLeads.jsx |
@@ -266,6 +268,11 @@ Fair prices for fair needs: one page where Rob builds a quote line by line, at a
 - **Billy.** `by.who` is `rob` today. A quote Billy drafts (Call Room part 2) is the same document with `by: { who: 'billy', at }`, written by the caller route through the same `cleanLines`; Rob opens it in the same editor.
 
 ## Navigation
+
+Less Clutter (docs/MOBILE-DECISIONS.md): one nav config (src/shell/nav.js) drives the four tabs (Home, Pipeline, Clients, Today:
+`TAB_NAV`, `tabOf` for the tab a screen lights), Home's list and the computer's sidebar (`HOME_GROUPS`, one list in Home's order,
+248px, with a Rob row, Search, the four tabs with their counts, then the groups and Settings last), the command bar and the top bar
+title. There is no More page and no workspace switcher; the paragraph below is the nav revamp's earlier shape, kept for its history.
 
 The nav revamp (reports/NAV-REVAMP-REPORT.md): one nav config
 (src/shell/nav.js) drives the sidebar, the tab bar, the More page, the

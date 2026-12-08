@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import {
-  PageShell, ScrollArea, Stack, Row, Card, IconTile, TaskRow, Chip, NoResults, SkeletonCircle, EmptyState, ErrorState, Button, Menu, Sheet, Input, Stagger, SkeletonBlock, ProgressBar, useDelayedLoading, useMediaQuery, useRetry, useToast, useConfirm, Icon, CollapsiblePane,
+  PageShell, ScrollArea, Stack, Row, Card, IconTile, TaskRow, Chip, FilterSheet, NoResults, SkeletonCircle, EmptyState, ErrorState, Button, Menu, Sheet, Input, Stagger, SkeletonBlock, ProgressBar, useDelayedLoading, useMediaQuery, useRetry, useToast, useConfirm, Icon, CollapsiblePane,
 } from '../ui';
 import { COPY } from '../shared/copy';
 import { emailTaskOf } from '../lib/compose';
@@ -18,6 +18,7 @@ import LeadDetail from '../components/LeadDetail';
 import { RescheduleSheet } from '../components/record/MeetingSection';
 import TaskSheet from '../components/TaskSheet';
 import ListSearch from '../components/ListSearch';
+import { bookedTag } from '../lib/team';
 import { rowView, filterItems, TASK_CHIPS } from '../lib/taskRows';
 import { isTask, fmtTaskDue } from '../lib/tasks';
 
@@ -67,7 +68,11 @@ function NextRow({ item, phone, now, onOpen, onAct, onDone, onSnooze, onPick, on
     : kind === 'chase-invoice' ? { icon: 'CurrencyDollar', label: `Open payments for ${lead.business}`, onClick: onAct }
     : kind === 'custom' && action.label === 'Move to nurture?' ? { icon: 'Clock', label: `Move ${lead.business} to nurture`, onClick: onAct }
     : { icon: 'ArrowRight', label: `Open ${lead.business}`, onClick: onAct };
+  /* Less Clutter: on a phone a row is the check, the words and the menu. The row's own action moves to the top of the menu;
+     an email keeps its envelope, the one way to its send sheet that the Drafts rule's tests press. */
+  const flat = phone;
   const menu = [
+    ...(flat && !emailTask ? [{ id: 'primary', label: primary.label, icon: primary.icon, onSelect: primary.onClick }, 'divider'] : []),
     ...(emailTask ? [{ id: 'send-email', label: 'Preview the email', icon: 'Mail01', onSelect: onSendEmail }, { id: 'edit-email', label: 'Edit email', icon: 'Edit02', onSelect: onEditEmail }] : []),
     { id: 'done', label: 'Done', icon: 'Check', onSelect: onDone },
     { id: 'snooze', label: 'Snooze a day', icon: 'Clock', onSelect: onSnooze },
@@ -81,10 +86,10 @@ function NextRow({ item, phone, now, onOpen, onAct, onDone, onSnooze, onPick, on
   /* One rule per row (homeRowAction): a call or a callback never writes done, it opens the record at its outcome; a rule action opens its record. */
   const check = v.check === 'outcome' ? () => onOpen('outcome') : v.check === 'open' ? onAct : onDone;
   return (
-    <TaskRow as="div" variant="card" data-row-id={item.lead?._id} className="nu-row" title={v.title} biz={lead.business}
+    <TaskRow as="div" variant={flat ? 'list' : 'card'} data-row-id={item.lead?._id} className="nu-row" title={v.title} biz={bookedTag(lead) ? `${lead.business} · ${bookedTag(lead)}` : lead.business} data-booked-by={bookedTag(lead) ? 'billy' : undefined}
       when={isTask(action) && action.dueAt ? fmtTaskDue(action.dueAt, now) : dueLabel(item, now)} whenTone={v.overdue ? 'late' : ''} overdue={v.overdue}
       kind={v.kind} openLabel={`Open ${lead.business}, ${action.label}`} onOpen={() => onOpen()}
-      check={{ label: v.checkLabel, onClick: check }} actions={[primary]} menu={menu}
+      check={{ label: v.checkLabel, onClick: check }} actions={flat && !emailTask ? [] : [primary]} menu={menu}
       swipe={{ done: check, snooze: onSnooze, hold: onPick }} swipeEnabled={phone}
       extra={counts ? <ProgressBar value={counts.pct} size="sm" tone={counts.done === counts.total ? 'booked' : 'progress'} className="nu-bar" aria-label={`${counts.done} of ${counts.total} tasks done`} /> : (isTaskItem && v.pinned ? <span className="nu-pin" title="Pinned as Next up"><Icon icon="Pin01" size={12} /><span className="v-sr-only">Pinned.</span></span> : null)} />
   );
@@ -142,7 +147,7 @@ function NextUpList({ q, chip, query, meetings, lists, phone, now, act, onResche
   const line = (text) => <p className="nu-clear" role="status">{text}</p>;
   const section = (id, label, tone, count, body) => (
     <section key={id} className="nu-sec" aria-label={label}>
-      <Row gap={2} align="center" className="nu-sec-head"><span className={`nu-group nu-group--${tone}`}>{label}</span>{count > 0 && <span className="nu-count">{count}</span>}</Row>
+      <Row gap={2} align="center" className="nu-sec-head"><h2 className={`nu-group nu-group--${tone}`}>{label}</h2>{count > 0 && <span className="nu-count">{count}</span>}</Row>
       {body}
     </section>
   );
@@ -160,9 +165,10 @@ function NextUpList({ q, chip, query, meetings, lists, phone, now, act, onResche
   if (filtered && !overdue.length && !today.length && !comingN) return <Stack gap={5} className="nu-list"><Card><NoResults noun="tasks" query={query} filters={chip !== 'all' ? [TASK_CHIPS.find(c => c.id === chip)?.label] : []} onClear={() => act('clear')} /></Card></Stack>;
   return (
     <Stack gap={5} className="nu-list">
-      {section('overdue', 'Overdue', 'danger', overdue.length, overdue.length ? <Stack gap={2}>{rows(overdue)}</Stack> : line('Nothing overdue.'))}
       {section('today', 'Today', 'today', today.length, today.length ? <Stack gap={2}>{rows(today)}</Stack> : line('Nothing due today.'))}
       {section('coming', 'Coming up', 'neutral', comingN, comingN ? <Stack gap={3}>{days.map(d => <Stack key={d.key} gap={2}><span className="nu-day">{d.label}</span>{rows(d.items)}</Stack>)}{rest.length > 0 && <Stack gap={2}><span className="nu-day">Later or no date</span>{rows(rest)}</Stack>}</Stack> : line('Nothing coming up.'))}
+      {/* Less Clutter: Today, Coming up, Overdue, in that order (the same order as Home). */}
+      {section('overdue', 'Overdue', 'danger', overdue.length, overdue.length ? <Stack gap={2}>{rows(overdue)}</Stack> : line('Nothing overdue.'))}
       {!filtered && section('meetings', 'Meetings', 'neutral', meetings.length, meetings.length ? <Stack gap={2}>{meetings.map(e => <MeetingRow key={e.id} e={e} onOpen={() => act('meeting', e)} onReschedule={() => onReschedule(e)} />)}</Stack> : line('No meetings coming up.'))}
       {!filtered && listsSec}
     </Stack>
@@ -172,7 +178,7 @@ function NextUpList({ q, chip, query, meetings, lists, phone, now, act, onResche
 /* The six sections at fixed counts (5, 3, 1, 0, 2, 1): an action row at its real lines (the name 22, the action 21, then a pill 22 when overdue or the time 19,
    and the 8px progress bar on a client's or a project's row, here the fourth overdue row, the first of today and the week's one), an empty section's one line,
    a meeting row and a list row at theirs. */
-const SKEL_SECTIONS = [['Overdue', 5, 'act', [3]], ['Today', 3, 'act', [0]], ['Coming up', 1, 'act', [0]], ['Meetings', 2, 'meet'], ['Lists ready', 1, 'list']];
+const SKEL_SECTIONS = [['Today', 3, 'act', [0]], ['Coming up', 1, 'act', [0]], ['Overdue', 5, 'act', [3]], ['Meetings', 2, 'meet'], ['Lists ready', 1, 'list']];
 function NextUpSkeleton() {
   const actRow = (i, overdue, bar) => <div key={i} className="tr-row tr-row--card"><div className="tr-inner"><SkeletonCircle size={26} /><div className="tr-body"><SkeletonBlock width="55%" height={24} /><SkeletonBlock width="40%" height={20} /><SkeletonBlock width="30%" height={overdue ? 22 : 19} />{bar && <SkeletonBlock width={220} height={4} radius="var(--v-radius-pill)" className="nu-bar" />}</div><SkeletonBlock width={44} height={44} radius="var(--v-radius-md)" /></div></div>;
   const twoLine = (i, wide) => <Card key={i} as="div" padding={3}><Row gap={3} align="center"><SkeletonBlock width={32} height={32} radius="var(--v-radius-md)" /><Stack gap={0} style={{ flex: 1 }}><SkeletonBlock width="55%" height={22} /><SkeletonBlock width="45%" height={19} /></Stack><Row gap={1}>{wide ? <SkeletonBlock width={76} height={44} radius="var(--v-radius-md)" /> : <SkeletonBlock width={44} height={44} radius="var(--v-radius-md)" />}<SkeletonBlock width={44} height={44} radius="var(--v-radius-md)" /></Row></Row></Card>;
@@ -211,7 +217,12 @@ export default function AdminTasksHome({ leads, projects = [], sets = [], loadin
   const [query, setQuery] = useState(''); // a client's name
   const now = Date.now();
   const sel = selId ? (leads || []).find(l => String(l._id) === String(selId)) || null : null;
-  useTopBar(null);
+  /* Less Clutter: Today's one top bar action on a phone is the calendar, which sits behind this tab. */
+  const [filterOpen, setFilterOpen] = useState(false);
+  useTopBar(phone && !sel ? { actions: [
+    { id: 'filter', label: chip !== 'all' ? 'Filter, 1 on' : 'Filter', icon: 'FilterLines', badge: chip !== 'all' ? 1 : 0, onClick: () => setFilterOpen(true) },
+    { id: 'calendar', label: 'Calendar', icon: 'Calendar', onClick: () => shell?.go?.('calendar') },
+  ] } : null);
   useScreenOrigin(() => ({ selectedId: selId }));
   useRestore(() => {});
 
@@ -332,7 +343,15 @@ export default function AdminTasksHome({ leads, projects = [], sets = [], loadin
     ) : <div className="aa-main aa-main--wide lay-scroll db-page"><div className="lay-content lay-content--wide">{err}</div><style>{dbStyles}</style></div>;
   }
 
-  const filters = (
+  /* Less Clutter: on a phone the five chips are one Filter sheet behind the top bar's Filter button, and the client search is the
+     shell's Search (which finds tasks). A computer keeps the search and the chips above its queue. */
+  const chipCount = (id) => filterItems([...q.overdue, ...q.today, ...q.later, ...q.beyond, ...q.undated], id, '').length;
+  const filterSheet = phone && (
+    <FilterSheet open={filterOpen} onClose={() => setFilterOpen(false)} title="Filter" noun="tasks"
+      groups={[{ id: 'show', label: 'Show', single: true, base: 'all', options: TASK_CHIPS.map(c => ({ id: c.id, label: c.label, count: chipCount(c.id) })) }]}
+      value={{ show: chip }} onChange={(_, next) => setChip(next || 'all')} onClear={() => setChip('all')} resultCount={chipCount(chip)} />
+  );
+  const filters = phone ? null : (
     <Stack gap={2} className="nu-filters">
       <ListSearch value={query} onChange={setQuery} placeholder="Search clients" label="Search clients" />
       <Row gap={2} wrap role="group" aria-label="Show">{TASK_CHIPS.map(c => <Chip key={c.id} label={c.label} selected={chip === c.id} onClick={() => setChip(c.id)} className={`nu-chip nu-chip--${c.id}`} />)}</Row>
@@ -378,10 +397,10 @@ export default function AdminTasksHome({ leads, projects = [], sets = [], loadin
     <div className="aa-main aa-main--wide lay-scroll db-page">
       <div className="lay-content lay-content--wide">
         <Stagger className="v-stack" style={{ gap: 'var(--v-space-5)' }}>
-          <div className="db-next">{filters}{list}</div>
+          <div className="db-next nu-flat">{filters}{list}</div>
         </Stagger>
       </div>
-      {picker}{confirmEl}
+      {filterSheet}{picker}{confirmEl}
       {reschedSheet}{taskSheet}
       <style>{dbStyles}</style>
     </div>
@@ -418,5 +437,16 @@ const dbStyles = `
   .nu-sec-head { min-height: 21px; }
   .nu-day { font-size: var(--v-text-xs); line-height: var(--v-lh-xs); letter-spacing: var(--v-ls-xs); text-transform: uppercase; font-weight: var(--v-weight-bold); color: var(--v-text-2); }
   .nu-row--list { gap: 0; }
+  /* The phone (Less Clutter): flat rows. A section is a sentence case heading and its rows under hairlines; no card holds a card. */
+  .nu-flat .nu-group { margin: 0; font-size: var(--v-text-xl); line-height: var(--v-lh-xl); letter-spacing: var(--v-ls-xl); text-transform: none; font-weight: var(--v-weight-bold); color: var(--v-text); }
+  .nu-flat .nu-group--danger { color: var(--v-status-danger-text); }
+  .nu-flat .nu-sec-head { min-height: var(--v-lh-xl); }
+  .nu-flat .nu-count { background: none; padding: 0; font-size: var(--v-text-md); font-weight: var(--v-weight-semibold); color: var(--v-text-3); }
+  .nu-flat .nu-day { text-transform: none; letter-spacing: 0; font-weight: var(--v-weight-semibold); color: var(--v-text-3); }
+  .nu-flat .nu-sec > .v-stack, .nu-flat .nu-sec .v-stack .v-stack { gap: 0; }
+  .nu-flat .nu-sec > .v-stack > .v-stack + .v-stack { margin-top: var(--v-space-4); }
+  .nu-flat .nu-row.lay-card { padding: var(--v-space-3) 0; border: 0; border-top: 1px solid var(--v-border); border-radius: 0; background: transparent; box-shadow: none; }
+  .nu-flat .nu-row.is-overdue { border-color: var(--v-border); }
+  .nu-flat .nu-empty { border: 0; background: transparent; box-shadow: none; padding: 0; }
   .nu-start { flex-shrink: 0; }
 `;

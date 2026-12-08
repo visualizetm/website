@@ -4,13 +4,16 @@ import { useState, useEffect, useCallback, useMemo, useRef, lazy, Suspense } fro
 import { normalizeLeads, pipelineFunnel } from '../lib/leads';
 import { useLocation, useNavigate } from 'react-router-dom';
 import AdminAnalytics from './AdminAnalytics';
-import AdminMore from './AdminMore';
+import AdminHome from './AdminHome';
+import { rememberRecent } from '../lib/recents';
+import AdminNotifications from './AdminNotifications';
+import { invoiceRows, chipCount } from '../lib/invoiceList';
 import { uiStyles, ToastProvider, Card, Stack, Input, Button, Reveal, ErrorBoundary, Logo, LogoSpinner } from '../ui';
 import { wireClientLog } from '../shared/log';
 
 import AppShell, { shellStyles } from '../shell/AppShell';
 import { navForPath, navById, sectionOf } from '../shell/nav';
-import { rootPathOf, recordPathOf, recordOf } from '../shell/backTree';
+import { rootPathOf, recordPathOf, recordOf, isTabRoot } from '../shell/backTree';
 import { setNavBase, useNavHistory, usePush, useBack } from '../shell/nav-history';
 import '../shell/install';
 import BootFrame from '../shell/BootFrame';
@@ -36,6 +39,7 @@ import { defaultLead } from '../lib/defaultLead';
 import { quoteRedirect } from '../shell/backTree';
 import NewDocSheet from '../components/docs/NewDocSheet';
 import ClientPickSheet from '../components/docs/ClientPickSheet';
+import TaskComposer from '../components/TaskComposer';
 import TaskSheet from '../components/TaskSheet';
 import { addTask, normalizeChecklists } from '../shared/taskRules';
 import { checklistsPatch } from '../lib/taskWrite';
@@ -127,7 +131,7 @@ function Login() {
     setErr(status === 401 ? 'Wrong password' : (status === 429 || status === 500) && message ? message : `Server error ${status || '(network)'}`);
   };
   return (
-    <main className="lay-root aa-loginpage" aria-label="Sign in">
+    <main className="lay-root aa-loginpage" data-v-type="crm" aria-label="Sign in">
       <Reveal as="form" onSubmit={submit} className={`aa-login${err ? ' is-shaking' : ''}`}>
         <Card className="aa-login-card">
           <Stack gap={2} align="center">
@@ -460,7 +464,8 @@ export default function AdminApp() {
 
   const section = useMemo(() => {
     const p = location.pathname.slice(BASE.length) || '/';
-    if (p.startsWith('/more')) return 'more';
+    if (p === '/analytics') return 'analytics'; // Less Clutter: the numbers page, one level in from Home
+    if (p === '/notifications') return 'notifications'; // the bell's page on a phone
     if (p.startsWith('/submissions')) return 'submissions';
     if (p.startsWith('/orders')) return 'orders';
     if (p.startsWith('/calls')) return 'calls';
@@ -547,6 +552,8 @@ export default function AdminApp() {
   // /email/compose (the email system): ?record= names the lead, ?template=, ?project= and ?invoice= what Compose opens on. A bare /email lands on Leads.
   const composeQ = new URLSearchParams(location.search);
   useEffect(() => { if (relPath === '/email' || relPath === '/email/') navigate(`${BASE}/calls?section=leads`, { replace: true }); }, [relPath]); // eslint-disable-line react-hooks/exhaustive-deps
+  /* There is no More page (Less Clutter): Home lists everything it held. An old /more link lands on Home. */
+  useEffect(() => { if (relPath === '/more' || relPath.startsWith('/more/')) navigate(`${BASE}/`, { replace: true }); }, [relPath]); // eslint-disable-line react-hooks/exhaustive-deps
   const forceLoading = new URLSearchParams(location.search).get('loading') === '1'; // the audits' forced loading state: nothing has loaded yet
   const V = forceLoading ? { leads: [], items: [], projects: [], orders: [], posts: [], sets: [], lists: [] } : { leads: callLeads, items, projects, orders, posts, sets, lists };
   const activeNav = useMemo(() => navForPath(relPath, location.search), [relPath, location.search]);
@@ -562,9 +569,12 @@ export default function AdminApp() {
   const goNav = useCallback((navId, preset) => {
     const entry = navById(navId);
     if (!entry || entry.soon) return;
-    if (entry.id === 'deleted') { push(`${BASE}/settings/deleted`); return; }
+    if (entry.deep) { push(`${BASE}${entry.path}`); return; } // a page under another (Recently Deleted, Billy's day, Notifications, Search)
     if (entry.href) { navigate(`${BASE}${entry.href}`); return; }
     const sec = sectionOf(entry);
+    /* Less Clutter: a tab is a plain navigation (nothing above it, no Back). A section list is one level in, so it is a push that
+       remembers where it was opened from: Back returns to that place (Home, at the row that was tapped). A preset rides on either. */
+    if (!isTabRoot(rootPathOf(sec)) && !preset) { push(rootOf(sec)); return; }
     navigate(rootOf(sec), preset ? { state: { preset: { section: sec, preset, n: Date.now() } } } : undefined);
   }, [navigate, push]);
   // The editors and the setup pages: each a push from the screen it leaves.
@@ -616,7 +626,7 @@ export default function AdminApp() {
   const [newDocLead, setNewDocLead] = useState(null);
 
   /* New task (prompt 3 of 3): the quick add picks a client, then the task sheet (due chips, the reminder on) writes it into that record's checklists through taskWrite. */
-  const [newTask, setNewTask] = useState(null); // null | 'pick' | the lead
+  const [newTask, setNewTask] = useState(null); // null | 'pick' | 'compose' (the Today tab's +) | the lead
   const saveNewTask = useCallback(async (lead, v) => {
     const lists = addTask(lead.checklists || [], v.listId || '', { text: v.text, due: v.due, remindAt: v.remindAt, note: v.note, client: v.client, url: v.url, source: 'manual', listName: 'Tasks' });
     return patchCallLead(lead._id, checklistsPatch(lead, lists, { projects: projectsRef.current, sets: setsRef.current }));
@@ -640,6 +650,7 @@ export default function AdminApp() {
   // Open a lead in whichever screen owns its stage: a push carrying the record on its state.
   const openLead = useCallback((lead, intent, opts = {}) => {
     const stage = effectiveStage(lead);
+    rememberRecent(lead._id); // Home's Recent row
     const sec = (stage === 'booked' || stage === 'deal') ? 'deals' : (stage === 'won' || stage === 'client') ? 'clients' : 'leads';
     // intent (CRM revamp, step 2): which fold the record opens on ('outcome', 'payments').
     push(`${BASE}${recordPathOf(sec, lead._id)}`, { open: { section: sec, id: String(lead._id), n: Date.now(), intent: intent ? { kind: intent, n: Date.now() } : null }, selectedId: lead._id, replace: !!opts.replace });
@@ -748,6 +759,8 @@ export default function AdminApp() {
   const funnel = useMemo(() => pipelineFunnel(callLeads), [callLeads]);
   // Projects (CRM revamp, step 7): the badge counts projects whose next action is overdue.
   const openProjects = useMemo(() => overdueProjects(projects, { projects, sets }), [projects, sets]);
+  /* Home's Invoices row: how many invoices are past due (the Invoices screen's own rows and chip rule). */
+  const pastDue = useMemo(() => { const now = Date.now(); return chipCount(invoiceRows(callLeads, projects, now), 'past-due', now); }, [callLeads, projects]);
   // Callbacks due: every open callback (the console stores no due date, so an
   // unfinished callback is due). Feeds the Call tab badge.
   const callbacksDue = useMemo(() => callLeads.filter(l => l.callStatus === 'callback' && effectiveStage(l) !== 'lost').length, [callLeads]);
@@ -868,22 +881,23 @@ export default function AdminApp() {
      already excludes deleted). It used to carry the planner's posts-in-review
      count, which is why it read 40 with six clients. Planner and Projects
      are their own entries now. */
-  const counts = { triage: stageCounts.triage, leads: stageCounts.lead, booked: bookedCount, deals: stalledDeals, calls: callbacksDue, orders: newOrders, submissions: unreadSubs, calendar: calendarToday, reviews: reviewsDue, clients: stageCounts.client + stageCounts.won, projects: openProjects, planner: postsWithClients + newIdeas, concepts: conceptsBadge(sets), tasks: nextUpBadge(callLeads, projects, sets), lists: listsBadge(lists), drafts: (drafts || []).filter(d => d.status === 'draft' || d.status === 'queued').length };
+  const counts = { triage: stageCounts.triage, leads: stageCounts.lead, booked: bookedCount, deals: stalledDeals, calls: callbacksDue, orders: newOrders, submissions: unreadSubs, calendar: calendarToday, reviews: reviewsDue, clients: stageCounts.client + stageCounts.won, projects: openProjects, planner: postsWithClients + newIdeas, concepts: conceptsBadge(sets), tasks: nextUpBadge(callLeads, projects, sets), lists: listsBadge(lists), drafts: (drafts || []).filter(d => d.status === 'draft' || d.status === 'queued').length, pastDue };
   const createFor = (sec) => (createReq?.section === sec ? createReq : null);
   const presetFor = (sec) => (presetReq?.section === sec ? presetReq : null);
 
   return (
     <ToastProvider>
-    <AppShell activeNavId={activeNav.id} counts={counts} funnel={funnel} countsLoading={callLeadsLoading || forceLoading} leads={V.leads} leadsLoading={callLeadsLoading || forceLoading} onRefetchLeads={loadCallLeads}
-      leadsError={errors.leads} onRetryLeads={loadCallLeads} posts={V.posts} hasDetail={!!hasDetail} onGo={goNav} onOpenSendSheet={openSendSheet} drafts={drafts} draftsLoading={draftsLoading} onOpenLead={openLead} onOpenShowcase={openShowcase} onOpenPlanner={openPlanner} onOpenTasks={openTasks} onOpenConcepts={openConcepts} onOpenQuote={openQuote} quotesApi={quotesApi} onGoPath={goPath} onOpenCompose={openCompose} docsApi={docsApi} onOpenProjectNew={openProjectNew} onOpenListFill={openListFill} sets={V.sets} lists={V.lists} onOpenListPicker={openListPicker} listOps={listOps} onNewLead={newLead} onNewTask={() => setNewTask('pick')} onNewClient={newClient} onNewOrder={newOrder} onCapture={openCapture} onLogout={logout} projectOps={projectOps} leadOps={leadOps} onPatchLead={patchCallLead} projects={projects} styles={uiStyles + shellStyles + aaStyles}>
+    <AppShell focusTask={newTask === 'compose'} activeNavId={activeNav.id} counts={counts} funnel={funnel} countsLoading={callLeadsLoading || forceLoading} leads={V.leads} leadsLoading={callLeadsLoading || forceLoading} onRefetchLeads={loadCallLeads}
+      leadsError={errors.leads} onRetryLeads={loadCallLeads} posts={V.posts} hasDetail={!!hasDetail} onGo={goNav} onOpenSendSheet={openSendSheet} drafts={drafts} draftsLoading={draftsLoading} onOpenLead={openLead} onOpenShowcase={openShowcase} onOpenPlanner={openPlanner} onOpenTasks={openTasks} onOpenConcepts={openConcepts} onOpenQuote={openQuote} quotesApi={quotesApi} onGoPath={goPath} onOpenCompose={openCompose} docsApi={docsApi} onOpenProjectNew={openProjectNew} onOpenListFill={openListFill} sets={V.sets} lists={V.lists} onOpenListPicker={openListPicker} listOps={listOps} onNewLead={newLead} onNewTask={(how) => setNewTask(how === 'compose' ? 'compose' : 'pick')} onNewClient={newClient} onNewOrder={newOrder} onCapture={openCapture} onLogout={logout} projectOps={projectOps} leadOps={leadOps} onPatchLead={patchCallLead} projects={projects} styles={uiStyles + shellStyles + aaStyles}>
       {/* Section content: one boundary and one Suspense per screen, keyed so a new screen starts clean. */}
       <ErrorBoundary key={section} label={`the ${activeNav.label} screen`} reload>
       <Suspense fallback={<LogoSpinner tone="auto" layout="panel" />}>
-      {section === 'dashboard' && <AdminAnalytics leads={V.leads} projects={V.projects} sets={V.sets} leadsLoading={callLeadsLoading || forceLoading} leadsError={errors.leads} onRetryLeads={loadCallLeads} onPatchLead={patchCallLead} onPatchProject={patchProject} forceLoading={forceLoading} />}
+      {section === 'dashboard' && <AdminHome leads={V.leads} projects={V.projects} sets={V.sets} loading={callLeadsLoading || forceLoading} error={errors.leads} onRetry={loadCallLeads} onPatchLead={patchCallLead} onPatchProject={patchProject} />}
+      {section === 'analytics' && <AdminAnalytics forceLoading={forceLoading} leads={V.leads} />}
+      {section === 'notifications' && <AdminNotifications loading={callLeadsLoading || forceLoading} />}
       {section === 'tasksAll' && (
         <AdminTasksHome leads={V.leads} projects={V.projects} sets={V.sets} loading={callLeadsLoading || forceLoading} error={errors.leads} onRetry={loadCallLeads} onPatchLead={patchCallLead} onPatchProject={patchProject} onCreateProject={createProject} onOpenLead={openLead} submissions={V.items} onLinkSubmission={linkSubmission} />
       )}
-      {section === 'more' && <AdminMore counts={counts} countsLoading={callLeadsLoading || forceLoading} onGo={goNav} />}
       {section === 'leads' && (
         <AdminLeads
           leads={V.leads} submissions={V.items} loading={callLeadsLoading || forceLoading} error={errors.leads} onRetry={loadCallLeads}
@@ -1026,7 +1040,8 @@ export default function AdminApp() {
       )}
       {pickerLeads && <ListPicker leads={pickerLeads} lists={V.lists} ops={listOps} onClose={() => setPickerLeads(null)} />}
       {newTask === 'pick' && <ClientPickSheet leads={V.leads} title="Which client?" label="Pick a client for the new task" onPick={(l) => setNewTask(l)} onClose={() => setNewTask(null)} />}
-      {newTask && newTask !== 'pick' && <TaskSheet isNew business={newTask.business} item={{ text: '', due: '', remindAt: '', note: '' }} lists={normalizeChecklists(newTask.checklists || [])} onSave={(v) => saveNewTask(newTask, v)} onClose={() => setNewTask(null)} />}
+      {newTask === 'compose' && <TaskComposer leads={V.leads} onSave={saveNewTask} onClose={() => setNewTask(null)} />}
+      {newTask && newTask !== 'pick' && newTask !== 'compose' && <TaskSheet isNew business={newTask.business} item={{ text: '', due: '', remindAt: '', note: '' }} lists={normalizeChecklists(newTask.checklists || [])} onSave={(v) => saveNewTask(newTask, v)} onClose={() => setNewTask(null)} />}
       {pickingDoc && <ClientPickSheet leads={V.leads} onPick={(l) => newDoc(l, pickKey)} onClose={() => setPickingDoc(false)} />}
       {newDocLead && <NewDocSheet lead={newDocLead} projects={V.projects} onCreate={createFromTemplate} onClose={() => setNewDocLead(null)} />}
       {captureOpen && <CaptureSheet onClose={() => setCaptureOpen(false)} onCreate={createCallLead} />}
@@ -1073,7 +1088,7 @@ const aaStyles = `
   .aa-loginpage { min-height: 100dvh; display: flex; align-items: center; justify-content: center; background: var(--v-ground); color: var(--v-text); font-family: var(--v-font-body); padding: var(--v-space-4); }
   .aa-login { width: min(360px, 100%); }
   .aa-login-card { gap: var(--v-space-4); padding: var(--v-space-6) var(--v-space-5); box-shadow: var(--v-shadow-3); }
-  .aa-login-title { margin: 0; font-family: var(--v-font-display); font-size: var(--v-text-2xl); line-height: var(--v-lh-2xl); text-transform: uppercase; font-weight: var(--v-weight-bold); }
+  .aa-login-title { margin: 0; font-family: var(--v-font-display); font-size: var(--v-text-2xl); line-height: var(--v-lh-2xl); text-transform: var(--v-title-case, uppercase); font-weight: var(--v-weight-bold); }
   .aa-login-sub { margin: 0; font-size: var(--v-text-sm); color: var(--v-text-3); }
   .aa-login-input .v-field-control { text-align: center; }
   @keyframes aaShake { 0%,100%{transform:translateX(0)} 20%,60%{transform:translateX(-7px)} 40%,80%{transform:translateX(7px)} }

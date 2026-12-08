@@ -102,6 +102,12 @@ xs|sm|md|lg|xl (24/32/40/56/72), `status` (tone for the corner dot).
 `Avatar.Skeleton({ size })`; `initialsOf(name)` exported.
 Use when: a lead, client, or person. Not when: a category icon (IconTile).
 
+
+### LogoTile (Less Clutter)
+
+A client's logo in a rounded tile, or their initials: `<LogoTile src={logoOf(lead)} name={lead.business} size="sm|md|lg" fill hint="Add a logo" />`. Sizes 40, 64 and 80px square; `fill` is a 4:3 tile as wide as its column with the 18px radius (`--v-radius-tile`), the image `object-fit: cover`. The URL comes from `logoOf` (`src/lib/clientLogo.js`: the showcase logo, then the brand kit's dark one, then its light one, each through safeHref). With no logo, or one that fails to load, the tile is dashed and shows the initials, with the hint under them when given.
+States: loading (a quiet surface until the image has loaded), loaded, failed (initials), empty (dashed). Used by: the Clients grid on a phone (fill), the Clients table on a computer (md), the client record's header (lg on a phone), Home's Recent row (md).
+
 ### NoResults (CRM mobile revamp)
 
 The list has rows and the search or the filters match none. `<NoResults noun="deals" query={q} filters={['Active']} onClear={...} />` says what was searched ("Nothing matches "zzqqxx"") or which filter ("No deals in Active"), and gives one Clear action (`data-state="no-results"`). Not the first time state: that is EmptyState (`data-state="empty"`).
@@ -109,6 +115,12 @@ The list has rows and the search or the filters match none. `<NoResults noun="de
 ### SwipeRow (CRM mobile revamp)
 
 `<SwipeRow right={{ label, icon, tone, onCommit }} left={...} onHold={...} enabled>`: a row that follows the finger, arms past 88px and commits on release, reverts below; a long press (500ms) calls onHold and swallows the tap. Touch only, gives up when the touch turns vertical or starts on a sideways scroller. Every action it carries must also be in the row's menu. Used by `LeadSwipe`, `HoldRow` and the planner posts; `RowSheet` is the sheet a long press opens.
+
+
+### HoldMenu (Less Clutter)
+
+The long press menu, the phone's right click (guide 9.6 and 9.7). `<HoldMenu target={el} label="Sharpless Tree actions" items={[{ id, label, icon, danger, disabled, onSelect }]} onClose={...} />`. `target` is the pressed row (SwipeRow's `onHold` hands its element over); null closes. The page behind blurs and dims, a still copy of the row lifts at its own place (scale 1.03, the shadow token), and the actions show right under it, or above when the row sits low. A tap on an action runs it and closes; a tap outside, Escape or Back closes. A danger item is red and sits last. Every item must also be in the row's own menu: this is a shortcut, never the only way.
+States: closed, open, an item disabled; reduced motion shows it without the lift. Used by: lead rows (Call, Text, Add to a list, Set a callback, Decline), client tiles and rows, project rows, doc rows, invoice rows, the planner board's cards (`HoldRow` wraps SwipeRow and HoldMenu for a row that only long presses).
 
 ### EmptyState
 `icon`, `title`, `description` (one line), `action {label, onClick|href, icon}`,
@@ -153,6 +165,12 @@ Use when: any list. Not when: a table with many columns (Table).
 Primary rests on `--v-red-hover` (white label 5.11:1), hovers to `--v-red`,
 presses to `--v-red-highlight`. Use `aria-label` with `variant="icon"`.
 Use when: an action. Not when: navigation between sections (a link styled as ghost is fine).
+
+
+### Fab (Less Clutter)
+
+The round red + beside the tab pill on a phone: `<Fab label="New client" icon="Plus" onClick={...} />`, 64px (`--v-fab`), forwardRef so a Menu can use it as its trigger. The shell draws it through `src/shell/QuickAdd.jsx` (the one quick add component), and what it does follows the tab: a short menu on Home, Add a lead on Pipeline, New client on Clients, the task composer on Today, the one thing a list makes elsewhere (New quote, New doc, New order, New project).
+States: rest, pressed, focus ring, disabled; it hides with the pill on a focused screen. Not when: a page's own primary action that belongs in its content (a form's Save).
 
 ### CollapsiblePane (the nav revamp)
 `id` (the storage key suffix, one per screen), `label`, `rail [{ id, name, selected, onOpen }]`, `head` (above the list when expanded), `className`, children (the list). The list pane of a list plus detail screen with one shared collapse: expanded it holds the list; collapsed it is a rail of avatars (initials, the name in a tooltip and the accessible name, the active one ringed, 44px targets) with the expand button on top. The state is remembered per screen in localStorage (try/catch, blocked storage only forgets), independent of the sidebar; both collapsed give the detail the full width. On a phone the pane is the whole list screen, so the toggle and the rail do not render. `data-pane` and `data-collapsed` on the aside for the audits.
@@ -243,6 +261,12 @@ Radio semantics, arrow keys move. Every option is a 44px target in both
 sizes; `sm` only shrinks the label and padding.
 Use when: two to four views of the same data (Kanban / Table, Week / Day).
 
+
+### ListBar (Less Clutter)
+
+The one row of controls above a list: `<ListBar segments={[{ id, label, count }]} value onChange filter={{ count, onOpen }} />`. A full width SegmentedControl of at most three views of the list, each with its count, and, when the list has more to narrow by, one Filter button that opens the list's FilterSheet. On a phone the button is the icon with the number of filters on as a badge (its label says "Filter, 2 on"); on a computer it reads "Filter, 2". `ListBar.Skeleton` (with `filter` when the list has one) holds its place while the list loads.
+States: a view chosen; no view chosen (a search looks across the views, so the segment shows none and its first option keeps the Tab stop); filters on; no Filter button. Replaces every chip wall. Used by: Quotes, Invoices, Drafts, Projects, Concepts, Print orders, Reviews, Submissions, Docs, Clients.
+
 ### Tabs
 `tabs [{id,label,count,icon,pulse}]`, `value`, `onChange`, `label`. One
 underline slides between tabs (`--v-dur-base`), scrolls sideways on narrow
@@ -278,6 +302,14 @@ Mobile: bottom sheet with drag handle, sized to content (max 100dvh minus
 `--v-inset-bottom`. Desktop (768px and up): right side panel. Focus trap,
 scroll lock, Escape and backdrop close, `z: --v-z-sheet`, exit animation.
 Use when: a detail, a form, a drawer (notifications, filters, More). Not when: a yes/no (ConfirmDialog).
+
+
+`confirm={{ label, onClick, disabled }}` (Less Clutter) adds the check in the header and moves the X to the left: the guide's sheet is a title, an X and a check, with a search when it lists things.
+
+### FilterSheet (Less Clutter)
+
+The one place a list's filters live, built on Sheet: `<FilterSheet open onClose title="Filter" groups={[{ id, label, single, base, options: [{ id, label, count }] }]} value={{ [groupId]: id | ids }} onChange={(groupId, next) => ...} onClear resultCount noun="leads" />`. Each option is a 52px row with its count on the right and a check when chosen; a group is multi choice unless `single` (Sort, Show). A single group with a `base` (the option that means no filter, such as All) counts as one filter when it is off its base; Sort never counts (`filterCount(groups, value)`, `src/ui/filterCount.js`). The footer is Clear and "Show 12 leads" ("No leads match" at none); the sheet edits the list's own state as rows are tapped, so the check and the footer both just close it.
+States: closed, open, an option chosen, nothing chosen (Clear disabled), a count of 0. Used by: Leads (Show, Status, Priority, Industry, Data, Sort), Triage (Source, Industry, Has phone), Deals (the quiet ones), the Today tab (the five task kinds), the Calendar (the kinds), and every list behind ListBar.
 
 ### Modal
 `open`, `onClose`, `title`, `description`, `footer`, `size` sm|md|lg

@@ -3,7 +3,7 @@ import XClose from '@untitled-ui/icons-react/build/esm/XClose';
 import Copy01 from '@untitled-ui/icons-react/build/esm/Copy01';
 import Trash01 from '@untitled-ui/icons-react/build/esm/Trash01';
 import {
-  PageShell, ScrollArea, Section, Stack, Row, Card, Chip, Pill, Avatar, Button, IconButton, Menu, InlineEdit, ListRow, Sheet, Table, EmptyState, NoResults, ErrorState, Stagger, SkeletonBlock, RecordSkeleton, useDelayedLoading, useMediaQuery, useToast, useConfirm, useRetry,
+  PageShell, ScrollArea, Section, Stack, Row, Card, ListBar, FilterSheet, Pill, Avatar, Button, IconButton, Menu, InlineEdit, ListRow, Sheet, Table, EmptyState, NoResults, ErrorState, Stagger, SkeletonBlock, RecordSkeleton, useDelayedLoading, useMediaQuery, useToast, useConfirm, useRetry,
 } from '../ui';
 import { COPY } from '../shared/copy';
 import ListSearch, { matchLine } from '../components/ListSearch';
@@ -122,6 +122,7 @@ export default function AdminSubmissions({ items = [], loading, error, onRetry, 
   const { selId, open: openSel, close } = useSelection('submissions');
   const [type, setType] = useState('');
   const [unreadOnly, setUnreadOnly] = useState(false);
+  const [filterOpen, setFilterOpen] = useState(false);
   const [q, setQ] = useState('');
   const showSkel = useDelayedLoading(loading);
   const pending = loading && !showSkel;
@@ -151,21 +152,25 @@ export default function AdminSubmissions({ items = [], loading, error, onRetry, 
           <Section loading={loading} description={loading ? undefined : (q.trim() || type || unreadOnly) ? matchLine(live.length, 'submissions', list.length) : `${live.length} submission${live.length === 1 ? '' : 's'}, ${unread} unread`}>
             <Stack gap={2}>
               <ListSearch className="cl-search" placeholder="Search name, business, email, answers" value={q} onChange={setQ} label="Search submissions" />
-              <Row gap={2} wrap className="sb-chips"><Chip label="All" count={live.length} selected={!type && !unreadOnly} onClick={() => { setType(''); setUnreadOnly(false); }} /><Chip label="Unread" count={unread} icon="Bell01" selected={unreadOnly} onClick={() => setUnreadOnly(v => !v)} />{SUBMISSION_TYPES.map(t => <Chip key={t.id} label={t.label} count={counts[t.id]} icon={t.icon} selected={type === t.id} onClick={() => setType(type === t.id ? '' : t.id)} />)}</Row>
+              {/* Less Clutter: two views, Unread and All, and the form types behind Filter. */}
+              {live.length > 0 && <ListBar segments={[{ id: 'unread', label: 'Unread', count: unread }, { id: 'all', label: 'All', count: live.length }]} value={unreadOnly ? 'unread' : 'all'} onChange={(id) => setUnreadOnly(id === 'unread')} filter={{ count: type ? 1 : 0, onOpen: () => setFilterOpen(true) }} className="sb-bar" />}
             </Stack>
           </Section>
+          <FilterSheet open={filterOpen} onClose={() => setFilterOpen(false)} noun="submissions" resultCount={list.length}
+            groups={[{ id: 'type', label: 'Form', single: true, base: '', options: [{ id: '', label: 'Every form', count: live.length }, ...SUBMISSION_TYPES.map(t => ({ id: t.id, label: t.label, count: counts[t.id] }))] }]}
+            value={{ type }} onChange={(_, id) => setType(id)} onClear={() => setType('')} />
           {pending ? null : showSkel ? (
-            desktop && !panelOpen ? <Table.Skeleton rows={6} cols={6} selectable={false} /> : <Stack gap={2} aria-busy="true">{[1, 2, 3, 4].map(i => <SubmissionCard.Skeleton key={i} />)}</Stack>
+            desktop && !panelOpen ? <Table.Skeleton rows={6} cols={6} selectable={false} /> : <div className="v-flat-cards" aria-busy="true">{[1, 2, 3, 4].map(i => <SubmissionCard.Skeleton key={i} />)}</div>
           ) : error && !items.length ? (
             <Card><ErrorState title={COPY.error.submissions.title} description={COPY.error.submissions.description} onRetry={retry} retrying={retrying} /></Card>
           ) : !live.length ? (
             <Card><EmptyState icon="Inbox01" title={E('submissions.none').title} description={E('submissions.none').description} action={{ label: E('submissions.none').action, href: 'https://visualizestudio.org/start' }} /></Card>
           ) : !list.length ? (
-            <Card><NoResults noun="submissions" query={q} filters={[type ? String(type) : '', unreadOnly ? 'Unread' : ''].filter(Boolean)} onClear={() => { setType(''); setUnreadOnly(false); setQ(''); }} /></Card>
+            <NoResults noun="submissions" query={q} filters={[type ? (SUBMISSION_TYPES.find(t => t.id === type)?.label || String(type)) : '', unreadOnly ? 'Unread' : ''].filter(Boolean)} onClear={() => { setType(''); setUnreadOnly(false); setQ(''); }} />
           ) : desktop && !sel ? (
             <Table aria-label="Submissions" columns={columns} rows={list} rowKey={(s) => String(s._id)} onRowClick={(s) => openSel(s._id)} rowClassName={(s) => (s.read ? '' : 'is-unread')} storageKey="vz_subs_cols" className="sb-table" />
           ) : (
-            <Stagger className="cl-stack">{list.map(s => <SubmissionCard key={s._id} sub={s} onOpen={() => openSel(s._id)} selected={sel && String(sel._id) === String(s._id)} compact={!!sel && desktop} />)}</Stagger>
+            <Stagger className="cl-stack v-flat-cards">{list.map(s => <SubmissionCard key={s._id} sub={s} onOpen={() => openSel(s._id)} selected={sel && String(sel._id) === String(s._id)} compact={!!sel && desktop} />)}</Stagger>
           )}
           {!loading && <Row gap={2} justify="end"><Button variant="ghost" size="md" icon="RefreshCw01" onClick={onRefresh}>Refresh</Button></Row>}
         </ScrollArea>
@@ -188,7 +193,7 @@ const sbStyles = `
   .sb-table .v-tr.is-unread .v-td:first-child { font-weight: var(--v-weight-bold); }
   .sb-detail { min-width: 0; }
   .sb-head { gap: var(--v-space-3); }
-  .sb-name { margin: 0; font-family: var(--v-font-display); font-size: var(--v-text-2xl); line-height: var(--v-lh-2xl); text-transform: uppercase; font-weight: var(--v-weight-bold); overflow-wrap: anywhere; }
+  .sb-name { margin: 0; font-family: var(--v-font-display); font-size: var(--v-text-2xl); line-height: var(--v-lh-2xl); text-transform: var(--v-title-case, uppercase); font-weight: var(--v-weight-bold); overflow-wrap: anywhere; }
   .sb-email { max-width: 100%; }
   .sb-email .v-btn-label { overflow: hidden; text-overflow: ellipsis; }
   .sb-field .v-lrow-sub { white-space: pre-wrap; overflow-wrap: anywhere; }

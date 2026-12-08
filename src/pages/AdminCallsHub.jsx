@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { SegmentedControl } from '../ui';
+import PipelineSegments from '../components/PipelineSegments';
 import { useLocation, useNavigate } from 'react-router-dom';
 import AdminCalls from './AdminCalls';
 import AdminTriage from './AdminTriage';
@@ -7,7 +7,7 @@ import AdminLists from './AdminLists';
 import AdminLeads from './AdminLeads';
 
 const SECTION_KEY = 'vz_calls_hub_section';
-const SECTIONS = ['triage', 'lists', 'leads'];
+const SECTIONS = ['triage', 'leads', 'lists'];
 const readSection = () => { try { const v = localStorage.getItem(SECTION_KEY); return SECTIONS.includes(v) ? v : 'triage'; } catch { return 'triage'; } };
 const writeSection = (v) => { try { localStorage.setItem(SECTION_KEY, v); } catch { /* the choice just does not survive a reload */ } };
 
@@ -66,16 +66,12 @@ export default function AdminCallsHub({
   useEffect(() => { if (callsMode !== 'builder' && startPreset) setStartPreset(null); }, [callsMode]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const showHub = callsMode === 'builder';
-  const options = [
-    { id: 'triage', label: `Triage${counts.triage ? ` (${counts.triage})` : ''}`, icon: 'Inbox01' },
-    { id: 'lists', label: `Lists${counts.lists ? ` (${counts.lists})` : ''}`, icon: 'Rows01' },
-    { id: 'leads', label: `Leads${counts.leads ? ` (${counts.leads})` : ''}`, icon: 'Users01' },
-  ];
 
   return (
     <div className="ch-wrap">
       <div className="ch-top" style={{ display: showHub ? 'flex' : 'none' }}>
-        <SegmentedControl label="Calls section" options={options} value={section} onChange={choose} />
+        {/* The Pipeline tab (Less Clutter): Triage, Leads, Lists and Deals, one control; Deals is its own route. */}
+        <PipelineSegments value={section} counts={counts} onChoose={choose} />
       </div>
       <div className="ch-body" style={{ display: showHub ? 'flex' : 'none' }}>
         {section === 'triage' && (

@@ -1,22 +1,25 @@
 import { useMemo, useState } from 'react';
-import { PageShell, ScrollArea, Section, Stack, Row, Card, Button, Chip, Pill, IconTile, ListRow, EmptyState, NoResults, ErrorState, Stagger, useMediaQuery } from '../ui';
+import { PageShell, ScrollArea, Section, Stack, Row, Card, ListBar, FilterSheet, Pill, IconTile, ListRow, EmptyState, NoResults, ErrorState, Stagger, useMediaQuery } from '../ui';
 import { COPY } from '../shared/copy';
 import { fmtDateTime } from '../shared/dates';
 import { useShell, useTopBar } from '../shell/ShellContext';
 import { templateName, statusOf } from '../lib/compose';
 import { DRAFT_CHIPS, filterDrafts, whyLine, firstLines, recipientOf, waiting } from '../lib/sendTimes';
-import { gmailDraftUrl } from '../lib/gmailLink';
 
-/* Drafts (email safety, prompt 1 of 3), /drafts: every email and text written for Rob that has not gone, newest due first, and
- * what went in the last thirty days under the Sent chip. One row per entry: who it goes to, the subject, two lines, why it
- * exists, then Preview and edit and Send, both of which open the send sheet (src/components/email/SendSheet.jsx): nothing
- * leaves from this list, only from the sheet, after he read it. A text row gets Edit and Text it. The list is the shell's
- * (AdminApp loads /api/admin/email/drafts once and after every change), so the tab badge and the Home card agree with it. */
+/* Drafts (email safety, prompt 1 of 3), /drafts: every email and text written for Rob that has not gone, newest due first. One
+ * segment (All, Email, Text, each with its count); what went in the last thirty days is Sent, behind Filter. Rows only (Less
+ * Clutter): who it goes to, the subject, two lines and why it exists, no button on a row. The whole row is one control and it
+ * opens the send sheet (src/components/email/SendSheet.jsx), where preview, edit, Later, Open in Mail and Send now live: nothing
+ * leaves from this list, only from the sheet, after he read it. The list is the shell's (AdminApp loads /api/admin/email/drafts
+ * once and after every change), so Home's Drafts row agrees with it. */
+const SEGS = [{ id: 'all', label: 'All' }, { id: 'email', label: 'Email' }, { id: 'text', label: 'Text' }];
 export default function AdminDrafts({ drafts, loading = false, error = false, onRetry, leads = [] }) {
   const shell = useShell();
   const phone = useMediaQuery('(max-width: 767px)');
   useTopBar(null);
   const [chip, setChip] = useState('all');
+  const [filterOpen, setFilterOpen] = useState(false);
+  const n = (id) => filterDrafts(drafts || [], id).length;
   const rows = useMemo(() => filterDrafts(drafts || [], chip), [drafts, chip]);
   const leadOf = (id) => leads.find(l => String(l._id) === String(id)) || null;
   const openSheet = (row, opts) => shell?.openSendSheet?.(row, opts);
@@ -34,7 +37,7 @@ export default function AdminDrafts({ drafts, loading = false, error = false, on
         const who = l?.business || 'A record';
         const title = isText ? `Text ${who}` : (r.subject || templateName(r.templateId));
         return (
-          <Card key={r._id} as="div" padding={3} interactive data-row-id={r._id} className={`dr-row lay-card${isText ? ' is-text' : ''}`}>
+          <div key={r._id} data-row-id={r._id} className={`dr-row${isText ? ' is-text' : ''}`}>
             <button type="button" className="v-stretch" onClick={() => openSheet(r)} aria-label={`Open ${title}, to ${recipientOf(r)}`}>{title}</button>
             <Row gap={3} align="start" wrap={false} style={{ minWidth: 0 }}>
               <IconTile icon={isText ? 'MessageCircle01' : 'Mail01'} tone={r.status === 'failed' ? 'danger' : open ? 'progress' : 'neutral'} size="sm" />
@@ -49,14 +52,7 @@ export default function AdminDrafts({ drafts, loading = false, error = false, on
                 </Row>
               </Stack>
             </Row>
-            <Row gap={2} wrap className="v-above dr-actions">
-              {r.gmailDraftId && <Button variant="ghost" size="md" icon="LinkExternal01" href={gmailDraftUrl(r.gmailMessageId)} target="_blank" rel="noopener noreferrer" className="dr-gmail-open">Open</Button>}
-              {open ? <>
-                <Button variant="secondary" size="md" icon="Edit02" onClick={() => openSheet(r, { startEdit: isText })} className="dr-edit">{isText ? 'Edit' : 'Preview and edit'}</Button>
-                <Button size="md" icon={isText ? 'MessageCircle01' : 'Send01'} onClick={() => openSheet(r)} className="dr-send">{isText ? 'Text it' : 'Send'}</Button>
-              </> : <Button variant="ghost" size="md" onClick={() => openSheet(r)} className="dr-view">Open</Button>}
-            </Row>
-          </Card>
+          </div>
         );
       })}
     </Stagger>
@@ -66,9 +62,10 @@ export default function AdminDrafts({ drafts, loading = false, error = false, on
       <ScrollArea wide className="dr-page">
         {!phone && <Section description={loading && !drafts ? undefined : `${count} waiting for your tap`} loading={loading && !drafts} />}
         {phone && <p className="dr-count">{loading && !drafts ? ' ' : `${count} waiting for your tap`}</p>}
-        <Row gap={2} wrap className="dr-chips" role="group" aria-label="Show">
-          {DRAFT_CHIPS.map(c => <Chip key={c.id} label={c.label} selected={chip === c.id} onClick={() => setChip(c.id)} className={`dr-chip dr-chip--${c.id}`} />)}
-        </Row>
+        {(drafts || []).length > 0 && <ListBar segments={SEGS.map(c => ({ ...c, count: n(c.id) }))} value={chip} onChange={setChip} filter={{ count: chip === 'sent' ? 1 : 0, onOpen: () => setFilterOpen(true) }} />}
+        <FilterSheet open={filterOpen} onClose={() => setFilterOpen(false)} noun={chip === 'sent' ? 'sent' : 'drafts'} resultCount={rows.length}
+          groups={[{ id: 'show', label: 'Show', single: true, base: 'all', options: DRAFT_CHIPS.map(c => ({ id: c.id, label: c.id === 'sent' ? 'Sent, the last 30 days' : c.label, count: n(c.id) })) }]}
+          value={{ show: chip }} onChange={(_, id) => setChip(id)} onClear={() => setChip('all')} />
         {body}
         <p className="dr-note">Nothing sends until you open it and tap Send.</p>
       </ScrollArea>
@@ -79,14 +76,15 @@ export default function AdminDrafts({ drafts, loading = false, error = false, on
 const drStyles = `
   .dr-page { display: flex; flex-direction: column; gap: var(--v-space-4); }
   .dr-count { margin: 0; min-height: var(--v-lh-sm); font-size: var(--v-text-sm); line-height: var(--v-lh-sm); color: var(--v-text-3); }
-  .dr-chips { min-width: 0; }
-  .dr-rows { display: flex; flex-direction: column; gap: var(--v-space-2); }
-  .dr-row { display: flex; flex-direction: column; gap: var(--v-space-3); position: relative; }
+  /* Flat rows (Less Clutter): one control each, a hairline between. */
+  .dr-rows { display: flex; flex-direction: column; }
+  .dr-row { position: relative; padding: var(--v-space-3) 0; border-bottom: 1px solid var(--v-border); }
+  .dr-rows > .dr-row:last-child { border-bottom: 0; }
+  .dr-row:has(.v-stretch:focus-visible) { outline: 2px solid var(--v-border-focus); outline-offset: 2px; border-radius: var(--v-radius-md); }
   .dr-to { font-size: var(--v-text-sm); line-height: var(--v-lh-sm); color: var(--v-text-3); }
   .dr-subject { font-weight: var(--v-weight-semibold); color: var(--v-text); }
   .dr-peek { font-size: var(--v-text-sm); line-height: var(--v-lh-sm); color: var(--v-text-2); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .dr-why { font-size: var(--v-text-xs); line-height: var(--v-lh-xs); color: var(--v-text-3); }
   .dr-gmail { font-size: var(--v-text-xs); line-height: var(--v-lh-xs); color: var(--v-status-progress-text); }
-  .dr-actions { position: relative; }
   .dr-note { margin: 0; display: flex; align-items: center; gap: var(--v-space-2); font-size: var(--v-text-sm); line-height: var(--v-lh-sm); color: var(--v-text-3); }
 `;

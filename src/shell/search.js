@@ -6,6 +6,7 @@ import { digitsOf, matchRank, formatPhone } from '../shared/phone';
 import { normalizeStage } from '../shared/semantics';
 import { NAV } from './nav';
 import { matchDoc, snippetFor, typeLabel } from '../lib/docs';
+import { openTasks } from '../shared/taskRules';
 
 export const isDigitQuery = (q) => /^[\s()+\-.\d]+$/.test(q) && digitsOf(q).length > 0;
 
@@ -24,12 +25,12 @@ function textScore(lead, needle) {
 }
 
 /**
- * @returns {{ leads: Array, clients: Array, showcases: Array, jumps: Array, docs: Array, digits: boolean }}
+ * @returns {{ leads: Array, clients: Array, showcases: Array, jumps: Array, docs: Array, tasks: Array, digits: boolean }}
  * leads/clients/showcases entries are { lead, rank }; showcases are the same
  * client matches offered a second time as "Showcase: <business>", the jump
  * to that client's showcase editor (Site Prompt 7, Part 3).
  */
-export function searchAll(query, leads, { limit = 6, docs = [] } = {}) {
+export function searchAll(query, leads, { limit = 6, docs = [], projects = [] } = {}) {
   const q = String(query || '').trim();
   const digits = isDigitQuery(q);
   const needle = lower(q);
@@ -53,6 +54,16 @@ export function searchAll(query, leads, { limit = 6, docs = [] } = {}) {
     const title = lower(d.title); const rank = title.startsWith(needle) ? 0 : title.includes(needle) ? 1 : 2;
     return { doc: d, lead: byId.get(String(d.leadId)) || null, rank, snippet: snippetFor(d, q), type: typeLabel(d.type) };
   }).sort((a, b) => a.rank - b.rank || String(b.doc.updatedAt).localeCompare(String(a.doc.updatedAt))).slice(0, limit) : [];
+  /* Tasks (Less Clutter): the open tasks on leads and projects, by their text; a task that starts with the words ranks first,
+     then the one due soonest. Each carries its record's lead so the row can name the business and open its Tasks screen. */
+  const taskHits = [];
+  if (q && !digits) {
+    const scan = (record, lead, project) => { if (!lead) return; for (const t of openTasks(record)) { const text = lower(t.text); const at = text.indexOf(needle); if (at >= 0) taskHits.push({ task: t, lead, project, rank: at === 0 ? 0 : 1 }); } };
+    for (const l of leads) scan(l, l, null);
+    for (const p of projects) scan(p, byId.get(String(p.leadId)), p);
+    taskHits.sort((a, b) => a.rank - b.rank || String(a.task.due || '9').localeCompare(String(b.task.due || '9')));
+  }
   return {
+    tasks: taskHits.slice(0, limit),
     docs: docHits, leads: leadsOut, clients, showcases, jumps, digits, digitsPretty: digits ? (formatPhone(digitsOf(q)) || digitsOf(q)) : '' };
 }

@@ -106,8 +106,9 @@ export const tokenStyles = `
 
     /* Sizing */
     --v-tap: 44px; --v-tap-lg: 56px; --v-control-h: 44px;
+    --v-task-row: calc(var(--v-lh-md) + var(--v-lh-sm) + 23px + 2 * var(--v-space-3)); /* a task row: its two lines, the pill line and the padding (87px on the old scale). Its skeleton reads the same sum, in either type scale */
     --v-icon-sm: 14px; --v-icon-md: 18px; --v-icon-lg: 24px;
-    --v-sidebar-w: 240px; --v-sidebar-rail-w: 68px;
+    --v-sidebar-w: 248px; --v-sidebar-rail-w: 68px;
 
     /* Sidebar (Prompt 14): the rail stays Visualize black in both themes, so it
        reads its own tokens. In dark they alias the shell's; the light block
@@ -144,6 +145,28 @@ export const tokenStyles = `
     width: 100%; max-width: 100%; min-width: 0;
     overflow-x: clip;
     font-family: var(--v-font-body);
+  }
+  /* The CRM's type (Less Clutter): Inter for titles in sentence case and the 30/17/15/13 scale (body 17, details 15, labels 13, titles 30;
+     nothing under 13 but a tab label, --v-text-tab). Scoped to the CRM and the Call Room (data-v-type='crm' on <html>, for sheets and
+     other portals, and on their own roots), so the client app, the planner and the portal keep the compact scale they were built on
+     until their own job. The tab bar is 64px here, the height of the round + beside it. */
+  [data-v-type='crm'] .lay-root, .lay-root[data-v-type='crm'] {
+    --v-font-display: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    --v-title-case: none;
+    --v-text-xs: 13px;  --v-lh-xs: 18px;  --v-ls-xs: 0.02em;
+    --v-text-sm: 15px;  --v-lh-sm: 20px;
+    --v-text-md: 17px;  --v-lh-md: 24px;
+    --v-text-lg: 17px;  --v-lh-lg: 24px;  --v-ls-lg: -0.01em;
+    --v-text-xl: 20px;  --v-lh-xl: 26px;  --v-ls-xl: -0.015em;
+    --v-text-2xl: 24px; --v-lh-2xl: 30px; --v-ls-2xl: -0.02em;
+    --v-text-3xl: 30px; --v-lh-3xl: 36px; --v-ls-3xl: -0.02em;
+    --v-ls-display-sm: -0.02em; --v-ls-display-md: -0.02em; --v-ls-display-lg: -0.02em;
+    --v-text-tab: 11px; --v-lh-tab: 14px;
+    --v-text-tile: 16px;        /* a client's name under its logo tile */
+    --v-tabbar-h: 64px;
+    --v-fab: 64px;
+    --v-row: 52px;              /* a flat list row */
+    --v-radius-tile: 18px;      /* a logo tile */
   }
   /* Visually hidden text for assistive tech (Prompt 15) */
   .v-sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }

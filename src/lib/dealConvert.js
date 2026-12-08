@@ -27,6 +27,14 @@ export function dealPick(deal) {
   if ((deal?.addonIds || []).length) return { addonIds: deal.addonIds };
   return { custom: { name: 'Project', total: dealTotal(deal), kind: 'brand' } };
 }
+/** What the deal is worth, for the Deals list's amount (Less Clutter): the newest quote's total when there is one, else the package's list
+ *  price plus its add ons; 0 when nothing is chosen yet. */
+export const dealAmount = (deal) => {
+  const qt = Number(deal?.quote?.total);
+  if (Number.isFinite(qt) && qt > 0) return qt;
+  const base = Number(packageOf(deal?.packageId)?.price) || 0;
+  return base + (deal?.addonIds || []).reduce((n, id) => n + (Number(addonOf(id)?.price) || 0), 0);
+};
 export const dealPackageLabel = (deal) => packageOf(deal?.packageId)?.label || ((deal?.addonIds || []).map(id => addonOf(id)?.label).filter(Boolean).join(', ')) || '';
 /** The package price plus the add-ons; a plan is the same total spread out. */
 export const dealTotal = (deal) => (packageOf(deal?.packageId)?.price || 0) + (deal?.addonIds || []).map(id => addonOf(id)?.price || 0).reduce((n, v) => n + v, 0);

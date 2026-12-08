@@ -120,6 +120,10 @@ import ReverseLeft from '@untitled-ui/icons-react/build/esm/ReverseLeft';
 import AlignLeft from '@untitled-ui/icons-react/build/esm/AlignLeft';
 import CursorClick01 from '@untitled-ui/icons-react/build/esm/CursorClick01';
 import Square from '@untitled-ui/icons-react/build/esm/Square';
+import Home02 from '@untitled-ui/icons-react/build/esm/Home02';
+import FilterLines from '@untitled-ui/icons-react/build/esm/FilterLines';
+import DotsVertical from '@untitled-ui/icons-react/build/esm/DotsVertical';
+import ArrowLeft from '@untitled-ui/icons-react/build/esm/ArrowLeft';
 
 export const ICONS = {
   /* tasks (planner dashboard and task system) */
@@ -152,6 +156,8 @@ export const ICONS = {
   Eye, LayersThree01,
   /* the email system: the block kinds in the editor */
   AlignLeft, CursorClick01, Square,
+  /* Less Clutter: the Home tab, the Filter button, the page's more menu, Back */
+  Home02, FilterLines, DotsVertical, ArrowLeft,
 };
 
 /** Resolve an icon prop: a semantics name string, a component, or nothing. */

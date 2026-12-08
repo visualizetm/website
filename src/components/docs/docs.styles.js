@@ -3,9 +3,9 @@
 export const docEditorStyles = `
   .dd-topbar { position: sticky; top: 0; z-index: var(--v-z-sticky); display: flex; align-items: center; gap: var(--v-space-2); padding: var(--v-space-2) 0; background: var(--v-surface-1); border-bottom: 1px solid var(--v-border-1); }
   .dd-topspace { flex: 1; }
-  .dd-body { display: flex; flex-direction: column; gap: var(--v-space-3); width: 100%; max-width: 760px; margin: 0 auto; padding-top: var(--v-space-3); padding-bottom: calc(var(--v-space-8) + 96px); min-width: 0; }
+  .dd-body { display: flex; flex-direction: column; gap: var(--v-space-3); width: 100%; max-width: 720px; margin: 0 auto; /* the reading width (Less Clutter) */ padding-top: var(--v-space-3); padding-bottom: calc(var(--v-space-8) + 96px); min-width: 0; }
   .dd-head { display: flex; flex-direction: column; gap: var(--v-space-2); min-width: 0; }
-  .dd-title { width: 100%; margin: 0; padding: var(--v-space-1) 0; min-height: var(--v-tap); color: var(--v-text); font-family: var(--v-font-display); font-size: var(--v-text-2xl); line-height: var(--v-lh-2xl); letter-spacing: var(--v-ls-2xl); text-transform: uppercase; font-weight: var(--v-weight-bold); overflow-wrap: anywhere; outline: none; }
+  .dd-title { width: 100%; margin: 0; padding: var(--v-space-1) 0; min-height: var(--v-tap); color: var(--v-text); font-family: var(--v-font-display); font-size: var(--v-text-2xl); line-height: var(--v-lh-2xl); letter-spacing: var(--v-ls-2xl); text-transform: var(--v-title-case, uppercase); font-weight: var(--v-weight-bold); overflow-wrap: anywhere; outline: none; }
   .dd-title:empty::before { content: attr(data-placeholder); color: var(--v-text-3); pointer-events: none; }
   .dd-title:focus-visible { outline: 2px solid var(--v-border-focus); outline-offset: 4px; border-radius: var(--v-radius-sm); }
   .dd-meta { min-height: var(--v-tap); display: flex; align-items: center; justify-content: space-between; gap: var(--v-space-3); min-width: 0; }
@@ -124,7 +124,7 @@ export const docEditorStyles = `
   .dc-linkfoot { display: flex; justify-content: flex-end; gap: var(--v-space-2); flex-wrap: wrap; }
 
   /* The print sheet: the doc alone, black on white, in a portal at the end of body; the app is hidden for print. */
-  .dr-title { margin: 0; font-family: var(--v-font-display); font-size: var(--v-text-2xl); line-height: 1.15; text-transform: uppercase; letter-spacing: 0.01em; color: var(--v-text); overflow-wrap: anywhere; }
+  .dr-title { margin: 0; font-family: var(--v-font-display); font-size: var(--v-text-2xl); line-height: 1.15; text-transform: var(--v-title-case, uppercase); letter-spacing: 0.01em; color: var(--v-text); overflow-wrap: anywhere; }
   .dr-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--v-space-2); }
   .dr-bar-grow { flex: 1; min-width: 0; }
   .dr-size { display: inline-flex; align-items: center; gap: var(--v-space-1); }
@@ -136,7 +136,7 @@ export const docEditorStyles = `
   .dr-article { --dr-size: 17px; --dr-lh: 28px; display: flex; flex-direction: column; gap: var(--v-space-3); font-family: var(--v-font-body); font-size: var(--dr-size); line-height: var(--dr-lh); color: var(--v-text); overflow-wrap: anywhere; }
   .dr-article[data-size='s'] { --dr-size: 15px; --dr-lh: 25px; }
   .dr-article[data-size='l'] { --dr-size: 20px; --dr-lh: 32px; }
-  .dr-h1, .dr-h2 { margin: var(--v-space-4) 0 0; font-family: var(--v-font-display); text-transform: uppercase; letter-spacing: 0.02em; line-height: 1.15; scroll-margin-top: calc(var(--v-tap) * 2); outline: none; }
+  .dr-h1, .dr-h2 { margin: var(--v-space-4) 0 0; font-family: var(--v-font-display); text-transform: var(--v-title-case, uppercase); letter-spacing: 0.02em; line-height: 1.15; scroll-margin-top: calc(var(--v-tap) * 2); outline: none; }
   .dr-h1 { font-size: calc(var(--dr-size) * 1.6); }
   .dr-h2 { font-size: calc(var(--dr-size) * 1.25); color: var(--v-text-2); }
   .dr-p { margin: 0; }

@@ -143,22 +143,23 @@ for (const width of [390, 1280]) {
   ok(nr.kind === 'no-results' && nr.title.includes('zzqqxx') && await page.$('[data-state="empty"]') === null, `a search with no match says so and names the search, not the first time state (${nr.title})`);
   await page.getByRole('button', { name: /Clear search/ }).first().click();
   await page.waitForTimeout(300);
-  await page.getByLabel('Type', { exact: true }).selectOption({ label: 'Contract, 1' });
-  await page.waitForTimeout(300);
+  /* Less Clutter: Type, Client and Sort are the list's Filter sheet (they were three dropdowns above it). */
+  const filterDocs = async (opt) => { await page.locator('.ad-bar .v-lbar-filter').click(); await page.waitForTimeout(450); await page.locator(`[data-opt="${opt}"]`).click(); await page.waitForTimeout(200); await page.locator('.v-fsheet-show, .v-fsheet .v-sheet-ok').first().click(); await page.waitForTimeout(450); };
+  await filterDocs('type:contract');
   ok(await page.$$eval('.ad-group', e => e.length) === 1 && await page.$$eval('.rc-docs-row', e => e.length) === 1, 'the type filter narrows to one group');
-  await page.getByLabel('Type', { exact: true }).selectOption({ label: 'All types' });
-  await page.getByLabel('Sort', { exact: true }).selectOption({ label: 'Created' });
-  await page.waitForTimeout(300);
+  await filterDocs('type:');
+  await filterDocs('sort:created');
   ok(await page.$eval('.ad-group:first-of-type .rc-docs-row', e => e.dataset.docId) === 'DOC1', 'sort by Created keeps the pinned doc first');
 
   if (phone) {
     const box = await page.locator('.rc-docs-row[data-doc-id="DOC3"]').evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' })).then(() => page.waitForTimeout(500)).then(() => page.locator('.rc-docs-row[data-doc-id="DOC3"]').boundingBox());
     const x = box.x + box.width / 2; const y = box.y + box.height / 2;
     await touch(page, [{ type: 'touchStart', touchPoints: [{ x, y }], wait: 650 }, { type: 'touchEnd', touchPoints: [] }]);
-    await page.waitForSelector('.rs-actions', { timeout: 3000 });
-    const labels = await page.$$eval('.rs-act', e => e.map(x => x.textContent.trim()));
-    ok(['Open', 'Pin to card', 'Duplicate', 'Copy as text', 'Move to Recently Deleted'].every(l => labels.includes(l)), `a long press opens the row's sheet (${labels.join(', ')})`);
-    await page.locator('.rs-act', { hasText: 'Pin to card' }).click();
+    /* Less Clutter: the long press is the hold menu (the row lifts over a blurred page), with the same actions the row's sheet had. */
+    await page.waitForSelector('.v-hold-menu', { timeout: 3000 });
+    const labels = await page.$$eval('.v-hold-item', e => e.map(x => x.textContent.trim()));
+    ok(['Open', 'Pin to card', 'Duplicate', 'Copy as text', 'Move to Recently Deleted'].every(l => labels.includes(l)), `a long press lifts the row with its actions (${labels.join(', ')})`);
+    await page.locator('.v-hold-item', { hasText: 'Pin to card' }).click();
     await page.waitForTimeout(400);
     ok(S.reqs.some(r => r.method === 'PATCH' && r.body.id === 'DOC3' && r.body.set?.pinned === true), 'Pin from the sheet pins the doc');
     const b2 = await page.locator('.rc-docs-row[data-doc-id="DOC4"]').evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' })).then(() => page.waitForTimeout(500)).then(() => page.locator('.rc-docs-row[data-doc-id="DOC4"]').boundingBox());
@@ -192,12 +193,12 @@ for (const width of [390, 1280]) {
     ok(await page.locator('.v-toast-action', { hasText: 'Undo' }).count() === 1, 'with an Undo');
   }
 
-  /* The More page and the all clients list. */
-  await page.goto(`${BASE}/admin/more`, { waitUntil: 'networkidle' }).catch(() => {});
+  /* Home's Docs row (Less Clutter: Home lists what the More page held) and the all clients list. */
   if (phone) {
-    await page.waitForSelector('.mo-page', { timeout: 8000 });
-    ok(await page.getByRole('button', { name: /^Docs/ }).count() >= 1 || await page.locator('.v-lrow', { hasText: 'Docs' }).count() >= 1, 'the More page has a Docs row');
-    await page.locator('.v-lrow', { hasText: /^Docs/ }).first().click();
+    await page.goto(`${BASE}/admin`, { waitUntil: 'networkidle' }).catch(() => {});
+    await page.waitForSelector('.hm-rows', { timeout: 8000 });
+    ok(await page.locator('.hm-row[data-nav="docs"]').count() === 1, 'Home has a Docs row');
+    await page.locator('.hm-row[data-nav="docs"] .v-stretch').click();
   } else await page.goto(`${BASE}/admin/docs`, { waitUntil: 'networkidle' });
   await page.waitForSelector('.rc-docs-row', { timeout: 8000 });
   const all = await page.$$eval('.rc-docs-row', e => e.map(x => ({ id: x.dataset.docId, client: x.querySelector('.rc-docs-client')?.textContent || '' })));
@@ -207,8 +208,9 @@ for (const width of [390, 1280]) {
   ok(await page.$$eval('.rc-docs-row', e => e.map(x => x.dataset.docId).join()) === 'DOC6', 'the client filter narrows to that client');
 
   /* Global search. */
-  await page.goto(`${BASE}/admin/clients`, { waitUntil: 'networkidle' });
-  if (phone) await page.locator('.sh-top-searchbtn').click(); else await page.locator('.sh-cmd-field input, input[aria-label="Search"]').first().focus();
+  /* On a phone search is Home's field (no page carries a search button of its own); on a computer it is the command bar. */
+  await page.goto(`${BASE}/admin${phone ? '' : '/clients'}`, { waitUntil: 'networkidle' });
+  if (phone) await page.locator('.hm-search').click(); else await page.locator('.sh-cmd-field input, input[aria-label="Search"]').first().focus();
   await page.locator('input[aria-label="Search"]').first().fill('neighbourhood');
   await page.waitForSelector('.sh-cmd-row', { timeout: 4000 });
   const hit = await page.$eval('.sh-cmd-row', e => e.textContent);

@@ -12,8 +12,8 @@ import TabBar, { tabBarStyles } from './TabBar';
 import ShortcutsSheet, { shortcutsSheetStyles } from './ShortcutsSheet';
 import CommandBar, { commandBarStyles } from './CommandBar';
 import NotificationsDrawer, { notificationsStyles } from './NotificationsDrawer';
-import { quickAddStyles } from './QuickAdd';
-import { navById, workspaceOf, WORKSPACES, navWorkspace } from './nav';
+import QuickAdd, { quickAddStyles } from './QuickAdd';
+import { navById, workspaceOf, WORKSPACES, navWorkspace, tabOf } from './nav';
 import { nextUpItems } from '../lib/nextAction';
 import { OverviewStrip } from '../ui';
 import { buildNotifications } from './notifications';
@@ -37,13 +37,14 @@ import { COPY } from '../shared/copy';
  *  leadsLoading    true while it loads
  *  onRefetchLeads  async refetch used by the command bar when memory has no match
  *  hasDetail       a detail view is open (mobile shows main instead of panel)
+ *  focusTask       a focused task owned by the app is up (the Today composer): a phone hides the tab bar while it is
  *  onGo(navId, preset)  navigate to a nav entry; preset is an optional filter/builder preset the screen applies
  *  onOpenLead(lead) open a record in the right screen
  *  onNewLead(preset), onNewClient(), onLogout()
  *  styles          the stylesheet string to inject once
  */
 export default function AppShell({
-  activeNavId, counts, countsLoading, leads, leadsLoading, leadsError, onRetryLeads, onRefetchLeads, hasDetail,
+  activeNavId, counts, countsLoading, leads, leadsLoading, leadsError, onRetryLeads, onRefetchLeads, hasDetail, focusTask = false,
   onOpenSendSheet = null, drafts = null, draftsLoading = false,
   onGo, onOpenLead, onOpenShowcase, onOpenPlanner, onOpenTasks, onOpenProjectNew, onOpenListFill, onNewLead, onNewClient, onNewOrder, onNewTask, onCapture, onLogout, projectOps = null, leadOps = null, onPatchLead, projects = [], posts = [], sets = [], lists = [], onOpenConcepts, onOpenQuote, onGoPath, onOpenCompose, onOpenListPicker, listOps = null, docsApi = null, quotesApi = null, styles, children,
 }) {
@@ -171,17 +172,35 @@ export default function AppShell({
   const overviewStrip = useCallback((compact) => <OverviewStrip meetings={overview.meetings} dueToday={overview.dueToday} overdue={overview.overdue} loading={leadsLoading} compact={compact} onMeetings={() => go('calendar')} onToday={() => go(tasksTarget)} onOverdue={() => go(tasksTarget)} />, [overview, leadsLoading, go, tasksTarget]);
   const openLead = useCallback((lead, intent) => { setNotifOpen(false); onOpenLead(lead, intent); }, [onOpenLead]);
 
+  /* A notification opened: read, then what it is about. One handler for the computer's drawer and the phone's page. */
+  const openNotif = (item) => { markRead([item.id]); if (item.openNext && item.lead) openLead(item.lead, item.intent); else if (item.openConcepts && item.lead && onOpenConcepts) onOpenConcepts(item.lead, item.setId); else if (item.openPlanner && item.lead && onOpenPlanner) onOpenPlanner(item.lead); else if (item.lead) openLead(item.lead); else if (item.event?.link) window.open(item.event.link, '_blank', 'noopener'); else go('calendar'); };
+  /* The bell: a page on a phone (/notifications, a focused screen under Home), the side drawer on a computer. */
+  const phoneShell = useMediaQuery('(max-width: 767px)');
+  const openNotifications = () => { if (phoneShell) go('notifications'); else setNotifOpen(true); };
+  const notifLive = useRef(null);
+  notifLive.current = { open: openNotif, markAll: () => markRead(notifications.map(n => n.id)), snooze, done: (item) => markRead([item.id]) };
+  const notifApi = useMemo(() => ({ items: notifications, readIds, loading: !!leadsLoading, error: !!leadsError, onRetry: onRetryLeads, open: (i) => notifLive.current.open(i), markAll: () => notifLive.current.markAll(), snooze: (i, k) => notifLive.current.snooze(i, k), done: (i) => notifLive.current.done(i) }), [notifications, readIds, leadsLoading, leadsError, onRetryLeads]);
+  /* The counts object is new on every render of the app; screens that read it through the shell (Home's rows) get one that only
+     changes when a number does. markRead is handed out through a stable function for the same reason. */
+  const countsKey = JSON.stringify(counts || {});
+  const countsNow = useMemo(() => counts || {}, [countsKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const markReadLive = useRef(null); markReadLive.current = markRead;
+  const markReadRef = useCallback((ids) => markReadLive.current?.(ids), []);
+  const openNotifRef = useRef(null); openNotifRef.current = openNotifications;
   const ctx = useMemo(() => ({
-    go, openRecord: openLead, openShowcase: onOpenShowcase, openPlanner: onOpenPlanner, openTasks: onOpenTasks, openCommand: () => setCmdOpen(true), openNotifications: () => setNotifOpen(true),
+    go, openRecord: openLead, openShowcase: onOpenShowcase, openPlanner: onOpenPlanner, openTasks: onOpenTasks, openCommand: () => setCmdOpen(true), openNotifications: () => openNotifRef.current?.(), notif: notifApi,
     newLead: onNewLead, newClient: onNewClient, newOrder: onNewOrder, capture: onCapture, projectOps, leadOps, emails, refreshLeads: leadOps?.reload || onRefetchLeads, setTopBar, events, calendly, projects, posts, sets, health, healthLoaded, pushInfo, refreshHealth, profile, setProfile, appearance, saveAppearance,
     openConcepts: onOpenConcepts, openQuote: onOpenQuote, goPath: onGoPath, openCompose: onOpenCompose, openProjectNew: onOpenProjectNew, openListFill: onOpenListFill,
     openSendSheet: onOpenSendSheet, drafts, draftsLoading,
     lists, openListPicker: onOpenListPicker, listOps, docsApi, quotesApi, overview, overviewStrip,
-  }), [onOpenSendSheet, drafts, draftsLoading, overview, overviewStrip, docsApi, quotesApi, go, openLead, onOpenShowcase, onOpenPlanner, onOpenTasks, onOpenConcepts, onOpenQuote, onGoPath, onOpenCompose, onOpenProjectNew, onOpenListFill, onOpenListPicker, listOps, lists, onNewLead, onNewClient, onNewOrder, onCapture, projectOps, leadOps, emails, onRefetchLeads, setTopBar, events, calendly, projects, posts, sets, health, profile, appearance, saveAppearance, healthLoaded, pushInfo, refreshHealth]);
+    counts: countsNow, countsLoading, notifications, todayUnread, readIds, markRead: markReadRef,
+  }), [notifApi, countsNow, countsLoading, notifications, todayUnread, readIds, markReadRef, onOpenSendSheet, drafts, draftsLoading, overview, overviewStrip, docsApi, quotesApi, go, openLead, onOpenShowcase, onOpenPlanner, onOpenTasks, onOpenConcepts, onOpenQuote, onGoPath, onOpenCompose, onOpenProjectNew, onOpenListFill, onOpenListPicker, listOps, lists, onNewLead, onNewClient, onNewOrder, onCapture, projectOps, leadOps, emails, onRefetchLeads, setTopBar, events, calendly, projects, posts, sets, health, profile, appearance, saveAppearance, healthLoaded, pushInfo, refreshHealth]);
 
   /* Chrome mode (src/shell/chrome.js): tabs on a section root, focused on a record, an editor, a setup page or the call room. */
   const location = useLocation();
-  const chrome = chromeOf(location);
+  /* Search and the Today composer are focused tasks on a phone (Less Clutter): while one is up the tab bar and the + step aside,
+     the same mode a record or an editor gets from its path (src/shell/chrome.js). */
+  const chrome = phoneShell && (cmdOpen || focusTask) ? CHROME.FOCUSED : chromeOf(location);
   const focused = chrome === CHROME.FOCUSED;
   const backFn = topBar?.back || navBack?.back || null;
   useEdgeBack({ enabled: !!backFn, onBack: backFn, idx: location.state?.idx || 0, locKey: location.key });
@@ -216,6 +235,26 @@ export default function AppShell({
     'divider',
     { id: 'logout', label: 'Sign out', icon: 'LogOut01', danger: true, onSelect: onLogout },
   ];
+  /* The + (src/shell/QuickAdd.jsx). A computer's top bar has room for every New item in one menu. A phone's round + beside the tab
+     bar is contextual: what the tab it sits on makes. Home (and the lists Home holds) get a short menu; Pipeline adds a lead; Clients
+     adds a client; Today opens the task composer; a list with one thing to make (Quotes, Docs, Print orders, Projects) makes that. */
+  const toCall = counts?.leads || 0;
+  const homeAdd = { label: 'New', items: [
+    { id: 'lead', label: 'New lead', icon: 'Users01', onSelect: () => onNewLead({}) },
+    ...(onNewTask ? [{ id: 'task', label: 'New task', icon: 'CheckDone01', onSelect: () => onNewTask() }] : []),
+    ...(quotesApi?.newQuote ? [{ id: 'quote', label: 'New quote', icon: 'Receipt', onSelect: () => quotesApi.newQuote() }] : []),
+    ...(docsApi?.pickClient ? [{ id: 'doc', label: 'New doc', icon: 'File02', onSelect: () => docsApi.pickClient() }] : []),
+    { id: 'call', label: toCall ? `Start calling, ${toCall} to call` : 'Start calling', icon: 'PhoneCall01', onSelect: () => go('calls') },
+  ] };
+  const tabId = tabOf(activeNavId);
+  const fabAction = tabId === 'calls' ? { label: 'Add a lead', onSelect: () => onNewLead({}) }
+    : tabId === 'clients' ? { label: 'New client', onSelect: () => onNewClient() }
+      : tabId === 'tasks' && onNewTask ? { label: 'New task', onSelect: () => onNewTask('compose') }
+        : activeNavId === 'quotes' && quotesApi?.newQuote ? { label: 'New quote', onSelect: () => quotesApi.newQuote() }
+          : activeNavId === 'docs' && docsApi?.pickClient ? { label: 'New doc', onSelect: () => docsApi.pickClient() }
+            : activeNavId === 'orders' && onNewOrder ? { label: 'New order', onSelect: () => onNewOrder() }
+              : activeNavId === 'projects' && onOpenProjectNew ? { label: 'New project', onSelect: () => onOpenProjectNew() }
+                : homeAdd;
   const quickAdd = [
     { id: 'lead', label: 'New lead', icon: 'Users01', onSelect: () => onNewLead({}) },
     ...(onCapture ? [{ id: 'capture', label: 'Capture a lead', icon: 'Zap', onSelect: () => onCapture() }] : []),
@@ -229,23 +268,23 @@ export default function AppShell({
 
   return (
     <ShellCtx.Provider value={ctx}>
-      <div className={`sh-root lay-root${collapsed ? ' is-collapsed' : ''}${focused ? ' is-focused' : ''}`} data-chrome={chrome} data-v-theme={appearance.theme} data-v-motion={appearance.reduce || appearance.reduceOS ? 'reduce' : undefined}>
-        <Sidebar collapsed={collapsed} canToggle={!narrowDesktop} onToggle={toggleCollapsed} activeId={activeNavId} counts={counts} countsLoading={countsLoading} onGo={go} menuItems={menuItems} />
+      <div className={`sh-root lay-root${collapsed ? ' is-collapsed' : ''}${focused ? ' is-focused' : ''}`} data-chrome={chrome} data-v-type="crm" data-v-theme={appearance.theme} data-v-motion={appearance.reduce || appearance.reduceOS ? 'reduce' : undefined}>
+        <Sidebar collapsed={collapsed} canToggle={!narrowDesktop} onToggle={toggleCollapsed} activeId={activeNavId} counts={counts} countsLoading={countsLoading} onGo={go} onSearch={() => setCmdOpen(true)} menuItems={menuItems} name={(profile?.name || 'Rob').split(' ')[0]} />
         <div className="sh-col">
           <TopBar title={title} crumbs={crumbs} onBack={topBar?.back || navBack?.back || null} focused={focused} actions={topBar?.actions || null} overview={overviewStrip(false)}
-            commandBar={<CommandBar open={cmdOpen} onOpenChange={setCmdOpen} leads={leads || []} leadsLoading={leadsLoading} onRefetch={onRefetchLeads} onOpenLead={openLead} onOpenShowcase={onOpenShowcase} onOpenPlanner={onOpenPlanner} onJump={(n) => go(n.id)} onNewLead={onNewLead}  onAddToList={onOpenListPicker ? (lead) => onOpenListPicker([lead]) : undefined} docs={docsApi?.docs} onOpenDoc={docsApi?.openDoc} />}
-            onOpenCommand={() => setCmdOpen(true)} notifCount={todayUnread} notifLoading={countsLoading} onOpenNotifications={() => setNotifOpen(true)} quickAdd={quickAdd} menuItems={menuItems} />
+            commandBar={<CommandBar open={cmdOpen} onOpenChange={setCmdOpen} leads={leads || []} leadsLoading={leadsLoading} onRefetch={onRefetchLeads} onOpenLead={openLead} onOpenShowcase={onOpenShowcase} onOpenPlanner={onOpenPlanner} onJump={(n) => go(n.id)} onNewLead={onNewLead}  onAddToList={onOpenListPicker ? (lead) => onOpenListPicker([lead]) : undefined} docs={docsApi?.docs} onOpenDoc={docsApi?.openDoc} projects={projects} onOpenTasks={onOpenTasks} />}
+            notifCount={todayUnread} notifLoading={countsLoading} onOpenNotifications={openNotifications} quickAdd={<QuickAdd variant="bar" action={{ label: 'Quick add', items: quickAdd }} />} menuItems={menuItems} />
           {/* One polite region for the connection state; it stays in the tree so the change is announced (Prompt 15). */}
           <div className={`sh-offline${online ? ' is-hidden' : ''}`} role="status" aria-live="polite">{!online && <><Icon icon="WifiOff" size="var(--v-icon-sm)" /><span>{COPY.offline.banner}</span></>}</div>
           <main key={activeNavId} className={`aa-app sh-content lay-view${hasDetail ? ' has-detail' : ''}`} aria-label={title || undefined}>{children}</main>
-          <TabBar activeId={activeNavId} counts={counts} countsLoading={countsLoading} onGo={go} onMore={() => go('more')} hidden={focused} />
+          <TabBar activeId={tabId} counts={counts} countsLoading={countsLoading} onGo={go} hidden={focused} fab={<QuickAdd action={fabAction} />} onSwipeUp={() => setCmdOpen(true)} />
         </div>
         <ShortcutsSheet open={keysOpen} onClose={() => setKeysOpen(false)} />
         <NotificationsDrawer open={notifOpen} onClose={() => setNotifOpen(false)} items={notifications} loading={leadsLoading} error={leadsError} onRetry={onRetryLeads} readIds={readIds}
           /* A planner item wants the client's planner editor, which arrives in
              prompt 2. Until onOpenPlanner is passed in, it opens the client
              record, which is where that editor will live. */
-          onOpenItem={(item) => { markRead([item.id]); if (item.openNext && item.lead) openLead(item.lead, item.intent); else if (item.openConcepts && item.lead && onOpenConcepts) onOpenConcepts(item.lead, item.setId); else if (item.openPlanner && item.lead && onOpenPlanner) onOpenPlanner(item.lead); else if (item.lead) openLead(item.lead); else if (item.event?.link) window.open(item.event.link, '_blank', 'noopener'); else go('calendar'); }}
+          onOpenItem={openNotif}
           onMarkAllRead={() => markRead(notifications.map(n => n.id))} onSnooze={snooze} onDone={(item) => markRead([item.id])} onGoCalls={() => go('calls')} />
         <style>{styles}</style>
       </div>

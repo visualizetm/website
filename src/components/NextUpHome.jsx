@@ -93,7 +93,11 @@ function Skeleton({ counts }) {
   );
 }
 
-export default function NextUpHome({ leads = [], projects = [], sets = [], loading = false, error = false, onRetry, onPatchLead, onPatchProject }) {
+/* brief (Less Clutter, the phone's Home): only today's list, its first three rows flat under "Today, 3 of N" with See all; Coming up and
+   Overdue are one tap away on the Today tab. Every law below holds for the rows it does show (the one rule per row, the ghosts, Tomorrow
+   at 9:00 New York, Log outcome for a call). */
+export const BRIEF_ROWS = 3;
+export default function NextUpHome({ leads = [], projects = [], sets = [], loading = false, error = false, onRetry, onPatchLead, onPatchProject, brief = false }) {
   const shell = useShell();
   const toast = useToast();
   /* No delay before the skeleton: the block is the tallest thing above the numbers, and a region that is empty for the first moments and then
@@ -194,7 +198,7 @@ export default function NextUpHome({ leads = [], projects = [], sets = [], loadi
   };
 
   if (error && !leads.length) return <Card className="nh-card"><ErrorState title={COPY.error.leads.title} description={COPY.error.leads.description} onRetry={onRetry} /></Card>;
-  if (showSkel) return <Skeleton counts={lastCounts()} />;
+  if (showSkel) return brief ? <section className="nh nh--brief" aria-busy="true" aria-hidden="true"><div className="nh-brief-head"><SkeletonBlock width={148} height={24} /></div><ul className="nh-list">{[0, 1, 2].slice(0, Math.max(1, Math.min(BRIEF_ROWS, lastCounts().t || BRIEF_ROWS))).map(i => <li key={i} className="nh-row nh-skel-row"><SkeletonCircle size={28} /><div className="nh-body"><SkeletonBlock width="55%" height={18} /><SkeletonBlock width="40%" height={14} /><SkeletonBlock width="30%" height={20} radius="var(--v-radius-pill)" /></div></li>)}</ul></section> : <Skeleton counts={lastCounts()} />;
 
   const rowProps = (r, overdue) => ({
     r, overdue, now, compact, phone,
@@ -205,6 +209,34 @@ export default function NextUpHome({ leads = [], projects = [], sets = [], loadi
     onOpenBtn: () => openStep(r.item, homeRowAction(r.item, now)),
   });
 
+  /* The Log outcome sheets, shared by both shapes. */
+  const sheets = (
+    <>
+      {logging && !logging.outcome && (
+        <Sheet open onClose={() => setLogging(null)} title="Log the outcome" description={logging.item.lead.business} label="Log the outcome" className="nh-pick">
+          <Stack gap={2}>
+            {OUTCOMES.map(o => <Button key={o.id} variant="secondary" full icon={o.icon} onClick={() => setLogging({ item: logging.item, outcome: o.id })}>{o.label}</Button>)}
+          </Stack>
+        </Sheet>
+      )}
+      {logging?.outcome && <OutcomeSheet key={`${logging.item.id}-${logging.outcome}`} outcome={logging.outcome} lead={fresh(logging.item)} onLog={(o, extra) => logOutcome(logging.item, o, extra)} onClose={() => setLogging(null)} />}
+    </>
+  );
+  if (brief) {
+    const rows = L.today.slice(0, BRIEF_ROWS);
+    return (
+      <Reveal className="nh nh--brief" as="section" aria-label="Today" data-card="next-today">
+        <div className="nh-brief-head">
+          <h2 className="nh-brief-h">Today, {rows.length} of {L.today.length}</h2>
+          <Button variant="ghost" size="md" onClick={() => shell.go('tasks')} className="nh-all">See all</Button>
+        </div>
+        {rows.length ? <ul className="nh-list">{rows.map(r => <NuRow key={r.key} {...rowProps(r, false)} />)}</ul> : <p className="nh-clear" role="status">{COPY.home.todayClear}</p>}
+        {L.overdueCount > 0 && <button type="button" className="nh-brief-late" onClick={() => shell.go('tasks')}>{L.overdueCount} overdue</button>}
+        <span className="visually-hidden" role="status" aria-live="polite" key={said.n}>{said.text}</span>
+        {sheets}
+      </Reveal>
+    );
+  }
   return (
     <Reveal className="nh" as="section" aria-label="Next up">
       <div className="nh-grid">
@@ -262,19 +294,20 @@ export default function NextUpHome({ leads = [], projects = [], sets = [], loadi
       <div className="nh-foot"><Button variant="ghost" size="md" icon="ArrowRight" onClick={() => shell.go('tasks')} className="nh-all">All tasks</Button></div>
       <span className="visually-hidden" role="status" aria-live="polite" key={said.n}>{said.text}</span>
 
-      {logging && !logging.outcome && (
-        <Sheet open onClose={() => setLogging(null)} title="Log the outcome" description={logging.item.lead.business} label="Log the outcome" className="nh-pick">
-          <Stack gap={2}>
-            {OUTCOMES.map(o => <Button key={o.id} variant="secondary" full icon={o.icon} onClick={() => setLogging({ item: logging.item, outcome: o.id })}>{o.label}</Button>)}
-          </Stack>
-        </Sheet>
-      )}
-      {logging?.outcome && <OutcomeSheet key={`${logging.item.id}-${logging.outcome}`} outcome={logging.outcome} lead={fresh(logging.item)} onLog={(o, extra) => logOutcome(logging.item, o, extra)} onClose={() => setLogging(null)} />}
+      {sheets}
     </Reveal>
   );
 }
 
 export const nextUpHomeStyles = `
+  /* The phone's Home: today's first three rows, flat (no card), under one heading with See all. */
+  .nh--brief { gap: var(--v-space-1); }
+  .nh-brief-head { display: flex; align-items: center; justify-content: space-between; gap: var(--v-space-2); min-height: var(--v-tap); }
+  .nh-brief-h { margin: 0; font-size: var(--v-text-xl); line-height: var(--v-lh-xl); letter-spacing: var(--v-ls-xl); font-weight: var(--v-weight-bold); color: var(--v-text); font-variant-numeric: tabular-nums; }
+  .nh--brief .nh-all { margin-right: calc(-1 * var(--v-space-3)); }
+  .nh--brief .nh-list > .nh-row:first-child { border-top: 0; }
+  .nh-brief-late { align-self: flex-start; min-height: var(--v-tap); padding: 0; border: 0; background: transparent; color: var(--v-status-danger-text); font: inherit; font-size: var(--v-text-sm); line-height: var(--v-lh-sm); font-weight: var(--v-weight-semibold); cursor: pointer; }
+  .nh-brief-late:focus-visible { outline: 2px solid var(--v-border-focus); outline-offset: 2px; border-radius: var(--v-radius-sm); }
   .nh { display: flex; flex-direction: column; gap: var(--v-space-3); min-width: 0; }
   .nh-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--v-space-3); min-width: 0; align-items: start; }
   /* Today, Coming up, Overdue, in that order at every width. From 768 Today and Coming up share the top row and Overdue takes the full row under them. */
@@ -284,14 +317,14 @@ export const nextUpHomeStyles = `
   .nh-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--v-space-3); min-height: 56px; min-width: 0; }
   .nh-headl { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
   .nh-kicker { font-size: var(--v-text-xs); line-height: var(--v-lh-xs); letter-spacing: var(--v-ls-xs); text-transform: uppercase; font-weight: var(--v-weight-bold); color: var(--v-text-3); }
-  .nh-h { margin: 0; display: flex; align-items: center; gap: var(--v-space-2); font-family: var(--v-font-display); font-size: var(--v-text-3xl); line-height: var(--v-lh-3xl); letter-spacing: var(--v-ls-3xl); text-transform: uppercase; font-weight: var(--v-weight-bold); color: var(--v-text); }
+  .nh-h { margin: 0; display: flex; align-items: center; gap: var(--v-space-2); font-family: var(--v-font-display); font-size: var(--v-text-3xl); line-height: var(--v-lh-3xl); letter-spacing: var(--v-ls-3xl); text-transform: var(--v-title-case, uppercase); font-weight: var(--v-weight-bold); color: var(--v-text); }
   .nh-card--overdue .nh-h { color: var(--v-status-danger-text); }
   .nh-count { display: inline-flex; align-items: center; justify-content: center; min-width: 26px; height: 26px; padding: 0 var(--v-space-2); box-sizing: border-box; border-radius: var(--v-radius-pill); background: var(--v-status-danger-soft); color: var(--v-status-danger-text); font-family: var(--v-font-body); font-size: var(--v-text-sm); line-height: 1; font-weight: var(--v-weight-bold); letter-spacing: 0; }
   .nh-sort { padding-top: var(--v-space-1); font-size: var(--v-text-xs); line-height: var(--v-lh-xs); color: var(--v-text-3); white-space: nowrap; }
   .nh-prog { display: flex; flex-direction: column; align-items: flex-end; gap: var(--v-space-2); width: 112px; flex-shrink: 0; padding-top: var(--v-space-1); }
   .nh-prog-t { font-size: var(--v-text-sm); line-height: var(--v-lh-sm); color: var(--v-text-2); white-space: nowrap; font-variant-numeric: tabular-nums; }
   .nh-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; min-width: 0; }
-  .nh-row:not(.tr-row) { position: relative; display: flex; align-items: center; gap: var(--v-space-2); min-height: 88px; padding: var(--v-space-3) 0; box-sizing: border-box; min-width: 0; border-top: 1px solid var(--v-border); transition: opacity var(--v-dur-slow) var(--v-ease-out); }
+  .nh-row:not(.tr-row) { position: relative; display: flex; align-items: center; gap: var(--v-space-2); min-height: calc(var(--v-task-row, 87px) + 1px); padding: var(--v-space-3) 0; box-sizing: border-box; min-width: 0; border-top: 1px solid var(--v-border); transition: opacity var(--v-dur-slow) var(--v-ease-out); }
   .nh-row:not(.tr-row) .v-stretch { border-radius: var(--v-radius-md); }
   .nh-row:not(.tr-row):has(> .v-stretch:focus-visible) { outline: 2px solid var(--v-border-focus); outline-offset: -2px; border-radius: var(--v-radius-md); }
   .nh-row:not(.tr-row) .v-stretch:focus-visible { outline: 0; }

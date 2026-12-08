@@ -63,6 +63,11 @@ import Reveal, { revealStyles } from './Reveal';
 import ProgressRing, { progressRingStyles } from './ProgressRing';
 import ProgressBar, { progressBarStyles } from './ProgressBar';
 import Spinner, { spinnerStyles } from './Spinner';
+import Fab, { fabStyles } from './Fab';
+import FilterSheet, { filterSheetStyles, filterCount } from './FilterSheet';
+import HoldMenu, { holdMenuStyles } from './HoldMenu';
+import ListBar, { listBarStyles } from './ListBar';
+import LogoTile, { logoTileStyles } from './LogoTile';
 import Logo, { logoStyles } from './Logo';
 import { logoSrc, logoSize, LOGO_VARIANTS } from './logo.data';
 import LogoSpinner from './LogoSpinner';
@@ -81,7 +86,7 @@ export const uiStyles = [
   stackStyles, rowStyles, gridStyles, sectionStyles, dividerStyles,
   skeletonStyles, cardStyles, statCardStyles, iconTileStyles, pillStyles, badgeStyles, avatarStyles,
   emptyStateStyles, swipeRowStyles, taskRowStyles, errorStateStyles, errorBoundaryStyles, listRowStyles,
-  spinnerStyles, logoStyles, buttonStyles, iconButtonStyles, collapsiblePaneStyles, workspaceSwitcherStyles, overviewStripStyles, pageHeaderStyles, funnelBarStyles, chartStyles, qrCodeStyles, chipStyles, fieldShellStyles, selectStyles, inlineEditStyles,
+  spinnerStyles, logoStyles, buttonStyles, iconButtonStyles, fabStyles, filterSheetStyles, holdMenuStyles, listBarStyles, logoTileStyles, collapsiblePaneStyles, workspaceSwitcherStyles, overviewStripStyles, pageHeaderStyles, funnelBarStyles, chartStyles, qrCodeStyles, chipStyles, fieldShellStyles, selectStyles, inlineEditStyles,
   toggleStyles, checkboxStyles, roundCheckStyles, segmentedControlStyles, tabsStyles, tableStyles,
   sheetStyles, modalStyles, toastStyles, tooltipStyles, popoverStyles, menuStyles,
   staggerStyles, revealStyles, progressRingStyles, progressBarStyles, recordSkeletonStyles, leadCardStyles, leadHistoryStyles, leadNotesStyles, playbookStyles, leadFormStyles, leadDetailStyles, clientStyles, collapsibleStyles,
@@ -90,8 +95,8 @@ export const uiStyles = [
 export {
   PageShell, ScrollArea, StickyFooterBar, Stack, Row, Grid, Section, Divider, CollapsiblePane, WorkspaceSwitcher, OverviewStrip, PageHeader, FunnelBar, BarChart, LineChart, DonutChart, QrCode,
   Card, StatCard, IconTile, Pill, Badge, Avatar, initialsOf, EmptyState, NoResults, SwipeRow, TaskRow, ErrorState, ErrorBoundary, ListRow,
-  Button, IconButton, Chip, ChipGroup, FieldShell, Input, Textarea, Select, InlineEdit, Toggle, Checkbox, RoundCheck, SegmentedControl, Tabs, Table, Collapsible,
-  Sheet, Modal, ConfirmDialog, useConfirm, ToastProvider, ToastHost, useToast, Tooltip, Popover, Menu,
+  Button, IconButton, Fab, Chip, ChipGroup, FieldShell, Input, Textarea, Select, InlineEdit, Toggle, Checkbox, RoundCheck, SegmentedControl, Tabs, Table, Collapsible,
+  Sheet, FilterSheet, filterCount, HoldMenu, ListBar, LogoTile, Modal, ConfirmDialog, useConfirm, ToastProvider, ToastHost, useToast, Tooltip, Popover, Menu,
   SkeletonBlock, SkeletonText, SkeletonCircle, RecordSkeleton, Stagger, Reveal, ProgressRing, ProgressBar, Spinner, Logo, LogoSpinner, logoSrc, logoSize, LOGO_VARIANTS, durationMs, motionReduced,
   useDelayedLoading, useOptimisticPatch, useMediaQuery, DESKTOP_QUERY, HOVER_QUERY, useFocusTrap, useScrollLock, useRetry, useOnline,
   Icon, ICONS, iconFor, entryOf, toneOf, resolveSemantic, TONES,

@@ -82,7 +82,8 @@ export default function AdminLists({ lists = [], leads = [], loading = false, er
   const [q, setQ] = useState(''); // search inside the open list
   /* Fill from filters is a page at every width (src/pages/AdminListFill.jsx). */
   const openFill = (l) => shell?.openListFill?.(l);
-  const open = useMemo(() => openLists(lists), [lists]);
+  /* Less Clutter: flat rows, Callbacks due first (the system list), then the rest in their own order. */
+  const open = useMemo(() => { const o = openLists(lists); return [...o.filter(l => l.system), ...o.filter(l => !l.system)]; }, [lists]);
   const sel = selId ? open.find(l => String(l._id) === String(selId)) || null : null;
   useTopBar(sel ? { title: sel.name } : null);
   useScreenOrigin(() => ({ selectedId: selId, filters: { q } }));
@@ -149,7 +150,7 @@ export default function AdminLists({ lists = [], leads = [], loading = false, er
   ) : !open.length ? (
     <Card><EmptyState icon="Rows01" title={E.title} description={E.description} action={{ label: E.action, icon: 'Plus', onClick: () => { setName(''); setTarget('25'); setWin('any'); setModal({ kind: 'new' }); } }} /></Card>
   ) : (
-    <Stagger className="ls-grid" cap={6}>
+    <Stagger className="ls-grid v-flat-cards" cap={6}>
       {open.map(l => <ListCard key={l._id} list={l} onOpen={() => openSel(l._id)} onStart={onStart} onMenu={menuFor} />)}
     </Stagger>
   );

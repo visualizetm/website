@@ -167,6 +167,28 @@ callback 4.73, booked 4.76, won 4.62, danger 4.69.
 
 Weights: `--v-weight-regular` 400, `-medium` 500, `-semibold` 600, `-bold` 700.
 
+### The CRM's type (Less Clutter)
+
+The CRM (the shell, its sign in page and crash screen) and Billy's Call Room carry `data-v-type="crm"` on their `.lay-root`, which remaps the scale above to 30 / 17 / 15 / 13 and makes titles Inter with no capitals. The client app, the client planner and the portal have their own `.lay-root` without the attribute and keep the table above.
+
+| Token | CRM value | What reads it |
+|---|---|---|
+| `--v-font-display` | Inter, 700 and 800, -0.02em | titles (the top bar's 30px title, section headings, big numbers) |
+| `--v-title-case` | `none` (default `uppercase` elsewhere) | every rule that paired the display face with capitals: `text-transform: var(--v-title-case, uppercase)` |
+| `--v-text-xs` | 13 / 18 | labels, the floor |
+| `--v-text-sm` | 15 / 20 | details |
+| `--v-text-md`, `--v-text-lg` | 17 / 24 | body |
+| `--v-text-xl` | 20 / 26 | a section's heading in a list |
+| `--v-text-2xl` | 24 / 30 | |
+| `--v-text-3xl` | 30 / 36 / -0.02em | the page title |
+| `--v-text-tab` | 11 / 14 | the tab labels, and nothing else: the one size under 13px |
+| `--v-text-tile` | 16 | a client's name under its logo tile |
+| `--v-tabbar-h` | 64px | the glass pill |
+| `--v-fab` | 64px | the round + (the kit's Fab) |
+| `--v-row` | 52px | a flat list row (ListRow `flat`, the Filter sheet's rows, Home's list) |
+| `--v-radius-tile` | 18px | a logo tile (LogoTile `fill`) |
+| `--v-task-row` | the sum of a task row's lines and padding | TaskRow, Home's rows and their skeletons, so the skeleton and the loaded row are the same height in either scale |
+
 ## Spacing, radius, sizing
 
 - `--v-space-1..12` = 4, 8, 12, 16, 20, 24, 28, 32, 36, 40, 44, 48px.
@@ -176,7 +198,7 @@ Weights: `--v-weight-regular` 400, `-medium` 500, `-semibold` 600, `-bold` 700.
 - `--v-content-w` 760, `--v-content-w-wide` 900, `--v-panel-w` 324 (Prompt 3).
 - `--v-radius-sm` 6, `-md` 10, `-lg` 16, `-xl` 22, `-pill` 999.
 - `--v-tap` 44, `--v-tap-lg` 56, `--v-control-h` 44; `--v-icon-sm/md/lg`
-  14/18/24; `--v-sidebar-w` 240, `--v-sidebar-rail-w` 68.
+  14/18/24; `--v-sidebar-w` 248 (the Home list on a computer, Less Clutter), `--v-sidebar-rail-w` 68.
 
 ## Shadow, glow, motion, z, texture
 

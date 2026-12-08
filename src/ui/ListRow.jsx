@@ -12,8 +12,9 @@ import { SkeletonBlock, SkeletonCircle } from './Skeleton';
  * @param {Function} [props.onClick] renders a button with a chevron
  * @param {boolean} [props.selected]
  * @param {boolean} [props.chevron=true]
+ * @param {boolean} [props.flat=false] Less Clutter: no box. A 52px row closed by a hairline; a list of them sits in a `.v-flat` container, whose last row has no line.
  */
-export default function ListRow({ leading, title, subtitle, meta, trailing, onClick, selected = false, chevron = true, className = '', 'aria-label': ariaLabel, 'aria-expanded': ariaExpanded, 'aria-haspopup': ariaHasPopup, 'aria-controls': ariaControls, ...rest }) {
+export default function ListRow({ leading, title, subtitle, meta, trailing, onClick, selected = false, chevron = true, flat = false, className = '', 'aria-label': ariaLabel, 'aria-expanded': ariaExpanded, 'aria-haspopup': ariaHasPopup, 'aria-controls': ariaControls, ...rest }) {
   // A row that opens something keeps one real button stretched over the row (Prompt 15), so a Menu or a
   // Button in `trailing` never nests inside it. Rows with an explicit role (the command bar's options) stay
   // one element: their keyboard handling lives on the input.
@@ -21,7 +22,7 @@ export default function ListRow({ leading, title, subtitle, meta, trailing, onCl
   const Tag = onClick && optionLike ? 'button' : 'div';
   const name = ariaLabel || (typeof title === 'string' ? title : undefined);
   return (
-    <Tag className={`v-lrow lay-card${onClick ? ' v-lrow--btn' : ''}${selected ? ' is-selected' : ''} ${className}`.trim()} type={Tag === 'button' ? 'button' : undefined} onClick={onClick && optionLike ? onClick : undefined} aria-current={selected || undefined} aria-label={optionLike ? ariaLabel : undefined} aria-expanded={optionLike ? ariaExpanded : undefined} {...rest}>
+    <Tag className={`v-lrow lay-card${flat ? ' v-lrow--flat' : ''}${onClick ? ' v-lrow--btn' : ''}${selected ? ' is-selected' : ''} ${className}`.trim()} type={Tag === 'button' ? 'button' : undefined} onClick={onClick && optionLike ? onClick : undefined} aria-current={selected || undefined} aria-label={optionLike ? ariaLabel : undefined} aria-expanded={optionLike ? ariaExpanded : undefined} {...rest}>
       {onClick && !optionLike && <button type="button" className="v-stretch v-lrow-open" onClick={onClick} aria-label={name} aria-expanded={ariaExpanded} aria-haspopup={ariaHasPopup} aria-controls={ariaControls}>{name}</button>}
       {leading && <span className="v-lrow-lead v-above">{leading}</span>}
       <span className="v-lrow-main">
@@ -72,4 +73,11 @@ export const listRowStyles = `
   .v-lrow-side { flex-shrink: 0; display: inline-flex; align-items: center; gap: var(--v-space-2); }
   .v-lrow-meta { font-size: var(--v-text-xs); line-height: var(--v-lh-xs); color: var(--v-text-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
   .v-lrow-chev { flex-shrink: 0; color: var(--v-text-3); }
+  /* Flat rows: grouped by space and hairlines, never a card in a card. */
+  .v-lrow--flat { min-height: var(--v-row, 52px); padding: var(--v-space-2) 0; background: transparent; border: 0; border-bottom: 1px solid var(--v-border); border-radius: 0; }
+  .v-lrow--flat.v-lrow--btn:hover { background: transparent; border-color: var(--v-border); }
+  @media (hover: hover) { .v-lrow--flat.v-lrow--btn:hover .v-lrow-title { color: var(--v-red-highlight); } }
+  .v-lrow--flat.is-selected { background: transparent; border-color: var(--v-border); }
+  .v-lrow--flat.is-selected .v-lrow-title { color: var(--v-red-highlight); }
+  .v-flat > :last-child > .v-lrow--flat, .v-flat > .v-lrow--flat:last-child { border-bottom-color: transparent; }
 `;

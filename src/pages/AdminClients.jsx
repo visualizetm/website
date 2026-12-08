@@ -1,9 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import Plus from '@untitled-ui/icons-react/build/esm/Plus';
-import FilterLines from '@untitled-ui/icons-react/build/esm/FilterLines';
 import {
-  PageShell, ScrollArea, Section, Stack, Row, Card, Chip, Pill, Badge, Button, Menu, Table, Sheet, EmptyState, NoResults, ErrorState, Stagger, CollapsiblePane, useDelayedLoading, useMediaQuery, useToast, useRetry,
+  PageShell, ScrollArea, Section, Stack, Row, Card, Pill, Button, Menu, Table, Sheet, ListBar, FilterSheet, LogoTile, SkeletonBlock, EmptyState, NoResults, ErrorState, Stagger, CollapsiblePane, useDelayedLoading, useMediaQuery, useToast, useRetry,
 } from '../ui';
 import { COPY } from '../shared/copy';
 import ListSearch, { matchLine } from '../components/ListSearch';
@@ -11,7 +10,8 @@ import { useTopBar, useShell } from '../shell/ShellContext';
 import { useSelection, useScreenOrigin, useRestore } from '../shell/nav-history';
 import ClientCard, { clientLine } from '../components/ClientCard';
 import HoldRow from '../components/HoldRow';
-import { clientRowPill } from '../lib/clientRowPill';
+import { clientRowPill, clientTileStatus, needsRobFirst } from '../lib/clientRowPill';
+import { logoOf } from '../lib/clientLogo';
 import LeadDetail from '../components/LeadDetail';
 import LeadForm from '../components/LeadForm';
 import { defaultLead } from '../lib/defaultLead';
@@ -26,8 +26,11 @@ import { formatPhone, telHref } from '../shared/phone';
  * deliverables render through LeadDetail's client mode. */
 
 const fmtDay = (s) => { const d = localDate(s); return d ? d.toLocaleDateString([], { month: 'short', day: 'numeric' }) : ''; };
-/* UI simplification, part B: the status chips stay in view; the rest wait behind one Filters button. */
-const FIRST_CHIPS = new Set(['all', 'active', 'delivered', 'paused']);
+/* Less Clutter: one segment (All, Needs you, Retainers); every older filter (active project, posts to approve, delivered, paused, owes,
+   ready to deliver) is one choice in the Filter sheet. A phone shows the clients as a two column grid of logo tiles, the ones that need
+   Rob first; a computer keeps the table with a logo in each row. */
+const SEGS = [{ id: 'all', label: 'All' }, { id: 'needs', label: 'Needs you' }, { id: 'retainer', label: 'Retainers' }];
+const DOT = { red: 'var(--v-status-danger-solid)', yellow: 'var(--v-status-new-solid)', green: 'var(--v-status-booked-solid)', grey: 'var(--v-text-3)' };
 
 export default function AdminClients({
   leads, submissions = [], loading, error, onRetry, projects = [], posts = [], onCreateProject, onPatchProject, onRefreshProjects,
@@ -49,13 +52,19 @@ export default function AdminClients({
   useEffect(() => { if (CLIENT_FILTERS.some(([id]) => id === urlFilter)) setFilter(urlFilter); else if (urlFilter === null) setFilter('all'); }, [urlFilter]);
   const [q, setQ] = useState('');
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [seg, setSeg] = useState('all');
+  const phone = useMediaQuery('(max-width: 767px)');
   const showSkel = useDelayedLoading(loading); // projects load after leads, and the counts need both
   const pending = loading && !showSkel;
   const now = Date.now();
 
   const clients = useMemo(() => leads.filter(isClientLead).sort((a, b) => new Date(b.clientSince || b.bookedOutcome?.at || b.updatedAt || 0) - new Date(a.clientSince || a.bookedOutcome?.at || a.updatedAt || 0)), [leads]);
   const counts = useMemo(() => Object.fromEntries(CLIENT_FILTERS.map(([id]) => [id, clients.filter(l => clientPasses(l, projects, id, now, posts)).length])), [clients, projects, posts, now]);
-  const list = useMemo(() => clients.filter(l => clientPasses(l, projects, filter, now, posts) && (!q.trim() || matchesSearch(l, q))), [clients, projects, posts, filter, q, now]);
+  const tileOf = useMemo(() => { const m = new Map(); return (l) => { const k = String(l._id); if (!m.has(k)) m.set(k, clientTileStatus(l, projects, posts, now)); return m.get(k); }; }, [projects, posts, now]);
+  const inSeg = (l, id) => (id === 'needs' ? tileOf(l).needs : id === 'retainer' ? clientPasses(l, projects, 'retainer', now, posts) : true);
+  const segCounts = Object.fromEntries(SEGS.map(c => [c.id, clients.filter(l => inSeg(l, c.id)).length]));
+  const searching = !!q.trim();
+  const list = useMemo(() => needsRobFirst(clients.filter(l => (searching || inSeg(l, seg)) && clientPasses(l, projects, filter, now, posts) && (!searching || matchesSearch(l, q))), tileOf), [clients, projects, posts, filter, q, now, seg, searching, tileOf]); // eslint-disable-line react-hooks/exhaustive-deps
   const collected = useMemo(() => clients.reduce((n, l) => n + lifetimeValue(l), 0), [clients]);
   const onRet = counts.retainer;
   // One line beside Add client at every width: the phone drops the retainer count (the sheet's chip carries it).
@@ -116,7 +125,7 @@ export default function AdminClients({
     ...(shell?.openTasks ? [{ id: 'tasks', label: 'Tasks', icon: 'CheckDone01', onSelect: () => shell.openTasks(l) }] : []),
   ];
   const columns = [
-    { id: 'business', label: 'Business', always: true, sortable: false, render: (r) => <span className="cl-cell-biz lay-truncate">{r.lead.business}</span> },
+    { id: 'business', label: 'Business', always: true, sortable: false, render: (r) => <span className="cl-cell-biz"><LogoTile src={logoOf(r.lead)} name={r.lead.business} size="md" /><span className="lay-truncate">{r.lead.business}</span></span> },
     { id: 'pill', label: 'Status', width: 170, render: (r) => <Pill tone={r.pill.tone} label={r.pill.label} size="sm" icon={false} /> },
     { id: 'package', label: 'Package', width: 150, render: (r) => r.project?.name || <span className="cl-muted-cell">None</span> },
     { id: 'paid', label: 'Paid', render: (r) => (r.project ? <span className="cl-cell-pay">{money(r.paid)} of {money(r.total)}</span> : <span className="cl-muted-cell">No project</span>) },
@@ -128,35 +137,42 @@ export default function AdminClients({
   return (
     <PageShell className="aa-main aa-main--wide cl-shell">
       <ScrollArea wide className="cl-page">
-        <Section loading={loading} description={loading ? undefined : (q.trim() || filter !== 'all') ? matchLine(clients.length, 'clients', list.length) : summary} action={<Button icon={Plus} onClick={() => setCreating(true)} className="cl-add">Add client</Button>}>
-          <Stack gap={2}>
+        {/* One meta line, the search, one segment and Filter. On a phone New client is the + beside the tabs. */}
+        <Section loading={loading} description={loading ? undefined : (searching || filter !== 'all') ? matchLine(clients.length, 'clients', list.length) : summary} action={phone ? null : <Button icon={Plus} onClick={() => setCreating(true)} className="cl-add">Add client</Button>}>
+          <Stack gap={3}>
             <ListSearch className="cl-search" placeholder="Search clients" value={q} onChange={setQ} label="Search clients" />
-            <Row gap={2} wrap className="cl-chips">{CLIENT_FILTERS.filter(([id]) => FIRST_CHIPS.has(id)).map(([id, label]) => <Chip key={id} label={label} count={counts[id]} selected={filter === id} onClick={() => setFilter(id)} />)}<Badge count={FIRST_CHIPS.has(filter) ? 0 : 1} aria-label="1 set"><Button variant="secondary" size="md" icon={FilterLines} onClick={() => setFiltersOpen(true)} className="cl-filters-btn" aria-expanded={filtersOpen}>Filters</Button></Badge></Row>
+            {loading ? <ListBar.Skeleton filter /> : clients.length > 0 && <ListBar segments={SEGS.map(c => ({ ...c, count: segCounts[c.id] }))} value={searching ? '' : seg} onChange={(id) => { setQ(''); setSeg(id); }} filter={{ count: filter !== 'all' ? 1 : 0, onOpen: () => setFiltersOpen(true) }} className="cl-bar" />}
           </Stack>
         </Section>
         {pending ? null : showSkel ? (
-          desktop ? <Table.Skeleton rows={5} cols={6} selectable={false} /> : <Stack gap={2} aria-busy="true">{[1, 2, 3, 4].map(i => <ClientCard.Skeleton key={i} />)}</Stack>
+          desktop ? <Table.Skeleton rows={5} cols={6} selectable={false} /> : phone ? <div className="cl-grid" aria-busy="true">{[1, 2, 3, 4].map(i => <div key={i} className="cl-tile"><SkeletonBlock height="auto" radius="var(--v-radius-tile, 18px)" className="cl-tile-skel" /><SkeletonBlock width="70%" height={20} /><SkeletonBlock width="55%" height={18} /></div>)}</div> : <Stack gap={2} aria-busy="true">{[1, 2, 3, 4].map(i => <ClientCard.Skeleton key={i} />)}</Stack>
         ) : error && !leads.length ? (
           <Card><ErrorState title={COPY.error.leads.title} description={COPY.error.leads.description} onRetry={retry} retrying={retrying} /></Card>
         ) : !clients.length ? (
           <Card><EmptyState icon="Briefcase01" title={E('clients.none').title} description={E('clients.none').description} action={{ label: E('clients.none').action, onClick: () => (shell ? shell.go('deals') : onGo?.('deals')) }} /></Card>
         ) : !list.length ? (
-          <Card><NoResults noun="clients" query={q} filters={filter !== 'all' ? [(CLIENT_FILTERS.find(([id]) => id === filter) || [])[1]] : []} onClear={() => { setFilter('all'); setQ(''); }} /></Card>
+          <NoResults noun="clients" query={q} filters={[...(searching || seg === 'all' ? [] : [SEGS.find(c => c.id === seg)?.label]), ...(filter !== 'all' ? [(CLIENT_FILTERS.find(([id]) => id === filter) || [])[1]] : [])].filter(Boolean)} onClear={() => { setFilter('all'); setSeg('all'); setQ(''); }} />
         ) : desktop ? (
           <Table aria-label="Clients" columns={columns} rows={rows} onRowClick={(r) => pick(r._id)} rowActions={(r) => <Menu label={`Actions for ${r.lead.business}`} items={rowMenu(r.lead)} />} storageKey="vz_clients_cols" density="md" className="cl-table" />
+        ) : phone ? (
+          <Stagger className="cl-grid" cap={6}>{list.map(l => { const st = tileOf(l); const src = logoOf(l); return (
+            <HoldRow key={l._id} title={l.business} items={rowMenu(l)}>
+              <article className="cl-tile" data-row-id={l._id} data-tone={st.tone}>
+                <button type="button" className="v-stretch" onClick={() => pick(l._id)} aria-label={`Open ${l.business}, ${st.text}`}>{`Open ${l.business}`}</button>
+                <LogoTile src={src} name={l.business} fill hint={src ? undefined : 'Add a logo'} />
+                <span className="cl-tile-name">{l.business}</span>
+                <span className="cl-tile-status"><span className="cl-tile-dot" style={{ background: DOT[st.tone] }} aria-hidden="true" />{st.text}</span>
+              </article>
+            </HoldRow>); })}</Stagger>
         ) : (
-          <Stagger className="cl-stack">{list.map(l => <HoldRow key={l._id} title={l.business} subtitle={[l.industry, l.area].filter(Boolean).join(' · ')} items={rowMenu(l)} enabled={!desktop}
-            facts={[{ label: 'Phone', value: l.phone ? formatPhone(l.phone) : '' }, { label: 'Since', value: l.clientSince ? fmtDate(l.clientSince) : '' }, { label: 'Contact', value: l.askFor }]}><ClientCard lead={l} projects={projects} onOpen={() => pick(l._id)} /></HoldRow>)}</Stagger>
+          <Stagger className="cl-stack">{list.map(l => <HoldRow key={l._id} title={l.business} items={rowMenu(l)} enabled={!desktop}><ClientCard lead={l} projects={projects} onOpen={() => pick(l._id)} /></HoldRow>)}</Stagger>
         )}
         {loading ? null : <Row gap={2} justify="end"><Button variant="ghost" size="md" icon="RefreshCw01" onClick={() => { onRefresh?.(); onRefreshProjects?.(); }}>Refresh</Button></Row>}
       </ScrollArea>
       {addSheet}
-      {filtersOpen && (
-        <Sheet open onClose={() => setFiltersOpen(false)} title="Filters" description="Money, retainers and delivery" label="Filters" width={440}
-          footer={<><Button variant="ghost" onClick={() => setFilter('all')} disabled={FIRST_CHIPS.has(filter)}>Clear</Button><Button onClick={() => setFiltersOpen(false)}>Done</Button></>}>
-          <Row gap={2} wrap className="cl-chips">{CLIENT_FILTERS.filter(([id]) => !FIRST_CHIPS.has(id)).map(([id, label]) => <Chip key={id} label={label} count={counts[id]} selected={filter === id} onClick={() => setFilter(filter === id ? 'all' : id)} />)}</Row>
-        </Sheet>
-      )}
+      <FilterSheet open={filtersOpen} onClose={() => setFiltersOpen(false)} noun="clients" resultCount={list.length}
+        groups={[{ id: 'only', label: 'Only', single: true, base: 'all', options: CLIENT_FILTERS.map(([id, label]) => ({ id, label: id === 'all' ? 'Every client' : label, count: counts[id] })) }]}
+        value={{ only: filter }} onChange={(_, id) => setFilter(id)} onClear={() => setFilter('all')} />
       <style>{clStyles}</style>
     </PageShell>
   );
@@ -165,7 +181,17 @@ export default function AdminClients({
 const clStyles = `
   /* The list page rules (.cl-shell, .cl-page, .cl-search, .cl-clear, .cl-stack, .cl-muted, .cl-cell-biz) ship in uiStyles (src/ui/lead.styles.js). */
   .cl-cell-pay { font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .cl-filters-btn { flex-shrink: 0; }
+  /* The phone's grid (Less Clutter): two columns of logo tiles, the name under each, one status line with a coloured dot. */
+  .cl-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--v-space-5) var(--v-space-3); }
+  .cl-grid > .v-stagger-item, .cl-grid > .v-swipe { min-width: 0; }
+  .cl-tile { position: relative; display: flex; flex-direction: column; gap: var(--v-space-1); min-width: 0; }
+  .cl-tile .v-logo-tile { margin-bottom: var(--v-space-1); }
+  .cl-tile-skel { aspect-ratio: 4 / 3; width: 100%; }
+  .cl-tile-name { font-size: var(--v-text-tile, var(--v-text-md)); line-height: var(--v-lh-md); font-weight: var(--v-weight-semibold); color: var(--v-text); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .cl-tile-status { display: flex; align-items: center; gap: var(--v-space-2); font-size: var(--v-text-sm); line-height: var(--v-lh-sm); color: var(--v-text-2); min-width: 0; }
+  .cl-tile-dot { flex: 0 0 auto; width: 8px; height: 8px; border-radius: 50%; }
+  .cl-tile:has(.v-stretch:focus-visible) { outline: 2px solid var(--v-border-focus); outline-offset: 4px; border-radius: var(--v-radius-tile, 18px); }
+  .cl-cell-biz { display: inline-flex; align-items: center; gap: var(--v-space-3); min-width: 0; }
   .cl-table .v-td { max-width: 260px; }
   .cl-table .v-td .v-pill { max-width: none; }
   .cl-panel { padding: var(--v-space-3); }

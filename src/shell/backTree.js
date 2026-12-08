@@ -2,7 +2,8 @@
  *
  * Back goes up exactly one level in a fixed tree, whatever brought the screen up:
  *
- *   Home > section root > record > sub screen (planner, tasks, docs, concepts, quote, compose, showcase, a new project) > the planner's post editor on a phone > sheet
+ *   Home, Pipeline, Clients, Today (the four tabs) > record > sub screen (planner, tasks, docs, concepts, quote, compose, showcase, a new project) > the planner's post editor on a phone > sheet
+ *   Home > a section list (Invoices, Quotes, Docs, Settings and the rest) > its record or editor; Today > Calendar; Home > Analytics, Notifications, Search
  *   Home > Quotes > a quote (/quotes/:id; the old /leads/:id/quote redirects there, quoteRedirect)
  *   Calls > Queue > Room; Summary backs to Calls
  *   Settings > Design system, Recently Deleted, an emails or notifications tab
@@ -10,7 +11,7 @@
  * A screen reached from inside the app carries an origin (nav-history.js) and Back pops the history entry. A
  * screen with no origin (a deep link, a reload, a push notification, a bookmark) backs to its parent here, by a
  * replace, so the stack never grows from a Back. `parentOf` is pure: a path relative to the admin base and its
- * search, to the parent's relative path (with the search it needs), or null at the home. A record is an entry's
+ * search, to the parent's relative path (with the search it needs), or null at a tab root. A record is an entry's
  * open state on a root, not a path, so `backTarget` reads the entry: an open or a create on a root backs to the
  * root itself (keeping only the Calls hub's ?section=), everything else goes through parentOf.
  *
@@ -20,9 +21,15 @@
  * Leads, Lists and Triage are sections of the Calls hub (/calls?section=), so their roots read as Calls.
  * Tested by scripts/back-test.mjs on every nav path and every push deep link. */
 
-/* Section roots: a tab bar, no Back. The home is ''. Leads, lists and triage redirect into the Calls hub; booked
-   became deals; design sits under Settings (one level in). */
-export const ROOTS = ['', 'pipeline', 'calls', 'deals', 'calendar', 'overview', 'clients', 'projects', 'docs', 'drafts', 'invoices', 'quotes', 'tasks', 'orders', 'concepts', 'reviews', 'submissions', 'landing', 'settings', 'more', 'leads', 'lists', 'triage', 'booked'];
+/* Less Clutter. Two kinds of list screen keep the tab bar:
+     TAB_ROOTS  the four tabs (Home, Pipeline at /calls, Clients, Today at /tasks) and Deals, the Pipeline tab's fourth segment with a
+                route of its own. No Back: there is nothing above a tab.
+     SECTIONS   every other list, one level in. Back goes to Home, where its row is (the calendar backs to Today, whose top bar opens it).
+                /leads, /lists, /triage and /booked are older roots AdminApp redirects into the hub and to /deals.
+   ROOTS is both: the screens whose chrome is tabs (src/shell/chrome.js). There is no More page; /more is one segment up, Home. */
+export const TAB_ROOTS = ['', 'calls', 'clients', 'tasks', 'deals'];
+export const SECTIONS = ['analytics', 'pipeline', 'calendar', 'overview', 'projects', 'docs', 'drafts', 'invoices', 'quotes', 'orders', 'concepts', 'reviews', 'submissions', 'landing', 'settings', 'leads', 'lists', 'triage', 'booked'];
+export const ROOTS = [...TAB_ROOTS, ...SECTIONS];
 /* The hub's sections: a root of one of these is /calls?section=<it>. */
 export const HUB_SECTIONS = ['triage', 'lists', 'leads'];
 
@@ -30,13 +37,11 @@ const norm = (rel) => { let p = String(rel || '/'); if (!p.startsWith('/')) p = 
 const enc = (s) => encodeURIComponent(String(s));
 const params = (search) => new URLSearchParams(String(search || '').replace(/^\?/, ''));
 
-/** A section root (the tab bar shows, no Back): the home or one segment named in ROOTS. */
-export function isRoot(rel) {
-  const p = norm(rel);
-  if (p === '/') return true;
-  const segs = p.split('/').filter(Boolean);
-  return segs.length === 1 && ROOTS.includes(segs[0]);
-}
+const oneOf = (rel, list) => { const p = norm(rel); if (p === '/') return list.includes(''); const segs = p.split('/').filter(Boolean); return segs.length === 1 && list.includes(segs[0]); };
+/** A list screen that keeps the tab bar: a tab root or a section. */
+export const isRoot = (rel) => oneOf(rel, ROOTS);
+/** One of the tabs (or Deals): nothing above it, so no Back. */
+export const isTabRoot = (rel) => oneOf(rel, TAB_ROOTS);
 
 /* A record has its own path (prompt 1b): /clients/:id, /leads/:id, /deals/:id. The section in the path is the one that owns the
    record's stage; AdminApp moves a record to its owner when a link names the wrong one (a client's concepts back to /clients/:id). */
@@ -55,6 +60,9 @@ export function parentOf(rel, search = '') {
   const p = norm(rel);
   const q = params(search);
   if (p === '/') return null;
+  if (isTabRoot(p)) return null;
+  // The calendar sits behind Today (its top bar opens it); every other section's row is on Home.
+  if (p === '/calendar') return '/tasks';
   if (isRoot(p)) return '/';
   let m;
   // The call console: Calls > Queue > Room; Summary backs to Calls.
@@ -108,7 +116,6 @@ export function backTarget(rel, search = '', state = null) {
     }
     return parentOf(p, search);
   }
-  if (isRoot(p)) return null;
   return parentOf(p, search);
 }
 

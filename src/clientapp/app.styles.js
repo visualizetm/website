@@ -5,7 +5,7 @@ export const appStyles = `
   .ca-door { min-height: 100vh; min-height: 100dvh; display: flex; align-items: center; justify-content: center; padding: max(var(--v-space-4), env(safe-area-inset-top)) var(--v-space-4) max(var(--v-space-4), env(safe-area-inset-bottom)); background: var(--v-ground); color: var(--v-text); font-family: var(--v-font-body); box-sizing: border-box; }
   .ca-door-form { width: min(380px, 100%); }
   .ca-door-card { display: flex; flex-direction: column; gap: var(--v-space-4); padding: var(--v-space-6) var(--v-space-5); box-shadow: var(--v-shadow-3); }
-  .ca-door-title { margin: 0; font-family: var(--v-font-display); font-size: var(--v-text-2xl); line-height: var(--v-lh-2xl); text-transform: uppercase; font-weight: var(--v-weight-bold); text-align: center; overflow-wrap: anywhere; }
+  .ca-door-title { margin: 0; font-family: var(--v-font-display); font-size: var(--v-text-2xl); line-height: var(--v-lh-2xl); text-transform: var(--v-title-case, uppercase); font-weight: var(--v-weight-bold); text-align: center; overflow-wrap: anywhere; }
   .ca-door-lead { margin: 0; text-align: center; font-size: var(--v-text-md); line-height: var(--v-lh-md); color: var(--v-text-2); }
   .ca-door-help { margin: 0; text-align: center; font-size: var(--v-text-sm); line-height: var(--v-lh-sm); color: var(--v-text-3); overflow-wrap: anywhere; }
   .ca-door-link { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 var(--v-space-2); color: var(--v-text-2); text-decoration: underline; text-underline-offset: 3px; }

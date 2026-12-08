@@ -4,7 +4,7 @@ import Check from '@untitled-ui/icons-react/build/esm/Check';
 import XClose from '@untitled-ui/icons-react/build/esm/XClose';
 import Download01 from '@untitled-ui/icons-react/build/esm/Download01';
 import {
-  PageShell, ScrollArea, Section, Stack, Row, Grid, Card, Chip, Pill, Avatar, Input, Textarea, Select, Button, IconButton, Menu, InlineEdit, Toggle, Checkbox, ListRow, Sheet, Modal, Table, EmptyState, NoResults, ErrorState, Stagger, IconTile, SkeletonBlock, RecordSkeleton, useDelayedLoading, useMediaQuery, useToast, useConfirm, useRetry, durationMs,
+  PageShell, ScrollArea, Section, Stack, Row, Grid, Card, ListBar, FilterSheet, Pill, Avatar, Input, Textarea, Select, Button, IconButton, Menu, InlineEdit, Toggle, Checkbox, ListRow, Sheet, Modal, Table, EmptyState, NoResults, ErrorState, Stagger, IconTile, SkeletonBlock, RecordSkeleton, useDelayedLoading, useMediaQuery, useToast, useConfirm, useRetry, durationMs,
 } from '../ui';
 import { COPY } from '../shared/copy';
 import ListSearch, { matchLine } from '../components/ListSearch';
@@ -18,8 +18,9 @@ import { fmtDateTime, countdownLabel } from '../shared/dates';
 import { formatPhone, telHref } from '../shared/phone';
 import { buildProject, localDate, today, uid } from '../lib/projects';
 import {
-  STEPPER, nextOrderStatus, isOpenOrder, lineTotal, orderSubtotal, hasQuoteItems, itemSummary, hasStickerItems, PACKAGING_STEPS, dueDateFor, customerName, customerOf, lineFromProduct, PRINT_PRODUCTS, RUSH_FEE, ORDER_FILTERS, orderPasses, matchesOrder,
+  STEPPER, nextOrderStatus, isOpenOrder, lineTotal, orderSubtotal, hasQuoteItems, itemSummary, hasStickerItems, PACKAGING_STEPS, dueDateFor, customerName, customerOf, lineFromProduct, PRINT_PRODUCTS, RUSH_FEE, ORDER_FILTERS, ORDER_SEGS, orderInSeg, orderPasses, matchesOrder,
 } from '../lib/orders';
+import { segmentOf } from '../lib/segment';
 
 /* Print Orders (Prompt 11): the orders collection on the kit. List with chips
  * and a Table on desktop; detail in a right panel on desktop and a Sheet on
@@ -236,10 +237,13 @@ export default function AdminOrders({ orders = [], loading, error, onRetry, unim
   // AdminApp's onPatch is optimistic with rollback; this adds the failure toast for button and menu writes.
   const patch = async (id, set) => { const ok = await onPatch(id, set); if (!ok) toast.error(COPY.error.save); return ok; };
   const desktop = useMediaQuery('(min-width: 1024px)');
+  const phone = useMediaQuery('(max-width: 767px)');
   /* Back (done once): the open order rides on the history entry. */
   const { selId, open: openSel, close } = useSelection('orders');
   const [creating, setCreating] = useState(false);
-  const [filter, setFilter] = useState('all');
+  const [filter, setFilter] = useState('all'); // the Filter sheet's status or Rush, inside the segment
+  const [picked, setPicked] = useState('');
+  const [filterOpen, setFilterOpen] = useState(false);
   const [q, setQ] = useState('');
   const [importing, setImporting] = useState(false);
   const showSkel = useDelayedLoading(loading);
@@ -252,7 +256,10 @@ export default function AdminOrders({ orders = [], loading, error, onRetry, unim
 
   const live = useMemo(() => orders.filter(o => !o.archived), [orders]);
   const counts = useMemo(() => Object.fromEntries(ORDER_FILTERS.map(([id]) => [id, live.filter(o => orderPasses(o, id, now)).length])), [live, now]);
-  const list = useMemo(() => live.filter(o => orderPasses(o, filter, now) && matchesOrder(o, q, leads)).sort((a, b) => (a.status === 'new' ? 0 : 1) - (b.status === 'new' ? 0 : 1) || String(a.dueAt || '9').localeCompare(String(b.dueAt || '9'))), [live, filter, q, leads, now]);
+  const segCounts = useMemo(() => Object.fromEntries(ORDER_SEGS.map(c => [c.id, live.filter(o => orderInSeg(o, c.id, now)).length])), [live, now]);
+  const seg = segmentOf(picked, ORDER_SEGS.map(c => c.id), segCounts);
+  const searching = !!q.trim();
+  const list = useMemo(() => live.filter(o => (searching || orderInSeg(o, seg, now)) && orderPasses(o, filter, now) && matchesOrder(o, q, leads)).sort((a, b) => (a.status === 'new' ? 0 : 1) - (b.status === 'new' ? 0 : 1) || String(a.dueAt || '9').localeCompare(String(b.dueAt || '9'))), [live, filter, q, leads, now, seg, searching]);
   const sel = selId ? live.find(o => String(o._id) === String(selId)) : null;
   const open = live.filter(isOpenOrder);
   const summary = `${live.length} order${live.length === 1 ? '' : 's'}, ${open.length} open, ${counts.rush} rush, ${money(open.reduce((n, o) => n + orderSubtotal(o), 0))} in progress`;
@@ -279,29 +286,33 @@ export default function AdminOrders({ orders = [], loading, error, onRetry, unim
     <PageShell className={`aa-main aa-main--wide po-shell${panelOpen && desktop ? ' has-panel' : ''}`}>
       <div className="po-split">
         <ScrollArea wide className="po-page">
-          <Section loading={loading} description={loading ? undefined : (q.trim() || filter !== 'all') ? matchLine(live.length, 'orders', list.length) : summary} action={<Button icon={Plus} onClick={() => setCreating(true)} className="po-new">New order</Button>}>
-            <Stack gap={2}>
+          {/* Less Clutter: one meta line, the search, one segment (Open, This week, Done) and Filter (a status, Rush). New order is the + on a phone. */}
+          <Section loading={loading} description={loading ? undefined : (searching || filter !== 'all') ? matchLine(live.length, 'orders', list.length) : summary} action={phone ? null : <Button icon={Plus} onClick={() => setCreating(true)} className="po-new">New order</Button>}>
+            <Stack gap={3}>
               <ListSearch className="cl-search" placeholder="Search customer, item, note" value={q} onChange={setQ} label="Search orders" />
-              <Row gap={2} wrap className="po-chips">{ORDER_FILTERS.map(([id, label]) => <Chip key={id} label={chipLabel(id, label)} count={counts[id]} selected={filter === id} onClick={() => setFilter(id)} />)}</Row>
+              {live.length > 0 && <ListBar segments={ORDER_SEGS.map(c => ({ ...c, count: segCounts[c.id] }))} value={searching ? '' : seg} onChange={(id) => { setQ(''); setPicked(id); }} filter={{ count: filter !== 'all' ? 1 : 0, onOpen: () => setFilterOpen(true) }} className="po-bar" />}
             </Stack>
           </Section>
+          <FilterSheet open={filterOpen} onClose={() => setFilterOpen(false)} noun="orders" resultCount={list.length}
+            groups={[{ id: 'show', label: 'Status', single: true, base: 'all', options: ORDER_FILTERS.filter(([id]) => id !== 'week').map(([id, label]) => ({ id, label: chipLabel(id, label), count: live.filter(o => orderInSeg(o, seg, now) && orderPasses(o, id, now)).length })) }]}
+            value={{ show: filter }} onChange={(_, id) => setFilter(id)} onClear={() => setFilter('all')} />
           {unimported > 0 && !loading && (
             <Card level={2} padding={3} className="po-import" glow="progress">
               <Row gap={2} justify="between" align="center" wrap><Row gap={2} align="center"><IconTile icon="Package" tone="progress" size="sm" /><span className="po-import-text">{unimported} shop order{unimported === 1 ? '' : 's'} from submissions {unimported === 1 ? 'is' : 'are'} not in this list yet.</span></Row><Button size="md" icon={Download01} loading={importing} onClick={runImport} className="po-import-btn">Import {unimported} shop order{unimported === 1 ? '' : 's'}</Button></Row>
             </Card>
           )}
           {pending ? null : showSkel ? (
-            desktop && !panelOpen ? <Table.Skeleton rows={5} cols={8} selectable={false} /> : <Stack gap={2} aria-busy="true">{[1, 2, 3].map(i => <OrderCard.Skeleton key={i} />)}</Stack>
+            desktop && !panelOpen ? <Table.Skeleton rows={5} cols={8} selectable={false} /> : <div className="v-flat-cards" aria-busy="true">{[1, 2, 3].map(i => <OrderCard.Skeleton key={i} />)}</div>
           ) : error && !orders.length ? (
             <Card><ErrorState title={COPY.error.orders.title} description={COPY.error.orders.description} onRetry={retry} retrying={retrying} /></Card>
           ) : !live.length ? (
             <Card><EmptyState icon="Package" title={E('orders.none').title} description={E('orders.none').description} action={{ label: E('orders.none').action, icon: Plus, onClick: () => setCreating(true) }} /></Card>
           ) : !list.length ? (
-            <Card><NoResults noun="orders" query={q} filters={filter !== 'all' ? [(ORDER_FILTERS.find(([id]) => id === filter) || [])[1]] : []} onClear={() => { setFilter('all'); setQ(''); }} /></Card>
+            <NoResults noun="orders" query={q} filters={[...(searching ? [] : [ORDER_SEGS.find(c => c.id === seg)?.label]), ...(filter !== 'all' ? [chipLabel(filter, (ORDER_FILTERS.find(([id]) => id === filter) || [])[1])] : [])].filter(Boolean)} onClear={() => { setFilter('all'); setPicked(''); setQ(''); }} />
           ) : desktop && !sel ? (
             <Table aria-label="Print orders" columns={columns} rows={list} rowKey={(o) => String(o._id)} onRowClick={(o) => openSel(o._id)} storageKey="vz_orders_cols" className="po-table" />
           ) : (
-            <Stagger className="cl-stack">{list.map(o => <OrderCard key={o._id} order={o} leads={leads} onOpen={() => openSel(o._id)} selected={sel && String(sel._id) === String(o._id)} compact={!!sel && desktop} />)}</Stagger>
+            <Stagger className="cl-stack v-flat-cards">{list.map(o => <OrderCard key={o._id} order={o} leads={leads} onOpen={() => openSel(o._id)} selected={sel && String(sel._id) === String(o._id)} compact={!!sel && desktop} />)}</Stagger>
           )}
           {!loading && <Row gap={2} justify="end"><Button variant="ghost" size="md" icon="RefreshCw01" onClick={onRefresh}>Refresh</Button></Row>}
         </ScrollArea>
@@ -325,7 +336,7 @@ const poStyles = `
   .po-import-text { font-size: var(--v-text-sm); color: var(--v-text-2); }
   .po-detail { min-width: 0; }
   .po-cust { gap: var(--v-space-3); }
-  .po-cust-name { margin: 0; font-family: var(--v-font-display); font-size: var(--v-text-2xl); line-height: var(--v-lh-2xl); text-transform: uppercase; font-weight: var(--v-weight-bold); overflow-wrap: anywhere; }
+  .po-cust-name { margin: 0; font-family: var(--v-font-display); font-size: var(--v-text-2xl); line-height: var(--v-lh-2xl); text-transform: var(--v-title-case, uppercase); font-weight: var(--v-weight-bold); overflow-wrap: anywhere; }
   .po-email { max-width: 100%; }
   .po-email .v-btn-label { overflow: hidden; text-overflow: ellipsis; }
   .po-picker { gap: var(--v-space-2); }

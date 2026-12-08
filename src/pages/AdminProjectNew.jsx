@@ -202,7 +202,7 @@ export default function AdminProjectNew({ lead = null, leads = [], loading = fal
 const pnStyles = `
   .pn-shell.aa-main { display: flex; flex-direction: column; }
   .pn-inner { display: flex; flex-direction: column; gap: var(--v-space-5); width: 100%; max-width: 760px; margin: 0 auto; min-width: 0; }
-  .pn-title { margin: 0; font-family: var(--v-font-display); font-size: var(--v-display-sm); line-height: var(--v-lh-display-sm); letter-spacing: var(--v-ls-display-sm); text-transform: uppercase; font-weight: var(--v-weight-bold); color: var(--v-text); overflow-wrap: anywhere; }
+  .pn-title { margin: 0; font-family: var(--v-font-display); font-size: var(--v-display-sm); line-height: var(--v-lh-display-sm); letter-spacing: var(--v-ls-display-sm); text-transform: var(--v-title-case, uppercase); font-weight: var(--v-weight-bold); color: var(--v-text); overflow-wrap: anywhere; }
   .pn-sec { display: flex; flex-direction: column; gap: var(--v-space-2); min-width: 0; }
   .pn-label { margin: 0; font-size: var(--v-text-xs); line-height: var(--v-lh-xs); letter-spacing: var(--v-ls-xs); text-transform: uppercase; font-weight: var(--v-weight-bold); color: var(--v-text-3); }
   .pn-line { margin: 0; font-size: var(--v-text-sm); line-height: var(--v-lh-sm); color: var(--v-text-2); }

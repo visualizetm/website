@@ -20,9 +20,9 @@ export function useTopBar(spec) {
   ref.current = spec;
   const title = spec?.title ?? null;
   const hasBack = !!spec?.back;
-  /* actions: [{ id, label, icon, onClick, disabled }]; a focused phone screen shows these instead of the global controls. Compared by id and state so a screen can pass a fresh array each render. */
+  /* actions: [{ id, label, icon, onClick, disabled, badge }] or a menu, { id, label, icon, menu: [...] }: the page's own controls at the right of the top bar, at most two (Less Clutter). Compared by id and state so a screen can pass a fresh array each render. */
   const actions = spec?.actions || null;
-  const actionKey = actions ? actions.map(a => `${a.id}:${a.disabled ? 1 : 0}`).join('|') : '';
+  const actionKey = actions ? actions.map(a => `${a.id}:${a.disabled ? 1 : 0}:${a.badge || 0}:${a.menu ? a.menu.map(m => (m === 'divider' ? '-' : `${m.id}${m.disabled ? '!' : ''}${m.label}`)).join(',') : ''}`).join('|') : '';
   /* undefined: register nothing, but release a registration this same hook made before (a screen that owned the bar in a
      session mode and now stands down lets the nav label return; one that never registered leaves a child's bar alone). */
   const skip = spec === undefined;
@@ -31,7 +31,9 @@ export function useTopBar(spec) {
     if (!shell) return undefined;
     if (skip) { if (mine.current) { mine.current = false; shell.setTopBar(null); } return undefined; }
     mine.current = !(title == null && !hasBack && !actions);
-    const live = actions ? actions.map(a => ({ ...a, onClick: () => ref.current?.actions?.find(x => x.id === a.id)?.onClick?.() })) : null;
+    /* The handlers read the screen's latest render (a menu action's items too), so a fresh array each render costs nothing. */
+    const now = (id) => ref.current?.actions?.find(x => x.id === id);
+    const live = actions ? actions.map(a => ({ ...a, onClick: () => now(a.id)?.onClick?.(), ...(a.menu ? { menu: a.menu.map((m, i) => (m === 'divider' ? m : { ...m, onSelect: () => now(a.id)?.menu?.[i]?.onSelect?.() })) } : {}) })) : null;
     shell.setTopBar(title == null && !hasBack && !live ? null : { title, back: hasBack ? () => ref.current?.back?.() : null, actions: live });
     return () => shell.setTopBar(null);
   }, [shell, title, hasBack, actionKey, skip]); // eslint-disable-line react-hooks/exhaustive-deps

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   PageShell, ScrollArea, Section, Stack, Row, Card, Button, IconButton, Menu, Sheet, Table, Pill, Chip, SegmentedControl, EmptyState, NoResults, ErrorState, Stagger,
-  SkeletonBlock, useDelayedLoading, useMediaQuery, useRetry, useToast, Icon, CollapsiblePane,
+  SkeletonBlock, useDelayedLoading, useMediaQuery, useRetry, useToast, Icon, CollapsiblePane, FilterSheet,
 } from '../ui';
 import { COPY } from '../shared/copy';
 import { PRIORITIES, WINDOWS } from '../shared/semantics';
@@ -36,7 +36,6 @@ import { keepPatch, undoKeepPatch, laterPatch, undoLaterPatch, sourceOf, intelLi
  * pile where it was (src/shell/nav-history.js). */
 const KEYS = [['K', 'Keep'], ['L', 'Later'], ['D', 'Decline'], ['B', 'Bin'], ['A', 'Add to list'], ['Up and Down', 'Move focus']];
 const SOURCES = [['scraper', 'Scraper'], ['brief', 'Website'], ['import', 'Import'], ['hand', 'Added by hand']];
-const TOP_INDUSTRIES = 8;
 function SocialRow({ lead, size = 13 }) {
   return (
     <span className="lc-socials" role="img" aria-label={`Socials: ${SOCIALS.filter(([k]) => lead.socials?.[k]).map(([, , l]) => l).join(', ') || 'none'}`}>
@@ -137,7 +136,9 @@ export default function AdminTriage({ leads = [], submissions = [], loading = fa
   const [srcSel, setSrcSel] = useState(() => new Set());
   const [indSel, setIndSel] = useState(() => new Set());
   const [phoneOnly, setPhoneOnly] = useState(false);
-  const toggleIn = (setter) => (id) => setter(prev => { const n = new Set(prev); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  const [filterOpen, setFilterOpen] = useState(false);
+  const fValue = { src: [...srcSel], ind: [...indSel], more: phoneOnly ? ['phone'] : [] };
+  const fN = srcSel.size + indSel.size + (phoneOnly ? 1 : 0);
   const filtersOn = !!q.trim() || srcSel.size > 0 || indSel.size > 0 || phoneOnly;
   const ctx = useMemo(() => ({ topIndustries: topClientIndustries(leads), briefed: briefedLeadIds(submissions) }), [leads, submissions]);
   const scoreOf = (l) => (l.score === undefined || l.score === null ? scoreFor(l, ctx) : Number(l.score) || 0);
@@ -226,8 +227,8 @@ export default function AdminTriage({ leads = [], submissions = [], loading = fa
   const E = COPY.empty['triage.none'];
 
   const body = showSkel ? (
-    phone ? <div className="tr-stack" aria-busy="true"><Stack gap={2} className="tr-filters"><SkeletonBlock height={44} radius="var(--v-radius-md)" className="lsr-skel" /><Row gap={2} wrap>{[112, 113, 104, 159, 154, 107, 152].map((w, i) => <SkeletonBlock key={i} width={w} height={44} radius="var(--v-radius-md)" />)}</Row></Stack><div className="tr-deck"><Card as="div" padding={4} className="tr-card" style={{ minHeight: 215, boxSizing: 'border-box' }}><Stack gap={3}><Row gap={3} justify="between" align="start"><Stack gap={1} style={{ flex: 1 }}><SkeletonBlock width={200} height={30} /><Row gap={2} align="center"><SkeletonBlock width={96} height={22} radius="var(--v-radius-pill)" /><SkeletonBlock width={90} height={14} /></Row></Stack><SkeletonBlock width={44} height={28} radius="var(--v-radius-pill)" /></Row><Row gap={2} align="center"><SkeletonBlock width={110} height={22} radius="var(--v-radius-pill)" /><SkeletonBlock width={84} height={14} /></Row><Stack gap={1}><SkeletonBlock width="70%" height={16} /><SkeletonBlock width="76%" height={16} /><SkeletonBlock width="64%" height={16} /></Stack></Stack></Card></div><Row gap={4} justify="center" className="tr-actions">{[1, 2, 3].map(i => <SkeletonBlock key={i} width={56} height={56} radius="var(--v-radius-pill)" />)}</Row><p className="tr-count"><SkeletonBlock width={200} height={14} style={{ margin: '0 auto' }} /></p></div>
-      : <Stack gap={4} aria-busy="true"><Stack gap={2} className="tr-filters"><SkeletonBlock height={44} radius="var(--v-radius-md)" className="lsr-skel" /><Row gap={2} wrap>{[112, 113, 104, 159, 154, 107, 152].map((w, i) => <SkeletonBlock key={i} width={w} height={44} radius="var(--v-radius-md)" />)}</Row></Stack><Row gap={3} wrap align="center" className="tr-keys"><SkeletonBlock width={183} height={44} radius="var(--v-radius-md)" style={{ marginLeft: 'auto' }} /></Row><Table.Skeleton rows={lastPileRows()} cols={5} selectable={false} actions widths={[200, 110, 120, 44, 96]} /></Stack>
+    phone ? <div className="tr-stack" aria-busy="true"><Row gap={2} wrap={false} className="tr-filters"><SkeletonBlock height={44} radius="var(--v-radius-md)" className="lsr-skel" /><SkeletonBlock width={96} height={44} radius="var(--v-radius-md)" /></Row><div className="tr-deck"><Card as="div" padding={4} className="tr-card" style={{ minHeight: 215, boxSizing: 'border-box' }}><Stack gap={3}><Row gap={3} justify="between" align="start"><Stack gap={1} style={{ flex: 1 }}><SkeletonBlock width={200} height={30} /><Row gap={2} align="center"><SkeletonBlock width={96} height={22} radius="var(--v-radius-pill)" /><SkeletonBlock width={90} height={14} /></Row></Stack><SkeletonBlock width={44} height={28} radius="var(--v-radius-pill)" /></Row><Row gap={2} align="center"><SkeletonBlock width={110} height={22} radius="var(--v-radius-pill)" /><SkeletonBlock width={84} height={14} /></Row><Stack gap={1}><SkeletonBlock width="70%" height={16} /><SkeletonBlock width="76%" height={16} /><SkeletonBlock width="64%" height={16} /></Stack></Stack></Card></div><Row gap={4} justify="center" className="tr-actions">{[1, 2, 3].map(i => <SkeletonBlock key={i} width={56} height={56} radius="var(--v-radius-pill)" />)}</Row><p className="tr-count"><SkeletonBlock width={200} height={14} style={{ margin: '0 auto' }} /></p></div>
+      : <Stack gap={4} aria-busy="true"><Row gap={2} wrap={false} className="tr-filters"><SkeletonBlock height={44} radius="var(--v-radius-md)" className="lsr-skel" /><SkeletonBlock width={96} height={44} radius="var(--v-radius-md)" /></Row><Row gap={3} wrap align="center" className="tr-keys"><SkeletonBlock width={183} height={44} radius="var(--v-radius-md)" style={{ marginLeft: 'auto' }} /></Row><Table.Skeleton rows={lastPileRows()} cols={5} selectable={false} actions widths={[200, 110, 120, 44, 96]} /></Stack>
   ) : error && !leads.length ? (
     <Card><ErrorState title={COPY.error.leads.title} description={COPY.error.leads.description} onRetry={retry} retrying={retrying} /></Card>
   ) : pile.length && !shown.length ? (
@@ -298,15 +299,19 @@ export default function AdminTriage({ leads = [], submissions = [], loading = fa
         <Section title="Triage" loading={showSkel} description={showSkel ? undefined : filtersOn ? matchLine(pile.length, 'new', shown.length) : pile.length ? `${pile.length} waiting, best first.` : 'Nothing waiting.'}
           action={onCapture ? <Button icon="Zap" variant="secondary" onClick={onCapture}>Capture a lead</Button> : undefined} />
         {!showSkel && pile.length > 0 && (
-          <Stack gap={2} className="tr-filters">
+          <Row gap={2} wrap={false} className="tr-filters">
             <ListSearch value={q} onChange={setQ} label="Search triage" />
-            <Row gap={2} wrap className="tr-chips" role="group" aria-label="Filters">
-              {SOURCES.map(([id, label]) => <Chip key={id} label={label} selected={srcSel.has(id)} onClick={() => toggleIn(setSrcSel)(id)} count={pile.filter(l => srcOf(l).id === id).length} />)}
-              {facets.slice(0, TOP_INDUSTRIES).map(f => <Chip key={f.key} label={f.label} count={f.count} selected={indSel.has(f.key)} onClick={() => toggleIn(setIndSel)(f.key)} />)}
-              {facets.length > TOP_INDUSTRIES && <Menu label="More industries" trigger={<Chip label={`More${[...indSel].filter(k => facets.slice(TOP_INDUSTRIES).some(f => f.key === k)).length ? ` ${[...indSel].filter(k => facets.slice(TOP_INDUSTRIES).some(f => f.key === k)).length}` : ''}`} selected={[...indSel].some(k => facets.slice(TOP_INDUSTRIES).some(f => f.key === k))} icon="ChevronDown" />} items={facets.slice(TOP_INDUSTRIES).map(f => ({ id: f.key, label: `${indSel.has(f.key) ? 'Remove ' : ''}${f.label} (${f.count})`, icon: indSel.has(f.key) ? 'Check' : undefined, onSelect: () => toggleIn(setIndSel)(f.key) }))} />}
-              <Chip label="Has phone" icon="Phone" selected={phoneOnly} onClick={() => setPhoneOnly(v => !v)} count={pile.filter(l => !!l.phone).length} />
-            </Row>
-          </Stack>
+            {/* Less Clutter: the sources, the industries and Has phone are one Filter sheet beside the search, never a chip wall. */}
+            <Button variant="secondary" size="md" icon="FilterLines" onClick={() => setFilterOpen(true)} className="tr-filter" aria-label={fN ? `Filter, ${fN} on` : 'Filter'}>{fN ? `Filter, ${fN}` : 'Filter'}</Button>
+            <FilterSheet open={filterOpen} onClose={() => setFilterOpen(false)} noun="leads" resultCount={shown.length} value={fValue}
+              groups={[
+                { id: 'src', label: 'Source', options: SOURCES.map(([id, label]) => ({ id, label, count: pile.filter(l => srcOf(l).id === id).length })) },
+                { id: 'ind', label: 'Industry', options: facets.map(f => ({ id: f.key, label: f.label, count: f.count })) },
+                { id: 'more', label: 'Only', options: [{ id: 'phone', label: 'Has phone', count: pile.filter(l => !!l.phone).length }] },
+              ]}
+              onChange={(gid, v) => { if (gid === 'src') setSrcSel(new Set(v)); else if (gid === 'ind') setIndSel(new Set(v)); else setPhoneOnly(v.includes('phone')); }}
+              onClear={() => { setSrcSel(new Set()); setIndSel(new Set()); setPhoneOnly(false); }} />
+          </Row>
         )}
         {body}
       </ScrollArea>
@@ -318,7 +323,9 @@ export default function AdminTriage({ leads = [], submissions = [], loading = fa
 
 const trStyles = `
   .tr-stack { display: flex; flex-direction: column; gap: var(--v-space-4); }
-  .tr-filters { margin-bottom: var(--v-space-3); }
+  .tr-filters { margin-bottom: var(--v-space-3); align-items: center; }
+  .tr-filters > .lsr, .tr-filters > :first-child { flex: 1 1 auto; min-width: 0; }
+  .tr-filter { flex: 0 0 auto; }
   .tr-deck { position: relative; min-height: 220px; }
   .tr-card { position: relative; touch-action: pan-y; user-select: none; -webkit-user-select: none; will-change: transform; transition: transform var(--v-dur-base) var(--v-ease-spring); }
   .tr-peek { position: absolute; inset: 0; transform: translateY(10px) scale(0.96); border: 1px solid var(--v-border); border-radius: var(--v-radius-lg); background: var(--v-surface-2); opacity: 0.7; pointer-events: none; z-index: 0; }

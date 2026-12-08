@@ -292,16 +292,21 @@ for (const w of WIDTHS) {
     ok(/Discard the changes\?/.test(await page.locator('body').textContent()) && await page.locator('.lf').count() === 1, 'closing with unsaved text warns before discarding (the form stays)');
     await ctx.close();
   }
-  /* Deals: the Stalled chip. Leads: a bulk edit is one PATCH with an id array. */
+  /* Deals: the quiet ones behind Filter. Leads: a bulk edit is one PATCH with an id array. */
   {
     const { ctx, page } = await open(w, '/admin/deals');
-    await page.waitForSelector('.dl-stalled-chip', { timeout: 10000 });
-    ok(/Stalled \(\d+\)/.test(await page.locator('.dl-stalled-chip').textContent()), 'the Stalled (n) chip');
+    /* Less Clutter: the quiet ones are behind Filter (a sheet with their count), and a quiet deal's pill says Quiet. */
+    await page.waitForSelector('.dl-filter', { timeout: 10000 });
+    await page.locator('.dl-filter').click(); await page.waitForTimeout(400);
+    ok(/Quiet ones/.test(await page.locator('.v-fsheet').textContent()) && await page.locator('[data-opt="only:quiet"] .v-fsheet-n').count() === 1, 'Filter offers the quiet ones with their count');
+    await page.keyboard.press('Escape');
     await ctx.close();
     if (w < 768) {
       const l = await open(w, '/admin/calls?section=leads');
-      await l.page.waitForSelector('.ld-select', { timeout: 10000 });
-      await l.page.locator('.ld-select').click(); await l.page.waitForTimeout(300);
+      /* Less Clutter: on a phone Select is in the top bar's more menu. */
+      await l.page.waitForSelector('.sh-top [data-action="more"]', { timeout: 10000 });
+      await l.page.locator('.sh-top [data-action="more"]').click(); await l.page.waitForTimeout(300);
+      await l.page.getByRole('menuitem', { name: 'Select' }).click(); await l.page.waitForTimeout(300);
       const boxes = l.page.locator('.sh-content .v-check input');
       ok(await boxes.count() >= 2, `select mode shows a checkbox per lead (${await boxes.count()})`);
       await boxes.nth(0).click({ force: true }); await boxes.nth(1).click({ force: true }); await l.page.waitForTimeout(300);

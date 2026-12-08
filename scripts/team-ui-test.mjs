@@ -37,8 +37,29 @@ for (const width of [390, 1280]) {
   console.log(`\n── ${width}px ──`);
   const S = await session(width); const p = S.page;
 
-  /* 1. The home's card */
+  const phone = width < 768;
+  let box = null; // the card's box on a computer, for the one height check below
   await p.goto(`${ADMIN}/`, { waitUntil: 'networkidle' });
+  if (phone) {
+    /* 1 and 2 on a phone (Less Clutter): Home has no cards. Billy's day is a row of the Everything list with his numbers on the right,
+       and a booking he made carries its tag on the Today tab, where Coming up lives. */
+    await p.waitForSelector('.hm-row[data-nav="teamday"] .hm-count', { timeout: 8000 });
+    const rowText = (await p.locator('.hm-row[data-nav="teamday"]').innerText()).replace(/\n+/g, ' | ');
+    ok(/Billy's day/.test(rowText) && /14 calls, 1 booked/.test(rowText), `Home's Billy's day row carries his calls and bookings (${rowText.slice(0, 60)})`);
+    ok(await p.locator('[data-card="billy"]').count() === 0, 'and there is no card for him on the phone\'s Home');
+    ok(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'Home fits the width with no sideways scroll');
+    await p.locator('.hm-row[data-nav="teamday"] .v-stretch').click();
+    await p.waitForSelector('.td-list, .td-page .v-empty', { timeout: 8000 }).catch(() => {});
+    ok(/\/settings\/team\/day$/.test(new URL(p.url()).pathname), `the row opens Billy's day (${new URL(p.url()).pathname})`);
+    await p.goto(`${ADMIN}/tasks`, { waitUntil: 'networkidle' });
+    await p.waitForSelector('[data-booked-by="billy"]', { timeout: 8000 }).catch(() => {});
+    const tagged = await p.locator('[data-booked-by="billy"]').evaluateAll(els => els.map(e => e.innerText.replace(/\n+/g, ' | ')));
+    ok(tagged.length >= 1 && tagged.every(t => /Billy Booked Bakery · Booked by Billy/.test(t)), `his booking shows on the Today tab with "Booked by Billy" (${tagged.map(t => t.slice(0, 60)).join(' / ')})`);
+    ok(await p.locator('[data-row-id="L9"][data-booked-by]').count() === 0 && await p.locator('[data-row-id="L10"][data-booked-by]').count() === 0, 'a lead that is a deal by now, and one he never booked, do not');
+    await p.goto(`${ADMIN}/`, { waitUntil: 'networkidle' });
+    await p.waitForSelector('.nh-row, .nh-clear', { timeout: 8000 });
+  } else {
+  /* 1. The home's card */
   await p.waitForSelector('[data-card="billy"] .bt-in', { timeout: 8000 });
   const card = p.locator('[data-card="billy"]');
   const text = (await card.innerText()).replace(/\n+/g, ' | ');
@@ -46,7 +67,7 @@ for (const width of [390, 1280]) {
   ok(/1 booked/.test(await card.locator('.bt-booked').innerText()) && await card.getByRole('button', { name: "Open Billy's day" }).count() === 1, 'an "N booked" pill and Open Billy\'s day');
   const order = await p.evaluate(() => { const a = document.querySelector('.nh-wrap, [data-card="today"], .nh-card'); const b = document.querySelector('[data-card="billy"]'); return a && b ? (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? 'after' : 'before') : 'missing'; });
   ok(order !== 'before', `the card sits under Next up, never above it (${order})`);
-  const box = await card.boundingBox();
+  box = await card.boundingBox();
   ok(box.width <= width && await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'it fits the width with no sideways scroll');
 
   /* 2. The tag on the home's rows */
@@ -56,15 +77,18 @@ for (const width of [390, 1280]) {
   ok(tagged.length >= 1 && tagged.every(t => /Billy Booked Bakery · Booked by Billy/.test(t)) && tagged.some(t => t.startsWith('next-coming')), `his booking shows under Coming up with "Booked by Billy" (${tagged.map(t => t.slice(0, 60)).join(' / ')})`);
   ok(await p.locator('[data-row-id="L9"][data-booked-by]').count() === 0 && await p.locator('[data-row-id="L10"][data-booked-by]').count() === 0, 'a lead that is a deal by now, and one he never booked, do not');
 
+  }
+
   /* 2b. A callback Billy set is Billy's: none of Rob's Next up lists, the Tasks page or the drawer shows it (1b) */
   const homeRows = await p.locator('[data-card="next-today"] .nh-row, [data-card="next-coming"] .nh-row, [data-card="next-overdue"] .nh-row').evaluateAll(els => els.map(e => e.innerText.replace(/\n+/g, ' | ')));
-  ok(homeRows.some(t => /Rob Callback Bakery/.test(t)) && !homeRows.some(t => /Billy Callback Bakery/.test(t)), `the home lists the callback Rob set and not the one Billy set (${homeRows.filter(t => /Callback Bakery/.test(t)).map(t => t.slice(0, 40)).join(' / ')})`);
-  await p.locator('.sh-bell').click();
-  await p.waitForSelector('.v-sheet', { timeout: 5000 });
-  const drawer = await p.locator('.v-sheet').innerText();
-  ok(/Rob Callback Bakery/.test(drawer) && !/Billy Callback Bakery/.test(drawer), 'the notifications drawer has Rob\'s callback and not Billy\'s');
-  await p.keyboard.press('Escape');
-  await p.waitForSelector('.v-sheet', { state: 'detached', timeout: 5000 }).catch(() => {});
+  /* A phone's Home shows today's first three rows; Rob's own callback is on the Today tab, checked below. Billy's must be in neither. */
+  ok((phone || homeRows.some(t => /Rob Callback Bakery/.test(t))) && !homeRows.some(t => /Billy Callback Bakery/.test(t)), `the home lists the callback Rob set and not the one Billy set (${homeRows.filter(t => /Callback Bakery/.test(t)).map(t => t.slice(0, 40)).join(' / ')})`);
+  if (width < 768) await p.locator('.sh-top [data-action="bell"]').click(); else await p.locator('.sh-bell').click(); // the bell is Home's own action on a phone
+  /* The bell: a page on a phone (/notifications), the side drawer on a computer. The same items either way. */
+  await p.waitForSelector(phone ? '.nt-page' : '.v-sheet', { timeout: 5000 });
+  const drawer = await p.locator(phone ? '.nt-page' : '.v-sheet').innerText();
+  ok(/Rob Callback Bakery/.test(drawer) && !/Billy Callback Bakery/.test(drawer), `the notifications ${phone ? 'page' : 'drawer'} has Rob\'s callback and not Billy\'s`);
+  if (!phone) { await p.keyboard.press('Escape'); await p.waitForSelector('.v-sheet', { state: 'detached', timeout: 5000 }).catch(() => {}); }
   await p.goto(`${ADMIN}/tasks`, { waitUntil: 'networkidle' });
   await p.waitForSelector('.tr-row, .v-empty', { timeout: 8000 }).catch(() => {});
   const tasksText = await p.locator('.sh-content').innerText();
@@ -73,23 +97,31 @@ for (const width of [390, 1280]) {
   await p.waitForTimeout(600);
   ok(/Billy Callback Bakery/.test(await p.locator('.sh-content').innerText()), 'the lead itself is still in Rob\'s Leads: only the callback is Billy\'s');
   await p.goto(`${ADMIN}/`, { waitUntil: 'networkidle' });
-  await p.waitForSelector('[data-card="billy"] .bt-in', { timeout: 8000 });
+  if (!phone) await p.waitForSelector('[data-card="billy"] .bt-in', { timeout: 8000 });
 
   /* 3. One height in every state: loading, failed, loaded */
   const F = await session(width, { routes: { fail: ['team'] } });
   await F.page.addInitScript(() => { try { localStorage.setItem('vz_billy', '1'); } catch { /* none */ } });
   await F.page.goto(`${ADMIN}/`, { waitUntil: 'networkidle' });
-  await F.page.waitForSelector('[data-card="billy"] .bt-retry', { timeout: 8000 }).catch(() => {});
-  const fbox = await F.page.locator('[data-card="billy"]').boundingBox().catch(() => null);
-  ok(!!fbox && /did not load/.test(await F.page.locator('[data-card="billy"]').innerText()) && await F.page.locator('[data-card="billy"] .bt-retry').count() === 1, 'when his day does not load the card says so with Try again');
-  ok(!!fbox && Math.abs(fbox.height - box.height) <= 1, `and it keeps the same height (${fbox ? Math.round(fbox.height) : 0} and ${Math.round(box.height)})`);
+  if (phone) {
+    /* A phone's row has one state to hold: with no numbers it is still there, at the same height, with nothing on the right. */
+    await F.page.waitForSelector('.hm-row[data-nav="teamday"]', { timeout: 8000 });
+    const h = await F.page.locator('.hm-row[data-nav="teamday"]').evaluate(e => e.getBoundingClientRect().height);
+    const h2 = await p.locator('.hm-row[data-nav="teamday"]').evaluate(e => e.getBoundingClientRect().height).catch(() => 0);
+    ok(await F.page.locator('.hm-row[data-nav="teamday"] .hm-count').count() === 0 && Math.abs(h - h2) <= 1, `when his day does not load the row stays, with no numbers, at the same height (${Math.round(h)} and ${Math.round(h2)})`);
+  } else {
+    await F.page.waitForSelector('[data-card="billy"] .bt-retry', { timeout: 8000 }).catch(() => {});
+    const fbox = await F.page.locator('[data-card="billy"]').boundingBox().catch(() => null);
+    ok(!!fbox && /did not load/.test(await F.page.locator('[data-card="billy"]').innerText()) && await F.page.locator('[data-card="billy"] .bt-retry').count() === 1, 'when his day does not load the card says so with Try again');
+    ok(!!fbox && Math.abs(fbox.height - box.height) <= 1, `and it keeps the same height (${fbox ? Math.round(fbox.height) : 0} and ${Math.round(box.height)})`);
+  }
   await F.ctx.close();
   const N = await session(width, { leads: false, team: { billy: { ...TEAM_BILLY(), exists: false } } });
   /* The same leads with nobody's bookedBy: what the app looked like before Billy. */
   await N.page.route('**/api/admin/call-leads**', (r) => (r.request().method() === 'GET' && !/deleted=1/.test(r.request().url()) ? r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: leads.map(({ bookedBy, ...l }) => { void bookedBy; return l; }) }) }) : r.fallback()));
   await N.page.goto(`${ADMIN}/`, { waitUntil: 'networkidle' });
   await N.page.waitForTimeout(400);
-  ok(await N.page.locator('[data-card="billy"]').count() === 0 && await N.page.evaluate(() => localStorage.getItem('vz_billy')) === '0', 'a studio with no caller has no card, and the device remembers that');
+  ok(await N.page.locator('[data-card="billy"]').count() === 0 && await N.page.locator('.hm-row[data-nav="teamday"]').count() === 0 && await N.page.evaluate(() => localStorage.getItem('vz_billy')) === '0', 'a studio with no caller has no card and no row, and the device remembers that');
   ok(await N.page.locator('.nh-row').count() > 0 && await N.page.locator('[data-booked-by]').count() === 0, 'and a booking Rob made himself wears no tag');
   await N.page.goto(`${ADMIN}/deals/L9`, { waitUntil: 'networkidle' });
   await N.page.getByRole(width < 768 ? 'button' : 'tab', { name: /Meeting/ }).first().click().catch(() => {});
@@ -115,8 +147,10 @@ for (const width of [390, 1280]) {
 
   /* 5. Open Billy's day from the home */
   await p.goto(`${ADMIN}/`, { waitUntil: 'networkidle' });
-  await p.waitForSelector('[data-card="billy"] .bt-open', { timeout: 8000 });
-  await p.locator('[data-card="billy"] .bt-open').click();
+  /* Less Clutter: a phone reaches Billy's day by Home's row; a computer keeps the card and its Open button. */
+  const dayDoor = phone ? '.hm-row[data-nav="teamday"]' : '[data-card="billy"] .bt-open';
+  await p.waitForSelector(dayDoor, { timeout: 8000 });
+  await p.locator(dayDoor).click();
   await p.waitForSelector('.td-list', { timeout: 8000 });
   ok(rel(p) === '/settings/team/day', `Open Billy's day goes to his day (${rel(p)})`);
 

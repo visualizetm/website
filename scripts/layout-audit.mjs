@@ -772,8 +772,11 @@ for (const width of WIDTHS) {
   await goto('/admin/quotes');
   await page.locator('.qs-row').first().waitFor({ timeout: 6000 }).catch(() => {});
   await check('quotes list');
-  for (const c of ['draft', 'sent', 'accepted', 'declined']) { await page.locator(`.qs-chip--${c}`).first().click({ timeout: 3000 }).catch(() => {}); await page.waitForTimeout(200); await check(`quotes list: ${c}`); }
-  await page.locator('.qs-chip--all').first().click({ timeout: 3000 }).catch(() => {});
+  for (const c of ['draft', 'sent', 'accepted']) { await page.locator(`.qs-page [data-seg="${c}"]`).first().click({ timeout: 3000 }).catch(() => {}); await page.waitForTimeout(200); await check(`quotes list: ${c}`); }
+  await page.locator('.qs-page .v-lbar-filter').first().click({ timeout: 3000 }).catch(() => {}); await page.waitForTimeout(400);
+  await check('quotes list: the filter sheet');
+  await page.locator('[data-opt="status:declined"]').first().click({ timeout: 3000 }).catch(() => {}); await page.keyboard.press('Escape').catch(() => {}); await page.waitForTimeout(400);
+  await check('quotes list: declined');
   await page.locator('.qs-search input').first().fill('zzzz no such quote').catch(() => {}); await page.waitForTimeout(300);
   await check('quotes list (no results)');
   await goto('/admin/quotes?loading=1');
@@ -824,11 +827,13 @@ for (const width of WIDTHS) {
   // Settings and Submissions (Prompt 12).
   await goto('/admin/submissions');
   await check('submissions list');
-  for (const f of ['Unread', 'Brief', 'Contact', 'Review', 'Shop order', 'Other']) {
-    await page.locator('.sb-chips .v-chip', { hasText: new RegExp('^' + f) }).first().click({ timeout: 3000 }).catch(() => {});
-    await check(`submissions list: ${f.toLowerCase()}`);
-    await page.locator('.sb-chips .v-chip', { hasText: /^All/ }).first().click({ timeout: 3000 }).catch(() => {});
-  }
+  /* Less Clutter: two views (Unread, All) and the forms in the Filter sheet. */
+  for (const v of ['unread', 'all']) { await page.locator(`.sb-bar [data-seg="${v}"]`).first().click({ timeout: 3000 }).catch(() => {}); await check(`submissions list: ${v}`); }
+  await page.locator('.sb-bar .v-lbar-filter').first().click({ timeout: 3000 }).catch(() => {}); await page.waitForTimeout(400);
+  await check('submissions list: the filter sheet');
+  await page.locator('[data-opt="type:start"]').first().click({ timeout: 1500 }).catch(() => {});
+  await page.keyboard.press('Escape').catch(() => {}); await page.waitForTimeout(300);
+  await check('submissions list: one form');
   await goto('/admin/submissions?loading=1');
   await check('submissions skeleton');
   await goto('/admin/submissions');
@@ -957,12 +962,17 @@ for (const width of WIDTHS) {
     await goto('/admin/calendar');
     await check(`calendar ${v}`);
     if (v === 'day') {
-      for (const f of ['Meetings', 'Callbacks', 'Calendly', 'New leads']) {
-        await page.locator('.cal-filters .v-chip', { hasText: f }).first().click({ timeout: 3000 }).catch(() => {});
+      /* Less Clutter: the kinds are one Filter sheet (the top bar's Filter on a phone, the Filter button on a computer), not a chip wall. */
+      const openFilter = async () => { await page.locator('.sh-top [data-action="filter"], .cal-filter').first().click({ timeout: 3000 }).catch(() => {}); await page.waitForTimeout(350); };
+      const closeFilter = async () => { await page.keyboard.press('Escape').catch(() => {}); await page.waitForTimeout(350); };
+      for (const [k, f] of [['meeting', 'Meetings'], ['callback', 'Callbacks'], ['calendly', 'Calendly'], ['scraper', 'New leads']]) {
+        await openFilter(); await page.locator(`[data-opt="kind:${k}"]`).first().click({ timeout: 3000 }).catch(() => {});
+        if (k === 'meeting') await check('calendar: the filter sheet');
+        await closeFilter();
         await check(`calendar day: ${f.toLowerCase()} filter`);
-        await page.locator('.cal-filters .v-chip', { hasText: f }).first().click({ timeout: 3000 }).catch(() => {});
+        await openFilter(); await page.locator(`[data-opt="kind:${k}"]`).first().click({ timeout: 3000 }).catch(() => {}); await closeFilter();
       }
-      await page.locator('.cal-add').first().click({ timeout: 3000 }).catch(() => {});
+      await page.locator('.sh-top [data-action="callback"], .cal-add').first().click({ timeout: 3000 }).catch(() => {});
       await check('calendar: add callback sheet');
       await page.keyboard.press('Escape').catch(() => {}); await page.waitForTimeout(300);
       await page.locator('.cal-row .v-ibtn').first().click({ timeout: 3000 }).catch(() => {});
@@ -1040,11 +1050,15 @@ for (const width of WIDTHS) {
   const clientTab = section;
   await goto('/admin/clients');
   await check('clients list');
-  for (const f of ['Active project', 'On retainer', 'Delivered', 'Paused', 'Owes a payment', 'Ready to deliver']) {
-    await page.locator('.cl-chips .v-chip', { hasText: f }).first().click({ timeout: 3000 }).catch(() => {});
-    await check(`clients list: ${f.toLowerCase()}`);
-  }
-  await page.locator('.cl-chips .v-chip', { hasText: 'All' }).first().click({ timeout: 3000 }).catch(() => {});
+  /* Less Clutter: one segment (All, Needs you, Retainers) and the older filters in the Filter sheet; a phone shows the logo grid. */
+  for (const v of ['needs', 'retainer', 'all']) { await page.locator(`.cl-bar [data-seg="${v}"]`).first().click({ timeout: 3000 }).catch(() => {}); await check(`clients list: ${v}`); }
+  await page.locator('.cl-bar .v-lbar-filter').first().click({ timeout: 3000 }).catch(() => {}); await page.waitForTimeout(400);
+  await check('clients list: the filter sheet');
+  await page.locator('[data-opt="only:owes"]').first().click({ timeout: 1500 }).catch(() => {});
+  await page.keyboard.press('Escape').catch(() => {}); await page.waitForTimeout(300);
+  await check('clients list: owes a payment');
+  await page.locator('.cl-bar .v-lbar-filter').first().click({ timeout: 3000 }).catch(() => {}); await page.waitForTimeout(400);
+  await page.locator('.v-fsheet-clear').first().click({ timeout: 1500 }).catch(() => {}); await page.keyboard.press('Escape').catch(() => {}); await page.waitForTimeout(300);
   await goto('/admin/clients?loading=1');
   await check('clients skeleton');
   await openClient('Lead Business 11');
@@ -1351,7 +1365,7 @@ for (const width of WIDTHS) {
   await clientTab('Money');
   await check('client detail (owes a payment)');
   await goto('/admin/clients');
-  await page.locator('.cl-add').first().click({ timeout: 3000 }).catch(() => {});
+  await page.locator(width < 768 ? '.sh-tabs .v-fab' : '.cl-add').first().click({ timeout: 3000 }).catch(() => {});
   await check('add client sheet');
   await page.keyboard.press('Escape').catch(() => {}); await page.waitForTimeout(300);
   if (width >= 768) {
@@ -1372,11 +1386,14 @@ for (const width of WIDTHS) {
   };
   await goto('/admin/orders');
   await check('orders list (import banner)');
-  for (const f of ['New', 'Designed', 'Cut', 'Packed', 'Delivered', 'Cancelled', 'Rush', 'Due this week']) {
-    await page.locator('.po-chips .v-chip', { hasText: new RegExp('^' + f) }).first().click({ timeout: 3000 }).catch(() => {});
-    await check(`orders list: ${f.toLowerCase()}`);
-  }
-  await page.locator('.po-chips .v-chip', { hasText: /^All/ }).first().click({ timeout: 3000 }).catch(() => {});
+  /* Less Clutter: one segment (Open, This week, Done) and the statuses and Rush in the Filter sheet. */
+  for (const v of ['open', 'week', 'done']) { await page.locator(`.po-bar [data-seg="${v}"]`).first().click({ timeout: 3000 }).catch(() => {}); await check(`orders list: ${v}`); }
+  await page.locator('.po-bar [data-seg="open"]').first().click({ timeout: 3000 }).catch(() => {});
+  await page.locator('.po-bar .v-lbar-filter').first().click({ timeout: 3000 }).catch(() => {}); await page.waitForTimeout(400);
+  await check('orders list: the filter sheet');
+  await page.locator('[data-opt="show:rush"]').first().click({ timeout: 1500 }).catch(() => {});
+  await page.keyboard.press('Escape').catch(() => {}); await page.waitForTimeout(300);
+  await check('orders list: rush');
   await goto('/admin/orders?loading=1');
   await check('orders skeleton');
   await openOrder('Person 0');
@@ -1410,8 +1427,8 @@ for (const width of WIDTHS) {
   await page.waitForTimeout(400);
   await check('triage: Keep sheet');
   await page.keyboard.press('Escape').catch(() => {}); await page.waitForTimeout(300);
-  await page.getByRole('button', { name: 'Quick add' }).first().click({ timeout: 3000 }).catch(() => {});
-  await page.getByRole('menuitem', { name: 'Capture a lead' }).first().click({ timeout: 3000 }).catch(() => {});
+  /* Capture a lead is Triage's own button (the phone has no global quick add; a computer's quick add offers it too). */
+  await page.getByRole('button', { name: 'Capture a lead' }).first().click({ timeout: 3000 }).catch(() => {});
   await page.waitForTimeout(400);
   await check('triage: Capture sheet');
   await page.keyboard.press('Escape').catch(() => {}); await page.waitForTimeout(300);
@@ -1447,11 +1464,13 @@ for (const width of WIDTHS) {
 
   await goto('/admin/reviews');
   await check('reviews list');
-  for (const f of ['Has NFC card', 'No Google link', 'Never asked', 'Asked this month', 'Delivered not asked']) {
-    await page.locator('.rv-chips .v-chip', { hasText: f }).first().click({ timeout: 3000 }).catch(() => {});
-    await check(`reviews list: ${f.toLowerCase()}`);
-  }
-  await page.locator('.rv-chips .v-chip', { hasText: /^All/ }).first().click({ timeout: 3000 }).catch(() => {});
+  /* Less Clutter: one segment (To ask, Asked, Left one) and the older filters in the Filter sheet. */
+  for (const v of ['ask', 'asked', 'left']) { await page.locator(`.rv-bar [data-seg="${v}"]`).first().click({ timeout: 3000 }).catch(() => {}); await check(`reviews list: ${v}`); }
+  await page.locator('.rv-bar .v-lbar-filter').first().click({ timeout: 3000 }).catch(() => {}); await page.waitForTimeout(400);
+  await check('reviews list: the filter sheet');
+  await page.locator('[data-opt="show:nfc"]').first().click({ timeout: 1500 }).catch(() => {});
+  await page.keyboard.press('Escape').catch(() => {}); await page.waitForTimeout(300);
+  await check('reviews list: has the NFC card');
   await goto('/admin/reviews?loading=1');
   await check('reviews skeleton');
   await goto('/admin/reviews');
@@ -1469,35 +1488,37 @@ for (const width of WIDTHS) {
     await check('sidebar collapsed: concepts');
     await goto('/admin/reviews');
     await check('sidebar collapsed: reviews');
-    /* The rail's workspace switcher (the nav revamp): two stacked icons; the Clients workspace lists its items and the Studio rows. */
-    await page.locator('.v-ws--rail [data-ws="clients"]').first().click({ timeout: 3000 }).catch(() => {});
-    await page.waitForTimeout(300);
-    await check('sidebar rail: Clients workspace');
+    /* The sidebar is the Home list (Less Clutter): one list at every height, no workspace switcher; the rail is the same rows as icons. */
+    await goto('/admin/invoices');
+    await check('sidebar rail: the Home list as icons, Invoices lit');
     await page.locator('.sh-side-toggle').click({ timeout: 4000 }).catch(() => {});
     await page.evaluate(() => localStorage.removeItem('vz_shell_collapsed')).catch(() => {});
-    /* The switcher expanded: Pipeline, then Clients with the Studio rows. */
-    await goto('/admin');
+    await goto('/admin/invoices');
     await page.waitForTimeout(400);
-    await page.locator('.sh-side-ws [data-ws="clients"]').first().click({ timeout: 2000 }).catch(() => {});
-    await page.waitForTimeout(300);
-    await check('sidebar: Clients workspace');
-    await page.locator('.sh-side-ws [data-ws="pipeline"]').first().click({ timeout: 2000 }).catch(() => {});
-    await page.waitForTimeout(300);
-    await check('sidebar: Pipeline workspace');
-    await page.evaluate(() => localStorage.removeItem('vz_workspace')).catch(() => {});
+    await check('sidebar: the Home list, Invoices lit, a late count');
+    await goto('/admin/triage');
+    await page.waitForTimeout(400);
+    await check('sidebar: Pipeline lit for Triage');
   }
   if (only) { await ctx.close(); continue; }
 
-  await goto('/admin/leads');
-  await page.locator('.sh-bell').first().click({ timeout: 4000 }).catch(() => {});
+  /* The bell: Home's own action on a phone, the top bar's on a computer. */
+  if (width < 768) { await goto('/admin'); await page.locator('.sh-top [data-action="bell"]').first().click({ timeout: 4000 }).catch(() => {}); }
+  else { await goto('/admin/leads'); await page.locator('.sh-bell').first().click({ timeout: 4000 }).catch(() => {}); }
   await check('notifications sheet');
   await page.keyboard.press('Escape').catch(() => {});
   await page.waitForTimeout(300);
 
   if (width < 768) {
-    await page.locator('.sh-tab--more').click({ timeout: 4000 }).catch(() => {});
-    await page.waitForTimeout(500);
-    await check('mobile More screen');
+    /* Home's Everything list (it replaced the More screen), scrolled to, and the + menu open over it. */
+    await goto('/admin');
+    await page.locator('.hm-all').first().waitFor({ timeout: 6000 }).catch(() => {});
+    await page.evaluate(() => document.querySelector('.hm-all')?.scrollIntoView({ block: 'start' })).catch(() => {});
+    await page.waitForTimeout(400);
+    await check('mobile Home: the everything list');
+    await page.locator('.sh-tabs .v-fab').first().click({ timeout: 4000 }).catch(() => {});
+    await page.waitForTimeout(400);
+    await check('mobile Home: the + menu');
     await page.keyboard.press('Escape').catch(() => {});
   } else {
     await page.locator('.sh-side-toggle').click({ timeout: 4000 }).catch(() => {});

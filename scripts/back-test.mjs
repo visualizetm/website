@@ -9,22 +9,39 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 /* BACK_ROOT names a copy of the repository with one guard cut out (scripts/back-guard-proof.mjs); the tree and the nav come from there. */
 const ROOT = process.env.BACK_ROOT ? path.resolve(process.env.BACK_ROOT) : path.resolve(new URL('..', import.meta.url).pathname);
-const { parentOf, backTarget, isRoot, quoteRedirect, callsModeOf, callsPathOf, rootPathOf, roomParentOf, isRoomRoot, roomChromeOf, roomTabOf } = await import(pathToFileURL(path.join(ROOT, 'src/shell/backTree.js')).href);
-const { NAV } = await import(pathToFileURL(path.join(ROOT, 'src/shell/nav.js')).href);
+const { parentOf, backTarget, isRoot, isTabRoot, quoteRedirect, callsModeOf, callsPathOf, rootPathOf, roomParentOf, isRoomRoot, roomChromeOf, roomTabOf } = await import(pathToFileURL(path.join(ROOT, 'src/shell/backTree.js')).href);
+const { NAV, TAB_NAV, HOME_GROUPS, navForPath, navById, tabOf } = await import(pathToFileURL(path.join(ROOT, 'src/shell/nav.js')).href);
 
 let fails = 0, passes = 0;
 const ok = (c, m) => { if (!c) { fails++; console.log('FAIL', m); } else { passes++; console.log('ok  ', m); } };
 const eq = (got, want, m) => ok(got === want, `${m} (${JSON.stringify(got)}${got === want ? '' : `, wanted ${JSON.stringify(want)}`})`);
 
-console.log('1. The roots: every nav row is a root, the home has no parent, a root backs to the home.');
+console.log('1. The roots (Less Clutter): four tabs with nothing above them; every other list is one level in and backs to Home; no More page; Analytics at /analytics.');
 eq(parentOf('/'), null, 'the home has no parent');
+eq(TAB_NAV.map(n => n.id).join(), 'dashboard,calls,clients,tasks', 'the tab bar is four tabs: Home, Pipeline, Clients, Today');
+eq(TAB_NAV.map(n => n.label).join(), 'Home,Pipeline,Clients,Today', 'each tab has its label');
+ok(!NAV.some(n => n.id === 'more' || n.path === '/more'), 'there is no More entry in the nav');
+ok(!isRoot('/more'), '/more is not a list screen');
+eq(parentOf('/more'), '/', 'an old /more link is one segment up: Home');
+eq(navForPath('/').id, 'dashboard', 'the first screen is Home');
+eq(navById('dashboard').label, 'Home', 'and it is called Home, not Analytics');
+eq(navForPath('/analytics').id, 'analytics', 'Analytics is its own entry at /analytics');
+eq(parentOf('/analytics'), '/', 'Analytics backs to Home');
 for (const n of NAV) {
-  if (n.phoneOnly && n.id !== 'more') continue;
   if (n.id === 'design') { ok(!isRoot(n.path), 'design is one level in (under Settings)'); eq(parentOf(n.path), '/settings', 'design backs to Settings'); continue; }
   if (n.id === 'deleted') { eq(parentOf(n.path), '/settings', `${n.id} backs to Settings`); continue; }
-  ok(isRoot(n.path), `${n.id} (${n.path || '/'}) is a root`);
-  if (n.path) eq(parentOf(n.path), '/', `${n.id} backs to the home`);
+  if (n.id === 'teamday') { ok(!isRoot(n.path), "Billy's day is a page, not a list root"); continue; }
+  if (n.id === 'notifications') { ok(!isRoot(n.path), `${n.id} is a focused page, not a list root`); eq(parentOf(n.path), '/', `${n.id} backs to Home`); continue; }
+  ok(isRoot(n.path), `${n.id} (${n.path || '/'}) keeps the tab bar`);
+  if (!n.path) continue;
+  if (isTabRoot(n.path)) { eq(parentOf(n.path), null, `${n.id}: a tab (or Deals, a segment of Pipeline) has nothing above it`); eq(backTarget(n.path, '', null), null, `${n.id} has no Back`); }
+  else { eq(parentOf(n.path), n.id === 'calendar' ? '/tasks' : '/', `${n.id} is one level in and backs to ${n.id === 'calendar' ? 'Today' : 'Home'}`); eq(backTarget(n.path, '', null), n.id === 'calendar' ? '/tasks' : '/', `${n.id} opened cold shows Back`); }
 }
+eq(['calls', 'triage', 'leads', 'lists', 'deals'].map(tabOf).join(), 'calls,calls,calls,calls,calls', 'the Pipeline tab is lit for the hub, its three sections and Deals');
+eq(['tasks', 'calendar'].map(tabOf).join(), 'tasks,tasks', 'Today is lit for the queue and the calendar');
+eq(['dashboard', 'analytics', 'invoices', 'quotes', 'docs', 'settings', 'orders'].map(tabOf).join(), 'dashboard,dashboard,dashboard,dashboard,dashboard,dashboard,dashboard', 'Home is lit for itself and every list it holds');
+eq(HOME_GROUPS.map(g => `${g.label}:${g.items.map(n => n.id).join(' ')}`).join(' | '), 'Pipeline:analytics deals calendar teamday | Clients:projects invoices quotes planner docs drafts | Studio:concepts orders reviews submissions landing | :settings', 'Home lists everything that is not a tab, grouped');
+ok(HOME_GROUPS.flatMap(g => g.items).every(n => !n.tab), 'nothing a tab already holds is listed twice on Home');
 eq(rootPathOf('leads'), '/calls?section=leads', 'Leads lives in the Calls hub');
 eq(rootPathOf('lists'), '/calls?section=lists', 'Lists lives in the Calls hub');
 eq(rootPathOf('triage'), '/calls?section=triage', 'Triage lives in the Calls hub');
@@ -113,7 +130,8 @@ eq(backTarget('/leads', '?open=L3', { open: { section: 'leads', id: 'L3' }, idx:
 console.log('5. Unknown paths go one segment up, never nowhere.');
 eq(parentOf('/something/deep/here'), '/something/deep', 'one segment up');
 eq(parentOf('/something'), '/', 'one unknown segment backs to the home');
-eq(parentOf('/clients/'), '/', 'a trailing slash is the root');
+eq(parentOf('/invoices/'), '/', 'a trailing slash is the same list');
+eq(parentOf('/clients/'), null, 'and the same tab');
 
 console.log("6. Billy's Call Room (/room): its own small tree. Calls, Callbacks and Me are roots; a lead backs to where it was opened; the call room and booking back to the lead.");
 for (const r of ['/', '/callbacks', '/me']) { ok(isRoomRoot(r), `${r} is a room root`); eq(roomParentOf(r), null, `${r} has no Back`); eq(roomChromeOf(r), 'tabs', `${r} shows the tab bar`); }
@@ -229,7 +247,9 @@ for (const w of [390, 1280]) {
   {
     const c2 = await browser.newContext({ viewport: { width: w, height: phone ? 844 : 900 }, hasTouch: phone, serviceWorkers: 'block' });
     const p2 = await open(c2, '/admin/drafts');
-    ok(await p2.locator('.sh-top-back').count() === 0 && (phone ? await p2.locator('.sh-tabs:not(.is-hidden)').count() === 1 : true), 'cold /drafts: a root, no Back, the tab bar on a phone');
+    ok(await p2.locator('.sh-top-back').count() === 1 && (phone ? await p2.locator('.sh-tabs:not(.is-hidden)').count() === 1 : true), 'cold /drafts: a list one level in, Back and (on a phone) the tab bar');
+    await p2.locator('.sh-top-back').click({ timeout: 5000 }).catch(() => {}); await p2.waitForTimeout(900);
+    ok(rel(p2) === '/' && await p2.locator('.sh-top-back').count() === 0, `its Back lands on Home, a tab root with no Back (${rel(p2)})`);
     await c2.close();
     const c3 = await browser.newContext({ viewport: { width: w, height: phone ? 844 : 900 }, hasTouch: phone, serviceWorkers: 'block' });
     const p3 = await open(c3, '/admin/calls/room/L1', { session: { ids: ['L0', 'L1', 'L3'], idx: 1, stats: {}, logged: {}, startedAt: Date.now(), size: 3, mode: 'room' } });

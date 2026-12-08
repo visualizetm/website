@@ -2,7 +2,7 @@ import { Icon } from './icons';
 /**
  * SegmentedControl: Kanban / Table, Week / Day. Radio semantics, arrow keys move.
  * @param {object} props
- * @param {Array<{id: string, label: string, icon?: any}>} props.options
+ * @param {Array<{id: string, label: string, icon?: any, count?: number}>} props.options a `count` shows after the label, quieter (a list's segment: Unpaid 4)
  * @param {string} props.value
  * @param {Function} props.onChange (id) => void
  * @param {'sm'|'md'} [props.size='md'] sm is the smaller label and padding; every option stays a full 44px target (Prompt 15)
@@ -17,12 +17,14 @@ export default function SegmentedControl({ options, value, onChange, size = 'md'
   };
   return (
     <div className={`v-seg v-seg--${size}${full ? ' v-seg--full' : ''} ${className}`.trim()} role="radiogroup" aria-label={label} onKeyDown={onKey}>
-      {options.map(o => {
+      {options.map((o, oi) => {
         const on = o.id === value;
+        const none = !options.some(x => x.id === value); // nothing chosen (a list searching across its views): the first option takes the Tab stop
         return (
-          <button key={o.id} type="button" role="radio" aria-checked={on} tabIndex={on ? 0 : -1} className={`v-seg-opt${on ? ' is-on' : ''}`} onClick={() => onChange(o.id)}>
+          <button key={o.id} type="button" role="radio" aria-checked={on} tabIndex={on || (none && oi === 0) ? 0 : -1} className={`v-seg-opt${on ? ' is-on' : ''}`} onClick={() => onChange(o.id)} data-seg={o.id}>
             {o.icon && <Icon icon={o.icon} size={14} />}
             <span>{o.label}</span>
+            {typeof o.count === 'number' && <span className="v-seg-n">{o.count}</span>}
           </button>
         );
       })}
@@ -42,6 +44,7 @@ export const segmentedControlStyles = `
     transition: background var(--v-dur-fast) var(--v-ease-out), color var(--v-dur-fast) var(--v-ease-out);
   }
   .v-seg--sm .v-seg-opt { font-size: var(--v-text-xs); padding: 0 var(--v-space-2); }
+  .v-seg-n { font-weight: var(--v-weight-medium, 500); font-variant-numeric: tabular-nums; opacity: 0.75; margin-left: calc(-1 * var(--v-space-1)); }
   .v-seg-opt:hover { color: var(--v-text); }
   .v-seg-opt.is-on { background: var(--v-surface-3); color: var(--v-text); box-shadow: var(--v-shadow-1); }
   .v-seg-opt:focus-visible { outline: 2px solid var(--v-border-focus); outline-offset: -2px; }

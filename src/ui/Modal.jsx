@@ -69,7 +69,7 @@ export const modalStyles = `
   .v-modal--lg { max-width: 720px; }
   .v-modal-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--v-space-3); padding: var(--v-space-6) var(--v-space-6) 0; }
   .v-modal-text { display: flex; flex-direction: column; gap: var(--v-space-2); min-width: 0; }
-  .v-modal-title { margin: 0; font-family: var(--v-font-display); font-size: var(--v-text-2xl); line-height: var(--v-lh-2xl); letter-spacing: var(--v-ls-2xl); text-transform: uppercase; font-weight: var(--v-weight-bold); }
+  .v-modal-title { margin: 0; font-family: var(--v-font-display); font-size: var(--v-text-2xl); line-height: var(--v-lh-2xl); letter-spacing: var(--v-ls-2xl); text-transform: var(--v-title-case, uppercase); font-weight: var(--v-weight-bold); }
   .v-modal--danger .v-modal-title { color: var(--v-status-danger-text); }
   .v-modal-desc { margin: 0; font-size: var(--v-text-md); line-height: var(--v-lh-md); color: var(--v-text-2); }
   .v-modal-x { flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; width: var(--v-tap); height: var(--v-tap); margin: -10px -12px 0 0; border-radius: var(--v-radius-md); border: 0; background: transparent; color: var(--v-text-2); cursor: pointer; }

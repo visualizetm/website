@@ -20,7 +20,7 @@ export default function SignIn({ onSignedIn }) {
     setErr(r.status === 401 ? COPY.room.signIn.wrong : r.status === 429 && r.data?.error ? r.data.error : r.status ? 'Something went wrong on our side. Try again in a minute.' : 'No connection. Check your signal and try again.');
   };
   return (
-    <main className="lay-root rm-signin" aria-label="Sign in to the Call Room">
+    <main className="lay-root rm-signin" data-v-type="crm" aria-label="Sign in to the Call Room">
       <Reveal as="form" onSubmit={submit} className="rm-signin-form" noValidate>
         <Card className="rm-signin-card">
           <Stack gap={2} align="center">

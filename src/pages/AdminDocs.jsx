@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react';
-import { PageShell, ScrollArea, Row, Button, Chip, Select, Menu, EmptyState, NoResults, ErrorState, Stagger, SkeletonBlock, SwipeRow, useDelayedLoading, useMediaQuery, useToast } from '../ui';
-import RowSheet from '../components/RowSheet';
+import { PageShell, ScrollArea, Row, Button, ListBar, FilterSheet, filterCount, HoldMenu, Menu, EmptyState, NoResults, ErrorState, Stagger, SkeletonBlock, SwipeRow, useDelayedLoading, useMediaQuery, useToast } from '../ui';
 import ListSearch from '../components/ListSearch';
 import DocRow from '../components/docs/DocRow';
 import { copyText } from '../components/ClientWorkspace';
@@ -16,7 +15,10 @@ import { COPY } from '../shared/copy';
  * Docs card's row. On a phone a swipe right pins, a swipe left deletes (with Undo), a long press opens the row's sheet (Open, Pin, Duplicate,
  * Copy as text, Delete); on a computer the row has a menu with the same items. Deleting moves a doc to Recently Deleted. */
 /* The templates row (prompt 3 of 3): four built in starts, each makes the doc at once with the client's fields filled. */
-const START = [{ key: 'brief', label: 'Brief', icon: 'File02' }, { key: 'call-notes', label: 'Call notes', icon: 'Phone' }, { key: 'contract', label: 'Contract', icon: 'File06' }, { key: 'delivery', label: 'Delivery', icon: 'Package' }];
+/* Less Clutter: one segment (All, To sign, Pinned, each with its count) and one Filter sheet (Type, Client, Sort); New doc (the + on a
+   phone, the top bar's action on a client's page) opens the Templates sheet, so the list carries no templates row. A long press lifts
+   a row with its actions. */
+const SEGS = [{ id: '', label: 'All' }, { id: 'signing', label: 'To sign' }, { id: 'pinned', label: 'Pinned' }];
 const SORTS = [{ id: 'edited', label: 'Last edited' }, { id: 'created', label: 'Created' }];
 
 export default function AdminDocs({ lead = null, forClient = false, leads = [], docsApi, loading = false, onBack }) {
@@ -27,7 +29,8 @@ export default function AdminDocs({ lead = null, forClient = false, leads = [], 
   const [typeId, setTypeId] = useState('');
   const [clientId, setClientId] = useState('');
   const [chip, setChip] = useState(''); // '' | 'signing' | 'pinned'
-  const [sheet, setSheet] = useState(null);       // a doc whose row sheet is open
+  const [held, setHeld] = useState(null);         // { el, d }: the row a long press lifted
+  const [filterOpen, setFilterOpen] = useState(false);
   const ops = docsApi?.ops;
   const showSkel = useDelayedLoading(loading || !!docsApi?.loading);
   const now = Date.now();
@@ -40,10 +43,15 @@ export default function AdminDocs({ lead = null, forClient = false, leads = [], 
   const pinnedN = useMemo(() => mine.filter(d => d.pinned).length, [mine]);
   const counts = useMemo(() => Object.fromEntries(DOC_TYPES.map(t => [t.id, mine.filter(d => (d.type || 'general') === t.id).length])), [mine]);
   const clientsWithDocs = useMemo(() => [...new Set(mine.map(d => String(d.leadId)))].map(id => ({ id, label: byLead.get(id)?.business || 'Client' })).sort((a, b) => a.label.localeCompare(b.label)), [mine, byLead]);
-  const filterNames = [typeId ? typeLabel(typeId) : '', clientId ? byLead.get(clientId)?.business : '', chip === 'signing' ? 'Needs signing' : chip === 'pinned' ? 'Pinned' : ''].filter(Boolean);
+  const filterNames = [typeId ? typeLabel(typeId) : '', clientId ? byLead.get(clientId)?.business : '', chip === 'signing' ? 'To sign' : chip === 'pinned' ? 'Pinned' : ''].filter(Boolean);
+  const fGroups = [
+    { id: 'type', label: 'Type', single: true, base: '', options: [{ id: '', label: 'Every type', count: mine.length }, ...DOC_TYPES.filter(t => counts[t.id] > 0).map(t => ({ id: t.id, label: t.label, count: counts[t.id] }))] },
+    ...(!lead && clientsWithDocs.length > 1 ? [{ id: 'client', label: 'Client', single: true, base: '', options: [{ id: '', label: 'Every client' }, ...clientsWithDocs] }] : []),
+    { id: 'sort', label: 'Sort', single: true, options: SORTS },
+  ];
+  const fValue = { type: typeId, client: clientId, sort };
+  const onFilter = (gid, v) => { if (gid === 'type') setTypeId(v); else if (gid === 'client') setClientId(v); else if (gid === 'sort') setSort(v); };
   const clear = () => { setQ(''); setTypeId(''); setClientId(''); setChip(''); };
-  const start = (key) => { if (lead) docsApi.newDoc(lead, key); else docsApi.pickClient(key); };
-
   const newDoc = () => { if (lead) docsApi.newDoc(lead); else docsApi.pickClient(); };
   /* A per client page is a focused screen and declares New doc; the all clients page is a tabs screen (More), whose top bar is Search, Quick add (it has New doc) and Notifications. */
   useTopBar({ title: lead ? `${lead.business}, docs` : 'Docs', back: onBack, actions: lead || forClient ? [{ id: 'new', label: 'New doc', icon: 'Plus', onClick: newDoc }] : undefined });
@@ -66,7 +74,7 @@ export default function AdminDocs({ lead = null, forClient = false, leads = [], 
   const row = (d) => {
     const clientName = lead ? '' : (byLead.get(String(d.leadId))?.business || 'Client');
     return (
-      <SwipeRow key={d._id} enabled={phone} right={{ label: d.pinned ? 'Unpin' : 'Pin', icon: 'Pin01', tone: 'primary', onCommit: () => pin(d) }} left={{ label: 'Delete', icon: 'Trash01', tone: 'danger', onCommit: () => del(d) }} onHold={() => setSheet(d)}>
+      <SwipeRow key={d._id} enabled={phone} right={{ label: d.pinned ? 'Unpin' : 'Pin', icon: 'Pin01', tone: 'primary', onCommit: () => pin(d) }} left={{ label: 'Delete', icon: 'Trash01', tone: 'danger', onCommit: () => del(d) }} onHold={(el) => setHeld({ el, d })}>
         <ul className="ad-one"><DocRow doc={d} client={clientName} status={contractStatus(d, lead || byLead.get(String(d.leadId)))} now={now} onOpen={docsApi.openDoc} controls={!phone ? <Menu label={`${d.title || 'Untitled'} actions`} items={itemsFor(d)} /> : undefined} /></ul>
       </SwipeRow>
     );
@@ -74,16 +82,14 @@ export default function AdminDocs({ lead = null, forClient = false, leads = [], 
 
   let body;
   if (showSkel) {
-    /* The shape of the loaded list: the templates row, the search, the controls, the two chips, then the rows in groups (by type for one client, by client on All docs). Row heights follow the rows' own: one line titles are 64, a title that wraps is 86. */
+    /* The shape of the loaded list: the search, the segment and Filter, then the rows in groups (by type for one client, by client on All docs). Row heights follow the rows' own: one line titles are 64, a title that wraps is 86. */
     const perClient = !!lead || forClient;
     const rowH = phone ? [66, 88, 66, 66, 66, 66, 66] : [44, 62, 44, 44, 44, 44, 44];
     const rows = (hs) => hs.map((h, i) => <SkeletonBlock key={i} height={h} radius="var(--v-radius-md)" />);
     body = (
       <div className="ad-skel" aria-busy="true" aria-hidden="true">
-        <div className="ad-tpl">{START.map(t => <SkeletonBlock key={t.key} height={44} radius="var(--v-radius-md)" />)}</div>
         <SkeletonBlock height={44} radius="var(--v-radius-md)" className="lsr-skel" />
-        <div className="ad-controls"><SkeletonBlock height={68} radius="var(--v-radius-md)" /><SkeletonBlock height={68} radius="var(--v-radius-md)" />{!perClient && <SkeletonBlock height={68} radius="var(--v-radius-md)" className="ad-client" />}</div>
-        <div className="ad-chips"><SkeletonBlock width={156} height={44} radius="var(--v-radius-pill)" /><SkeletonBlock width={108} height={44} radius="var(--v-radius-pill)" /></div>
+        <ListBar.Skeleton filter />
         <div className="ad-groups">{(perClient ? rowH.slice(0, 5).map(h => [h]) : [rowH.slice(0, phone ? 4 : 5)]).map((hs, i) => <section key={i} className="ad-group"><p className="ad-group-h"><SkeletonBlock width={72} height={16} /></p><div className="ad-rows">{rows(hs)}</div></section>)}</div>
       </div>
     );
@@ -98,19 +104,9 @@ export default function AdminDocs({ lead = null, forClient = false, leads = [], 
   } else {
     body = (
       <>
-        <div className="ad-tpl" role="group" aria-label="Start a doc from a template">
-          {START.map(t => <Button key={t.key} variant="secondary" size="md" icon={t.icon} onClick={() => start(t.key)} data-template={t.key} className="ad-tpl-b">{t.label}</Button>)}
-        </div>
         <ListSearch value={q} onChange={setQ} placeholder="Search titles and what is in them" label="Search docs" className="ad-search" />
-        <div className="ad-controls">
-          <Select label="Type" value={typeId} onChange={(e) => setTypeId(e.target.value)} options={[{ id: '', label: 'All types' }, ...DOC_TYPES.filter(t => counts[t.id] > 0).map(t => ({ id: t.id, label: `${t.label}, ${counts[t.id]}` }))]} className="ad-type" />
-          <Select label="Sort" value={sort} onChange={(e) => setSort(e.target.value)} options={SORTS} className="ad-sort" />
-          {!lead && clientsWithDocs.length > 1 && <Select label="Client" value={clientId} onChange={(e) => setClientId(e.target.value)} options={[{ id: '', label: 'All clients' }, ...clientsWithDocs]} className="ad-client" />}
-        </div>
-        <div className="ad-chips" role="group" aria-label="Filter docs">
-          <Chip label="Needs signing" count={signingN} selected={chip === 'signing'} onClick={() => setChip(chip === 'signing' ? '' : 'signing')} className="ad-chip-signing" />
-          <Chip label="Pinned" count={pinnedN} selected={chip === 'pinned'} onClick={() => setChip(chip === 'pinned' ? '' : 'pinned')} className="ad-chip-pinned" />
-        </div>
+        <ListBar segments={SEGS.map(c => ({ ...c, count: c.id === 'signing' ? signingN : c.id === 'pinned' ? pinnedN : mine.length }))} value={chip} onChange={setChip} filter={{ count: filterCount(fGroups, fValue), onOpen: () => setFilterOpen(true) }} className="ad-bar" />
+        <FilterSheet open={filterOpen} onClose={() => setFilterOpen(false)} noun="docs" resultCount={shown.length} groups={fGroups} value={fValue} onChange={onFilter} onClear={() => { setTypeId(''); setClientId(''); setSort('edited'); }} />
         {shown.length === 0 ? <NoResults noun="docs" query={q} filters={filterNames} onClear={clear} /> : lead ? (
           <Stagger className="ad-groups" cap={4}>
             {groupByType(shown, sort).map(g => (
@@ -150,7 +146,7 @@ export default function AdminDocs({ lead = null, forClient = false, leads = [], 
         {phone && (lead || forClient) && <h1 className="ad-title ad-title--phone lay-title">{lead ? lead.business : <SkeletonBlock width={140} height={16} />}</h1>}
         <div className="ad-body">{body}</div>
       </ScrollArea>
-      {sheet && <RowSheet title={sheet.title || 'Untitled'} subtitle={`${typeLabel(sheet.type)}${lead ? '' : `, ${byLead.get(String(sheet.leadId))?.business || ''}`}`} items={itemsFor(sheet)} onClose={() => setSheet(null)} />}
+      <HoldMenu target={held?.el || null} label={`${held?.d?.title || 'Untitled'} actions`} items={held ? itemsFor(held.d).filter(x => x !== 'divider') : []} onClose={() => setHeld(null)} />
       <style>{adStyles}</style>
     </PageShell>
   );
@@ -161,13 +157,6 @@ const adStyles = `
   .ad-top { position: sticky; top: 0; z-index: var(--v-z-sticky); padding: var(--v-space-3) 0; background: var(--v-surface-1); border-bottom: 1px solid var(--v-border-1); }
   .ad-title--phone { font-size: var(--v-text-md); line-height: var(--v-lh-md); min-height: var(--v-lh-md); color: var(--v-text-2); }
   .ad-body { display: flex; flex-direction: column; gap: var(--v-space-3); padding-top: var(--v-space-4); padding-bottom: var(--v-space-6); min-width: 0; }
-  .ad-controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--v-space-3); min-width: 0; }
-  .ad-controls > .ad-client { grid-column: 1 / -1; }
-  @media (min-width: 768px) { .ad-controls { grid-template-columns: repeat(3, minmax(0, 240px)); } .ad-controls > .ad-client { grid-column: auto; } }
-  .ad-tpl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--v-space-2); }
-  @media (min-width: 768px) { .ad-tpl { grid-template-columns: repeat(4, minmax(0, 200px)); } }
-  .ad-tpl-b { width: 100%; }
-  .ad-chips { display: flex; flex-wrap: wrap; gap: var(--v-space-2); }
   .ad-phone-new { display: flex; padding-top: var(--v-space-1); }
   .ad-skel { display: flex; flex-direction: column; gap: var(--v-space-3); }
   .ad-groups, .ad-rows { display: flex; flex-direction: column; gap: var(--v-space-2); min-width: 0; }

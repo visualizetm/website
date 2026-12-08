@@ -1,11 +1,10 @@
 import { useState, useMemo, useEffect, useRef } from 'react';
 import Plus from '@untitled-ui/icons-react/build/esm/Plus';
 import Trash01 from '@untitled-ui/icons-react/build/esm/Trash01';
-import Upload01 from '@untitled-ui/icons-react/build/esm/Upload01';
 import Download01 from '@untitled-ui/icons-react/build/esm/Download01';
 import FilterLines from '@untitled-ui/icons-react/build/esm/FilterLines';
 import {
-  PageShell, ScrollArea, StickyFooterBar, ConfirmDialog, Section, Row, Stack, Card, Button, Badge, Input, Select, Chip, SegmentedControl, Pill, Avatar, Menu, Modal, Sheet, Table, EmptyState, NoResults, ErrorState, Stagger, Reveal, SkeletonBlock, useDelayedLoading, useMediaQuery, DESKTOP_QUERY, useToast, useRetry, CollapsiblePane,
+  PageShell, ScrollArea, StickyFooterBar, ConfirmDialog, Section, Row, Stack, Card, Button, Input, SegmentedControl, FilterSheet, filterCount, Pill, Avatar, Menu, Modal, Table, EmptyState, NoResults, ErrorState, Stagger, Reveal, SkeletonBlock, useDelayedLoading, useMediaQuery, DESKTOP_QUERY, useToast, useRetry, CollapsiblePane,
 } from '../ui';
 import { COPY } from '../shared/copy';
 import { useTopBar, useShell } from '../shell/ShellContext';
@@ -51,17 +50,6 @@ const readLS = (k, d) => { try { const v = localStorage.getItem(k); return v == 
 const writeLS = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* fine */ } };
 const sameFilters = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
-function FilterRow({ label, options, values, onChange, more }) {
-  return (
-    <div className="ld-frow">
-      <span className="ld-frow-label">{label}</span>
-      <div className="ld-frow-chips">
-        {options.map(o => <Chip key={o.id} label={o.label} count={o.count} icon={o.icon} selected={values.includes(o.id)} onClick={() => onChange(values.includes(o.id) ? values.filter(v => v !== o.id) : [...values, o.id])} />)}
-        {more}
-      </div>
-    </div>
-  );
-}
 
 function KanbanColumn({ status, leads, total, collapsed, onToggle, onMore, onStartSession, cardProps, dropping, dragHandlers, stagger, offset = 0 }) {
   // The column is the call status, so the kanban row's one pill is the priority (UI simplification, part B).
@@ -141,6 +129,7 @@ export default function AdminLeads({
   const [retry, retrying] = useRetry(onRetry);
   const E = (k) => COPY.empty[k];
   const desktop = useMediaQuery(DESKTOP_QUERY);
+  const phone = useMediaQuery('(max-width: 767px)');
   const [q, setQ] = useState('');
   const [filters, setFilters] = useState(EMPTY_FILTERS);
   const [sort, setSort] = useState({ id: 'added', dir: 'desc' });
@@ -184,7 +173,6 @@ export default function AdminLeads({
   const count = useMemo(() => { const cache = new Map(); return (g, v) => { const k = `${g}:${v}`; if (!cache.has(k)) cache.set(k, countFor(pool, filters, q, dupes.ids, g, v)); return cache.get(k); }; }, [pool, filters, q, dupes.ids]);
   const toCall = pool.filter(l => (l.callStatus || 'not-called') === 'not-called').length;
   const activeCount = filters.status.length + filters.prio.length + filters.industry.length + filters.data.length + (q ? 1 : 0);
-  const sheetCount = filters.prio.length + filters.industry.length + filters.data.length;
   const setGroup = (g) => (vals) => setFilters(f => ({ ...f, [g]: vals }));
   const filtersOn = JSON.stringify(filters) !== JSON.stringify(EMPTY_FILTERS);
   const clearAll = () => { setFilters(EMPTY_FILTERS); setQ(''); };
@@ -203,7 +191,6 @@ export default function AdminLeads({
     setFilters({ ...EMPTY_FILTERS, status: p.status || [], prio: p.prio || [], industry: p.industry && p.industry !== 'all' ? [industryKey(p.industry)] : [] });
     setQ('');
   }, [filterPreset]);
-  useTopBar(creating ? { title: 'New lead' } : sel ? undefined : null); // the open record owns the top bar
 
   // Writes: AdminApp's onPatch is already optimistic with rollback; this adds the error toast.
   const patch = async (id, set, fail = COPY.error.save) => { const ok = await onPatch(id, set); if (!ok) toast.error(fail); return ok; };
@@ -239,6 +226,22 @@ export default function AdminLeads({
   };
   const addToSession = () => { shell.go('calls', { ids: checkedLeads.map(l => l._id) }); };
 
+  /* The Filter sheet (Less Clutter): every narrowing the list has, in one place. Show (open, declined, nurture) is the pool. */
+  const fGroups = [
+    { id: 'pool', label: 'Show', single: true, base: 'open', options: [{ id: 'open', label: 'Open leads' }, { id: 'declined', label: 'Declined' }, { id: 'nurture', label: 'Nurture' }] },
+    ...(poolView === 'open' ? [
+      { id: 'status', label: 'Status', options: BOARD_STATUSES.map(st => ({ id: st.id, label: st.label, count: count('status', st.id) })) },
+      { id: 'prio', label: 'Priority', options: PRIORITIES.map(pr => ({ id: pr.id, label: pr.label, count: count('prio', pr.id) })) },
+      { id: 'industry', label: 'Industry', options: facets.map(f => ({ id: f.key, label: f.label, count: f.count })) },
+      { id: 'data', label: 'Data', options: DATA_CHIPS.map(([id, label]) => ({ id, label, count: id === 'dupes' ? dupes.ids.size : count('data', id) })) },
+      { id: 'sort', label: 'Sort', single: true, options: SORTS.map(so => ({ id: so.id, label: so.label })) },
+    ] : []),
+  ];
+  const fValue = { ...filters, pool: poolView, sort: sort.id };
+  const fCount = filterCount(fGroups, fValue);
+  const onFilter = (gid, v) => { if (gid === 'pool') setPool(v); else if (gid === 'sort') { const so = SORTS.find(x => x.id === v); if (so) setSort({ id: so.id, dir: so.dir }); } else setGroup(gid)(v); };
+  const filterBtn = <Button variant="secondary" size="md" icon={FilterLines} onClick={() => setFiltersOpen(true)} className="ld-filters-btn" aria-expanded={filtersOpen} aria-label={fCount ? `Filter, ${fCount} on` : 'Filter'}>{fCount ? `Filter, ${fCount}` : 'Filter'}</Button>;
+
   // Saved views
   const applyView = (v) => { setFilters({ ...EMPTY_FILTERS, ...v.filters }); setQ(v.q || ''); if (v.sort) setSort(v.sort); };
   const activeView = views.find(v => sameFilters({ ...EMPTY_FILTERS, ...v.filters }, filters) && (v.q || '') === q);
@@ -249,6 +252,23 @@ export default function AdminLeads({
     'divider',
     { id: 'delete', label: 'Delete view', icon: 'Trash01', danger: true, onSelect: () => { const next = views.filter(x => x.id !== v.id); setViews(next); writeLS(VIEWS_KEY, next); } },
   ];
+  /* Less Clutter: on a phone the list's two top bar actions are Start calling (the dial session on what the filters show) and more
+     (board or list view, Select, saved views, Import). A computer keeps them in the page head. */
+  const startCalling = () => shell.go('calls', { status: filters.status, prio: filters.prio });
+  const moreItems = [
+    { id: 'view', label: mode === 'kanban' ? 'List view' : 'Board view', icon: mode === 'kanban' ? 'Rows01' : 'Columns03', onSelect: () => setMode(mode === 'kanban' ? 'list' : 'kanban') },
+    { id: 'select', label: selectMode ? 'Done selecting' : 'Select', icon: 'CheckSquare', onSelect: () => { setSelectMode(v => !v); if (selectMode) setChecked(new Set()); } },
+    'divider',
+    ...views.map(v => ({ id: `view:${v.id}`, label: `View: ${v.name}${activeView?.id === v.id ? ' (on)' : ''}`, icon: 'Bookmark', onSelect: () => applyView(v) })),
+    { id: 'save', label: 'Save this view', icon: 'Plus', onSelect: () => setSaveOpen(true) },
+    ...(activeView ? viewMenu(activeView).filter(it => it !== 'divider').map(it => ({ ...it, id: `v-${it.id}`, label: `${it.label}, ${activeView.name}` })) : []),
+    'divider',
+    { id: 'import', label: 'Import', icon: 'Upload01', onSelect: () => setImportOpen(true) },
+  ];
+  useTopBar(creating ? { title: 'New lead' } : sel ? undefined : phone && poolView === 'open' ? { actions: [
+    { id: 'call', label: 'Start calling', icon: 'PhoneCall01', onClick: startCalling },
+    { id: 'more', label: 'More', icon: 'DotsHorizontal', menu: moreItems },
+  ] } : null); // the open record owns the top bar
 
   // Merge: PATCH the winner (union arrays sent whole), mark the loser mergedInto, soft delete it with reason=merged.
   const doMerge = async (winner, loser, choice) => {
@@ -301,7 +321,7 @@ export default function AdminLeads({
 
   const summary = `${pool.length} lead${pool.length === 1 ? '' : 's'}, ${toCall} to call`;
   const stackList = (list) => (
-    <Stagger className="ld-stack">{list.map(l => <LeadSwipe key={l._id} lead={l} actions={cardActions(l)} onOpen={() => pick(l._id)} patch={patch} enabled={!desktop && !selectMode && checked.size === 0}><LeadCard lead={l} {...cardProps(l)} /></LeadSwipe>)}</Stagger>
+    <Stagger className="ld-stack v-flat-cards">{list.map(l => <LeadSwipe key={l._id} lead={l} actions={cardActions(l)} onOpen={() => pick(l._id)} patch={patch} enabled={!desktop && !selectMode && checked.size === 0}><LeadCard lead={l} {...cardProps(l)} /></LeadSwipe>)}</Stagger>
   );
 
   /* ── Deep link while the list resolves: the detail shape, not the list skeleton ── */
@@ -325,7 +345,7 @@ export default function AdminLeads({
             <Stack gap={2}>
               <ListSearch placeholder="Search leads" value={q} onChange={setQ} label="Search leads" />
               <p className="ld-muted">{sorted.length} of {pool.length}</p>
-              <div className="ld-stack">{sorted.slice(0, 80).map(l => <LeadCard key={l._id} lead={l} onOpen={() => pick(l._id)} selected={sel?._id === l._id} />)}</div>
+              <div className="ld-stack v-flat-cards">{sorted.slice(0, 80).map(l => <LeadCard key={l._id} lead={l} onOpen={() => pick(l._id)} selected={sel?._id === l._id} />)}</div>
             </Stack>
           </ScrollArea>
         </CollapsiblePane>
@@ -345,17 +365,20 @@ export default function AdminLeads({
   return (
     <PageShell className="aa-main aa-main--wide ld-shell">
       <ScrollArea wide className="ld-page">
+        {/* Less Clutter: one meta line, then the search and one Filter button (with the number of filters on). On a phone Add a lead is
+            the + and the rest is the top bar's more menu; a computer keeps the view switch, Import and Add lead in the head. */}
         <Section loading={loading} description={loading ? undefined : activeCount ? matchLine(pool.length, 'leads', sorted.length) : summary}
-          action={<Row gap={2} wrap>
-            <SegmentedControl size="sm" label="Pool" options={[{ id: 'open', label: 'Open' }, { id: 'declined', label: 'Declined' }, { id: 'nurture', label: 'Nurture' }]} value={poolView} onChange={setPool} />
+          action={phone ? null : <Row gap={2} wrap>
             {poolView === 'open' && <SegmentedControl size="sm" label="View" options={[{ id: 'kanban', label: 'Kanban', icon: 'Columns03' }, { id: 'list', label: 'List', icon: 'Rows01' }]} value={mode} onChange={setMode} />}
-            <Button variant="secondary" icon={Upload01} onClick={() => setImportOpen(true)}>Import</Button>
+            <Menu label="More" items={moreItems.filter(it => it === 'divider' || it.id !== 'view')} />
             <Button icon={Plus} onClick={() => setCreating(true)}>Add lead</Button>
           </Row>}>
-          {poolView === 'open' && <Row gap={2} wrap>
-            <ListSearch className="ld-search" value={q} onChange={setQ} label="Search leads" />
-            {(!desktop || mode === 'kanban') && <Button variant={selectMode ? 'primary' : 'secondary'} size="md" onClick={() => { setSelectMode(v => !v); if (selectMode) setChecked(new Set()); }} className="ld-select">{selectMode ? 'Done' : 'Select'}</Button>}
-          </Row>}
+          <Row gap={2} wrap={false} className="ld-searchrow">
+            {poolView === 'open' && <ListSearch className="ld-search" value={q} onChange={setQ} label="Search leads" />}
+            {poolView !== 'open' && <span className="ld-pool-name">{poolView === 'declined' ? 'Declined leads' : 'In nurture'}</span>}
+            {!phone && poolView === 'open' && mode === 'kanban' && <Button variant={selectMode ? 'primary' : 'secondary'} size="md" onClick={() => { setSelectMode(v => !v); if (selectMode) setChecked(new Set()); }} className="ld-select">{selectMode ? 'Done' : 'Select'}</Button>}
+            {filterBtn}
+          </Row>
         </Section>
 
         {pending ? null : error && !leads.length ? (
@@ -364,36 +387,17 @@ export default function AdminLeads({
           <ParkedList kind={poolView} leads={parked} loading={showSkel} reasonLine={reasonLine} desktop={desktop} onOpen={pick} onBringBack={bringBack} E={E} />
         ) : showSkel ? (
           <Stack gap={4} aria-busy="true">
-            {/* The chrome is real while the list loads: saved views and the static filter rows, disabled, with skeleton chips where the counts and facets go. */}
-            <div className="ld-views"><div className="ld-frow-chips" style={{ overflow: 'hidden' }}>{views.map(v => <Chip key={v.id} label={v.name} disabled />)}<Button variant="ghost" icon="Plus" disabled>Save view</Button></div></div>
-            <div className="ld-filters">
-              <FilterRow label="Status" values={[]} onChange={() => {}} options={BOARD_STATUSES.map(s => ({ id: s.id, label: s.label, icon: s.icon }))} more={<Button variant="secondary" size="md" icon={FilterLines} disabled className="ld-filters-btn">Filters</Button>} />
-            </div>
             {mode === 'kanban' && desktop ? (
               <div className="ld-board">{BOARD_STATUSES.map(s => <section key={s.id} className="ld-col"><header className="ld-col-head"><SkeletonBlock width={80} height={22} radius="var(--v-radius-pill)" /></header><div className="ld-col-body"><div className="ld-col-stack">{[1, 2, 3].map(i => <LeadCard.Skeleton key={i} />)}</div></div></section>)}</div>
             ) : mode === 'kanban' ? (
               <div className="ld-board">{BOARD_STATUSES.slice(0, 2).map(s => <section key={s.id} className="ld-col"><header className="ld-col-head"><SkeletonBlock width={80} height={22} radius="var(--v-radius-pill)" /></header><div className="ld-col-body"><div className="ld-col-stack">{[1, 2, 3].map(i => <LeadCard.Skeleton key={i} />)}</div></div></section>)}</div>
-            ) : desktop ? <Table.Skeleton rows={10} cols={7} /> : <Stack gap={2}><SkeletonBlock height={68} radius="var(--v-radius-md)" /><div className="ld-stack">{[1, 2, 3, 4, 5].map(i => <LeadCard.Skeleton key={i} />)}</div></Stack>}
+            ) : desktop ? <Table.Skeleton rows={10} cols={7} /> : <Stack gap={2}><div className="ld-stack v-flat-cards">{[1, 2, 3, 4, 5].map(i => <LeadCard.Skeleton key={i} />)}</div></Stack>}
           </Stack>
         ) : error && !pool.length ? (
           <Card><ErrorState title={COPY.error.leads.title} description={COPY.error.leads.description} onRetry={retry} retrying={retrying} /></Card>
         ) : (
           <>
-            <div className="ld-views">
-              <div className="ld-frow-chips">
-                {views.map(v => (
-                  <span key={v.id} className="ld-view">
-                    <Chip label={v.name} selected={activeView?.id === v.id} onClick={() => applyView(v)} />
-                    <Menu label={`${v.name} view`} items={viewMenu(v)} />
-                  </span>
-                ))}
-                <Button variant="ghost" icon="Plus" onClick={() => setSaveOpen(true)}>Save view</Button>
-              </div>
-            </div>
             <div className="ld-filters">
-              {/* UI simplification, part B: Status stays in view; Priority, Industry and Data wait behind one Filters button with the count of what is set. */}
-              <FilterRow label="Status" values={filters.status} onChange={setGroup('status')} options={BOARD_STATUSES.map(s => ({ id: s.id, label: s.label, icon: s.icon, count: count('status', s.id) }))}
-                more={<Badge count={sheetCount} aria-label={`${sheetCount} set`}><Button variant="secondary" size="md" icon={FilterLines} onClick={() => setFiltersOpen(true)} className="ld-filters-btn" aria-expanded={filtersOpen}>Filters</Button></Badge>} />
               {activeCount > 0 && (
                 <p className="ld-summary">{sorted.length} of {pool.length} match {activeCount} filter{activeCount === 1 ? '' : 's'}{q ? ` and "${q}"` : ''}. <button type="button" className="ld-link" onClick={clearAll}>Clear all</button></p>
               )}
@@ -406,7 +410,7 @@ export default function AdminLeads({
                 {!dupes.groups.length && <Card><EmptyState size="sm" icon="Check" title={E('leads.dupes').title} description={E('leads.dupes').description} action={{ label: E('leads.dupes').action, onClick: clearAll }} /></Card>}
                 {dupes.groups.filter(g => g.leads.some(l => sorted.includes(l))).map(g => (
                   <Card key={g.ids.join('|')} level={1} header={<><span className="ld-dupe-why">{g.reason === 'phone' ? 'Same phone' : 'Same name and industry'}</span><Button variant="secondary" icon="GitMerge" onClick={() => setMergeGroup(g)} disabled={g.leads.length < 2}>Merge</Button></>}>
-                    <div className="ld-stack">{g.leads.map(l => <LeadCard key={l._id} lead={l} {...cardProps(l)} />)}</div>
+                    <div className="ld-stack v-flat-cards">{g.leads.map(l => <LeadCard key={l._id} lead={l} {...cardProps(l)} />)}</div>
                   </Card>
                 ))}
               </Stack>
@@ -430,7 +434,6 @@ export default function AdminLeads({
                 onRowClick={(l) => pick(l._id)} rowActions={(l) => <Menu items={leadMenuItems(l, cardActions(l))} label={`Actions for ${l.business}`} />} empty={<NoResults noun="leads" query={q} filters={filtersOn ? ['these filters'] : []} onClear={clearAll} />} />
             ) : (
               <Stack gap={2}>
-                <Select label="Sort" value={sort.id} onChange={(e) => { const s = SORTS.find(x => x.id === e.target.value); setSort({ id: s.id, dir: s.dir }); }} options={SORTS.map(s => ({ id: s.id, label: s.label }))} />
                 {stackList(sorted.slice(0, (shown.list || PAGE)))}
                 {sorted.length > (shown.list || PAGE) && <Button variant="ghost" full onClick={() => setShown(p => ({ ...p, list: (p.list || PAGE) + PAGE }))}>Show more ({sorted.length - (shown.list || PAGE)} left)</Button>}
               </Stack>
@@ -455,16 +458,8 @@ export default function AdminLeads({
       )}
 
       {decline.sheet}
-      {filtersOpen && (
-        <Sheet open onClose={() => setFiltersOpen(false)} title="Filters" description={sheetCount ? `${sheetCount} set` : 'Priority, industry and data'} label="Filters" tall width={480}
-          footer={<><Button variant="ghost" onClick={() => setFilters(f => ({ ...f, prio: [], industry: [], data: [] }))} disabled={!sheetCount}>Clear these</Button><Button onClick={() => setFiltersOpen(false)}>Done</Button></>}>
-          <div className="ld-filters ld-filters--sheet">
-            <FilterRow label="Priority" values={filters.prio} onChange={setGroup('prio')} options={PRIORITIES.map(p => ({ id: p.id, label: p.label, icon: p.icon, count: count('prio', p.id) }))} />
-            <FilterRow label="Industry" values={filters.industry} onChange={setGroup('industry')} options={facets.map(f => ({ id: f.key, label: f.label, count: f.count }))} />
-            <FilterRow label="Data" values={filters.data} onChange={setGroup('data')} options={DATA_CHIPS.map(([id, label]) => ({ id, label, count: id === 'dupes' ? dupes.ids.size : count('data', id) }))} />
-          </div>
-        </Sheet>
-      )}
+      <FilterSheet open={filtersOpen} onClose={() => setFiltersOpen(false)} noun="leads" resultCount={poolView === 'open' ? sorted.length : parked.length} groups={fGroups} value={fValue} onChange={onFilter}
+        onClear={() => { setFilters(EMPTY_FILTERS); setPool('open'); }} className="ld-fsheet" />
 
       <ConfirmDialog open={bulkConfirm} danger confirmLabel="Delete"
         title={`Delete ${deletable.length} lead${deletable.length === 1 ? '' : 's'}?`}
@@ -515,7 +510,7 @@ function ParkedList({ kind, leads, loading, reasonLine, desktop, onOpen, onBring
         <Table aria-label={declined ? 'Declined leads' : 'Nurture leads'} columns={cols} rows={leads} density="md" columnChooser={false} onRowClick={(l) => onOpen(l._id)}
           rowActions={(l) => <Menu label={`Actions for ${l.business}`} items={[{ id: 'open', label: 'Open', icon: 'ArrowRight', onSelect: () => onOpen(l._id) }, { id: 'back', label: action, icon: 'ClockRewind', onSelect: () => onBringBack(l) }]} />} />
       ) : (
-        <Stagger className="ld-stack">
+        <Stagger className="ld-stack v-flat-cards">
           {leads.map(l => (
             <Card key={l._id} as="div" padding={3} interactive className="ld-parked">
               <button type="button" className="v-stretch" onClick={() => onOpen(l._id)} aria-label={`Open ${l.business}`}>{`Open ${l.business}`}</button>
@@ -544,21 +539,11 @@ const ldStyles = `
   .ld-page { --v-content-w-wide: 1400px; --v-stack-gap: var(--v-space-4); }
   .ld-page .lay-content--wide { max-width: var(--v-content-w-wide); }
   .ld-search { max-width: 480px; flex: 1; }
-  .ld-views .ld-frow-chips { align-items: center; }
-  .ld-view { display: inline-flex; align-items: center; gap: 2px; }
-  .ld-view .v-ibtn { width: var(--v-tap); height: var(--v-tap); }
   .ld-filters { display: flex; flex-direction: column; gap: var(--v-space-2); }
-  .ld-frow { display: flex; align-items: center; gap: var(--v-space-3); min-width: 0; }
-  .ld-frow-label { flex-shrink: 0; width: 72px; white-space: nowrap; font-size: var(--v-text-xs); line-height: var(--v-lh-xs); letter-spacing: var(--v-ls-xs); text-transform: uppercase; font-weight: var(--v-weight-bold); color: var(--v-text-3); }
-  .ld-frow-chips { display: flex; gap: var(--v-space-2); min-width: 0; flex: 1; overflow-x: auto; scrollbar-width: none; padding: 2px; margin: -2px; }
-  .ld-frow-chips::-webkit-scrollbar { display: none; }
-  @media (min-width: 768px) { .ld-frow-chips { flex-wrap: wrap; overflow: visible; } }
   .ld-filters-btn { flex-shrink: 0; }
-  .ld-frow-chips > .v-badge-anchor { flex-shrink: 0; margin-left: auto; }
-  /* In the sheet every row wraps and the labels sit above their chips. */
-  .ld-filters--sheet { gap: var(--v-space-4); }
-  .ld-filters--sheet .ld-frow { flex-direction: column; align-items: stretch; gap: var(--v-space-2); }
-  .ld-filters--sheet .ld-frow-chips { flex-wrap: wrap; overflow: visible; }
+  .ld-searchrow { align-items: center; min-width: 0; }
+  .ld-searchrow .ld-search { flex: 1 1 auto; min-width: 0; }
+  .ld-pool-name { flex: 1; font-weight: var(--v-weight-semibold); color: var(--v-text); }
   .ld-summary { margin: 0; font-size: var(--v-text-sm); line-height: var(--v-lh-sm); color: var(--v-text-2); }
   .ld-link { border: 0; background: transparent; color: var(--v-red-highlight); font: inherit; font-weight: var(--v-weight-bold); cursor: pointer; padding: 0; min-height: var(--v-tap); }
   .ld-link:focus-visible { outline: 2px solid var(--v-border-focus); outline-offset: 2px; border-radius: var(--v-radius-sm); }

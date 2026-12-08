@@ -30,6 +30,10 @@ export function reviewAskDue(lead, projects, now = Date.now()) {
 }
 export const reviewAsksDue = (leads, projects, now = Date.now()) => (leads || []).filter(l => reviewAskDue(l, projects, now)).length;
 
+/* The list's segment (Less Clutter): To ask (never asked), Asked (asked, no review logged yet), Left one (a review logged as left).
+   The older filters (the NFC card, no Google link, asked this month, delivered not asked) live in the Filter sheet. */
+export const REVIEW_SEGS = [{ id: 'ask', label: 'To ask' }, { id: 'asked', label: 'Asked' }, { id: 'left', label: 'Left one' }];
+export const reviewSegOf = (lead) => (leftCount(lead) > 0 ? 'left' : asksOf(lead).length ? 'asked' : 'ask');
 export const REVIEW_FILTERS = [['all', 'All'], ['nfc', 'Has NFC card'], ['nolink', 'No Google link'], ['never', 'Never asked'], ['month', 'Asked this month'], ['delivered', 'Delivered not asked']];
 export function reviewPasses(lead, projects, f, now = Date.now()) {
   const r = reviewsOf(lead);

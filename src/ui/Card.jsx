@@ -43,6 +43,13 @@ Card.Skeleton = function CardSkeleton({ level = 1, padding = 4, lines = 3, heigh
 };
 
 export const cardStyles = `
+  /* A list of card rows drawn flat (Less Clutter, rule 6: no cards in cards, group with space and hairlines). The container takes
+     .v-flat-cards and each card in it, at any depth of list wrappers, loses its frame and gets a hairline under it. */
+  .v-flat-cards { display: flex; flex-direction: column; gap: 0 !important; }
+  .v-flat-cards .v-card { border: 0; border-bottom: 1px solid var(--v-border); border-radius: 0; background: transparent; box-shadow: none; padding-left: 0; padding-right: 0; }
+  .v-flat-cards .v-card--interactive:hover { transform: none; box-shadow: none; background: transparent; border-color: var(--v-border); }
+  .v-flat-cards .v-card.is-selected { background: var(--v-surface-1); border-radius: var(--v-radius-md); padding-left: var(--v-space-3); padding-right: var(--v-space-3); }
+  .v-flat-cards > :last-child .v-card, .v-flat-cards > .v-card:last-child { border-bottom: 0; }
   .v-card {
     position: relative; display: flex; flex-direction: column; gap: var(--v-space-3);
     border: 1px solid var(--v-border); border-radius: var(--v-radius-lg);

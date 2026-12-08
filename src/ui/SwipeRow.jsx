@@ -13,7 +13,7 @@ import { durationMs } from './motion';
  * @param {object} props
  * @param {{label: string, icon?: string, tone?: 'primary'|'danger'|'callback', onCommit: Function}} [props.right] revealed by dragging right
  * @param {{label: string, icon?: string, tone?: 'primary'|'danger'|'callback', onCommit: Function}} [props.left] revealed by dragging left
- * @param {Function} [props.onHold] long press
+ * @param {Function} [props.onHold] long press; it receives the row's element (HoldMenu lifts it)
  * @param {boolean} [props.enabled=true] false renders the children alone (a computer, a select mode)
  * @param {Function} [props.gate] (touchstart event) => false leaves this touch alone (the doc editor does not swipe a block whose text has focus)
  */
@@ -37,7 +37,8 @@ export default function SwipeRow({ right, left, onHold, enabled = true, gate, cl
       if ((cs.overflowX === 'auto' || cs.overflowX === 'scroll') && n.scrollWidth > n.clientWidth + 2) return;
     }
     const t = e.touches[0];
-    st.current = { x: t.clientX, y: t.clientY, axis: null, timer: onHold ? setTimeout(() => { if (st.current && !st.current.axis) { st.current.held = true; swallow.current = Date.now(); onHold(); } }, HOLD_MS) : 0 };
+    const rowEl = e.currentTarget; // handed to onHold, so a hold menu can lift the row that was pressed
+    st.current = { x: t.clientX, y: t.clientY, axis: null, timer: onHold ? setTimeout(() => { if (st.current && !st.current.axis) { st.current.held = true; swallow.current = Date.now(); onHold(rowEl); } }, HOLD_MS) : 0 };
   };
   const onTouchMove = (e) => {
     const s = st.current; if (!s || s.held) return;

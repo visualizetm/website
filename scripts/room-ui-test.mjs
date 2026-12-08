@@ -66,7 +66,7 @@ for (const width of [390, 1280]) {
   ok(await p.getByRole('button', { name: 'Call back Callback Due Co' }).count() === 1, 'Callbacks due now lists the one that is due');
   ok(await chrome(p) === 'tabs' && !(await tabsHidden(p)), 'Calls is a section root: the tab bar shows');
   const tabs = p.locator('.sh-tabs .sh-tab');
-  ok(await tabs.count() === 3 && (await tabs.evaluateAll(els => els.map(e => e.getAttribute('aria-label')))).join() === 'Calls,Callbacks,Me' && (await tabs.evaluateAll(els => els.map(e => e.innerText.trim()).join(''))) === '', 'the tab bar is three icons with labels for a screen reader only: Calls, Callbacks, Me');
+  ok(await tabs.count() === 3 && (await tabs.evaluateAll(els => els.map(e => e.getAttribute('aria-label')))).join() === 'Calls,Callbacks,Me' && (await tabs.evaluateAll(els => els.map(e => (e.querySelector('.sh-tab-label')?.textContent || '').trim()).join())) === 'Calls,Callbacks,Me', 'the tab bar is three tabs, each an icon over its visible label: Calls, Callbacks, Me');
   ok(await p.locator('.sh-top .sh-top-back').count() === 0 && (await p.locator('.sh-top-title').innerText()).toLowerCase() === 'calls', 'the top bar on a root: the title, no Back');
 
   /* 3. Start calling: the callback due now first, then the list */

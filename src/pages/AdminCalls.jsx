@@ -887,7 +887,7 @@ const ccStyles = `
   .cc-builder { --v-stack-gap: var(--v-space-5); }
   .cc-builder .lay-content { max-width: var(--v-content-w-wide); }
   .cc-kicker { margin: 0; font-size: var(--v-text-xs); line-height: var(--v-lh-xs); letter-spacing: var(--v-ls-xs); text-transform: uppercase; font-weight: var(--v-weight-bold); color: var(--v-red-highlight); }
-  .cc-title { margin: 0; font-family: var(--v-font-display); font-size: var(--v-display-md); line-height: var(--v-lh-display-md); letter-spacing: var(--v-ls-display-md); text-transform: uppercase; font-weight: var(--v-weight-bold); }
+  .cc-title { margin: 0; font-family: var(--v-font-display); font-size: var(--v-display-md); line-height: var(--v-lh-display-md); letter-spacing: var(--v-ls-display-md); text-transform: var(--v-title-case, uppercase); font-weight: var(--v-weight-bold); }
   @media (max-width: 767px) { .cc-title { font-size: var(--v-display-sm); line-height: var(--v-lh-display-sm); } }
   .cc-sub, .cc-hint { margin: 0; font-size: var(--v-text-sm); line-height: var(--v-lh-sm); color: var(--v-text-3); }
   .cc-more { display: flex; flex-direction: column; padding: var(--v-space-1) var(--v-space-3); max-height: 320px; overflow-y: auto; }
@@ -923,7 +923,7 @@ const ccStyles = `
   .cc-sum-skel { min-height: 388px; }
   @media (max-width: 767px) { .cc-sum-skel { min-height: 661px; } }
   @media (max-width: 767px) { .cc-statgrid { display: flex; flex-direction: column; gap: 0; } .cc-statgrid > .v-card { flex-direction: row-reverse; justify-content: space-between; align-items: baseline; background: transparent; border-width: 0 0 1px; border-radius: 0; padding: var(--v-space-2) 0; box-shadow: none; } }
-  .cc-biz { margin: 0; font-family: var(--v-font-display); font-size: var(--v-text-3xl); line-height: var(--v-lh-3xl); letter-spacing: var(--v-ls-3xl); text-transform: uppercase; font-weight: var(--v-weight-bold); overflow-wrap: break-word; }
+  .cc-biz { margin: 0; font-family: var(--v-font-display); font-size: var(--v-text-3xl); line-height: var(--v-lh-3xl); letter-spacing: var(--v-ls-3xl); text-transform: var(--v-title-case, uppercase); font-weight: var(--v-weight-bold); overflow-wrap: break-word; }
   @media (max-width: 479px) { .cc-biz { font-size: var(--v-text-2xl); line-height: var(--v-lh-2xl); letter-spacing: var(--v-ls-2xl); } }
   .cc-queue .v-section-text { flex-basis: 120px; }
   .cc-desc { margin: 0; font-size: var(--v-text-md); line-height: var(--v-lh-md); color: var(--v-text-2); }

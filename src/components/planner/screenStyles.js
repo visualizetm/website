@@ -38,7 +38,7 @@ export const screenStyles = `
   .pl-fromrob-text { color: var(--v-text-2); white-space: pre-wrap; overflow-wrap: anywhere; }
   /* Plan */
   .pl-monthbar { display: flex; align-items: center; justify-content: space-between; gap: var(--v-space-2); }
-  .pl-month { font-family: var(--v-font-display); font-size: var(--v-text-3xl); line-height: var(--v-lh-3xl); font-weight: var(--v-weight-bold); text-transform: uppercase; letter-spacing: var(--v-ls-3xl); text-align: center; flex: 1; min-width: 0; }
+  .pl-month { font-family: var(--v-font-display); font-size: var(--v-text-3xl); line-height: var(--v-lh-3xl); font-weight: var(--v-weight-bold); text-transform: var(--v-title-case, uppercase); letter-spacing: var(--v-ls-3xl); text-align: center; flex: 1; min-width: 0; }
   @media (max-width: 399px) { .pl-month { font-size: var(--v-text-2xl); line-height: var(--v-lh-2xl); } }
   .pl-cal { display: flex; flex-direction: column; gap: var(--v-space-1); }
   @media (max-width: 399px) { .pl-cal { margin: 0 calc(var(--v-space-1) - var(--v-gutter-r)) 0 calc(var(--v-space-1) - var(--v-gutter-l)); } }

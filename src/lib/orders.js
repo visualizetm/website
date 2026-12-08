@@ -50,6 +50,15 @@ export function orderPasses(o, f, now = Date.now()) {
   if (f === 'week') { const t = localDate(o.dueAt)?.getTime(); return !!t && isOpenOrder(o) && t >= now - DAY && t <= now + 7 * DAY; }
   return o.status === f;
 }
+/* The list's segment (Less Clutter): Open (not delivered or cancelled), This week (open and due within the week), Done (delivered
+   or cancelled). The statuses and Rush stay in the Filter sheet (ORDER_FILTERS). An archived order is in none. */
+export const ORDER_SEGS = [{ id: 'open', label: 'Open' }, { id: 'week', label: 'This week' }, { id: 'done', label: 'Done' }];
+export function orderInSeg(o, seg, now = Date.now()) {
+  if (!o || o.archived) return false;
+  if (seg === 'week') return orderPasses(o, 'week', now);
+  if (seg === 'done') return o.status === 'delivered' || o.status === 'cancelled';
+  return isOpenOrder(o);
+}
 export function matchesOrder(o, q, leads) {
   const n = String(q || '').trim().toLowerCase(); if (!n) return true;
   const c = customerOf(o, leads);

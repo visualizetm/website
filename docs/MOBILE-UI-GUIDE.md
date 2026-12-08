@@ -74,13 +74,16 @@ The interface should not preserve controls simply because they existed on the pr
 
 Back goes up exactly one level in a fixed tree, whatever brought the screen up:
 
-    Home > section root > record > sub screen (planner, tasks, docs, concepts, compose, showcase, a new project) > sheet
-    Calls > Queue > Room; Summary backs to Calls
+    Home > section list > record > sub screen (planner, tasks, docs, concepts, compose, showcase, a new project) > sheet
+    Pipeline > Queue > Room; Summary backs to Pipeline
+    Today > Calendar
     Settings > Design system, Recently Deleted, a tab (/settings/notifications, /settings/emails)
+
+The four tabs (Home, Pipeline at /calls, Clients, Today at /tasks) and Deals are tab roots (`isTabRoot`): no parent, no Back. Every other section list (Analytics, Projects, Invoices, Quotes, Docs, Drafts, Concepts, Print orders, Reviews, Submissions, Landing page, Settings) is one level under Home: it is opened as a push from Home's list, shows Back, and Back lands on Home even on a cold open. Notifications is a page on a phone, one level under Home.
 
 A record is its own path (/clients/:id, /leads/:id, /deals/:id; prompt 1b), so a cold open of a sub screen backs to the record's URL and the top bar reads the record's name. The tree is one file, `src/shell/backTree.js`: `parentOf(path, search)` names the one parent of any admin path, `backTarget` reads the entry (a record is an open state on its root, so it backs to the root), `isRoot` says where the tab bar shows. `useBack` (src/shell/nav-history.js) pops the history entry when the screen has an in app origin and otherwise replaces with the tree's parent, so a deep link, a reload or a push never backs to the full list, a sibling or a screen Rob did not come through. The call console's modes are paths (/calls/queue, /calls/room/:id, /calls/summary) pushed as real entries; Leads, Lists and Triage are sections of the Calls hub (/calls?section=, remembered). Escape on a computer and the edge swipe on a phone are the same Back. A case the tree misses is added to backTree.js with a check in scripts/back-test.mjs, never a one off in a page; scripts/back-guard-proof.mjs puts each guard back as its fault.
 
-Milestone 3 (the shell): the top bar holds the title and Back, a page shows only its count line; More has no account card (Sign out is the text link at the bottom of Settings); Design lives under Settings only; the glass tab bar is 45% of the bar (62% on light) with a 24px blur, and the a11y audit is its contrast proof.
+The shell (Less Clutter): the top bar holds Back (deeper than a tab root), the page's title (30px Inter 700, sentence case, left aligned) and at most two icon buttons that belong to the page (`TOP_ACTIONS_MAX` in `src/shell/TopBar.jsx`; a page declares them through `useTopBar({ actions })`, and one with a `menu` is the page's more menu). Home's two are the bell and more; no other page shows the bell, and no phone top bar carries a global search or a global plus (search is Home's field and the swipe up, the plus is the round + beside the tabs). A page shows only its count line under the title. Sign out is the text link at the bottom of Settings; Design lives under Settings only; the glass pill is 45% of the bar (62% on light) with a 24px blur, and the a11y audit is its contrast proof. `scripts/chrome-audit.mjs` holds every rule in this paragraph and `scripts/shell-guard-proof.mjs` puts each fault back.
 
 ## 3. SCALE
 
@@ -505,9 +508,21 @@ If the answers are strong, the interface is much closer to the mobile design phi
 * A full screen or full panel that waits shows `LogoSpinner`: the icon turning once per 1.1 s, flat, still with a slow pulse under Reduce motion. It appears only while something is really loading and never holds on a timer. Small content skeletons stay gray blocks; a button keeps its small `Spinner`.
 * The service worker's push `icon` is `/icon-192.png` and the `badge` is `/badge-96.png` (white on transparent). docs/LOGO-ROLLOUT.md has the file map and the list of places only Rob can upload to.
 
-## Tab bar (Brand v3, revised: on time pushes, the glass tab bar, one Calls page)
+## Tab bar (Less Clutter: four labelled tabs and the +)
 
-* The phone's bottom tab bar (`src/shell/TabBar.jsx`, under 768px) is a floating glass pill: inset from the sides and the bottom safe area, never a full-width bar, no top border. Icons only, no visible labels; each button still carries an `aria-label` naming the tab (Home, Calls, Deals, Clients, More) and a 44px or larger target. The active tab sits inside a lighter rounded pill highlight (the same red-soft tone the kit already uses for an active state elsewhere). A badge is a small dot under ten, the number at ten and up.
-* This replaces the older "Tab labels 11px" rule: a labelled tab bar and an icon-only glass one are not a hybrid, so once a screen adopts the pill it does not also keep text labels "for safety."
+* The phone's bottom tab bar (`src/shell/TabBar.jsx`, under 768px) is a floating glass pill: inset from the sides and the bottom safe area, never a full-width bar, no top border. It holds four tabs, Home, Pipeline, Clients and Today, each an icon with an 11px label under it (`--v-text-tab`, the one size under 13px the CRM allows). Each button carries an `aria-label` naming the tab (the visible label is `aria-hidden`, so a badge count reads once) and a 44px or larger target. The active tab's icon sits inside a red soft pill and its label turns red. A badge is a small dot under ten, the number at ten and up.
+* This replaces the icons only rule (Brand v3), which itself replaced "Tab labels 11px". Five icon only tabs became four labelled ones: with one tab fewer there is room for the word, and a word is faster to read than an icon to recall. There is no More tab and no More page; everything More listed is a row on Home (`HOME_GROUPS` in `src/shell/nav.js`), and `/more` lands on Home.
+* Beside the pill, on the same row, is the round red + (`Fab` from the kit, 64px, `--v-fab`), drawn by `src/shell/QuickAdd.jsx`, the one quick add component. What it does follows the tab: on Home it opens a short menu (New lead, New task, New quote, New doc, Start calling with the count to call); on Pipeline it is Add a lead; on Clients, New client; on Today, the task composer. It is one button, never a second row of controls, and it hides with the pill on a focused screen.
+* A tab stays lit for the screens under it (`tabOf` in `src/shell/nav.js`): Pipeline for Triage, Leads, Lists and Deals; Clients for a client's planner; Today for the calendar; Home for every section reached from Home's list.
 * Frosted glass: `backdrop-filter: blur() saturate()` (plus the `-webkit-` prefix) over a translucent background (`--v-glass-bg`, `--v-glass-border`, `--v-glass-blur`, `--v-glass-saturate`, `--v-glass-shadow`, `src/ui/tokens.js`, both themes). A solid `--v-surface-1` bar is the fallback when `backdrop-filter` is unsupported or `prefers-reduced-transparency: reduce` is set; contrast stays 4.5:1 or better either way.
 * Because the pill floats over scrolled content instead of reserving its own row, every scrolling screen (ScrollArea, StickyFooterBar, SaveBar) reserves its own clearance at the bottom through `--v-tabbar-now` (`src/shell/AppShell.jsx`): the pill's height, its inset above the safe area, and the safe area itself, so nothing a screen renders is ever hidden behind it. A new scrolling region gets this for free by building on ScrollArea or StickyFooterBar rather than a hand rolled container; it does not need its own calculation.
+
+## Lists, filters and the long press (Less Clutter)
+
+* Every list is its meta line, a search where it has one, then the kit's ListBar: at most three views of the list with their counts, and one Filter button that opens the list's FilterSheet (X, the title, a check; groups with counts; Clear and "Show N leads" in the footer). A chip wall is never added back; a filter that does not fit goes into the Filter sheet, the page's more menu or the + menu.
+* A list opens on its first view with rows until Rob picks one, and a search looks across every view.
+* Rows are flat: no card holds a card; rows are grouped by space and hairlines (`.v-flat-cards` on a list of cards, or plain rows).
+* Long press is the phone's right click: the kit's HoldMenu blurs the page, lifts the row and shows its actions under it. Every action in it is also in the row's own menu (the visible equivalent).
+* A row's swipes are shortcuts too: on an invoice right is Mark paid and left drafts a reminder; on a lead right calls and left sets a callback for tomorrow at nine; both are in the row's menu.
+* Swipe up on the tab pill opens Search; Home's search field is its visible equivalent.
+* The first time state of a list is a full EmptyState that points at the +; no results names the words and offers the way out (Clear the search, or clear the filters).

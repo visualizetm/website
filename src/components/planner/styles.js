@@ -11,7 +11,7 @@ export const plannerStyles = `
   .pl-screen { display: flex; flex-direction: column; gap: var(--v-space-4); min-width: 0; animation: plIn var(--v-dur-enter) var(--v-ease-out) both; }
   @keyframes plIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
   .pl h1, .pl h2, .pl h3, .pl p { margin: 0; }
-  .pl-h1 { font-family: var(--v-font-display); font-size: var(--v-display-sm); line-height: var(--v-lh-display-sm); letter-spacing: var(--v-ls-display-sm); font-weight: var(--v-weight-bold); text-transform: uppercase; color: var(--v-text); }
+  .pl-h1 { font-family: var(--v-font-display); font-size: var(--v-display-sm); line-height: var(--v-lh-display-sm); letter-spacing: var(--v-ls-display-sm); font-weight: var(--v-weight-bold); text-transform: var(--v-title-case, uppercase); color: var(--v-text); }
   .pl-lead { color: var(--v-text-2); font-size: var(--v-text-md); line-height: var(--v-lh-md); }
   .pl-h2 { font-size: var(--v-text-xs); line-height: var(--v-lh-xs); letter-spacing: var(--v-ls-xs); text-transform: uppercase; font-weight: var(--v-weight-bold); color: var(--v-text-3); }
   .pl-label { display: block; font-size: var(--v-text-xs); line-height: var(--v-lh-xs); letter-spacing: var(--v-ls-xs); text-transform: uppercase; font-weight: var(--v-weight-bold); color: var(--v-text-3); margin-bottom: var(--v-space-1); }

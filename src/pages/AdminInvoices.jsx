@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { PageShell, ScrollArea, Section, Stack, Row, Card, Button, Chip, Pill, EmptyState, SkeletonBlock, SkeletonText, ErrorState, SwipeRow, Stagger, useToast, useMediaQuery } from '../ui';
+import { PageShell, ScrollArea, Section, Stack, Row, Card, Button, ListBar, FilterSheet, HoldMenu, Menu, Pill, EmptyState, SkeletonBlock, SkeletonText, ErrorState, SwipeRow, Stagger, useToast, useMediaQuery } from '../ui';
 import { COPY } from '../shared/copy';
 import { apiFetch } from '../shared/api';
 import { fmtDate } from '../shared/dates';
@@ -9,12 +9,15 @@ import { money } from '../lib/projects';
 import { INVOICE_STATUS_LABELS, nextUnpaidInvoice, replaceInvoice, invoicesOf } from '../lib/invoices';
 import { INVOICE_CHIPS, CHIP_IDS, invoiceRows, invoiceSections, chipRows, chipCount, owedTotal, paidByHand } from '../lib/invoiceList';
 
-/* Invoices (prompt 3 of 3, milestone 1), /invoices: every invoice across projects, deals, plans and retainers in one list, a view over
- * what exists (no collection of its own). Sections: Past due (longest late first, days late, reminded N times), Due soon, Plans (month N
- * of M, ends, stops after month M), Retainers, Paid last 30 days. Chips: Unpaid, Past due, Paid 30 days, Plans; the Home numbers open
- * it on the right one (?chip=). Row actions: Mark paid (a swipe right or the button; the same fields the Stripe webhook writes,
- * src/lib/invoiceList.js paidByHand; a deal's first payment is the conversion, so a deal row opens the deal instead), Draft a reminder
- * (the invoice reminder email into Drafts through the send sheet, never sent from here), Open (the record's Money section). */
+/* Invoices (prompt 3 of 3, milestone 1; Less Clutter), /invoices: every invoice across projects, deals, plans and retainers in one
+ * list, a view over what exists (no collection of its own). One segment (Unpaid, Past due, Paid, each with its count); Plans is behind
+ * Filter; the numbers elsewhere open it on the right view (?chip=). Sections inside a view: Past due (longest late first, days late,
+ * reminded N times), Due soon, Plans (month N of M), Retainers, Paid last 30 days. Rows are flat and carry no button on a phone:
+ * swipe right is Mark paid (the same fields the Stripe webhook writes, src/lib/invoiceList.js paidByHand; a deal's first payment is
+ * the conversion, so a deal row opens the deal instead), swipe left drafts a reminder (the invoice reminder email into Drafts through
+ * the send sheet, never sent from here), and both are in the row's menu and its long press. A computer shows three totals above
+ * the segment and a row's actions only while the row is hovered or holds the focus. */
+const SEGS = [{ id: 'unpaid', label: 'Unpaid' }, { id: 'past-due', label: 'Past due' }, { id: 'paid30', label: 'Paid' }];
 const TONE = { 'past-due': 'danger', due: 'progress', sent: 'neutral', paid: 'booked' };
 
 export default function AdminInvoices({ leads = [], projects = [], loading = false, error = false, onRetry, onPatchLead, onPatchProject }) {
@@ -24,12 +27,15 @@ export default function AdminInvoices({ leads = [], projects = [], loading = fal
   const chip = CHIP_IDS.includes(params.get('chip')) ? params.get('chip') : 'unpaid';
   const setChip = (id) => setParams(id === 'unpaid' ? {} : { chip: id }, { replace: true });
   const [busy, setBusy] = useState('');
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [held, setHeld] = useState(null); // { el, r }: the row a long press lifted
   useTopBar(null);
   const now = Date.now();
   const all = useMemo(() => invoiceRows(leads, projects, now), [leads, projects]); // eslint-disable-line react-hooks/exhaustive-deps
   const rows = useMemo(() => chipRows(all, chip, now), [all, chip]); // eslint-disable-line react-hooks/exhaustive-deps
   const sections = useMemo(() => invoiceSections(rows, now).filter(s => s.rows.length), [rows]); // eslint-disable-line react-hooks/exhaustive-deps
   const owed = owedTotal(all);
+  const sumOf = (id) => chipRows(all, id, now).reduce((n, r) => n + (Number(r.inv.amount) || 0), 0);
   const leadOf = (id) => leads.find(l => String(l._id) === String(id)) || null;
   const projectOf = (id) => projects.find(p => String(p._id) === String(id)) || null;
   const open = (r) => { const l = leadOf(r.leadId); if (l) shell?.openLead?.(l, 'payments'); };
@@ -74,14 +80,14 @@ export default function AdminInvoices({ leads = [], projects = [], loading = fal
   let body;
   if (error && !leads.length) body = <Card><ErrorState title="Invoices did not load" description="Nothing was lost. Try again." onRetry={onRetry} /></Card>;
   else if (loading && !leads.length) body = (
-    /* The loaded shape: a section header over cards that carry their action buttons (a past due row is about 196px on a phone, 144 on a computer). */
-    <Stack gap={5} aria-busy="true" aria-hidden="true">
-      {(phone ? [[196, 214, 144]] : [[144, 144, 144], [144]]).map((hs, si) => (
-        <Stack key={si} gap={2}>
-          <SkeletonBlock width={96} height={16} />
-          {hs.map((h, i) => <Card key={i} padding={3} style={{ minHeight: h }}><SkeletonText lines={3} /></Card>)}
-        </Stack>
-      ))}
+    /* The loaded shape: the totals on a computer, the segment, a section header over flat rows of three lines. */
+    <Stack gap={4} aria-busy="true" aria-hidden="true">
+      {!phone && <div className="iv-totals">{[0, 1, 2].map(i => <div key={i}><SkeletonBlock width={72} height={18} /><SkeletonBlock width={96} height={30} /></div>)}</div>}
+      <ListBar.Skeleton />
+      <Stack gap={2}>
+        <SkeletonBlock width={96} height={16} />
+        <div className="iv-rows">{[0, 1, 2].map(i => <div key={i} className="iv-row"><SkeletonText lines={3} /></div>)}</div>
+      </Stack>
     </Stack>
   );
   else if (!all.length) { const E = COPY.empty.invoices; body = <EmptyState icon="CurrencyDollarCircle" title={E.title} description={E.description} action={{ label: E.action, onClick: () => shell?.go?.('deals') }} />; }
@@ -94,9 +100,16 @@ export default function AdminInvoices({ leads = [], projects = [], loading = fal
           <Stagger className="iv-rows" cap={6}>
             {sec.rows.map(r => {
               const canPay = r.st !== 'paid' && r.src === 'project';
+              const items = r.st === 'paid' ? [{ id: 'open', label: 'Open', icon: 'ChevronRight', onSelect: () => open(r) }] : [
+                ...(canPay ? [{ id: 'pay', label: 'Mark paid', icon: 'Check', disabled: !!busy, onSelect: () => markPaid(r) }] : []),
+                { id: 'remind', label: 'Draft a reminder', icon: 'Mail01', disabled: !!busy, onSelect: () => draftReminder(r) },
+                { id: 'open', label: r.src === 'deal' ? 'Open the deal' : 'Open', icon: 'ChevronRight', onSelect: () => open(r) },
+              ];
               return (
-                <SwipeRow key={r.key} enabled={phone && canPay} right={canPay ? { label: 'Mark paid', icon: 'Check', tone: 'primary', onCommit: () => markPaid(r) } : undefined}>
-                  <Card as="div" padding={3} interactive data-row-id={r.key} className={`iv-row lay-card is-${r.st}`}>
+                <SwipeRow key={r.key} enabled={phone && r.st !== 'paid'} onHold={(el) => setHeld({ el, items, name: r.business })}
+                  right={canPay ? { label: 'Mark paid', icon: 'Check', tone: 'primary', onCommit: () => markPaid(r) } : undefined}
+                  left={{ label: 'Remind', icon: 'Mail01', tone: 'callback', onCommit: () => draftReminder(r) }}>
+                  <div data-row-id={r.key} data-src={r.src} className={`iv-row is-${r.st}`}>
                     <button type="button" className="v-stretch" onClick={() => open(r)} aria-label={`Open ${r.business}, ${r.inv.label || 'invoice'}, ${money(r.inv.amount)}`}>{r.business}</button>
                     <Row gap={3} align="start" wrap={false} style={{ minWidth: 0 }}>
                       <Stack gap={0} style={{ flex: 1, minWidth: 0 }}>
@@ -108,15 +121,17 @@ export default function AdminInvoices({ leads = [], projects = [], loading = fal
                         <span className="iv-amt">{money(r.inv.amount)}</span>
                         <Pill tone={TONE[r.st] || 'neutral'} label={INVOICE_STATUS_LABELS[r.st] || r.st} size="sm" icon={false} />
                       </Stack>
+                      {/* A phone's visible equivalent of the two swipes: the row's menu. */}
+                      {phone && r.st !== 'paid' && <span className="v-above iv-menu"><Menu label={`${r.business} invoice actions`} items={items} /></span>}
                     </Row>
-                    {r.st !== 'paid' && (
+                    {!phone && r.st !== 'paid' && (
                       <Row gap={2} wrap className="v-above iv-actions">
                         {canPay && <Button size="md" icon="Check" loading={busy === r.key} disabled={!!busy} onClick={() => markPaid(r)} className="iv-pay">Mark paid</Button>}
                         <Button variant="secondary" size="md" icon="Mail01" loading={busy === 'd:' + r.key} disabled={!!busy} onClick={() => draftReminder(r)} className="iv-remind">Draft a reminder</Button>
                         <Button variant="ghost" size="md" icon="ChevronRight" onClick={() => open(r)} className="iv-open">{r.src === 'deal' ? 'Open the deal' : 'Open'}</Button>
                       </Row>
                     )}
-                  </Card>
+                  </div>
                 </SwipeRow>
               );
             })}
@@ -130,10 +145,19 @@ export default function AdminInvoices({ leads = [], projects = [], loading = fal
       <ScrollArea wide className="iv-page">
         {!phone && <Section description={loading && !leads.length ? undefined : `${money(owed)} owed across ${chipCount(all, 'unpaid', now)} ${chipCount(all, 'unpaid', now) === 1 ? 'invoice' : 'invoices'}`} loading={loading && !leads.length} />}
         {phone && <p className="iv-count" aria-live="polite">{loading && !leads.length ? ' ' : `${money(owed)} owed across ${chipCount(all, 'unpaid', now)} ${chipCount(all, 'unpaid', now) === 1 ? 'invoice' : 'invoices'}`}</p>}
-        <Row gap={2} wrap className="iv-chips" role="group" aria-label="Show">
-          {INVOICE_CHIPS.map(c => <Chip key={c.id} label={`${c.label} ${chipCount(all, c.id, now)}`} selected={chip === c.id} onClick={() => setChip(c.id)} className={`iv-chip iv-chip--${c.id}`} />)}
-        </Row>
+        {!phone && all.length > 0 && (
+          <dl className="iv-totals" data-card="totals">
+            <div><dt>Owed</dt><dd data-total="owed">{money(owed)}</dd></div>
+            <div><dt>Past due</dt><dd data-total="past-due" className={sumOf('past-due') ? 'is-late' : ''}>{money(sumOf('past-due'))}</dd></div>
+            <div><dt>Paid, last 30 days</dt><dd data-total="paid30">{money(sumOf('paid30'))}</dd></div>
+          </dl>
+        )}
+        {all.length > 0 && <ListBar segments={SEGS.map(c => ({ ...c, count: chipCount(all, c.id, now) }))} value={chip} onChange={setChip} filter={chipCount(all, 'plans', now) || chip === 'plans' ? { count: chip === 'plans' ? 1 : 0, onOpen: () => setFilterOpen(true) } : null} />}
+        <FilterSheet open={filterOpen} onClose={() => setFilterOpen(false)} noun="invoices" resultCount={rows.length}
+          groups={[{ id: 'show', label: 'Show', single: true, base: 'unpaid', options: INVOICE_CHIPS.map(c => ({ id: c.id, label: c.label, count: chipCount(all, c.id, now) })) }]}
+          value={{ show: chip }} onChange={(_, id) => setChip(id)} onClear={() => setChip('unpaid')} />
         {body}
+        <HoldMenu target={held?.el || null} label={`${held?.name || 'Invoice'} actions`} items={held?.items || []} onClose={() => setHeld(null)} />
       </ScrollArea>
       <style>{ivStyles}</style>
     </PageShell>
@@ -144,8 +168,24 @@ const ivStyles = `
   .iv-count { margin: 0; min-height: var(--v-lh-sm); font-size: var(--v-text-sm); line-height: var(--v-lh-sm); color: var(--v-text-3); }
   .iv-h { margin: 0; display: flex; align-items: center; gap: var(--v-space-2); font-size: var(--v-text-xs); line-height: var(--v-lh-xs); letter-spacing: var(--v-ls-xs); text-transform: uppercase; color: var(--v-text-3); font-weight: var(--v-weight-semibold); }
   .iv-n { font-variant-numeric: tabular-nums; }
-  .iv-rows { display: flex; flex-direction: column; gap: var(--v-space-2); }
-  .iv-row { display: flex; flex-direction: column; gap: var(--v-space-3); position: relative; }
+  /* Flat rows (Less Clutter): a hairline between, no card. */
+  .iv-rows { display: flex; flex-direction: column; }
+  .iv-row { display: flex; flex-direction: column; gap: var(--v-space-2); position: relative; padding: var(--v-space-3) 0; border-bottom: 1px solid var(--v-border); background: var(--v-ground); }
+  .iv-rows > :last-child .iv-row, .iv-rows > .iv-row:last-child { border-bottom: 0; }
+  .iv-row:has(.v-stretch:focus-visible) { outline: 2px solid var(--v-border-focus); outline-offset: 2px; border-radius: var(--v-radius-md); }
+  .iv-menu { position: relative; flex: 0 0 auto; margin-right: calc(-1 * var(--v-space-2)); }
+  /* A computer: three totals, and a row's actions only while it is hovered or holds the focus (they stay in the tab order). */
+  .iv-totals { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--v-space-5); margin: 0; }
+  .iv-totals > div { display: flex; flex-direction: column; gap: var(--v-space-1); min-width: 0; }
+  .iv-totals dt { font-size: var(--v-text-sm); line-height: var(--v-lh-sm); color: var(--v-text-2); }
+  .iv-totals dd { margin: 0; font-family: var(--v-font-display); font-size: var(--v-text-3xl); line-height: var(--v-lh-3xl); letter-spacing: var(--v-ls-3xl); font-weight: var(--v-weight-bold); font-variant-numeric: tabular-nums; color: var(--v-text); }
+  .iv-totals dd.is-late { color: var(--v-status-danger-text); }
+  @media (min-width: 768px) {
+    .iv-row { flex-direction: row; align-items: center; gap: var(--v-space-4); }
+    .iv-row > .v-row:first-of-type { flex: 1 1 auto; }
+    .iv-actions { flex: 0 0 auto; opacity: 0; transition: opacity var(--v-dur-fast) var(--v-ease-out); }
+    .iv-row:hover .iv-actions, .iv-row:focus-within .iv-actions { opacity: 1; }
+  }
   .iv-who { font-size: var(--v-text-sm); line-height: var(--v-lh-sm); color: var(--v-text-3); }
   .iv-label { font-weight: var(--v-weight-semibold); color: var(--v-text); }
   .iv-line { font-size: var(--v-text-sm); line-height: var(--v-lh-sm); color: var(--v-text-2); }

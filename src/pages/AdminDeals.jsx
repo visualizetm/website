@@ -1,17 +1,19 @@
 import { useMemo, useState } from 'react';
 import PhoneOutgoing01 from '@untitled-ui/icons-react/build/esm/PhoneOutgoing01';
-import { Row, Chip,
+import { Button, FilterSheet,
   PageShell, ScrollArea, Section, Stack, Card, IconButton, Pill, EmptyState, NoResults, ErrorState, Stagger, SkeletonBlock, useDelayedLoading, useMediaQuery, useRetry, useToast, CollapsiblePane,
 } from '../ui';
 import { COPY } from '../shared/copy';
 import { useTopBar, useShell } from '../shell/ShellContext';
+import PipelineSegments from '../components/PipelineSegments';
 import ListSearch, { matchesList, matchLine } from '../components/ListSearch';
 import { useSelection, useScreenOrigin, useRestore } from '../shell/nav-history';
 import LeadDetail from '../components/LeadDetail';
 import LeadCard from '../components/LeadCard';
+import { money } from '../shared/format';
 import { effectiveStage } from '../lib/booked';
 import { DEAL_COLUMNS, dealOf, columnOf, daysHere, isStalled, tickPatch, metPatch, checkpointOf } from '../lib/deal';
-import { dealPackageLabel } from '../lib/dealConvert';
+import { dealPackageLabel, dealAmount } from '../lib/dealConvert';
 import { liveNextAction } from '../lib/nextAction';
 import { nextActionKindOf } from '../shared/semantics';
 
@@ -32,10 +34,14 @@ function DealCard({ lead, action, onOpen, onAct, phone, selected }) {
   const days = daysHere(lead);
   const pkg = dealPackageLabel(deal);
   const pill = isStalled(lead)
-    ? <Pill tone="danger" label="Stalled" size="sm" variant="solid" icon={false} />
+    ? <Pill tone="danger" label="Quiet" size="sm" variant="solid" icon={false} />
     : <Pill tone="neutral" label={days === 0 ? 'Today' : `${days} day${days === 1 ? '' : 's'}`} size="sm" icon={false} />;
   /* The phone's one action: a 44px icon button named after the action, so the name and the pill keep their room. */
-  const act = phone && action && !action.doneAt ? <IconButton icon={nextActionKindOf(action.kind).icon} label={action.label} variant="secondary" onClick={() => onAct(lead, action)} className="dl-act" /> : null;
+  /* Less Clutter: a phone row is the name, the package and one pill, with what the deal is worth on the right (a quiet one in red);
+     its action is the record's. A computer's board keeps the action button. */
+  const amt = dealAmount(deal);
+  const act = phone ? <span className={`dl-amt${isStalled(lead) ? ' is-quiet' : ''}`}>{amt ? money(amt) : 'No price'}</span>
+    : action && !action.doneAt ? <IconButton icon={nextActionKindOf(action.kind).icon} label={action.label} variant="secondary" onClick={() => onAct(lead, action)} className="dl-act" /> : null;
   return <LeadCard lead={lead} onOpen={onOpen} selected={selected} pill={pill} line={pkg || 'No package yet'} trailing={act} className={`dl-card${isStalled(lead) ? ' is-stalled' : ''}`} />;
 }
 
@@ -49,6 +55,7 @@ export default function AdminDeals({ leads, submissions = [], loading, error, on
   const { selId, entry: openEntry, open: openSel, close } = useSelection('deals');
   const showSkel = useDelayedLoading(loading);
   const pending = loading && !showSkel;
+  const [filterOpen, setFilterOpen] = useState(false);
   const ctx = useMemo(() => ({ projects: shell?.projects || [], sets: shell?.sets || [] }), [shell?.projects, shell?.sets]);
   const pool = useMemo(() => leads.filter(l => ['booked', 'deal'].includes(effectiveStage(l))).sort((a, b) => Number(isStalled(b)) - Number(isStalled(a)) || daysHere(b) - daysHere(a)), [leads]);
   const [q, setQ] = useState('');
@@ -97,9 +104,14 @@ export default function AdminDeals({ leads, submissions = [], loading, error, on
   return (
     <PageShell className="aa-main aa-main--wide dl-shell">
       <ScrollArea wide className="dl-page">
-        <Section loading={showSkel} description={showSkel ? undefined : q.trim() ? matchLine(pool.length, 'deals', shown.length) : `${pool.length} in play, ${pool.filter(isStalled).length} stalled`} />
+        <PipelineSegments value="deals" counts={shell?.counts || {}} />
+        <Section loading={showSkel} description={showSkel ? undefined : q.trim() ? matchLine(pool.length, 'deals', shown.length) : `${pool.length} in play, ${pool.filter(isStalled).length} quiet`} />
         {!showSkel && !pending && pool.length > 0 && <ListSearch value={q} onChange={setQ} placeholder="Search deals" label="Search deals" className="dl-search" />}
-        {!showSkel && !pending && pool.length > 0 && <Row gap={2} wrap className="dl-chips"><Chip label={`Stalled (${stalledCount})`} icon="Clock" selected={stalledOnly} onClick={() => setStalledOnly(v => !v)} className="dl-stalled-chip" disabled={!stalledCount && !stalledOnly} /></Row>}
+        {/* Less Clutter: the one narrowing a deal list has (only the quiet ones) is behind Filter, beside the search. */}
+        {!showSkel && !pending && pool.length > 0 && <Button variant="secondary" size="md" icon="FilterLines" onClick={() => setFilterOpen(true)} className="dl-filter" aria-label={stalledOnly ? 'Filter, 1 on' : 'Filter'}>{stalledOnly ? 'Filter, 1' : 'Filter'}</Button>}
+        <FilterSheet open={filterOpen} onClose={() => setFilterOpen(false)} noun="deals" resultCount={shown.length}
+          groups={[{ id: 'only', label: 'Only', options: [{ id: 'quiet', label: 'Quiet ones', count: stalledCount }] }]}
+          value={{ only: stalledOnly ? ['quiet'] : [] }} onChange={(_, v) => setStalledOnly(v.includes('quiet'))} onClear={() => setStalledOnly(false)} />
         {showSkel && <Stack gap={4} aria-busy="true" aria-hidden="true"><SkeletonBlock height={44} radius="var(--v-radius-md)" className="lsr-skel" /></Stack>}
         {pending ? null : showSkel ? skeleton
           : error && !leads.length ? <Card><ErrorState title={COPY.error.leads.title} description={COPY.error.leads.description} onRetry={retry} retrying={retrying} /></Card>
@@ -118,8 +130,8 @@ export default function AdminDeals({ leads, submissions = [], loading, error, on
             <Stack gap={4}>
               {groups.filter(g => g.items.length).map(g => (
                 <section key={g.id} aria-label={`${g.label}, ${g.items.length}`}>
-                  <p className="dl-muted">{g.label}, {g.items.length}</p>
-                  <Stagger className="dl-list" cap={4}>{g.items.map(l => card(l, true))}</Stagger>
+                  <h2 className="dl-group">{g.label}<span className="dl-group-n">{g.items.length}</span></h2>
+                  <Stagger className="dl-list v-flat-cards" cap={4}>{g.items.map(l => card(l, true))}</Stagger>
                 </section>
               ))}
             </Stack>
@@ -139,9 +151,15 @@ const dlStyles = `
   .dl-col-label { font-size: var(--v-text-xs); line-height: var(--v-lh-xs); letter-spacing: var(--v-ls-xs); text-transform: uppercase; font-weight: var(--v-weight-bold); color: var(--v-text-3); }
   .dl-col-count { font-size: var(--v-text-xs); font-weight: var(--v-weight-bold); color: var(--v-text-2); font-variant-numeric: tabular-nums; }
   .dl-col-stack, .dl-list { display: flex; flex-direction: column; gap: var(--v-space-2); min-width: 0; }
+  .dl-group { margin: 0 0 var(--v-space-1); display: flex; align-items: baseline; gap: var(--v-space-2); font-size: var(--v-text-xl); line-height: var(--v-lh-xl); letter-spacing: var(--v-ls-xl); font-weight: var(--v-weight-bold); color: var(--v-text); }
+  .dl-group-n { font-size: var(--v-text-md); font-weight: var(--v-weight-semibold); color: var(--v-text-3); }
+  .dl-amt { font-size: var(--v-text-md); line-height: var(--v-lh-md); font-weight: var(--v-weight-semibold); font-variant-numeric: tabular-nums; color: var(--v-text); white-space: nowrap; }
+  .dl-amt.is-quiet { color: var(--v-status-danger-text); }
+  .dl-filter { align-self: flex-start; }
   .dl-col-stack > .v-stagger-item, .dl-list > .v-stagger-item { display: contents; }
   .dl-col-empty { margin: 0; padding: var(--v-space-3); border: 1px dashed var(--v-border); border-radius: var(--v-radius-md); font-size: var(--v-text-xs); color: var(--v-text-3); text-align: center; }
   .dl-card.is-stalled { border-color: var(--v-status-danger-solid); }
+  .v-flat-cards .dl-card.is-stalled { border-color: var(--v-border); }
   .dl-muted { margin: 0 0 var(--v-space-2); font-size: var(--v-text-xs); line-height: var(--v-lh-xs); letter-spacing: var(--v-ls-xs); text-transform: uppercase; font-weight: var(--v-weight-bold); color: var(--v-text-3); }
   .dl-panel { padding: var(--v-space-3); }
   .dl-panel-scroll { padding: 0; }

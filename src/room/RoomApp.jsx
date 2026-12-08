@@ -147,7 +147,7 @@ function Room({ onSignedOut }) {
 
   return (
     <RoomCtx.Provider value={ctx}>
-      <div className={`sh-root lay-root rm-root${focused ? ' is-focused' : ''}`} data-chrome={chrome} data-room={rel.split('/')[1] || 'calls'} data-v-theme={appearance.theme} data-v-motion={appearance.reduce || appearance.reduceOS ? 'reduce' : undefined}>
+      <div className={`sh-root lay-root rm-root${focused ? ' is-focused' : ''}`} data-chrome={chrome} data-room={rel.split('/')[1] || 'calls'} data-v-type="crm" data-v-theme={appearance.theme} data-v-motion={appearance.reduce || appearance.reduceOS ? 'reduce' : undefined}>
         <div className="sh-col">
           <header className={`sh-top${focused ? ' is-focused' : ''}`}>
             <div className="sh-top-left" key={focused ? 'left-f' : 'left-t'}><PageHeader title={bar.title || fallbackTitle} onBack={focused ? back : undefined} /></div>
@@ -157,7 +157,7 @@ function Room({ onSignedOut }) {
           </header>
           <div className={`sh-offline${online ? ' is-hidden' : ''}`} role="status" aria-live="polite">{!online && <><Icon icon="WifiOff" size="var(--v-icon-sm)" /><span>{COPY.offline.banner}</span></>}</div>
           <main key={rel} className="sh-content lay-view rm-content" aria-label={bar.title || fallbackTitle}>{screen}</main>
-          <TabBar tabs={ROOM_TABS} more={false} activeId={tab} counts={counts} countsLoading={(loading && !data) || forced} onGo={(id) => go(TAB_PATH[id] || '/')} hidden={focused} />
+          <TabBar tabs={ROOM_TABS} activeId={tab} counts={counts} countsLoading={(loading && !data) || forced} onGo={(id) => go(TAB_PATH[id] || '/')} hidden={focused} />
         </div>
         <style>{uiStyles + shellFrameStyles + edgeBackStyles + topBarStyles + tabBarStyles + callStepperStyles + objectionStyles + outcomeSheetStyles + declineStyles + roomStyles}</style>
       </div>

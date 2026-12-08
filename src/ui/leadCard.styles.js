@@ -4,6 +4,11 @@
 export const leadCardStyles = `
   .lc { position: relative; display: flex; align-items: center; gap: var(--v-space-2); min-height: 64px; padding: var(--v-space-2) var(--v-space-3); padding-right: calc(var(--v-space-2) + var(--v-tap)); background: var(--v-surface-1); border: 1px solid var(--v-border); border-radius: var(--v-radius-md); color: var(--v-text); cursor: pointer; transition: border-color var(--v-dur-fast) var(--v-ease-out), transform var(--v-dur-fast) var(--v-ease-out), box-shadow var(--v-dur-fast) var(--v-ease-out); }
   .lc--nomenu { padding-right: var(--v-space-3); }
+  /* Flat rows (Less Clutter, rule 6): a list of lead cards inside .v-flat-cards, or a phone's lead list, loses the frames for hairlines. */
+  .v-flat-cards .lc { border: 0; border-bottom: 1px solid var(--v-border); border-radius: 0; background: transparent; box-shadow: none; padding-left: 0; }
+  .v-flat-cards .lc:hover { border-color: var(--v-border); }
+  .v-flat-cards .lc.is-selected { background: var(--v-surface-1); border-radius: var(--v-radius-md); padding-left: var(--v-space-3); }
+  .v-flat-cards > :last-child .lc, .v-flat-cards > .lc:last-child { border-bottom: 0; }
   .lc:hover { border-color: var(--v-border-strong); }
   .lc:has(> .lc-open:focus-visible) { outline: 2px solid var(--v-border-focus); outline-offset: 2px; }
   .lc-open:focus-visible { outline: 0; }
