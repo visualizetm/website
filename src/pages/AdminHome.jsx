@@ -67,7 +67,7 @@ export default function AdminHome({ leads = [], projects = [], sets = [], loadin
         <CronAlarm actionLabel="Open Notifications" onOpen={() => pushRel('/settings/notifications')} />
         <NextUpHome brief={phone} leads={leads} projects={projects} sets={sets} loading={loading} error={error} onRetry={onRetry} onPatchLead={onPatchLead} onPatchProject={onPatchProject} />
         {/* A computer (Less Clutter): the page is a two way grid, Today's Next up wide on the left and a column of small cards on the
-            right (Money, Deals in play, Drafts, Billy today); Recent and the list run under both. On a phone each card is a row of the list. */}
+            right (Money, Deals in play, Drafts); Billy today, Recent and the list run under both. On a phone each card is a row of the list. */}
         {!phone && (
           <aside className="hm-side" aria-label="At a glance">
             <section className="hm-card" data-card="money" aria-label="Money">
@@ -83,9 +83,10 @@ export default function AdminHome({ leads = [], projects = [], sets = [], loadin
               <span className={`hm-card-line${deals.quiet ? ' is-late' : ''}`}>{deals.quiet ? `${deals.quiet} quiet` : 'None quiet'}</span>
             </section>
             <DraftsCard />
-            <BillyToday />
           </aside>
         )}
+        {/* Billy today runs the full width under the grid: its states keep one height only at the width it was drawn for. */}
+        {!phone && <BillyToday />}
         {(loading || recent.length > 0) && (
           <section className="hm-recent" aria-label="Recent" data-card="recent">
             <h2 className="hm-h">Recent</h2>

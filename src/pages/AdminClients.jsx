@@ -158,10 +158,10 @@ export default function AdminClients({
           <Stagger className="cl-grid" cap={6}>{list.map(l => { const st = tileOf(l); const src = logoOf(l); return (
             <HoldRow key={l._id} title={l.business} items={rowMenu(l)}>
               <article className="cl-tile" data-row-id={l._id} data-tone={st.tone}>
-                <button type="button" className="v-stretch" onClick={() => pick(l._id)} aria-label={`Open ${l.business}, ${st.text}`}>{`Open ${l.business}`}</button>
+                <button type="button" className="v-stretch" onClick={() => pick(l._id)} aria-label={`Open ${l.business}`} aria-describedby={`cl-st-${l._id}`}>{`Open ${l.business}`}</button>
                 <LogoTile src={src} name={l.business} fill hint={src ? undefined : 'Add a logo'} />
                 <span className="cl-tile-name">{l.business}</span>
-                <span className="cl-tile-status"><span className="cl-tile-dot" style={{ background: DOT[st.tone] }} aria-hidden="true" />{st.text}</span>
+                <span className="cl-tile-status" id={`cl-st-${l._id}`}><span className="cl-tile-dot" style={{ background: DOT[st.tone] }} aria-hidden="true" />{st.text}</span>
               </article>
             </HoldRow>); })}</Stagger>
         ) : (
@@ -186,6 +186,7 @@ const clStyles = `
   .cl-grid > .v-stagger-item, .cl-grid > .v-swipe { min-width: 0; }
   .cl-tile { position: relative; display: flex; flex-direction: column; gap: var(--v-space-1); min-width: 0; }
   .cl-tile .v-logo-tile { margin-bottom: var(--v-space-1); }
+  .cl-tile > :not(.v-stretch) { pointer-events: none; } /* the tile's one control is its stretched button */
   .cl-tile-skel { aspect-ratio: 4 / 3; width: 100%; }
   .cl-tile-name { font-size: var(--v-text-tile, var(--v-text-md)); line-height: var(--v-lh-md); font-weight: var(--v-weight-semibold); color: var(--v-text); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .cl-tile-status { display: flex; align-items: center; gap: var(--v-space-2); font-size: var(--v-text-sm); line-height: var(--v-lh-sm); color: var(--v-text-2); min-width: 0; }

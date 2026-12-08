@@ -203,7 +203,8 @@ for (const width of [390, 1280]) {
   await page.waitForSelector('.rc-docs-row', { timeout: 8000 });
   const all = await page.$$eval('.rc-docs-row', e => e.map(x => ({ id: x.dataset.docId, client: x.querySelector('.rc-docs-client')?.textContent || '' })));
   ok(all.length >= 6 && all.every(r => r.client) && all.some(r => r.client === 'Lead Business 12'), `Docs across every client, each row naming its client (${all.length} rows)`);
-  await page.getByLabel('Client', { exact: true }).selectOption({ label: 'Lead Business 12' }).catch(() => {});
+  /* Less Clutter: the client is a choice in the Filter sheet. */
+  await page.locator('.ad-bar .v-lbar-filter').click(); await page.waitForTimeout(450); await page.locator('.v-fsheet [data-opt^="client:"]', { hasText: 'Lead Business 12' }).first().click(); await page.waitForTimeout(200); await page.locator('.v-fsheet-show').click();
   await page.waitForTimeout(300);
   ok(await page.$$eval('.rc-docs-row', e => e.map(x => x.dataset.docId).join()) === 'DOC6', 'the client filter narrows to that client');
 

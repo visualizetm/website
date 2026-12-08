@@ -58,7 +58,7 @@ export default function Sidebar({ collapsed, canToggle = true, onToggle, activeI
       </div>
       <div className="sh-side-groups">
         {groups.map(g => (
-          <div key={g.id} role="group" aria-label={GROUP_LABEL[g.id] || 'Numbers and calendar'} className="sh-group-items" data-group={g.id}>
+          <div key={g.id} role="group" aria-label={GROUP_LABEL[g.id] || 'Pipeline'} className="sh-group-items" data-group={g.id}>
             {GROUP_LABEL[g.id] && !collapsed && <span className="sh-side-label">{GROUP_LABEL[g.id]}</span>}
             {(collapsed || !GROUP_LABEL[g.id]) && <span className="sh-side-rule" aria-hidden="true" />}
             {g.items.filter(n => n.id !== 'teamday' || knowsBilly() !== false).map(item)}{/* a studio with no caller has no such row, as on Home */}

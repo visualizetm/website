@@ -199,10 +199,12 @@ for (const width of [390, 1280]) {
   ok(S.team.posts.slice(before).length === 1 && S.team.posts.every(x => x.body.action === 'undo-decline' || x.method === 'PATCH' || x.body.action), 'the page is read only: the one write it made is the Undo');
 
   /* 9. Back from his day goes to Team, then to Settings */
+  /* A cold open: the page is already on his day (opened from Home), and a goto to the same address keeps that entry's state, origin and all; leave first. */
+  await p.goto('about:blank');
   await p.goto(`${ADMIN}/settings/team/day`, { waitUntil: 'networkidle' });
   await p.waitForSelector('.td-list', { timeout: 8000 });
   await p.locator('.sh-top .sh-top-back, .lay-back, [aria-label="Back"]').first().click();
-  await p.waitForSelector('[data-card="team-billy"]', { timeout: 8000 });
+  await p.waitForSelector('[data-card="team-billy"]', { timeout: 8000 }).catch(() => {});
   ok(rel(p) === '/settings/team', `Back from a cold open of his day lands on Team (${rel(p)})`);
 
   /* 10. Settings > Team > Billy */

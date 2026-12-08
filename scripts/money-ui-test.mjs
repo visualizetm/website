@@ -223,7 +223,7 @@ for (const w of WIDTHS) {
     const w2 = writes.find(x => x.api === 'lead' && x.set?.checklists);
     const t2 = (w2?.set?.checklists || []).flatMap(l => l.items).find(i => i.text === 'Send the proof');
     const d2 = t2 && new Date(t2.due);
-    ok(!!t2 && d2.getHours() === 9 && d2.getTime() > Date.now() && t2.remindAt === t2.due, `one checklists write: due tomorrow 9:00 with the reminder at the time (${t2 && t2.due})`);
+    ok(!!t2 && Number(d2.toLocaleString('en-US', { timeZone: 'America/New_York', hour: 'numeric', hourCycle: 'h23' })) === 9 && d2.getTime() > Date.now() && t2.remindAt === t2.due, `one checklists write: due tomorrow 9:00 with the reminder at the time (${t2 && t2.due})`);
     ok(await page.locator('.tc-sheet').count() === 0, 'and the composer closes');
     await ctx.close();
   }

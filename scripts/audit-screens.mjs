@@ -35,7 +35,7 @@ const openPlannerPost = (id, text) => async (p, w) => {
 };
 const plannerEditorRegion = (w) => (w < 768 ? '.sh-content' : '.v-sheet');
 /* A tab on a computer, a row button on a phone (Settings is a list of rows there). */
-export const tab = async (page, name) => { const t = page.getByRole('tab', { name: new RegExp('^' + name) }); if (await t.count()) return click(t, 3000); return click(page.locator('.sh-content').getByRole('button', { name: new RegExp('^' + name) }), 3000); };
+export const tab = async (page, name) => { const t = page.getByRole('tab', { name: new RegExp('^' + name) }); if (await t.count()) return click(t, 3000); const b = page.locator('.sh-content').getByRole('button', { name: new RegExp('^' + name) }); if (await b.count()) return click(b, 3000); /* Less Clutter renamed some Settings rows (Integrations is Connections, Data is Import and export): their data-tab is the old id */ return click(page.locator(`.sh-content [data-tab="${name.toLowerCase().split(' ')[0]}"]`), 3000); };
 /* The record's sections (UI simplification, part A): a tab on a computer, a row button on a phone. */
 /* A phone's record is a first screen (the header, the strip and the stage's own section) with a row per other section; a row opens that section on
    a screen of its own. To reach a section: if its row is not here we are on another section's screen, so go Back to the first screen, then press the row.
