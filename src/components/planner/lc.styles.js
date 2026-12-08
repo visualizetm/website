@@ -33,4 +33,16 @@ export const lcStyles = `
   .pl-sheet-head--confirm .pl-sheet-title { flex: 1; text-align: center; }
   .pl-sheet-ok { color: var(--v-red-highlight); }
   .pl-idea { padding: var(--v-space-3) 0; border-bottom: 1px solid var(--v-border); display: flex; flex-direction: column; gap: var(--v-space-2); }
+  /* The post page (Post it). */
+  .pl-ph { display: flex; align-items: center; gap: var(--v-space-3); }
+  .pl-ph-thumb { flex: 0 0 72px; width: 72px; height: 72px; border-radius: var(--v-radius-md); overflow: hidden; }
+  .pl-ph-thumb .pl-media { width: 100%; height: 100%; }
+  .pl-ph-main { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+  .pl-ph-title { font-family: var(--v-font-display); font-size: var(--v-text-xl); line-height: var(--v-lh-xl); letter-spacing: var(--v-ls-xl); font-weight: var(--v-weight-bold); color: var(--v-text); overflow-wrap: anywhere; }
+  .pl-ph-when { font-size: var(--v-text-sm); line-height: var(--v-lh-sm); color: var(--v-text-2); }
+  .pl-ph-when.is-green { color: var(--v-status-booked-text); font-weight: var(--v-weight-semibold); }
+  .pl-quiet { display: flex; flex-direction: column; gap: var(--v-space-1); padding-top: var(--v-space-3); border-top: 1px solid var(--v-border); }
+  .pl-quiet .pl-words { color: var(--v-text-2); }
+  .pl-tl-line { margin: 0; }
+  .pl-robnote-line { margin: 0; font-size: var(--v-text-sm); line-height: var(--v-lh-sm); color: var(--v-text-2); }
 `;

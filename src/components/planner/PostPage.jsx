@@ -1,20 +1,21 @@
 import { useMemo, useState } from 'react';
 import Check from '@untitled-ui/icons-react/build/esm/Check';
 import Copy01 from '@untitled-ui/icons-react/build/esm/Copy01';
+import Eye from '@untitled-ui/icons-react/build/esm/Eye';
 import { COPY } from '../../shared/copy';
 import { IgPost, StatusPill, Segmented, Layer, Sheet, Media, platformNames } from './parts';
 import { ChangeSheet } from './Review';
 import { AdBody } from './Ads';
-import { canPostIt, postItSteps, captionText, timelineOf, hasPrevious, shortDate, statusKey, kindOf } from '../../lib/plannerView';
+import { canPostIt, postItSteps, captionText, timelineOf, hasPrevious, shortDate, statusKey, kindOf, shortTitle, whenWords } from '../../lib/plannerView';
 import { saveMedia, saveMany } from '../../lib/share';
 import { slidesOf, carouselAllowed } from '../../shared/slides';
 import { carouselNote } from '../../lib/carousel';
 
-/* The post page (Planner v2, part 1 F): focused. The status and the date,
- * the first draft beside the new version when Rob answered a change, the
- * post drawn as on Instagram, the words with Copy, the two decisions on a
- * post waiting for them, Post it in 4 taps on an approved post dated today
- * or earlier, and the timeline. */
+/* The post page (Planner v2, part 1 F; Less Clutter): focused. A 72px thumbnail, the title and when it goes out. On an approved post
+ * (Post it): the four numbered steps first (Save, Copy the caption with its hashtags, Open Instagram, Tell Rob it's up), the caption
+ * and hashtags as one quiet block, and the whole post behind the eye. On any other: the first draft beside the new version when Rob
+ * answered a change, the post drawn as on Instagram, the words with Copy, the two decisions on a post waiting for them. The history is
+ * one line. */
 
 const longDate = (key) => {
   const [y, m, d] = String(key || '').split('-').map(Number);
@@ -93,8 +94,8 @@ function PostIt({ item, client, decide, toast, onPosted }) {
     }
   };
   return (
-    <section className="pl-card pl-postit" aria-labelledby="pl-postit-h">
-      <h2 className="pl-card-title" id="pl-postit-h">{P.postItTitle}</h2>
+    <section className="pl-sec pl-postit" aria-labelledby="pl-postit-h">
+      <h2 className="pl-sec-h" id="pl-postit-h">{P.postItTitle}</h2>
       <ol className="pl-steps">
         {steps.map((s, i) => {
           const isDone = !!done[s.id] || (s.id === 'posted' && item.status === 'posted');
@@ -124,18 +125,12 @@ function PostIt({ item, client, decide, toast, onPosted }) {
   );
 }
 
+/* The history as one line (Less Clutter): Rob made it, then where it stands, then when it went or goes up. */
 function Timeline({ item }) {
   const T = COPY.planner.post.tl;
   const steps = timelineOf(item);
   const text = (s) => (s.id === 'posted' ? T.posted(shortDate(s.at)) : s.id === 'goesUp' ? T.goesUp(shortDate(s.at)) : T[s.id]);
-  return (
-    <section className="pl-card" aria-labelledby="pl-tl-h">
-      <h2 className="pl-h2" id="pl-tl-h">{COPY.planner.post.timeline}</h2>
-      <ol className="pl-tl">
-        {steps.map(s => <li key={s.id} className={`pl-tl-step${s.done ? ' is-done' : ''}`}><span className="pl-tl-dot" aria-hidden="true" />{text(s)}{s.done && <span className="v-sr-only">, done</span>}</li>)}
-      </ol>
-    </section>
-  );
+  return <p className="pl-muted pl-tl-line">{steps.map(text).filter(Boolean).join(' · ')}</p>;
 }
 
 export default function PostPage({ item, client, today, decide, toast }) {
@@ -154,6 +149,10 @@ export default function PostPage({ item, client, today, decide, toast }) {
   const when = useMemo(() => [longDate(kindOf(item) === 'ad' ? (item.ad?.startDate || item.date) : item.date) || P.noDate, item.time, platformNames(item).join(', ')].filter(Boolean).join(' · '), [item, P.noDate]);
   const waiting = item.status === 'review';
   const key = statusKey(item);
+  /* Post it: an approved post they can post (or one they just did here) shows the four steps first and the whole post behind the eye. */
+  const postable = !!decide && !isAd && (canPostIt(item, today) || postedHere || (item.status === 'approved'));
+  const [peek, setPeek] = useState(false);
+  const whenLine = [whenWords(item, today), platformNames(item).join(', ')].filter(Boolean).join(', ');
 
   const approve = async () => {
     setBusy(true); setError('');
@@ -172,9 +171,15 @@ export default function PostPage({ item, client, today, decide, toast }) {
 
   return (
     <div className="pl-screen pl-postpage">
-      <div className="pl-pills">
-        <StatusPill item={item} />
-        <span className="pl-muted">{when}</span>
+      {/* Less Clutter: the thumbnail, the title and when it goes out (green once it is theirs to post), and the eye that shows the whole post. */}
+      <div className="pl-ph">
+        <span className="pl-ph-thumb"><Media item={item} crop="1x1" /></span>
+        <span className="pl-ph-main">
+          <span className="pl-ph-title">{shortTitle(item)}</span>
+          <span className={`pl-ph-when${postable ? ' is-green' : ''}`}>{postable ? whenLine : when}</span>
+          {!postable && <StatusPill item={item} />}
+        </span>
+        {postable && <button type="button" className="pl-iconbtn pl-eye" onClick={() => setPeek(true)} aria-label={P.seeWhole} aria-haspopup="dialog"><Eye width={20} height={20} aria-hidden="true" /></button>}
       </div>
 
       {prev && !isAd && (
@@ -184,10 +189,10 @@ export default function PostPage({ item, client, today, decide, toast }) {
         </>
       )}
 
-      {isAd ? <AdBody item={item} /> : <IgPost item={item} client={client} draft={prev && draft === 'first' ? prev : null} onSlide={setSlide} />}
+      {isAd ? <AdBody item={item} /> : !postable && <IgPost item={item} client={client} draft={prev && draft === 'first' ? prev : null} onSlide={setSlide} />}
 
-      {words && !isAd && !(prev && draft === 'first') && (
-        <section className="pl-card" aria-labelledby="pl-words-h">
+      {words && !isAd && !postable && !(prev && draft === 'first') && (
+        <section className="pl-sec" aria-labelledby="pl-words-h">
           <div className="pl-card-head">
             <h2 className="pl-h2" id="pl-words-h">{P.words}</h2>
             <button type="button" className="pl-btn pl-btn--secondary pl-btn--sm pl-copy" onClick={() => copy(words)}>{copied ? <Check width={16} height={16} aria-hidden="true" /> : <Copy01 width={16} height={16} aria-hidden="true" />}{copied ? P.copied : P.copy}</button>
@@ -196,11 +201,12 @@ export default function PostPage({ item, client, today, decide, toast }) {
         </section>
       )}
 
-      {item.note && <p className="pl-card pl-robnote-card"><span className="pl-label">{P.fromRob}</span>{item.note}</p>}
-      {item.clientNote && key === 'changes' && <p className="pl-card"><span className="pl-label">{P.yourNote}</span>{item.clientNote}</p>}
+      {item.note && <p className="pl-robnote-line"><span className="pl-fromrob-who">{P.fromRob}</span> {item.note}</p>}
+      {item.clientNote && key === 'changes' && <p className="pl-robnote-line"><span className="pl-fromrob-who">{P.yourNote}</span> {item.clientNote}</p>}
 
       {!waiting && !isAd && !canPostIt(item, today) && !postedHere && P.settled[key] && <p className="pl-muted">{P.settled[key]}</p>}
       {decide && (canPostIt(item, today) || postedHere) && <PostIt item={item} client={client} decide={decide} toast={toast} onPosted={() => setPostedHere(true)} />}
+      {postable && words && <div className="pl-quiet"><p className="pl-label">{P.words}</p><p className="pl-words">{words}</p></div>}
 
       {!isAd && <Timeline item={item} />}
 
@@ -213,7 +219,8 @@ export default function PostPage({ item, client, today, decide, toast }) {
           </div>
         </Layer>
       )}
-      {asking && <ChangeSheet onClose={() => setAsking(false)} onSend={sendChange} />}
+      {asking && <ChangeSheet onClose={() => setAsking(false)} onSend={sendChange} slideLine={slidesOf(item).length > 1 ? C.review.pictureOf(slide + 1, slidesOf(item).length) : ''} />}
+      {peek && <Sheet title={P.seeWhole} onClose={() => setPeek(false)} className="pl-peek"><IgPost item={item} client={client} onSlide={setSlide} /></Sheet>}
     </div>
   );
 }
