@@ -35,7 +35,9 @@ const HSCROLL_OK = ['.rc-pf-actions', '.rc-quick', '.li-tablewrap', '.v-tabs', '
   // Review links: the landing's testimonial track scrolls sideways on a phone with the next card peeking (the brief's ask), so its slides may run past the edge.
   '.ht-track', '.bt-row', '.pk-tiers', '.pj-track-row',
   // Carousel job: the client's carousel track and the editor's slide strip are sideways scrollers by design; each still has to fit the screen itself.
-  '.pl-car-track', '.ss-strip', '.ps-pics'];
+  '.pl-car-track', '.ss-strip', '.ps-pics',
+  // Less Clutter: Home's Recent row scrolls sideways on a phone, each card still checked.
+  '.hm-recent-row'];
 // Decorative elements meant to spill past their own edge and be clipped by
 // an overflow:hidden parent (a glow, a background flourish): a real position
 // past the viewport, but never a page-level overflow (Site Prompt 3, Part 5).

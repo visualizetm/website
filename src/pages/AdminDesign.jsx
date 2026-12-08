@@ -349,7 +349,8 @@ const dsStyles = `
   .ds-table th { font-weight: var(--v-weight-bold); letter-spacing: var(--v-ls-xs); text-transform: uppercase; }
   .ds-table td code { padding: 0 4px; }
   .ds-swatches { display: flex; flex-wrap: wrap; gap: var(--v-space-3); }
-  .ds-swatch { display: flex; align-items: center; gap: var(--v-space-2); font-size: var(--v-text-sm); color: var(--v-text-2); }
+  .ds-swatch { display: flex; align-items: center; gap: var(--v-space-2); font-size: var(--v-text-sm); color: var(--v-text-2); min-width: 0; max-width: 100%; }
+  .ds-swatch code { min-width: 0; overflow-wrap: anywhere; } /* a long value (a glass colour-mix) wraps at 320 instead of leaving the screen */
   .ds-chip { width: 28px; height: 28px; border-radius: var(--v-radius-sm); border: 1px solid var(--v-border-strong); display: inline-block; }
   .ds-row { display: flex; align-items: center; gap: var(--v-space-3); flex-wrap: wrap; }
   .ds-primary { display: inline-flex; align-items: center; gap: var(--v-space-2); min-height: var(--v-control-h); padding: 0 var(--v-space-5); border-radius: var(--v-radius-md); cursor: pointer;
