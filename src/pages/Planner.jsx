@@ -204,13 +204,12 @@ export default function Planner({ api = '/api/planner', onSignIn, back: panelHom
 
   return (
     <div className="pl lay-root" data-v-type="crm" data-chrome={focused ? 'focused' : 'tabs'} data-bar={focused && ready ? '1' : undefined}>
-      <TopBar client={client} focused={focused} title={focusTitle} onBack={back} portal={portal} close={reviewing}
-        right={reviewing && ready && pos ? <span className="pl-top-count" aria-live="polite">{C.review.of(pos.i, pos.n)}</span>
-          : !focused && ready && !readOnly && tab === 'home' ? <button type="button" className="pl-iconbtn pl-gear" onClick={() => setAlertsOpen(true)} aria-label={C.settingsOpen} aria-haspopup="dialog"><Settings01 width={20} height={20} aria-hidden="true" /></button> : null} />
+      <TopBar client={client} focused={focused} title={reviewing && ready && pos ? C.review.of(pos.i, pos.n) : focusTitle} onBack={back} portal={portal} close={reviewing}
+        right={!focused && ready && !readOnly && tab === 'home' ? <button type="button" className="pl-iconbtn pl-gear" onClick={() => setAlertsOpen(true)} aria-label={C.settingsOpen} aria-haspopup="dialog"><Settings01 width={20} height={20} aria-hidden="true" /></button> : null} />
       <div className="pl-main" id="pl-main">
         {state === 'loading' && <Skeleton kind={reviewing ? 'review' : tab === 'home' ? 'home' : tab === 'plan' ? 'grid' : 'list'} />}
         {state === 'error' && <ErrorBox onRetry={() => load(month)} />}
-        {ready && reviewing && <ReviewScreen key="review" items={items} client={client} decide={readOnly ? null : decide} onDone={back} onPos={setPos} />}
+        {ready && reviewing && <ReviewScreen key="review" items={items} client={client} decide={readOnly ? null : decide} onDone={back} onPos={setPos} toast={setToast} today={today} startAt={params.get('at') || ''} onCalendar={() => setParams({ tab: 'calendar' }, { replace: true })} />}
         {ready && !reviewing && postId && (
           openItem
             ? <PostPage key={postId} item={openItem} client={client} today={today} decide={readOnly ? null : decide} toast={setToast} />
