@@ -41,7 +41,7 @@ export default function FilterSheet({ open, onClose, title = 'Filter', groups = 
             {g.options.map(o => {
               const on = chosen(g, o.id);
               return (
-                <li key={o.id}>
+                <li key={o.id} role="none">
                   <button type="button" className={`v-fsheet-opt${on ? ' is-on' : ''}`} role={g.single ? 'radio' : 'checkbox'} aria-checked={on} onClick={() => toggle(g, o.id)} data-opt={`${g.id}:${o.id}`}>
                     <span className="v-fsheet-label">{o.label}</span>
                     {typeof o.count === 'number' && <span className="v-fsheet-n">{o.count}</span>}

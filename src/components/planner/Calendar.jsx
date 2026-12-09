@@ -76,7 +76,7 @@ export default function CalendarScreen({ items, month, today, day, seg, onSeg, o
         <Sheet title={K.views} onClose={() => setMenu(false)}>
           <ul className="pl-setrows" role="radiogroup" aria-label={K.views}>
             {VIEWS.map(v => (
-              <li key={v}><button type="button" role="radio" aria-checked={view === v} className="pl-setrow" onClick={() => pick(v)}>
+              <li key={v} role="none"><button type="button" role="radio" aria-checked={view === v} className="pl-setrow" onClick={() => pick(v)}>
                 <span className="pl-setrow-name">{K.view[v]}</span>{view === v && <Check width={18} height={18} aria-hidden="true" />}
               </button></li>
             ))}

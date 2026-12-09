@@ -31,7 +31,8 @@ export const plannerStyles = `
 
   /* Buttons (the kit's Button look). */
   .pl-btn { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: var(--v-space-2); min-height: var(--v-control-h); min-width: var(--v-tap); padding: 0 var(--v-space-4); border-radius: var(--v-radius-md); border: 1px solid var(--v-red-hover); background: var(--v-red-hover); color: var(--v-text-on-red); font-family: var(--v-font-body); font-size: var(--v-text-sm); line-height: var(--v-lh-sm); font-weight: var(--v-weight-bold); text-decoration: none; cursor: pointer; white-space: nowrap; -webkit-tap-highlight-color: transparent; touch-action: manipulation; transition: background var(--v-dur-fast) var(--v-ease-out), transform var(--v-dur-fast) var(--v-ease-out); }
-  .pl-btn:hover:not(:disabled) { background: var(--v-red); border-color: var(--v-red); }
+  /* Hover keeps the red that holds 4.5:1 under white text (the lighter --v-red measured 4.27 at 17px bold, and a tap leaves :hover on a phone); only the border lifts. */
+  .pl-btn:hover:not(:disabled) { border-color: var(--v-red); }
   .pl-btn:active:not(:disabled) { transform: scale(0.97); }
   .pl-btn:focus-visible, .pl-iconbtn:focus-visible, .pl-seg-opt:focus-visible, .pl-chip:focus-visible, .pl-tab:focus-visible, .pl-day:focus-visible, .pl-step-btn:focus-visible { outline: 2px solid var(--v-border-focus); outline-offset: 2px; }
   .pl-btn:disabled { opacity: 0.5; cursor: not-allowed; }

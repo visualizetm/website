@@ -45,7 +45,7 @@ export function ChangeSheet({ onClose, onSend, slideLine = '' }) {
     )}>
       <ul className="pl-setrows" role="radiogroup" aria-label={T.title}>
         {REASONS.map(id => (
-          <li key={id}>
+          <li key={id} role="none">
             <button type="button" role="radio" aria-checked={reason === id} className={`pl-setrow pl-reason${reason === id ? ' is-on' : ''}`} data-reason={id} onClick={() => { setReason(reason === id ? '' : id); setError(''); }}>
               <span className="pl-setrow-name">{T.rows[id]}{id === 'photo' && slideLine && <span className="pl-reason-sub">{slideLine}</span>}</span>
               {reason === id && <Check width={18} height={18} aria-hidden="true" />}
