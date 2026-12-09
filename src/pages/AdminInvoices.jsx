@@ -83,7 +83,7 @@ export default function AdminInvoices({ leads = [], projects = [], loading = fal
     /* The loaded shape: the totals on a computer, the segment, a section header over flat rows of three lines. */
     <Stack gap={4} aria-busy="true" aria-hidden="true">
       {!phone && <div className="iv-totals">{[0, 1, 2].map(i => <div key={i}><SkeletonBlock width={72} height={18} /><SkeletonBlock width={96} height={30} /></div>)}</div>}
-      <ListBar.Skeleton filter />
+      <ListBar.Skeleton filter width={271} />
       <Stack gap={2}>
         <SkeletonBlock width={96} height={16} />
         <div className="iv-rows">{[0, 1, 2].map(i => <div key={i} className="iv-row"><SkeletonText lines={3} /></div>)}</div>

@@ -28,8 +28,9 @@ export default function ListBar({ segments = [], value, onChange, label = 'Show'
   );
 }
 /** The skeleton of a ListBar: the segment, and the Filter button when the list has one. */
-ListBar.Skeleton = function ListBarSkeleton({ filter = false }) {
-  return <div className="v-lbar" aria-hidden="true"><span className="v-skel v-lbar-seg v-lbar-skel" />{filter && <span className="v-skel v-lbar-skel v-lbar-skel--btn" />}</div>;
+/** `width`: the segment's width on a computer (it is as wide as its own labels there), so the skeleton lines up with the loaded bar. */
+ListBar.Skeleton = function ListBarSkeleton({ filter = false, width }) {
+  return <div className="v-lbar" aria-hidden="true"><span className="v-skel v-lbar-seg v-lbar-skel" style={width ? { '--v-lbar-skel-w': `${width}px` } : undefined} />{filter && <span className="v-skel v-lbar-skel v-lbar-skel--btn" />}</div>;
 };
 
 export const listBarStyles = `
@@ -38,6 +39,6 @@ export const listBarStyles = `
   .v-lbar-filter { flex: 0 0 auto; }
   .v-lbar-skel { display: block; height: calc(var(--v-tap) + 6px); border-radius: var(--v-radius-md); }
   .v-lbar-skel--btn { flex: 0 0 var(--v-tap); height: var(--v-control-h); }
-  @media (min-width: 768px) { .v-lbar-skel--btn { flex-basis: 96px; } }
-  @media (min-width: 768px) { .v-lbar-seg { flex: 0 1 auto; width: auto; max-width: 480px; } .v-lbar .v-seg--full { display: inline-flex; width: auto; } .v-lbar .v-seg--full .v-seg-opt { flex: 0 1 auto; } .v-lbar-skel.v-lbar-seg { width: 320px; flex: 0 0 auto; } }
+  @media (min-width: 768px) { .v-lbar-skel--btn { flex-basis: 94px; } }
+  @media (min-width: 768px) { .v-lbar-seg { flex: 0 1 auto; width: auto; max-width: 480px; } .v-lbar .v-seg--full { display: inline-flex; width: auto; } .v-lbar .v-seg--full .v-seg-opt { flex: 0 1 auto; } .v-lbar-skel.v-lbar-seg { width: var(--v-lbar-skel-w, 320px); flex: 0 0 auto; } }
 `;

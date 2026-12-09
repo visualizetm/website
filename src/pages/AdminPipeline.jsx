@@ -43,7 +43,7 @@ export function Dash({ title, action, children, className = '', 'data-card': dc 
 export function DashSkeleton({ cards = 6, stats = 0, funnel = false }) {
   return (
     <div className="dash-grid" aria-busy="true" aria-hidden="true">
-      {stats > 0 && <div className="dash-stats dash-card--wide">{Array.from({ length: stats }, (_, i) => <Card key={i} className="v-stat"><SkeletonBlock width={40} height={40} radius="var(--v-radius-md)" /><SkeletonBlock width={72} height={28} /><SkeletonBlock width="80%" height={14} /></Card>)}</div>}
+      {stats > 0 && <div className="dash-stats dash-card--wide">{Array.from({ length: stats }, (_, i) => <Card key={i} className="v-stat"><SkeletonBlock width={40} height={40} radius="var(--v-radius-md)" /><SkeletonBlock width={72} height={28} /><SkeletonBlock width="80%" height={24} /></Card>)}</div>}
       {funnel && <Card className="dash-card dash-card--wide dash-card--funnel"><div className="dash-card-head"><SkeletonBlock width={80} height={14} /></div><SkeletonBlock width="100%" height={56} radius="var(--v-radius-md)" /><SkeletonBlock width="60%" height={44} radius="var(--v-radius-pill)" /></Card>}
       {Array.from({ length: cards }, (_, i) => <Card key={i} className="dash-card"><div className="dash-card-head"><SkeletonBlock width={120} height={14} /></div><SkeletonBlock width="100%" height={53} radius="var(--v-radius-md)" /><SkeletonBlock width="100%" height={53} radius="var(--v-radius-md)" /><SkeletonBlock width="100%" height={53} radius="var(--v-radius-md)" /></Card>)}
     </div>

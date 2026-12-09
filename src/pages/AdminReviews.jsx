@@ -273,7 +273,7 @@ export default function AdminReviews({ leads = [], projects = [], submissions = 
         <Section loading={loading} description={loading ? undefined : (searching || filter !== 'all') ? matchLine(clients.length, 'clients', list.length) : summary}>
           <Stack gap={3}>
             <ListSearch className="cl-search" placeholder="Search clients" value={q} onChange={setQ} label="Search clients" />
-            {loading && <ListBar.Skeleton filter />}
+            {loading && <ListBar.Skeleton filter width={276} />}
             {clients.length > 0 && <ListBar segments={REVIEW_SEGS.map(c => ({ ...c, count: segCounts[c.id] }))} value={searching ? '' : seg} onChange={(id) => { setQ(''); setPicked(id); }} filter={{ count: filter !== 'all' ? 1 : 0, onOpen: () => setFilterOpen(true) }} className="rv-bar" />}
           </Stack>
         </Section>

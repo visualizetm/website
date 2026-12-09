@@ -89,7 +89,7 @@ export default function AdminDocs({ lead = null, forClient = false, leads = [], 
     body = (
       <div className="ad-skel" aria-busy="true" aria-hidden="true">
         <SkeletonBlock height={44} radius="var(--v-radius-md)" className="lsr-skel" />
-        <ListBar.Skeleton filter />
+        <ListBar.Skeleton filter width={246} />
         <div className="ad-groups">{(perClient ? rowH.slice(0, 5).map(h => [h]) : [rowH.slice(0, phone ? 4 : 5)]).map((hs, i) => <section key={i} className="ad-group"><p className="ad-group-h"><SkeletonBlock width={72} height={16} /></p><div className="ad-rows">{rows(hs)}</div></section>)}</div>
       </div>
     );

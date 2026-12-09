@@ -141,7 +141,7 @@ export default function AdminClients({
         <Section loading={loading} description={loading ? undefined : (searching || filter !== 'all') ? matchLine(clients.length, 'clients', list.length) : summary} action={phone ? null : <Button icon={Plus} onClick={() => setCreating(true)} className="cl-add">Add client</Button>}>
           <Stack gap={3}>
             <ListSearch className="cl-search" placeholder="Search clients" value={q} onChange={setQ} label="Search clients" />
-            {loading ? <ListBar.Skeleton filter /> : clients.length > 0 && <ListBar segments={SEGS.map(c => ({ ...c, count: segCounts[c.id] }))} value={searching ? '' : seg} onChange={(id) => { setQ(''); setSeg(id); }} filter={{ count: filter !== 'all' ? 1 : 0, onOpen: () => setFiltersOpen(true) }} className="cl-bar" />}
+            {loading ? <ListBar.Skeleton filter width={290} /> : clients.length > 0 && <ListBar segments={SEGS.map(c => ({ ...c, count: segCounts[c.id] }))} value={searching ? '' : seg} onChange={(id) => { setQ(''); setSeg(id); }} filter={{ count: filter !== 'all' ? 1 : 0, onOpen: () => setFiltersOpen(true) }} className="cl-bar" />}
           </Stack>
         </Section>
         {pending ? null : showSkel ? (

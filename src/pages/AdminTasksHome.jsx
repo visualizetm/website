@@ -185,15 +185,15 @@ function NextUpSkeleton({ phone = false }) {
   return (
     <Stack gap={5} aria-busy="true" aria-hidden="true">
       {/* The search and the chips a computer opens with (prompt 3 of 3): same wrappers, same heights; a phone has neither (Less Clutter). */}
-      {!phone && <Stack gap={2} className="nu-filters"><SkeletonBlock height={44} radius="var(--v-radius-md)" /><Row gap={2} wrap>{TASK_CHIPS.map(c => <SkeletonBlock key={c.id} width={c.label.length * 8 + 40} height={44} radius="var(--v-radius-pill)" />)}</Row></Stack>}
-      {SKEL_SECTIONS.map(([label, n, kind, bars = []], si) => (
+      {!phone && <Stack gap={2} className="nu-filters"><SkeletonBlock height={44} radius="var(--v-radius-md)" /><Row gap={2} wrap>{TASK_CHIPS.map((c, i) => <SkeletonBlock key={c.id} width={[75, 72, 84, 86, 79][i] || c.label.length * 8 + 40} height={44} radius="var(--v-radius-pill)" />)}</Row></Stack>}
+      {SKEL_SECTIONS.map(([label, n, kind, bars0 = []], si) => { const bars = !phone && si === 0 ? [0] : bars0; return (
         <Stack gap={2} key={label}>
           <Row gap={2} align="center" className="nu-sec-head"><SkeletonBlock width={label.length * 8} height={14} />{n > 0 && <SkeletonBlock width={24} height={27} radius="var(--v-radius-pill)" />}</Row>
           {kind === 'act' && label === 'Coming up' && <SkeletonBlock width={80} height={16} />}
           {n === 0 && <p className="nu-clear"><SkeletonBlock width={96} height={14} style={{ margin: '3px 0' }} /></p>}
           {Array.from({ length: n }, (_, i) => (kind === 'act' ? actRow(i, si === 0, bars.includes(i)) : twoLine(i, kind === 'list')))}
         </Stack>
-      ))}
+      ); })}
     </Stack>
   );
 }
