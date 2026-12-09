@@ -331,5 +331,4 @@ export const reviewStyles = `
   .pl-approved-block-head { display: flex; align-items: center; justify-content: space-between; gap: var(--v-space-2); }
   .pl-approved-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: var(--v-text-md); line-height: var(--v-lh-md); color: var(--v-text); }
   .pl-approved-tags { color: var(--v-status-progress-text); }
-  .pl-opt { text-transform: none; letter-spacing: 0; font-weight: var(--v-weight-regular); color: var(--v-text-3); }
 `;

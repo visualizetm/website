@@ -800,34 +800,6 @@ const plStyles = `
   .pl-month-name { font-size: var(--v-text-md); font-weight: var(--v-weight-bold); color: var(--v-text-1); min-width: 8ch; }
   /* One chevron glyph, turned, rather than a second icon import. */
   .pl-next svg { transform: rotate(-90deg); }
-  .pl-list { min-width: 0; }
-  .pl-post { gap: var(--v-space-2); text-align: left; align-items: stretch; }
-  .pl-post:has(> .v-stretch:focus-visible) { outline: 2px solid var(--v-border-focus); outline-offset: 2px; }
-  .pl-post .v-stretch:focus-visible { outline: 0; }
-  .pl-thumb { width: 72px; flex: 0 0 72px; border: 1px solid var(--v-border); }
-  .pl-plats { display: inline-flex; align-items: center; gap: 2px; }
-  .pl-plat {
-    display: inline-flex; align-items: center; justify-content: center;
-    width: 22px; height: 22px; border-radius: var(--v-radius-sm);
-    background: var(--v-surface-3); color: var(--sc, var(--v-text-2));
-  }
-  .pl-plat--more { font-size: var(--v-text-xs); font-weight: var(--v-weight-bold); color: var(--v-text-3); }
-  .pl-missing { font-size: var(--v-text-xs); font-weight: var(--v-weight-bold); color: var(--v-status-danger-text); }
-  .pl-mismatch { font-size: var(--v-text-xs); color: var(--v-status-new-text); }
-  .pl-thumb-empty { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; color: var(--v-text-3); }
-  .pl-post-when { font-size: var(--v-text-sm); font-weight: var(--v-weight-bold); color: var(--v-text-1); }
-  .pl-post-label { font-size: var(--v-text-sm); color: var(--v-text-2); }
-  /* The one thing on this page that is somebody else waiting on Rob. */
-  .pl-clientnote {
-    position: relative; z-index: 1;
-    display: flex; flex-direction: column; gap: var(--v-space-1);
-    padding: var(--v-space-2) var(--v-space-3);
-    border-radius: var(--v-radius-md);
-    background: var(--v-surface-3); color: var(--v-text-2);
-  }
-  .pl-clientnote.is-new { background: var(--v-status-danger-soft); color: var(--v-status-danger-text); }
-  .pl-clientnote-who { font-size: var(--v-text-xs); font-weight: var(--v-weight-bold); }
-  .pl-clientnote-body { margin: 0; font-size: var(--v-text-sm); line-height: var(--v-lh-sm); color: var(--v-text-2); overflow-wrap: anywhere; }
   /* The ideas inbox: a new idea is somebody waiting on Rob. */
   .pl-idea { gap: 0; }
   .pl-idea.is-new { border-color: var(--v-status-new-text); }

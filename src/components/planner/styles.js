@@ -38,8 +38,6 @@ export const plannerStyles = `
   .pl-btn:disabled { opacity: 0.5; cursor: not-allowed; }
   .pl-btn--secondary { background: var(--v-surface-3); border-color: var(--v-border-strong); color: var(--v-text); }
   .pl-btn--secondary:hover:not(:disabled) { background: var(--v-surface-3); border-color: var(--v-text-3); }
-  .pl-btn--ghost { background: transparent; border-color: transparent; color: var(--v-text-2); }
-  .pl-btn--ghost:hover:not(:disabled) { background: var(--v-surface-2); border-color: transparent; color: var(--v-text); }
   .pl-btn--full { width: 100%; }
   .pl-btn--lg { min-height: var(--v-tap-lg); font-size: var(--v-text-md); border-radius: var(--v-radius-lg); }
   .pl-iconbtn { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: var(--v-tap); height: var(--v-tap); padding: 0; border-radius: var(--v-radius-md); border: 1px solid var(--v-border); background: transparent; color: var(--v-text-2); cursor: pointer; text-decoration: none; }
@@ -117,10 +115,10 @@ export const plannerStyles = `
   /* Fields. */
   .pl-field { display: flex; flex-direction: column; gap: var(--v-space-2); border: 0; padding: 0; margin: 0; min-width: 0; }
   .pl-field legend { padding: 0; }
-  .pl-input, .pl-textarea { width: 100%; min-height: var(--v-control-h); padding: var(--v-space-3); border-radius: var(--v-radius-md); border: 1px solid var(--v-border-strong); background: var(--v-surface-2); color: var(--v-text); font-family: var(--v-font-body); font-size: var(--v-text-md); line-height: var(--v-lh-md); }
+  .pl-textarea { width: 100%; min-height: var(--v-control-h); padding: var(--v-space-3); border-radius: var(--v-radius-md); border: 1px solid var(--v-border-strong); background: var(--v-surface-2); color: var(--v-text); font-family: var(--v-font-body); font-size: var(--v-text-md); line-height: var(--v-lh-md); }
   .pl-textarea { resize: vertical; min-height: calc(var(--v-tap) * 2); }
-  .pl-input:focus, .pl-textarea:focus { outline: 2px solid var(--v-border-focus); outline-offset: 0; }
-  .pl-input::placeholder, .pl-textarea::placeholder { color: var(--v-text-3); }
+  .pl-textarea:focus { outline: 2px solid var(--v-border-focus); outline-offset: 0; }
+  .pl-textarea::placeholder { color: var(--v-text-3); }
   .pl-formerr { color: var(--v-status-danger-text); font-size: var(--v-text-sm); line-height: var(--v-lh-sm); }
   .pl-hint { color: var(--v-text-3); font-size: var(--v-text-sm); line-height: var(--v-lh-sm); }
 
