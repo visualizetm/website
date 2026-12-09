@@ -145,7 +145,7 @@ export default function AdminClients({
           </Stack>
         </Section>
         {pending ? null : showSkel ? (
-          desktop ? <Table.Skeleton rows={5} cols={6} selectable={false} /> : phone ? <div className="cl-grid" aria-busy="true">{[1, 2, 3, 4].map(i => <div key={i} className="cl-tile"><SkeletonBlock height="auto" radius="var(--v-radius-tile, 18px)" className="cl-tile-skel" /><SkeletonBlock width="70%" height={20} /><SkeletonBlock width="55%" height={18} /></div>)}</div> : <Stack gap={2} aria-busy="true">{[1, 2, 3, 4].map(i => <ClientCard.Skeleton key={i} />)}</Stack>
+          desktop ? <Table.Skeleton rows={5} cols={6} selectable={false} /> : phone ? <div className="cl-grid" aria-busy="true">{[1, 2, 3, 4].map(i => <div key={i} className="cl-tile"><SkeletonBlock height="auto" radius="var(--v-radius-tile, 18px)" className="cl-tile-skel" /><SkeletonBlock width="70%" height={30} /><SkeletonBlock width="55%" height={18} /></div>)}</div> : <Stack gap={2} aria-busy="true">{[1, 2, 3, 4].map(i => <ClientCard.Skeleton key={i} />)}</Stack>
         ) : error && !leads.length ? (
           <Card><ErrorState title={COPY.error.leads.title} description={COPY.error.leads.description} onRetry={retry} retrying={retrying} /></Card>
         ) : !clients.length ? (

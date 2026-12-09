@@ -397,11 +397,12 @@ export default function AdminLeads({
           <Card><ErrorState title={COPY.error.leads.title} description={COPY.error.leads.description} onRetry={retry} retrying={retrying} /></Card>
         ) : (
           <>
-            <div className="ld-filters">
-              {activeCount > 0 && (
+            {/* Only when filters are on: an empty block here added a second gap above the rows, and the skeleton had one. */}
+            {activeCount > 0 && <div className="ld-filters">
+              {(
                 <p className="ld-summary">{sorted.length} of {pool.length} match {activeCount} filter{activeCount === 1 ? '' : 's'}{q ? ` and "${q}"` : ''}. <button type="button" className="ld-link" onClick={clearAll}>Clear all</button></p>
               )}
-            </div>
+            </div>}
 
             {!pool.length ? (
               <Card><EmptyState icon="Users01" title={E('leads.none').title} description={E('leads.none').description} action={{ label: E('leads.none').action, icon: Plus, onClick: () => setCreating(true) }} secondary={{ label: E('leads.none').secondary, onClick: () => setImportOpen(true) }} /></Card>

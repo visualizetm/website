@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   PageShell, ScrollArea, Section, Stack, Row, Grid, Card, Button, IconButton, Pill, Toggle, Textarea, Input,
-  InlineEdit, Menu, ProgressBar, EmptyState, NoResults, ErrorState, Stagger, SkeletonText, SegmentedControl,
+  InlineEdit, Menu, ProgressBar, EmptyState, NoResults, ErrorState, Stagger, SkeletonText, SkeletonBlock, SegmentedControl,
   useConfirm, useDelayedLoading, useToast, useMediaQuery, ListRow } from '../ui';
 import ClientCode from '../components/record/ClientCode';
 import { COPY } from '../shared/copy';
@@ -545,8 +545,15 @@ export default function AdminPlanner({
      post is what is still loading. The form's length depends on the post, unknown until it loads. */
   const composerSkeleton = (
     <PageShell className="aa-main aa-main--wide pl-page">
-      <ScrollArea wide className="pl-scroll"><div className="pl-page-body"><Card aria-busy="true"><SkeletonText lines={10} /></Card></div></ScrollArea>
-      <style>{plStyles}</style>
+      {/* The phone editor's own shape (planner Less Clutter): the status line, the sideways pictures, then a row per step. */}
+      <ScrollArea wide className="pl-scroll"><div className="pl-page-body">
+        <div className="ps-page ps-ov" aria-busy="true">
+          <SkeletonBlock width="60%" height={24} />
+          <div className="ps-pics">{[1, 2].map(i => <SkeletonBlock key={i} width={96} height={120} />)}</div>
+          <div className="ps-rows v-flat-cards">{[1, 2, 3, 4, 5, 6].map(i => <ListRow.Skeleton key={i} leading={false} trailing={false} className="ps-skel-row" />)}</div>
+        </div>
+      </div></ScrollArea>
+      <style>{plStyles + postSheetStyles}</style>
     </PageShell>
   );
   if (!lead && phone && postId && !leadsError) return composerSkeleton;

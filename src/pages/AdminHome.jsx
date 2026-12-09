@@ -92,7 +92,7 @@ export default function AdminHome({ leads = [], projects = [], sets = [], loadin
             <h2 className="hm-h">Recent</h2>
             <ul className="hm-recent-row">
               {loading && !recent.length
-                ? [0, 1, 2, 3].map(i => <li key={i} className="hm-recent-card" aria-hidden="true"><SkeletonBlock width={64} height={64} radius="var(--v-radius-lg)" /><SkeletonBlock width={56} height={13} /></li>)
+                ? [0, 1, 2, 3].map(i => <li key={i} className="hm-recent-card" aria-hidden="true"><SkeletonBlock width={64} height={64} radius="var(--v-radius-lg)" /><SkeletonBlock width={72} height={36} /></li>)
                 : recent.map(l => (
                   <li key={l._id}>
                     <button type="button" className="hm-recent-card" onClick={() => shell?.openRecord?.(l)} data-recent={l._id}>

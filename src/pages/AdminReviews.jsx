@@ -43,7 +43,7 @@ export function ReviewCard({ lead, projects, onOpen, selected }) {
     </Card>
   );
 }
-ReviewCard.Skeleton = function ReviewCardSkeleton() { return <Card padding={3} aria-busy="true" className="rv-skel"><Row gap={2}><SkeletonBlock width={32} height={32} radius="50%" /><SkeletonBlock width="50%" height={14} /></Row><SkeletonBlock width="60%" height={12} /><SkeletonBlock height={44} radius="var(--v-radius-md)" /></Card>; };
+ReviewCard.Skeleton = function ReviewCardSkeleton() { return <Card padding={3} aria-busy="true" className="rv-skel"><Row gap={2}><SkeletonBlock width={32} height={32} radius="50%" /><SkeletonBlock width="50%" height={14} /></Row><SkeletonBlock width="60%" height={17} /><SkeletonBlock height={44} radius="var(--v-radius-md)" /></Card>; };
 
 
 /* ── Review Visualize (review links job) ───────────────────────────
@@ -246,7 +246,6 @@ export default function AdminReviews({ leads = [], projects = [], submissions = 
   useEffect(() => { const id = preset?.preset?.leadId; if (!id || openedPreset.current === preset.n) return; openedPreset.current = preset.n; if (String(selId) !== String(id)) openSel(id, { replace: true }); }, [preset, selId, openSel]);
 
   const clients = useMemo(() => leads.filter(l => normalizeStage(l) === 'client').sort((a, b) => (reviewAskDue(b, projects, now) ? 1 : 0) - (reviewAskDue(a, projects, now) ? 1 : 0) || String(a.business).localeCompare(String(b.business))), [leads, projects, now]);
-  const counts = useMemo(() => Object.fromEntries(REVIEW_FILTERS.map(([id]) => [id, clients.filter(l => reviewPasses(l, projects, id, now)).length])), [clients, projects, now]);
   const segCounts = useMemo(() => Object.fromEntries(REVIEW_SEGS.map(c => [c.id, clients.filter(l => reviewSegOf(l) === c.id).length])), [clients]);
   const seg = segmentOf(picked, REVIEW_SEGS.map(c => c.id), segCounts);
   const searching = !!q.trim();
@@ -258,7 +257,7 @@ export default function AdminReviews({ leads = [], projects = [], submissions = 
      unpublished slug is not a link anyone could have followed. */
   const bySlug = useMemo(() => new Map(clients.filter(l => l.showcase?.published && l.showcase?.slug).map(l => [l.showcase.slug, l])), [clients]);
   const left = clients.reduce((n, l) => n + asksOf(l).filter(a => a.result === 'left').length, 0);
-  const summary = `${clients.length} client${clients.length === 1 ? '' : 's'}, ${counts.nfc} with the NFC card, ${left} review${left === 1 ? '' : 's'} logged as left`;
+  const summary = `${clients.length} client${clients.length === 1 ? '' : 's'}, ${left} review${left === 1 ? '' : 's'} left`; // one line (Less Clutter); the NFC card count is in the Filter sheet
   const linkForm = async (sub, lead) => {
     setLinkSub(null);
     const ok1 = await onPatchSubmission?.(sub._id, { linkedLeadId: String(lead._id) });
@@ -274,6 +273,7 @@ export default function AdminReviews({ leads = [], projects = [], submissions = 
         <Section loading={loading} description={loading ? undefined : (searching || filter !== 'all') ? matchLine(clients.length, 'clients', list.length) : summary}>
           <Stack gap={3}>
             <ListSearch className="cl-search" placeholder="Search clients" value={q} onChange={setQ} label="Search clients" />
+            {loading && <ListBar.Skeleton filter />}
             {clients.length > 0 && <ListBar segments={REVIEW_SEGS.map(c => ({ ...c, count: segCounts[c.id] }))} value={searching ? '' : seg} onChange={(id) => { setQ(''); setPicked(id); }} filter={{ count: filter !== 'all' ? 1 : 0, onOpen: () => setFilterOpen(true) }} className="rv-bar" />}
           </Stack>
         </Section>
@@ -314,7 +314,7 @@ export default function AdminReviews({ leads = [], projects = [], submissions = 
 }
 
 const rvStyles = `
-  @media (max-width: 767px) { .rv-skel { min-height: 148px; } }
+  @media (max-width: 767px) { .rv-skel { min-height: 153px; } }
   .rv-grid { min-width: 0; } /* flat rows (Less Clutter): one direction, hairlines between */
   .rv-grid > .v-stagger-item { display: contents; }
   .rv-card { gap: var(--v-space-2); text-align: left; align-items: stretch; }

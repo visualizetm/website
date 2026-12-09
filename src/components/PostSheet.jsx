@@ -525,6 +525,7 @@ export const postSheetStyles = slideStripStyles + `
   .ps-pic:focus-visible { outline: 2px solid var(--v-border-focus); outline-offset: 2px; }
   .ps-pic--add { border-style: dashed; }
   .ps-rows { display: flex; flex-direction: column; }
+  .ps-ov .ps-rows > .v-lrow.ps-skel-row { min-height: calc(var(--v-control-h) + var(--v-space-5)); } /* a step row's two lines: what a loaded row measures */
   .ps-ov-foot { display: flex; flex-direction: column; gap: var(--v-space-2); padding-top: var(--v-space-2); }
   .ps-note-who { font-size: var(--v-text-xs); font-weight: var(--v-weight-bold); color: var(--v-text-1); }
   .ps-note-body { margin: 0; font-size: var(--v-text-sm); line-height: var(--v-lh-sm); color: var(--v-text-2); overflow-wrap: anywhere; }
