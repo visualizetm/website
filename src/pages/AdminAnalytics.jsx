@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import {
-  PageShell, ScrollArea, Stack, Row, Card, Button, StatCard, SegmentedControl, EmptyState, ErrorState, Stagger, BarChart, LineChart, DonutChart, FunnelBar, ListRow, SkeletonBlock, useDelayedLoading, useMediaQuery,
+  PageShell, ScrollArea, Stack, Row, Card, Button, StatCard, SegmentedControl, EmptyState, ErrorState, Stagger, BarChart, LineChart, DonutChart, FunnelBar, ListRow, SkeletonBlock, Reveal, useDelayedLoading, useMediaQuery,
 } from '../ui';
 import { COPY } from '../shared/copy';
 import useAnalytics from '../lib/useAnalytics';
@@ -65,11 +65,16 @@ export default function AdminAnalytics({ forceLoading = false, leads = [] }) {
   const calls = useMemo(() => (data ? callsMade(leads, Date.parse(data.from), Date.parse(data.to)) : null), [leads, data]);
   const delta = (kk) => { const t = trendOf(kk); return t && kk.delta !== 0 ? <span className={`an-delta an-delta--${t.tone}`}>{t.value}</span> : null; };
   const phoneBody = !phone ? null : showSkel ? (
-    <div className="an-phone" aria-hidden="true"><SkeletonBlock width={120} height={18} /><SkeletonBlock width={180} height={44} /><SkeletonBlock height={180} radius="var(--v-radius-lg)" />{[0, 1, 2, 3].map(i => <ListRow.Skeleton key={i} />)}</div>
+    <div className="an-phone" aria-hidden="true">
+      {/* The loaded phone page's own sections: the hero (label, number, line), the six months chart under its heading, then flat rows. */}
+      <section className="an-hero"><SkeletonBlock width={188} height={20} /><SkeletonBlock width={80} height={44} /><SkeletonBlock width={273} height={44} /></section>
+      <section className="an-six"><SkeletonBlock width={160} height={26} /><SkeletonBlock height={180} radius="var(--v-radius-lg)" /></section>
+      <div className="v-flat an-rows">{[52, 63, 63, 52].map((h, i) => <SkeletonBlock key={i} height={h} radius="var(--v-radius-md)" />)}</div>
+    </div>
   ) : error && !data ? (
     <ErrorState title="The numbers did not load" description={COPY.error.leads.description} onRetry={retry} />
   ) : data ? (
-    <div className="an-phone">
+    <Reveal as="div" className="an-phone">
       <section className="an-hero" data-card="kpis" aria-busy={loading || undefined}>
         <p className="an-hero-label">Collected, {PERIOD_WORD[range]}</p>
         <button type="button" className="an-hero-value v-stat-value" data-kpi="income" onClick={() => shell.goPath(kpiPath('income'))}>{money(k.income.value)}</button>
@@ -85,7 +90,7 @@ export default function AdminAnalytics({ forceLoading = false, leads = [] }) {
         <li><ListRow flat title="Meetings held" subtitle={upcoming.length ? `${upcoming.length} in the next 7 days` : undefined} onClick={() => shell.go('calendar')} data-kpi="meetings" meta={<span className="an-num"><b>{data.meetings.held}</b></span>} /></li>
         <li><ListRow flat title="Tasks done" onClick={() => shell.go('tasks')} data-kpi="tasks" meta={<span className="an-num">{delta(k.tasksCompleted)}<b>{k.tasksCompleted.value}</b></span>} /></li>
       </ul>
-    </div>
+    </Reveal>
   ) : null;
 
   const rangeBar = <div className="an-rangebar"><SegmentedControl options={RANGES} value={range} onChange={pick} label="Range" className="an-range" /></div>;
