@@ -81,8 +81,8 @@ export default function AdminInvoices({ leads = [], projects = [], loading = fal
   if (error && !leads.length) body = <Card><ErrorState title="Invoices did not load" description="Nothing was lost. Try again." onRetry={onRetry} /></Card>;
   else if (loading && !leads.length) body = (
     /* The loaded shape: the totals on a computer, the segment, a section header over flat rows of three lines. */
-    <Stack gap={4} aria-busy="true" aria-hidden="true">
-      {!phone && <div className="iv-totals">{[0, 1, 2].map(i => <div key={i}><SkeletonBlock width={72} height={18} /><SkeletonBlock width={96} height={30} /></div>)}</div>}
+    <Stack gap={phone ? 4 : 5} aria-busy="true" aria-hidden="true">
+      {!phone && <div className="iv-totals">{[0, 1, 2].map(i => <div key={i}><SkeletonBlock width={72} height={22} /><SkeletonBlock width={96} height={34} /></div>)}</div>}
       <ListBar.Skeleton filter width={271} />
       <Stack gap={2}>
         <SkeletonBlock width={96} height={16} />

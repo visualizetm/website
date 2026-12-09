@@ -191,7 +191,7 @@ export const dashStyles = `
   .dash-card { gap: var(--v-space-3); min-width: 0; min-height: 400px; }
   .dash-card--funnel { min-height: 260px; }
   @media (min-width: 768px) { .dash-card--funnel { min-height: 200px; } }
-  .dash-stats .v-stat { min-height: 208px; }
+  .dash-stats .v-stat { min-height: 218px; } /* the tile in the CRM type, so its skeleton is the same height */
   .dash-grid > * { min-width: 0; }
   /* Stagger wraps each card, so the wide card's wrapper is the grid child that spans. */
   .dash-card--wide, .dash-grid > :has(> .dash-card--wide) { grid-column: 1 / -1; }
