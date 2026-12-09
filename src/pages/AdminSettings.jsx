@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { cloneElement, useCallback, useEffect, useState } from 'react';
 import Bell01 from '@untitled-ui/icons-react/build/esm/Bell01';
 import Download01 from '@untitled-ui/icons-react/build/esm/Download01';
 import Trash01 from '@untitled-ui/icons-react/build/esm/Trash01';
@@ -253,7 +253,7 @@ export default function AdminSettings({ leads = [], projects = [], orders = [], 
   const stale = (at) => !at || Date.now() - new Date(at).getTime() > 36 * 3600e3;
 
   // One skeleton per tab, shaped like that tab's cards (Prompt 14).
-  const TAB_CARDS = { profile: 5, notifications: 4, integrations: 6, emails: 5, team: 4, templates: 7, data: 4, danger: 3 };
+  const TAB_CARDS = { profile: 5, notifications: 4, integrations: 7, emails: 5, team: 4, templates: 7, data: 4, danger: 3 };
   const line = (w, h = 14) => <SkeletonBlock width={w} height={h} />;
   const tablet = useMediaQuery('(min-width: 768px)');
   const narrow = !desktop && !tablet; // descriptions wrap to two lines under 768
@@ -265,21 +265,24 @@ export default function AdminSettings({ leads = [], projects = [], orders = [], 
     <Card key="hours" className="st-card">{line(130, 16)}{desc('95%')}<Grid minColumnWidth={140} gap={2}><Stack gap={1}>{line(40, 16)}<SkeletonBlock height={56} radius="var(--v-radius-md)" /></Stack><Stack gap={1}>{line(40, 16)}<SkeletonBlock height={56} radius="var(--v-radius-md)" /></Stack></Grid></Card>,
     <Card key="password" className="st-card">{line(90, 12)}{desc('95%')}</Card>,
   ];
-  // Card heights per tab, measured against the loaded tabs at 390 (n) and 1280 (d), so the skeleton lines up (390 measured again in the CRM type, planner Less Clutter).
+  // Card heights per tab, measured against the loaded tabs at 390 (n) and 1280 (d), so the skeleton lines up (both measured again in the CRM type, planner Less Clutter).
   const TAB_HEIGHTS = {
-    notifications: { n: [760, 300, 114, 150], d: [560, 220, 114, 74] },
-    integrations: { n: [120, 248, 120, 299], d: [78, 126, 102, 124, 124, 106] },
-    data: { n: [446, 208, 1074, 150], d: [378, 272, 260, 150] },
-    danger: { n: [168, 208, 180], d: [144, 162, 162] },
-    templates: { n: [92, 108, 108, 108, 108, 108, 108], d: [88, 104, 104, 104, 104, 104, 104] },
-    emails: { n: [200, 254, 454, 560, 320], d: [96, 442, 742, 560, 320] },
-    team: { n: [336, 492, 420, 170], d: [286, 366, 380, 150] },
-    quotes: { n: [263], d: [162] },
+    notifications: { n: [760, 300, 114, 150], d: [616, 317, 114, 74] },
+    integrations: { n: [120, 248, 120, 299], d: [80, 148, 80, 107, 151, 151, 151] },
+    data: { n: [446, 208, 1074, 150], d: [380, 208, 455, 150] },
+    danger: { n: [168, 208, 180], d: [148, 168, 162] },
+    templates: { n: [92, 108, 108, 108, 108, 108, 108], d: [92, 108, 108, 108, 108, 108, 108] },
+    emails: { n: [200, 254, 454, 560, 320], d: [120, 174, 454, 560, 320] },
+    team: { n: [336, 492, 420, 170], d: [316, 372, 380, 150] },
+    quotes: { n: [263], d: [166] },
   };
   const heightFor = (i) => TAB_HEIGHTS[tab]?.[narrow ? 'n' : 'd']?.[i];
-  const skeletonCard = (i) => (tab === 'profile' && PROFILE_CARDS[i] ? PROFILE_CARDS[i]
+  const PROFILE_D = [124, 116, 238, 174]; // the Profile cards on a computer, measured in the CRM type
+  const skeletonCard = (i) => (tab === 'profile' && PROFILE_CARDS[i] ? (narrow || !PROFILE_D[i] ? PROFILE_CARDS[i] : cloneElement(PROFILE_CARDS[i], { style: { minHeight: PROFILE_D[i], boxSizing: 'border-box' } }))
     : tab === 'templates' ? <Card key={i} className="st-card" style={{ minHeight: heightFor(i) }}>{line(160, 12)}</Card>
     : narrow && tab === 'integrations' && i === 0 ? <Card key={i} className="st-card" style={{ minHeight: 120 }}>{line(160, 12)}{line('70%', 14)}</Card>
+    /* A computer's short Integrations cards (a title and a line) are shorter than the full card skeleton can draw. */
+    : !narrow && tab === 'integrations' && heightFor(i) < 140 ? <Card key={i} className="st-card" style={{ minHeight: heightFor(i) }}>{line(160, 12)}{line('70%', 14)}</Card>
     : tab === 'emails' && i === 0 ? <Card key={i} className="st-card" style={{ minHeight: heightFor(0) }}>{line(160, 12)}{line('70%', 14)}</Card>
     : <Card key={i} className="st-card" style={heightFor(i) ? { minHeight: heightFor(i) } : undefined}>{line(160, 12)}<SkeletonText lines={2} /><SkeletonBlock height={44} radius="var(--v-radius-md)" /></Card>);
   const body = pending ? null : showSkel ? (
