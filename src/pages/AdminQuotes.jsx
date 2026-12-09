@@ -43,7 +43,7 @@ export default function AdminQuotes({ quotesApi, loading = false }) {
     /* The loaded shape: the search (and New quote on a computer), the segment, then flat rows (two lines of text and a pill each). */
     <div className="qs-skel" aria-busy="true" aria-hidden="true">
       <div className="qs-top"><div className="qs-grow lsr-skel"><SkeletonBlock height={44} radius="var(--v-radius-md)" /></div>{!phone && <SkeletonBlock width={125} height={44} radius="var(--v-radius-md)" />}</div>
-      <ListBar.Skeleton />
+      <ListBar.Skeleton filter />
       <div className="qs-rows">{[0, 1, 2, 3].map(i => <div key={i} className="qs-row"><SkeletonText lines={2} /></div>)}</div>
     </div>
   );
