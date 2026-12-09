@@ -44,8 +44,9 @@ ListRow.Skeleton = function ListRowSkeleton({ leading = true, trailing = true, c
     <div className={`v-lrow lay-card ${className}`.trim()} aria-busy="true" aria-hidden="true">
       {leading && <span className="v-lrow-lead"><SkeletonCircle size={40} /></span>}
       <span className="v-lrow-main">
-        <SkeletonBlock width="55%" height={16} style={{ margin: '3px 0' }} />
-        <SkeletonBlock width="35%" height={14} style={{ margin: '2px 0' }} />
+        {/* Each bar sits in its line's own height (the title's and the subtitle's line heights), so the skeleton row is the loaded row's height in either type scale. */}
+        <SkeletonBlock width="55%" height={16} style={{ margin: 'calc((var(--v-lh-md) - 16px) / 2) 0' }} />
+        <SkeletonBlock width="35%" height={14} style={{ margin: 'calc((var(--v-lh-sm) - 14px) / 2) 0' }} />
       </span>
       {trailing && <span className="v-lrow-side"><SkeletonBlock width={64} height={24} radius="var(--v-radius-pill)" /></span>}
     </div>

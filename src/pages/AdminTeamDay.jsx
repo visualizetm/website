@@ -119,7 +119,7 @@ export const teamDayStyles = `
   .td-chips { display: flex; flex-wrap: wrap; gap: var(--v-space-2); min-width: 0; }
   /* One width with or without its count, so the chips wrap the same way before and after the day loads. */
   .td-chips .v-chip { min-width: 112px; justify-content: center; padding: 0 var(--v-space-2); }
-  .td-skel-row { min-height: 92px; box-sizing: border-box; }
+  .td-skel-row { min-height: 98px; box-sizing: border-box; } /* a loaded row in the CRM type */
   .td-wait { min-height: var(--v-space-9); }
   .td-list, .td-batch-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--v-space-2); min-width: 0; }
   .td-list > li { min-width: 0; }

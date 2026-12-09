@@ -42,7 +42,7 @@ export const LeadsSkeleton = () => (
 );
 export const ListsSkeleton = () => (
   <Stack gap={3} className="rm-skel" aria-hidden="true">
-    <Row gap={3} align="center" justify="between"><SkeletonBlock width={56} height={18} /><SkeletonBlock width={108} height={44} radius="var(--v-radius-md)" /></Row>
+    <Row gap={3} align="center" justify="between"><SkeletonBlock width={56} height={18} /><SkeletonBlock width={116} height={44} radius="var(--v-radius-md)" /></Row>
     <Stack gap={2}>
       {['a', 'b', 'c'].map(k => <Card key={k} padding={4} className={`rm-skel-list rm-skel-list--${k}`}><Stack gap={3}><Row gap={2} justify="between"><SkeletonBlock width="45%" height={24} /><SkeletonBlock width={88} height={22} radius="var(--v-radius-pill)" /></Row><SkeletonBlock height={6} /></Stack></Card>)}
     </Stack>

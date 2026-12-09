@@ -261,7 +261,7 @@ function QuoteSkeleton({ phone }) {
   if (phone) return (
     <div className="qb-body qb-over" aria-busy="true" aria-hidden="true">
       <div className="qb-head" style={{ minHeight: 48 }}><SkeletonBlock width={200} height={26} /></div>
-      <Stack gap={2}>{STEPS.map(s => <SkeletonBlock key={s.id} height={60} radius="var(--v-radius-md)" />)}</Stack>
+      <Stack gap={2}>{STEPS.map(s => <SkeletonBlock key={s.id} height={64} radius="var(--v-radius-md)" />)}</Stack>
     </div>
   );
   return (

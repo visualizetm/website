@@ -90,18 +90,18 @@ export const roomStyles = `
   .rm-enter > li:nth-child(4) { animation-delay: calc(3 * var(--v-stagger)); }
   .rm-enter > li:nth-child(n+5) { animation-delay: calc(4 * var(--v-stagger)); }
   /* Skeleton sizes, drawn to the loaded screens (the feel audit's fit) at a phone and at a computer. */
-  .rm-skel-h { display: block; height: 18px; margin-bottom: var(--v-space-2); }
-  .rm-skel-row { min-height: 70px; box-sizing: border-box; }
+  .rm-skel-h { display: block; height: 20px; margin-bottom: var(--v-space-2); } /* a section heading in the CRM type */
+  .rm-skel-row { min-height: 74px; box-sizing: border-box; } /* a loaded row in the CRM type */
   .rm-skel-grow { flex: 1 1 auto; }
-  .rm-skel-stat { min-height: 144px; display: grid; }
-  .rm-skel-yourlist { min-height: 194px; box-sizing: border-box; }
+  .rm-skel-stat { min-height: 146px; display: grid; }
+  .rm-skel-yourlist { min-height: 198px; box-sizing: border-box; }
   .rm-skel-triage { min-height: 324px; box-sizing: border-box; }
-  .rm-skel-list--a { min-height: 158px; box-sizing: border-box; }
-  .rm-skel-list--b { min-height: 106px; box-sizing: border-box; }
-  .rm-skel-list--c { min-height: 90px; box-sizing: border-box; }
-  .rm-skel-facts { min-height: 160px; box-sizing: border-box; }
+  .rm-skel-list--a { min-height: 160px; box-sizing: border-box; }
+  .rm-skel-list--b { min-height: 108px; box-sizing: border-box; }
+  .rm-skel-list--c { min-height: 92px; box-sizing: border-box; }
+  .rm-skel-facts { min-height: 170px; box-sizing: border-box; }
   .rm-skel-bullets { height: 100px; display: grid; gap: var(--v-space-2); align-content: start; overflow: hidden; }
-  .rm-skel-opener { min-height: 106px; box-sizing: border-box; }
+  .rm-skel-opener { min-height: 108px; box-sizing: border-box; }
   .rm-skel-line { min-height: 82px; box-sizing: border-box; }
   .rm-skel-said { height: 160px !important; }
   @media (min-width: 768px) {
