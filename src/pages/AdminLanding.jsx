@@ -357,7 +357,7 @@ export default function AdminLanding({ leads = [], projects = [], loading, error
     return patchLandingRaw({ stats: { overrides: { [key]: n === '' ? null : Number(n) } } });
   }, [patchLandingRaw]);
 
-  const summary = `${logoStripCount} in the logo strip, ${workCount} featured work, ${testimonialCount} featured testimonial${testimonialCount === 1 ? '' : 's'}`;
+  const summary = `${logoStripCount} logos, ${workCount} featured, ${testimonialCount} testimonial${testimonialCount === 1 ? '' : 's'}`; // one line at 390 (Less Clutter's meta line)
 
   return (
     <PageShell className="aa-main aa-main--wide ld-shell">
@@ -377,8 +377,8 @@ export default function AdminLanding({ leads = [], projects = [], loading, error
               {/* A fixed spacer matching the real fallback note's footprint, tuned
                   against a direct measurement rather than guessed, so the row
                   below lands at the same position in both states. */}
-              <div style={{ height: phone ? 54 : 36 }} aria-hidden="true" />
-              <Stack gap={2}>{Array.from({ length: phone ? 3 : 1 }, (_, i) => <SkeletonBlock key={i} height={62} radius="var(--v-radius-md)" />)}</Stack>
+              <div style={{ height: phone ? 60 : 36 }} aria-hidden="true" />
+              <Stack gap={2}>{Array.from({ length: phone ? 3 : 1 }, (_, i) => <SkeletonBlock key={i} height={64} radius="var(--v-radius-md)" />)}</Stack>
             </Section>
             <Section title="Testimonials" description=" "><Stack gap={2}><SkeletonBlock height={62} radius="var(--v-radius-md)" /></Stack></Section>
             <Section title="Stats" description=" "><Stack gap={2}>{[1, 2, 3, 4].map(i => <Card key={i} padding={3}><Row gap={4} wrap><SkeletonBlock height={44} radius="var(--v-radius-md)" style={{ flex: '1 1 220px' }} /><SkeletonBlock height={44} radius="var(--v-radius-md)" style={{ flex: '1 1 180px' }} /></Row></Card>)}</Stack></Section>
