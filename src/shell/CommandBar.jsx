@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import SearchMd from '@untitled-ui/icons-react/build/esm/SearchMd';
 import XClose from '@untitled-ui/icons-react/build/esm/XClose';
 import UserPlus01 from '@untitled-ui/icons-react/build/esm/UserPlus01';
-import { Input, Popover, Sheet, Pill, Icon, IconButton, ListRow, useDelayedLoading, useMediaQuery, DESKTOP_QUERY } from '../ui';
+import { Input, Popover, Sheet, Pill, Icon, ListRow, useDelayedLoading, useMediaQuery, DESKTOP_QUERY } from '../ui';
 import { formatPhone, digitsOf } from '../shared/phone';
 import { CALL_STATUSES } from '../shared/semantics';
 import { serviceLabel } from '../lib/booked';
@@ -27,14 +27,14 @@ export function Hit({ text, q }) {
 }
 const dueWord = (iso) => { const t = Date.parse(iso || ''); return Number.isFinite(t) ? `due ${new Date(t).toLocaleDateString([], { month: 'short', day: 'numeric' })}` : 'no date'; };
 
-function ResultRow({ item, active, onPick, onHover, onAddToList, q = '' }) {
+function ResultRow({ item, active, onPick, onHover, q = '' }) {
   const l = item.lead;
   const common = { onClick: () => onPick(item), onMouseEnter: onHover, className: `sh-cmd-row${active ? ' is-active' : ''}`, chevron: false, role: 'option', 'aria-selected': active };
   if (item.type === 'lead') {
     // UI simplification, part B: two lines and one pill, like every row. The industry, the area and the phone are the context line.
     return <ListRow {...common} title={<Hit text={l.business} q={q} />}
       subtitle={<span className="sh-cmd-sub">{[l.industry, l.area, formatPhone(l.phone) || 'No phone'].filter(Boolean).join(' · ')}</span>}
-      trailing={<span className="sh-cmd-trail"><Pill id={l.callStatus} list={CALL_STATUSES} size="sm" />{onAddToList && <IconButton icon="Rows01" label={`Add ${l.business} to a list`} variant="ghost" onClick={(e) => { e.stopPropagation(); onAddToList(l); }} />}</span>} />;
+      trailing={<span className="sh-cmd-trail"><Pill id={l.callStatus} list={CALL_STATUSES} size="sm" /></span>} />;
   }
   if (item.type === 'client') {
     const pkg = l.servicesPlanned?.length ? l.servicesPlanned.slice(0, 2).map(serviceLabel).join(', ') + (l.servicesPlanned.length > 2 ? ` +${l.servicesPlanned.length - 2}` : '') : 'No package yet';
@@ -58,7 +58,7 @@ function ResultRow({ item, active, onPick, onHover, onAddToList, q = '' }) {
   return <ListRow {...common} leading={<span className="sh-cmd-jumpicon sh-cmd-jumpicon--add"><UserPlus01 width={18} height={18} /></span>} title="Add as new lead" subtitle={`Start a lead with ${item.pretty}`} />;
 }
 
-export default function CommandBar({ open, onOpenChange, leads, leadsLoading, onRefetch, onOpenLead, onOpenShowcase, onOpenPlanner, onJump, onNewLead, onAddToList, docs = [], onOpenDoc, projects = [], onOpenTasks }) {
+export default function CommandBar({ open, onOpenChange, leads, leadsLoading, onRefetch, onOpenLead, onOpenShowcase, onOpenPlanner, onJump, onNewLead, docs = [], onOpenDoc, projects = [], onOpenTasks }) {
   const desktop = useMediaQuery(DESKTOP_QUERY);
   const [q, setQ] = useState('');
   const [mode, setMode] = useState('text');
@@ -68,6 +68,7 @@ export default function CommandBar({ open, onOpenChange, leads, leadsLoading, on
   const inputRef = useRef(null);
   const anchorRef = useRef(null);
   const listRef = useRef(null);
+  const listId = useId(); // the combobox names the list it controls (aria-controls is required on a combobox)
   const showSkel = useDelayedLoading(leadsLoading || fetching);
 
   const res = useMemo(() => searchAll(q, leads, { docs, projects }), [q, leads, docs, projects]);
@@ -138,14 +139,14 @@ export default function CommandBar({ open, onOpenChange, leads, leadsLoading, on
   };
 
   const results = (
-    <div ref={listRef} className="sh-cmd-list" role="listbox" aria-label="Results">
+    <div ref={listRef} id={listId} className="sh-cmd-list" role={flat.length ? 'listbox' : undefined} aria-label="Results">
       {showSkel && q.trim() && !flat.length && [1, 2, 3].map(i => <ListRow.Skeleton key={i} />)}
       {!q.trim() && !flat.length && <p className="sh-cmd-hint">Type a business, a name, an industry, or the number that is calling. Recent results land here.</p>}
       {q.trim() && !flat.length && !showSkel && !res.digits && <div className="sh-cmd-none"><p className="sh-cmd-hint">Nothing matches "{q}". Try a shorter word or the phone number.</p><button type="button" className="sh-cmd-clearall" onClick={() => { setQ(''); inputRef.current?.focus(); }}>Clear the search</button></div>}
       {flat.map((item, i) => (
         <div key={item.key} className="sh-cmd-item">
           {groupLabel(i) && <p className="sh-cmd-group">{groupLabel(i)}</p>}
-          <ResultRow item={item} q={q} active={i === idx} onPick={pick} onHover={() => setIdx(i)} onAddToList={onAddToList ? (l) => { onOpenChange(false); onAddToList(l); } : undefined} />
+          <ResultRow item={item} q={q} active={i === idx} onPick={pick} onHover={() => setIdx(i)} />
         </div>
       ))}
     </div>
@@ -154,7 +155,7 @@ export default function CommandBar({ open, onOpenChange, leads, leadsLoading, on
   const input = (
     <Input ref={inputRef} className="sh-cmd-field" placeholder={desktop ? 'Search clients, leads, docs, tasks' : 'Search or paste a number'} value={q}
       onChange={(e) => setQ(e.target.value)} onKeyDown={onKey} onFocus={() => onOpenChange(true)}
-      inputMode={mode === 'tel' ? 'tel' : 'text'} autoComplete="off" spellCheck={false} aria-label="Search" role="combobox" aria-expanded={open} aria-autocomplete="list"
+      inputMode={mode === 'tel' ? 'tel' : 'text'} autoComplete="off" spellCheck={false} aria-label="Search" role="combobox" aria-expanded={open} aria-controls={listId} aria-autocomplete="list"
       leading={<SearchMd width={16} height={16} />}
       trailing={desktop
         ? (q ? <button type="button" className="sh-cmd-clear" onClick={() => { setQ(''); inputRef.current?.focus(); }} aria-label="Clear"><XClose width={14} height={14} /></button> : <kbd className="sh-kbd">/</kbd>)
