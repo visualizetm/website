@@ -214,7 +214,8 @@ export default function AdminDoc({ docId, leads, projects, sets, leadsLoading, d
             <div className="dd-head">
               <SkeletonBlock width="60%" height={32} />
               <SkeletonBlock width={120} height={20} />
-              <div className="dr-bar"><SkeletonBlock width={150} height={44} radius="var(--v-radius-md)" /><SkeletonBlock width={132} height={44} radius="var(--v-radius-md)" /><span className="dr-bar-grow" /><SkeletonBlock width={164} height={44} radius="var(--v-radius-md)" /><SkeletonBlock width={130} height={44} radius="var(--v-radius-md)" /></div>
+              {/* A phone's reading bar, as measured at 390: Read and Edit and the text size at 50px, then the two actions under them. */}
+              {phone ? <div className="dr-bar"><SkeletonBlock width={100} height={50} radius="var(--v-radius-md)" /><SkeletonBlock width={142} height={50} radius="var(--v-radius-md)" /><SkeletonBlock width={176} height={44} radius="var(--v-radius-md)" /><SkeletonBlock width={133} height={44} radius="var(--v-radius-md)" /></div> : <div className="dr-bar"><SkeletonBlock width={150} height={44} radius="var(--v-radius-md)" /><SkeletonBlock width={132} height={44} radius="var(--v-radius-md)" /><span className="dr-bar-grow" /><SkeletonBlock width={164} height={44} radius="var(--v-radius-md)" /><SkeletonBlock width={130} height={44} radius="var(--v-radius-md)" /></div>}
               <div className="dr-strip"><SkeletonBlock width={110} height={44} radius="var(--v-radius-pill)" /><SkeletonBlock width={130} height={44} radius="var(--v-radius-pill)" /></div>
             </div>
             <div className="dd-skel">{[0, 1, 2, 3].map(i => <SkeletonBlock key={i} height={28} radius="var(--v-radius-md)" />)}</div>
