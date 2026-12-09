@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
 import {
-  PageShell, ScrollArea, Section, Stack, Row, Grid, Card, Button, ProgressBar, Menu, Modal, Input, Select, SegmentedControl, Pill, EmptyState, ErrorState, Stagger,
+  PageShell, ScrollArea, Section, Stack, Row, Card, Button, ProgressBar, Menu, Modal, Input, Select, SegmentedControl, Pill, EmptyState, ErrorState, Stagger,
   SkeletonBlock, useDelayedLoading, useMediaQuery, useRetry, useToast, useConfirm, Icon,
 } from '../ui';
 import { COPY } from '../shared/copy';
@@ -123,7 +123,7 @@ export default function AdminLists({ lists = [], leads = [], loading = false, er
       <div className="ls-stack">{[1, 2, 3].map(i => <div key={i} className="ls-item"><span className="ls-pos" aria-hidden="true">{i}</span><LeadCard.Skeleton /></div>)}</div>
     </Stack>
   ) : showSkel ? (
-    <Grid minColumnWidth={260} gap={3} aria-busy="true">{[1, 2, 3].map(i => <Card key={i} as="div" padding={4}><Stack gap={3}><Row gap={2} justify="between" align="center"><Stack gap={2}><SkeletonBlock width={140} height={24} />{i === 2 && <span className="ls-skel-pill"><SkeletonBlock width={69} height={22} radius="var(--v-radius-pill)" /></span>}</Stack><SkeletonBlock width={44} height={44} radius="var(--v-radius-md)" /></Row><Stack gap={1}><SkeletonBlock width={60} height={21} /><div style={{ padding: '12px 0' }}><SkeletonBlock height={6} radius="var(--v-radius-pill)" /></div></Stack><SkeletonBlock height={44} radius="var(--v-radius-md)" /></Stack></Card>)}</Grid>
+    <div className="ls-grid v-flat-cards" aria-busy="true">{[1, 2, 3].map(i => <Card key={i} as="div" padding={4} style={{ minHeight: [205, 218, 204][i - 1], boxSizing: 'border-box' }}><Stack gap={3}><Row gap={2} justify="between" align="center"><Stack gap={2}><SkeletonBlock width={140} height={24} />{i === 2 && <span className="ls-skel-pill"><SkeletonBlock width={69} height={22} radius="var(--v-radius-pill)" /></span>}</Stack><SkeletonBlock width={44} height={44} radius="var(--v-radius-md)" /></Row><Stack gap={1}><SkeletonBlock width={60} height={21} /><div style={{ padding: '12px 0' }}><SkeletonBlock height={6} radius="var(--v-radius-pill)" /></div></Stack><SkeletonBlock height={44} radius="var(--v-radius-md)" /></Stack></Card>)}</div>
   ) : error && !lists.length ? (
     <Card><ErrorState title={COPY.error.lists.title} description={COPY.error.lists.description} onRetry={retry} retrying={retrying} /></Card>
   ) : sel ? (
