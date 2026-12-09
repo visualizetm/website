@@ -240,6 +240,8 @@ export default function AdminCalendar({ leads, loading, error, onRetry, onPatch,
 
   /* Skeletons shaped like each view (Prompt 14). */
   const daySkeleton = <Stack gap={2} aria-busy="true">{dayStrip}{[1, 2, 3].map(i => <ListRow.Skeleton key={i} />)}</Stack>;
+  /* The agenda (a phone's default): the strip, then days, each a heading over flat rows of three lines, as the loaded agenda draws them. */
+  const agendaSkeleton = <Stack gap={5} aria-busy="true">{dayStrip}{[2, 2].map((n, i) => <section key={i} className="cal-ag-day"><SkeletonBlock width={120} height={24} /><div className="v-flat cal-flat">{Array.from({ length: n }, (_, j) => <SkeletonBlock key={j} height={107} radius="var(--v-radius-md)" />)}</div></section>)}</Stack>;
   const weekSkeleton = (
     <div className="cal-week" aria-busy="true">
       <div className="cal-week-head"><div className="cal-gutter" />{week.map(d => <div key={+d} className="cal-week-day"><SkeletonBlock width={48} height={20} style={{ margin: '6px auto' }} /></div>)}</div>
@@ -287,7 +289,7 @@ export default function AdminCalendar({ leads, loading, error, onRetry, onPatch,
           {calendly.configured === false && <span className="cal-hint">Calendly is not connected (Settings).</span>}
         </Section>
         )}
-        {pending ? null : showSkel ? (mode === 'day' || mode === 'agenda' ? daySkeleton : mode === 'week' ? weekSkeleton : monthSkeleton) : error && !leads.length ? <Card><ErrorState title={COPY.error.calendar.title} description={COPY.error.calendar.description} onRetry={retry} retrying={retrying} /></Card> : mode === 'agenda' ? (phone ? phoneAgenda : agendaView) : mode === 'day' ? dayView : <>{nothingAtAll}{mode === 'week' ? weekView : monthView}</>}
+        {pending ? null : showSkel ? (mode === 'agenda' ? agendaSkeleton : mode === 'day' ? daySkeleton : mode === 'week' ? weekSkeleton : monthSkeleton) : error && !leads.length ? <Card><ErrorState title={COPY.error.calendar.title} description={COPY.error.calendar.description} onRetry={retry} retrying={retrying} /></Card> : mode === 'agenda' ? (phone ? phoneAgenda : agendaView) : mode === 'day' ? dayView : <>{nothingAtAll}{mode === 'week' ? weekView : monthView}</>}
       </ScrollArea>
       <FilterSheet open={filterOpen} onClose={() => setFilterOpen(false)} title="Filter" noun="events"
         groups={[{ id: 'kind', label: 'Kind', options: KINDS.filter(k => k !== 'calendly' || calendly.configured !== false).map(k => ({ id: k, label: KIND_LABEL[k], count: all.filter(e => e.kind === k).length })) }]}

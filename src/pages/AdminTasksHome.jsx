@@ -178,17 +178,17 @@ function NextUpList({ q, chip, query, meetings, lists, phone, now, act, onResche
 /* The six sections at fixed counts (5, 3, 1, 0, 2, 1): an action row at its real lines (the name 22, the action 21, then a pill 22 when overdue or the time 19,
    and the 8px progress bar on a client's or a project's row, here the fourth overdue row, the first of today and the week's one), an empty section's one line,
    a meeting row and a list row at theirs. */
-const SKEL_SECTIONS = [['Today', 3, 'act', [0]], ['Coming up', 1, 'act', [0]], ['Overdue', 5, 'act', [3]], ['Meetings', 2, 'meet'], ['Lists ready', 1, 'list']];
-function NextUpSkeleton() {
-  const actRow = (i, overdue, bar) => <div key={i} className="tr-row tr-row--card"><div className="tr-inner"><SkeletonCircle size={26} /><div className="tr-body"><SkeletonBlock width="55%" height={24} /><SkeletonBlock width="40%" height={20} /><SkeletonBlock width="30%" height={overdue ? 22 : 19} />{bar && <SkeletonBlock width={220} height={4} radius="var(--v-radius-pill)" className="nu-bar" />}</div><SkeletonBlock width={44} height={44} radius="var(--v-radius-md)" /></div></div>;
+const SKEL_SECTIONS = [['Today', 3, 'act', [2]], ['Coming up', 1, 'act', [0]], ['Overdue', 5, 'act', [3]], ['Meetings', 2, 'meet'], ['Lists ready', 1, 'list']];
+function NextUpSkeleton({ phone = false }) {
+  const actRow = (i, overdue, bar) => <div key={i} className="tr-row tr-row--card"><div className="tr-inner"><SkeletonCircle size={26} /><div className="tr-body"><SkeletonBlock width="55%" height={24} /><SkeletonBlock width="40%" height={20} /><SkeletonBlock width="30%" height={22} />{bar && <SkeletonBlock width={220} height={4} radius="var(--v-radius-pill)" className="nu-bar" />}</div><SkeletonBlock width={44} height={44} radius="var(--v-radius-md)" /></div></div>;
   const twoLine = (i, wide) => <Card key={i} as="div" padding={3}><Row gap={3} align="center"><SkeletonBlock width={32} height={32} radius="var(--v-radius-md)" /><Stack gap={0} style={{ flex: 1 }}><SkeletonBlock width="55%" height={22} /><SkeletonBlock width="45%" height={19} /></Stack><Row gap={1}>{wide ? <SkeletonBlock width={76} height={44} radius="var(--v-radius-md)" /> : <SkeletonBlock width={44} height={44} radius="var(--v-radius-md)" />}<SkeletonBlock width={44} height={44} radius="var(--v-radius-md)" /></Row></Row></Card>;
   return (
     <Stack gap={5} aria-busy="true" aria-hidden="true">
-      {/* The search and the chips the loaded page opens with (prompt 3 of 3): same wrappers, same heights. */}
-      <Stack gap={2} className="nu-filters"><SkeletonBlock height={44} radius="var(--v-radius-md)" /><Row gap={2} wrap>{TASK_CHIPS.map(c => <SkeletonBlock key={c.id} width={c.label.length * 8 + 40} height={44} radius="var(--v-radius-pill)" />)}</Row></Stack>
+      {/* The search and the chips a computer opens with (prompt 3 of 3): same wrappers, same heights; a phone has neither (Less Clutter). */}
+      {!phone && <Stack gap={2} className="nu-filters"><SkeletonBlock height={44} radius="var(--v-radius-md)" /><Row gap={2} wrap>{TASK_CHIPS.map(c => <SkeletonBlock key={c.id} width={c.label.length * 8 + 40} height={44} radius="var(--v-radius-pill)" />)}</Row></Stack>}
       {SKEL_SECTIONS.map(([label, n, kind, bars = []], si) => (
         <Stack gap={2} key={label}>
-          <Row gap={2} align="center" className="nu-sec-head"><SkeletonBlock width={label.length * 8} height={14} />{n > 0 && <SkeletonBlock width={24} height={21} radius="var(--v-radius-pill)" />}</Row>
+          <Row gap={2} align="center" className="nu-sec-head"><SkeletonBlock width={label.length * 8} height={14} />{n > 0 && <SkeletonBlock width={24} height={27} radius="var(--v-radius-pill)" />}</Row>
           {kind === 'act' && label === 'Coming up' && <SkeletonBlock width={80} height={16} />}
           {n === 0 && <p className="nu-clear"><SkeletonBlock width={96} height={14} style={{ margin: '3px 0' }} /></p>}
           {Array.from({ length: n }, (_, i) => (kind === 'act' ? actRow(i, si === 0, bars.includes(i)) : twoLine(i, kind === 'list')))}
@@ -320,12 +320,12 @@ export default function AdminTasksHome({ leads, projects = [], sets = [], loadin
   };
 
   if (loading) {
-    const body = <Stack gap={5}>{!desktop && <div className="db-next"><NextUpSkeleton /></div>}</Stack>;
+    const body = <Stack gap={5}>{!desktop && <div className="db-next"><NextUpSkeleton phone={phone} /></div>}</Stack>;
     /* The same pane and shell the loaded screen uses, so the skeleton's rows and the hint sit where the loaded ones land. */
     return desktop ? (
       <>
         <CollapsiblePane id="tasks" label="Tasks" className="db-panel" rail={[]} head={<div className="db-panel-head">{showSkel && <><SkeletonBlock width={60} height={14} /><SkeletonBlock width={24} height={21} radius="var(--v-radius-pill)" /></>}</div>}>
-          <ScrollArea bare className="db-panel-scroll">{showSkel && <NextUpSkeleton />}</ScrollArea>
+          <ScrollArea bare className="db-panel-scroll">{showSkel && <NextUpSkeleton phone={phone} />}</ScrollArea>
         </CollapsiblePane>
         <PageShell className="aa-main aa-main--wide db-page" label="the record"><div className="db-hint" aria-busy="true">{showSkel && <SkeletonBlock width={452} height={240} radius="var(--v-radius-lg)" className="db-hint-box" />}</div><style>{dbStyles}</style></PageShell>
       </>

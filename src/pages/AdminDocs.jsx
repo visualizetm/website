@@ -84,7 +84,7 @@ export default function AdminDocs({ lead = null, forClient = false, leads = [], 
   if (showSkel) {
     /* The shape of the loaded list: the search, the segment and Filter, then the rows in groups (by type for one client, by client on All docs). Row heights follow the rows' own: one line titles are 64, a title that wraps is 86. */
     const perClient = !!lead || forClient;
-    const rowH = phone ? [66, 88, 66, 66, 66, 66, 66] : [44, 62, 44, 44, 44, 44, 44];
+    const rowH = phone ? [68, 92, 68, 68, 68, 68, 68] : [44, 62, 44, 44, 44, 44, 44];
     const rows = (hs) => hs.map((h, i) => <SkeletonBlock key={i} height={h} radius="var(--v-radius-md)" />);
     body = (
       <div className="ad-skel" aria-busy="true" aria-hidden="true">

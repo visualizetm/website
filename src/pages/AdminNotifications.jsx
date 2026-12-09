@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { PageShell, ScrollArea, ListRow, Menu, EmptyState, ErrorState, useDelayedLoading, useRetry } from '../ui';
+import { PageShell, ScrollArea, ListRow, Menu, SkeletonBlock, EmptyState, ErrorState, useDelayedLoading, useRetry } from '../ui';
 import { COPY } from '../shared/copy';
 import { relativeTime } from '../shared/dates';
 import { useShell, useTopBar } from '../shell/ShellContext';
@@ -35,7 +35,7 @@ export default function AdminNotifications({ loading = false }) {
     ];
   };
   let body;
-  if (showSkel) body = <div className="nt-groups" aria-busy="true" aria-hidden="true">{[3, 2].map((c, g) => <div key={g} className="nt-group"><p className="nt-h"><span className="v-skel" style={{ width: 64, height: 14 }} /></p><div className="v-flat">{Array.from({ length: c }, (_, i) => <ListRow.Skeleton key={i} leading={false} trailing={false} className="v-lrow--flat nt-row" />)}</div></div>)}</div>;
+  if (showSkel) body = <div className="nt-groups" aria-busy="true" aria-hidden="true">{[3, 1].map((reps, g) => <div key={g} className="nt-group"><p className="nt-h"><span className="v-skel" style={{ width: 64, height: 18 }} /></p><div className="v-flat">{Array.from({ length: reps }, () => [63, 63, 83]).flat().map((h, i) => <SkeletonBlock key={i} height={h} radius="var(--v-radius-md)" />)}</div></div>)}</div>;
   else if (n.error && !items.length) body = <ErrorState title={COPY.error.notifications.title} description={COPY.error.notifications.description} onRetry={retry} retrying={retrying} />;
   else if (!items.length) body = <EmptyState icon="Bell01" title={E.title} description={E.description} action={{ label: E.action, icon: 'PhoneCall01', onClick: () => shell?.go?.('calls') }} />;
   else body = (
