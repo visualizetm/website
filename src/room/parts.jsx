@@ -36,7 +36,7 @@ export const TriageSkeleton = () => (
 export const LeadsSkeleton = () => (
   <Stack gap={3} className="rm-skel" aria-hidden="true">
     <SkeletonBlock height={44} radius="var(--v-radius-md)" />
-    <Row gap={2}><SkeletonBlock width={109} height={44} radius="var(--v-radius-md)" /><SkeletonBlock width={104} height={44} radius="var(--v-radius-md)" /><SkeletonBlock width={123} height={44} radius="var(--v-radius-md)" /></Row>
+    <Row gap={2} wrap><SkeletonBlock width={113} height={44} radius="var(--v-radius-md)" /><SkeletonBlock width={111} height={44} radius="var(--v-radius-md)" /><SkeletonBlock width={133} height={44} radius="var(--v-radius-md)" /></Row>
     <Stack gap={2}>{Array.from({ length: 6 }, (_, i) => <RowSkel key={i} />)}</Stack>
   </Stack>
 );
