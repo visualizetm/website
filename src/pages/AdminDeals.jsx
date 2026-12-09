@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import PhoneOutgoing01 from '@untitled-ui/icons-react/build/esm/PhoneOutgoing01';
 import { Button, FilterSheet,
-  PageShell, ScrollArea, Section, Stack, Card, IconButton, Pill, EmptyState, NoResults, ErrorState, Stagger, SkeletonBlock, useDelayedLoading, useMediaQuery, useRetry, useToast, CollapsiblePane,
+  PageShell, ScrollArea, Section, Stack, Row, Card, IconButton, Pill, EmptyState, NoResults, ErrorState, Stagger, SkeletonBlock, useDelayedLoading, useMediaQuery, useRetry, useToast, CollapsiblePane,
 } from '../ui';
 import { COPY } from '../shared/copy';
 import { useTopBar, useShell } from '../shell/ShellContext';
@@ -99,20 +99,24 @@ export default function AdminDeals({ leads, submissions = [], loading, error, on
 
   const skeleton = board
     ? <div className="dl-board" aria-busy="true">{DEAL_COLUMNS.map(c => <div key={c.id} className="dl-col"><div className="dl-col-head"><SkeletonBlock width={90} height={14} /></div><Stack gap={2}>{[1, 2].map(i => <LeadCard.Skeleton key={i} menu={false} />)}</Stack></div>)}</div>
-    : <Stack gap={4} aria-busy="true">{[1, 2, 3].map(g => <Stack key={g} gap={2}><SkeletonBlock width={110} height={16} /><LeadCard.Skeleton menu={false} /></Stack>)}</Stack>;
+    : <Stack gap={4} aria-busy="true">{[1, 2, 3].map(g => <Stack key={g} gap={1}><SkeletonBlock width={110} height={27} /><LeadCard.Skeleton menu={false} /></Stack>)}</Stack>;
 
   return (
     <PageShell className="aa-main aa-main--wide dl-shell">
       <ScrollArea wide className="dl-page">
         <PipelineSegments value="deals" counts={shell?.counts || {}} />
         <Section loading={showSkel} description={showSkel ? undefined : q.trim() ? matchLine(pool.length, 'deals', shown.length) : `${pool.length} in play, ${pool.filter(isStalled).length} quiet`} />
-        {!showSkel && !pending && pool.length > 0 && <ListSearch value={q} onChange={setQ} placeholder="Search deals" label="Search deals" className="dl-search" />}
-        {/* Less Clutter: the one narrowing a deal list has (only the quiet ones) is behind Filter, beside the search. */}
-        {!showSkel && !pending && pool.length > 0 && <Button variant="secondary" size="md" icon="FilterLines" onClick={() => setFilterOpen(true)} className="dl-filter" aria-label={stalledOnly ? 'Filter, 1 on' : 'Filter'}>{stalledOnly ? 'Filter, 1' : 'Filter'}</Button>}
+        {/* Less Clutter: the one narrowing a deal list has (only the quiet ones) is behind Filter, beside the search on one row. */}
+        {!showSkel && !pending && pool.length > 0 && (
+          <Row gap={2} wrap={false} className="dl-searchrow">
+            <ListSearch value={q} onChange={setQ} placeholder="Search deals" label="Search deals" className="dl-search" />
+            <Button variant="secondary" size="md" icon="FilterLines" onClick={() => setFilterOpen(true)} className="dl-filter" aria-label={stalledOnly ? 'Filter, 1 on' : 'Filter'}>{stalledOnly ? 'Filter, 1' : 'Filter'}</Button>
+          </Row>
+        )}
         <FilterSheet open={filterOpen} onClose={() => setFilterOpen(false)} noun="deals" resultCount={shown.length}
           groups={[{ id: 'only', label: 'Only', options: [{ id: 'quiet', label: 'Quiet ones', count: stalledCount }] }]}
           value={{ only: stalledOnly ? ['quiet'] : [] }} onChange={(_, v) => setStalledOnly(v.includes('quiet'))} onClear={() => setStalledOnly(false)} />
-        {showSkel && <Stack gap={4} aria-busy="true" aria-hidden="true"><SkeletonBlock height={44} radius="var(--v-radius-md)" className="lsr-skel" /></Stack>}
+        {showSkel && <Row gap={2} wrap={false} className="dl-searchrow" aria-busy="true" aria-hidden="true"><SkeletonBlock height={44} radius="var(--v-radius-md)" className="lsr-skel dl-search" /><SkeletonBlock width={94} height={44} radius="var(--v-radius-md)" /></Row>}
         {pending ? null : showSkel ? skeleton
           : error && !leads.length ? <Card><ErrorState title={COPY.error.leads.title} description={COPY.error.leads.description} onRetry={retry} retrying={retrying} /></Card>
           : !pool.length ? <Card><EmptyState icon="Zap" title={E.title} description={E.description} action={{ label: E.action, icon: PhoneOutgoing01, onClick: () => (shell ? shell.go('calls') : onGo?.('calls')) }} /></Card>
@@ -155,7 +159,9 @@ const dlStyles = `
   .dl-group-n { font-size: var(--v-text-md); font-weight: var(--v-weight-semibold); color: var(--v-text-3); }
   .dl-amt { font-size: var(--v-text-md); line-height: var(--v-lh-md); font-weight: var(--v-weight-semibold); font-variant-numeric: tabular-nums; color: var(--v-text); white-space: nowrap; }
   .dl-amt.is-quiet { color: var(--v-status-danger-text); }
-  .dl-filter { align-self: flex-start; }
+  .dl-searchrow { min-width: 0; }
+  .dl-searchrow .dl-search { flex: 1 1 auto; min-width: 0; }
+  .dl-filter { flex: 0 0 auto; }
   .dl-col-stack > .v-stagger-item, .dl-list > .v-stagger-item { display: contents; }
   .dl-col-empty { margin: 0; padding: var(--v-space-3); border: 1px dashed var(--v-border); border-radius: var(--v-radius-md); font-size: var(--v-text-xs); color: var(--v-text-3); text-align: center; }
   .dl-card.is-stalled { border-color: var(--v-status-danger-solid); }
