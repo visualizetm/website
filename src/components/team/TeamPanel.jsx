@@ -139,7 +139,7 @@ export default function TeamPanel() {
 
       <Card className="st-card" data-card="team-open">
         <p className="pb-card-h">Your open times</p>
-        <p className="dt-muted">What {name} can book: the next 14 days, minus the meetings already in the CRM. A booking never writes to Calendly; the push tells you to add it.</p>
+        <p className="dt-muted">What {name} can book: the next 14 days, minus the meetings already in the CRM and the busy times on your Google Calendar. A booking lands on your Google Calendar when it is connected, with nobody invited; it never writes to Calendly.</p>
         <SegmentedControl full size="sm" label="Open times source" options={SOURCES} value={ot.source} onChange={(id) => save({ openTimes: { ...ot, source: id } })} className="tm-source" />
         {gcalLine === 'not-checked' && <p className="dt-muted tm-gcal" role="status">{COPY.gcal.notChecked}</p>}
         {ot.source === 'calendly' && (

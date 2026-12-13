@@ -214,7 +214,12 @@ export default function AdminApp() {
     let prev;
     setCallLeads(ls => ls.map(l => { if (l._id === id) { prev = l; return { ...l, ...set }; } return l; }));
     const r = await apiFetch('/api/admin/call-leads', { method: 'PATCH', body: { id, set, ...(explicit === true ? { explicit: true } : {}) } });
-    if (r.ok) { if (cur) reconcileRef.current?.(id, { ...cur, ...set }, callLeadsRef.current.map(l => (l._id === id ? { ...l, ...set } : l)), set); return true; }
+    if (r.ok) {
+      /* The meeting as the server wrote it (the Google Calendar job): its Google event and anything still owed to Google. */
+      if (r.data?.meeting !== undefined) setCallLeads(ls => ls.map(l => (l._id === id ? { ...l, meeting: r.data.meeting } : l)));
+      if (cur) reconcileRef.current?.(id, { ...cur, ...set }, callLeadsRef.current.map(l => (l._id === id ? { ...l, ...set } : l)), set);
+      return true;
+    }
     if (prev) setCallLeads(ls => ls.map(l => l._id === id ? prev : l));
     return false;
   }, []);

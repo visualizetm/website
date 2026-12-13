@@ -11,6 +11,7 @@ import { getDb } from '../_lib/mongo.js';
 import { safeUrl } from '../_lib/url.js';
 import { QUOTE_STATUS_IDS } from '../_lib/quoteLines.js';
 import { sanitizeNextAction, nextActionFor, resolveNextAction } from '../_lib/nextAction.js';
+import { bookMeeting, retryMeeting, inviteLead, sanitizeGcal } from '../_lib/meetings.js';
 import { sanitizeChecklists } from '../_lib/checklists.js';
 import { normalizeHashtags } from './posts.js';
 
@@ -299,12 +300,15 @@ function sanitize(b) {
     callLog: logArr(b.callLog),
     // ── Booked-pipeline fields (all additive, older leads simply lack them) ──
     stage: STAGES.includes(b.stage) ? b.stage : undefined,
-    meeting: b.meeting && typeof b.meeting === 'object' ? {
+    /* null cancels the meeting (the Google Calendar job). gcal is known here but never trusted: bookMeeting carries the stored
+       event forward and only the server ever sets it. */
+    meeting: b.meeting === null ? null : b.meeting && typeof b.meeting === 'object' ? {
       date: str(b.meeting.date, 10),
       time: str(b.meeting.time, 5),
       type: MEETING_TYPES.includes(b.meeting.type) ? b.meeting.type : 'call',
       location: str(b.meeting.location, 300), // Prompt 8: place or link
       noShowAt: str(b.meeting.noShowAt, 40), // the email system: Rob logged a no show, so the missed call email fits
+      gcal: sanitizeGcal(b.meeting.gcal),
     } : undefined,
     // The email system (milestone 5): when Rob offered concepts before a booking; '' clears it.
     conceptsOffered: b.conceptsOffered !== undefined ? str(b.conceptsOffered, 40) : undefined,
@@ -547,7 +551,14 @@ export async function handler(req, res) {
     const isDeclined = (d) => declinedNames.has(String(d.business || '').trim().toLowerCase()) || (tenDigits(d.phone) && declinedPhones.has(tenDigits(d.phone)));
     const declined = docs.filter(isDeclined).length;
     const fresh = docs.filter(d => !existing.has(d.business) && !isDeclined(d));
+    /* A meeting on a new record is written by bookMeeting too (the Google Calendar job), once the record exists. */
+    const meetings = fresh.filter(d => d.meeting && d.meeting.date).map(d => ({ business: d.business, meeting: d.meeting }));
+    for (const d of fresh) delete d.meeting;
     if (fresh.length) await col.insertMany(fresh);
+    for (const m of meetings) {
+      const lead = await col.findOne({ business: m.business, deleted: { $ne: true } });
+      if (lead) await bookMeeting(db, lead, m.meeting, { write: (s) => col.updateOne({ _id: lead._id }, { $set: s }) });
+    }
 
     // Backfill: an existing lead with no socials yet gets them from a re-import.
     let backfilled = 0;
@@ -581,7 +592,7 @@ export async function handler(req, res) {
     if (Array.isArray(req.body?.ids) && req.body.set && typeof req.body.set === 'object') {
       const ids = [...new Set(req.body.ids.map(oid).filter(Boolean).map(String))].map(x => oid(x)).slice(0, 200);
       const set = req.body.set;
-      if ('stage' in set || 'planner' in set || 'portal' in set || 'reviews' in set) return res.status(400).json({ error: 'stage, planner, portal and reviews are edited one record at a time' });
+      if ('stage' in set || 'planner' in set || 'portal' in set || 'reviews' in set || 'meeting' in set) return res.status(400).json({ error: 'stage, planner, portal, reviews and meetings are edited one record at a time' });
       const clean = sanitize(set);
       const allowed = {};
       for (const key of Object.keys(clean)) if (key in set && clean[key] !== undefined) allowed[key] = clean[key];
@@ -605,6 +616,16 @@ export async function handler(req, res) {
       return res.status(200).json({ ok: true, updated, ids: docs.map(d => String(d._id)) });
     }
 
+    /* Google Calendar (the Google Calendar job): Retry asks Google again for what the meeting still owes it; Invite is Rob's tap
+       on the meeting card's sheet, the one path that adds an attendee. */
+    if (req.body?.action === 'gcal-retry' || req.body?.action === 'gcal-invite') {
+      const lid = oid(req.body.id);
+      const lead = lid ? await col.findOne({ _id: lid, deleted: { $ne: true } }) : null;
+      if (!lead) return res.status(404).json({ error: 'not found' });
+      if (req.body.action === 'gcal-invite') { const r = await inviteLead(db, lead); return res.status(r.status).json(r.body); }
+      const r = await retryMeeting(db, lead);
+      return res.status(r.ok ? 200 : 502).json(r.ok ? { ok: true, gcal: r.gcal, meeting: r.meeting } : { error: r.error || 'Google did not answer. Try again in a minute.', meeting: r.meeting || lead.meeting || null });
+    }
     const { id, set } = req.body || {};
     const oidOf = oid(id);
     if (!oidOf || !set || typeof set !== 'object') return res.status(400).json({ error: 'id and set required' });
@@ -753,11 +774,18 @@ export async function handler(req, res) {
     /* The email system (milestone 6): a deal line marked paid by hand drafts the payment received email. */
     const paidBefore = allowed.deal && Array.isArray(allowed.deal.invoices) ? await col.findOne({ _id: oidOf }, { projection: { deal: 1 } }) : null;
     const wasPaid = paidBefore ? new Set(invoicesOf(dealOf(paidBefore)).filter(o => o.status === 'paid').map(o => o.id)) : null;
-    await col.updateOne({ _id: oidOf }, { $set: allowed });
+    /* A meeting is written by bookMeeting alone (the Google Calendar job): the rest of this write rides along in the same update. */
+    let booked = null;
+    if ('meeting' in allowed) {
+      const before = await col.findOne({ _id: oidOf });
+      if (!before) return res.status(404).json({ error: 'not found' });
+      const { meeting, ...rest } = allowed;
+      booked = await bookMeeting(db, before, meeting, { set: rest, notify: req.body?.notify === true, write: (s) => col.updateOne({ _id: oidOf }, { $set: s }) });
+    } else await col.updateOne({ _id: oidOf }, { $set: allowed });
     if (paidBefore) { for (const n of allowed.deal.invoices) { if (n.status === 'paid' && !wasPaid.has(n.id)) { try { await draftEmail(db, { recordId: String(oidOf), invoiceId: n.id, templateId: 'payment_received' }); } catch { /* the line is paid; the draft can be made from the record */ } } } }
     /* Client push (prompt 4): a task for the client or an approval asked is a reason to ping them, six hours apart at most. */
     if (allowed.checklists || allowed.portal) { try { await clientPushTick(db, oidOf); } catch { /* the write is done; the sweep tries again */ } }
-    return res.status(200).json({ ok: true });
+    return res.status(200).json(booked ? { ok: true, meeting: booked.meeting, gcal: booked.gcal } : { ok: true });
   }
 
   if (req.method === 'DELETE') {

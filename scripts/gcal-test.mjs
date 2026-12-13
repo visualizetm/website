@@ -261,6 +261,128 @@ seed();
   ok(r._status === 200 && _stores.call_leads.find(l => l._id === LEAD_A).stage === 'booked', `Google unable to answer never blocks a booking (${r._status})`);
 }
 
+const lead = (id) => _stores.call_leads.find(l => String(l._id) === String(id));
+const patchLead = (id, set, extra = {}) => call('call-leads', '', 'PATCH', { id, set, ...extra });
+const evWrites = () => gCalls().filter(c => c.method !== 'GET');
+const PRIVATE = ['owes the old designer money', '82', 'scraper', 'Rob only'];
+
+section('3. bookMeeting: the event, the move, the cancel');
+seed();
+{
+  process.env.GMAIL_CLIENT_ID = 'client-id-not-real.apps.googleusercontent.com'; process.env.GMAIL_CLIENT_SECRET = 'GOCSPX-not-real';
+  _stores.call_leads = [leadSeed(LEAD_A, { stage: 'booked', callStatus: 'booked' }), leadSeed(LEAD_B, { stage: 'booked' })];
+  let r = await patchLead(LEAD_A, { meeting: { date: '2026-12-15', time: '10:00', type: 'call', location: '' } });
+  ok(r._status === 200 && lead(LEAD_A).meeting.date === '2026-12-15' && !lead(LEAD_A).meeting.gcal && gCalls().length === 0, 'not connected: the meeting is written and Google is never called');
+  await connectNow(); calls.length = 0;
+  r = await patchLead(LEAD_A, { meeting: { date: '2026-12-16', time: '10:00', type: 'call', location: '', gcal: { eventId: 'forged', htmlLink: 'https://evil.example' } } });
+  const ins = evWrites().find(c => c.method === 'POST');
+  const iq = ins ? new URL(ins.url).searchParams : new URLSearchParams();
+  ok(r._status === 200 && !!ins, `a new meeting creates one event (${evWrites().map(c => c.method).join(', ')})`);
+  ok(iq.get('sendUpdates') === 'none' && iq.get('conferenceDataVersion') === '1', 'created with sendUpdates none and conferenceDataVersion 1');
+  ok(ins && !('attendees' in ins.body), 'no attendee on create');
+  ok(ins?.body?.conferenceData?.createRequest?.conferenceSolutionKey?.type === 'hangoutsMeet', 'a Google Meet link is asked for');
+  ok(ins?.body?.start?.dateTime === '2026-12-16T15:00:00.000Z' && ins?.body?.end?.dateTime === '2026-12-16T15:30:00.000Z' && ins?.body?.start?.timeZone === 'America/New_York', `10:00 New York is 15:00 UTC in December, thirty minutes (${ins?.body?.start?.dateTime})`);
+  ok(ins?.body?.summary === 'Pat Bakery intro call', `the title is the business and intro call (${ins?.body?.summary})`);
+  const descPatch = evWrites().find(c => c.method === 'PATCH' && c.body?.description);
+  const desc = `${ins?.body?.description || ''}\n${descPatch?.body?.description || ''}`;
+  ok(/Pat Bakery/.test(desc) && /Hi Pat, I'm looking forward/.test(desc) && /https:\/\/meet\.google\.com\/abc-defg-hij/.test(descPatch?.body?.description || '') && new URL(descPatch.url).searchParams.get('sendUpdates') === 'none', 'the description is the business, a line from Rob and the Meet link');
+  ok(PRIVATE.every(p => !desc.includes(p)) && !/\bwe\b/i.test(desc) && !/—/.test(desc), 'nothing private (no note, score or source), no "we", no em dash');
+  const g = lead(LEAD_A).meeting.gcal;
+  ok(g && g.eventId === 'evt123abc' && /^https:\/\/www\.google\.com\/calendar\//.test(g.htmlLink) && g.meetUrl === 'https://meet.google.com/abc-defg-hij' && g.eventId !== 'forged', `meeting.gcal is the event Google made, never the request's (${dump(g)})`);
+  ok(r._json.meeting?.gcal?.eventId === 'evt123abc' && r._json.gcal === 'created', 'the answer carries the meeting as written');
+  calls.length = 0;
+  r = await patchLead(LEAD_A, { meeting: { ...lead(LEAD_A).meeting, location: 'Their shop' } });
+  ok(r._status === 200 && evWrites().length === 0 && lead(LEAD_A).meeting.gcal.eventId === 'evt123abc', 'a change that is not the time calls Google not at all and keeps the event');
+  r = await patchLead(LEAD_A, { meeting: { ...lead(LEAD_A).meeting, date: '2026-12-17', time: '14:30' } });
+  const mv = evWrites().find(c => c.method === 'PATCH');
+  ok(mv && mv.url.includes('/events/evt123abc') && new URL(mv.url).searchParams.get('sendUpdates') === 'none' && mv.body?.start?.dateTime === '2026-12-17T19:30:00.000Z' && !('attendees' in mv.body), `a moved meeting moves its event, sending nothing (${mv?.body?.start?.dateTime})`);
+  calls.length = 0;
+  r = await patchLead(LEAD_A, { meeting: null });
+  const del = evWrites().find(c => c.method === 'DELETE');
+  ok(r._status === 200 && del && del.url.includes('/events/evt123abc') && new URL(del.url).searchParams.get('sendUpdates') === 'none', 'a cancelled meeting deletes its event, sending nothing');
+  ok(lead(LEAD_A).meeting.date === '' && !lead(LEAD_A).meeting.gcal, 'the meeting is cleared and so is its event');
+  r = await call('call-leads', '', 'PATCH', { ids: [LEAD_A, LEAD_B], set: { meeting: { date: '2026-12-20', time: '09:00' } } });
+  ok(r._status === 400, 'a bulk edit cannot carry a meeting (one record at a time, through bookMeeting)');
+}
+
+section('3b. the invite is Rob\'s tap, and the notices follow it');
+seed();
+{
+  process.env.GMAIL_CLIENT_ID = 'client-id-not-real.apps.googleusercontent.com'; process.env.GMAIL_CLIENT_SECRET = 'GOCSPX-not-real';
+  _stores.call_leads = [leadSeed(LEAD_A, { stage: 'booked' }), leadSeed(LEAD_B, { stage: 'booked' })];
+  await connectNow();
+  await patchLead(LEAD_A, { meeting: { date: '2026-12-16', time: '10:00', type: 'call', location: '' } });
+  await patchLead(LEAD_B, { meeting: { date: '2026-12-16', time: '11:00', type: 'call', location: '' } });
+  ok(gCalls().filter(c => c.method !== 'GET').every(c => !('attendees' in (c.body || {})) && new URL(c.url).searchParams.get('sendUpdates') !== 'all'), 'nothing so far has an attendee or sends');
+  calls.length = 0;
+  let r = await call('call-leads', '', 'PATCH', { action: 'gcal-invite', id: LEAD_B });
+  ok(r._status === 400 && r._json.error === 'No email on file.' && gCalls().length === 0, 'no email on file: no invite, no call');
+  r = await call('call-leads', '', 'PATCH', { action: 'gcal-invite', id: LEAD_A });
+  const inv = evWrites()[0];
+  ok(r._status === 200 && inv?.method === 'PATCH' && new URL(inv.url).searchParams.get('sendUpdates') === 'all' && dump(inv.body.attendees) === dump([{ email: 'pat@bakery.example' }]), 'Invite adds the lead as the one attendee and Google sends it');
+  ok(!!lead(LEAD_A).meeting.gcal.invitedAt && r._json.to === 'pat@bakery.example', 'invitedAt is stamped');
+  calls.length = 0;
+  await patchLead(LEAD_A, { meeting: { ...lead(LEAD_A).meeting, time: '13:00' } });
+  ok(new URL(evWrites()[0].url).searchParams.get('sendUpdates') === 'none', 'moving an invited meeting without Rob\'s confirm sends nothing');
+  calls.length = 0;
+  await patchLead(LEAD_A, { meeting: { ...lead(LEAD_A).meeting, time: '15:00' } }, { notify: true });
+  ok(new URL(evWrites()[0].url).searchParams.get('sendUpdates') === 'all', 'with Rob\'s confirm, Google\'s own update goes to the invited lead');
+  calls.length = 0;
+  await patchLead(LEAD_B, { meeting: { ...lead(LEAD_B).meeting, time: '16:00' } }, { notify: true });
+  ok(new URL(evWrites()[0].url).searchParams.get('sendUpdates') === 'none', 'notify on a lead never invited still sends nothing');
+  calls.length = 0;
+  await patchLead(LEAD_A, { meeting: null }, { notify: true });
+  ok(evWrites()[0].method === 'DELETE' && new URL(evWrites()[0].url).searchParams.get('sendUpdates') === 'all', 'cancelling an invited meeting with Rob\'s confirm lets Google send its cancel notice');
+}
+
+section('3c. a Google failure never undoes the CRM');
+seed();
+{
+  process.env.GMAIL_CLIENT_ID = 'client-id-not-real.apps.googleusercontent.com'; process.env.GMAIL_CLIENT_SECRET = 'GOCSPX-not-real';
+  _stores.call_leads = [leadSeed(LEAD_A, { stage: 'booked' })];
+  await connectNow(); calls.length = 0;
+  G_.__g.serverErrors = 9;
+  let r = await patchLead(LEAD_A, { meeting: { date: '2026-12-18', time: '10:00', type: 'call', location: '' } });
+  G_.__g.serverErrors = 0;
+  const m = lead(LEAD_A).meeting;
+  ok(r._status === 200 && m.date === '2026-12-18' && m.time === '10:00' && !m.gcal && m.gcalPending === 'create', `Google down: the meeting stands, marked to retry (${dump(m)})`);
+  const task = (lead(LEAD_A).checklists || []).flatMap(l => l.items || []).find(t => /Google Calendar/.test(t.text || ''));
+  ok(task && task.text === "Add Pat Bakery's meeting to my Google Calendar" && !task.done, `a task in Rob's words (${task?.text})`);
+  r = await call('call-leads', '', 'PATCH', { action: 'gcal-retry', id: LEAD_A });
+  ok(r._status === 200 && lead(LEAD_A).meeting.gcal?.eventId === 'evt123abc' && !lead(LEAD_A).meeting.gcalPending, 'Retry makes the event and clears the mark');
+  ok((lead(LEAD_A).checklists || []).flatMap(l => l.items || []).find(t => t.id === task.id)?.done === true, 'and ticks the task');
+  G_.__g.serverErrors = 9;
+  r = await patchLead(LEAD_A, { meeting: { ...lead(LEAD_A).meeting, time: '11:30' } });
+  G_.__g.serverErrors = 0;
+  ok(r._status === 200 && lead(LEAD_A).meeting.time === '11:30' && lead(LEAD_A).meeting.gcalPending === 'move', 'a failed move: the new time stands, the move is owed');
+  G_.__g.tokenRefuse = 'invalid_grant';
+  r = await patchLead(LEAD_A, { meeting: null });
+  G_.__g.tokenRefuse = '';
+  ok(r._status === 200 && lead(LEAD_A).meeting.date === '' && lead(LEAD_A).meeting.gcalPending === 'cancel', 'a revoked token: the cancel stands in the CRM, the delete is owed, never a crash');
+  const st = await email('gcal', 'GET');
+  ok(st._json.state === 'reconnect', 'and Settings says Needs reconnect');
+}
+
+section('3d. Billy\'s booking lands on Rob\'s calendar, with no attendee, ever');
+seed();
+{
+  process.env.GMAIL_CLIENT_ID = 'client-id-not-real.apps.googleusercontent.com'; process.env.GMAIL_CLIENT_SECRET = 'GOCSPX-not-real';
+  _stores.call_leads = [leadSeed(LEAD_A), leadSeed(LEAD_B)];
+  await billyIn();
+  await connectNow(); calls.length = 0;
+  const open = await billy('GET', 'open-times');
+  const r = await billy('POST', 'book', { leadId: LEAD_A, at: open._json.slots[1], notes: 'Wants the truck wrapped', attendees: [{ email: 'pat@bakery.example' }], attendee: 'pat@bakery.example', invite: true, sendUpdates: 'all' });
+  const ins = evWrites().find(c => c.method === 'POST');
+  ok(r._status === 200 && !!ins && lead(LEAD_A).meeting.gcal?.eventId === 'evt123abc' && lead(LEAD_A).bookedBy?.who === 'billy', 'Billy\'s booking creates the event through bookMeeting');
+  ok(evWrites().every(c => !('attendees' in (c.body || {})) && new URL(c.url).searchParams.get('sendUpdates') === 'none'), 'a caller request naming an attendee or sendUpdates gets neither');
+  ok(!/Wants the truck wrapped/.test(dump(evWrites().map(c => c.body))), 'Billy\'s note stays out of the event');
+  ok((globalThis.__vzPushes || []).some(p => /It is on your Google Calendar\./.test(p.body || '')), 'Rob\'s push says it is on his Google Calendar');
+  const callerSrc = fs.readFileSync(path.join(ROOT, 'api', '_routes', 'caller.js'), 'utf8');
+  ok(!/inviteLead|inviteToEvent|gcal\.js/.test(callerSrc) && !/attendees/.test(callerSrc), 'the caller route never names the invite or an attendee, and never imports gcal.js');
+  const meetSrc = fs.readFileSync(path.join(ROOT, 'api', '_lib', 'meetings.js'), 'utf8');
+  ok(!/attendees/.test(meetSrc.slice(0, meetSrc.indexOf('export async function inviteLead'))), 'bookMeeting itself has no attendee anywhere');
+}
+
 /* LATER SECTIONS */
 
 console.log(`\n${passes} passed, ${fails} failed.`);

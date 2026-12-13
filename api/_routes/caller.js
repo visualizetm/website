@@ -11,6 +11,7 @@ import { DECLINE_REASON_IDS, normalizeStage } from '../_semantics.js';
 import { zoneStartOfDay, zoneTomorrowAt } from '../_lib/zone.js';
 import { sendPush } from '../_lib/notify.js';
 import { openTimes, slotBusyNow } from '../_lib/openTimes.js';
+import { bookMeeting } from '../_lib/meetings.js';
 import { meetingOf, bookingDeal, whenLine, confirmationOverride } from '../_lib/booking.js';
 import { draftEmail } from '../_lib/email/drafts.js';
 
@@ -356,11 +357,14 @@ export async function handler(req, res) {
     if (!lead.bookedBy?.who) set.bookedBy = { who: BILLY, at };
     if (await listAfterOutcome(db, lead, 'booked')) set.listId = '';
     const ctx = await ctxFor(db);
-    await writeLead(db, lead, set, ctx, now);
+    /* The meeting goes through bookMeeting (the Google Calendar job): the same write, then Rob's calendar gets the event, with no
+       attendee, ever. bookMeeting takes no attendee from anyone; the invite is Rob's tap in the CRM alone. */
+    const { meeting: booked, ...rest } = set;
+    const onGoogle = (await bookMeeting(db, lead, booked, { set: rest, write: (s) => writeLead(db, lead, s, ctx, now), now })).gcal === 'created';
     await logActivity(db, { kind: 'booked', leadIds: [lead._id], business: lead.business, detail: { outcome: 'booked', at: slot, meeting: entry.meeting, note } }, now);
     let push = false;
     if (sanitizePrefs(team?.prefs).booked) {
-      try { const r = await sendPush(db, { title: `${req.caller.name} booked ${str(lead.business, 80) || 'a lead'}`, body: `${whenLine(atMs)}. Add it to your calendar.`, url: `${adminBase()}/leads/${lead._id}`, tag: `booked-${lead._id}`, kind: 'event', category: 'meetings' }, { now }); push = (r?.delivered || 0) > 0; } catch { /* the booking stands; the push is a courtesy */ }
+      try { const r = await sendPush(db, { title: `${req.caller.name} booked ${str(lead.business, 80) || 'a lead'}`, body: `${whenLine(atMs)}. ${onGoogle ? 'It is on your Google Calendar.' : 'Add it to your calendar.'}`, url: `${adminBase()}/leads/${lead._id}`, tag: `booked-${lead._id}`, kind: 'event', category: 'meetings' }, { now }); push = (r?.delivered || 0) > 0; } catch { /* the booking stands; the push is a courtesy */ }
     }
     let draft = false;
     try {
