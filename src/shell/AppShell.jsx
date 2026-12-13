@@ -135,6 +135,8 @@ export default function AppShell({
 
   const toggleCollapsed = () => setCollapsed(c => { writeJSON(KEYS.collapsed, !c); return !c; });
   const setTopBar = useCallback((v) => setTopBarState(v), []);
+  /* A page may say what the overview strip counts while it is on screen (the Calendar: what it shows); null gives it back. */
+  const [ovOverride, setOverview] = useState(null);
 
   const notifications = useMemo(() => buildNotifications(leads || [], { calendly: calendly.events, projects, posts, sets, health, lastSeenAt: notifDoc.lastSeenAt, snoozedUntil: notifDoc.snoozedUntil }), [leads, calendly.events, projects, posts, sets, health, notifDoc.lastSeenAt, notifDoc.snoozedUntil]);
   const events = useMemo(() => buildEvents(leads || [], calendly.events, Date.now(), projects), [leads, calendly.events, projects]);
@@ -192,7 +194,7 @@ export default function AppShell({
     newLead: onNewLead, newClient: onNewClient, newOrder: onNewOrder, capture: onCapture, projectOps, leadOps, emails, refreshLeads: leadOps?.reload || onRefetchLeads, setTopBar, events, calendly, projects, posts, sets, health, healthLoaded, pushInfo, refreshHealth, profile, setProfile, appearance, saveAppearance,
     openConcepts: onOpenConcepts, openQuote: onOpenQuote, goPath: onGoPath, openCompose: onOpenCompose, openProjectNew: onOpenProjectNew, openListFill: onOpenListFill,
     openSendSheet: onOpenSendSheet, drafts, draftsLoading,
-    lists, openListPicker: onOpenListPicker, listOps, docsApi, quotesApi, overview, overviewStrip,
+    lists, openListPicker: onOpenListPicker, listOps, docsApi, quotesApi, overview, overviewStrip, setOverview,
     counts: countsNow, countsLoading, notifications, todayUnread, readIds, markRead: markReadRef,
   }), [notifApi, countsNow, countsLoading, notifications, todayUnread, readIds, markReadRef, onOpenSendSheet, drafts, draftsLoading, overview, overviewStrip, docsApi, quotesApi, go, openLead, onOpenShowcase, onOpenPlanner, onOpenTasks, onOpenConcepts, onOpenQuote, onGoPath, onOpenCompose, onOpenProjectNew, onOpenListFill, onOpenListPicker, listOps, lists, onNewLead, onNewClient, onNewOrder, onCapture, projectOps, leadOps, emails, onRefetchLeads, setTopBar, events, calendly, projects, posts, sets, health, profile, appearance, saveAppearance, healthLoaded, pushInfo, refreshHealth]);
 
@@ -271,7 +273,7 @@ export default function AppShell({
       <div className={`sh-root lay-root${collapsed ? ' is-collapsed' : ''}${focused ? ' is-focused' : ''}`} data-chrome={chrome} data-v-type="crm" data-v-theme={appearance.theme} data-v-motion={appearance.reduce || appearance.reduceOS ? 'reduce' : undefined}>
         <Sidebar collapsed={collapsed} canToggle={!narrowDesktop} onToggle={toggleCollapsed} activeId={activeNavId} counts={counts} countsLoading={countsLoading} onGo={go} onSearch={() => setCmdOpen(true)} menuItems={menuItems} name={(profile?.name || 'Rob').split(' ')[0]} />
         <div className="sh-col">
-          <TopBar title={title} crumbs={crumbs} onBack={topBar?.back || navBack?.back || null} focused={focused} actions={topBar?.actions || null} overview={overviewStrip(false)}
+          <TopBar title={title} crumbs={crumbs} onBack={topBar?.back || navBack?.back || null} focused={focused} actions={topBar?.actions || null} overview={ovOverride ? <OverviewStrip meetings={ovOverride.meetings} dueToday={ovOverride.dueToday} overdue={ovOverride.overdue} loading={leadsLoading} onMeetings={() => go('calendar')} onToday={() => go(tasksTarget)} onOverdue={() => go(tasksTarget)} /> : overviewStrip(false)}
             commandBar={<CommandBar open={cmdOpen} onOpenChange={setCmdOpen} leads={leads || []} leadsLoading={leadsLoading} onRefetch={onRefetchLeads} onOpenLead={openLead} onOpenShowcase={onOpenShowcase} onOpenPlanner={onOpenPlanner} onJump={(n) => go(n.id)} onNewLead={onNewLead}  docs={docsApi?.docs} onOpenDoc={docsApi?.openDoc} projects={projects} onOpenTasks={onOpenTasks} />}
             notifCount={todayUnread} notifLoading={countsLoading} onOpenNotifications={openNotifications} quickAdd={<QuickAdd variant="bar" action={{ label: 'Quick add', items: quickAdd }} />} menuItems={menuItems} />
           {/* One polite region for the connection state; it stays in the tree so the change is announced (Prompt 15). */}
