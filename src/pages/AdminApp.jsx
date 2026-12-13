@@ -200,7 +200,9 @@ export default function AdminApp() {
        leaving its stage, a decline): it travels on the body, never into the
        record. Whatever screen asks for it puts it in the set and it is
        lifted out here. */
-    const { explicit, ...set0 } = rawSet || {};
+    /* notify and checkSlot (the Google Calendar job) travel on the body like explicit: Rob's word on Google's notice to an invited
+       lead, and New meeting's ask that the slot be checked at the write. */
+    const { explicit, notify, checkSlot, ...set0 } = rawSet || {};
     /* CRM revamp, step 2: a write that touches stage, the call status, the
        callback, the meeting or the outcome carries the recomputed next
        action on the same PATCH (src/lib/nextAction.js), so the record and
@@ -213,7 +215,7 @@ export default function AdminApp() {
     const set = cur ? withScore(cur, set1, { topIndustries: topClientIndustries(callLeadsRef.current), briefed: briefedLeadIds(itemsRef.current) }) : set1;
     let prev;
     setCallLeads(ls => ls.map(l => { if (l._id === id) { prev = l; return { ...l, ...set }; } return l; }));
-    const r = await apiFetch('/api/admin/call-leads', { method: 'PATCH', body: { id, set, ...(explicit === true ? { explicit: true } : {}) } });
+    const r = await apiFetch('/api/admin/call-leads', { method: 'PATCH', body: { id, set, ...(explicit === true ? { explicit: true } : {}), ...(notify === true ? { notify: true } : {}), ...(checkSlot === true ? { checkSlot: true } : {}) } });
     if (r.ok) {
       /* The meeting as the server wrote it (the Google Calendar job): its Google event and anything still owed to Google. */
       if (r.data?.meeting !== undefined) setCallLeads(ls => ls.map(l => (l._id === id ? { ...l, meeting: r.data.meeting } : l)));

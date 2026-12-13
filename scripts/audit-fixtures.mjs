@@ -941,6 +941,16 @@ export function openSlotsMock(now = Date.now()) {
   }
   return out;
 }
+/** Rob's other Google events the Calendar shows (the Google Calendar job): a dentist late today and an all day trip in three days. */
+export function googleEventsMock(now = Date.now()) {
+  const day = (n) => new Date(now + n * 864e5);
+  const at = (n, h) => { const d = day(n); d.setHours(h, 0, 0, 0); return d; };
+  const key = (n) => { const d = day(n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+  return [
+    { id: 'gDentist', title: 'Dentist', start: at(0, 23).toISOString(), end: new Date(at(0, 23).getTime() + 30 * 6e4).toISOString(), allDay: false, link: 'https://www.google.com/calendar/event?eid=gDentist' },
+    { id: 'gTrip', title: 'Trip to Baltimore', start: new Date(`${key(3)}T05:00:00Z`).toISOString(), end: new Date(`${key(4)}T05:00:00Z`).toISOString(), allDay: true, link: 'https://www.google.com/calendar/event?eid=gTrip' },
+  ];
+}
 export async function mockRoutes(page, opts = {}) {
   globalThis.__gcalMockState = opts.gcal || 'not-connected';
   const empty = new Set(opts.empty || []);
@@ -957,7 +967,10 @@ export async function mockRoutes(page, opts = {}) {
   await page.route('**/api/admin/submissions**', r => respond(r, 'submissions', PAYLOADS.submissions()));
   await page.route('**/api/admin/settings**', r => { if (r.request().method() === 'GET') return respond(r, 'settings', PAYLOADS.settings()); let b = {}; try { b = JSON.parse(r.request().postData() || '{}'); } catch { /* empty */ } return r.fulfill(json({ ok: true, ...(Array.isArray(b?.set?.quoteItems) ? { quoteItems: b.set.quoteItems } : {}) })); });
   await page.route('**/api/admin/stripe/**', r => respond(r, 'stripe', PAYLOADS.stripe()));
-  await page.route('**/api/admin/calendly/events**', r => respond(r, 'calendly', PAYLOADS.calendly()));
+  /* The Google Calendar job: ?google=1 is Rob's other Google events (two this week when opts.gcal is connected). */
+  await page.route('**/api/admin/calendly/events**', r => (new URL(r.request().url()).searchParams.get('google') === '1'
+    ? r.fulfill(json(opts.gcal === 'connected' ? { connected: true, events: googleEventsMock() } : { connected: false, events: [] }))
+    : respond(r, 'calendly', PAYLOADS.calendly())));
   /* Team (Billy on Rob's side). opts.team: { billy, day, posts } lets a test read what was written and change what is answered. */
   const tm = opts.team || {};
   if (!tm.billy) tm.billy = TEAM_BILLY();
@@ -999,7 +1012,14 @@ export async function mockRoutes(page, opts = {}) {
     const out = unsubscribeHandler(r.request().method(), Object.fromEntries(u.searchParams.entries()), b);
     return r.fulfill({ status: out.status, contentType: 'application/json', body: JSON.stringify(out.body) });
   });
-  await page.route('**/api/admin/call-leads**', r => (r.request().method() === 'GET' ? respond(r, 'leads', PAYLOADS.leads()) : r.fulfill(json({ ok: true, item: { ...leads[0], _id: 'LNEW' } }))));
+  await page.route('**/api/admin/call-leads**', (r) => {
+    if (r.request().method() === 'GET') return respond(r, 'leads', PAYLOADS.leads());
+    /* The Google Calendar job: Invite and Retry answer as the server does; nothing here reaches Google. */
+    let b = {}; try { b = JSON.parse(r.request().postData() || '{}'); } catch { b = {}; }
+    if (b.action === 'gcal-invite') { const l = leads.find(x => x._id === b.id); return r.fulfill(json(l?.email ? { ok: true, invitedAt: NOW_ISO, to: l.email } : { error: 'No email on file.' }, l?.email ? 200 : 400)); }
+    if (b.action === 'gcal-retry') { const l = leads.find(x => x._id === b.id); const m = { ...(l?.meeting || {}), gcal: { eventId: 'evtRETRY', htmlLink: 'https://www.google.com/calendar/event?eid=evtRETRY', meetUrl: 'https://meet.google.com/abc-defg-hij', invitedAt: '' } }; delete m.gcalPending; return r.fulfill(json({ ok: true, gcal: 'created', meeting: m })); }
+    return r.fulfill(json({ ok: true, item: { ...leads[0], _id: 'LNEW' } }));
+  });
   await page.route('**/api/admin/orders**', r => (r.request().method() === 'GET' ? respond(r, 'orders', PAYLOADS.orders()) : r.fulfill(json({ ok: true, created: 2, item: { ...orders[0], _id: 'ONEW' } }))));
   await page.route('**/api/admin/concept-packs**', r => respond(r, 'packs', PAYLOADS.packs()));
   await page.route('**/api/admin/concept-sets**', (r) => {

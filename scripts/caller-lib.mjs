@@ -447,7 +447,8 @@ export async function runCaller({ api = path.join(repoRoot, 'api'), sw = path.jo
     /* Calendly as the source: the event type's available times, cached five minutes, read only; the weekly hours when it cannot answer. */
     const realFetch = globalThis.fetch;
     const fetched = [];
-    const cal = [2, 3, 5, 9].map(d => new Date(Math.floor((Date.now() + d * DAY) / 1800e3) * 1800e3 + 1800e3).toISOString());
+    /* At 17:30 UTC on each day (12:30 or 13:30 in New York), so they never meet the 10:00 and 14:00 hours slots booked above, whatever time the test runs. */
+    const cal = [2, 3, 5, 9].map(d => new Date(`${new Date(Date.now() + d * DAY).toISOString().slice(0, 10)}T17:30:00.000Z`).toISOString());
     let calFails = false;
     globalThis.fetch = async (url, opts = {}) => {
       fetched.push({ url: String(url), method: opts.method || 'GET', auth: opts.headers?.Authorization || '' });

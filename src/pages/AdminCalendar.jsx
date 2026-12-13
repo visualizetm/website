@@ -17,6 +17,9 @@ import { matchesSearch } from '../lib/leads';
 import { defaultLead } from '../lib/defaultLead';
 import { formatPhone } from '../shared/phone';
 import { toLocalInput } from '../lib/calls';
+import { apiFetch } from '../shared/api';
+import { InviteSheet, NewMeetingSheet } from '../components/MeetingGcal';
+import { gcalLine, firstNameOf, leadEmailOf } from '../lib/meetingGcal';
 
 /* Calendar (Prompt 9): Day, Week (desktop first), Month, Agenda. One event source: buildEvents in src/lib/events.js.
  * A phone (Less Clutter) has two views and no more, Agenda and Month. Agenda is the week strip (seven day buttons, a swipe or the
@@ -26,7 +29,7 @@ const VIEW_KEY = 'vz_cal_view';
 const HOUR_PX = 88; // a 30 minute block is 44px, the minimum target (Prompt 15)
 const START_H = 7;
 const END_H = 21;
-const KINDS = ['meeting', 'callback', 'calendly', 'scraper', 'bill', 'post', 'ad'];
+const KINDS = ['meeting', 'callback', 'calendly', 'scraper', 'bill', 'post', 'ad', 'google'];
 const readLS = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } };
 const startOfDay = (d) => { const x = new Date(d); x.setHours(0, 0, 0, 0); return x; };
 const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
@@ -34,14 +37,22 @@ const startOfWeek = (d) => addDays(startOfDay(d), -((d.getDay() + 6) % 7));
 const fmtTime = (t) => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 const DOW = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 /* One word for each kind, for the agenda's second line (prompt 3 of 3). */
-const KIND_ONE = { meeting: 'Meeting', callback: 'Callback', calendly: 'Calendly', scraper: 'New leads', bill: 'Bill', planfinal: 'Final payment', post: 'Post', ad: 'Ad' };
+const KIND_ONE = { meeting: 'Meeting', callback: 'Callback', calendly: 'Calendly', scraper: 'New leads', bill: 'Bill', planfinal: 'Final payment', post: 'Post', ad: 'Ad', google: 'Google Calendar' };
 
-function EventRow({ e, onOpen, onReschedule, onDone, onLink, agenda = false, flat = false }) {
+function EventRow({ e, onOpen, onReschedule, onDone, onLink, onInvite, agenda = false, flat = false }) {
+  /* Rob's other Google events (the Google Calendar job): quiet, read only, the one control opens it in Google. */
+  if (e.kind === 'google') {
+    return <ListRow flat={flat} data-kind="google" className={`cal-row cal-row--google${agenda ? ' cal-row--agenda' : ''}`} leading={agenda ? <span className="cal-ag-time"><span className="cal-dot cal-ag-dot cal-dot--google" aria-hidden="true" />{e.allDay ? 'All day' : fmtTime(e.at)}</span> : <IconTile icon="Calendar" tone="neutral" size="sm" />}
+      title={e.title} subtitle={agenda ? 'Google Calendar' : e.subtitle} meta={agenda ? undefined : e.allDay ? 'All day' : fmtTime(e.at)} onClick={e.link ? () => window.open(e.link, '_blank', 'noopener') : undefined} aria-label={`${e.title}, Google Calendar${e.link ? ', open in Google' : ''}`} chevron={false} />;
+  }
+  const g = e.kind === 'meeting' && e.lead ? gcalLine(e.lead) : { state: 'none' };
   const items = [
     e.leadId ? { id: 'open', label: 'Open lead', icon: 'ArrowRight', onSelect: () => onOpen(e) } : { id: 'link', label: 'Link to lead', icon: 'Users01', onSelect: () => onLink(e) },
     ...(e.kind === 'meeting' || e.kind === 'callback' ? [{ id: 're', label: 'Reschedule', icon: 'Calendar', onSelect: () => onReschedule(e) }] : []),
     ...(e.kind === 'callback' ? [{ id: 'done', label: 'Mark done (log no answer)', icon: 'Check', onSelect: () => onDone(e) }] : []),
     ...(e.link ? [{ id: 'join', label: 'Join link', icon: 'ArrowRight', onSelect: () => window.open(e.link, '_blank', 'noopener') }] : []),
+    ...(g.open ? [{ id: 'gopen', label: 'Open in Google', icon: 'LinkExternal01', onSelect: () => window.open(g.open, '_blank', 'noopener') }] : []),
+    ...(g.state === 'on' && !g.invited && leadEmailOf(e.lead) && onInvite ? [{ id: 'invite', label: `Invite ${firstNameOf(e.lead) || 'them'}`, icon: 'Send01', onSelect: () => onInvite(e.lead) }] : []),
   ];
   return (
     <ListRow flat={flat} data-row-id={e.lead?._id} data-kind={e.kind} className={`cal-row cal-row--${e.tone}${agenda ? ' cal-row--agenda' : ''}`} leading={agenda ? <span className="cal-ag-time"><span className="cal-dot cal-ag-dot" style={{ background: `var(--v-status-${e.tone}-solid)` }} aria-hidden="true" />{e.allDay ? 'All day' : fmtTime(e.at)}</span> : <IconTile icon={e.kind === 'callback' ? 'PhoneIncoming01' : e.kind === 'scraper' ? 'Users01' : e.kind === 'bill' ? 'CurrencyDollar' : e.kind === 'planfinal' ? 'CreditCard01' : 'CalendarCheck01'} tone={e.tone} size="sm" glow={e.overdue} />}
@@ -71,14 +82,18 @@ export default function AdminCalendar({ leads, loading, error, onRetry, onPatch,
   const [linkEv, setLinkEv] = useState(null);
   const [createEv, setCreateEv] = useState(null);
   const [now, setNow] = useState(Date.now());
+  /* The Google Calendar job: Rob's other Google events as quiet read only rows, the Invite sheet, New meeting. */
+  const [gEvents, setGEvents] = useState([]);
+  const [inviteLead, setInviteLead] = useState(null);
+  const [newMeeting, setNewMeeting] = useState(false);
   const showSkel = useDelayedLoading(loading);
   const pending = loading && !showSkel;
   const touch = useRef(null);
   const addCallback = () => { setAddSlot(new Date(cursor.getTime() + 9 * 3600e3)); setAddLead(null); };
-  /* A phone's two actions: the kinds filter and Add a callback (the + beside the tabs is the task composer). */
+  /* A phone's two actions: the kinds filter and More (Add a callback, New meeting); the + beside the tabs is the task composer. */
   useTopBar(phone ? { actions: [
     { id: 'filter', label: kinds.size ? `Filter, ${kinds.size} on` : 'Filter', icon: 'FilterLines', badge: kinds.size, onClick: () => setFilterOpen(true) },
-    { id: 'callback', label: 'Add a callback', icon: 'PhoneIncoming01', onClick: addCallback },
+    { id: 'more', label: 'More', icon: 'DotsHorizontal', menu: [{ id: 'callback', label: 'Add a callback', icon: 'PhoneIncoming01', onSelect: addCallback }, { id: 'meeting', label: COPY.meetingGcal.newTitle, icon: 'CalendarCheck01', onSelect: () => setNewMeeting(true) }] },
   ] } : null);
   useScreenOrigin(() => ({ view: mode, filters: { cursor: cursor.toISOString(), kinds: [...kinds] } }));
   useRestore((o) => { if (o.view) setMode(o.view); if (o.filters?.cursor) setCursor(new Date(o.filters.cursor)); if (o.filters?.kinds) setKinds(new Set(o.filters.kinds)); });
@@ -88,7 +103,17 @@ export default function AdminCalendar({ leads, loading, error, onRetry, onPatch,
   const shellProjects = shell?.projects; const shellPosts = shell?.posts;
   const projects = useMemo(() => shellProjects || [], [shellProjects]);
   const posts = useMemo(() => shellPosts || [], [shellPosts]);
-  const all = useMemo(() => buildEvents(leads, calendly.events, now, projects, posts), [leads, calendly.events, now, projects, posts]);
+  /* Rob's other Google events for the range on screen (a week either side of it), read live through the admin read. */
+  const gFrom = mode === 'month' ? addDays(startOfWeek(new Date(cursor.getFullYear(), cursor.getMonth(), 1)), -7) : addDays(startOfWeek(cursor), -7);
+  const gTo = addDays(gFrom, mode === 'month' ? 56 : 21);
+  const gKey = `${+gFrom}|${+gTo}`;
+  useEffect(() => {
+    let on = true;
+    apiFetch(`/api/admin/calendly/events?google=1&from=${encodeURIComponent(gFrom.toISOString())}&to=${encodeURIComponent(gTo.toISOString())}`, { silent: true }).then(r => { if (on) setGEvents(r.ok && Array.isArray(r.data?.events) ? r.data.events : []); });
+    return () => { on = false; };
+  }, [gKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const googleAll = useMemo(() => gEvents.map(g => ({ id: `g:${g.id}`, kind: 'google', at: new Date(g.start).getTime(), end: new Date(g.end).getTime(), allDay: !!g.allDay, title: g.title, subtitle: 'Google Calendar', tone: 'neutral', link: g.link || '' })).filter(e => Number.isFinite(e.at)), [gEvents]);
+  const all = useMemo(() => [...buildEvents(leads, calendly.events, now, projects, posts), ...googleAll].sort((a, b) => a.at - b.at), [leads, calendly.events, now, projects, posts, googleAll]);
   const events = useMemo(() => all.filter(e => !kinds.size || kinds.has(e.kind) || (e.kind === 'planfinal' && kinds.has('bill'))), [all, kinds]);
   // One bucket per day (Prompt 15): the strip, the week, and the 42 month cells read a Map instead of filtering every event per cell.
   const dk = (d) => { const x = new Date(d); return `${x.getFullYear()}-${x.getMonth()}-${x.getDate()}`; };
@@ -152,8 +177,8 @@ export default function AdminCalendar({ leads, loading, error, onRetry, onPatch,
   const dayView = (
     <Stack gap={3} onTouchStart={(e) => { touch.current = e.touches[0].clientX; }} onTouchEnd={(e) => { const dx = e.changedTouches[0].clientX - (touch.current ?? e.changedTouches[0].clientX); touch.current = null; if (Math.abs(dx) > 80) step(dx < 0 ? 1 : -1); }}>
       {dayStrip}
-      {overdueAll.length > 0 && <Card level={2} padding={3} glow="danger"><p className="pb-card-h">Overdue callbacks</p><Stack gap={2}>{overdueAll.slice(0, 5).map(e => <EventRow key={e.id} e={e} onOpen={openLead} onReschedule={reschedule} onDone={markDone} onLink={setLinkEv} />)}</Stack></Card>}
-      {dayEvents.length ? <Stagger className="v-stack" style={{ gap: 'var(--v-space-2)' }}>{dayEvents.map(e => <EventRow key={e.id} e={e} onOpen={openLead} onReschedule={reschedule} onDone={markDone} onLink={setLinkEv} />)}</Stagger>
+      {overdueAll.length > 0 && <Card level={2} padding={3} glow="danger"><p className="pb-card-h">Overdue callbacks</p><Stack gap={2}>{overdueAll.slice(0, 5).map(e => <EventRow key={e.id} e={e} onOpen={openLead} onReschedule={reschedule} onDone={markDone} onLink={setLinkEv} onInvite={setInviteLead} />)}</Stack></Card>}
+      {dayEvents.length ? <Stagger className="v-stack" style={{ gap: 'var(--v-space-2)' }}>{dayEvents.map(e => <EventRow key={e.id} e={e} onOpen={openLead} onReschedule={reschedule} onDone={markDone} onLink={setLinkEv} onInvite={setInviteLead} />)}</Stagger>
         : <Card><EmptyState icon="Calendar" title={E('calendar.day').title} description={E('calendar.day').description} action={{ label: E('calendar.day').action, icon: PhoneCall01, onClick: () => shell?.go('calls') }} secondary={{ label: E('calendar.day').secondary, onClick: () => { setAddSlot(new Date(cursor.getTime() + 9 * 3600e3)); setAddLead(null); } }} /></Card>}
     </Stack>
   );
@@ -164,11 +189,11 @@ export default function AdminCalendar({ leads, loading, error, onRetry, onPatch,
   const agendaView = (
     <Stack gap={3} onTouchStart={(e) => { touch.current = e.touches[0].clientX; }} onTouchEnd={(e) => { const dx = e.changedTouches[0].clientX - (touch.current ?? e.changedTouches[0].clientX); touch.current = null; if (Math.abs(dx) > 80) step(dx < 0 ? 1 : -1); }}>
       {dayStrip}
-      {overdueAll.length > 0 && <Card level={2} padding={3} glow="danger"><p className="pb-card-h">Overdue callbacks</p><Stack gap={2}>{overdueAll.slice(0, 5).map(e => <EventRow key={e.id} e={e} agenda onOpen={openLead} onReschedule={reschedule} onDone={markDone} onLink={setLinkEv} />)}</Stack></Card>}
+      {overdueAll.length > 0 && <Card level={2} padding={3} glow="danger"><p className="pb-card-h">Overdue callbacks</p><Stack gap={2}>{overdueAll.slice(0, 5).map(e => <EventRow key={e.id} e={e} agenda onOpen={openLead} onReschedule={reschedule} onDone={markDone} onLink={setLinkEv} onInvite={setInviteLead} />)}</Stack></Card>}
       {agendaDays.length ? agendaDays.map(({ d, list }) => (
         <section key={+d} id={`cal-ag-${dk(d)}`} className={`cal-ag-day${sameDay(d, now) ? ' is-today' : ''}`} aria-label={dayLabel(d)}>
           <h2 className="cal-ag-h">{dayLabel(d)}<span className="cal-ag-n">{list.length}</span></h2>
-          <Stack gap={2}>{[...list.filter(e => e.overdue), ...list.filter(e => !e.overdue)].map(e => <EventRow key={e.id} e={e} agenda onOpen={openLead} onReschedule={reschedule} onDone={markDone} onLink={setLinkEv} />)}</Stack>
+          <Stack gap={2}>{[...list.filter(e => e.overdue), ...list.filter(e => !e.overdue)].map(e => <EventRow key={e.id} e={e} agenda onOpen={openLead} onReschedule={reschedule} onDone={markDone} onLink={setLinkEv} onInvite={setInviteLead} />)}</Stack>
         </section>
       )) : <Card><EmptyState icon="Calendar" title="Nothing this week" description="No meetings, callbacks or bills in these seven days." action={{ label: 'Next week', onClick: () => step(1) }} secondary={{ label: 'Add a callback', onClick: () => { setAddSlot(new Date(cursor.getTime() + 9 * 3600e3)); setAddLead(null); } }} /></Card>}
     </Stack>
@@ -181,13 +206,13 @@ export default function AdminCalendar({ leads, loading, error, onRetry, onPatch,
       {overdueAll.length > 0 && (
         <section className="cal-ag-day cal-ag-day--late" aria-label="Overdue callbacks">
           <h2 className="cal-ag-h">Overdue callbacks<span className="cal-ag-n">{overdueAll.length}</span></h2>
-          <ul className="v-flat cal-flat">{overdueAll.slice(0, 5).map(e => <li key={e.id}><EventRow e={e} agenda flat onOpen={openLead} onReschedule={reschedule} onDone={markDone} onLink={setLinkEv} /></li>)}</ul>
+          <ul className="v-flat cal-flat">{overdueAll.slice(0, 5).map(e => <li key={e.id}><EventRow e={e} agenda flat onOpen={openLead} onReschedule={reschedule} onDone={markDone} onLink={setLinkEv} onInvite={setInviteLead} /></li>)}</ul>
         </section>
       )}
       <section id={`cal-ag-${dk(cursor)}`} className={`cal-ag-day${sameDay(cursor, now) ? ' is-today' : ''}`} aria-label={dayLabel(cursor)}>
         <h2 className="cal-ag-h">{dayLabel(cursor)}<span className="cal-ag-n">{dayEvents.length || ''}</span></h2>
         {dayEvents.length
-          ? <ul className="v-flat cal-flat">{dayEvents.map(e => <li key={e.id}><EventRow e={e} agenda flat onOpen={openLead} onReschedule={reschedule} onDone={markDone} onLink={setLinkEv} /></li>)}</ul>
+          ? <ul className="v-flat cal-flat">{dayEvents.map(e => <li key={e.id}><EventRow e={e} agenda flat onOpen={openLead} onReschedule={reschedule} onDone={markDone} onLink={setLinkEv} onInvite={setInviteLead} /></li>)}</ul>
           : kinds.size && eventsForAll(cursor).length ? <p className="cal-none" role="status">Nothing of that kind on this day. <button type="button" className="cal-none-btn" onClick={() => setKinds(new Set())}>Clear the filter</button></p>
             : <EmptyState size="sm" icon="Calendar" title={E('calendar.day').title} description={E('calendar.day').description} action={{ label: E('calendar.day').secondary, onClick: addCallback }} />}
       </section>
@@ -209,7 +234,7 @@ export default function AdminCalendar({ leads, loading, error, onRetry, onPatch,
               {hours.map(h => <div key={h} className="cal-line" style={{ top: (h - START_H) * HOUR_PX }} />)}
               {sameDay(d, now) && <div className="cal-now" style={{ top: posOf(now) }} />}
               {eventsFor(d).filter(e => !e.allDay).map((e, bi) => (
-                <button key={e.id} type="button" data-row-id={e.lead?._id} className={`cal-block cal-block--${e.tone} v-reveal`} style={{ top: Math.max(0, posOf(e.at)), height: Math.max(44, posOf(e.end) - posOf(e.at)), animationDelay: `calc(${Math.min(bi, 8)} * var(--v-stagger))` }} onClick={(ev) => { ev.stopPropagation(); setPop({ e, anchor: ev.currentTarget }); }} aria-label={`${e.title}, ${fmtTime(e.at)}`}>
+                <button key={e.id} type="button" data-row-id={e.lead?._id} className={`cal-block cal-block--${e.tone} v-reveal`} style={{ top: Math.max(0, posOf(e.at)), height: Math.max(44, posOf(e.end) - posOf(e.at)), animationDelay: `calc(${Math.min(bi, 8)} * var(--v-stagger))` }} onClick={(ev) => { ev.stopPropagation(); if (e.kind === 'google') { if (e.link) window.open(e.link, '_blank', 'noopener'); return; } setPop({ e, anchor: ev.currentTarget }); }} aria-label={`${e.title}, ${fmtTime(e.at)}${e.kind === 'google' ? ', Google Calendar' : ''}`}>
                   <span className="cal-block-t">{fmtTime(e.at)}</span><span className="cal-block-title lay-truncate">{e.title.replace(/^(Meeting|Callback|Overdue callback|Calendly): /, '')}</span>
                 </button>
               ))}
@@ -285,6 +310,7 @@ export default function AdminCalendar({ leads, loading, error, onRetry, onPatch,
             <SegmentedControl size="sm" label="View" options={desktop ? [{ id: 'day', label: 'Day' }, { id: 'week', label: 'Week' }, { id: 'month', label: 'Month' }, { id: 'agenda', label: 'Agenda' }] : [{ id: 'agenda', label: 'Agenda' }, { id: 'month', label: 'Month' }, { id: 'day', label: 'Day' }, { id: 'week', label: 'Week' }]} value={mode} onChange={setMode} />
             <Button variant="secondary" icon="FilterLines" onClick={() => setFilterOpen(true)} className="cal-filter" aria-label={kinds.size ? `Filter, ${kinds.size} on` : 'Filter'}>{kinds.size ? `Filter, ${kinds.size}` : 'Filter'}</Button>
             <Button icon={Plus} onClick={addCallback} className="cal-add">Callback</Button>
+            <Menu label="More" items={[{ id: 'meeting', label: COPY.meetingGcal.newTitle, icon: 'CalendarCheck01', onSelect: () => setNewMeeting(true) }]} />
           </Row>}>
           {calendly.configured === false && <span className="cal-hint">Calendly is not connected (Settings).</span>}
         </Section>
@@ -296,7 +322,7 @@ export default function AdminCalendar({ leads, loading, error, onRetry, onPatch,
         value={{ kind: [...kinds] }} onChange={(_, next) => setKinds(new Set(next))} onClear={() => setKinds(new Set())} resultCount={events.length} />
       <Popover open={!!pop} onClose={() => setPop(null)} anchorRef={popRef} width={300} trap label="Event">
         {pop && <div className="cal-pop"><Stack gap={2}><Row gap={2}><IconTile icon={pop.e.kind === 'callback' ? 'PhoneIncoming01' : 'CalendarCheck01'} tone={pop.e.tone} size="sm" /><Stack gap={0}><strong>{pop.e.title}</strong><span className="cal-hint">{fmtTime(pop.e.at)} to {fmtTime(pop.e.end)}{pop.e.subtitle ? `, ${pop.e.subtitle}` : ''}</span></Stack></Row>
-          <Row gap={1} wrap>{pop.e.leadId ? <Button size="md" onClick={() => { setPop(null); openLead(pop.e); }}>Open lead</Button> : <Button size="md" onClick={() => { setPop(null); setLinkEv(pop.e); }}>Link to lead</Button>}{(pop.e.kind === 'meeting' || pop.e.kind === 'callback') && <Button variant="secondary" size="md" onClick={() => { setPop(null); reschedule(pop.e); }}>Reschedule</Button>}{pop.e.kind === 'callback' && <Button variant="ghost" size="md" onClick={() => { setPop(null); markDone(pop.e); }}>Done</Button>}</Row></Stack></div>}
+          <Row gap={1} wrap>{pop.e.leadId ? <Button size="md" onClick={() => { setPop(null); openLead(pop.e); }}>Open lead</Button> : <Button size="md" onClick={() => { setPop(null); setLinkEv(pop.e); }}>Link to lead</Button>}{(pop.e.kind === 'meeting' || pop.e.kind === 'callback') && <Button variant="secondary" size="md" onClick={() => { setPop(null); reschedule(pop.e); }}>Reschedule</Button>}{pop.e.kind === 'callback' && <Button variant="ghost" size="md" onClick={() => { setPop(null); markDone(pop.e); }}>Done</Button>}{pop.e.kind === 'meeting' && gcalLine(pop.e.lead).open && <Button variant="ghost" size="md" icon="LinkExternal01" onClick={() => { setPop(null); window.open(gcalLine(pop.e.lead).open, '_blank', 'noopener'); }} className="cal-gopen">Open in Google</Button>}{pop.e.kind === 'meeting' && gcalLine(pop.e.lead).state === 'on' && !gcalLine(pop.e.lead).invited && leadEmailOf(pop.e.lead) && <Button variant="ghost" size="md" icon="Send01" onClick={() => { setPop(null); setInviteLead(pop.e.lead); }} className="cal-invite">Invite {firstNameOf(pop.e.lead) || 'them'}</Button>}</Row></Stack></div>}
       </Popover>
       {addSlot && (addLead ? <CallbackPicker open onClose={() => { setAddSlot(null); setAddLead(null); }} value={addSlot.toISOString()} business={addLead.business} onSave={saveCallback} />
         : <Sheet open onClose={() => setAddSlot(null)} title="Add a callback" description={addSlot.toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}>
@@ -311,6 +337,8 @@ export default function AdminCalendar({ leads, loading, error, onRetry, onPatch,
         </Sheet>
       )}
       {createEv && <Sheet open onClose={() => setCreateEv(null)} title="New lead from Calendly" tall width={640}><LeadForm creating lead={{ business: createEv.calendly?.name || '', askFor: createEv.calendly?.name || '', email: createEv.calendly?.email || '', phone: createEv.calendly?.phone || '' }} onSave={createFromEv} onCancel={() => setCreateEv(null)} /></Sheet>}
+      {inviteLead && <InviteSheet lead={leads.find(l => l._id === inviteLead._id) || inviteLead} onClose={() => setInviteLead(null)} />}
+      {newMeeting && <NewMeetingSheet leads={leads} onPatch={onPatch} onClose={() => setNewMeeting(false)} />}
       <style>{calStyles}</style>
     </PageShell>
   );
@@ -400,4 +428,8 @@ const calStyles = `
   .cal-none { margin: 0; font-size: var(--v-text-sm); line-height: var(--v-lh-sm); color: var(--v-text-2); }
   .cal-none-btn { min-height: var(--v-tap); padding: 0; border: 0; background: transparent; color: var(--v-text); font: inherit; font-weight: var(--v-weight-semibold); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
   .cal-search { margin-bottom: var(--v-space-2); }
+  /* Rob's other Google events: quiet and read only (the Google Calendar job). */
+  .cal-dot--google { background: var(--v-text-3); }
+  .cal-row--google .v-lrow-title { color: var(--v-text-2); font-weight: var(--v-weight-medium, 500); }
+  .cal-row.cal-row--agenda.cal-row--google { border-left-color: var(--v-border); }
 `;

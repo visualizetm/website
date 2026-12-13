@@ -383,6 +383,65 @@ seed();
   ok(!/attendees/.test(meetSrc.slice(0, meetSrc.indexOf('export async function inviteLead'))), 'bookMeeting itself has no attendee anywhere');
 }
 
+section('4. the Calendar\'s read of Rob\'s other Google events');
+seed();
+{
+  process.env.GMAIL_CLIENT_ID = 'client-id-not-real.apps.googleusercontent.com'; process.env.GMAIL_CLIENT_SECRET = 'GOCSPX-not-real';
+  const now = Date.now();
+  const q = (extra = {}) => ({ google: '1', from: new Date(now).toISOString(), to: new Date(now + 14 * DAY).toISOString(), ...extra });
+  let r = await call('calendly-events', '', 'GET', undefined, q());
+  ok(r._status === 200 && r._json.connected === false && r._json.events.length === 0 && gCalls().length === 0, 'not connected: no events and no call to Google');
+  await connectNow(); calls.length = 0;
+  _stores.call_leads = [leadSeed(LEAD_A, { meeting: { date: '2026-12-20', time: '10:00', type: 'call', gcal: { eventId: 'crmEvt', htmlLink: '', meetUrl: '' } } })];
+  const t = now + 2 * DAY;
+  G_.__g.items = [
+    ev(new Date(t).toISOString(), new Date(t + 36e5).toISOString(), { id: 'dent', summary: 'Dentist with Dr Ray', htmlLink: 'https://www.google.com/calendar/event?eid=dent', description: 'private words', location: '12 Elm St', attendees: [{ email: 'ray@dentist.example' }], creator: { email: 'rob@visualize.example' } }),
+    ev(new Date(t + 3 * 36e5).toISOString(), new Date(t + 4 * 36e5).toISOString(), { id: 'crmEvt', summary: 'Pat Bakery intro call' }),
+    ev(new Date(t + 5 * 36e5).toISOString(), new Date(t + 6 * 36e5).toISOString(), { id: 'evil', summary: 'Odd link', htmlLink: 'javascript:alert(1)' }),
+    ev(new Date(t + 7 * 36e5).toISOString(), new Date(t + 8 * 36e5).toISOString(), { id: 'gone', status: 'cancelled' }),
+  ];
+  r = await call('calendly-events', '', 'GET', undefined, q());
+  const evs = r._json.events || [];
+  ok(r._status === 200 && r._json.connected === true && evs.some(e => e.id === 'dent' && e.title === 'Dentist with Dr Ray'), `connected: Rob's event with its title, for Rob (${evs.length})`);
+  ok(evs.every(e => Object.keys(e).sort().join() === 'allDay,end,id,link,start,title'), 'each event is the whitelist: id, title, start, end, allDay, link');
+  ok(!/private words|12 Elm St|ray@dentist|rob@visualize/.test(dump(r._json)), 'no description, location, attendee or creator rides along');
+  ok(!evs.some(e => e.id === 'crmEvt'), 'a CRM meeting\'s own event is left out (the meeting is the real row)');
+  ok(evs.find(e => e.id === 'evil')?.link === '' && !evs.some(e => e.id === 'gone'), 'a link that is not Google\'s is dropped, and a cancelled event is not shown');
+  ok(r._headers['Cache-Control'] === 'private, no-store', 'the answer is private and never cached by a browser or the edge');
+  ok(!/Dentist with Dr Ray/.test(dump(_stores)), 'the title is stored nowhere');
+  const n = gCalls().length;
+  await call('calendly-events', '', 'GET', undefined, q());
+  ok(gCalls().length === n, 'a second read inside the minute asks Google nothing');
+  r = await call('calendly-events', '', 'GET', undefined, q({ to: new Date(now + 90 * DAY).toISOString() }));
+  ok(r._status === 400, 'a range past two months is refused');
+  ok(gCalls().every(c => c.method === 'GET'), 'the read writes nothing to Google');
+}
+
+section('4b. Rob\'s New meeting checks the slot at the write');
+seed();
+{
+  process.env.GMAIL_CLIENT_ID = 'client-id-not-real.apps.googleusercontent.com'; process.env.GMAIL_CLIENT_SECRET = 'GOCSPX-not-real';
+  _stores.call_leads = [leadSeed(LEAD_A), leadSeed(LEAD_B)];
+  _stores.team = [{ _id: 'team', openTimes: { source: 'hours' } }];
+  await connectNow(); calls.length = 0;
+  const O2 = await O.openTimes(db, { openTimes: { source: 'hours' } }, Date.now());
+  const slot = O2.slots[2]; const ms = new Date(slot).getTime();
+  const nyParts = (t) => { const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(t)).map(x => [x.type, x.value])); return { date: `${p.year}-${p.month}-${p.day}`, time: `${p.hour}:${p.minute}` }; };
+  G_.__g.items = [ev(new Date(ms).toISOString(), new Date(ms + 30 * 60e3).toISOString())];
+  _stores.settings = _stores.settings.filter(x => !/^rate:gcalbusy:/.test(String(x._id)));
+  let r = await patchLead(LEAD_A, { meeting: { ...nyParts(ms), type: 'call' } }, { checkSlot: true });
+  ok(r._status === 409 && r._json.error === 'That time was just taken. Pick another.' && !lead(LEAD_A).meeting, `a slot Google says is busy is the same 409, nothing written (${r._status})`);
+  r = await patchLead(LEAD_A, { meeting: { date: nyParts(ms).date, time: '03:00', type: 'call' } }, { checkSlot: true });
+  ok(r._status === 409 && !lead(LEAD_A).meeting, 'a time that is not one of the open times is refused');
+  G_.__g.items = [];
+  _stores.settings = _stores.settings.filter(x => !/^rate:gcalbusy:/.test(String(x._id)));
+  const free = new Date(O2.slots[4]).getTime();
+  r = await patchLead(LEAD_A, { meeting: { ...nyParts(free), type: 'call' }, prepNotes: 'Bring the truck photos', attendees: [{ email: 'pat@bakery.example' }] }, { checkSlot: true });
+  ok(r._status === 200 && lead(LEAD_A).meeting?.gcal?.eventId === 'evt123abc', `an open slot books and lands on Google (${r._status})`);
+  ok(evWrites().every(c => !('attendees' in (c.body || {})) && new URL(c.url).searchParams.get('sendUpdates') === 'none') && !/Bring the truck photos/.test(dump(evWrites().map(c => c.body))), 'no attendee, no notice, and the note stays out of the event');
+  ok(!('attendees' in lead(LEAD_A)), 'an attendee in the request is not a field the lead knows');
+}
+
 /* LATER SECTIONS */
 
 console.log(`\n${passes} passed, ${fails} failed.`);

@@ -132,4 +132,4 @@ export function buildEvents(leads = [], extras = [], now = Date.now(), projects 
 }
 
 export const eventsOn = (events, day) => events.filter(e => sameDay(e.at, day));
-export const KIND_LABEL = { meeting: 'Meetings', callback: 'Callbacks', calendly: 'Calendly', scraper: 'New leads', bill: 'Bills', planfinal: 'Final payments', post: 'Posts', ad: 'Ads' };
+export const KIND_LABEL = { meeting: 'Meetings', callback: 'Callbacks', calendly: 'Calendly', scraper: 'New leads', bill: 'Bills', planfinal: 'Final payments', post: 'Posts', ad: 'Ads', google: 'Google Calendar' };

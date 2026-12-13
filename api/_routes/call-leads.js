@@ -12,6 +12,9 @@ import { safeUrl } from '../_lib/url.js';
 import { QUOTE_STATUS_IDS } from '../_lib/quoteLines.js';
 import { sanitizeNextAction, nextActionFor, resolveNextAction } from '../_lib/nextAction.js';
 import { bookMeeting, retryMeeting, inviteLead, sanitizeGcal } from '../_lib/meetings.js';
+import { openTimes, slotBusyNow } from '../_lib/openTimes.js';
+import { teamDoc } from '../_lib/team.js';
+import { zoneMeetingMs } from '../_lib/zone.js';
 import { sanitizeChecklists } from '../_lib/checklists.js';
 import { normalizeHashtags } from './posts.js';
 
@@ -780,6 +783,13 @@ export async function handler(req, res) {
       const before = await col.findOne({ _id: oidOf });
       if (!before) return res.status(404).json({ error: 'not found' });
       const { meeting, ...rest } = allowed;
+      /* New meeting on the Calendar asks that its slot be checked at the write, like Billy's booking: still one of Rob's open times
+         (the CRM's meetings and Google's busy times off), and free on Google right now. Google unable to say never blocks it. */
+      if (req.body?.checkSlot === true && meeting?.date) {
+        const at = zoneMeetingMs(meeting.date, meeting.time || '09:00');
+        const open = await openTimes(db, await teamDoc(db), Date.now());
+        if (!open.slots.includes(new Date(at).toISOString()) || await slotBusyNow(db, at) === true) return res.status(409).json({ error: 'That time was just taken. Pick another.', taken: true });
+      }
       booked = await bookMeeting(db, before, meeting, { set: rest, notify: req.body?.notify === true, write: (s) => col.updateOne({ _id: oidOf }, { $set: s }) });
     } else await col.updateOne({ _id: oidOf }, { $set: allowed });
     if (paidBefore) { for (const n of allowed.deal.invoices) { if (n.status === 'paid' && !wasPaid.has(n.id)) { try { await draftEmail(db, { recordId: String(oidOf), invoiceId: n.id, templateId: 'payment_received' }); } catch { /* the line is paid; the draft can be made from the record */ } } } }
