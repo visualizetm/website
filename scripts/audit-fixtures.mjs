@@ -1017,6 +1017,8 @@ export async function mockRoutes(page, opts = {}) {
     /* The Google Calendar job: Invite and Retry answer as the server does; nothing here reaches Google. */
     let b = {}; try { b = JSON.parse(r.request().postData() || '{}'); } catch { b = {}; }
     if (b.action === 'gcal-invite') { const l = leads.find(x => x._id === b.id); return r.fulfill(json(l?.email ? { ok: true, invitedAt: NOW_ISO, to: l.email } : { error: 'No email on file.' }, l?.email ? 200 : 400)); }
+    /* Task to Google (Calendar job): the task row's Retry answers with the lists, the event now on Google. */
+    if (b.action === 'gcal-task-retry') { const l = leads.find(x => x._id === b.id); const lists = (l?.checklists || []).map(c => ({ ...c, items: (c.items || []).map(i => (i.gcalPending ? { ...i, gcalPending: '', gcalEventId: 'evtTASKRETRY' } : i)) })); return r.fulfill(json({ ok: true, checklists: lists })); }
     if (b.action === 'gcal-retry') { const l = leads.find(x => x._id === b.id); const m = { ...(l?.meeting || {}), gcal: { eventId: 'evtRETRY', htmlLink: 'https://www.google.com/calendar/event?eid=evtRETRY', meetUrl: 'https://meet.google.com/abc-defg-hij', invitedAt: '' } }; delete m.gcalPending; return r.fulfill(json({ ok: true, gcal: 'created', meeting: m })); }
     return r.fulfill(json({ ok: true, item: { ...leads[0], _id: 'LNEW' } }));
   });

@@ -16,6 +16,7 @@ import { openTimes, slotBusyNow } from '../_lib/openTimes.js';
 import { teamDoc } from '../_lib/team.js';
 import { zoneMeetingMs } from '../_lib/zone.js';
 import { sanitizeChecklists } from '../_lib/checklists.js';
+import { needsSync, syncTaskEvents } from '../_lib/taskGcal.js';
 import { normalizeHashtags } from './posts.js';
 
 /** Rob's hashtag sets on the planner (Planner v2): at most ten, each { id, name (40), tags (500) }; one with no tags is dropped. */
@@ -621,6 +622,16 @@ export async function handler(req, res) {
 
     /* Google Calendar (the Google Calendar job): Retry asks Google again for what the meeting still owes it; Invite is Rob's tap
        on the meeting card's sheet, the one path that adds an attendee. */
+    /* Task to Google (Calendar job): Retry on a task row asks Google again for what that record's tasks still owe it. */
+    if (req.body?.action === 'gcal-task-retry') {
+      const lid = oid(req.body.id);
+      const rec = lid ? await col.findOne({ _id: lid, deleted: { $ne: true } }) : null;
+      if (!rec) return res.status(404).json({ error: 'not found' });
+      const s = await syncTaskEvents(db, rec, rec.checklists || [], { leadId: lid });
+      await col.updateOne({ _id: lid }, { $set: { checklists: s.lists, gcalTaskOwed: s.owed, updatedAt: new Date() } });
+      const owed = s.lists.some(l => (l.items || []).some(it => it.gcalPending)) || s.owed.length > 0;
+      return res.status(owed ? 502 : 200).json(owed ? { error: 'Google did not answer. Try again in a minute.', checklists: s.lists } : { ok: true, checklists: s.lists });
+    }
     if (req.body?.action === 'gcal-retry' || req.body?.action === 'gcal-invite') {
       const lid = oid(req.body.id);
       const lead = lid ? await col.findOne({ _id: lid, deleted: { $ne: true } }) : null;
@@ -774,6 +785,12 @@ export async function handler(req, res) {
       return res.status(200).json((await col.updateOne({ _id: oid }, { $set: allowed })) && { ok: true, slug: allowed.showcase.slug });
     }
 
+    /* Task to Google (Calendar job): Rob's own write is the one that moves a task's Google event (api/_lib/taskGcal.js). */
+    let syncedLists = null;
+    if (allowed.checklists) {
+      const tb = await col.findOne({ _id: oidOf }, { projection: { checklists: 1, gcalTaskOwed: 1, stage: 1 } });
+      if (tb && needsSync(tb, allowed.checklists)) { const s = await syncTaskEvents(db, tb, allowed.checklists, { leadId: oidOf }); allowed.checklists = s.lists; allowed.gcalTaskOwed = s.owed; syncedLists = s.lists; }
+    }
     /* The email system (milestone 6): a deal line marked paid by hand drafts the payment received email. */
     const paidBefore = allowed.deal && Array.isArray(allowed.deal.invoices) ? await col.findOne({ _id: oidOf }, { projection: { deal: 1 } }) : null;
     const wasPaid = paidBefore ? new Set(invoicesOf(dealOf(paidBefore)).filter(o => o.status === 'paid').map(o => o.id)) : null;
@@ -795,7 +812,7 @@ export async function handler(req, res) {
     if (paidBefore) { for (const n of allowed.deal.invoices) { if (n.status === 'paid' && !wasPaid.has(n.id)) { try { await draftEmail(db, { recordId: String(oidOf), invoiceId: n.id, templateId: 'payment_received' }); } catch { /* the line is paid; the draft can be made from the record */ } } } }
     /* Client push (prompt 4): a task for the client or an approval asked is a reason to ping them, six hours apart at most. */
     if (allowed.checklists || allowed.portal) { try { await clientPushTick(db, oidOf); } catch { /* the write is done; the sweep tries again */ } }
-    return res.status(200).json(booked ? { ok: true, meeting: booked.meeting, gcal: booked.gcal } : { ok: true });
+    return res.status(200).json({ ok: true, ...(booked ? { meeting: booked.meeting, gcal: booked.gcal } : {}), ...(syncedLists ? { checklists: syncedLists } : {}) });
   }
 
   if (req.method === 'DELETE') {

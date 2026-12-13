@@ -1,14 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   PageShell, ScrollArea, Stack, Row, Card, Button, Pill, Menu, Sheet, Input, Select, ChipGroup, ProgressBar,
-  EmptyState, NoResults, ErrorState, Stagger, SkeletonBlock, TaskRow, useConfirm, useDelayedLoading, useToast, useMediaQuery, Icon, ListRow,
+  EmptyState, NoResults, ErrorState, Toggle, Stagger, SkeletonBlock, TaskRow, useConfirm, useDelayedLoading, useToast, useMediaQuery, Icon, ListRow,
 } from '../ui';
 import { COPY } from '../shared/copy';
-import { useTopBar } from '../shell/ShellContext';
+import { useTopBar, useShell } from '../shell/ShellContext';
 import { useSelection } from '../shell/nav-history';
 import { taskCounts, listCounts, taskNextUp, addTask, removeTask, patchTask, normalizeChecklists, CHECKLIST_TEMPLATES, applyTemplate, clientOpenCount } from '../shared/taskRules';
 import { completePatch, pinPatch, unpinPatch, checklistsPatch, QUICK_DAYS, quickDue, dueAtFor, taskDueLabel, isOverdue } from '../lib/taskWrite';
 import { dateKeyOf } from '../lib/tasks';
+import { gcalConnectedNow, taskGcalRetry, TASK_OWED_LINE } from '../lib/meetingGcal';
 import RowSheet from '../components/RowSheet';
 import ListSearch from '../components/ListSearch';
 import TaskSheet from '../components/TaskSheet';
@@ -39,7 +40,8 @@ const TEMPLATE_BLURB = {
  * the editor, the due label turns accent when overdue, the pin shows which
  * one is Next up. Swipe right completes; swipe left or a long press opens
  * the task's sheet with Pin, Reschedule and Delete; the menu has the same. */
-function TaskItem({ t, isNext, phone, readOnly, now, onToggle, onEdit, onPin, onUnpin, onReschedule, onDelete, onClient }) {
+function TaskItem({ t, isNext, phone, readOnly, now, onToggle, onEdit, onPin, onUnpin, onReschedule, onDelete, onClient, onGcalRetry }) {
+  const [retrying, setRetrying] = useState(false);
   const [sheet, setSheet] = useState(false);
   const due = taskDueLabel(t, now);
   const overdue = isOverdue(t, now);
@@ -63,6 +65,10 @@ function TaskItem({ t, isNext, phone, readOnly, now, onToggle, onEdit, onPin, on
         check={readOnly ? null : { label: `${t.done ? 'Mark not done' : 'Mark done'}: ${t.text}`, onClick: () => onToggle(!t.done) }}
         menu={readOnly ? null : items}
         swipe={{ done: t.done ? undefined : () => onToggle(true), snooze: openSheet, hold: openSheet, snoozeLabel: 'More' }} swipeEnabled={phone && !readOnly} />
+      {/* Task to Google (Calendar job): what Google is still owed for this task, and Retry (the bookMeeting pattern). */}
+      {t.gcalPending && !readOnly && onGcalRetry && (
+        <p className="tk-gcal-owed" role="status">{TASK_OWED_LINE[t.gcalPending]} <Button size="sm" variant="ghost" className="tk-gcal-retry" loading={retrying} onClick={async () => { setRetrying(true); try { await onGcalRetry(); } finally { setRetrying(false); } }} aria-label={`Retry Google Calendar for ${t.text}`}>Retry</Button></p>
+      )}
       {sheet && <RowSheet title={t.text} subtitle={due || 'No date'} facts={[{ label: 'Checklist', value: t.listName }, { label: 'Note', value: t.note }]} items={items} onClose={() => setSheet(false)} />}
     </>
   );
@@ -75,11 +81,15 @@ function QuickAdd({ lists, defaultListId, onAdd, onClose }) {
   const [pick, setPick] = useState('');
   const [listId, setListId] = useState(defaultListId || lists[0]?.id || '');
   const [busy, setBusy] = useState(false);
+  /* Task to Google (Calendar job): on by default for a task Rob types, shown only when Google is connected and the task has a time. */
+  const [gcalOn, setGcalOn] = useState(false);
+  const [toGoogle, setToGoogle] = useState(true);
+  useEffect(() => { let on = true; gcalConnectedNow().then(v => { if (on) setGcalOn(v); }); return () => { on = false; }; }, []);
   const valid = !!text.trim() && (day !== 'pick' || !!pick);
   const save = async () => {
     if (!valid || busy) return;
     setBusy(true);
-    try { const ok = await onAdd({ text: text.trim(), due: quickDue(day, pick), listId }); if (ok) onClose(); }
+    try { const due = quickDue(day, pick); const ok = await onAdd({ text: text.trim(), due, listId, gcal: gcalOn && toGoogle && !!due }); if (ok) onClose(); }
     finally { setBusy(false); }
   };
   return (
@@ -92,6 +102,7 @@ function QuickAdd({ lists, defaultListId, onAdd, onClose }) {
           <ChipGroup label="When" multi={false} allWhenEmpty={false} value={day} onChange={(id) => { if (id) setDay(id); }} options={QUICK_DAYS} />
           {day === 'pick' && <Input label="Day" type="date" value={pick} min={dateKeyOf(new Date())} onChange={(e) => setPick(e.target.value)} className="tk-pick" />}
         </Stack>
+        {gcalOn && (day !== 'pick' || !!pick) && <Toggle checked={toGoogle} onChange={setToGoogle} label="Add to Google Calendar" className="tk-gcal" />}
         {lists.length > 1 && <Select label="Checklist" value={listId} onChange={(e) => setListId(e.target.value)} options={lists.map(l => ({ id: l.id, label: l.name || 'Tasks' }))} />}
       </Stack>
     </Sheet>
@@ -219,11 +230,18 @@ export default function AdminTasks({
     const ok = await write(o, checklistsPatch(o.record, normalizeChecklists(o.record.checklists || []).filter(x => x.id !== l.id), ctx));
     if (ok && inStep) closeStep();
   };
-  const add = async ({ text, due, listId }) => {
+  const shell = useShell();
+  const gcalRetry = async (l) => {
+    const o = ownerOf(l.ownerKey);
+    const r = await taskGcalRetry(o.isProject ? 'project' : 'lead', o.record._id);
+    if (Array.isArray(r.checklists)) (o.isProject ? shell?.projectOps : shell?.leadOps)?.applyLocal?.(o.record._id, { checklists: r.checklists });
+    if (r.ok) toast.success('On your Google Calendar.'); else toast.error(r.error);
+  };
+  const add = async ({ text, due, listId, gcal = false }) => {
     const l = lists.find(x => x.id === listId) || lists[0];
     const o = l ? ownerOf(l.ownerKey) : owners[0];
     if (!o) return false;
-    const ok = await write(o, checklistsPatch(o.record, addTask(o.record.checklists || [], l?.id || '', { text, due, source: 'manual', listName: 'Tasks' }), ctx));
+    const ok = await write(o, checklistsPatch(o.record, addTask(o.record.checklists || [], l?.id || '', { text, due, gcal, source: 'manual', listName: 'Tasks' }), ctx));
     if (ok) toast.success('Task added.');
     return ok;
   };
@@ -277,7 +295,7 @@ export default function AdminTasks({
       {l.shown.map(t => (
         <TaskItem key={t.id} t={{ ...t, listName: l.name }} isNext={nextIds.has(t.id)} phone={phone} readOnly={readOnly} now={now}
           onToggle={(v) => toggle(l, t, v)} onEdit={() => setEdit({ l, t, mode: 'edit' })} onReschedule={() => setEdit({ l, t, mode: 'when' })}
-          onPin={() => pin(l, t)} onUnpin={() => unpin(l)} onDelete={() => del(l, t)} onClient={(v) => setClient(l, t, v)} />
+          onPin={() => pin(l, t)} onUnpin={() => unpin(l)} onDelete={() => del(l, t)} onClient={(v) => setClient(l, t, v)} onGcalRetry={() => gcalRetry(l)} />
       ))}
     </Stack>
   );
@@ -399,6 +417,8 @@ export default function AdminTasks({
 }
 
 const tkStyles = `
+  .tk-gcal-owed { margin: 0 0 var(--v-space-1); padding-left: var(--v-space-3); display: flex; align-items: center; gap: var(--v-space-2); flex-wrap: wrap; font-size: var(--v-text-sm); line-height: var(--v-lh-sm); color: var(--v-status-warning-text); }
+  .tk-gcal-owed .v-btn { min-height: var(--v-tap); }
   .tk-topbar { position: sticky; top: 0; z-index: 5; padding: var(--v-space-3) 0; background: var(--v-surface-1); border-bottom: 1px solid var(--v-border-1); display: flex; flex-direction: column; gap: var(--v-space-2); }
   .tk-title { font-size: var(--v-text-lg); font-weight: 700; color: var(--v-text-1); margin: 0; min-width: 0; }
   .tk-body { padding-top: var(--v-space-4); display: flex; flex-direction: column; gap: var(--v-space-3); }

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Sheet, Stack, Row, Chip, Input } from '../ui';
+import { Sheet, Stack, Row, Chip, Input, Toggle } from '../ui';
+import { gcalConnectedNow } from '../lib/meetingGcal';
 import { quickTaskDues } from '../lib/calls';
 import ClientPickSheet from './docs/ClientPickSheet';
 
@@ -16,6 +17,10 @@ export default function TaskComposer({ leads = [], lead: startLead = null, onSav
   const [picking, setPicking] = useState(false);
   const [busy, setBusy] = useState(false);
   const inputRef = useRef(null);
+  /* Task to Google (Calendar job): a task Rob types himself goes on his Google Calendar by default; the switch shows only when Google is connected. */
+  const [gcalOn, setGcalOn] = useState(false);
+  const [toGoogle, setToGoogle] = useState(true);
+  useEffect(() => { let on = true; gcalConnectedNow().then(v => { if (on) setGcalOn(v); }); return () => { on = false; }; }, []);
   useEffect(() => { if (picking) return undefined; const t = setTimeout(() => inputRef.current?.focus(), 60); return () => clearTimeout(t); }, [picking]);
   const valid = !!text.trim() && !!lead;
   const save = async () => {
@@ -23,7 +28,7 @@ export default function TaskComposer({ leads = [], lead: startLead = null, onSav
     setBusy(true);
     try {
       const at = (chips.find(c => c.id === when) || chips[0]).at.toISOString();
-      const ok = await onSave(lead, { text: text.trim().slice(0, 300), due: at, remindAt: at, note: '', listId: '' });
+      const ok = await onSave(lead, { text: text.trim().slice(0, 300), due: at, remindAt: at, note: '', listId: '', gcal: gcalOn && toGoogle });
       if (ok) onClose();
     } finally { setBusy(false); }
   };
@@ -37,6 +42,7 @@ export default function TaskComposer({ leads = [], lead: startLead = null, onSav
           <Chip label={lead ? lead.business : 'Pick a client'} icon="Briefcase01" selected={!!lead} onClick={() => setPicking(true)} className="tc-client" />
         </Row>
         {!lead && <p className="tc-hint">A task sits on a client's list, so pick who it is for.</p>}
+        {gcalOn && <Toggle checked={toGoogle} onChange={setToGoogle} label="Add to Google Calendar" className="tc-gcal" />}
       </Stack>
       <style>{`.tc-hint { margin: 0; font-size: var(--v-text-sm); line-height: var(--v-lh-sm); color: var(--v-text-3); } .tc-client .v-chip-label { max-width: 16ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }`}</style>
     </Sheet>
