@@ -179,7 +179,7 @@ export default function AdminCalendar({ leads, loading, error, onRetry, onPatch,
   const emptyLine = gConnected === false ? connectLine : <EmptyState size="sm" icon="Calendar" title="Nothing on your Google Calendar." action={{ label: COPY.meetingGcal.newTitle, onClick: () => setNewMeeting(true) }} />;
   const rowProps = { onOpen: openLead, onReschedule: reschedule, onDone: markDone, onLink: setLinkEv, onInvite: setInviteLead };
   const crmBlock = (list, key = 'crm') => (list.length ? (
-    <section key={key} className="cal-crm" aria-label="CRM items" data-layer-section="crm">
+    <section key={key} className="cal-crm" aria-label="CRM layer on the calendar" data-layer-section="crm">
       <h3 className="cal-crm-h">CRM items<span className="cal-ag-n">{list.length}</span></h3>
       <ul className="v-flat cal-flat">{list.map(e => <li key={e.id}><EventRow e={e} agenda flat {...rowProps} /></li>)}</ul>
     </section>
@@ -252,7 +252,7 @@ export default function AdminCalendar({ leads, loading, error, onRetry, onPatch,
         <div className="cal-gutter" role="columnheader"><span className="v-sr-only">Time</span></div>
         {week.map(d => <div key={+d} role="columnheader" className={`cal-week-day${sameDay(d, now) ? ' is-today' : ''}`}><button type="button" className="cal-week-daybtn" onClick={() => { setCursor(d); setMode('day'); }} aria-label={d.toDateString()}>{DOW[(d.getDay() + 6) % 7]} <strong>{d.getDate()}</strong></button><div className="cal-allday">{eventsFor(d).filter(e => e.allDay).map(e => <Pill key={e.id} tone={e.tone} label={e.title} size="sm" icon={false} className="cal-allday-pill" />)}</div></div>)}
       </div>
-      <ScrollArea bare className="cal-week-scroll">
+      <ScrollArea bare className="cal-week-scroll" role="rowgroup" tabIndex={0} aria-label="Hours of the week">
         <div className="cal-grid" style={{ height: hours.length * HOUR_PX }} role="row">
           <div className="cal-gutter" role="rowheader" aria-label="Hours">{hours.map(h => <div key={h} className="cal-hour" style={{ top: (h - START_H) * HOUR_PX }}>{new Date(2000, 0, 1, h).toLocaleTimeString([], { hour: 'numeric' })}</div>)}</div>
           {week.map(d => (
@@ -409,6 +409,7 @@ const calStyles = `
   .cal-allday { display: flex; flex-direction: column; gap: 2px; min-height: 4px; }
   .cal-allday-pill { max-width: 100%; }
   .cal-week-scroll { max-height: 70vh; }
+  .cal-week-scroll:focus-visible { outline: 2px solid var(--v-border-focus); outline-offset: -2px; }
   .cal-grid { display: grid; grid-template-columns: 40px repeat(7, minmax(var(--v-tap), 1fr)); position: relative; }
   .cal-gutter { position: relative; }
   .cal-hour { position: absolute; right: var(--v-space-2); transform: translateY(-50%); font-size: var(--v-text-xs); color: var(--v-text-3); }

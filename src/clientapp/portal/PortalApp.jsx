@@ -115,7 +115,7 @@ function Portal({ api = '/api/portal', base = '', readOnly = false, onSignIn, se
               <span className="pa-top-end" aria-hidden="true" />
             </header>
           )}
-          {readOnly && <p className="pa-preview" role="note">{C.preview}</p>}
+          {readOnly && <aside className="pa-preview" aria-label="Preview"><p className="pa-preview-text">{C.preview}</p></aside>}
           {!online && <p className="pa-offline" role="status">{C.offline}</p>}
           <main key={rel} className="pa-main" aria-label={focused ? 'You' : title || 'Home'}>
             <Reveal className="pa-screen">{body}</Reveal>

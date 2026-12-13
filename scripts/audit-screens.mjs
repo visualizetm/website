@@ -130,6 +130,7 @@ export const SCREENS = [
   { id: 'calendar-agenda', screen: 'Calendar', label: 'agenda', path: '/admin/calendar', resource: 'leads', noFit: true, prep: (p) => setLS(p, 'vz_cal_view', 'agenda') },
   { id: 'calendar-week', screen: 'Calendar', label: 'week', path: '/admin/calendar', resource: 'leads', prep: (p) => setLS(p, 'vz_cal_view', 'week') },
   { id: 'calendar-month', screen: 'Calendar', label: 'month', path: '/admin/calendar', resource: 'leads', prep: (p) => setLS(p, 'vz_cal_view', 'month') },
+  { id: 'calendar-crm-layers', screen: 'Calendar', label: 'week with the CRM layer on', path: '/admin/calendar', resource: 'leads', noFit: true, prep: async (p) => { await setLS(p, 'vz_cal_view', 'week'); await setLS(p, 'vz_cal_layers', ['tasks', 'callbacks', 'posts']); } },
 
   { id: 'clients-list', screen: 'Clients', label: 'list', path: '/admin/clients', resource: 'leads' },
   { id: 'clients-filters', screen: 'Clients', label: 'the Filters sheet', path: '/admin/clients', resource: 'leads', region: '.v-sheet', detail: true, act: async (p) => { await click(p.locator('.v-lbar-filter')); await p.waitForSelector('.v-sheet', { timeout: 4000 }).catch(() => {}); } },

@@ -14,6 +14,7 @@ export const portalStyles = `
   .pa-top-title { margin: 0; font-family: var(--v-font-display); font-size: var(--v-text-3xl); line-height: var(--v-lh-3xl); letter-spacing: var(--v-ls-3xl); font-weight: var(--v-weight-bold); grid-column: 1 / -1; grid-row: 1; }
   .pa-root.is-focused .pa-top-title { grid-column: 2; text-align: center; font-size: var(--v-text-md); line-height: var(--v-lh-md); }
   .pa-back { grid-column: 1; grid-row: 1; }
+  .pa-preview-text { margin: 0; }
   .pa-preview, .pa-offline { margin: 0 0 var(--v-space-3); padding: var(--v-space-2) var(--v-space-3); border-radius: var(--v-radius-md); background: var(--v-surface-2); color: var(--v-text-2); font-size: var(--v-text-xs); line-height: var(--v-lh-xs); }
 
   /* Home's head: the mark, the business, the person button; the hello at 30px and one status line. */
