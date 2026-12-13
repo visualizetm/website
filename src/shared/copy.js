@@ -157,6 +157,22 @@ export const COPY = {
    * than to Rob, so it stays plain: Rob's first person ("I make your
    * posts"), never "we", no CRM words, and nothing that assumes they know
    * how any of this works. */
+  /* Google Calendar (the Google Calendar job): the Settings panel, the meeting card, New meeting. Rob's own words. */
+  gcal: {
+    title: 'Google Calendar',
+    connect: 'Connect',
+    disconnect: 'Disconnect',
+    check: 'Check connection',
+    connected: 'Google Calendar connected.',
+    failed: 'Google did not finish the sign in. Try Connect again.',
+    startFailed: 'Could not start the Google sign in.',
+    disconnected: 'Google Calendar disconnected. Events already on it stay.',
+    checkFailed: 'Could not check the connection.',
+    checkLine: (n) => (n === 1 ? 'Read 1 event in the next 7 days. Nothing was written.' : `Read ${n} events in the next 7 days. Nothing was written.`),
+    errorTitle: 'Google Calendar did not load',
+    errorBody: 'Nothing changed. Try again.',
+    notChecked: 'Google Calendar not checked',
+  },
   planner: {
     dead: {
       title: 'This link is not active',

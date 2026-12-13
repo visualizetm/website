@@ -327,3 +327,7 @@ Resume with: "Continue the planner Less Clutter job from docs/MOBILE-PROGRESS.md
 - [x] Milestone 5, part 1 (5b9afbd, 20:48 UTC): the phone board and the phone post editor. planner-board-ui-test 51.
 - [x] Milestone 5, part 2: site-regression's planner walk (step 13) rewritten for Home, Review, Approved, All caught up, Calendar and the + sheet (18 of 18); the layout audit's and audit-screens' planner states follow the new screens; scripts/planner-lc-guard-proof.mjs puts eight faults back.
 - [x] The gate, with Less Clutter's, on 136fb31 (above); scripts/planner-lc-guard-proof.mjs 8 of 8 on the final tree. Report: reports/PLANNER-LC-REPORT.md.
+
+## Google Calendar for meetings
+Resume with: "Continue the Google Calendar job from docs/MOBILE-PROGRESS.md." Decisions: the "Google Calendar for meetings" section of docs/MOBILE-DECISIONS.md. Milestones: 1 gcal.js and Connect; 2 open times minus Google; 3 bookMeeting; 4 the Calendar screen; 5 guard proof and docs.
+- [x] Milestone 1: api/_lib/gcal.js (every Google Calendar call), email/gcal (status, Connect, Disconnect, Check), the shared callback by the gcal state, settings _id gcal out of the backup, the Settings panel (src/components/email/GcalPanel.jsx) in every state, the audit fixtures' gcal mock. gcal-test section 1.

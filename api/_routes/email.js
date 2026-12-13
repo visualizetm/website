@@ -10,6 +10,7 @@ import { logFor, logById, recentLog, updateLog, draftsList } from '../_lib/email
 import { approveAndSend } from '../_lib/email/approve.js';
 import { gmailStatus, gmailEnabled, GMAIL_ENV, connectUrl, stateOk, exchangeCode, encryptToken } from '../_lib/email/gmail.js';
 import { safeUrl } from '../_lib/url.js';
+import { readGcal, gcalStatus, gcalConnectUrl, isGcalState, gcalStateOk, gcalExchange, storeGcal, forgetGcal, listEvents, GCAL_ENV } from '../_lib/gcal.js';
 
 /* The email system's admin endpoints, one dispatched route: vercel.json
  * rewrites /api/admin/email/<action> to /api/admin/index?r=email&a=<action>,
@@ -37,11 +38,15 @@ import { safeUrl } from '../_lib/url.js';
  *                          sends go through approve
  *   GET  email/gmail       { connected (the three variables exist, names only), enabled }
  *   POST email/gmail       { enabled } turns Draft into Gmail on or off
+ *   GET  email/gcal        Google Calendar (the Google Calendar job): { configured, connected, state, email, line, testingNote,
+ *                          variables }, never the token
+ *   POST email/gcal        { action: 'connect' } the consent URL; { action: 'disconnect' } deletes the stored token only;
+ *                          { action: 'check' } reads the next 7 days and answers { count }, writing nothing
  *   GET  email/settings    { settings, templates (the defaults), connected }
  *   PUT  email/settings    { sender?, signatureName?, calendlyLink?, invoiceTerms?, automation?, templates?, gmailDrafts? } merged;
  *                          templates[id] of null deletes the override (Reset to default)
  * An action with the wrong method answers 405 with Allow; an unknown action 404. */
-const METHODS = { status: ['GET'], preview: ['POST'], send: ['POST'], approve: ['POST'], drafts: ['GET', 'POST'], gmail: ['GET', 'POST'], 'gmail-callback': ['GET'], log: ['GET', 'POST'], settings: ['GET', 'PUT'] };
+const METHODS = { status: ['GET'], preview: ['POST'], send: ['POST'], approve: ['POST'], drafts: ['GET', 'POST'], gmail: ['GET', 'POST'], gcal: ['GET', 'POST'], 'gmail-callback': ['GET'], log: ['GET', 'POST'], settings: ['GET', 'PUT'] };
 const adminBase = () => String(process.env.ADMIN_URL || 'https://admin.visualizeclients.com').replace(/\/+$/, '');
 const NEEDS_TAP = 'Nothing sends without your tap: open it in Drafts and send it from there.';
 const actionOf = (req) => {
@@ -144,7 +149,35 @@ export async function handler(req, res) {
     }
     return res.status(200).json({ ...gmailStatus(settings), enabled: gmailEnabled(settings), variables: GMAIL_ENV });
   }
+  /* Google Calendar (the Google Calendar job): its own token on its own settings document, the same app and the same callback. */
+  if (a === 'gcal') {
+    if (req.method === 'POST' && b.action === 'connect') {
+      const url = gcalConnectUrl(adminBase());
+      if (!url) return res.status(409).json({ error: 'Add GMAIL_CLIENT_ID and GMAIL_CLIENT_SECRET in Vercel first, then Connect.', variables: GCAL_ENV });
+      return res.status(200).json({ ok: true, url });
+    }
+    if (req.method === 'POST' && b.action === 'disconnect') { await forgetGcal(db); return res.status(200).json({ ok: true, ...gcalStatus(null) }); }
+    if (req.method === 'POST' && b.action === 'check') {
+      const now = Date.now();
+      const r = await listEvents(db, now, now + 7 * 864e5);
+      const status = gcalStatus(await readGcal(db));
+      if (!r.ok) return res.status(200).json({ ok: false, problem: r.problem, ...status });
+      return res.status(200).json({ ok: true, count: r.items.filter(e => e?.status !== 'cancelled').length, ...status });
+    }
+    if (req.method === 'POST') return res.status(400).json({ error: 'Unknown action' });
+    return res.status(200).json(gcalStatus(await readGcal(db)));
+  }
   if (a === 'gmail-callback') {
+    /* One callback for both connections: a gcal state is the calendar's, anything else is Gmail's. */
+    if (isGcalState(req.query?.state)) {
+      const backCal = (q) => { res.status(302); res.setHeader('Location', `${adminBase()}/settings/emails?gcal=${q}`); return res.end(); };
+      const code = typeof req.query?.code === 'string' ? req.query.code : '';
+      if (!code || !gcalStateOk(req.query.state)) return backCal('failed');
+      const got = await gcalExchange(code, adminBase());
+      if (!got.ok) return backCal(`failed&reason=${encodeURIComponent(String(got.error || '').slice(0, 60))}`);
+      await storeGcal(db, got);
+      return backCal('connected');
+    }
     const back = (q) => { res.status(302); res.setHeader('Location', `${adminBase()}/settings/emails?gmail=${q}`); return res.end(); };
     const code = typeof req.query?.code === 'string' ? req.query.code : '';
     if (!code || !stateOk(req.query?.state)) return back('failed');

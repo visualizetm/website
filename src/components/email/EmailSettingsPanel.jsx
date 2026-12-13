@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Card, Stack, Row, Button, Pill, IconTile, InlineEdit, Textarea, ListRow, Sheet, SegmentedControl, Toggle, EmptyState, ErrorState, SkeletonBlock, SkeletonText, Stagger, useConfirm, useToast } from '../../ui';
 import EmailLogSheet from './EmailLogSheet';
+import GcalPanel from './GcalPanel';
 import LeadPicker from '../LeadPicker';
 import { apiFetch } from '../../shared/api';
 import { COPY } from '../../shared/copy';
@@ -114,6 +115,7 @@ export default function EmailSettingsPanel({ leads = [] }) {
           </Row>
         </Stack></Row>
       </Card>
+      <GcalPanel />
       <Card className="st-card" data-card="email-sender">
         <p className="pb-card-h">Sender</p>
         <Stack gap={2}>

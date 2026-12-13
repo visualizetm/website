@@ -808,3 +808,19 @@ The feel audit after both jobs (found at the final gate)
 - Two meta lines were shortened to one line at 390 (Reviews, Landing), the Less Clutter rule for a meta line; Deals' search and Filter share one row, as its comment and Leads already had it. An empty filters block on Leads no longer adds a second gap above the rows.
 - The audit counts more outer blocks (a client tile, the editor's pictures row, Recent, the overdue line, a task row, the brief's skeleton rows, the Analytics hero and chart sections), always on both sides, so a skeleton and its loaded screen are compared by the same outer boxes. Three audit states were pointed at where their controls went (Capture a lead, the Clients Filter sheet) or marked for what their empty state really is (Home, the Notifications page).
 - Left as gaps, each data dependent: a long title that wraps the 30px top bar title onto two lines (a client's docs, one list, the post editor's ad, carousel and blocked posts, New project) where the skeleton's short title takes one; Triage's search state, whose Filter reads "Filter, 1"; Compose's template row; the change asked post, whose amber card the skeleton cannot know about.
+
+## Google Calendar for meetings
+Each call made by the job's decision rules, in the order it came up.
+
+Milestone 1, the connection
+- The calendar's refresh token is its own, on its own settings document (`_id: 'gcal'`), not on the emails document beside Gmail's: Disconnect is then one delete that cannot touch Gmail, and the backup leaves the one document out by id. Same encryption scheme as Gmail's (AES-256-GCM under SESSION_SECRET), its own derived key.
+- The shared callback tells the two apart by the state: the calendar's is `gcal.` plus an HMAC of the day over `gcal-connect`; anything else is Gmail's and runs exactly as before. No new rewrite: the actions ride on the email route (`email/gcal`), which /api/admin/email/:action already reaches.
+- The connected address is the primary calendar's id (the calendar API's own answer), not a profile call: calendar.events is the only scope asked for.
+- A refusal is kept on the document (problem, problemCode) and named in Settings: Needs reconnect for an invalid_grant or a 401, Calendar API is not switched on (with the one step) for accessNotConfigured or "has not been used", Google's own code for a scope refusal with the Testing mode note. A good call clears it. Google down or a timeout is not kept: it is not something Rob can fix in Settings.
+- The panel sits on Settings, Emails, under Draft into Gmail, because that is where the Connect flow already lives and Rob looks for Google there.
+
+Milestone 2, open times minus Google
+- Busy: an event counts unless it is cancelled, marked Free (transparent) or declined by Rob. An all day event follows the same Busy or Free mark: Google marks a new all day event Free, so only the ones Rob set to Busy block. An all day event runs midnight to midnight in New York (25 hours on November 1, 23 on March 14).
+- The cache is one settings document under the rate: key pattern (`rate:gcalbusy:`), five minutes, holding [start, end] numbers and the time read. Titles are never read into it.
+- The write time re-check reads Google fresh for the one slot, a day either side. Busy is the caller's existing 409 ("That time was just taken. Pick another."). Google unable to say (not connected, down, refused) is null and never blocks.
+- Billy's open-times answer keeps its old shape (source and slots); whether Google was checked is Rob's to see. Rob sees it as one quiet line, "Google Calendar not checked", under the open times source in Settings, Team, read from a new view on the team route (`team?view=open-times`). It shows whenever Google was not checked, which includes not connected: the plainer rule.

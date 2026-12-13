@@ -685,6 +685,19 @@ export function emailPreviewPayload(body = {}) {
   const template = { id: base.id, name: base.name, group: base.group, class: base.class, when: base.when, service: tpl.service, edited: tpl.edited, subject: tpl.subject, preheader: tpl.preheader, blocks: tpl.blocks };
   return { status: 200, body: { subject: rendered.subject, preheader: rendered.preheader, html: rendered.html, text: rendered.text, missing: rendered.missing, warnings: rendered.warnings, bytes: rendered.bytes, to: lead.email ? [String(lead.email).trim().toLowerCase()] : [], vars: varRows(vars), available: !lacking.length, lacking, class: base.class, service: tpl.service, edited: tpl.edited, optedOut: marketing && !!lead.emailOptOut, connected: false, template, availability: availabilityFor(ctx, vars) } };
 }
+export const GCAL_LINES = { 'not-configured': 'Add GMAIL_CLIENT_ID and GMAIL_CLIENT_SECRET in Vercel, then tap Connect.', 'not-connected': 'Not connected. Tap Connect and sign in to the Google account your calendar is on.', connected: 'Connected as rob@visualize.example.', reconnect: 'Needs reconnect: Google no longer accepts the sign in. Tap Connect again.', 'api-off': 'Calendar API is not switched on. In Google Cloud: APIs and Services, Library, Google Calendar API, Enable. Then tap Check connection.', scope: 'Google refused the calendar scope. Add calendar.events on the OAuth consent screen (Data access), then Connect again. (insufficientPermissions)' };
+export function gcalStatusOf(state = 'not-connected') {
+  const connected = !['not-configured', 'not-connected'].includes(state);
+  return { configured: state !== 'not-configured', connected, state, email: connected ? 'rob@visualize.example' : '', line: GCAL_LINES[state] || GCAL_LINES['not-connected'], testingNote: 'While the consent screen is in Testing mode, Google lets a sign in last seven days. Publish the app to keep it.', variables: ['GMAIL_CLIENT_ID', 'GMAIL_CLIENT_SECRET'] };
+}
+function gcalMock(method, body = {}) {
+  const state = globalThis.__gcalMockState || 'not-connected';
+  if (method !== 'POST') return { status: 200, body: gcalStatusOf(state) };
+  if (body.action === 'connect') return { status: 200, body: { ok: true, url: 'https://accounts.google.com/o/oauth2/v2/auth?mock=1' } };
+  if (body.action === 'disconnect') { globalThis.__gcalMockState = 'not-connected'; return { status: 200, body: { ok: true, ...gcalStatusOf('not-connected') } }; }
+  if (body.action === 'check') return { status: 200, body: state === 'connected' ? { ok: true, count: 4, ...gcalStatusOf(state) } : { ok: false, problem: state, ...gcalStatusOf(state) } };
+  return { status: 400, body: { error: 'Unknown action' } };
+}
 export function emailHandler(method, action, query = {}, body = {}) {
   if (action === 'status') return { status: 200, body: EMAIL_STATUS };
   if (action === 'preview') return emailPreviewPayload(body);
@@ -712,6 +725,8 @@ export function emailHandler(method, action, query = {}, body = {}) {
     const text = e.channel === 'text'; e.status = text ? 'sent' : 'test'; e.sentAt = NOW_ISO; e.sendAt = '';
     return { status: 200, body: { ok: true, test: !text, text, sentAt: NOW_ISO, logId: e._id, message: text ? 'Marked sent.' : "Test only, email isn't connected yet." } };
   }
+  /* Google Calendar (the Google Calendar job): the panel's states, set by mockRoutes' opts.gcal (default not connected). */
+  if (action === 'gcal') return gcalMock(method, body);
   if (action === 'gmail') return method === 'POST' ? { status: 200, body: { ok: true, enabled: body.enabled === true, connected: false } } : { status: 200, body: { connected: false, enabled: false, variables: ['GMAIL_CLIENT_ID', 'GMAIL_CLIENT_SECRET', 'GMAIL_REFRESH_TOKEN'] } };
   if (action === 'log') {
     if (method === 'POST' && body.send === true) return { status: 403, body: { error: 'Nothing sends without your tap: open it in Drafts and send it from there.', needsApproval: true } };
@@ -914,7 +929,20 @@ export function callerHandler(store, method, action, b = {}, { empty = false } =
   return c404();
 }
 
+/** The open slots the mocks offer (Billy's booking and Rob's New meeting): every weekday 10:00 and 14:00 New York for 14 days. */
+export function openSlotsMock(now = Date.now()) {
+  const out = [];
+  for (let i = 1; i <= 14; i++) {
+    const d = new Date(now + i * 864e5);
+    const key = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
+    const wd = new Date(`${key}T12:00:00Z`).getUTCDay();
+    if (wd === 0 || wd === 6) continue;
+    for (const h of [10, 14]) { const guess = Date.parse(`${key}T${String(h).padStart(2, '0')}:00:00-05:00`); const off = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hour: 'numeric', hourCycle: 'h23' }).format(new Date(guess)); out.push(new Date(guess + (h - Number(off)) * 3600e3).toISOString()); }
+  }
+  return out;
+}
 export async function mockRoutes(page, opts = {}) {
+  globalThis.__gcalMockState = opts.gcal || 'not-connected';
   const empty = new Set(opts.empty || []);
   const failing = new Set(opts.fail || []);
   const delay = opts.delay || 0;
@@ -941,6 +969,8 @@ export async function mockRoutes(page, opts = {}) {
     let b = {}; try { b = JSON.parse(r.request().postData() || '{}'); } catch { b = {}; }
     if (method === 'GET') {
       if (u.searchParams.get('view') === 'day') { const range = u.searchParams.get('range') || 'today'; const none = empty.has('team') || range === 'yesterday'; return r.fulfill(json({ ...tm.day, range, rows: none ? [] : tm.day.rows, stats: none ? { calls: 0, talked: 0, booked: 0, callbacks: 0 } : tm.day.stats, billy: { exists: tm.billy.exists, name: tm.billy.name } })); }
+      /* Rob's open times (the Google Calendar job): the slots Billy books from, and whether Google was checked (opts.gcal connected says it was). */
+      if (u.searchParams.get('view') === 'open-times') return r.fulfill(json({ source: 'hours', slots: openSlotsMock(), google: opts.gcal === 'connected' ? 'checked' : 'not-checked' }));
       if (u.searchParams.get('view') === 'event-types') return r.fulfill(json({ configured: true, items: [{ uri: 'https://api.calendly.com/event_types/INTRO30', name: 'Intro call', duration: 30 }, { uri: 'https://api.calendly.com/event_types/BRAND60', name: 'Brand session ' + UNBROKEN.slice(0, 20), duration: 60 }] }));
       return r.fulfill(json({ billy: tm.billy }));
     }
