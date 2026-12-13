@@ -50,7 +50,7 @@ export default function GcalPanel() {
   const state = st.state || 'not-connected';
   const connected = !!st.connected;
   return (
-    <Card className="st-card st-integration gc" data-card="gcal" data-state={state}>
+    <Card className="st-card st-integration gc" data-card="gcal" data-gcal-state={state}>
       <Row gap={3} align="start"><IconTile icon="Calendar" tone={state === 'connected' ? 'booked' : 'neutral'} size="md" /><Stack gap={1} style={{ flex: 1, minWidth: 0 }}>
         <Row gap={2} align="center" wrap><p className="pb-card-h" style={{ margin: 0 }}>{C.title}</p><Pill tone={TONE[state] || 'neutral'} label={state === 'connected' && st.email ? `${LABEL.connected} as ${st.email}` : LABEL[state] || LABEL['not-connected']} size="sm" icon={state === 'connected' ? 'CheckCircle' : false} className="gc-status" /></Row>
         <p className="dt-muted gc-line" role="status">{st.line}</p>
