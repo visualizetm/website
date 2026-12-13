@@ -4,6 +4,7 @@
  * entry) and one push, so the Next up queue and the phone both say it. The
  * log entry itself keeps the error; a test to Rob that fails writes nothing. */
 import { addTask } from '../taskRules.js';
+import { adminOrigin } from '../config.js';
 import { sendPush } from '../notify.js';
 import { zoneDayKey, zoneDateAt } from '../zone.js';
 import { templateOf } from './templates.js';
@@ -29,7 +30,7 @@ export async function failedSendItem(db, { lead, logId, templateId, error }, now
   }
   let push = false;
   try {
-    const base = process.env.ADMIN_URL || 'https://admin.visualizeclients.com';
+    const base = adminOrigin();
     await sendPush(db, { title: `Email failed: ${name}`, body: `${business}. ${said}`, url: `${base}/leads?open=${String(lead._id)}`, category: 'email' });
     push = true;
   } catch { /* the task is written; a push failure must not undo that */ }

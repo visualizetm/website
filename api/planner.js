@@ -1,4 +1,5 @@
 import { ObjectId } from 'mongodb';
+import { adminOrigin } from './_lib/config.js';
 import { portalPath, portalLogo, portalFirstName } from './_lib/portalModules.js';
 import { getDb } from './_lib/mongo.js';
 import { route } from './_lib/handler.js';
@@ -286,7 +287,7 @@ async function handler(req, res) {
       try {
         const notif = await db.collection('settings').findOne({ _id: 'notifications' });
         if (notif?.reminders?.ideas !== false) {
-          const base = process.env.ADMIN_URL || 'https://admin.visualizeclients.com';
+          const base = adminOrigin();
           await sendPush(db, { title: `New idea from ${lead.showcase?.displayName || lead.business}`, body: `${doc.kind === 'ad' ? 'An ad' : doc.kind === 'video' ? 'A video' : 'A post'}: ${subject}`, url: `${base}/clients/${lead._id}/planner?ideas=1`, category: 'client' });
         }
       } catch { /* a push that fails never fails their idea */ }
@@ -331,7 +332,7 @@ async function handler(req, res) {
       await db.collection('posts').updateOne({ _id }, { $set: { status: 'posted', postedAt: at, postedBy: 'client', decidedAt: at, updatedAt: new Date() } });
       /* Rob's push, best effort, category client (his switch in Settings decides). It names the date, never the caption. */
       try {
-        const base = process.env.ADMIN_URL || 'https://admin.visualizeclients.com';
+        const base = adminOrigin();
         await sendPush(db, { title: `${lead.showcase?.displayName || lead.business} posted ${postedLabel(post.date)}`, body: 'Marked it posted from the planner.', url: `${base}/clients/${lead._id}/planner`, category: 'client', tag: `planner-posted-${String(_id)}` });
       } catch { /* the post is marked; the push is a convenience */ }
       /* The loop into Next up (Planner v2, part 3): an open task written for this post (it carries the post's id) completes through the

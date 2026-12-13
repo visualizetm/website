@@ -2,7 +2,7 @@ import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import { getDb } from '../_lib/mongo.js';
 import { route } from '../_lib/handler.js';
 import { rateKey, rateState, rateHit, rateClear } from '../_lib/limit.js';
-import { sessionSecret, meetingLink } from '../_lib/config.js';
+import { sessionSecret, meetingLink, adminOrigin } from '../_lib/config.js';
 import { money } from '../_lib/pricing.js';
 import { zoneDayKey, zoneDateAt } from '../_lib/zone.js';
 import { addTask } from '../_lib/taskRules.js';
@@ -161,7 +161,7 @@ async function approve(db, lead, token, b, res) {
   const lists = addTask(Array.isArray(lead.checklists) ? lead.checklists : [], (lead.checklists || []).find(l => l.name === 'Portal')?.id || '', { text, due: new Date(due).toISOString(), source: 'manual', listName: 'Portal' });
   await db.collection('call_leads').updateOne({ _id: lead._id }, { $set: { 'portal.approvals': approvals, checklists: lists, updatedAt: new Date() } });
   try {
-    const base = process.env.ADMIN_URL || 'https://admin.visualizeclients.com';
+    const base = adminOrigin();
     await sendPush(db, { title: decision === 'approved' ? `${business} approved ${label}` : `${business} wants changes`, body: decision === 'approved' ? 'Signed off from their portal.' : `${label}: ${note}`.slice(0, 200), url: `${base}/clients?open=${String(lead._id)}`, category: 'client' });
   } catch { /* the answer is stored; a push failure must not undo that */ }
   return res.status(200).json({ ok: true, item: { id: next.id, label: String(next.label).slice(0, 120), status: next.status, note: next.note, respondedAt: next.respondedAt } });
@@ -205,7 +205,7 @@ async function reorder(db, lead, token, b, res) {
   const lists = addTask(Array.isArray(lead.checklists) ? lead.checklists : [], (lead.checklists || []).find(l => l.name === 'Portal')?.id || '', { text: `Print reorder from ${business}: ${summary}. Send the payment link`, due: new Date(due).toISOString(), source: 'manual', listName: 'Portal' });
   await db.collection('call_leads').updateOne({ _id: lead._id }, { $set: { checklists: lists, updatedAt: new Date() } });
   try {
-    const base = process.env.ADMIN_URL || 'https://admin.visualizeclients.com';
+    const base = adminOrigin();
     await sendPush(db, { title: `Print reorder from ${business}`, body: `${summary} (${money(subtotal)}). Send the payment link.`, url: `${base}/orders?open=${String(r.insertedId)}`, category: 'client' });
   } catch { /* the order is stored; a push failure must not undo that */ }
   return res.status(200).json({ ok: true, summary, subtotalText: money(subtotal), line: "Got it. I'll send you a payment link." });
@@ -241,7 +241,7 @@ async function siteChange(db, lead, token, b, res) {
   const log = [...(Array.isArray(lead.portal?.siteChanges) ? lead.portal.siteChanges : []), entry].slice(-SITE_CHANGES_KEPT);
   await db.collection('call_leads').updateOne({ _id: lead._id }, { $set: { checklists: lists, 'portal.siteChanges': log, updatedAt: new Date() } });
   try {
-    const base = process.env.ADMIN_URL || 'https://admin.visualizeclients.com';
+    const base = adminOrigin();
     await sendPush(db, { title: `Site change from ${business}`, body: `${text.slice(0, 160)}${image ? ' (with a picture)' : ''}`, url: `${base}/clients/${encodeURIComponent(String(lead._id))}/tasks`, category: 'client' });
   } catch { /* the ask is stored; a push failure must not undo that */ }
   const recent = siteChangesOf({ ...lead, checklists: lists, portal: { ...(lead.portal || {}), siteChanges: log } });

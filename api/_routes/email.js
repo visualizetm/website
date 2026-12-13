@@ -1,4 +1,5 @@
 import { ObjectId } from 'mongodb';
+import { adminOrigin } from '../_lib/config.js';
 import { getDb } from '../_lib/mongo.js';
 import { emailConnected, fromLine, senderOf, isEmail, SENDS_PER_HOUR, sendsThisHour } from '../_lib/email/transport.js';
 import { readEmailSettings, emailSettingsOf, EMAIL_SETTINGS_ID, AUTOMATION_IDS, INVOICE_KIND_IDS, automationModeOf } from '../_lib/email/settings.js';
@@ -47,7 +48,7 @@ import { readGcal, gcalStatus, gcalConnectUrl, isGcalState, gcalStateOk, gcalExc
  *                          templates[id] of null deletes the override (Reset to default)
  * An action with the wrong method answers 405 with Allow; an unknown action 404. */
 const METHODS = { status: ['GET'], preview: ['POST'], send: ['POST'], approve: ['POST'], drafts: ['GET', 'POST'], gmail: ['GET', 'POST'], gcal: ['GET', 'POST'], 'gmail-callback': ['GET'], log: ['GET', 'POST'], settings: ['GET', 'PUT'] };
-const adminBase = () => String(process.env.ADMIN_URL || 'https://admin.visualizeclients.com').replace(/\/+$/, '');
+const adminBase = (req) => adminOrigin(req);
 const NEEDS_TAP = 'Nothing sends without your tap: open it in Drafts and send it from there.';
 const actionOf = (req) => {
   const a = req.query?.a;
@@ -135,7 +136,7 @@ export async function handler(req, res) {
   if (a === 'gmail') {
     const settings = await readEmailSettings(db);
     if (req.method === 'POST' && b.action === 'connect') {
-      const url = connectUrl(adminBase());
+      const url = connectUrl(adminBase(req));
       if (!url) return res.status(409).json({ error: 'Add GMAIL_CLIENT_ID and GMAIL_CLIENT_SECRET in Vercel first, then Connect.', variables: GMAIL_ENV.slice(0, 2) });
       return res.status(200).json({ ok: true, url });
     }
@@ -152,7 +153,7 @@ export async function handler(req, res) {
   /* Google Calendar (the Google Calendar job): its own token on its own settings document, the same app and the same callback. */
   if (a === 'gcal') {
     if (req.method === 'POST' && b.action === 'connect') {
-      const url = gcalConnectUrl(adminBase());
+      const url = gcalConnectUrl(adminBase(req));
       if (!url) return res.status(409).json({ error: 'Add GMAIL_CLIENT_ID and GMAIL_CLIENT_SECRET in Vercel first, then Connect.', variables: GCAL_ENV });
       return res.status(200).json({ ok: true, url });
     }
@@ -170,18 +171,18 @@ export async function handler(req, res) {
   if (a === 'gmail-callback') {
     /* One callback for both connections: a gcal state is the calendar's, anything else is Gmail's. */
     if (isGcalState(req.query?.state)) {
-      const backCal = (q) => { res.status(302); res.setHeader('Location', `${adminBase()}/settings/emails?gcal=${q}`); return res.end(); };
+      const backCal = (q) => { res.status(302); res.setHeader('Location', `${adminBase(req)}/settings/emails?gcal=${q}`); return res.end(); };
       const code = typeof req.query?.code === 'string' ? req.query.code : '';
       if (!code || !gcalStateOk(req.query.state)) return backCal('failed');
-      const got = await gcalExchange(code, adminBase());
+      const got = await gcalExchange(code, adminBase(req));
       if (!got.ok) return backCal(`failed&reason=${encodeURIComponent(String(got.error || '').slice(0, 60))}`);
       await storeGcal(db, got);
       return backCal('connected');
     }
-    const back = (q) => { res.status(302); res.setHeader('Location', `${adminBase()}/settings/emails?gmail=${q}`); return res.end(); };
+    const back = (q) => { res.status(302); res.setHeader('Location', `${adminBase(req)}/settings/emails?gmail=${q}`); return res.end(); };
     const code = typeof req.query?.code === 'string' ? req.query.code : '';
     if (!code || !stateOk(req.query?.state)) return back('failed');
-    const got = await exchangeCode(code, adminBase());
+    const got = await exchangeCode(code, adminBase(req));
     if (!got.ok) return back('failed');
     await db.collection('settings').updateOne({ _id: EMAIL_SETTINGS_ID }, { $set: { gmail: { token: encryptToken(got.token), email: got.email, connectedAt: new Date().toISOString() }, updatedAt: new Date() }, $setOnInsert: { createdAt: new Date() } }, { upsert: true });
     return back('connected');

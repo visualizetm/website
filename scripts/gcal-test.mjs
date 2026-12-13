@@ -114,6 +114,17 @@ seed();
   r = await call('backup', '', 'GET');
   const backup = dump(r._json);
   ok(r._status === 200 && !backup.includes(doc.token) && !(r._json?.collections?.settings || []).some(x => x._id === 'gcal'), 'the backup leaves the calendar connection out');
+  /* Calendar job, part A, fix 2: no stored secret rides in the backup. The Gmail token, a caller's passcode, and any token field
+     planted anywhere in a record are scanned for by name and by value. */
+  _stores.team = [{ _id: 'billy', name: 'Billy', passHash: 'hash-not-real', passSalt: 'salt-not-real', version: 1 }];
+  _stores.call_leads.push({ _id: 'LSECRET', business: 'Secret Shop', integrations: { refreshToken: 'rt-planted-not-real', accessToken: 'at-planted-not-real', note: 'kept' } });
+  r = await call('backup', '', 'GET');
+  const b2 = dump(r._json);
+  ok(r._status === 200 && !b2.includes('v1.gmail.stays.here') && settingsDoc('emails').gmail.token === 'v1.gmail.stays.here', 'the backup leaves the Gmail refresh token out (the stored one is untouched)');
+  ok((r._json?.collections?.settings || []).find(x => x._id === 'emails')?.gmail?.email === 'gmail@visualize.example', 'the Gmail address and date still ride along, only the token goes');
+  ok(!/"(refreshToken|refresh_token|accessToken|access_token|passHash|passSalt|token)"/.test(JSON.stringify(r._json.collections.settings)) && !/"(refreshToken|refresh_token|accessToken|access_token|passHash|passSalt)"/.test(b2), 'no refreshToken, accessToken, passHash or passSalt key anywhere in the backup');
+  ok(!b2.includes('rt-planted-not-real') && !b2.includes('at-planted-not-real') && !b2.includes('hash-not-real') && !b2.includes('salt-not-real') && b2.includes('Secret Shop') && b2.includes('"note":"kept"'), 'a token planted in a record is dropped, the rest of the record kept');
+  _stores.call_leads = _stores.call_leads.filter(x => x._id !== 'LSECRET'); delete _stores.team;
   r = await email('gcal', 'POST', { action: 'disconnect' });
   ok(r._status === 200 && !settingsDoc('gcal') && settingsDoc('emails').gmail.token === 'v1.gmail.stays.here' && r._json.state === 'not-connected', 'Disconnect deletes the token only (Gmail stays)');
   ok(writes().filter(c => c.method === 'DELETE').length === 0, 'Disconnect touches no event');
@@ -172,6 +183,31 @@ const LEAD_A = '64b000000000000000000a01'; const LEAD_B = '64b000000000000000000
 const leadSeed = (id, extra = {}) => ({ _id: id, business: id === LEAD_A ? 'Pat Bakery' : 'Lou Plumbing', askFor: id === LEAD_A ? 'Pat Gray' : 'Lou', email: id === LEAD_A ? 'pat@bakery.example' : '', phone: '(302) 555-0101', stage: 'new', callStatus: 'not-called', callLog: [], checklists: [], notes: 'Rob only: owes the old designer money', score: 82, source: 'scraper', ...extra });
 const ev = (startIso, endIso, extra = {}) => ({ id: `e${Math.random().toString(36).slice(2, 8)}`, status: 'confirmed', start: { dateTime: startIso }, end: { dateTime: endIso }, summary: 'Dentist, private', ...extra });
 const DAY = 864e5;
+
+section('1c. the admin origin (a schemeless ADMIN_URL)');
+{
+  const { adminOrigin } = await load('_lib/config.js');
+  const was = process.env.ADMIN_URL;
+  const at = (v, req) => { if (v === undefined) delete process.env.ADMIN_URL; else process.env.ADMIN_URL = v; return adminOrigin(req); };
+  ok(at('admin.visualizeclients.com') === 'https://admin.visualizeclients.com', 'admin.visualizeclients.com gets its https://');
+  ok(at('https://admin.visualizeclients.com/') === 'https://admin.visualizeclients.com', 'a trailing slash is dropped');
+  ok(at('') === 'https://admin.visualizeclients.com' && at(undefined) === 'https://admin.visualizeclients.com', 'empty falls back to the admin host');
+  ok(at('', { headers: { host: 'admin.preview.example' } }) === 'https://admin.preview.example', 'empty with a request falls back to the request host, https');
+  process.env.ADMIN_URL = 'admin.visualizeclients.com';
+  let r = await email('gcal', 'POST', { action: 'connect' });
+  const ru = r._json?.url ? new URL(r._json.url).searchParams.get('redirect_uri') : '';
+  ok(ru === 'https://admin.visualizeclients.com/api/settings/gmail/callback', `with ADMIN_URL set without its scheme, the Calendar redirect_uri is still https (${ru})`);
+  r = await email('gmail', 'POST', { action: 'connect' });
+  const gu = r._json?.url ? new URL(r._json.url).searchParams.get('redirect_uri') : '';
+  ok(gu === 'https://admin.visualizeclients.com/api/settings/gmail/callback', `and so is Gmail's (${gu})`);
+  r = await email('gmail-callback', 'GET', undefined, { code: 'bad-code', state: G.gcalState() });
+  ok(/^https:\/\/admin\.visualizeclients\.com\/settings\/emails\?gcal=/.test(r._headers.Location || ''), `the callback's Location is an absolute https URL (${r._headers.Location})`);
+  const readers = [];
+  const walk = (d) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); if (e.isDirectory()) walk(p); else if (/\.js$/.test(e.name) && fs.readFileSync(p, 'utf8').includes('process.env.ADMIN_URL')) readers.push(path.relative(apiDst, p)); } };
+  walk(apiDst);
+  ok(readers.join() === '_lib/config.js', `adminOrigin is the one reader of ADMIN_URL (${readers.join(', ')})`);
+  if (was === undefined) delete process.env.ADMIN_URL; else process.env.ADMIN_URL = was;
+}
 
 section('2. open times minus Google');
 seed();

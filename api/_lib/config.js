@@ -27,3 +27,22 @@ export const sessionSecret = () => {
   if (process.env.VERCEL) throw new Error('SESSION_SECRET is not set');
   return DEV_ONLY_SESSION_SECRET;
 };
+
+/* The admin's absolute origin for every link the server builds (pushes, emails, OAuth redirect_uri, the callbacks' Location).
+ * ADMIN_URL in production was once set without its scheme and Google refused the Connect redirect: this is the one reader of
+ * the variable. A value with no scheme gets https://, a trailing slash or path is dropped, and an empty value falls back to the
+ * request's own host when there is one (else the production admin host). Always a clean "https://host" with no slash. */
+export const ADMIN_DEFAULT_ORIGIN = 'https://admin.visualizeclients.com';
+export function adminOrigin(req) {
+  const clean = (v) => {
+    let s = String(v || '').trim();
+    if (!s) return '';
+    if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(s)) s = `https://${s.replace(/^\/+/, '')}`;
+    try { const u = new URL(s); if (!u.hostname) return ''; return `${u.protocol === 'http:' && /^(localhost|127\.0\.0\.1)$/.test(u.hostname) ? 'http:' : 'https:'}//${u.host}`; } catch { return ''; }
+  };
+  const fromEnv = clean(process.env.ADMIN_URL);
+  if (fromEnv) return fromEnv;
+  const h = req?.headers || {};
+  const host = String(h['x-forwarded-host'] || h.host || '').split(',')[0].trim();
+  return clean(host) || ADMIN_DEFAULT_ORIGIN;
+}

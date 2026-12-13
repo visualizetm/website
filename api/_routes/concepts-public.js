@@ -1,4 +1,5 @@
 import { ObjectId } from 'mongodb';
+import { adminOrigin } from '../_lib/config.js';
 import { portalPath } from '../_lib/portalModules.js';
 import { getDb } from '../_lib/mongo.js';
 import { route } from '../_lib/handler.js';
@@ -115,7 +116,7 @@ async function tellRob(db, set, answers, name) {
   try {
     const notif = await db.collection('settings').findOne({ _id: 'notifications' });
     if (notif?.reminders?.concepts !== false) {
-      const base = process.env.ADMIN_URL || 'https://admin.visualizeclients.com';
+      const base = adminOrigin();
       const who = lead?.showcase?.displayName || lead?.business || name || 'A client';
       await sendPush(db, { title: `${who} sent their answers`, body: summaryLine(answers), url: `${base}/leads/${String(set.leadId)}/concepts?set=${String(set._id)}`, category: 'client' });
     }
