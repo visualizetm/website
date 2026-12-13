@@ -344,7 +344,7 @@ seed();
   G_.__g.serverErrors = 9;
   let r = await patchLead(LEAD_A, { meeting: { date: '2026-12-18', time: '10:00', type: 'call', location: '' } });
   G_.__g.serverErrors = 0;
-  const m = lead(LEAD_A).meeting;
+  const m = lead(LEAD_A).meeting || {};
   ok(r._status === 200 && m.date === '2026-12-18' && m.time === '10:00' && !m.gcal && m.gcalPending === 'create', `Google down: the meeting stands, marked to retry (${dump(m)})`);
   const task = (lead(LEAD_A).checklists || []).flatMap(l => l.items || []).find(t => /Google Calendar/.test(t.text || ''));
   ok(task && task.text === "Add Pat Bakery's meeting to my Google Calendar" && !task.done, `a task in Rob's words (${task?.text})`);

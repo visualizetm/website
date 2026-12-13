@@ -323,6 +323,16 @@ the client's Needs you card once Needs the client is on (the task row's
 menu or the task sheet, a link optional); files unlock on their own when
 every invoice is paid, or when the project is delivered with nothing open.
 
+## Connect Google Calendar
+
+Rob's meetings go on his Google Calendar with a Meet link, and his Google busy times come off the open times. Nothing new in Vercel: it uses GMAIL_CLIENT_ID and GMAIL_CLIENT_SECRET.
+
+1. Google Cloud, project Visualize CRM: APIs and Services, Library, Google Calendar API, Enable.
+2. OAuth consent screen: add the scope `https://www.googleapis.com/auth/calendar.events`, and check the publishing status. In Testing, a token lasts seven days and the card then says Needs reconnect.
+3. CRM, Settings, Emails, Google Calendar: tap Connect and sign in to the account the calendar is on. The card reads Connected as that address. Check connection reads the next seven days and writes nothing.
+
+Day to day: a booking lands on the calendar with nobody invited. Invite {first name} on the meeting (the record or the Calendar) opens a sheet with the email and the time; only its Send invite asks Google to email them. A move or a cancel tells an invited lead only if you pick Tell them. If Google was down, the meeting shows Not on your Google Calendar yet with Retry, and a task sits in Today. Calendar API is not switched on means step 1; Needs reconnect means tap Connect again. Disconnect removes the token only; meetings and events stay.
+
 ## Set Billy up
 
 Settings, Team. Nothing needs a new environment variable.

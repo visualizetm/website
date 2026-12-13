@@ -68,6 +68,9 @@ off, theme Dark.
 | 30f | In a doc type a few lines, tap Bold and Link in the bar above the keyboard, add a block with the plus, drag a block by its grip, swipe one left | The header says Saving then Saved a second after you stop. Back saves first. Turn Airplane mode on and type: "Not saved, retrying", the text stays, and it saves when the network is back. (Phone only: the bar sits on the keyboard, the print sheet, an image upload and the grip drag.) |
 | 30g | More (phone) or Docs in the sidebar, then search a word from inside a doc in the search bar | Every client's docs with the client's name on each row, filtered by type and client; search finds the doc by what is inside it. A doc's menu has Pin, Duplicate, Copy as text and Move to Recently Deleted; Settings, Data, Recently deleted lists it and Restore brings it back. |
 | 30h | Settings, Doc templates | The six built in templates and the saved ones: hide, reorder, rename, edit and delete the saved ones; a built in one can be hidden but not deleted. |
+| 30i | Settings, Emails, the Google Calendar card | Connected as your Google address, Check connection says how many events it read and that nothing was written; Disconnect leaves the meetings as they are. |
+| 30j | Calendar, More, New meeting: pick a lead, a time, a note, Book | The meeting lands on the Calendar and on your Google Calendar with a Meet link and nobody invited; the note is not in the event. Your other Google events show as grey rows that open Google and nothing else. |
+| 30k | On that meeting tap Invite {first name}, then Send invite | The sheet shows their email and the time first; only Send invite emails them, and the card then says Invited. A lead with no email shows No email on file and no button. |
 | 31 | More (phone) or the avatar (desktop), Sign out | The login card returns. |
 | 32 | Sign in again | Analytics returns with the same data and the theme you left. |
 
