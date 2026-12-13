@@ -12,6 +12,7 @@ export const teamApi = {
   pause: () => apiFetch(URL, { method: 'POST', body: { action: 'pause' }, silent: true }),
   undoDecline: (rowId, leadId) => apiFetch(URL, { method: 'POST', body: { action: 'undo-decline', rowId, leadId }, silent: true }),
   eventTypes: () => apiFetch(`${URL}?view=event-types`, { silent: true, fresh: true }),
+  openTimes: () => apiFetch(`${URL}?view=open-times`, { silent: true, fresh: true }), // the Google Calendar job: the list Billy books from, and whether Google was checked
 };
 
 /* Whether Billy is set up is remembered on the device, so the home can hold his card's place while his day loads

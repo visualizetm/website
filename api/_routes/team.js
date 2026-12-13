@@ -2,7 +2,7 @@ import { ObjectId } from 'mongodb';
 import { getDb } from '../_lib/mongo.js';
 import { BILLY, teamDoc, publicTeam, newPasscode, hashPasscode, emailKey, sanitizeOpenTimes, sanitizePrefs } from '../_lib/team.js';
 import { zoneStartOfDay } from '../_lib/zone.js';
-import { eventTypes } from '../_lib/openTimes.js';
+import { eventTypes, openTimes } from '../_lib/openTimes.js';
 import { normalizeStage } from '../_semantics.js';
 
 /* Rob's side of Billy (Billy's Call Room, part 1): Settings > Team > Billy
@@ -46,6 +46,8 @@ export async function handler(req, res) {
     }
     /* The Calendly event types Rob can pick as the open times source: names and addresses only, through the read only token. */
     if (req.query?.view === 'event-types') return res.status(200).json(await eventTypes());
+    /* Rob's open times (the Google Calendar job): the same list Billy books from, and whether Google was checked. */
+    if (req.query?.view === 'open-times') return res.status(200).json(await openTimes(db, await teamDoc(db), Date.now()));
     return res.status(200).json({ billy: publicTeam(await teamDoc(db)) });
   }
 

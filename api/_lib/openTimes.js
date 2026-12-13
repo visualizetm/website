@@ -6,12 +6,18 @@
  *                the event type, so picking another one starts clean). The weekly hours are computed, never stored.
  *   minus        the meetings the CRM already holds: a slot is gone when a meeting starts within 30 minutes of it. This part is
  *                read fresh on every call, so a slot Billy just booked is gone on the next read and at the next write.
- * Nothing here writes to Calendly. Times are instants; the weekly hours are America/New_York wall clock. */
+ *   minus Google  the busy intervals on Rob's primary Google calendar when it is connected (the Google Calendar job): events
+ *                that are not marked Free, not declined by Rob, not cancelled, all day ones included when marked Busy. Only the
+ *                intervals are kept, as numbers, never a title, cached five minutes under the rate: key pattern. Google failing,
+ *                timing out or not connected leaves the open times exactly as before and says google: 'not-checked'; it never
+ *                blocks a booking. The booking write checks its one slot against Google again, fresh (slotBusyNow).
+ * Nothing here writes to Calendly or Google. Times are instants; the weekly hours are America/New_York wall clock. */
 import { calendlyToken } from './calendly.js';
 import { rateKey } from './limit.js';
 import { zoneDayKey, keyAddDays, zoneDateAt, zoneMeetingMs } from './zone.js';
 import { sanitizeOpenTimes } from './team.js';
 import { normalizeStage } from '../_semantics.js';
+import { readGcal, gcalConnected, busyIntervals } from './gcal.js';
 
 export const OPEN_DAYS = 14;
 export const SLOT_MIN = 30;
@@ -78,12 +84,41 @@ export async function crmMeetings(db, now = Date.now()) {
 }
 export const slotFree = (slot, meetings) => !meetings.some(m => Math.abs(slot - m) < SLOT_MIN * 60e3);
 
-/** Rob's open times: the source minus the CRM's meetings, an hour from now to 14 days out, soonest first, as ISO strings. */
+/** Does a 30 minute slot overlap a busy interval [start, end). */
+export const slotClear = (slot, busy) => !busy.some(([s, e]) => slot < e && slot + SLOT_MIN * 60e3 > s);
+export const GCAL_BUSY_MS = 5 * 60e3;
+/** Rob's Google busy intervals for the open times window: { checked, busy }. Cached five minutes (numbers only); not connected,
+    a refusal or a timeout is { checked: false, busy: [] }, so the open times stand as they were. */
+export async function googleBusy(db, now = Date.now()) {
+  const doc = await readGcal(db);
+  if (!gcalConnected(doc)) return { checked: false, busy: [] };
+  const key = rateKey('gcalbusy', 'primary');
+  let hit = null;
+  try { hit = await db.collection('settings').findOne({ _id: key }); } catch { hit = null; }
+  if (hit && Number.isFinite(Number(hit.at)) && now - Number(hit.at) < GCAL_BUSY_MS && Array.isArray(hit.busy)) return { checked: true, busy: hit.busy.filter(x => Array.isArray(x) && x.length === 2).map(([s, e]) => [Number(s), Number(e)]).filter(([s, e]) => Number.isFinite(s) && Number.isFinite(e)) };
+  const r = await busyIntervals(db, now, now + (OPEN_DAYS + 1) * DAY, { doc });
+  if (!r.ok) return { checked: false, busy: [] };
+  const busy = r.busy.map(([s, e]) => [Number(s), Number(e)]);
+  try { await db.collection('settings').updateOne({ _id: key }, { $set: { at: now, busy } }, { upsert: true }); } catch { /* the answer still stands for this request */ }
+  return { checked: true, busy };
+}
+/** The booking write's check against Google, fresh: true when Rob is busy then, false when clear, null when Google cannot say. */
+export async function slotBusyNow(db, slotMs) {
+  const doc = await readGcal(db);
+  if (!gcalConnected(doc)) return null;
+  const r = await busyIntervals(db, slotMs - DAY, slotMs + DAY, { doc });
+  if (!r.ok) return null;
+  return !slotClear(slotMs, r.busy);
+}
+
+/** Rob's open times: the source minus the CRM's meetings and Rob's Google busy times, an hour from now to 14 days out, soonest
+    first, as ISO strings. google says whether Google was checked ('checked' or 'not-checked'). */
 export async function openTimes(db, team, now = Date.now()) {
   const src = await sourceSlots(db, team?.openTimes, now);
   const meetings = await crmMeetings(db, now);
-  const slots = [...new Set(src.slots)].filter(t => t >= now + OPEN_LEAD_MS && t <= now + OPEN_DAYS * DAY && slotFree(t, meetings)).sort((a, b) => a - b).map(t => new Date(t).toISOString());
-  return { source: src.source, slots };
+  const g = await googleBusy(db, now);
+  const slots = [...new Set(src.slots)].filter(t => t >= now + OPEN_LEAD_MS && t <= now + OPEN_DAYS * DAY && slotFree(t, meetings) && slotClear(t, g.busy)).sort((a, b) => a - b).map(t => new Date(t).toISOString());
+  return { source: src.source, slots, google: g.checked ? 'checked' : 'not-checked' };
 }
 
 /** The event types Rob can pick from (Settings > Team > Billy): { configured, items: [{ uri, name, duration }] }. Never throws. */

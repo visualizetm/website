@@ -10,7 +10,7 @@ import { nextActionFor, resolveNextAction } from '../_lib/nextAction.js';
 import { DECLINE_REASON_IDS, normalizeStage } from '../_semantics.js';
 import { zoneStartOfDay, zoneTomorrowAt } from '../_lib/zone.js';
 import { sendPush } from '../_lib/notify.js';
-import { openTimes } from '../_lib/openTimes.js';
+import { openTimes, slotBusyNow } from '../_lib/openTimes.js';
 import { meetingOf, bookingDeal, whenLine, confirmationOverride } from '../_lib/booking.js';
 import { draftEmail } from '../_lib/email/drafts.js';
 
@@ -170,7 +170,7 @@ export async function handler(req, res) {
       });
     }
     /* Rob's open times for the next 14 days: instants only, never who the other meetings are with. */
-    if (a === 'open-times') return res.status(200).json(await openTimes(db, await teamDoc(db), now));
+    if (a === 'open-times') { const ot = await openTimes(db, await teamDoc(db), now); return res.status(200).json({ source: ot.source, slots: ot.slots }); } // whether Google was checked is Rob's to see, not Billy's
     return notFound(res);
   }
 
@@ -345,6 +345,8 @@ export async function handler(req, res) {
     const slot = new Date(atMs).toISOString();
     const open = await openTimes(db, team, now);
     if (!open.slots.includes(slot)) return res.status(409).json({ error: 'That time was just taken. Pick another.', taken: true });
+    /* Google, fresh, at the write (the Google Calendar job): busy now is the same 409. Google unable to say never blocks it. */
+    if (await slotBusyNow(db, atMs) === true) return res.status(409).json({ error: 'That time was just taken. Pick another.', taken: true });
     const at = new Date(now).toISOString();
     const meeting = meetingOf(atMs);
     const note = str(b.notes, 1000);

@@ -156,8 +156,112 @@ seed();
   ok(r._status === 302 && /gcal=failed&reason=invalid_grant/.test(r._headers.Location), `a refused code lands on failed with Google's reason (${r._headers.Location})`);
 }
 
+/* Billy, signed in the way Rob sets him up, for the booking write. */
+const cookieOf = (res) => String(res._headers['Set-Cookie'] || '').split(';')[0];
+let billyCookie = '';
+const billy = async (method, a, body) => { const req = { method, query: { r: 'caller', a }, body, headers: { cookie: billyCookie, 'x-forwarded-for': '198.51.100.7' }, url: '/api/admin/index?r=caller', socket: {} }; const res = fakeRes(); await adminIndex(req, res); return res; };
+async function billyIn() {
+  _stores.team = []; _stores.team_activity = []; _stores.lists = []; _stores.email_log = []; _stores.concept_sets = [];
+  await call('team', '', 'PATCH', { set: { email: 'billy@example.com', name: 'Billy' } });
+  const reset = await call('team', '', 'POST', { action: 'reset-passcode' });
+  const req = { method: 'POST', query: { r: 'caller-door', a: 'login' }, body: { email: 'billy@example.com', passcode: reset._json?.passcode || '' }, headers: { 'x-forwarded-for': '198.51.100.8' }, url: '/api/admin/index?r=caller-door', socket: {} };
+  const res = fakeRes(); await adminIndex(req, res); billyCookie = cookieOf(res);
+}
+const O = await load('_lib/openTimes.js');
+const LEAD_A = '64b000000000000000000a01'; const LEAD_B = '64b000000000000000000a02';
+const leadSeed = (id, extra = {}) => ({ _id: id, business: id === LEAD_A ? 'Pat Bakery' : 'Lou Plumbing', askFor: id === LEAD_A ? 'Pat Gray' : 'Lou', email: id === LEAD_A ? 'pat@bakery.example' : '', phone: '(302) 555-0101', stage: 'new', callStatus: 'not-called', callLog: [], checklists: [], notes: 'Rob only: owes the old designer money', score: 82, source: 'scraper', ...extra });
+const ev = (startIso, endIso, extra = {}) => ({ id: `e${Math.random().toString(36).slice(2, 8)}`, status: 'confirmed', start: { dateTime: startIso }, end: { dateTime: endIso }, summary: 'Dentist, private', ...extra });
+const DAY = 864e5;
+
+section('2. open times minus Google');
+seed();
+{
+  process.env.GMAIL_CLIENT_ID = 'client-id-not-real.apps.googleusercontent.com'; process.env.GMAIL_CLIENT_SECRET = 'GOCSPX-not-real';
+  const now = Date.now();
+  const team = { openTimes: { source: 'hours' } };
+  const base = await O.openTimes(db, team, now);
+  ok(base.slots.length > 10 && base.google === 'not-checked' && gCalls().length === 0, `not connected: the open times as before, google not-checked, no call (${base.slots.length} slots)`);
+  await connectNow(); calls.length = 0;
+  const pick = (i) => new Date(base.slots[i]).getTime();
+  const s0 = pick(0); const s3 = pick(3); const s6 = pick(6); const s8 = pick(8);
+  const lastDay = base.slots.map(x => new Date(x).getTime()).filter(t => t > now + 9 * DAY);
+  const dayKey = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(lastDay[0]));
+  G_.__g.items = [
+    ev(new Date(s0).toISOString(), new Date(s0 + 45 * 60e3).toISOString()),                                   // busy: s0 and the slot after it go
+    ev(new Date(s3).toISOString(), new Date(s3 + 30 * 60e3).toISOString(), { transparency: 'transparent' }),  // Free: s3 stays
+    ev(new Date(s6).toISOString(), new Date(s6 + 30 * 60e3).toISOString(), { attendees: [{ self: true, responseStatus: 'declined' }] }), // declined: s6 stays
+    ev(new Date(s8).toISOString(), new Date(s8 + 30 * 60e3).toISOString(), { status: 'cancelled' }),         // cancelled: s8 stays
+    { id: 'allday', status: 'confirmed', start: { date: dayKey }, end: { date: new Date(new Date(`${dayKey}T12:00:00Z`).getTime() + DAY).toISOString().slice(0, 10) }, summary: 'Vacation' }, // all day, Busy
+  ];
+  const r = await O.openTimes(db, team, now);
+  const has = (t) => r.slots.includes(new Date(t).toISOString());
+  ok(r.google === 'checked', 'connected: google checked');
+  ok(!has(s0) && !has(s0 + 30 * 60e3), 'a busy event removes every slot it overlaps (a 45 minute event takes two)');
+  ok(has(s0 + 60 * 60e3) || !base.slots.includes(new Date(s0 + 60 * 60e3).toISOString()), 'a slot starting when the event ends stays');
+  ok(has(s3), 'an event marked Free does not block');
+  ok(has(s6), 'an event Rob declined does not block');
+  ok(has(s8), 'a cancelled event does not block');
+  ok(lastDay.filter(t => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(t)) === dayKey).every(t => !has(t)), `an all day Busy event blocks its whole day (${dayKey})`);
+  const lists = gCalls().filter(c => c.method === 'GET' && c.url.includes('/events')).length;
+  const r2 = await O.openTimes(db, team, now + 60e3);
+  ok(gCalls().filter(c => c.method === 'GET' && c.url.includes('/events')).length === lists && JSON.stringify(r2.slots) === JSON.stringify(r.slots.filter(x => new Date(x).getTime() >= now + 60e3 + 3600e3)), 'a second read inside five minutes uses the cache');
+  const cache = (_stores.settings || []).find(x => /^rate:gcalbusy:/.test(String(x._id)));
+  ok(cache && Array.isArray(cache.busy) && cache.busy.every(x => x.length === 2 && x.every(Number.isFinite)) && !dump(cache).includes('Dentist') && !dump(cache).includes('Vacation') && !/summary|title/i.test(Object.keys(cache).join()), 'the cache holds busy intervals as numbers, never a title');
+  await O.openTimes(db, team, now + 6 * 60e3);
+  ok(gCalls().filter(c => c.method === 'GET' && c.url.includes('/events')).length === lists + 1, 'after five minutes Google is read again');
+  G_.__g.items = [{ id: 'free-all-day', status: 'confirmed', transparency: 'transparent', start: { date: dayKey }, end: { date: new Date(new Date(`${dayKey}T12:00:00Z`).getTime() + DAY).toISOString().slice(0, 10) } }];
+  _stores.settings = _stores.settings.filter(x => !/^rate:gcalbusy:/.test(String(x._id)));
+  const r3 = await O.openTimes(db, team, now);
+  ok(lastDay.some(t => r3.slots.includes(new Date(t).toISOString())), 'an all day event marked Free blocks nothing');
+  _stores.settings = _stores.settings.filter(x => !/^rate:gcalbusy:/.test(String(x._id)));
+  G_.__g.network = 9;
+  const down = await O.openTimes(db, team, now);
+  G_.__g.network = 0;
+  ok(down.google === 'not-checked' && JSON.stringify(down.slots) === JSON.stringify(base.slots), 'Google down: the open times exactly as without it, not-checked');
+  G_.__g.apiOff = true;
+  const off = await O.openTimes(db, team, now);
+  G_.__g.apiOff = false;
+  ok(off.google === 'not-checked' && JSON.stringify(off.slots) === JSON.stringify(base.slots), 'the API not switched on: the same, never an error');
+}
+
+section('2b. the clock changes: an all day event is the day in New York');
+{
+  const len = (d1, d2) => { const i = G.intervalOf({ start: { date: d1 }, end: { date: d2 } }); return i ? (i.e - i.s) / 3600e3 : NaN; };
+  ok(len('2026-11-01', '2026-11-02') === 25, `November 1, 2026 (clocks go back) is 25 hours (${len('2026-11-01', '2026-11-02')})`);
+  ok(len('2027-03-14', '2027-03-15') === 23, `March 14, 2027 (clocks go forward) is 23 hours (${len('2027-03-14', '2027-03-15')})`);
+  ok(len('2026-12-14', '2026-12-15') === 24, 'an ordinary day is 24');
+  const i = G.intervalOf({ start: { date: '2026-11-01' }, end: { date: '2026-11-02' } });
+  ok(new Date(i.s).toISOString() === '2026-11-01T04:00:00.000Z' && new Date(i.e).toISOString() === '2026-11-02T05:00:00.000Z', 'midnight to midnight in New York on either side of the change');
+  const nov = G.intervalOf({ start: { dateTime: '2026-11-01T01:30:00-05:00' }, end: { dateTime: '2026-11-01T02:30:00-05:00' } });
+  ok(nov && nov.e - nov.s === 3600e3, 'a timed event across the change keeps its real length');
+  ok(G.isBusy({ status: 'confirmed', start: { date: '2026-11-01' }, end: { date: '2026-11-02' } }) && !G.isBusy({ status: 'confirmed', transparency: 'transparent', start: { date: '2026-11-01' }, end: { date: '2026-11-02' } }), 'an all day event blocks when Busy, not when Free');
+}
+
+section('2c. the booking write checks Google again');
+seed();
+{
+  process.env.GMAIL_CLIENT_ID = 'client-id-not-real.apps.googleusercontent.com'; process.env.GMAIL_CLIENT_SECRET = 'GOCSPX-not-real';
+  _stores.call_leads = [leadSeed(LEAD_A), leadSeed(LEAD_B)];
+  await billyIn();
+  await connectNow();
+  let open = await billy('GET', 'open-times');
+  ok(open._status === 200 && Array.isArray(open._json.slots) && !('google' in open._json), 'Billy\'s open times say nothing about Google');
+  const slot = open._json.slots[2];
+  const ms = new Date(slot).getTime();
+  G_.__g.items = [ev(new Date(ms - 10 * 60e3).toISOString(), new Date(ms + 20 * 60e3).toISOString())]; // Rob added it after the list was read
+  let r = await billy('POST', 'book', { leadId: LEAD_A, at: slot, notes: 'Wants the truck wrapped' });
+  ok(r._status === 409 && r._json.error === 'That time was just taken. Pick another.', `busy on Google at the write is the same 409 as a CRM overlap (${r._status} ${dump(r._json)})`);
+  ok(!_stores.call_leads.find(l => l._id === LEAD_A).meeting, 'and nothing was written');
+  G_.__g.items = []; G_.__g.network = 9;
+  _stores.settings = _stores.settings.filter(x => !/^rate:gcalbusy:/.test(String(x._id)));
+  open = await billy('GET', 'open-times');
+  G_.__g.network = 9;
+  r = await billy('POST', 'book', { leadId: LEAD_A, at: open._json.slots[2] });
+  G_.__g.network = 0;
+  ok(r._status === 200 && _stores.call_leads.find(l => l._id === LEAD_A).stage === 'booked', `Google unable to answer never blocks a booking (${r._status})`);
+}
+
 /* LATER SECTIONS */
-void db;
 
 console.log(`\n${passes} passed, ${fails} failed.`);
 try { fs.rmSync(tmp, { recursive: true, force: true }); } catch { /* leave it */ }

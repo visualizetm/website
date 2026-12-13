@@ -3,6 +3,7 @@ import { Stack, Row, Grid, Card, Button, Pill, Toggle, Input, Select, InlineEdit
 import { usePushRel } from '../../shell/nav-history';
 import { ROOM_BASE } from '../../lib/adminPaths';
 import { teamApi } from '../../lib/useTeam';
+import { COPY } from '../../shared/copy';
 import { lastSeenLine, CALLER_NAME } from '../../lib/team';
 
 /* Settings > Team > Billy (Billy's Call Room, part 1): the caller's access, from Rob's side.
@@ -35,6 +36,9 @@ export default function TeamPanel() {
   const [busy, setBusy] = useState('');
   const [shown, setShown] = useState(''); // the new passcode, while its sheet is open
   const [types, setTypes] = useState({ state: 'idle', configured: false, items: [] });
+  /* Whether Billy's open times had Rob's Google Calendar taken off (the Google Calendar job): one quiet line when they did not. */
+  const [gcalLine, setGcalLine] = useState('');
+  useEffect(() => { let on = true; teamApi.openTimes().then(r => { if (on && r.ok) setGcalLine(r.data?.google || ''); }); return () => { on = false; }; }, []);
 
   const load = useCallback(async () => {
     setError(false);
@@ -137,6 +141,7 @@ export default function TeamPanel() {
         <p className="pb-card-h">Your open times</p>
         <p className="dt-muted">What {name} can book: the next 14 days, minus the meetings already in the CRM. A booking never writes to Calendly; the push tells you to add it.</p>
         <SegmentedControl full size="sm" label="Open times source" options={SOURCES} value={ot.source} onChange={(id) => save({ openTimes: { ...ot, source: id } })} className="tm-source" />
+        {gcalLine === 'not-checked' && <p className="dt-muted tm-gcal" role="status">{COPY.gcal.notChecked}</p>}
         {ot.source === 'calendly' && (
           types.state === 'loading' || types.state === 'idle' ? <SkeletonBlock height={52} radius="var(--v-radius-md)" />
             : types.state === 'error' ? <Row gap={3} align="center" justify="between" wrap role="alert"><p className="dt-muted">Calendly did not answer. {name} books from your weekly hours until it does.</p><Button variant="secondary" onClick={loadTypes} className="tm-types-retry">Try again</Button></Row>
