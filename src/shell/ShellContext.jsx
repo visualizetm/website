@@ -36,7 +36,7 @@ export function useTopBar(spec) {
     const live = actions ? actions.map(a => ({ ...a, onClick: () => now(a.id)?.onClick?.(), ...(a.menu ? { menu: a.menu.map((m, i) => (m === 'divider' ? m : { ...m, onSelect: () => now(a.id)?.menu?.[i]?.onSelect?.() })) } : {}) })) : null;
     shell.setTopBar(title == null && !hasBack && !live ? null : { title, back: hasBack ? () => ref.current?.back?.() : null, actions: live });
     return () => shell.setTopBar(null);
-  }, [shell, title, hasBack, actionKey, skip]);
+  }, [shell, title, hasBack, actionKey, skip]); // eslint-disable-line react-hooks/exhaustive-deps
 }
 
 /* The overview strip's numbers while a page is on screen (the Calendar job: the Calendar's chips follow what it shows). Pass
