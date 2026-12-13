@@ -213,6 +213,14 @@ export const leadDetailStyles = `
   .rc-ws-thumb { width: 40px; height: 40px; border-radius: var(--v-radius-sm); border: 1px solid var(--v-border-1); flex-shrink: 0; }
   .rc-ws-line { margin: 0; font-size: var(--v-text-sm); line-height: var(--v-lh-sm); color: var(--v-text-2); overflow-wrap: anywhere; }
   .rc-ws-sub { margin: 0; font-size: var(--v-text-xs); line-height: var(--v-lh-xs); color: var(--v-text-3); }
+  /* Portal revamp: the client's call request and messages on the Portal card (and the sheet's Their messages). */
+  .rc-ws-asks { position: relative; display: flex; flex-direction: column; gap: var(--v-space-2); margin-top: var(--v-space-2); }
+  .rc-ws-ask { display: flex; flex-direction: column; gap: var(--v-space-2); padding: var(--v-space-3); border-radius: var(--v-radius-md); background: var(--v-surface-2); border: 1px solid var(--v-border); }
+  .rc-ws-ask-line { color: var(--v-text-1); font-weight: var(--v-weight-medium); }
+  .rc-ws-ask-actions { display: flex; flex-wrap: wrap; gap: var(--v-space-2); }
+  .rc-ws-msgs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--v-space-2); }
+  .rc-ws-msg { display: flex; flex-direction: column; gap: var(--v-space-1); padding: var(--v-space-2) var(--v-space-3); border-left: 2px solid var(--v-border-strong); }
+  .rc-ws-msg-text { font-size: var(--v-text-sm); line-height: var(--v-lh-sm); color: var(--v-text-1); white-space: pre-wrap; overflow-wrap: anywhere; }
   .rc-ws-tasks { display: flex; flex-direction: column; min-width: 0; }
   /* The circle sits on the title's first line, not between the title and its due date; a title wraps to two lines (client docs job, part 5). */
   .rc-ws-task { align-items: flex-start; padding-block: 11px; }

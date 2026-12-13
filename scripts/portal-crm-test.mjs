@@ -50,7 +50,15 @@ const thrower = { getItem() { throw new Error('private'); }, setItem() { throw n
 ok(captureRef('?ref=abc', thrower) === 'abc' && readRef(thrower) === '', 'a storage that throws never breaks the page');
 ok(referralCode({ showcase: { published: true, slug: 'sharpless-detailing' }, portal: { token: 'abcdefghijklmnopqrstuvwx' } }) === 'sharpless-detailing' && referralCode({ showcase: { published: false, slug: 'sharpless-detailing' }, portal: { token: 'abcdefghijklmnopqrstuvwx' } }) === 'abcdefghij' && referralCode({ portal: { token: 'short' } }) === '' && referralCode({}) === '', 'the code is the published slug, else ten characters of the token, else none');
 ok(referralUrl('sharpless-detailing') === 'https://visualizestudio.org/?ref=sharpless-detailing' && referralUrl('') === '', 'the link carries the code');
-console.log(bad ? `\n${bad} failed.` : '\nAll checks pass.'); process.exit(bad ? 1 : 0);
+/* Portal revamp: the client's asks on the Portal card (the call request, the messages), pure. */
+import { callRequestOf, clearRequestPatch, portalMessagesOf, portalMessageCount } from '../src/lib/portal.js';
+const T8 = Date.parse('2026-10-12T12:00:00.000Z');
+const crLead = { portal: { callRequest: { start: '2026-10-14T14:00:00.000Z', at: '2026-10-12T11:00:00.000Z', taskId: 'crabc', extra: 'no' } } };
+ok(JSON.stringify(callRequestOf(crLead, T8)) === '{"start":"2026-10-14T14:00:00.000Z","at":"2026-10-12T11:00:00.000Z","taskId":"crabc"}', 'a waiting request reads as { start, at, taskId } and nothing else');
+ok(callRequestOf({ portal: { callRequest: { start: '2026-10-11T14:00:00.000Z' } } }, T8) === null && callRequestOf({ portal: { callRequest: null } }, T8) === null && callRequestOf({}, T8) === null && callRequestOf({ portal: { callRequest: { start: 'soon' } } }, T8) === null, 'a passed, cleared, missing or junk request is none');
+ok(JSON.stringify(clearRequestPatch()) === '{"portal":{"clearRequest":true}}', 'Book it and Not this time clear through the portal patch, nothing else');
+const mLead = { portal: { messages: [{ id: 'a', text: 'first', at: '2026-10-01T00:00:00.000Z' }, { id: 'b', text: '  ', at: '2026-10-03T00:00:00.000Z' }, { id: 'c', text: 'third', at: '2026-10-05T00:00:00.000Z' }, { id: 'd', text: 'second', at: '2026-10-02T00:00:00.000Z' }] } };
+ok(portalMessagesOf(mLead, 2).map(m => m.id).join(',') === 'c,d' && portalMessagesOf(mLead).map(m => m.text).join(',') === 'third,second,first' && portalMessageCount(mLead) === 3 && portalMessagesOf({}).length === 0, 'messages read newest first, blanks skipped, capped, counted');
 
 /* Prompt 4 polish: the empty home rule and the activity ring's Last 7 days. */
 import { homeIsEmpty, activityLast7, activityLine } from '../src/lib/portal.js';
@@ -61,3 +69,5 @@ const a7 = activityLast7(actLead, T7);
 ok(a7.views === 2 && a7.taps === 4 && a7.top.map(t => `${t.card}:${t.n}`).join(',') === 'pay:2,book:1,files:1', `Last 7 days counts only the week, taps by card, the top three (${JSON.stringify(a7)})`);
 ok(activityLine(actLead, T7) === 'Last 7 days: 2 views, 4 taps (Pay 2, Book a call 1, Your files 1).' || /^Last 7 days: 2 views, 4 taps \(/.test(activityLine(actLead, T7)), `the line names the cards by title (${activityLine(actLead, T7)})`);
 ok(activityLine({}, T7) === 'Last 7 days: nothing yet.' && activityLine({ portal: { activity: [{ t: 'view', at: ago(10) }] } }, T7) === 'Last 7 days: nothing yet.', 'nothing in the week: nothing yet');
+
+console.log(bad ? `\n${bad} failed.` : '\nAll checks pass.'); process.exit(bad ? 1 : 0);

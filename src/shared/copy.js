@@ -607,6 +607,27 @@ export const COPY = {
   },
   /* The client app (src/clientapp): this copy speaks to the client, in Rob's own voice ("I", never "we"). */
   clientApp: {
+    /* The portal as an app (portal revamp): the client's screens, in Rob's first person, never "we". */
+    portal: {
+      allSet: "You're all set", allSetLine: "Nothing needs you right now. I'll put it here the moment something does.",
+      projectEmpty: 'No project on the go', projectEmptyLine: "When we start one, you'll see every step here.",
+      moneyEmpty: 'Nothing to pay', moneyEmptyLine: 'Every invoice I send you shows up here.',
+      filesEmpty: 'No files yet', filesEmptyLine: "Your files land here as I finish them.",
+      feedEmpty: "Nothing new from me yet. I'll post here as things move.",
+      failed: 'That did not load', failedLine: 'Check the connection and try again.',
+      expired: 'This link expired.', expiredLine: "Message me and I'll send you a new one.",
+      offline: "You're offline, showing what I had.",
+      paidThanks: 'Paid, thank you.',
+      replies: 'Usually replies the same day',
+      oneMessage: 'Put every change in this one message.',
+      bookLine: 'Pick a time. I confirm it, then Google emails you the invite with the Meet link.',
+      requested: (when) => `You asked for ${when}. I'll confirm it and Google emails you the invite.`,
+      roundExplain: 'A round is one batch of changes, sent together.',
+      sentIt: 'Sent it? It shows as paid once I see it, usually the same day.',
+      locked: "Your files unlock when you're paid in full",
+      askAbout: (plan) => `Hi Rob, I would like to hear more about ${plan}.`,
+      preview: 'Preview as the client. Nothing here changes anything.',
+    },
     /* Rob's read only preview on the admin host (this line speaks to Rob). */
     preview: { note: 'Preview as the client. Nothing here changes anything.', writeCard: 'They answer this from their panel. The buttons are hidden in this preview.', signIn: 'Sign in to the CRM to see the preview.' },
     /* The CRM's line about a client's code, on their portal section (Rob's words). */

@@ -1,0 +1,107 @@
+import { Button, IconButton, Card, Icon } from '../../ui';
+import { safeHref } from '../../lib/safeUrl';
+import { appPath } from '../../lib/adminPaths';
+import { COPY } from '../../shared/copy';
+import { nextUpFrom, projectBar, helloOf, statusLine, shortDate, callTime } from '../../lib/portalApp';
+import { usePortal, ClientMark, Section } from './parts';
+
+/* Home (portal revamp): the client mark, the hello and one status line; then Next up from you, Your project, Your next call,
+ * the quick actions, the content planner and From Rob. A section with nothing to show does not render. */
+const C = COPY.clientApp.portal;
+
+export default function Home() {
+  const { client, byId, go, openSheet, readOnly } = usePortal();
+  const next = nextUpFrom(byId);
+  const bar = projectBar(byId.progress);
+  const delivered = !!byId.home?.delivered;
+  const feed = Array.isArray(byId.home?.feed) ? byId.home.feed : [];
+  const meet = byId.meetings; const book = byId.book;
+  const canBook = !!(book && (book.live || safeHref(book.url)));
+  const asked = book?.request || ''; // a time they asked for, waiting on Rob: the line instead of the button (the door takes one at a time)
+  const reviewUrl = safeHref(byId.review?.url);
+  const plannerUrl = byId.planner ? (byId.planner.url === '/planner' ? appPath('/planner') : safeHref(byId.planner.url)) : '';
+  const act = (it) => {
+    if (it.kind === 'approval') return <Button size="md" onClick={() => go('/project')} className="pa-next-btn">Review</Button>;
+    if (it.kind === 'pay') return readOnly ? null : <Button size="md" onClick={() => openSheet('pay')} className="pa-next-btn">Pay</Button>;
+    if (it.url && safeHref(it.url)) return <Button size="md" variant="secondary" href={safeHref(it.url)} target="_blank" rel="noreferrer" iconEnd="LinkExternal01" className="pa-next-btn">Open</Button>;
+    return readOnly ? null : <Button size="md" variant="secondary" onClick={() => openSheet('message', { text: `About "${it.title}": ` })} className="pa-next-btn">Reply</Button>;
+  };
+  return (
+    <div className="pa-stack">
+      <div className="pa-home-top">
+        <ClientMark client={client} />
+        <span className="pa-home-name">{client.business || 'Your portal'}</span>
+        <IconButton icon="User01" label="You" variant="secondary" onClick={() => go('/you')} className="pa-you-btn" />
+      </div>
+      <div className="pa-hello-block">
+        <h1 className="pa-hello">{helloOf(client)}</h1>
+        <p className="pa-status">{statusLine(byId, next)}</p>
+      </div>
+
+      {next.length > 0 ? (
+        <Section id="next" title="Next up from you" count={next.length}>
+          <ul className="pa-list">
+            {next.map(it => (
+              <li key={it.key} className="pa-next" data-kind={it.kind}>
+                <span className="pa-next-text"><span className="pa-next-title">{it.title}</span>{it.owner && <span className="pa-row-line">{it.owner}</span>}{it.pastDue && <span className="pa-row-line pa-warn">Past due</span>}</span>
+                {act(it)}
+              </li>
+            ))}
+          </ul>
+        </Section>
+      ) : delivered ? (
+        <Section id="allset" title={C.allSet}>
+          <p className="pa-line">{C.allSetLine}</p>
+          <div className="pa-actions">
+            <Button variant="secondary" icon="Folder" onClick={() => go('/files')}>Open your files</Button>
+            {reviewUrl && <Button variant="secondary" icon="Star01" onClick={() => go('/you')}>Leave a review</Button>}
+          </div>
+        </Section>
+      ) : null}
+
+      {bar && (
+        <Card as="section" className="pa-sec pa-proj" aria-labelledby="pa-proj-h">
+          <button type="button" className="pa-proj-btn v-stretch" onClick={() => go('/project')} aria-label={`Your project, ${byId.progress.name}: now ${bar.now}, ${bar.pct} percent. Open Project`} />
+          <div className="pa-sec-head"><h2 className="pa-sec-h" id="pa-proj-h">Your project</h2><Icon icon="ChevronRight" size="var(--v-icon-sm)" className="pa-chev" /></div>
+          <p className="pa-proj-name">{byId.progress.name}</p>
+          <ol className="pa-seg" aria-hidden="true">{bar.segments.map(s => <li key={s.id} className={`pa-seg-i is-${s.state}`} />)}</ol>
+          <p className="pa-proj-now"><span>Now: {bar.now}</span><span className="pa-num">{bar.pct}%</span></p>
+        </Card>
+      )}
+
+      {(meet || canBook) && (
+        <Section id="call" title="Your next call">
+          {meet?.at && <p className="pa-big">{callTime(meet.at)}</p>}
+          {meet?.at && <p className="pa-line">{meet.name || 'Call with Rob'}. Shown in your time.</p>}
+          {asked && <p className="pa-line" data-request="true">{C.requested(callTime(asked))}</p>}
+          <div className="pa-actions">
+            {meet?.at && safeHref(meet.join) && <Button href={safeHref(meet.join)} target="_blank" rel="noreferrer" icon="Camera01">Join</Button>}
+            {canBook && !asked && !readOnly && <Button variant={meet?.at ? 'secondary' : 'primary'} icon="Calendar" onClick={() => openSheet('book')}>Book a call</Button>}
+          </div>
+        </Section>
+      )}
+
+      {!readOnly && (
+        <div className="pa-quick" role="group" aria-label="Quick actions">
+          {byId.pay && !byId.pay.locked && <Card className="pa-quick-i" onClick={() => openSheet('pay')} aria-label={`Pay ${byId.pay.amountText}`}><Icon icon="CreditCard01" size="var(--v-icon-md)" /><span>Pay</span></Card>}
+          <Card className="pa-quick-i" onClick={() => openSheet('change')} aria-label="Ask for a change"><Icon icon="Pencil01" size="var(--v-icon-md)" /><span>Ask for a change</span></Card>
+        </div>
+      )}
+
+      {byId.planner && plannerUrl && (
+        <Section id="planner" title="Content planner" count={Number(byId.planner.needYou) || 0}>
+          <p className="pa-line">{byId.planner.needYou ? `${byId.planner.needYou} post${byId.planner.needYou === 1 ? '' : 's'} waiting for your OK` : `${byId.planner.line}.`}</p>
+          <div className="pa-actions"><Button href={plannerUrl} variant={byId.planner.needYou ? 'primary' : 'secondary'} icon="Calendar">Open</Button></div>
+        </Section>
+      )}
+
+      <Section id="feed" title="From Rob">
+        {feed.length ? (
+          <ul className="pa-feed">
+            {feed.slice(0, 5).map(e => <li key={e.id} className="pa-feed-i"><span className="pa-dot" aria-hidden="true" /><span className="pa-feed-text">{e.text}</span><span className="pa-feed-at">{shortDate(e.at)}</span></li>)}
+          </ul>
+        ) : <p className="pa-line">{C.feedEmpty}</p>}
+      </Section>
+    </div>
+  );
+}

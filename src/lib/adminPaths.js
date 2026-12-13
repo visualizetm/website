@@ -27,4 +27,4 @@ export const isAppPath = (pathname) => { const p = String(pathname || ''); retur
 /* Rob's read only preview of a client's panel (client app job): /preview/portal/:id and /preview/planner/:id on the admin host
  * (/admin/preview/... on localhost), its own small page, opened in a new tab from the CRM. */
 export const previewPath = (view, id) => `${IS_ADMIN_HOST ? '' : '/admin'}/preview/${view}/${encodeURIComponent(String(id || ''))}`;
-export const isPreviewPath = (pathname) => /^(\/admin)?\/preview\/(portal|planner)\/[A-Za-z0-9_-]{1,64}\/?$/.test(String(pathname || ''));
+export const isPreviewPath = (pathname) => /^(\/admin)?\/preview\/(?:portal\/[A-Za-z0-9_-]{1,64}(?:\/(?:project|money|files|you))?|planner\/[A-Za-z0-9_-]{1,64})\/?$/.test(String(pathname || ''));

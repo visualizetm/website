@@ -9,7 +9,7 @@ import { relativeTime, fmtDate } from '../../shared/dates';
 import { apiFetch } from '../../shared/api';
 import { previewPath } from '../../lib/adminPaths';
 import { CALENDLY_URL } from '../../marketing/links';
-import { activityLine, portalCardsNow, approvalsPatch, approvalsOf, newApproval, resendApproval, portalOf, portalUrl, generatePortalPatch, portalSentPatch, portalMessage, modulePatch, templatePatch, hoursPatch, documentsPatch, documentsOf, newDocument, moduleRows, DOCUMENT_KINDS, PORTAL_TEMPLATE_OPTIONS, PORTAL_STATE_OPTIONS } from '../../lib/portal';
+import { activityLine, portalCardsNow, approvalsPatch, approvalsOf, newApproval, resendApproval, portalOf, portalUrl, generatePortalPatch, portalSentPatch, portalMessage, modulePatch, templatePatch, hoursPatch, documentsPatch, documentsOf, newDocument, moduleRows, DOCUMENT_KINDS, PORTAL_TEMPLATE_OPTIONS, PORTAL_STATE_OPTIONS, portalMessagesOf } from '../../lib/portal';
 
 /* The Portal sheet (client portal, prompt 1): everything about one client's
  * portal link, opened from the workspace's Portal card. The link (copy,
@@ -82,14 +82,16 @@ function ApprovalsEditor({ lead, patch, toast, readOnly }) {
   const list = approvalsOf(lead);
   const [label, setLabel] = useState('');
   const [url, setUrl] = useState('');
+  const [back, setBack] = useState('');
   const [busy, setBusy] = useState(false);
   const save = (next) => patch(approvalsPatch(next));
   const add = async () => {
-    const a = newApproval(label, url);
+    const a = newApproval(label, url, Date.now(), back);
     if (!a.label) { toast.error('Give it a label.'); return; }
-    if (a.url && !/^https?:\/\//i.test(a.url)) { toast.error('A link that starts with https.'); return; }
+    if ((a.url && !/^https?:\/\//i.test(a.url)) || (a.back && !/^https?:\/\//i.test(a.back))) { toast.error('A link that starts with https.'); return; }
+    if (a.back && !a.url) { toast.error('Add the front first, then the back.'); return; }
     setBusy(true); const ok = await save([...list, a]); setBusy(false);
-    if (ok) { setLabel(''); setUrl(''); toast.success(`${a.label} is on their portal, waiting on them.`); }
+    if (ok) { setLabel(''); setUrl(''); setBack(''); toast.success(`${a.label} is on their portal, waiting on them.`); }
   };
   const resend = async (a) => { const ok = await save(list.map(x => (x.id === a.id ? resendApproval(x) : x))); if (ok) toast.success(`${a.label} is waiting on them again.`); };
   const remove = (a) => { const i = list.findIndex(x => x.id === a.id); save(list.filter(x => x.id !== a.id)); toast.undo(`${a.label} removed.`, () => save([...approvalsOf(lead).slice(0, i), a, ...approvalsOf(lead).slice(i)]), { seconds: 6 }); };
@@ -107,6 +109,7 @@ function ApprovalsEditor({ lead, patch, toast, readOnly }) {
             ]} />}
           </div>
           {a.url && <span className="ps-doc-url lay-truncate">{a.url}</span>}
+          {a.back && <span className="ps-doc-url lay-truncate">Back: {a.back}</span>}
           {a.note && <span className="ps-doc-url">They said: {a.note}</span>}
           <span className="ps-doc-url">{a.status === 'pending' ? `Asked ${relativeTime(a.requestedAt)}` : `Answered ${relativeTime(a.respondedAt)}`}</span>
         </div>
@@ -115,6 +118,7 @@ function ApprovalsEditor({ lead, patch, toast, readOnly }) {
         <div className="ps-add ps-add--two">
           <Input label="What to approve" value={label} onChange={(e) => setLabel(e.target.value.slice(0, 120))} placeholder="Homepage hero, round two" />
           <Input label="Link (optional)" type="url" value={url} onChange={(e) => setUrl(e.target.value.slice(0, 600))} placeholder="https://... (an image, a doc)" onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } }} />
+          <Input label="Back image (optional)" type="url" value={back} onChange={(e) => setBack(e.target.value.slice(0, 600))} placeholder="https://... the back of a card" onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } }} />
           <Button variant="secondary" icon={Plus} onClick={add} loading={busy} className="ps-add-approval">Ask</Button>
         </div>
       )}
@@ -172,6 +176,14 @@ export default function PortalSheet({ rec, onClose }) {
               </Stack>
             </Row>
           </Stack>
+          {portalMessagesOf(lead, 50).length > 0 && (
+            <Stack gap={2} data-section="messages">
+              <p className="pb-card-h">Their messages</p>
+              <ul className="rc-ws-msgs" aria-label="Their messages, newest first">
+                {portalMessagesOf(lead, 50).map(m => <li key={m.id} className="rc-ws-msg"><span className="rc-ws-msg-text">{m.text}</span><span className="rc-ws-sub">{relativeTime(m.at)}</span></li>)}
+              </ul>
+            </Stack>
+          )}
           <Stack gap={2} data-section="send">
             <p className="pb-card-h">Send it</p>
             <p className="ps-msg">{message}</p>

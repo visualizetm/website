@@ -12,6 +12,10 @@ import { PORTAL_MODULE_IDS, portalCards, portalClient, unseenPayment, reorderPic
 import { safeUrl } from '../_lib/url.js';
 import { toggleClientPush } from '../_lib/clientDevices.js';
 import { sessionLead, signInFirst } from '../_lib/clientSession.js';
+import { openTimes, slotBusyNow } from '../_lib/openTimes.js';
+import { teamDoc } from '../_lib/team.js';
+import { whenLine } from '../_lib/booking.js';
+import { reviewLeadFor, submitReview } from './review-public.js';
 
 /* The client portal's public endpoint (client portal, prompt 1), served by
  * route from the existing public function: vercel.json rewrites /api/portal
@@ -51,10 +55,15 @@ const SITE_MAX = 10;
 const ACTIVITY_KEPT = 50; // the activity ring: views and taps per card, no PII (the CRM's Last 7 days)
 const TAP_MAX = 120;
 const DAY_MS = 24 * 60 * 60 * 1000;
+export const MESSAGE_MAX = 1000; // a message to Rob, 1 to 1000 characters (portal revamp)
+export const MESSAGES_KEPT = 50; // portal.messages keeps the last fifty
+const MESSAGE_RATE = 20; // a day per client (rate:pmsg)
+const CALL_RATE = 5; // call requests a day per client (rate:pcall)
+const TIMES_RATE = 60; // open time reads an hour per client (rate:ptimes)
 const notFound = (res) => res.status(404).json({ error: 'not found' });
 const tokenStr = (v) => { const t = String(v ?? '').trim(); return /^[A-Za-z0-9_-]{16,64}$/.test(t) ? t : ''; };
 /* The second half of the whitelist: what resolve may read at all (prompt 2 adds the money, project and brand fields). */
-const PROJECTION = { business: 1, askFor: 1, 'showcase.displayName': 1, 'showcase.logoUrl': 1, 'showcase.brand.logo': 1, 'showcase.published': 1, 'showcase.slug': 1, brand: 1, portal: 1, retainer: 1, checklists: 1, 'planner.enabled': 1, 'planner.token': 1, 'reviews.visualize.token': 1, 'reviews.nfcCard': 1, 'reviews.googleLink': 1, 'reviews.baseline': 1, 'reviews.latest': 1, 'reviews.testimonials.status': 1, 'reviews.testimonials.published': 1 };
+const PROJECTION = { business: 1, askFor: 1, 'showcase.displayName': 1, 'showcase.logoUrl': 1, 'showcase.brand.logo': 1, 'showcase.published': 1, 'showcase.slug': 1, brand: 1, portal: 1, retainer: 1, checklists: 1, 'planner.enabled': 1, 'planner.token': 1, 'reviews.visualize.token': 1, 'reviews.nfcCard': 1, 'reviews.googleLink': 1, 'reviews.baseline': 1, 'reviews.latest': 1, 'reviews.testimonials.status': 1, 'reviews.testimonials.published': 1, 'links.website': 1, 'showcase.website.url': 1 };
 const POST_PROJECTION = { leadId: 1, date: 1, kind: 1, status: 1, deleted: 1, archived: 1 };
 const ORDER_PROJECTION = { leadId: 1, status: 1, items: 1 };
 const SET_PROJECTION = { leadId: 1, title: 1, round: 1, status: 1, archived: 1, deleted: 1, token: 1, approvedDirectionId: 1, updatedAt: 1, directions: 1 };
@@ -86,7 +95,7 @@ export async function portalRead(db, lead, { preview = false } = {}) {
      * zone, and the next Calendly call under their email (read apart, so the record resolve sees never carries the email). */
     const who = await db.collection('call_leads').findOne({ _id: lead._id }, { projection: { email: 1 } });
     const meeting = await nextMeetingFor(db, lead._id, who?.email);
-    const ctx = { posts, sets, orders, todayKey: zoneDayKey(Date.now()), meeting };
+    const ctx = { posts, sets, orders, todayKey: zoneDayKey(Date.now()), meeting, bookLive: true }; // bookLive: the app's Book a call sheet reads the open times through this door
     const key = rateKey('pview', lead.portal.token);
     const st = preview ? { exceeded: true } : await rateState(db, key, { max: 1, windowMs: HOUR });
     if (!st.exceeded) {
@@ -114,7 +123,7 @@ export async function handler(req, res) {
   if (!lead) return notFound(res);
   const token = lead.portal.token; // the per client limiter keys and the unlock token, unchanged
 
-  if (req.method === 'GET') return res.status(200).json(await portalRead(db, lead));
+  if (req.method === 'GET') return req.query?.view === 'times' ? times(db, token, res) : res.status(200).json(await portalRead(db, lead));
 
   const b = req.body && typeof req.body === 'object' ? req.body : {};
   if (b.action === 'approve') return approve(db, lead, token, b, res);
@@ -122,6 +131,9 @@ export async function handler(req, res) {
   if (b.action === 'site_change') return siteChange(db, lead, token, b, res);
   if (b.action === 'push_on' || b.action === 'push_off') return pushToggle(db, lead, token, b, res);
   if (b.action === 'tap') return tap(db, lead, token, b, res);
+  if (b.action === 'message') return message(db, lead, token, b, res);
+  if (b.action === 'call_request') return callRequest(db, lead, token, b, res);
+  if (b.action === 'review') return review(db, lead, b, res);
   if (b.action !== 'pin') return res.status(400).json({ error: 'unknown action' });
   if (!lead.portal?.pin) return res.status(200).json({ unlock: '' });
   const key = rateKey('ppin', token);
@@ -266,4 +278,86 @@ async function tap(db, lead, token, b, res) {
   await rateHit(db, key, st.hits);
   await db.collection('call_leads').updateOne({ _id: lead._id }, { $push: { 'portal.activity': { $each: [{ t: 'tap', card: cardId, at: new Date().toISOString() }], $slice: -ACTIVITY_KEPT } } });
   return res.status(200).json({ ok: true });
+}
+
+/* Portal revamp, the three door actions the app's sheets use. Each takes the lead from the session (above) and nothing else,
+ * sits behind its own per client limiter, writes with $set (and $push with $slice for the capped list), adds one task on the
+ * client's Portal list due today at five, and sends Rob one push in the client category; a push failure never undoes the write. */
+const businessOf = (lead) => String(lead.business || lead.askFor || 'A client').slice(0, 80);
+const plainText = (v) => String(v ?? '').replace(/<\/?[a-z!][^>]*>/gi, '').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
+const todayFive = () => new Date(zoneDateAt(zoneDayKey(Date.now()), 17, 0)).toISOString();
+const portalTask = (lead, t) => addTask(Array.isArray(lead.checklists) ? lead.checklists : [], (lead.checklists || []).find(l => l.name === 'Portal')?.id || '', { ...t, due: todayFive(), source: 'manual', listName: 'Portal' });
+async function pushRob(db, lead, title, body) {
+  try { await sendPush(db, { title, body, url: `${adminOrigin()}/clients/${encodeURIComponent(String(lead._id))}/tasks`, category: 'client' }); } catch { /* the write stands; a push failure must not undo it */ }
+}
+async function limited(db, name, token, max, windowMs, res, error) {
+  const key = rateKey(name, token);
+  const st = await rateState(db, key, { max, windowMs });
+  if (st.exceeded) { res.setHeader('Retry-After', String(st.retryAfter)); res.status(429).json({ error }); return null; }
+  return () => rateHit(db, key, st.hits);
+}
+
+/* Message Rob: { action: 'message', text }, 1 to 1000 characters with tags stripped, twenty a day. Kept in portal.messages (the
+ * last fifty, newest last), a task "Reply to <business>" with the text as its note, and a push. */
+async function message(db, lead, token, b, res) {
+  const text = plainText(b.text);
+  if (!text) return res.status(400).json({ error: 'say what you need' });
+  if (text.length > MESSAGE_MAX) return res.status(400).json({ error: `keep it to ${MESSAGE_MAX} characters` });
+  const hit = await limited(db, 'pmsg', token, MESSAGE_RATE, DAY_MS, res, 'That is a lot of messages for one day. Text me and I will sort it.');
+  if (!hit) return undefined;
+  await hit();
+  const business = businessOf(lead);
+  const id = `m${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+  const at = new Date().toISOString();
+  const lists = portalTask(lead, { text: `Reply to ${business}`, note: text.slice(0, 300) });
+  await db.collection('call_leads').updateOne({ _id: lead._id }, { $set: { checklists: lists, updatedAt: new Date() }, $push: { 'portal.messages': { $each: [{ id, text, at }], $slice: -MESSAGES_KEPT } } });
+  await pushRob(db, lead, `Message from ${business}`, text.slice(0, 160));
+  return res.status(200).json({ ok: true, line: 'Sent. I usually reply the same day.' });
+}
+
+/* The open times the Book a call sheet offers: { slots } (ISO start times) and nothing else, never a title, a source or whether
+ * Google was checked; sixty reads an hour. */
+async function times(db, token, res) {
+  const hit = await limited(db, 'ptimes', token, TIMES_RATE, HOUR, res, 'Give it a minute and try again.');
+  if (!hit) return undefined;
+  await hit();
+  const open = await openTimes(db, await teamDoc(db), Date.now());
+  return res.status(200).json({ slots: open.slots.slice(0, 80) });
+}
+
+/* Ask for a call: { action: 'call_request', start }. The start must be one of Rob's open times, checked again here (and free on
+ * Google right now, Google unable to say never blocking it); one request at a time, five a day. It stores portal.callRequest
+ * { start, at }, a task "Confirm call with <business>" and a push. It never books, never writes Google and never invites: Rob
+ * books it from the record (bookMeeting) and the invite stays his tap behind the Invite sheet. */
+async function callRequest(db, lead, token, b, res) {
+  const atMs = typeof b.start === 'string' ? Date.parse(b.start) : NaN;
+  if (!Number.isFinite(atMs)) return res.status(400).json({ error: 'pick a time' });
+  const now = Date.now();
+  const had = lead.portal?.callRequest;
+  if (had?.start && Date.parse(had.start) > now) return res.status(409).json({ error: 'You already asked for a time. I will confirm it soon.', pending: true });
+  const hit = await limited(db, 'pcall', token, CALL_RATE, DAY_MS, res, 'That is a few asks for one day. Message me and I will sort it.');
+  if (!hit) return undefined;
+  const start = new Date(atMs).toISOString();
+  const open = await openTimes(db, await teamDoc(db), now);
+  if (!open.slots.includes(start) || await slotBusyNow(db, atMs) === true) return res.status(409).json({ error: 'That time was just taken. Pick another.', taken: true });
+  await hit();
+  const business = businessOf(lead);
+  const when = whenLine(atMs);
+  const taskId = `cr${now.toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+  const lists = portalTask(lead, { id: taskId, text: `Confirm call with ${business}`, note: `They asked for ${when}. Book it from their record.` });
+  await db.collection('call_leads').updateOne({ _id: lead._id }, { $set: { 'portal.callRequest': { start, at: new Date(now).toISOString(), taskId }, checklists: lists, updatedAt: new Date() } });
+  await pushRob(db, lead, `${business} asked for a call`, `${when}. Book it or pick another time.`);
+  return res.status(200).json({ ok: true, request: start, line: 'Asked. I confirm it, then Google emails you the invite with the Meet link.' });
+}
+
+/* How did I do?: { action: 'review', rating, text, consent }. The review link's own submit (api/_routes/review-public.js,
+ * submitReview): the same honeypot, rating, length, consent gate and limiters keyed by the client's review token, on the record
+ * read through that door's own projection. No review link on the record is the 404 the card already hides behind. The name is
+ * the contact's, the business the record's. */
+async function review(db, lead, b, res) {
+  const rtoken = tokenStr(lead.reviews?.visualize?.token);
+  const full = rtoken ? await reviewLeadFor(db, rtoken) : null;
+  if (!full || String(full._id) !== String(lead._id)) return notFound(res);
+  const name = String(full.askFor || '').trim().split(/[\s,]+/)[0] || businessOf(full);
+  return submitReview(db, full, rtoken, { rating: b.rating, text: b.text, consent: b.consent, company: b.company, name, role: '', business: '' }, res);
 }

@@ -431,8 +431,9 @@ function sanitize(b) {
       template: b.portal.template !== undefined ? (PORTAL_TEMPLATE_IDS.includes(b.portal.template) ? b.portal.template : '') : undefined,
       documents: Array.isArray(b.portal.documents) ? b.portal.documents.slice(0, 50).map(d => ({ id: str(d?.id, 40) || String(Math.random()).slice(2, 10), label: str(d?.label, 120), url: link(d?.url, 600), kind: DOCUMENT_KIND_IDS.includes(d?.kind) ? d.kind : 'link', addedAt: str(d?.addedAt, 40) || new Date().toISOString() })).filter(d => d.label && d.url) : undefined,
       hours: b.portal.hours !== undefined ? str(b.portal.hours, 120) : undefined,
+      clearRequest: b.portal.clearRequest === true, // Book it and Not this time (portal revamp): the client's call request is cleared, never written, from here
       /* Prompt 3: the approval list Rob keeps per client; the client's answers come only through the public door. */
-      approvals: Array.isArray(b.portal.approvals) ? b.portal.approvals.slice(0, 50).map(a => ({ id: str(a?.id, 40) || String(Math.random()).slice(2, 10), label: str(a?.label, 120), url: link(a?.url, 600), status: ['pending', 'approved', 'changes'].includes(a?.status) ? a.status : 'pending', note: str(a?.note, 400), requestedAt: str(a?.requestedAt, 40) || new Date().toISOString(), respondedAt: str(a?.respondedAt, 40) })).filter(a => a.label) : undefined,
+      approvals: Array.isArray(b.portal.approvals) ? b.portal.approvals.slice(0, 50).map(a => ({ id: str(a?.id, 40) || String(Math.random()).slice(2, 10), label: str(a?.label, 120), url: link(a?.url, 600), back: link(a?.back, 600), status: ['pending', 'approved', 'changes'].includes(a?.status) ? a.status : 'pending', note: str(a?.note, 400), requestedAt: str(a?.requestedAt, 40) || new Date().toISOString(), respondedAt: str(a?.respondedAt, 40) })).filter(a => a.label) : undefined,
     } : undefined,
     // Prompt 11 additive: Google reviews tracking.
     reviews: b.reviews && typeof b.reviews === 'object' ? {
@@ -707,6 +708,8 @@ export async function handler(req, res) {
         hours: asked.hours !== undefined ? asked.hours : (had.hours || ''),
         approvals: asked.approvals !== undefined ? asked.approvals : (Array.isArray(had.approvals) ? had.approvals : []),
         siteChanges: Array.isArray(had.siteChanges) ? had.siteChanges : [], // written only by the public door
+        messages: Array.isArray(had.messages) ? had.messages : [], // Message Rob (portal revamp): written only by the public door
+        callRequest: asked.clearRequest ? null : (had.callRequest && typeof had.callRequest === 'object' ? had.callRequest : null), // the time they asked for: the door writes it, Book it and Not this time clear it
         activity: Array.isArray(had.activity) ? had.activity : [], // the ring of views and taps, written only by the public door
         pushDevices: Number(had.pushDevices) || 0, pushAt: had.pushAt || '', pushSeen: Array.isArray(had.pushSeen) ? had.pushSeen : [], lastClientPushAt: had.lastClientPushAt || '', // the client's devices and what they were pushed: the public door and clientPush.js write these
         ...(had.code && typeof had.code === 'object' ? { code: had.code } : {}), // the client's own code (client app job): written only by the code door and Reset code, never by a request

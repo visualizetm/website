@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { Button, Checkbox, EmptyState, Icon, Pill, ProgressBar, SkeletonBlock } from '../../ui';
-import { relativeTime } from '../../shared/dates';
+import { Button, Checkbox, EmptyState, Icon, Pill, ProgressBar, SkeletonBlock, useToast } from '../../ui';
+import { relativeTime, fmtWeekdayDateTime } from '../../shared/dates';
 import { showcaseStatus, plannerStatus, tasksStatus, conceptsStatus, docsStatus, portalStatus } from '../../lib/workspace';
-import { generatePortalPatch, activityLine } from '../../lib/portal';
+import { generatePortalPatch, activityLine, callRequestOf, clearRequestPatch, portalMessagesOf, portalMessageCount } from '../../lib/portal';
+import { meetingOfSlot } from '../../lib/meetingGcal';
 import PortalSheet from './PortalSheet';
 import DocRow from '../docs/DocRow';
 import { COPY } from '../../shared/copy';
@@ -55,7 +56,50 @@ function DocsCard({ rec }) {
 
 /* Portal (client portal, prompt 1): the one link, its views and last open, the PIN and the documents; the whole card opens the
  * Portal sheet (PortalSheet.jsx), where every control lives. Full width under the four, like Docs. */
-function PortalCard({ rec }) {
+/* Portal revamp: a time the client asked for in the app is a row on this card, "<business> asked for <time>", with Book it (the
+ * lead PATCH: the meeting through bookMeeting with the slot checked again, the request cleared and the Confirm call task done,
+ * one write) and Not this time (the request cleared, the task done). Neither invites anyone; the invite stays the Invite
+ * sheet's on the meeting. Their messages sit under it, newest first. */
+function PortalAsks({ rec, ctx }) {
+  const { lead, readOnly, patch } = rec;
+  const toast = useToast();
+  const [busy, setBusy] = useState('');
+  const req = callRequestOf(lead);
+  const msgs = portalMessagesOf(lead, 3);
+  const total = portalMessageCount(lead);
+  if (!req && !msgs.length) return null;
+  const done = () => (req?.taskId && (lead.checklists || []).some(l => (l.items || []).some(t => t.id === req.taskId)) ? completePatch(lead, req.taskId, true, ctx, Date.now()) : {});
+  const book = async () => {
+    setBusy('book');
+    const ok = await patch({ ...done(), meeting: meetingOfSlot(req.start), ...clearRequestPatch(), checkSlot: true });
+    setBusy('');
+    if (ok) toast.success(`Booked ${fmtWeekdayDateTime(req.start)}. Invite them from the meeting when you are ready.`);
+  };
+  const decline = async () => { setBusy('no'); const ok = await patch({ ...done(), ...clearRequestPatch() }); setBusy(''); if (ok) toast.info('Cleared. Message them a time that works.'); };
+  return (
+    <div className="rc-ws-asks v-above">
+      {req && (
+        <div className="rc-ws-ask" data-ask="call">
+          <p className="rc-ws-line rc-ws-ask-line">{lead.business || 'They'} asked for {fmtWeekdayDateTime(req.start)}</p>
+          {!readOnly && (
+            <div className="rc-ws-ask-actions">
+              <Button size="md" icon="CalendarCheck01" onClick={book} loading={busy === 'book'} disabled={!!busy} className="rc-ws-book">Book it</Button>
+              <Button size="md" variant="ghost" onClick={decline} loading={busy === 'no'} disabled={!!busy} className="rc-ws-decline">Not this time</Button>
+            </div>
+          )}
+        </div>
+      )}
+      {msgs.length > 0 && (
+        <ul className="rc-ws-msgs" aria-label={`Messages from ${lead.business || 'them'}, newest first`}>
+          {msgs.map(m => <li key={m.id} className="rc-ws-msg"><span className="rc-ws-msg-text">{m.text}</span><span className="rc-ws-sub">{relativeTime(m.at)}</span></li>)}
+          {total > msgs.length && <li className="rc-ws-sub">{total - msgs.length} more in the portal sheet.</li>}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function PortalCard({ rec, ctx }) {
   const { lead, readOnly, patch } = rec;
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -74,6 +118,7 @@ function PortalCard({ rec }) {
         </div>
         <p className="rc-ws-line">{!st.on ? COPY.empty['clients.portal'].title + '.' : st.views ? `${plural(st.views, 'view')}${st.lastViewedAt ? `, last opened ${relativeTime(st.lastViewedAt)}` : ''}.` : st.sentAt ? 'Sent, not opened yet.' : 'Not sent yet.'}</p>
         {st.on && <p className="rc-ws-sub rc-ws-activity">{activityLine(lead)}</p>}
+        {st.on && <PortalAsks rec={rec} ctx={ctx} />}
         {st.on && <p className="rc-ws-sub">{[st.template ? `${st.template[0].toUpperCase()}${st.template.slice(1)} template` : 'No template', st.off ? `${st.off} of ${st.modules} cards off` : 'every card on Auto', plural(st.documents, 'document')].join(', ')}</p>}
       </CardShell>
       {open && <PortalSheet rec={rec} onClose={() => setOpen(false)} />}
@@ -158,7 +203,7 @@ export default function WorkspaceCards({ rec }) {
         {cc.set && <p className="rc-ws-sub">{cc.answeredAt ? `Answers sent ${relativeTime(cc.answeredAt)}` : cc.lastViewedAt ? `Viewed ${relativeTime(cc.lastViewedAt)}` : cc.set.status === 'draft' ? 'Not sent yet' : 'Not opened yet'}</p>}
       </CardShell>
 
-      <PortalCard rec={rec} />
+      <PortalCard rec={rec} ctx={ctx} />
       <DocsCard rec={rec} />
     </div>
   );

@@ -3,7 +3,7 @@
 import { invoicesOf, invoiceStatus } from './invoices.js';
 import { RETAINERS, retainerOf, money, extraRoundFee, EXTRA_ROUND, PRINT_PRODUCTS } from './pricing.js';
 
-export const PORTAL_MODULE_IDS = ['home', 'contact', 'book', 'documents', 'showcase', 'pay', 'plan', 'retainer', 'progress', 'revisions', 'needs_you', 'files', 'brand_kit', 'planner', 'concepts', 'review', 'their_reviews', 'meetings', 'approvals', 'reorder', 'site_changes', 'referral', 'notifications'];
+export const PORTAL_MODULE_IDS = ['home', 'contact', 'book', 'documents', 'showcase', 'pay', 'plan', 'retainer', 'progress', 'revisions', 'needs_you', 'files', 'brand_kit', 'planner', 'concepts', 'review', 'their_reviews', 'meetings', 'approvals', 'reorder', 'site_changes', 'referral', 'notifications', 'invoices'];
 export const PORTAL_STATE_IDS = ['off', 'on', 'auto'];
 export const PORTAL_TEMPLATE_IDS = ['brand', 'website', 'retainer'];
 export const DOCUMENT_KIND_IDS = ['doc', 'sheet', 'pdf', 'drive', 'link'];
@@ -150,7 +150,7 @@ export const APPROVAL_DAYS = 7;
 export function approvalsOf(client, now = Date.now()) {
   const list = Array.isArray(client?.portal?.approvals) ? client.portal.approvals : [];
   return list.filter(a => a && str(a.label, 120)).filter(a => a.status === 'pending' || ((a.status === 'approved' || a.status === 'changes') && Date.parse(a.respondedAt || '') > now - APPROVAL_DAYS * 864e5))
-    .map(a => ({ id: str(a.id, 40), label: str(a.label, 120), url: /^https?:\/\//i.test(String(a.url || '')) ? str(a.url, 600) : '', status: a.status, note: str(a.note, 400), requestedAt: str(a.requestedAt, 40), respondedAt: str(a.respondedAt, 40) }));
+    .map(a => ({ id: str(a.id, 40), label: str(a.label, 120), url: /^https?:\/\//i.test(String(a.url || '')) ? str(a.url, 600) : '', back: /^https?:\/\//i.test(String(a.back || '')) ? str(a.back, 600) : '', status: a.status, note: str(a.note, 400), requestedAt: str(a.requestedAt, 40), respondedAt: str(a.respondedAt, 40) }));
 }
 /* Reorder (prompt 4): what they have had printed before, from delivered print orders and from delivered packages that
  * include stickers or cards, as quick picks priced from pricing.js. Never had print: nothing to show. */
@@ -184,16 +184,43 @@ export function siteChangesOf(client) {
 export const REF_PREFIX = 10;
 export const referralCode = (client) => { const sh = client?.showcase; if (sh?.published && /^[A-Za-z0-9_-]{3,80}$/.test(String(sh.slug || ''))) return String(sh.slug); const t = String(client?.portal?.token || ''); return t.length >= 16 ? t.slice(0, REF_PREFIX) : ''; };
 export const anyDelivered = (client, projects) => clientProjects(client, projects).some(p => p.kind !== 'retainer' && (p.deliveredAt || p.stage === 'delivered'));
+/* From Rob (portal revamp): the client's last few real events, built on read from fields the CRM already stamps. Never a feed
+ * collection and never an invented event: a project's createdAt (I started it), a revision round's `at`, its deliveredAt (a
+ * web project with a site address reads as the site going live), an approval's requestedAt and respondedAt, and an invoice
+ * line's paidAt. A stage change and a deliverable ticked carry no time, so they are not in it. Newest first, five at most. */
+export const FEED_MAX = 5;
+const isoOf = (v) => { const t = Date.parse(String(v || '')); return Number.isFinite(t) ? new Date(t).toISOString() : ''; };
+export const siteUrlOf = (client) => { for (const u of [client?.links?.website, client?.showcase?.website?.url]) if (/^https:\/\/[^\s]+$/i.test(String(u || ''))) return str(u, 400); return ''; };
+export function portalFeed(client, projects, now = Date.now(), max = FEED_MAX) {
+  const out = [];
+  const add = (id, at, text) => { const iso = isoOf(at); if (iso && Date.parse(iso) <= now && text) out.push({ id: str(id, 60), at: iso, text: str(text, 140) }); };
+  const site = siteUrlOf(client);
+  for (const p of clientProjects(client, projects).filter(x => x.kind !== 'retainer')) {
+    const name = str(p.name, 80) || 'your project';
+    add(`start-${p._id}`, p.createdAt, `I started ${name}.`);
+    let round = 0;
+    for (const r of (Array.isArray(p.revisions?.log) ? p.revisions.log : [])) { if (!r || r.extra) continue; round += 1; add(`rev-${p._id}-${round}`, r.at, `Round ${round} of changes is in.`); }
+    if (p.deliveredAt) add(`done-${p._id}`, p.deliveredAt, isWebProject(p) && site ? 'Your site is live.' : `${name[0].toUpperCase()}${name.slice(1)} is delivered.`);
+    for (const l of invoicesOf(p)) if (l && l.paidAt && isPaid(l, now)) add(`paid-${p._id}-${l.id}`, l.paidAt, `Payment received: ${money(l.amount)}.`);
+  }
+  for (const a of (Array.isArray(client?.portal?.approvals) ? client.portal.approvals : [])) {
+    const label = str(a?.label, 80); if (!label) continue;
+    add(`ask-${a.id}`, a.requestedAt, `I sent ${label} for your OK.`);
+    if (a.status === 'approved') add(`ok-${a.id}`, a.respondedAt, `You approved ${label}.`);
+    if (a.status === 'changes') add(`chg-${a.id}`, a.respondedAt, `You asked for changes on ${label}.`);
+  }
+  return out.sort((x, y) => y.at.localeCompare(x.at) || x.id.localeCompare(y.id)).slice(0, max);
+}
 const ordinal = (n) => { const s = ['th', 'st', 'nd', 'rd'], v = n % 100; return `${n}${s[(v - 20) % 10] || s[v] || s[0]}`; };
 
 export const PORTAL_MODULES = [
   {
     id: 'home', title: 'Home', order: 0, sensitive: false, defaultState: 'on', fixed: true,
     auto: 'Always on: their logo, a hello by first name, and where the newest project is.',
-    fields: ['status'],
+    fields: ['status', 'delivered', 'feed'],
     resolve(client, projects) {
       const p = newestActiveProject(client, projects);
-      return { status: p ? `${str(p.name, 80) || 'Your project'}: ${STAGE_LABELS[p.stage] || 'In progress'}` : 'All set' };
+      return { status: p ? `${str(p.name, 80) || 'Your project'}: ${STAGE_LABELS[p.stage] || 'In progress'}` : 'All set', delivered: !p && anyDelivered(client, projects), feed: portalFeed(client, projects) };
     },
   },
   {
@@ -210,11 +237,18 @@ export const PORTAL_MODULES = [
   },
   {
     id: 'book', title: 'Book a call', order: 160, sensitive: false, defaultState: 'auto',
-    auto: 'Shows when a Calendly link is set under Settings, Profile, else the studio link from the config; off hides it.',
-    fields: ['url'],
-    resolve(client, projects, settings) {
-      const url = str(settings?.profile?.calendlyLink, 400) || str(settings?.meetingLink, 400);
-      return /^https:\/\//i.test(url) ? { url } : null;
+    auto: 'Shows when a Calendly link is set under Settings, Profile, else the studio link from the config, and in the client app always (its own sheet over my open times); off hides it.',
+    fields: ['url', 'live', 'request'],
+    resolve(client, projects, settings, ctx = {}) {
+      const raw = str(settings?.profile?.calendlyLink, 400) || str(settings?.meetingLink, 400);
+      const url = /^https:\/\//i.test(raw) ? raw : '';
+      /* Portal revamp: live means the app's own Book a call sheet (Rob's open times through the door); Calendly is its fallback.
+         request is a time they asked for through it (portal.callRequest, written only by the door), shown until Rob books it or
+         says not this time; while it waits the sheet is not offered (the door takes one at a time). */
+      const live = ctx.bookLive === true;
+      const asked = str(client?.portal?.callRequest?.start, 40);
+      const request = asked && Date.parse(asked) > Date.now() ? asked : '';
+      return url || live ? { url, live, request } : null;
     },
   },
   {
@@ -270,6 +304,29 @@ export const PORTAL_MODULES = [
     },
   },
   {
+    id: 'invoices', title: 'Invoices', order: 26, sensitive: true, defaultState: 'auto',
+    auto: 'Shows once an invoice is sent: paid of the total, a bar, one line, and one row per sent line (Pay on an open one). Never a retainer: those bill through Stripe.',
+    fields: ['paid', 'total', 'paidText', 'totalText', 'pct', 'line', 'rows'],
+    resolve(client, projects, settings) {
+      const mine = clientProjects(client, projects).filter(p => p.kind !== 'retainer');
+      const lines = mine.flatMap(p => invoicesOf(p).map(l => ({ l, p })));
+      const sent = lines.filter(({ l }) => l.sentAt || isPaid(l));
+      if (!sent.length) return null;
+      const cents = (v) => Math.round((Number(v) || 0) * 100);
+      const total = lines.reduce((n, { l }) => n + cents(l.amount), 0) / 100;
+      const paid = lines.filter(({ l }) => isPaid(l)).reduce((n, { l }) => n + cents(l.amount), 0) / 100;
+      const left = Math.round((total - paid) * 100) / 100;
+      const live = mine.some(p => p.stage !== 'delivered' && !p.deliveredAt);
+      const line = left <= 0 ? 'Paid in full. Thank you!' : live ? `${money(left)} left, due before launch.` : `${money(left)} left.`;
+      const rows = sent.sort((a, b) => (dateOf(a.l.dueAt) || '9999').localeCompare(dateOf(b.l.dueAt) || '9999')).slice(0, 30).map(({ l }, i) => {
+        const status = invoiceStatus(l);
+        /* A row's id is its place, never the line's own id (an invoice id stays on the server). */
+        return { id: `r${i + 1}`, label: str(l.label, 120) || 'Invoice', amountText: money(l.amount), amount: Number(l.amount) || 0, status, due: dateOf(l.dueAt), methods: status === 'paid' ? [] : payMethods(settings?.profile, l.amount, l.label, l.payUrl) };
+      });
+      return { paid, total, paidText: money(paid), totalText: money(total), pct: total > 0 ? Math.min(100, Math.round((paid / total) * 100)) : 0, line, rows };
+    },
+  },
+  {
     id: 'retainer', title: 'Retainer', order: 140, sensitive: true, defaultState: 'auto',
     auto: 'Shows the active retainer (plan, price, renewal, the cancel notice). With none and a delivered project, offers the one plan that fits when its Stripe link is set in Settings.',
     fields: ['mode', 'name', 'priceText', 'renews', 'notice', 'sms', 'mailto', 'url', 'pitch'],
@@ -292,12 +349,16 @@ export const PORTAL_MODULES = [
   {
     id: 'progress', title: 'Your project', order: 60, sensitive: false, defaultState: 'auto',
     auto: 'Shows the newest active project: its stages as a track and where it is, in one line.',
-    fields: ['name', 'pkg', 'stages', 'stage', 'line'],
+    fields: ['name', 'pkg', 'stages', 'stage', 'line', 'included', 'site'],
     resolve(client, projects) {
       const p = newestActiveProject(client, projects) || clientProjects(client, projects).filter(x => x.kind !== 'retainer').sort((a, b) => (Date.parse(b.deliveredAt || b.createdAt || '') || 0) - (Date.parse(a.deliveredAt || a.createdAt || '') || 0))[0];
       if (!p) return null;
       const stages = (Array.isArray(p.stages) && p.stages.length ? p.stages : stagesFor(p.kind)).map(id => ({ id: str(id, 20), label: STAGE_LABELS[id] || str(id, 20) }));
-      return { name: str(p.name, 80) || 'Your project', pkg: str(p.packageId, 40).replace(/-/g, ' '), stages, stage: str(p.stage, 20), line: stageLine(p, p.kind) };
+      /* What you get (`included`, never the raw `deliverables`, a forbidden key): the project's deliverables as a checklist (the label and done, never the file link, which is the files card's
+       * and waits for the last payment); Your website: the live address on a web project. */
+      const included = (Array.isArray(p.deliverables) ? p.deliverables : []).filter(d => d && str(d.label, 120)).slice(0, 40).map(d => ({ label: str(d.label, 120), done: !!d.done }));
+      const site = isWebProject(p) && siteUrlOf(client) ? { url: siteUrlOf(client) } : null;
+      return { name: str(p.name, 80) || 'Your project', pkg: str(p.packageId, 40).replace(/-/g, ' '), stages, stage: str(p.stage, 20), line: stageLine(p, p.kind), included, site };
     },
   },
   {

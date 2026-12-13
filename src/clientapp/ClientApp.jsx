@@ -11,8 +11,9 @@ import { appStyles } from './app.styles';
 /* The client app (client app job): app.visualizeclients.com, one Home Screen app for every client. Its own lazy chunk; the
  * marketing site, the admin and the Call Room never mount here. "Panel" is the portal and the planner behind one sign in.
  *
- *   /                 the panel when this device is signed in (the portal's cards, or the planner for a planner only
+ *   /                 the panel when this device is signed in (the portal app's Home, or the planner for a planner only
  *                     client), else Sign in (phone or email, kept on the device, and the four digits)
+ *   /project /money /files /you   the portal app's other three tabs and You (portal revamp, src/clientapp/portal/)
  *   /c/:token         a setup link: Set your code when the client has none, Sign in with only the code when they do,
  *                     straight in when this device is already that client; a token alone never shows any client data
  *   /planner/:token   the same door for the planner's link
@@ -20,12 +21,13 @@ import { appStyles } from './app.styles';
  *   /settings         the panel's settings, Sign out at the bottom
  * Anything else goes to /. On localhost every path sits under /app (APP_BASE). The data doors read the vz_client cookie;
  * a 401 from either sends the device back to Sign in. */
-const Portal = lazy(() => import('../pages/Portal'));
+const PortalApp = lazy(() => import('./portal/PortalApp'));
 const Planner = lazy(() => import('../pages/Planner'));
 const Settings = lazy(() => import('./Settings'));
 const Boot = () => <LogoSpinner layout="page" className="client-boot" />;
 /* The portal and the planner sit in the page's one main landmark, as they did as standalone pages. */
 const InMain = ({ children }) => <main className="page-shell page-fade">{children}</main>;
+const PORTAL_PATHS = ['/project', '/money', '/files', '/you'];
 const homePath = (me) => appPath(me?.home === 'planner' || (me && !me.portal) ? '/planner' : '/');
 
 /** A setup link: asks the door which step this token is at, then shows it. */
@@ -71,15 +73,18 @@ export default function ClientApp() {
   const signedOut = useCallback(() => { setMe({ signedIn: false }); navigate(appPath('/'), { replace: true }); loadMe(); }, [navigate, loadMe]);
 
   const gate = (el) => (failed && !me ? <Failed onRetry={loadMe} /> : !me ? <DoorSkeleton /> : el);
+  const portalApp = !me?.portal ? <Navigate to={appPath('/planner')} replace />
+    : <PortalApp api="/api/portal" base={APP_BASE} onSignIn={signInAgain} settingsPath={appPath('/settings')} onSignedOut={signedOut} />;
   const home = !me?.signedIn
     ? <SignIn textRob={me?.textRob || ''} onDone={async (data) => { const next = await signedIn(data); navigate(homePath(next || data), { replace: true }); }} />
-    : me.portal ? <InMain><Portal api="/api/portal" onSignIn={signInAgain} settingsHref={appPath('/settings')} hint={false} /></InMain>
-      : <Navigate to={appPath('/planner')} replace />;
+    : portalApp;
+  const tabRoute = (el) => gate(me?.signedIn ? el : <Navigate to={appPath('/')} replace />);
   return (
     <>
       <Suspense fallback={<Boot />}>
         <Routes>
           <Route path={appPath('/')} element={gate(home)} />
+          {PORTAL_PATHS.map(p => <Route key={p} path={appPath(p)} element={tabRoute(portalApp)} />)}
           <Route path={`${APP_BASE}/c/:token`} element={gate(<TokenDoor me={me} onSignedIn={signedIn} />)} />
           <Route path={`${APP_BASE}/planner/:token`} element={gate(<TokenDoor me={me} onSignedIn={signedIn} />)} />
           <Route path={`${APP_BASE}/planner`} element={gate(me?.signedIn ? <InMain><Planner api="/api/planner" onSignIn={signInAgain} back={me.portal ? appPath('/') : ''} settingsHref={appPath('/settings')} textRob={me.textRob || ''} /></InMain> : <Navigate to={appPath('/')} replace />)} />

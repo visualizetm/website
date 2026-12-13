@@ -108,7 +108,7 @@ export async function runPortal(apiSrc = path.join(repoRoot, 'api')) {
   ok(lead().portal.views === 1, 'two more reads in the same hour do not count again (rate:pview)', 'view-debounce');
 
   /* 4. the cards all Auto: every module with data renders, in order; the home line reads the newest active project */
-  ok(cardIds(live) === 'home,pay,progress,brand_kit,referral,showcase,retainer,book,notifications,contact', `all Auto with data, in the home order: home, pay, progress, brand kit, referral, showcase, retainer, book, notifications, contact; documents (empty) and plan (no schedule) do not render (${cardIds(live)})`, 'auto-empty');
+  ok(cardIds(live) === 'home,pay,invoices,progress,brand_kit,referral,showcase,retainer,book,notifications,contact', `all Auto with data, in the home order: home, pay, invoices (portal revamp), progress, brand kit, referral, showcase, retainer, book, notifications, contact; documents (empty) and plan (no schedule) do not render (${cardIds(live)})`, 'auto-empty');
   ok(card(live, 'home')?.status === 'Website: Design', `home's status line is the newest active project and its stage label (${card(live, 'home')?.status})`, 'home-status');
   ok(card(live, 'contact')?.sms === 'sms:5550100' && card(live, 'contact')?.mailto === 'mailto:contact@visualizeclients.com' && card(live, 'contact')?.instagram === 'visualizetm' && card(live, 'contact')?.hours === 'Weekdays 9 to 5', `contact carries ready sms: and mailto: hrefs, the Instagram handle and my hours (${JSON.stringify(card(live, 'contact'))})`);
   ok(card(live, 'book')?.url === 'https://calendly.com/visualize/call', 'book carries the Calendly link from Settings, Profile');
@@ -127,6 +127,14 @@ export async function runPortal(apiSrc = path.join(repoRoot, 'api')) {
   ok(pay && pay.methods[1].url === 'https://cash.app/$visualize/350' && pay.methods[2].url === 'https://venmo.com/u/visualize?txn=pay&amount=350&note=Balance', `Cash App and Venmo links carry the amount and the label (${pay?.methods?.[1]?.url}, ${pay?.methods?.[2]?.url})`, 'pay-links');
   ok(pay && pay.methods[3].copy === 'pay@visualizeclients.com' && pay.methods[3].kind === 'email' && !pay.methods[3].url && /confirm/.test(pay.methods[3].line), 'Zelle is an address to copy, no link, with the confirm line', 'pay-methods');
   ok(pay && /show as paid once I see it/.test(pay.hint), 'the quiet line under the manual rows');
+  /* Invoices (portal revamp): paid of the total across the client's projects, one line, a row per sent line; no invoice id, no note, no ledger key. */
+  { const inv = card(rm, 'invoices');
+    ok(inv && inv.paid === 650 && inv.total === 1000 && inv.paidText === '$650' && inv.totalText === '$1,000' && inv.pct === 65 && inv.line === '$350 left, due before launch.', `the summary is paid of the total with one line (${JSON.stringify(inv && { paid: inv.paid, total: inv.total, pct: inv.pct, line: inv.line })})`, 'invoices-summary');
+    ok(inv && inv.rows.map(r => `${r.label}:${r.status}`).join(',') === 'Logo:paid,Deposit:paid,Balance:past-due' && inv.rows.every((r, i) => r.id === `r${i + 1}`), `a row per sent line in due order, each keyed by its place (${inv?.rows?.map(r => `${r.id}:${r.label}:${r.status}`).join(',')})`, 'invoices-rows');
+    ok(inv && inv.rows[0].methods.length === 0 && inv.rows[2].methods.map(m => m.id).join(',') === 'card,cashapp,venmo,zelle', 'a paid row has no way to pay; an open one has the four', 'invoices-rows');
+    ok(inv && !/inv-9|ledger|internal only|stripeEventId/.test(JSON.stringify(inv)), 'no invoice id, ledger key or note in the invoices card', 'invoices-private');
+    const lockedInv = reg.portalCards(lead(), _stores.projects, { profile: profile(), meetingLink: '' }, { unlocked: false }).find(c => c.id === 'invoices');
+    ok(lockedInv && lockedInv.locked === true && lockedInv.rows === undefined, 'with a PIN and no unlock the invoices card is locked and empty', 'pin-gate'); }
   ok(pay && pay.methods[0].url === 'https://buy.stripe.com/test' && /enter \$350/.test(pay.methods[0].line), `no link on the invoice: the Settings link with the amount in the line (${pay?.methods?.[0]?.line})`, 'pay-link-invoice');
   _stores.projects.find(p => p._id === 'p1').invoices[1].payUrl = 'https://buy.stripe.com/inv-9001-own'; _stores.projects.find(p => p._id === 'p1').invoices[1].paymentLinkId = 'plink_9001';
   rm = await pub('GET', { token: tM }); pay = card(rm, 'pay');
@@ -203,6 +211,18 @@ export async function runPortal(apiSrc = path.join(repoRoot, 'api')) {
   let rj = await pub('GET', { token: tJ }); let prog = card(rj, 'progress');
   ok(prog && prog.name === 'Website' && prog.stage === 'design' && prog.stages.map(x => x.id).join(',') === 'kickoff,design,revisions,build,delivery,delivered' && prog.line === "I'm building your first concepts", `progress is the newest active project with its track and the design line (${JSON.stringify(prog)})`, 'progress-line');
   ok(!card(rj, 'revisions') && !card(rj, 'needs_you'), 'not in revisions and nothing marked for the client: no revisions card, no needs you card', 'revisions-stage');
+  /* What you get and Your website (portal revamp): the deliverables as { label, done } with no link, the site only when it is an https address on a web project. */
+  { const P = () => _stores.projects.find(p => p._id === 'p1'); const keep = P().deliverables; P().deliverables = [{ label: 'Logo', done: true, url: 'https://drive.example/private' }, { label: 'Homepage', done: false }, { label: '' }];
+    lead().links = { website: 'javascript:alert(1)' };
+    let rr = await pub('GET', { token: tJ }); let pc = card(rr, 'progress');
+    ok(JSON.stringify(pc?.included) === JSON.stringify([{ label: 'Logo', done: true }, { label: 'Homepage', done: false }]) && !JSON.stringify(pc).includes('drive.example'), `What you get is label and done only, never the file link (${JSON.stringify(pc?.included)})`, 'progress-included');
+    ok(pc && pc.site === null, 'a site address that is not https is no site', 'progress-site');
+    lead().links = { website: 'https://sharpless.example' };
+    rr = await pub('GET', { token: tJ }); pc = card(rr, 'progress');
+    ok(pc?.site?.url === 'https://sharpless.example', `a web project shows its live address (${JSON.stringify(pc?.site)})`, 'progress-site');
+    const hm = card(rr, 'home');
+    ok(Array.isArray(hm?.feed) && hm.feed.every(e => Object.keys(e).sort().join(',') === 'at,id,text') && typeof hm.delivered === 'boolean', `the home card carries the feed (each event exactly { id, at, text }) and delivered (${JSON.stringify(hm?.feed?.[0])})`, 'home-feed');
+    delete lead().links; P().deliverables = keep; }
   const p1 = () => _stores.projects.find(p => p._id === 'p1');
   p1().stage = 'revisions'; p1().revisions = { max: 2, used: 1, log: [{ at: '2026-10-01', note: '', extra: false }] };
   rj = await pub('GET', { token: tJ }); let rev = card(rj, 'revisions'); prog = card(rj, 'progress');
@@ -417,12 +437,13 @@ export async function runPortal(apiSrc = path.join(repoRoot, 'api')) {
   otherLead.portal = { token: 'otherPORTALtoken0123456789abcd', approvals: [{ id: 'theirs-1', label: 'Their hero', url: '', status: 'pending', note: '', requestedAt: '2026-10-01T00:00:00.000Z', respondedAt: '' }] };
   let ra = await pub('GET', { token: tA });
   ok(!card(ra, 'approvals'), 'no approvals: no card', 'approvals-pending');
-  r = await admin({ id: LEAD, set: { portal: { approvals: [{ id: 'ap-1', label: 'Homepage hero', url: 'https://drive.google.com/file/d/hero', status: 'pending', note: '' }, { id: 'ap-old', label: 'Old one', status: 'approved', respondedAt: '2026-01-01T00:00:00.000Z', requestedAt: '2025-12-30T00:00:00.000Z' }, { id: 'ap-bad', label: 'Bad link', url: 'javascript:alert(1)', status: 'weird' }] } } });
+  r = await admin({ id: LEAD, set: { portal: { approvals: [{ id: 'ap-1', label: 'Homepage hero', url: 'https://drive.google.com/file/d/hero', back: 'https://img.example/back.png', status: 'pending', note: '' }, { id: 'ap-old', label: 'Old one', status: 'approved', respondedAt: '2026-01-01T00:00:00.000Z', requestedAt: '2025-12-30T00:00:00.000Z' }, { id: 'ap-bad', label: 'Bad link', url: 'javascript:alert(1)', back: 'javascript:alert(2)', status: 'weird' }] } } });
   ok(r._status === 200 && lead().portal.approvals.length === 3 && lead().portal.approvals[0].requestedAt && lead().portal.approvals[2].url === '' && lead().portal.approvals[2].status === 'pending', `the route stores the list: requestedAt stamped, a bad link dropped, an unknown status pending (${JSON.stringify(lead().portal.approvals[2])})`, 'approvals-shape');
   ra = await pub('GET', { token: tA }); let ap = card(ra, 'approvals');
   ok(ap && ap.items.map(a => a.id).join(',') === 'ap-1,ap-bad', `pending items show; an answer older than seven days does not (${ap?.items?.map(a => a.id).join(',')})`, 'approvals-days');
   const ak = Object.keys(ap?.items?.[0] || {}).sort().join(',');
-  ok(ak === 'id,label,note,requestedAt,respondedAt,status,url', `an item is exactly { id, label, url, status, note, requestedAt, respondedAt } (${ak})`, 'card-fields');
+  ok(ak === 'back,id,label,note,requestedAt,respondedAt,status,url', `an item is exactly { id, label, url, back, status, note, requestedAt, respondedAt } (${ak})`, 'card-fields');
+  ok(lead().portal.approvals[0].back === 'https://img.example/back.png' && lead().portal.approvals[2].back === '' && ap.items[0].back === 'https://img.example/back.png' && ap.items[1].back === '', 'the back image (portal revamp) is stored through safeUrl and shown only when it is a link: a javascript: back is dropped', 'approval-back');
   /* the door */
   let post = await pub('POST', { token: tA }, { action: 'approve', id: 'ap-1', decision: 'approved' });
   const one = () => lead().portal.approvals.find(a => a.id === 'ap-1');
@@ -833,6 +854,94 @@ export async function runPortal(apiSrc = path.join(repoRoot, 'api')) {
   const del = await pub('DELETE', { token: lead().portal.token });
   ok(del._status === 405, `DELETE is 405 (${del._status})`);
 
+  {
+  /* 11. Portal revamp: the three door actions the app's sheets use (message, call_request, review) and the open times read.
+   * Each is the session's lead and nothing else, behind its own limiter, capped, $set (and $push with $slice), one Portal task. */
+  seed(); await admin({ id: LEAD, set: { portal: {} } });
+  const tM = lead().portal.token;
+  const portalTasks = () => ((lead().checklists || []).find(l => l.name === 'Portal')?.tasks || (lead().checklists || []).find(l => l.name === 'Portal')?.items || []);
+  let m1 = await pub('POST', { token: tM }, { action: 'message', text: '  Can we make the <b>logo</b> bigger\n\n\n\non the van?  ', leadId: OTHER });
+  const msgs = lead().portal.messages || [];
+  ok(m1._status === 200 && Object.keys(m1._json || {}).sort().join(',') === 'line,ok', `message answers exactly { ok, line } (${m1._status} ${JSON.stringify(m1._json)})`, 'msg-whitelist');
+  ok(msgs.length === 1 && Object.keys(msgs[0]).sort().join(',') === 'at,id,text' && msgs[0].text === 'Can we make the logo bigger\n\non the van?', `the message is stored as { id, text, at } with tags stripped (${JSON.stringify(msgs[0])})`, 'msg-shape');
+  ok(!(_stores.call_leads.find(l => String(l._id) === OTHER).portal?.messages), 'a leadId in the body is ignored: the message lands on the session\'s own record', 'msg-session');
+  ok(portalTasks().some(t => t.text === 'Reply to Sharpless Detailing' && t.due), `a task "Reply to Sharpless Detailing" on the Portal list, due today (${portalTasks().map(t => t.text).join(' | ')})`, 'msg-task');
+  const mLong = await pub('POST', { token: tM }, { action: 'message', text: 'x'.repeat(1001) });
+  const mEmpty = await pub('POST', { token: tM }, { action: 'message', text: '  <i></i>  ' });
+  const mMax = await pub('POST', { token: tM }, { action: 'message', text: 'y'.repeat(1000) });
+  ok(mLong._status === 400 && mEmpty._status === 400 && mMax._status === 200, `1001 characters and an empty message are 400, 1000 is fine (${mLong._status}, ${mEmpty._status}, ${mMax._status})`, 'msg-cap');
+  const mBare = await pub('POST', { token: tM }, { action: 'message', text: 'token alone' }, { bare: true });
+  ok(mBare._status === 401 && !(lead().portal.messages || []).some(x => x.text === 'token alone'), `the token alone is 401 and writes nothing (${mBare._status})`, 'msg-session');
+  lead().portal.messages = Array.from({ length: 49 }, (_, i) => ({ id: `old${i}`, text: `old ${i}`, at: new Date(Date.UTC(2026, 0, 1, 0, i)).toISOString() }));
+  await pub('POST', { token: tM }, { action: 'message', text: 'number fifty' }); await pub('POST', { token: tM }, { action: 'message', text: 'number fifty one' });
+  const kept = lead().portal.messages;
+  ok(kept.length === 50 && kept[0].id === 'old1' && kept[49].text === 'number fifty one', `portal.messages keeps the last fifty (${kept.length}, first ${kept[0]?.id})`, 'msg-slice');
+  const mCodes = []; for (let i = 0; i < 20; i++) mCodes.push((await pub('POST', { token: tM }, { action: 'message', text: `limit ${i}` }))._status);
+  ok(mCodes.includes(429) && mCodes.indexOf(429) === 16, `twenty messages a day (four already sent), then 429 (${mCodes.join(',')})`, 'msg-limit');
+  await admin({ id: LEAD, set: { portal: { hours: 'Weekdays', messages: [], callRequest: { start: '2099-01-01T15:00:00.000Z' } } } });
+  ok(lead().portal.messages.length === 50 && !lead().portal.callRequest && lead().portal.hours === 'Weekdays', 'a CRM portal write carries the messages forward and never takes messages or a call request from the request', 'msg-carry');
+
+  /* the open times: { slots } and nothing else, start times only */
+  seed(); await admin({ id: LEAD, set: { portal: {} } });
+  const tC = lead().portal.token;
+  const tm = await pub('GET', { token: tC, view: 'times' });
+  const slots = tm._json?.slots || [];
+  ok(tm._status === 200 && Object.keys(tm._json || {}).join(',') === 'slots' && slots.length > 0 && slots.every(x => typeof x === 'string' && new Date(x).toISOString() === x), `?view=times answers exactly { slots }, ISO start times only (${tm._status}, ${slots.length})`, 'times-whitelist');
+  const tmBare = await pub('GET', { token: tC, view: 'times' }, undefined, { bare: true });
+  ok(tmBare._status === 401 && !tmBare._json?.slots, 'the open times need the session: the token alone is 401', 'times-session');
+  const book0 = card(await pub('GET', { token: tC }), 'book');
+  ok(book0?.live === true && book0?.request === '', `the book card says the app's own sheet is live, with no request waiting (${JSON.stringify(book0)})`, 'book-live');
+
+  /* call_request: one of the open times, checked again at the write; one at a time; never books, never a meeting */
+  const before = JSON.stringify({ meeting: lead().meeting, stage: lead().stage, deal: lead().deal });
+  const odd = new Date(Date.parse(slots[0]) + 17 * 60e3).toISOString();
+  const cOdd = await pub('POST', { token: tC }, { action: 'call_request', start: odd });
+  const cPast = await pub('POST', { token: tC }, { action: 'call_request', start: '2020-01-01T15:00:00.000Z' });
+  const cJunk = await pub('POST', { token: tC }, { action: 'call_request', start: 'tomorrow at ten' });
+  ok(cOdd._status === 409 && cPast._status === 409 && cJunk._status === 400 && !lead().portal.callRequest, `a time that is not open is 409, a past one 409, junk 400, and nothing is stored (${cOdd._status}, ${cPast._status}, ${cJunk._status})`, 'call-open');
+  _stores.call_leads.push({ _id: '507f1f77bcf86cd799439063', business: 'Taken Co', stage: 'booked', meeting: (() => { const p = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).formatToParts(new Date(slots[0])).reduce((o, x) => ({ ...o, [x.type]: x.value }), {}); return { date: `${p.year}-${p.month}-${p.day}`, time: `${p.hour}:${p.minute}`, type: 'call' }; })() });
+  const cTaken = await pub('POST', { token: tC }, { action: 'call_request', start: slots[0] });
+  ok(cTaken._status === 409 && !lead().portal.callRequest, `a slot a CRM meeting took since the sheet opened is 409 at the write (${cTaken._status})`, 'call-recheck');
+  const cBare = await pub('POST', { token: tC }, { action: 'call_request', start: slots[1] }, { bare: true });
+  ok(cBare._status === 401 && !lead().portal.callRequest, 'call_request with the token alone is 401', 'call-session');
+  const cOk = await pub('POST', { token: tC }, { action: 'call_request', start: slots[1], leadId: OTHER });
+  const cr = lead().portal.callRequest || {};
+  ok(cOk._status === 200 && Object.keys(cOk._json || {}).sort().join(',') === 'line,ok,request' && cr.start === slots[1] && cr.at && /^cr/.test(cr.taskId || ''), `an open time is stored as portal.callRequest { start, at, taskId } (${cOk._status} ${JSON.stringify(cr)})`, 'call-store');
+  ok(portalTasks().some(t => t.id === cr.taskId && t.text === 'Confirm call with Sharpless Detailing'), 'a task "Confirm call with Sharpless Detailing" on the Portal list', 'call-task');
+  ok(JSON.stringify({ meeting: lead().meeting, stage: lead().stage, deal: lead().deal }) === before && !lead().gcal && !(_stores.settings || []).some(s => s._id === 'gcal'), 'a call request never books: no meeting, no stage, no deal, nothing on Google', 'call-no-book');
+  const cTwo = await pub('POST', { token: tC }, { action: 'call_request', start: slots[2] });
+  ok(cTwo._status === 409 && cTwo._json?.pending === true && lead().portal.callRequest.start === slots[1], `one request at a time: a second is 409 pending and the first stands (${cTwo._status})`, 'call-one');
+  const book1 = card(await pub('GET', { token: tC }), 'book');
+  ok(book1?.request === slots[1], `the book card carries the waiting request for the Home line (${book1?.request})`, 'call-card');
+  const rawCard = JSON.stringify(await pub('GET', { token: tC }));
+  ok(!rawCard.includes(cr.taskId), 'the request\'s task id never leaves the server', 'call-card');
+  /* the CRM: Not this time clears it (and Book it is the same PATCH with the meeting); a client cannot write it */
+  await admin({ id: LEAD, set: { portal: { clearRequest: true } } });
+  ok(lead().portal.callRequest === null, 'clearRequest from the CRM clears the call request', 'call-clear');
+  lead().portal.callRequest = { start: '2020-01-01T15:00:00.000Z', at: '2020-01-01T00:00:00.000Z', taskId: 'crold' };
+  const cAfter = await pub('POST', { token: tC }, { action: 'call_request', start: slots[2] });
+  ok(cAfter._status === 200 && lead().portal.callRequest.start === slots[2], `a request whose time has passed no longer blocks a new one (${cAfter._status})`, 'call-one');
+  const cCodes = []; for (let i = 0; i < 6; i++) { lead().portal.callRequest = null; cCodes.push((await pub('POST', { token: tC }, { action: 'call_request', start: slots[3 + i] }))._status); }
+  ok(cCodes.includes(429), `five call requests a day, then 429 (${cCodes.join(',')})`, 'call-limit');
+
+  /* review: the review link's own validation and consent gate, keyed by the client's review token */
+  seed(); await admin({ id: LEAD, set: { portal: {} } });
+  const tR = lead().portal.token;
+  const rNone = await pub('POST', { token: tR }, { action: 'review', rating: 5, text: 'Rob made the whole thing easy from start to finish.', consent: true });
+  ok(rNone._status === 404, `no review link on the record: the review action is 404 (${rNone._status})`, 'app-review-gate');
+  lead().reviews = { visualize: { token: 'rvTESTreviewtoken0123456789' }, testimonials: [{ id: 'keep1', name: 'Old', text: 'an older review kept', status: 'approved' }] };
+  const rShort = await pub('POST', { token: tR }, { action: 'review', rating: 5, text: 'Great', consent: true });
+  const rStars = await pub('POST', { token: tR }, { action: 'review', rating: 9, text: 'Rob made the whole thing easy from start to finish.', consent: true });
+  const rConsent = await pub('POST', { token: tR }, { action: 'review', rating: 5, text: 'Rob made the whole thing easy from start to finish.', consent: 'yes' });
+  const rBare = await pub('POST', { token: tR }, { action: 'review', rating: 5, text: 'Rob made the whole thing easy from start to finish.', consent: true }, { bare: true });
+  ok(rShort._status === 400 && rStars._status === 400 && rConsent._status === 400 && rBare._status === 401 && lead().reviews.testimonials.length === 1, `the review link's own rules: short text, a rating past five and consent that is not true or false are 400, the token alone 401 (${rShort._status}, ${rStars._status}, ${rConsent._status}, ${rBare._status})`, 'app-review-rules');
+  const rOk = await pub('POST', { token: tR }, { action: 'review', rating: 5, text: 'Rob made the whole thing easy from start to finish.', consent: false, name: 'Someone Else' });
+  const tl = lead().reviews.testimonials;
+  ok(rOk._status === 200 && tl.length === 2 && tl[0].id === 'keep1' && tl[1].name === 'Dan' && tl[1].business === 'Sharpless Detailing' && tl[1].consent === false && tl[1].status === 'pending' && tl[1].rating === 5, `a review lands pending on the record, the older one kept, the name the contact's, consent as sent (${rOk._status} ${JSON.stringify(tl[1] || {}).slice(0, 160)})`, 'app-review-store');
+  const rAgain = await pub('POST', { token: tR }, { action: 'review', rating: 4, text: 'One more review from the same client, ten minutes later.', consent: true });
+  ok(rAgain._status === 429 && lead().reviews.testimonials.length === 2, `the review link's limiter holds through the app: a second within ten minutes is 429 (${rAgain._status})`, 'app-review-limit');
+
+  }
   fs.rmSync(tmp, { recursive: true, force: true });
   return results;
 }

@@ -42,7 +42,8 @@ const TEXT_MIN = 20;
 const TEXT_MAX = 800;
 const uid = () => Math.random().toString(36).slice(2, 10) + Math.random().toString(36).slice(2, 6);
 
-async function clientFor(db, token) {
+/** The record a review lands on, by its review token, with this door's projection (the whole testimonials list it rewrites). */
+export async function reviewLeadFor(db, token) {
   if (!token) return null;
   return db.collection('call_leads').findOne({ 'reviews.visualize.token': token, deleted: { $ne: true } }, { projection: PROJECTION });
 }
@@ -62,7 +63,7 @@ async function publicClient(db, lead) {
 export async function handler(req, res) {
   const db = await getDb();
   const token = tokenStr(req.query?.token);
-  const lead = await clientFor(db, token);
+  const lead = await reviewLeadFor(db, token);
   if (!lead) return notFound(res);
 
   if (req.method === 'GET') {
@@ -78,7 +79,13 @@ export async function handler(req, res) {
     return res.status(200).json({ ...(await publicClient(db, lead)), back: portalPath(lead) }); /* the way back to their own portal (prompt 3 fix) */
   }
 
-  const b = req.body && typeof req.body === 'object' ? req.body : {};
+  return submitReview(db, lead, token, req.body && typeof req.body === 'object' ? req.body : {}, res);
+}
+
+/** One review in, shared (portal revamp): this door's POST and the client app's review action (api/_routes/portal-public.js)
+ *  both come here, so the honeypot, the rating, the length, the consent gate and the two limiters are one piece of code.
+ *  lead is read through reviewLeadFor (this file's projection, the whole testimonials list); token keys the limiters. */
+export async function submitReview(db, lead, token, b, res) {
   // The honeypot: a person never sees the field; anything in it is a bot and the answer is a quiet ok.
   if (String(b.company || '').trim()) return res.status(200).json({ ok: true });
   const rating = Number(b.rating);
