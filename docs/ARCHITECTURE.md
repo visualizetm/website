@@ -147,9 +147,9 @@ scripts/qr-test.mjs.
 
 ## Client portal (client portal, prompt 1)
 
-One link per client, `https://visualizestudio.org/c/<token>`, opening a
-home screen of cards (src/pages/Portal.jsx on App.jsx's standalone branch,
-beside the planner and the review link). Every card is a module in one
+One link per client, now the client app (below, "Client app"), opening an
+app of four tabs over the cards (src/clientapp/portal/, the portal revamp;
+docs/PORTAL-DESIGN.md, "The app"; the old src/pages/Portal.jsx is gone). Every card is a module in one
 registry, `src/shared/portalModules.js`, mirrored byte for byte in
 `api/_lib/portalModules.js` below PORTAL_MODULE_IDS: `{ id, title, order,
 sensitive, defaultState, auto, fields, resolve(client, projects, settings) }`.
