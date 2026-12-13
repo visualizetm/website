@@ -1,4 +1,5 @@
 import { sendPush } from './notify.js';
+import { adminOrigin } from './config.js';
 import { calendlyToken } from './calendly.js';
 import { invoicesOf, invoicesPastDue } from './invoices.js';
 import { zoneDayKey, ZONE } from './zone.js';
@@ -15,7 +16,7 @@ import { zoneDayKey, ZONE } from './zone.js';
  * The three sweeps keep their state in the settings document cronGates (the gate patch they return is merged into it by the
  * caller), never in a new collection. Every push carries a category, which Settings turns on and off (src/shared/pushCategories.js). */
 
-const adminBase = () => process.env.ADMIN_URL || 'https://admin.visualizeclients.com';
+const adminBase = () => adminOrigin();
 export const money = (n) => `$${Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: Number(n) % 1 ? 2 : 0, maximumFractionDigits: 2 })}`;
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 const list = (items, more = 5) => items.slice(0, more).join(', ') + (items.length > more ? `, +${items.length - more} more` : '');

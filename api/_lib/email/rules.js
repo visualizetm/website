@@ -17,6 +17,7 @@
  * is logged with auto true, so the Drafts screen and the record's Emails
  * section say a rule wrote it. */
 import { EMAIL_RULES, sentKeys } from '../taskRules.js';
+import { adminOrigin } from '../config.js';
 import { zoneDayKey } from '../zone.js';
 import { sendPush } from '../notify.js';
 import { templateOf } from './templates.js';
@@ -76,7 +77,7 @@ export async function runEmailRules(db, now = Date.now()) {
 
 /** The run's one push: the drafts, to the Drafts screen. Nothing went out, so nothing says it did. */
 async function finish(db, out, drafted) {
-  const base = process.env.ADMIN_URL || 'https://admin.visualizeclients.com';
+  const base = adminOrigin();
   const n = (k, word) => `${k} ${word}${k === 1 ? '' : 's'}`;
   if (drafted.length) { try { await sendPush(db, { title: `${n(drafted.length, 'email')} ready to send`, body: 'Written for you from today\'s rules. Read each one in Drafts and tap Send.', url: `${base}/drafts`, category: 'email' }); } catch { /* the drafts and their tasks are written */ } }
   return out;

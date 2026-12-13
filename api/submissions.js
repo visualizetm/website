@@ -1,4 +1,5 @@
 import { getDb } from './_lib/mongo.js';
+import { adminOrigin } from './_lib/config.js';
 import { sendPush, sendEmail } from './_lib/notify.js';
 import { orderFromSubmission } from './_lib/orders.js';
 import { route, clientIp } from './_lib/handler.js';
@@ -173,7 +174,7 @@ async function handler(req, res) {
       prefs.pushEnabled === false ? Promise.resolve() : sendPush(await getDb(), {
         title: `New ${kind}: ${who}`,
         body: `${doc.name} · ${doc.email}`,
-        url: `https://admin.visualizeclients.com/?submission=${id}`,
+        url: `${adminOrigin()}/?submission=${id}`,
         kind: 'event',
         category: doc.type === 'review' ? 'client' : 'leads',
       }),
@@ -188,7 +189,7 @@ async function handler(req, res) {
           Phone: doc.phone || 'n/a',
           Type: doc.type,
           ...doc.fields,
-          'Open in Admin': `https://admin.visualizeclients.com/?submission=${id}`,
+          'Open in Admin': `${adminOrigin()}/?submission=${id}`,
         },
       }),
     ]);

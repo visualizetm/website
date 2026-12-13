@@ -981,12 +981,13 @@ for (const width of WIDTHS) {
       /* Less Clutter: the kinds are one Filter sheet (the top bar's Filter on a phone, the Filter button on a computer), not a chip wall. */
       const openFilter = async () => { await page.locator('.sh-top [data-action="filter"], .cal-filter').first().click({ timeout: 3000 }).catch(() => {}); await page.waitForTimeout(350); };
       const closeFilter = async () => { await page.keyboard.press('Escape').catch(() => {}); await page.waitForTimeout(350); };
-      for (const [k, f] of [['meeting', 'Meetings'], ['callback', 'Callbacks'], ['calendly', 'Calendly'], ['scraper', 'New leads']]) {
-        await openFilter(); await page.locator(`[data-opt="kind:${k}"]`).first().click({ timeout: 3000 }).catch(() => {});
-        if (k === 'meeting') await check('calendar: the filter sheet');
+      /* Calendar, Google first: the Filter holds the CRM layer's three switches; each is turned on, checked, and turned off again. */
+      for (const [k, f] of [['tasks', 'Tasks'], ['callbacks', 'Callbacks'], ['posts', 'Content posts']]) {
+        await openFilter(); await page.locator(`[data-opt="crm:${k}"]`).first().click({ timeout: 3000 }).catch(() => {});
+        if (k === 'tasks') await check('calendar: the filter sheet');
         await closeFilter();
-        await check(`calendar day: ${f.toLowerCase()} filter`);
-        await openFilter(); await page.locator(`[data-opt="kind:${k}"]`).first().click({ timeout: 3000 }).catch(() => {}); await closeFilter();
+        await check(`calendar day: ${f.toLowerCase()} layer on`);
+        await openFilter(); await page.locator(`[data-opt="crm:${k}"]`).first().click({ timeout: 3000 }).catch(() => {}); await closeFilter();
       }
       await page.locator('.sh-top [data-action="callback"], .cal-add').first().click({ timeout: 3000 }).catch(() => {});
       await check('calendar: add callback sheet');

@@ -10,6 +10,7 @@
 import fs from 'fs';
 import path from 'path';
 import { pathToFileURL } from 'url';
+import { registerHooks } from 'node:module';
 
 const repoRoot = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 const ROOT = process.env.GCAL_ROOT ? path.resolve(process.env.GCAL_ROOT) : repoRoot;
@@ -114,6 +115,17 @@ seed();
   r = await call('backup', '', 'GET');
   const backup = dump(r._json);
   ok(r._status === 200 && !backup.includes(doc.token) && !(r._json?.collections?.settings || []).some(x => x._id === 'gcal'), 'the backup leaves the calendar connection out');
+  /* Calendar job, part A, fix 2: no stored secret rides in the backup. The Gmail token, a caller's passcode, and any token field
+     planted anywhere in a record are scanned for by name and by value. */
+  _stores.team = [{ _id: 'billy', name: 'Billy', passHash: 'hash-not-real', passSalt: 'salt-not-real', version: 1 }];
+  _stores.call_leads.push({ _id: 'LSECRET', business: 'Secret Shop', integrations: { refreshToken: 'rt-planted-not-real', accessToken: 'at-planted-not-real', note: 'kept' } });
+  r = await call('backup', '', 'GET');
+  const b2 = dump(r._json);
+  ok(r._status === 200 && !b2.includes('v1.gmail.stays.here') && settingsDoc('emails').gmail.token === 'v1.gmail.stays.here', 'the backup leaves the Gmail refresh token out (the stored one is untouched)');
+  ok((r._json?.collections?.settings || []).find(x => x._id === 'emails')?.gmail?.email === 'gmail@visualize.example', 'the Gmail address and date still ride along, only the token goes');
+  ok(!/"(refreshToken|refresh_token|accessToken|access_token|passHash|passSalt|token)"/.test(JSON.stringify(r._json.collections.settings)) && !/"(refreshToken|refresh_token|accessToken|access_token|passHash|passSalt)"/.test(b2), 'no refreshToken, accessToken, passHash or passSalt key anywhere in the backup');
+  ok(!b2.includes('rt-planted-not-real') && !b2.includes('at-planted-not-real') && !b2.includes('hash-not-real') && !b2.includes('salt-not-real') && b2.includes('Secret Shop') && b2.includes('"note":"kept"'), 'a token planted in a record is dropped, the rest of the record kept');
+  _stores.call_leads = _stores.call_leads.filter(x => x._id !== 'LSECRET'); delete _stores.team;
   r = await email('gcal', 'POST', { action: 'disconnect' });
   ok(r._status === 200 && !settingsDoc('gcal') && settingsDoc('emails').gmail.token === 'v1.gmail.stays.here' && r._json.state === 'not-connected', 'Disconnect deletes the token only (Gmail stays)');
   ok(writes().filter(c => c.method === 'DELETE').length === 0, 'Disconnect touches no event');
@@ -172,6 +184,31 @@ const LEAD_A = '64b000000000000000000a01'; const LEAD_B = '64b000000000000000000
 const leadSeed = (id, extra = {}) => ({ _id: id, business: id === LEAD_A ? 'Pat Bakery' : 'Lou Plumbing', askFor: id === LEAD_A ? 'Pat Gray' : 'Lou', email: id === LEAD_A ? 'pat@bakery.example' : '', phone: '(302) 555-0101', stage: 'new', callStatus: 'not-called', callLog: [], checklists: [], notes: 'Rob only: owes the old designer money', score: 82, source: 'scraper', ...extra });
 const ev = (startIso, endIso, extra = {}) => ({ id: `e${Math.random().toString(36).slice(2, 8)}`, status: 'confirmed', start: { dateTime: startIso }, end: { dateTime: endIso }, summary: 'Dentist, private', ...extra });
 const DAY = 864e5;
+
+section('1c. the admin origin (a schemeless ADMIN_URL)');
+{
+  const { adminOrigin } = await load('_lib/config.js');
+  const was = process.env.ADMIN_URL;
+  const at = (v, req) => { if (v === undefined) delete process.env.ADMIN_URL; else process.env.ADMIN_URL = v; return adminOrigin(req); };
+  ok(at('admin.visualizeclients.com') === 'https://admin.visualizeclients.com', 'admin.visualizeclients.com gets its https://');
+  ok(at('https://admin.visualizeclients.com/') === 'https://admin.visualizeclients.com', 'a trailing slash is dropped');
+  ok(at('') === 'https://admin.visualizeclients.com' && at(undefined) === 'https://admin.visualizeclients.com', 'empty falls back to the admin host');
+  ok(at('', { headers: { host: 'admin.preview.example' } }) === 'https://admin.preview.example', 'empty with a request falls back to the request host, https');
+  process.env.ADMIN_URL = 'admin.visualizeclients.com';
+  let r = await email('gcal', 'POST', { action: 'connect' });
+  const ru = r._json?.url ? new URL(r._json.url).searchParams.get('redirect_uri') : '';
+  ok(ru === 'https://admin.visualizeclients.com/api/settings/gmail/callback', `with ADMIN_URL set without its scheme, the Calendar redirect_uri is still https (${ru})`);
+  r = await email('gmail', 'POST', { action: 'connect' });
+  const gu = r._json?.url ? new URL(r._json.url).searchParams.get('redirect_uri') : '';
+  ok(gu === 'https://admin.visualizeclients.com/api/settings/gmail/callback', `and so is Gmail's (${gu})`);
+  r = await email('gmail-callback', 'GET', undefined, { code: 'bad-code', state: G.gcalState() });
+  ok(/^https:\/\/admin\.visualizeclients\.com\/settings\/emails\?gcal=/.test(r._headers.Location || ''), `the callback's Location is an absolute https URL (${r._headers.Location})`);
+  const readers = [];
+  const walk = (d) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); if (e.isDirectory()) walk(p); else if (/\.js$/.test(e.name) && fs.readFileSync(p, 'utf8').includes('process.env.ADMIN_URL')) readers.push(path.relative(apiDst, p)); } };
+  walk(apiDst);
+  ok(readers.join() === '_lib/config.js', `adminOrigin is the one reader of ADMIN_URL (${readers.join(', ')})`);
+  if (was === undefined) delete process.env.ADMIN_URL; else process.env.ADMIN_URL = was;
+}
 
 section('2. open times minus Google');
 seed();
@@ -440,6 +477,99 @@ seed();
   ok(r._status === 200 && lead(LEAD_A).meeting?.gcal?.eventId === 'evt123abc', `an open slot books and lands on Google (${r._status})`);
   ok(evWrites().every(c => !('attendees' in (c.body || {})) && new URL(c.url).searchParams.get('sendUpdates') === 'none') && !/Bring the truck photos/.test(dump(evWrites().map(c => c.body))), 'no attendee, no notice, and the note stays out of the event');
   ok(!('attendees' in lead(LEAD_A)), 'an attendee in the request is not a field the lead knows');
+}
+
+section('5. a task with a time on Google (Calendar job)');
+seed();
+{
+  process.env.GMAIL_CLIENT_ID = 'client-id-not-real.apps.googleusercontent.com'; process.env.GMAIL_CLIENT_SECRET = 'GOCSPX-not-real';
+  _stores.call_leads = [leadSeed(LEAD_A, { stage: 'client', checklists: [{ id: 'l1', name: 'Tasks', items: [{ id: 'old1', text: 'Old task', done: false, due: '2026-12-20T14:00:00.000Z' }] }] })];
+  await connectNow(); calls.length = 0;
+  const T = (over = {}) => ({ id: 't1', text: 'Send the proof', done: false, due: '2026-12-16T14:00:00.000Z', gcal: true, ...over });
+  const lists = (...items) => [{ id: 'l1', name: 'Tasks', items: [{ id: 'old1', text: 'Old task', done: false, due: '2026-12-20T14:00:00.000Z' }, ...items] }];
+  const stored = (tid = 't1') => (lead(LEAD_A).checklists || []).flatMap(l => l.items).find(i => i.id === tid);
+  let r = await patchLead(LEAD_A, { checklists: lists(T({ gcalEventId: 'forgedByTheRequest' })) });
+  let w = evWrites();
+  ok(r._status === 200 && w.length === 1 && w[0].method === 'POST', `a new task with the switch on makes one Google event (${w.map(x => x.method).join(',')})`);
+  const body = w[0]?.body || {};
+  const q = w[0] ? new URL(w[0].url).searchParams : new URLSearchParams();
+  ok(body.summary === 'Send the proof' && /\/clients\/[^/]+\/tasks/.test(body.description || '') && /^https:\/\//.test(String(body.description || '').split(': ')[1] || ''), `the title is the task, the description links the record (${dump(body.description)})`);
+  ok(new Date(body.end?.dateTime) - new Date(body.start?.dateTime) === 30 * 60e3 && body.start?.dateTime === '2026-12-16T14:00:00.000Z', 'thirty minutes at the task\'s time');
+  ok(!body.attendees && !body.conferenceData && q.get('sendUpdates') === 'none' && !q.get('conferenceDataVersion'), 'nobody invited, no Meet link, sendUpdates none');
+  ok(stored()?.gcalEventId === 'evt123abc' && !stored()?.gcalPending && Array.isArray(r._json.checklists), `the event id is the server's, the request's forged one dropped (${stored()?.gcalEventId})`);
+  calls.length = 0;
+  r = await patchLead(LEAD_A, { checklists: lists(T({ text: 'Send the proof' })) });
+  ok(evWrites().length === 0 && stored()?.gcalEventId === 'evt123abc', 'a write that changes nothing for Google sends nothing, and keeps the event id the request did not carry');
+  r = await patchLead(LEAD_A, { checklists: lists(T({ due: '2026-12-17T15:30:00.000Z' })) });
+  w = evWrites();
+  ok(w.length === 1 && w[0].method === 'PATCH' && w[0].url.includes('/events/evt123abc') && w[0].body?.start?.dateTime === '2026-12-17T15:30:00.000Z' && new URL(w[0].url).searchParams.get('sendUpdates') === 'none', 'moving the time moves the event');
+  calls.length = 0;
+  r = await patchLead(LEAD_A, { checklists: lists(T({ due: '2026-12-17T15:30:00.000Z', done: true })) });
+  w = evWrites();
+  ok(w.length === 1 && w[0].method === 'DELETE' && w[0].url.includes('/events/evt123abc') && !stored()?.gcalEventId, 'finishing the task deletes the event');
+  calls.length = 0;
+  r = await patchLead(LEAD_A, { checklists: lists(T({ id: 't2', text: 'Call the printer' })) });
+  r = await patchLead(LEAD_A, { checklists: lists(T({ id: 't2', text: 'Call the printer', due: '' })) });
+  w = evWrites();
+  ok(w.length === 2 && w[1].method === 'DELETE' && !stored('t2')?.gcalEventId, 'clearing the time deletes the event');
+  r = await patchLead(LEAD_A, { checklists: lists(T({ id: 't3' })) }); calls.length = 0;
+  r = await patchLead(LEAD_A, { checklists: lists() });
+  w = evWrites();
+  ok(w.length === 1 && w[0].method === 'DELETE' && !stored('t3'), 'deleting the task deletes its event: none is left behind');
+  calls.length = 0;
+  r = await patchLead(LEAD_A, { checklists: lists(T({ id: 't4', gcal: false })) });
+  ok(evWrites().length === 0 && !stored('t4')?.gcalEventId, 'with the switch off nothing goes to Google');
+  /* Google failing never blocks the task: Retry later. */
+  G_.__g.apiOff = true; calls.length = 0;
+  r = await patchLead(LEAD_A, { checklists: lists(T({ id: 't5', text: 'Order the cards' })) });
+  ok(r._status === 200 && stored('t5')?.text === 'Order the cards' && stored('t5')?.gcalPending === 'create' && !stored('t5')?.gcalEventId, `Google refusing leaves the task written and owed (${stored('t5')?.gcalPending})`);
+  r = await call('call-leads', '', 'PATCH', { action: 'gcal-task-retry', id: LEAD_A });
+  ok(r._status === 502 && stored('t5')?.gcalPending === 'create', 'Retry while Google still refuses says so and keeps it owed');
+  G_.__g.apiOff = false;
+  r = await call('call-leads', '', 'PATCH', { action: 'gcal-task-retry', id: LEAD_A });
+  ok(r._status === 200 && stored('t5')?.gcalEventId === 'evt123abc' && !stored('t5')?.gcalPending, 'Retry once Google answers puts it on the calendar');
+  G_.__g.apiOff = true; calls.length = 0;
+  r = await patchLead(LEAD_A, { checklists: lists() });
+  ok(r._status === 200 && (lead(LEAD_A).gcalTaskOwed || []).includes('evt123abc'), 'a delete Google refuses is owed on the record, not forgotten');
+  G_.__g.apiOff = false; calls.length = 0;
+  r = await patchLead(LEAD_A, { checklists: lists() });
+  ok(evWrites().some(x => x.method === 'DELETE' && x.url.includes('evt123abc')) && !(lead(LEAD_A).gcalTaskOwed || []).length, 'and Rob\'s next write to that record deletes it');
+  /* A project's task, the same way. */
+  _stores.projects = [{ _id: '507f1f77bcf86cd799439aa1', leadId: LEAD_A, name: 'Website', checklists: [] }]; calls.length = 0;
+  r = await call('projects', '', 'PATCH', { id: '507f1f77bcf86cd799439aa1', set: { checklists: [{ id: 'p1', name: 'Tasks', items: [T({ id: 'pt1' })] }] } });
+  const pt = (_stores.projects[0].checklists || []).flatMap(l => l.items).find(i => i.id === 'pt1');
+  ok(r._status === 200 && evWrites().length === 1 && pt?.gcalEventId === 'evt123abc', 'a project task goes on Google the same way');
+  /* No cron and no background job ever writes an event. */
+  _stores.call_leads.push(leadSeed(LEAD_B, { stage: 'client', checklists: [{ id: 'c1', name: 'Tasks', items: [T({ id: 'cr1' }), T({ id: 'cr2', done: true, gcalEventId: 'evtLeftOnGoogle' }), T({ id: 'cr3', gcalPending: 'create' })] }] }));
+  calls.length = 0;
+  const cronHeaders = { authorization: 'Bearer cron-test-secret', 'x-forwarded-for': '203.0.113.9' };
+  const ran = [];
+  for (const name of ['_routes/cron-daily.js', '_routes/cron-reminders.js']) {
+    const h = (await load(name)).handler; const res = fakeRes();
+    try { await h({ method: 'GET', query: {}, headers: cronHeaders, url: '/api/cron', socket: {} }, res); ran.push(res._status); } catch (e) { ran.push(`threw ${String(e?.message || e).slice(0, 60)}`); }
+  }
+  ok(ran.every(x => x === 200), `both crons ran to the end (${ran.join(', ')})`);
+  ok(evWrites().length === 0, `the crons write no Google event, whatever the tasks say (${evWrites().map(x => x.method).join(',') || 'none'})`);
+}
+
+section('5b. the Calendar\'s layers (src/lib/calendarLayers.js)');
+{
+  registerHooks({ resolve(specifier, context, next) { try { return next(specifier, context); } catch (e) { if (e?.code === 'ERR_MODULE_NOT_FOUND' && /^\.\.?\//.test(specifier)) return next(`${specifier}.js`, context); throw e; } } });
+  const L = await import(pathToFileURL(path.join(ROOT, 'src', 'lib', 'calendarLayers.js')).href);
+  const g = { id: 'g:1', kind: 'google', at: 1 };
+  const m = { id: 'mt', kind: 'meeting', at: 2, lead: { meeting: { gcal: { eventId: 'e1' } } } };
+  const cb = { id: 'cb', kind: 'callback', at: 3 }; const tk = { id: 'tk', kind: 'task', at: 4 }; const po = { id: 'po', kind: 'post', at: 5 }; const bill = { id: 'b', kind: 'bill', at: 6 }; const cal = { id: 'c', kind: 'calendly', at: 7 };
+  const off = L.splitLayers([g, m, cb, tk, po, bill, cal], new Set());
+  ok(off.main.map(e => e.id).join() === 'g:1,mt' && off.crm.length === 0, `layers off: the main view is the Google event and the booked meeting only (${off.main.map(e => e.id).join()})`);
+  const on = L.splitLayers([g, m, cb, tk, po, bill, cal], new Set(['tasks', 'callbacks', 'posts']));
+  ok(on.crm.map(e => e.id).join() === 'cb,tk,po' && on.crm.every(e => e.crm === true) && !on.main.some(e => ['callback', 'task', 'post', 'bill', 'calendly'].includes(e.kind)), 'layers on: callbacks, tasks and posts draw as CRM items, never on the main view; bills and Calendly never draw');
+  const tasks = L.taskEvents([{ _id: 'L1', business: 'Kims', stage: 'client', checklists: [{ id: 'x', items: [{ id: 'a', text: 'On Google', due: '2026-12-16T14:00:00Z', gcal: true, gcalEventId: 'e9' }, { id: 'b', text: 'Not on Google', due: '2026-12-16T15:00:00Z' }] }] }], [], Date.parse('2026-12-10T00:00:00Z'));
+  ok(tasks.map(t => t.title).join() === 'Not on Google', 'a task already on Google is not drawn again by the CRM layer');
+  const store = { v: null, getItem() { return this.v; }, setItem(k, v) { this.v = v; } };
+  L.writeLayers(new Set(['callbacks', 'nonsense']), store);
+  ok([...L.readLayers(store)].join() === 'callbacks' && L.readLayers({ getItem() { throw new Error('private'); } }).size === 0, 'the switches are remembered on the device, unknown ids dropped, an unreadable store reads as all off');
+  const chips = L.calendarChips({ main: [{ at: 10 }, { at: 20 }], crm: [{ at: 15, overdue: true }], layersOn: 0, from: 0, to: 100, now: 5 });
+  ok(chips.meetings.count === 2 && chips.dueToday === null && chips.overdue === null, 'with the layer off the chips are meetings only');
 }
 
 /* LATER SECTIONS */

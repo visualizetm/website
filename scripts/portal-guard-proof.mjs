@@ -18,6 +18,7 @@ const PM = '_lib/portalModules.js';
 const ST = '_routes/settings.js';
 const CA = '_lib/calendly.js';
 const CS = '_lib/clientSession.js'; // the client app's session (client app job): the cookie that unlocks now
+const RP = '_routes/review-public.js'; // the review link's door: the app's review action runs its submitReview (portal revamp)
 const CD = '_lib/clientDevices.js'; // the device toggle, shared by the portal and the planner (Planner v2)
 const CUTS = {
   mint: [[CL, "token: !mint ? had.token : randomBytes(18).toString('base64url'),", "token: !mint ? had.token : randomBytes(6).toString('base64url'),"]],
@@ -35,7 +36,7 @@ const CUTS = {
   'view-count': [[PP, "'portal.views': (Number(lead.portal?.views) || 0) + 1,", "'portal.views': Number(lead.portal?.views) || 0,"]],
   'view-debounce': [[PP, "    if (!st.exceeded) {", "    if (true) { // cut"]],
   'auto-empty': [[PM, "    if (!data) continue;", "    if (!data) data = {};"]],
-  'home-status': [[PM, "      return { status: p ? `${str(p.name, 80) || 'Your project'}: ${STAGE_LABELS[p.stage] || 'In progress'}` : 'All set' };", "      return { status: 'All set' };"]],
+  'home-status': [[PM, "      return { status: p ? `${str(p.name, 80) || 'Your project'}: ${STAGE_LABELS[p.stage] || 'In progress'}` : 'All set', delivered:", "      return { status: 'All set', delivered:"]],
   'state-off': [[PM, "    if (portalStateOf(client, m.id, m) === 'off') continue;", "    if (portalStateOf(client, m.id, m) === 'never') continue;"]],
   'state-on-empty': [[PM, "    if (!data) continue;", "    if (!data && portalStateOf(client, m.id, m) !== 'on') continue; data = data || {};"]],
   'modules-merge': [[CL, "        modules: { ...(had.modules && typeof had.modules === 'object' ? had.modules : {}), ...(asked.modules || {}) },", "        modules: { ...(asked.modules || {}) },"]],
@@ -110,7 +111,7 @@ const CUTS = {
   'reorder-price': [[PM, "const price = Array.isArray(p.sizes) && p.sizes.length ? p.sizes[0].price : p.price;", "const price = 0;"]],
   'reorder-package': [[PM, "if ((p.deliveredAt || p.stage === 'delivered') && PRINT_PACKAGES[p.packageId]) PRINT_PACKAGES[p.packageId].forEach(id => had.add(id));", "void p;"]],
   'reorder-order': [[PP, "priceTotal: Math.round(pick.price * qty * 100) / 100,", "priceTotal: 0,"]],
-  'reorder-task': [[PP, "  await db.collection('call_leads').updateOne({ _id: lead._id }, { $set: { checklists: lists, updatedAt: new Date() } });\n  try {\n    const base = process.env.ADMIN_URL || 'https://admin.visualizeclients.com';\n    await sendPush(db, { title: `Print reorder", "  void lists;\n  try {\n    const base = process.env.ADMIN_URL || 'https://admin.visualizeclients.com';\n    await sendPush(db, { title: `Print reorder"]],
+  'reorder-task': [[PP, "  await db.collection('call_leads').updateOne({ _id: lead._id }, { $set: { checklists: lists, updatedAt: new Date() } });\n  try {\n    const base = adminOrigin();\n    await sendPush(db, { title: `Print reorder", "  void lists;\n  try {\n    const base = adminOrigin();\n    await sendPush(db, { title: `Print reorder"]],
   'reorder-own': [[PP, "    const pick = picks.find(p => p.id === String(w?.id || ''));", "    const pick = picks.find(p => p.id === String(w?.id || '')) || { id: String(w?.id || ''), label: String(w?.id || ''), price: 30 };"]],
   'reorder-qty': [[PP, "    if (!Number.isInteger(qty) || qty < 1 || qty > REORDER_MAX_QTY) return res.status(400).json({ error: `quantity must be 1 to ${REORDER_MAX_QTY}` });", "    if (!(qty > 0)) return res.status(400).json({ error: `quantity must be 1 to ${REORDER_MAX_QTY}` });"]],
   'reorder-limit': [[PP, "const REORDER_MAX = 5;", "const REORDER_MAX = 50;"]],
@@ -151,6 +152,40 @@ const CUTS = {
   'activity-card': [[PP, "  if (!PORTAL_MODULE_IDS.includes(cardId) && cardId !== 'pin') return res.status(400).json({ error: 'card required' });\n", ""]],
   'activity-cap': [[PP, "const ACTIVITY_KEPT = 50;", "const ACTIVITY_KEPT = 500;"]],
   'activity-carry': [[CL, "        activity: Array.isArray(had.activity) ? had.activity : [], // the ring of views and taps, written only by the public door\n", ""]],
+  /* Portal revamp, the registry (milestone 5): the invoices card, What you get, Your website, the feed and the back image. */
+  'invoices-summary': [[PM, "      const line = left <= 0 ? 'Paid in full. Thank you!' : live ?", "      const line = left <= 0 ? 'Paid in full. Thank you!' : false ?"]],
+  'invoices-rows': [[PM, "      const rows = sent.sort((a, b) => (dateOf(a.l.dueAt) || '9999').localeCompare(dateOf(b.l.dueAt) || '9999')).slice(0, 30)", "      const rows = sent.slice(0, 30)"]],
+  'invoices-private': [[PM, "        return { id: `r${i + 1}`, label:", "        return { id: str(l.id, 40), label:"]],
+  'progress-included': [[PM, ".map(d => ({ label: str(d.label, 120), done: !!d.done }));", ".map(d => ({ label: str(d.label, 120), done: !!d.done, url: str(d.url || d.link, 400) }));"]],
+  'progress-site': [[PM, "export const siteUrlOf = (client) => { for (const u of [client?.links?.website, client?.showcase?.website?.url]) if (/^https:\\/\\/[^\\s]+$/i.test(String(u || ''))) return str(u, 400); return ''; };", "export const siteUrlOf = (client) => str(client?.links?.website || client?.showcase?.website?.url, 400);"]],
+  'home-feed': [[PM, "out.push({ id: str(id, 60), at: iso, text: str(text, 140) });", "out.push({ id: str(id, 60), at: iso, text: str(text, 140), by: 'rob' });"]],
+  'approval-back': [[CL, "back: link(a?.back, 600),", "back: String(a?.back || '').slice(0, 600),"]],
+  /* Portal revamp: the three door actions (message, call_request, review), the open times read and the CRM's carry and clear. */
+  'msg-whitelist': [[PP, "return res.status(200).json({ ok: true, line: 'Sent. I usually reply the same day.' });", "return res.status(200).json({ ok: true, line: 'Sent. I usually reply the same day.', messages: lead.portal?.messages || [] });"]],
+  'msg-shape': [[PP, "const plainText = (v) => String(v ?? '').replace(/<\\/?[a-z!][^>]*>/gi, '')", "const plainText = (v) => String(v ?? '')"]],
+  'msg-session': [[PP, "await db.collection('call_leads').updateOne({ _id: lead._id }, { $set: { checklists: lists, updatedAt: new Date() }, $push: { 'portal.messages'", "await db.collection('call_leads').updateOne({ _id: b.leadId || lead._id }, { $set: { checklists: lists, updatedAt: new Date() }, $push: { 'portal.messages'"]],
+  'msg-task': [[PP, "const lists = portalTask(lead, { text: `Reply to ${business}`, note: text.slice(0, 300) });", "const lists = lead.checklists || [];"]],
+  'msg-cap': [[PP, "  if (text.length > MESSAGE_MAX) return res.status(400).json({ error: `keep it to ${MESSAGE_MAX} characters` });\n", ""]],
+  'msg-slice': [[PP, "$slice: -MESSAGES_KEPT", "$slice: -500"]],
+  'msg-limit': [[PP, "const MESSAGE_RATE = 20;", "const MESSAGE_RATE = 2000;"]],
+  'msg-carry': [[CL, "        messages: Array.isArray(had.messages) ? had.messages : [], // Message Rob (portal revamp): written only by the public door\n", ""]],
+  'times-whitelist': [[PP, "return res.status(200).json({ slots: open.slots.slice(0, 80) });", "return res.status(200).json(open);"]],
+  'times-session': [[PP, "  const lead = await clientFor(db, req);\n  if (lead?.signIn) return signInFirst(res);", "  if (req.query?.view === 'times') return times(db, 'anyone', res);\n  const lead = await clientFor(db, req);\n  if (lead?.signIn) return signInFirst(res);"]],
+  'book-live': [[PP, "meeting, bookLive: true };", "meeting };"]],
+  'call-open': [[PP, "if (!open.slots.includes(start) || await slotBusyNow(db, atMs) === true)", "if (await slotBusyNow(db, atMs) === true)"]],
+  'call-recheck': [[PP, "  const open = await openTimes(db, await teamDoc(db), now);\n  if (!open.slots.includes(start)", "  const open = { slots: [start] };\n  if (!open.slots.includes(start)"]],
+  'call-session': [[PP, "  const lead = await clientFor(db, req);\n  if (lead?.signIn) return signInFirst(res);", "  if (req.body?.action === 'call_request') { const l = await db.collection('call_leads').findOne({ 'portal.token': String(req.query?.token || '') }); if (l) return callRequest(db, l, l.portal.token, req.body, res); }\n  const lead = await clientFor(db, req);\n  if (lead?.signIn) return signInFirst(res);"]],
+  'call-store': [[PP, "{ $set: { 'portal.callRequest': { start, at: new Date(now).toISOString(), taskId }, checklists: lists,", "{ $set: { 'portal.callRequest': { start, at: new Date(now).toISOString() }, checklists: lists,"]],
+  'call-task': [[PP, "const lists = portalTask(lead, { id: taskId, text: `Confirm call with ${business}`,", "const lists = portalTask(lead, { text: `Confirm call with ${business}`,"]],
+  'call-no-book': [[PP, "{ $set: { 'portal.callRequest': { start, at: new Date(now).toISOString(), taskId },", "{ $set: { meeting: { date: start.slice(0, 10), time: '10:00', type: 'call' }, 'portal.callRequest': { start, at: new Date(now).toISOString(), taskId },"]],
+  'call-one': [[PP, "  if (had?.start && Date.parse(had.start) > now) return res.status(409)", "  if (had?.start && Date.parse(had.start) < 0) return res.status(409)"]],
+  'call-limit': [[PP, "const CALL_RATE = 5;", "const CALL_RATE = 500;"]],
+  'call-card': [[PM, "      const request = asked && Date.parse(asked) > Date.now() ? asked : '';", "      const request = asked && Date.parse(asked) > Date.now() ? client.portal.callRequest : '';"]],
+  'call-clear': [[CL, "callRequest: asked.clearRequest ? null : (had.callRequest", "callRequest: (had.callRequest"]],
+  'app-review-gate': [[PP, "  const full = rtoken ? await reviewLeadFor(db, rtoken) : null;", "  const full = await db.collection('call_leads').findOne({ _id: lead._id });"]],
+  'app-review-rules': [[PP, "{ rating: b.rating, text: b.text, consent: b.consent,", "{ rating: b.rating, text: b.text, consent: b.consent === 'yes' ? true : b.consent,"], [RP, "  if (text.length < TEXT_MIN) return res.status(400)", "  if (text.length < 0) return res.status(400)"]],
+  'app-review-store': [[PP, "  const name = String(full.askFor || '')", "  const name = String(b.name || full.askFor || '')"]],
+  'app-review-limit': [[PP, "return submitReview(db, full, rtoken, {", "return submitReview(db, full, `${rtoken}${Math.random()}`, {"]],
   'profile-shape': [[ST, "  calendlyLink: safeUrl(d.calendlyLink, 400),", "  calendlyLink: String(d.calendlyLink || ''),"]],
 };
 

@@ -234,6 +234,13 @@ export async function insertEvent(db, { summary, description, startMs, endMs, re
   if (!r.ok) return { ok: false, problem: r.problem };
   return { ok: true, event: eventFields(r.data) };
 }
+/** A task's event (Calendar job, task to Google): 30 minutes, no Meet link, no attendee, sendUpdates none. { ok, event } or { ok: false, problem }. */
+export async function insertTaskEvent(db, { summary, description, startMs, endMs }) {
+  const body = { summary, description, start: { dateTime: new Date(startMs).toISOString(), timeZone: ZONE }, end: { dateTime: new Date(endMs).toISOString(), timeZone: ZONE } };
+  const r = await api(db, 'POST', '/events', { query: { sendUpdates: 'none' }, body });
+  if (!r.ok) return { ok: false, problem: r.problem };
+  return { ok: true, event: eventFields(r.data) };
+}
 /** Move an event: the new start and end. sendUpdates all only when the lead was invited (Rob confirmed that send). */
 export async function moveEvent(db, eventId, { startMs, endMs, notify = false }) {
   const r = await api(db, 'PATCH', `/events/${encodeURIComponent(eventId)}`, { query: { sendUpdates: notify ? 'all' : 'none' }, body: { start: { dateTime: new Date(startMs).toISOString(), timeZone: ZONE }, end: { dateTime: new Date(endMs).toISOString(), timeZone: ZONE } } });

@@ -71,11 +71,13 @@ for (const width of [390, 1280]) {
     ok(await until(page, '.v-field-msg--error:has-text("did not match")') && await page.locator('.v-field-msg--error[role="alert"]').count() === 1, 'a wrong code is said in the field, in a live alert');
     await code.fill(APP_CODE);
     await page.getByRole('button', { name: 'Sign in' }).click();
-    ok(await until(page, '.pt-cards') && /\/app$/.test(page.url()), 'the right code lands on the panel: the portal\'s cards');
+    ok(await until(page, '.pa-root[data-tab="home"] .pa-hello') && /\/app$/.test(page.url()), 'the right code lands on the panel: the portal app\'s Home');
     ok(await ls(page, 'vz_app_id') === APP_IDENTIFIER && !JSON.stringify(await page.evaluate(() => ({ ...localStorage }))).includes(APP_CODE), 'the phone or email is kept on the device, the code never is');
     await go(page, '/app');
-    ok(await until(page, '.pt-cards'), 'a reload stays signed in');
-    await page.locator('.pt-settings-link').click();
+    ok(await until(page, '.pa-root[data-tab="home"] .pa-hello'), 'a reload stays signed in');
+    await page.getByRole('button', { name: 'You', exact: true }).click();
+    await until(page, '.pa-root[data-tab="you"]');
+    await page.locator('[data-section="settings"] .pa-row').click();
     ok(await until(page, '.ca-page') && /\/app\/settings$/.test(page.url()) && /Signed in as Damian/.test(await page.locator('.ca-who').innerText()), 'Settings opens from the panel and says who is signed in');
     const signOut = page.getByRole('button', { name: 'Sign out' });
     const last = await page.evaluate(() => { const els = [...document.querySelectorAll('.ca-page-body button, .ca-page-body a')]; return els[els.length - 1]?.textContent?.trim(); });
@@ -109,9 +111,9 @@ for (const width of [390, 1280]) {
     await page.getByRole('button', { name: 'Save my code' }).click();
     ok(await until(page, 'text=Keep me on your Home Screen.'), 'once the code is set, the Add to Home Screen card shows');
     await page.getByRole('button', { name: 'Done' }).click();
-    ok(await until(page, '.pt-cards') && await ls(page, 'vz_app_a2hs') === 'seen', 'Done lands on the panel and the card is gone for good on this device');
+    ok(await until(page, '.pa-root[data-tab="home"] .pa-hello') && await ls(page, 'vz_app_a2hs') === 'seen', 'Done lands on the panel and the card is gone for good on this device');
     await go(page, `/app/c/${PORTAL_TOKEN}`);
-    ok(await until(page, '.pt-cards') && /\/app$/.test(page.url()), 'the same client\'s link on a signed in device goes straight in');
+    ok(await until(page, '.pa-root[data-tab="home"] .pa-hello') && /\/app$/.test(page.url()), 'the same client\'s link on a signed in device goes straight in');
     await ctx.close();
   }
 
@@ -137,9 +139,9 @@ for (const width of [390, 1280]) {
   /* An iPhone in Safari: the one line instead of the pings switch. */
   {
     const { ctx, page } = await fresh(width, { client: PORTAL_TOKEN, noPush: true, ua: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1' });
-    await go(page, '/app');
-    await until(page, '.pt-cards');
-    ok(await page.locator('.pt-card:has(#pt-push-h)').filter({ hasText: 'Add me to your Home Screen to get pings.' }).count() === 1 && await page.locator('.pt-switch').count() === 0, 'iPhone in Safari: the Notifications card is one line, Add me to your Home Screen to get pings, and no switch');
+    await go(page, '/app/you');
+    await until(page, '.pa-root[data-tab="you"]');
+    ok(await page.locator('[data-section="alerts"]').filter({ hasText: 'Add me to your Home Screen to get pings.' }).count() === 1 && await page.locator('.pa-push').count() === 0, 'iPhone in Safari: Alerts on this phone is one line, Add me to your Home Screen to get pings, and no switch');
     await go(page, '/app/settings');
     ok(await until(page, 'text=Add me to your Home Screen to get pings.'), 'Settings says the same');
     await ctx.close();
@@ -163,6 +165,29 @@ for (const width of [390, 1280]) {
     await ctx.close();
   }
 
+  /* Portal revamp, Rob's side: a time the client asked for is a row on the Portal card with Book it and Not this time; Book it is
+   * one lead PATCH (the meeting, the slot checked again, the request cleared, the Confirm call task done) and never an invite.
+   * Their messages show newest first. */
+  {
+    const { ctx, page } = await fresh(width, { admin: true });
+    const writes = [];
+    page.on('request', (r) => { if (!['GET', 'HEAD'].includes(r.method()) && /\/api\/admin\//.test(r.url())) writes.push(`${r.method()} ${new URL(r.url()).pathname} ${r.postData() || ''}`); });
+    await go(page, '/admin/clients?open=L12');
+    ok(await until(page, '.rc-ws-card--portal .rc-ws-ask') && /asked for /.test(await page.locator('.rc-ws-ask-line').innerText()), `the Portal card shows the waiting request (${(await page.locator('.rc-ws-ask-line').innerText().catch(() => '')).trim()})`);
+    const msgs = await page.locator('.rc-ws-card--portal .rc-ws-msg-text').allInnerTexts();
+    ok(msgs.length === 2 && /Thursday/.test(msgs[0]) && /logo/.test(msgs[1]), `their messages, newest first (${msgs.join(' | ')})`);
+    const bookBox = await page.locator('.rc-ws-book').boundingBox();
+    ok(bookBox && bookBox.height >= 44, `Book it is a 44px target (${bookBox?.height})`);
+    await page.locator('.rc-ws-book').click();
+    await page.waitForTimeout(800);
+    const patches = writes.filter(w => w.startsWith('PATCH /api/admin/call-leads') && w.includes('"id":"L12"')); // the app's own background writes (a deal's checkpoint on another record) are not this tap's
+    const b = (() => { try { return JSON.parse(patches[0].split(' ').slice(2).join(' ')); } catch { return {}; } })();
+    ok(patches.length === 1 && b.checkSlot === true && b.set?.meeting?.date && b.set?.meeting?.time && b.set?.portal?.clearRequest === true && b.notify !== true, `Book it is one PATCH: the meeting, checkSlot and clearRequest, no notify (${patches.length} ${JSON.stringify(b).slice(0, 160)})`);
+    ok(b.set?.checklists === undefined, 'with no Confirm call task on the record (this fixture), the write touches no checklists');
+    ok(!writes.some(w => /gcal|invite|email\/(send|approve)/.test(w)), `no invite and nothing sent (${writes.map(w => w.split(' ').slice(0, 2).join(' ')).join(', ')})`);
+    await ctx.close();
+  }
+
   /* A planner only client has no portal sheet, so the planner's Their link card carries their code line too (the login fix):
    * the line is there, it never says "no password", and with no code set there is nothing to reset. */
   {
@@ -181,8 +206,12 @@ for (const width of [390, 1280]) {
   {
     const { ctx, page, posts } = await fresh(width);
     await go(page, '/admin/preview/portal/L12');
-    ok(await until(page, '.pt-cards') && /Preview as the client/.test(await page.locator('.ca-preview-note').innerText()), "the portal preview draws the client's cards under the preview line");
-    ok(await page.locator('[data-preview-card="approvals"]').count() === 1 && await page.getByRole('button', { name: 'Approve' }).count() === 0 && await page.locator('.pt-switch').count() === 0 && await page.locator('.pt-settings-link').count() === 0, 'the portal preview has no write control: approvals, reorder, a site change and pings show their title and one line');
+    ok(await until(page, '.pa-root[data-preview="true"] .pa-hello') && /Preview as the client/.test(await page.locator('.pa-preview').innerText()), "the portal preview draws the client's Home under the preview line");
+    ok(await page.locator('.pa-fab').count() === 0 && await page.locator('.pa-quick').count() === 0, 'the portal preview has no Message Rob and no quick actions');
+    await go(page, '/admin/preview/portal/L12/project');
+    ok(await until(page, '[data-section="ok"]') && await page.getByRole('button', { name: 'Approve' }).count() === 0 && await page.getByRole('button', { name: 'Ask for a change' }).count() === 0, 'the preview\'s Project shows the approval with no Approve and no Ask for a change');
+    await go(page, '/admin/preview/portal/L12/you');
+    ok(await until(page, '.pa-root[data-tab="you"]') && await page.locator('.pa-push').count() + await page.getByRole('button', { name: 'Send my review' }).count() + await page.locator('[data-section="settings"]').count() + await page.getByRole('button', { name: 'Sign out' }).count() === 0, 'the preview\'s You has no switch, no Send my review, no Settings and no Sign out');
     await go(page, '/admin/preview/planner/L11');
     ok(await until(page, '.pl-review-now') && await page.locator('.pl-gear').count() === 0 && await page.locator('.pl-fab').count() === 0, 'the planner preview draws Home, with no gear and no +');
     await page.locator('.pl-review-now').click().catch(() => {});

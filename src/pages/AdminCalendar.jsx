@@ -1,17 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import ChevronLeft from '@untitled-ui/icons-react/build/esm/ChevronLeft';
 import ChevronRight from '@untitled-ui/icons-react/build/esm/ChevronRight';
-import PhoneCall01 from '@untitled-ui/icons-react/build/esm/PhoneCall01';
 import Plus from '@untitled-ui/icons-react/build/esm/Plus';
 import {
   PageShell, ScrollArea, Section, Stack, Row, Card, Button, IconButton, FilterSheet, Pill, ListRow, IconTile, Menu, Popover, Sheet, Input, Avatar, SegmentedControl, EmptyState, ErrorState, Stagger, SkeletonBlock, useDelayedLoading, useMediaQuery, useToast, useRetry,
 } from '../ui';
 import { COPY } from '../shared/copy';
-import { useShell, useTopBar } from '../shell/ShellContext';
+import { useShell, useTopBar, useOverview } from '../shell/ShellContext';
 import { useScreenOrigin, useRestore } from '../shell/nav-history';
 import CallbackPicker from '../components/CallbackPicker';
 import LeadForm from '../components/LeadForm';
-import { buildEvents, sameDay, KIND_LABEL } from '../lib/events';
+import { buildEvents, sameDay } from '../lib/events';
 import { normalizeStage } from '../shared/semantics';
 import { matchesSearch } from '../lib/leads';
 import { defaultLead } from '../lib/defaultLead';
@@ -20,16 +19,19 @@ import { toLocalInput } from '../lib/calls';
 import { apiFetch } from '../shared/api';
 import { InviteSheet, NewMeetingSheet } from '../components/MeetingGcal';
 import { gcalLine, firstNameOf, leadEmailOf } from '../lib/meetingGcal';
+import { CRM_LAYERS, readLayers, writeLayers, taskEvents, splitLayers, layerCounts, calendarChips } from '../lib/calendarLayers';
 
 /* Calendar (Prompt 9): Day, Week (desktop first), Month, Agenda. One event source: buildEvents in src/lib/events.js.
+ * Google first (Calendar job, part A): the main view is Rob's Google Calendar (his Google events and the meetings the CRM booked,
+ * src/lib/calendarLayers.js); callbacks, tasks and content posts wait behind the Filter's CRM layer, off by default, drawn apart
+ * (their own section in Day and Agenda, muted in Week and Month). The header chips follow what is shown (useOverview).
  * A phone (Less Clutter) has two views and no more, Agenda and Month. Agenda is the week strip (seven day buttons, a swipe or the
  * arrows move a week) over the chosen day's list, each row its time, a dot in its kind's colour, the title and the kind; a day in
- * the month opens its agenda. The kinds are one Filter sheet at every width (the top bar's Filter on a phone), never a chip wall. */
+ * the month opens its agenda. The CRM layer is one Filter sheet at every width (the top bar's Filter on a phone), never a chip wall. */
 const VIEW_KEY = 'vz_cal_view';
 const HOUR_PX = 88; // a 30 minute block is 44px, the minimum target (Prompt 15)
 const START_H = 7;
 const END_H = 21;
-const KINDS = ['meeting', 'callback', 'calendly', 'scraper', 'bill', 'post', 'ad', 'google'];
 const readLS = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } };
 const startOfDay = (d) => { const x = new Date(d); x.setHours(0, 0, 0, 0); return x; };
 const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
@@ -37,7 +39,7 @@ const startOfWeek = (d) => addDays(startOfDay(d), -((d.getDay() + 6) % 7));
 const fmtTime = (t) => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 const DOW = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 /* One word for each kind, for the agenda's second line (prompt 3 of 3). */
-const KIND_ONE = { meeting: 'Meeting', callback: 'Callback', calendly: 'Calendly', scraper: 'New leads', bill: 'Bill', planfinal: 'Final payment', post: 'Post', ad: 'Ad', google: 'Google Calendar' };
+const KIND_ONE = { meeting: 'Meeting', callback: 'Callback', calendly: 'Calendly', scraper: 'New leads', bill: 'Bill', planfinal: 'Final payment', post: 'Post', ad: 'Ad', google: 'Google Calendar', task: 'Task' };
 
 function EventRow({ e, onOpen, onReschedule, onDone, onLink, onInvite, agenda = false, flat = false }) {
   /* Rob's other Google events (the Google Calendar job): quiet, read only, the one control opens it in Google. */
@@ -47,7 +49,7 @@ function EventRow({ e, onOpen, onReschedule, onDone, onLink, onInvite, agenda = 
   }
   const g = e.kind === 'meeting' && e.lead ? gcalLine(e.lead) : { state: 'none' };
   const items = [
-    e.leadId ? { id: 'open', label: 'Open lead', icon: 'ArrowRight', onSelect: () => onOpen(e) } : { id: 'link', label: 'Link to lead', icon: 'Users01', onSelect: () => onLink(e) },
+    ...(e.leadId ? [{ id: 'open', label: e.kind === 'task' ? 'Open record' : 'Open lead', icon: 'ArrowRight', onSelect: () => onOpen(e) }] : e.kind === 'calendly' ? [{ id: 'link', label: 'Link to lead', icon: 'Users01', onSelect: () => onLink(e) }] : []),
     ...(e.kind === 'meeting' || e.kind === 'callback' ? [{ id: 're', label: 'Reschedule', icon: 'Calendar', onSelect: () => onReschedule(e) }] : []),
     ...(e.kind === 'callback' ? [{ id: 'done', label: 'Mark done (log no answer)', icon: 'Check', onSelect: () => onDone(e) }] : []),
     ...(e.link ? [{ id: 'join', label: 'Join link', icon: 'ArrowRight', onSelect: () => window.open(e.link, '_blank', 'noopener') }] : []),
@@ -55,9 +57,9 @@ function EventRow({ e, onOpen, onReschedule, onDone, onLink, onInvite, agenda = 
     ...(g.state === 'on' && !g.invited && leadEmailOf(e.lead) && onInvite ? [{ id: 'invite', label: `Invite ${firstNameOf(e.lead) || 'them'}`, icon: 'Send01', onSelect: () => onInvite(e.lead) }] : []),
   ];
   return (
-    <ListRow flat={flat} data-row-id={e.lead?._id} data-kind={e.kind} className={`cal-row cal-row--${e.tone}${agenda ? ' cal-row--agenda' : ''}`} leading={agenda ? <span className="cal-ag-time"><span className="cal-dot cal-ag-dot" style={{ background: `var(--v-status-${e.tone}-solid)` }} aria-hidden="true" />{e.allDay ? 'All day' : fmtTime(e.at)}</span> : <IconTile icon={e.kind === 'callback' ? 'PhoneIncoming01' : e.kind === 'scraper' ? 'Users01' : e.kind === 'bill' ? 'CurrencyDollar' : e.kind === 'planfinal' ? 'CreditCard01' : 'CalendarCheck01'} tone={e.tone} size="sm" glow={e.overdue} />}
+    <ListRow flat={flat} data-row-id={e.lead?._id} data-kind={e.kind} className={`cal-row cal-row--${e.tone}${agenda ? ' cal-row--agenda' : ''}${e.crm ? ' cal-row--crm' : ''}`} data-layer={e.crm ? 'crm' : 'main'} leading={agenda ? <span className="cal-ag-time"><span className="cal-dot cal-ag-dot" style={{ background: `var(--v-status-${e.tone}-solid)` }} aria-hidden="true" />{e.allDay ? 'All day' : fmtTime(e.at)}</span> : <IconTile icon={e.kind === 'callback' ? 'PhoneIncoming01' : e.kind === 'task' ? 'CheckCircle' : e.kind === 'scraper' ? 'Users01' : e.kind === 'bill' ? 'CurrencyDollar' : e.kind === 'planfinal' ? 'CreditCard01' : 'CalendarCheck01'} tone={e.tone} size="sm" glow={e.overdue} />}
       title={e.title} subtitle={agenda ? [KIND_ONE[e.kind], e.subtitle].filter(Boolean).join(', ') : e.subtitle} meta={agenda ? undefined : e.allDay ? 'All day' : fmtTime(e.at)} onClick={() => (e.leadId ? onOpen(e) : e.kind === 'calendly' ? onLink(e) : undefined)} chevron={false}
-      trailing={<Menu label="Event actions" items={items} />} />
+      trailing={items.length ? <Menu label="Event actions" items={items} /> : undefined} />
   );
 }
 
@@ -65,7 +67,6 @@ export default function AdminCalendar({ leads, loading, error, onRetry, onPatch,
   const shell = useShell();
   const toast = useToast();
   const [retry, retrying] = useRetry(onRetry);
-  const E = (k) => COPY.empty[k];
   const desktop = useMediaQuery('(min-width: 1024px)');
   const phone = useMediaQuery('(max-width: 767px)');
   const [view, setView] = useState(() => readLS(VIEW_KEY, null));
@@ -73,7 +74,8 @@ export default function AdminCalendar({ leads, loading, error, onRetry, onPatch,
   const mode = phone ? (view === 'month' ? 'month' : 'agenda') : view || (desktop ? 'week' : 'agenda');
   const setMode = (m) => { setView(m); try { localStorage.setItem(VIEW_KEY, JSON.stringify(m)); } catch { /* fine */ } };
   const [cursor, setCursor] = useState(() => startOfDay(new Date()));
-  const [kinds, setKinds] = useState(() => new Set());
+  const [layers, setLayersState] = useState(() => readLayers());
+  const setLayers = (next) => { const s = new Set(next); setLayersState(s); writeLayers(s); };
   const [filterOpen, setFilterOpen] = useState(false);
   const [pop, setPop] = useState(null); // { e, anchor }
   const [addSlot, setAddSlot] = useState(null); // Date
@@ -84,19 +86,20 @@ export default function AdminCalendar({ leads, loading, error, onRetry, onPatch,
   const [now, setNow] = useState(Date.now());
   /* The Google Calendar job: Rob's other Google events as quiet read only rows, the Invite sheet, New meeting. */
   const [gEvents, setGEvents] = useState([]);
+  const [gConnected, setGConnected] = useState(null); // null: not known yet
   const [inviteLead, setInviteLead] = useState(null);
   const [newMeeting, setNewMeeting] = useState(false);
   const showSkel = useDelayedLoading(loading);
   const pending = loading && !showSkel;
   const touch = useRef(null);
   const addCallback = () => { setAddSlot(new Date(cursor.getTime() + 9 * 3600e3)); setAddLead(null); };
-  /* A phone's two actions: the kinds filter and More (Add a callback, New meeting); the + beside the tabs is the task composer. */
+  /* A phone's two actions: the Filter (the CRM layer) and More (Add a callback, New meeting); the + beside the tabs is the task composer. */
   useTopBar(phone ? { actions: [
-    { id: 'filter', label: kinds.size ? `Filter, ${kinds.size} on` : 'Filter', icon: 'FilterLines', badge: kinds.size, onClick: () => setFilterOpen(true) },
+    { id: 'filter', label: layers.size ? `Filter, ${layers.size} on` : 'Filter', icon: 'FilterLines', badge: layers.size, onClick: () => setFilterOpen(true) },
     { id: 'more', label: 'More', icon: 'DotsHorizontal', menu: [{ id: 'callback', label: 'Add a callback', icon: 'PhoneIncoming01', onSelect: addCallback }, { id: 'meeting', label: COPY.meetingGcal.newTitle, icon: 'CalendarCheck01', onSelect: () => setNewMeeting(true) }] },
   ] } : null);
-  useScreenOrigin(() => ({ view: mode, filters: { cursor: cursor.toISOString(), kinds: [...kinds] } }));
-  useRestore((o) => { if (o.view) setMode(o.view); if (o.filters?.cursor) setCursor(new Date(o.filters.cursor)); if (o.filters?.kinds) setKinds(new Set(o.filters.kinds)); });
+  useScreenOrigin(() => ({ view: mode, filters: { cursor: cursor.toISOString() } }));
+  useRestore((o) => { if (o.view) setMode(o.view); if (o.filters?.cursor) setCursor(new Date(o.filters.cursor)); });
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 60e3); return () => clearInterval(t); }, []);
 
   const calendly = shell?.calendly || { configured: null, events: [] };
@@ -109,19 +112,20 @@ export default function AdminCalendar({ leads, loading, error, onRetry, onPatch,
   const gKey = `${+gFrom}|${+gTo}`;
   useEffect(() => {
     let on = true;
-    apiFetch(`/api/admin/calendly/events?google=1&from=${encodeURIComponent(gFrom.toISOString())}&to=${encodeURIComponent(gTo.toISOString())}`, { silent: true }).then(r => { if (on) setGEvents(r.ok && Array.isArray(r.data?.events) ? r.data.events : []); });
+    apiFetch(`/api/admin/calendly/events?google=1&from=${encodeURIComponent(gFrom.toISOString())}&to=${encodeURIComponent(gTo.toISOString())}`, { silent: true }).then(r => { if (!on) return; setGEvents(r.ok && Array.isArray(r.data?.events) ? r.data.events : []); setGConnected(r.ok ? r.data?.connected !== false : null); });
     return () => { on = false; };
   }, [gKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const googleAll = useMemo(() => gEvents.map(g => ({ id: `g:${g.id}`, kind: 'google', at: new Date(g.start).getTime(), end: new Date(g.end).getTime(), allDay: !!g.allDay, title: g.title, subtitle: 'Google Calendar', tone: 'neutral', link: g.link || '' })).filter(e => Number.isFinite(e.at)), [gEvents]);
-  const all = useMemo(() => [...buildEvents(leads, calendly.events, now, projects, posts), ...googleAll].sort((a, b) => a.at - b.at), [leads, calendly.events, now, projects, posts, googleAll]);
-  const events = useMemo(() => all.filter(e => !kinds.size || kinds.has(e.kind) || (e.kind === 'planfinal' && kinds.has('bill'))), [all, kinds]);
+  const all = useMemo(() => [...buildEvents(leads, calendly.events, now, projects, posts), ...taskEvents(leads, projects, now), ...googleAll].sort((a, b) => a.at - b.at), [leads, calendly.events, now, projects, posts, googleAll]);
+  const split = useMemo(() => splitLayers(all, layers), [all, layers]);
+  const events = useMemo(() => [...split.main, ...split.crm].sort((a, b) => a.at - b.at), [split]);
+  const counts = useMemo(() => layerCounts(all), [all]);
   // One bucket per day (Prompt 15): the strip, the week, and the 42 month cells read a Map instead of filtering every event per cell.
   const dk = (d) => { const x = new Date(d); return `${x.getFullYear()}-${x.getMonth()}-${x.getDate()}`; };
   const byDay = useMemo(() => { const m = new Map(); for (const e of events) { const k = dk(e.at); if (!m.has(k)) m.set(k, []); m.get(k).push(e); } return m; }, [events]);
   const eventsFor = (d) => byDay.get(dk(d)) || [];
-  const eventsForAll = (d) => all.filter(e => sameDay(e.at, d));
   const dayEvents = useMemo(() => { const list = eventsFor(cursor); return [...list.filter(e => e.overdue), ...list.filter(e => !e.overdue)]; }, [byDay, cursor]); // eslint-disable-line react-hooks/exhaustive-deps
-  const overdueAll = useMemo(() => events.filter(e => e.kind === 'callback' && e.overdue && !sameDay(e.at, cursor)), [events, cursor]);
+  const overdueAll = useMemo(() => split.crm.filter(e => e.kind === 'callback' && e.overdue && !sameDay(e.at, cursor)), [split, cursor]);
   const week = useMemo(() => { const s = startOfWeek(cursor); return Array.from({ length: 7 }, (_, i) => addDays(s, i)); }, [cursor]);
   const monthDays = useMemo(() => { const first = new Date(cursor.getFullYear(), cursor.getMonth(), 1); const s = startOfWeek(first); return Array.from({ length: 42 }, (_, i) => addDays(s, i)); }, [cursor]);
   const title = mode === 'day' ? cursor.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' }) : mode === 'agenda' ? `${addDays(startOfWeek(cursor), 0).toLocaleDateString([], { month: 'short', day: 'numeric' })} to ${addDays(startOfWeek(cursor), 6).toLocaleDateString([], { month: 'short', day: 'numeric' })}` : cursor.toLocaleDateString([], { month: 'long', year: 'numeric' });
@@ -129,6 +133,11 @@ export default function AdminCalendar({ leads, loading, error, onRetry, onPatch,
   const stepMonth = (d) => setCursor(c => new Date(c.getFullYear(), c.getMonth() + d, 1));
   const prev = () => (mode === 'month' ? stepMonth(-1) : step(-1));
   const next = () => (mode === 'month' ? stepMonth(1) : step(1));
+  /* The header chips follow what is shown: the range on screen, Google rows as meetings, due today and overdue only with the CRM layer on. */
+  const rangeFrom = mode === 'day' ? startOfDay(cursor) : mode === 'month' ? new Date(cursor.getFullYear(), cursor.getMonth(), 1) : startOfWeek(cursor);
+  const rangeTo = mode === 'day' ? addDays(rangeFrom, 1) : mode === 'month' ? new Date(cursor.getFullYear(), cursor.getMonth() + 1, 1) : addDays(rangeFrom, 7);
+  const chips = calendarChips({ main: split.main, crm: split.crm, layersOn: layers.size, from: +rangeFrom, to: +rangeTo, now });
+  useOverview({ ...chips, meetings: { ...chips.meetings, when: mode === 'day' ? 'on this day' : mode === 'month' ? 'this month' : 'this week' } });
 
   useEffect(() => {
     const onKey = (e) => {
@@ -164,6 +173,21 @@ export default function AdminCalendar({ leads, loading, error, onRetry, onPatch,
   const createFromEv = async (values) => { const ok = await onCreate(defaultLead(values)); if (ok) { toast.success(`Added ${values.business}.`); setCreateEv(null); onRefresh?.(); } else toast.error(COPY.error.create); };
   const searchLeads = (query) => leads.filter(l => !['lost', 'declined'].includes(normalizeStage(l)) && matchesSearch(l, query)).slice(0, 12);
 
+  /* The main view's one line: not connected (Connect), or nothing on Google in this range (New meeting). The CRM layer, when on,
+     is its own section under the main rows, muted, so a task or a callback is never mistaken for a Google event. */
+  const connectLine = <EmptyState size="sm" icon="Calendar" title="Google Calendar is not connected." action={{ label: 'Connect', onClick: () => (shell?.goPath ? shell.goPath('/settings/emails') : shell?.go('settings')) }} />;
+  const emptyLine = gConnected === false ? connectLine : <EmptyState size="sm" icon="Calendar" title="Nothing on your Google Calendar." action={{ label: COPY.meetingGcal.newTitle, onClick: () => setNewMeeting(true) }} />;
+  const rowProps = { onOpen: openLead, onReschedule: reschedule, onDone: markDone, onLink: setLinkEv, onInvite: setInviteLead };
+  const crmBlock = (list, key = 'crm') => (list.length ? (
+    <section key={key} className="cal-crm" aria-label="CRM layer on the calendar" data-layer-section="crm">
+      <h3 className="cal-crm-h">CRM items<span className="cal-ag-n">{list.length}</span></h3>
+      <ul className="v-flat cal-flat">{list.map(e => <li key={e.id}><EventRow e={e} agenda flat {...rowProps} /></li>)}</ul>
+    </section>
+  ) : null);
+  const mainOf = (list) => list.filter(e => !e.crm);
+  const crmOf = (list) => list.filter(e => e.crm);
+  const rangeMain = split.main.filter(e => e.at >= +rangeFrom && e.at < +rangeTo);
+
   /* Views */
   const dayStrip = (
     <div className="cal-strip v-reveal" role="group" aria-label="Week" onTouchStart={(e) => { touch.current = e.touches[0].clientX; }} onTouchEnd={(e) => { const dx = e.changedTouches[0].clientX - (touch.current ?? e.changedTouches[0].clientX); touch.current = null; if (Math.abs(dx) > 60) step(dx < 0 ? 1 : -1); }}>
@@ -178,8 +202,9 @@ export default function AdminCalendar({ leads, loading, error, onRetry, onPatch,
     <Stack gap={3} onTouchStart={(e) => { touch.current = e.touches[0].clientX; }} onTouchEnd={(e) => { const dx = e.changedTouches[0].clientX - (touch.current ?? e.changedTouches[0].clientX); touch.current = null; if (Math.abs(dx) > 80) step(dx < 0 ? 1 : -1); }}>
       {dayStrip}
       {overdueAll.length > 0 && <Card level={2} padding={3} glow="danger"><p className="pb-card-h">Overdue callbacks</p><Stack gap={2}>{overdueAll.slice(0, 5).map(e => <EventRow key={e.id} e={e} onOpen={openLead} onReschedule={reschedule} onDone={markDone} onLink={setLinkEv} onInvite={setInviteLead} />)}</Stack></Card>}
-      {dayEvents.length ? <Stagger className="v-stack" style={{ gap: 'var(--v-space-2)' }}>{dayEvents.map(e => <EventRow key={e.id} e={e} onOpen={openLead} onReschedule={reschedule} onDone={markDone} onLink={setLinkEv} onInvite={setInviteLead} />)}</Stagger>
-        : <Card><EmptyState icon="Calendar" title={E('calendar.day').title} description={E('calendar.day').description} action={{ label: E('calendar.day').action, icon: PhoneCall01, onClick: () => shell?.go('calls') }} secondary={{ label: E('calendar.day').secondary, onClick: () => { setAddSlot(new Date(cursor.getTime() + 9 * 3600e3)); setAddLead(null); } }} /></Card>}
+      {mainOf(dayEvents).length ? <Stagger className="v-stack" style={{ gap: 'var(--v-space-2)' }}>{mainOf(dayEvents).map(e => <EventRow key={e.id} e={e} {...rowProps} />)}</Stagger>
+        : <Card>{emptyLine}</Card>}
+      {crmBlock(crmOf(dayEvents))}
     </Stack>
   );
   /* The agenda: the cursor's week as a list by day (overdue callbacks first), the strip jumps to a day, nothing on a day it has none for. */
@@ -193,9 +218,10 @@ export default function AdminCalendar({ leads, loading, error, onRetry, onPatch,
       {agendaDays.length ? agendaDays.map(({ d, list }) => (
         <section key={+d} id={`cal-ag-${dk(d)}`} className={`cal-ag-day${sameDay(d, now) ? ' is-today' : ''}`} aria-label={dayLabel(d)}>
           <h2 className="cal-ag-h">{dayLabel(d)}<span className="cal-ag-n">{list.length}</span></h2>
-          <Stack gap={2}>{[...list.filter(e => e.overdue), ...list.filter(e => !e.overdue)].map(e => <EventRow key={e.id} e={e} agenda onOpen={openLead} onReschedule={reschedule} onDone={markDone} onLink={setLinkEv} onInvite={setInviteLead} />)}</Stack>
+          <Stack gap={2}>{mainOf(list).map(e => <EventRow key={e.id} e={e} agenda {...rowProps} />)}</Stack>
+          {crmBlock([...crmOf(list).filter(e => e.overdue), ...crmOf(list).filter(e => !e.overdue)])}
         </section>
-      )) : <Card><EmptyState icon="Calendar" title="Nothing this week" description="No meetings, callbacks or bills in these seven days." action={{ label: 'Next week', onClick: () => step(1) }} secondary={{ label: 'Add a callback', onClick: () => { setAddSlot(new Date(cursor.getTime() + 9 * 3600e3)); setAddLead(null); } }} /></Card>}
+      )) : <Card>{emptyLine}</Card>}
     </Stack>
   );
   /* A phone's agenda: the strip, then the chosen day. Overdue callbacks from other days sit above it, flat, under a red word. */
@@ -210,11 +236,11 @@ export default function AdminCalendar({ leads, loading, error, onRetry, onPatch,
         </section>
       )}
       <section id={`cal-ag-${dk(cursor)}`} className={`cal-ag-day${sameDay(cursor, now) ? ' is-today' : ''}`} aria-label={dayLabel(cursor)}>
-        <h2 className="cal-ag-h">{dayLabel(cursor)}<span className="cal-ag-n">{dayEvents.length || ''}</span></h2>
-        {dayEvents.length
-          ? <ul className="v-flat cal-flat">{dayEvents.map(e => <li key={e.id}><EventRow e={e} agenda flat onOpen={openLead} onReschedule={reschedule} onDone={markDone} onLink={setLinkEv} onInvite={setInviteLead} /></li>)}</ul>
-          : kinds.size && eventsForAll(cursor).length ? <p className="cal-none" role="status">Nothing of that kind on this day. <button type="button" className="cal-none-btn" onClick={() => setKinds(new Set())}>Clear the filter</button></p>
-            : <EmptyState size="sm" icon="Calendar" title={E('calendar.day').title} description={E('calendar.day').description} action={{ label: E('calendar.day').secondary, onClick: addCallback }} />}
+        <h2 className="cal-ag-h">{dayLabel(cursor)}<span className="cal-ag-n">{mainOf(dayEvents).length || ''}</span></h2>
+        {mainOf(dayEvents).length
+          ? <ul className="v-flat cal-flat">{mainOf(dayEvents).map(e => <li key={e.id}><EventRow e={e} agenda flat {...rowProps} /></li>)}</ul>
+          : emptyLine}
+        {crmBlock(crmOf(dayEvents))}
       </section>
     </Stack>
   );
@@ -226,7 +252,7 @@ export default function AdminCalendar({ leads, loading, error, onRetry, onPatch,
         <div className="cal-gutter" role="columnheader"><span className="v-sr-only">Time</span></div>
         {week.map(d => <div key={+d} role="columnheader" className={`cal-week-day${sameDay(d, now) ? ' is-today' : ''}`}><button type="button" className="cal-week-daybtn" onClick={() => { setCursor(d); setMode('day'); }} aria-label={d.toDateString()}>{DOW[(d.getDay() + 6) % 7]} <strong>{d.getDate()}</strong></button><div className="cal-allday">{eventsFor(d).filter(e => e.allDay).map(e => <Pill key={e.id} tone={e.tone} label={e.title} size="sm" icon={false} className="cal-allday-pill" />)}</div></div>)}
       </div>
-      <ScrollArea bare className="cal-week-scroll">
+      <ScrollArea bare className="cal-week-scroll" role="rowgroup" tabIndex={0} aria-label="Hours of the week">
         <div className="cal-grid" style={{ height: hours.length * HOUR_PX }} role="row">
           <div className="cal-gutter" role="rowheader" aria-label="Hours">{hours.map(h => <div key={h} className="cal-hour" style={{ top: (h - START_H) * HOUR_PX }}>{new Date(2000, 0, 1, h).toLocaleTimeString([], { hour: 'numeric' })}</div>)}</div>
           {week.map(d => (
@@ -234,7 +260,7 @@ export default function AdminCalendar({ leads, loading, error, onRetry, onPatch,
               {hours.map(h => <div key={h} className="cal-line" style={{ top: (h - START_H) * HOUR_PX }} />)}
               {sameDay(d, now) && <div className="cal-now" style={{ top: posOf(now) }} />}
               {eventsFor(d).filter(e => !e.allDay).map((e, bi) => (
-                <button key={e.id} type="button" data-row-id={e.lead?._id} className={`cal-block cal-block--${e.tone} v-reveal`} style={{ top: Math.max(0, posOf(e.at)), height: Math.max(44, posOf(e.end) - posOf(e.at)), animationDelay: `calc(${Math.min(bi, 8)} * var(--v-stagger))` }} onClick={(ev) => { ev.stopPropagation(); if (e.kind === 'google') { if (e.link) window.open(e.link, '_blank', 'noopener'); return; } setPop({ e, anchor: ev.currentTarget }); }} aria-label={`${e.title}, ${fmtTime(e.at)}${e.kind === 'google' ? ', Google Calendar' : ''}`}>
+                <button key={e.id} type="button" data-row-id={e.lead?._id} className={`cal-block cal-block--${e.tone}${e.crm ? ' cal-block--crm' : ''} v-reveal`} data-layer={e.crm ? 'crm' : 'main'} data-kind={e.kind} style={{ top: Math.max(0, posOf(e.at)), height: Math.max(44, posOf(e.end) - posOf(e.at)), animationDelay: `calc(${Math.min(bi, 8)} * var(--v-stagger))` }} onClick={(ev) => { ev.stopPropagation(); if (e.kind === 'google') { if (e.link) window.open(e.link, '_blank', 'noopener'); return; } setPop({ e, anchor: ev.currentTarget }); }} aria-label={`${e.title}, ${fmtTime(e.at)}${e.kind === 'google' ? ', Google Calendar' : e.crm ? ', CRM item' : ''}`}>
                   <span className="cal-block-t">{fmtTime(e.at)}</span><span className="cal-block-title lay-truncate">{e.title.replace(/^(Meeting|Callback|Overdue callback|Calendly): /, '')}</span>
                 </button>
               ))}
@@ -254,7 +280,7 @@ export default function AdminCalendar({ leads, loading, error, onRetry, onPatch,
             <div key={+d} role="gridcell" className="cal-month-cell">
               <button type="button" className={`cal-month-day v-reveal${other ? ' is-other' : ''}${sameDay(d, now) ? ' is-today' : ''}`} style={{ animationDelay: `calc(${Math.floor(i / 7)} * var(--v-stagger))` }} onClick={() => { setCursor(d); setMode(phone ? 'agenda' : 'day'); }} aria-label={`${d.toDateString()}, ${list.length} event${list.length === 1 ? '' : 's'}`} aria-current={sameDay(d, now) ? 'date' : undefined}>
                 <span className="cal-month-n">{d.getDate()}</span>
-                {list.slice(0, 3).map(e => <span key={e.id} className={`cal-month-pill cal-block--${e.tone}`}>{e.allDay ? e.title : `${fmtTime(e.at)} ${e.title.replace(/^(Meeting|Callback|Overdue callback|Calendly): /, '')}`}</span>)}
+                {list.slice(0, 3).map(e => <span key={e.id} className={`cal-month-pill cal-block--${e.tone}${e.crm ? ' cal-block--crm' : ''}`} data-layer={e.crm ? 'crm' : 'main'}>{e.allDay ? e.title : `${fmtTime(e.at)} ${e.title.replace(/^(Meeting|Callback|Overdue callback|Calendly): /, '')}`}</span>)}
                 {list.length > 3 && <span className="cal-month-more">+{list.length - 3}</span>}
               </button>
             </div>); })}
@@ -284,9 +310,7 @@ export default function AdminCalendar({ leads, loading, error, onRetry, onPatch,
       {Array.from({ length: 6 }, (_, w) => <div key={w} className="cal-month-row">{monthDays.slice(w * 7, w * 7 + 7).map((d, di) => <div key={+d} className="cal-month-cell"><div className="cal-month-day" style={{ cursor: 'default' }}><SkeletonBlock width={16} height={12} />{(w * 7 + di) % 3 === 0 && <SkeletonBlock height={14} radius={3} />}</div></div>)}</div>)}
     </div>
   );
-  const nothingAtAll = !loading && !all.length && (
-    <Card><EmptyState size="sm" icon="Calendar" title={E('calendar.range').title} description={E('calendar.range').description} action={{ label: E('calendar.range').action, icon: PhoneCall01, onClick: () => shell?.go('calls') }} /></Card>
-  );
+  const nothingAtAll = !loading && (gConnected === false || !rangeMain.length) && <Card>{emptyLine}</Card>;
 
   const popRef = useRef(null);
   useEffect(() => { popRef.current = pop?.anchor || null; }, [pop]);
@@ -308,7 +332,7 @@ export default function AdminCalendar({ leads, loading, error, onRetry, onPatch,
           action={<Row gap={2} wrap>
             <Row gap={1}><IconButton icon={ChevronLeft} label="Previous" variant="secondary" onClick={prev} /><Button variant="secondary" onClick={() => setCursor(startOfDay(new Date()))}>Today</Button><IconButton icon={ChevronRight} label="Next" variant="secondary" onClick={next} /></Row>
             <SegmentedControl size="sm" label="View" options={desktop ? [{ id: 'day', label: 'Day' }, { id: 'week', label: 'Week' }, { id: 'month', label: 'Month' }, { id: 'agenda', label: 'Agenda' }] : [{ id: 'agenda', label: 'Agenda' }, { id: 'month', label: 'Month' }, { id: 'day', label: 'Day' }, { id: 'week', label: 'Week' }]} value={mode} onChange={setMode} />
-            <Button variant="secondary" icon="FilterLines" onClick={() => setFilterOpen(true)} className="cal-filter" aria-label={kinds.size ? `Filter, ${kinds.size} on` : 'Filter'}>{kinds.size ? `Filter, ${kinds.size}` : 'Filter'}</Button>
+            <Button variant="secondary" icon="FilterLines" onClick={() => setFilterOpen(true)} className="cal-filter" aria-label={layers.size ? `Filter, ${layers.size} on` : 'Filter'}>{layers.size ? `Filter, ${layers.size}` : 'Filter'}</Button>
             <Button icon={Plus} onClick={addCallback} className="cal-add">Callback</Button>
             <Menu label="More" items={[{ id: 'meeting', label: COPY.meetingGcal.newTitle, icon: 'CalendarCheck01', onSelect: () => setNewMeeting(true) }]} />
           </Row>}>
@@ -318,11 +342,11 @@ export default function AdminCalendar({ leads, loading, error, onRetry, onPatch,
         {pending ? null : showSkel ? (mode === 'agenda' ? agendaSkeleton : mode === 'day' ? daySkeleton : mode === 'week' ? weekSkeleton : monthSkeleton) : error && !leads.length ? <Card><ErrorState title={COPY.error.calendar.title} description={COPY.error.calendar.description} onRetry={retry} retrying={retrying} /></Card> : mode === 'agenda' ? (phone ? phoneAgenda : agendaView) : mode === 'day' ? dayView : <>{nothingAtAll}{mode === 'week' ? weekView : monthView}</>}
       </ScrollArea>
       <FilterSheet open={filterOpen} onClose={() => setFilterOpen(false)} title="Filter" noun="events"
-        groups={[{ id: 'kind', label: 'Kind', options: KINDS.filter(k => k !== 'calendly' || calendly.configured !== false).map(k => ({ id: k, label: KIND_LABEL[k], count: all.filter(e => e.kind === k).length })) }]}
-        value={{ kind: [...kinds] }} onChange={(_, next) => setKinds(new Set(next))} onClear={() => setKinds(new Set())} resultCount={events.length} />
+        groups={[{ id: 'crm', label: 'CRM items', options: CRM_LAYERS.map(l => ({ id: l.id, label: l.label, count: counts[l.id] })) }]}
+        value={{ crm: [...layers] }} onChange={(_, next) => setLayers(next)} onClear={() => setLayers([])} resultCount={events.length} />
       <Popover open={!!pop} onClose={() => setPop(null)} anchorRef={popRef} width={300} trap label="Event">
         {pop && <div className="cal-pop"><Stack gap={2}><Row gap={2}><IconTile icon={pop.e.kind === 'callback' ? 'PhoneIncoming01' : 'CalendarCheck01'} tone={pop.e.tone} size="sm" /><Stack gap={0}><strong>{pop.e.title}</strong><span className="cal-hint">{fmtTime(pop.e.at)} to {fmtTime(pop.e.end)}{pop.e.subtitle ? `, ${pop.e.subtitle}` : ''}</span></Stack></Row>
-          <Row gap={1} wrap>{pop.e.leadId ? <Button size="md" onClick={() => { setPop(null); openLead(pop.e); }}>Open lead</Button> : <Button size="md" onClick={() => { setPop(null); setLinkEv(pop.e); }}>Link to lead</Button>}{(pop.e.kind === 'meeting' || pop.e.kind === 'callback') && <Button variant="secondary" size="md" onClick={() => { setPop(null); reschedule(pop.e); }}>Reschedule</Button>}{pop.e.kind === 'callback' && <Button variant="ghost" size="md" onClick={() => { setPop(null); markDone(pop.e); }}>Done</Button>}{pop.e.kind === 'meeting' && gcalLine(pop.e.lead).open && <Button variant="ghost" size="md" icon="LinkExternal01" onClick={() => { setPop(null); window.open(gcalLine(pop.e.lead).open, '_blank', 'noopener'); }} className="cal-gopen">Open in Google</Button>}{pop.e.kind === 'meeting' && gcalLine(pop.e.lead).state === 'on' && !gcalLine(pop.e.lead).invited && leadEmailOf(pop.e.lead) && <Button variant="ghost" size="md" icon="Send01" onClick={() => { setPop(null); setInviteLead(pop.e.lead); }} className="cal-invite">Invite {firstNameOf(pop.e.lead) || 'them'}</Button>}</Row></Stack></div>}
+          <Row gap={1} wrap>{pop.e.leadId ? <Button size="md" onClick={() => { setPop(null); openLead(pop.e); }}>{pop.e.kind === 'task' ? 'Open record' : 'Open lead'}</Button> : pop.e.kind === 'calendly' ? <Button size="md" onClick={() => { setPop(null); setLinkEv(pop.e); }}>Link to lead</Button> : null}{(pop.e.kind === 'meeting' || pop.e.kind === 'callback') && <Button variant="secondary" size="md" onClick={() => { setPop(null); reschedule(pop.e); }}>Reschedule</Button>}{pop.e.kind === 'callback' && <Button variant="ghost" size="md" onClick={() => { setPop(null); markDone(pop.e); }}>Done</Button>}{pop.e.kind === 'meeting' && gcalLine(pop.e.lead).open && <Button variant="ghost" size="md" icon="LinkExternal01" onClick={() => { setPop(null); window.open(gcalLine(pop.e.lead).open, '_blank', 'noopener'); }} className="cal-gopen">Open in Google</Button>}{pop.e.kind === 'meeting' && gcalLine(pop.e.lead).state === 'on' && !gcalLine(pop.e.lead).invited && leadEmailOf(pop.e.lead) && <Button variant="ghost" size="md" icon="Send01" onClick={() => { setPop(null); setInviteLead(pop.e.lead); }} className="cal-invite">Invite {firstNameOf(pop.e.lead) || 'them'}</Button>}</Row></Stack></div>}
       </Popover>
       {addSlot && (addLead ? <CallbackPicker open onClose={() => { setAddSlot(null); setAddLead(null); }} value={addSlot.toISOString()} business={addLead.business} onSave={saveCallback} />
         : <Sheet open onClose={() => setAddSlot(null)} title="Add a callback" description={addSlot.toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}>
@@ -385,6 +409,7 @@ const calStyles = `
   .cal-allday { display: flex; flex-direction: column; gap: 2px; min-height: 4px; }
   .cal-allday-pill { max-width: 100%; }
   .cal-week-scroll { max-height: 70vh; }
+  .cal-week-scroll:focus-visible { outline: 2px solid var(--v-border-focus); outline-offset: -2px; }
   .cal-grid { display: grid; grid-template-columns: 40px repeat(7, minmax(var(--v-tap), 1fr)); position: relative; }
   .cal-gutter { position: relative; }
   .cal-hour { position: absolute; right: var(--v-space-2); transform: translateY(-50%); font-size: var(--v-text-xs); color: var(--v-text-3); }
@@ -428,8 +453,15 @@ const calStyles = `
   .cal-none { margin: 0; font-size: var(--v-text-sm); line-height: var(--v-lh-sm); color: var(--v-text-2); }
   .cal-none-btn { min-height: var(--v-tap); padding: 0; border: 0; background: transparent; color: var(--v-text); font: inherit; font-weight: var(--v-weight-semibold); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
   .cal-search { margin-bottom: var(--v-space-2); }
-  /* Rob's other Google events: quiet and read only (the Google Calendar job). */
-  .cal-dot--google { background: var(--v-text-3); }
-  .cal-row--google .v-lrow-title { color: var(--v-text-2); font-weight: var(--v-weight-medium, 500); }
-  .cal-row.cal-row--agenda.cal-row--google { border-left-color: var(--v-border); }
+  /* Rob's Google events are the main view (Calendar job): read only, the one control opens them in Google. */
+  .cal-dot--google { background: var(--v-text-2); }
+  .cal-row.cal-row--agenda.cal-row--google { border-left-color: var(--v-text-3); }
+  /* The CRM layer (Calendar job): its own section, and every row and block a step darker and dashed, so it differs from a Google
+     event in lightness and in edge, never in hue alone. */
+  .cal-crm { display: flex; flex-direction: column; gap: var(--v-space-2); padding-top: var(--v-space-2); border-top: 1px dashed var(--v-border-strong); }
+  .cal-crm-h { margin: 0; display: flex; align-items: center; gap: var(--v-space-2); font-family: var(--v-font-body); font-size: var(--v-text-sm); line-height: var(--v-lh-sm); font-weight: var(--v-weight-semibold); color: var(--v-text-2); }
+  .cal-row.cal-row--crm { background: transparent; border-style: dashed; }
+  .cal-row.cal-row--crm .v-lrow-title { color: var(--v-text-2); font-weight: var(--v-weight-medium, 500); }
+  .cal-block.cal-block--crm { background: transparent; border: 1px dashed var(--v-border-strong); border-left-width: 3px; color: var(--v-text-2); }
+  .cal-month-pill.cal-block--crm { background: transparent; border: 1px dashed var(--v-border-strong); border-left-width: 2px; color: var(--v-text-2); }
 `;

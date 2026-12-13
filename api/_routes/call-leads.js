@@ -16,6 +16,7 @@ import { openTimes, slotBusyNow } from '../_lib/openTimes.js';
 import { teamDoc } from '../_lib/team.js';
 import { zoneMeetingMs } from '../_lib/zone.js';
 import { sanitizeChecklists } from '../_lib/checklists.js';
+import { needsSync, syncTaskEvents } from '../_lib/taskGcal.js';
 import { normalizeHashtags } from './posts.js';
 
 /** Rob's hashtag sets on the planner (Planner v2): at most ten, each { id, name (40), tags (500) }; one with no tags is dropped. */
@@ -430,8 +431,9 @@ function sanitize(b) {
       template: b.portal.template !== undefined ? (PORTAL_TEMPLATE_IDS.includes(b.portal.template) ? b.portal.template : '') : undefined,
       documents: Array.isArray(b.portal.documents) ? b.portal.documents.slice(0, 50).map(d => ({ id: str(d?.id, 40) || String(Math.random()).slice(2, 10), label: str(d?.label, 120), url: link(d?.url, 600), kind: DOCUMENT_KIND_IDS.includes(d?.kind) ? d.kind : 'link', addedAt: str(d?.addedAt, 40) || new Date().toISOString() })).filter(d => d.label && d.url) : undefined,
       hours: b.portal.hours !== undefined ? str(b.portal.hours, 120) : undefined,
+      clearRequest: b.portal.clearRequest === true, // Book it and Not this time (portal revamp): the client's call request is cleared, never written, from here
       /* Prompt 3: the approval list Rob keeps per client; the client's answers come only through the public door. */
-      approvals: Array.isArray(b.portal.approvals) ? b.portal.approvals.slice(0, 50).map(a => ({ id: str(a?.id, 40) || String(Math.random()).slice(2, 10), label: str(a?.label, 120), url: link(a?.url, 600), status: ['pending', 'approved', 'changes'].includes(a?.status) ? a.status : 'pending', note: str(a?.note, 400), requestedAt: str(a?.requestedAt, 40) || new Date().toISOString(), respondedAt: str(a?.respondedAt, 40) })).filter(a => a.label) : undefined,
+      approvals: Array.isArray(b.portal.approvals) ? b.portal.approvals.slice(0, 50).map(a => ({ id: str(a?.id, 40) || String(Math.random()).slice(2, 10), label: str(a?.label, 120), url: link(a?.url, 600), back: link(a?.back, 600), status: ['pending', 'approved', 'changes'].includes(a?.status) ? a.status : 'pending', note: str(a?.note, 400), requestedAt: str(a?.requestedAt, 40) || new Date().toISOString(), respondedAt: str(a?.respondedAt, 40) })).filter(a => a.label) : undefined,
     } : undefined,
     // Prompt 11 additive: Google reviews tracking.
     reviews: b.reviews && typeof b.reviews === 'object' ? {
@@ -621,6 +623,16 @@ export async function handler(req, res) {
 
     /* Google Calendar (the Google Calendar job): Retry asks Google again for what the meeting still owes it; Invite is Rob's tap
        on the meeting card's sheet, the one path that adds an attendee. */
+    /* Task to Google (Calendar job): Retry on a task row asks Google again for what that record's tasks still owe it. */
+    if (req.body?.action === 'gcal-task-retry') {
+      const lid = oid(req.body.id);
+      const rec = lid ? await col.findOne({ _id: lid, deleted: { $ne: true } }) : null;
+      if (!rec) return res.status(404).json({ error: 'not found' });
+      const s = await syncTaskEvents(db, rec, rec.checklists || [], { leadId: lid });
+      await col.updateOne({ _id: lid }, { $set: { checklists: s.lists, gcalTaskOwed: s.owed, updatedAt: new Date() } });
+      const owed = s.lists.some(l => (l.items || []).some(it => it.gcalPending)) || s.owed.length > 0;
+      return res.status(owed ? 502 : 200).json(owed ? { error: 'Google did not answer. Try again in a minute.', checklists: s.lists } : { ok: true, checklists: s.lists });
+    }
     if (req.body?.action === 'gcal-retry' || req.body?.action === 'gcal-invite') {
       const lid = oid(req.body.id);
       const lead = lid ? await col.findOne({ _id: lid, deleted: { $ne: true } }) : null;
@@ -696,6 +708,8 @@ export async function handler(req, res) {
         hours: asked.hours !== undefined ? asked.hours : (had.hours || ''),
         approvals: asked.approvals !== undefined ? asked.approvals : (Array.isArray(had.approvals) ? had.approvals : []),
         siteChanges: Array.isArray(had.siteChanges) ? had.siteChanges : [], // written only by the public door
+        messages: Array.isArray(had.messages) ? had.messages : [], // Message Rob (portal revamp): written only by the public door
+        callRequest: asked.clearRequest ? null : (had.callRequest && typeof had.callRequest === 'object' ? had.callRequest : null), // the time they asked for: the door writes it, Book it and Not this time clear it
         activity: Array.isArray(had.activity) ? had.activity : [], // the ring of views and taps, written only by the public door
         pushDevices: Number(had.pushDevices) || 0, pushAt: had.pushAt || '', pushSeen: Array.isArray(had.pushSeen) ? had.pushSeen : [], lastClientPushAt: had.lastClientPushAt || '', // the client's devices and what they were pushed: the public door and clientPush.js write these
         ...(had.code && typeof had.code === 'object' ? { code: had.code } : {}), // the client's own code (client app job): written only by the code door and Reset code, never by a request
@@ -774,6 +788,12 @@ export async function handler(req, res) {
       return res.status(200).json((await col.updateOne({ _id: oid }, { $set: allowed })) && { ok: true, slug: allowed.showcase.slug });
     }
 
+    /* Task to Google (Calendar job): Rob's own write is the one that moves a task's Google event (api/_lib/taskGcal.js). */
+    let syncedLists = null;
+    if (allowed.checklists) {
+      const tb = await col.findOne({ _id: oidOf }, { projection: { checklists: 1, gcalTaskOwed: 1, stage: 1 } });
+      if (tb && needsSync(tb, allowed.checklists)) { const s = await syncTaskEvents(db, tb, allowed.checklists, { leadId: oidOf }); allowed.checklists = s.lists; allowed.gcalTaskOwed = s.owed; syncedLists = s.lists; }
+    }
     /* The email system (milestone 6): a deal line marked paid by hand drafts the payment received email. */
     const paidBefore = allowed.deal && Array.isArray(allowed.deal.invoices) ? await col.findOne({ _id: oidOf }, { projection: { deal: 1 } }) : null;
     const wasPaid = paidBefore ? new Set(invoicesOf(dealOf(paidBefore)).filter(o => o.status === 'paid').map(o => o.id)) : null;
@@ -795,7 +815,7 @@ export async function handler(req, res) {
     if (paidBefore) { for (const n of allowed.deal.invoices) { if (n.status === 'paid' && !wasPaid.has(n.id)) { try { await draftEmail(db, { recordId: String(oidOf), invoiceId: n.id, templateId: 'payment_received' }); } catch { /* the line is paid; the draft can be made from the record */ } } } }
     /* Client push (prompt 4): a task for the client or an approval asked is a reason to ping them, six hours apart at most. */
     if (allowed.checklists || allowed.portal) { try { await clientPushTick(db, oidOf); } catch { /* the write is done; the sweep tries again */ } }
-    return res.status(200).json(booked ? { ok: true, meeting: booked.meeting, gcal: booked.gcal } : { ok: true });
+    return res.status(200).json({ ok: true, ...(booked ? { meeting: booked.meeting, gcal: booked.gcal } : {}), ...(syncedLists ? { checklists: syncedLists } : {}) });
   }
 
   if (req.method === 'DELETE') {

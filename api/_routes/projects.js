@@ -5,6 +5,7 @@ import { safeUrl } from '../_lib/url.js';
 import { PROJECT_KIND_IDS, PROJECT_STAGE_IDS, DELIVERY_STEP_IDS, CRON_RULE_IDS } from '../_semantics.js';
 import { sanitizeNextAction } from '../_lib/nextAction.js';
 import { sanitizeChecklists } from '../_lib/checklists.js';
+import { needsSync, syncTaskEvents } from '../_lib/taskGcal.js';
 import { sanitizeInvoices, legacyToInvoice, invoicesOf } from '../_lib/invoices.js';
 import { draftEmail } from '../_lib/email/drafts.js';
 
@@ -93,6 +94,16 @@ export async function handler(req, res) {
   }
 
   if (req.method === 'PATCH') {
+    /* Task to Google (Calendar job): Retry on a project task row. */
+    if (req.body?.action === 'gcal-task-retry') {
+      const pid = oid(req.body.id);
+      const rec = pid ? await col.findOne({ _id: pid }) : null;
+      if (!rec) return res.status(404).json({ error: 'not found' });
+      const s = await syncTaskEvents(db, rec, rec.checklists || [], { leadId: rec.leadId });
+      await col.updateOne({ _id: pid }, { $set: { checklists: s.lists, gcalTaskOwed: s.owed, updatedAt: new Date() } });
+      const owed = s.lists.some(l => (l.items || []).some(it => it.gcalPending)) || s.owed.length > 0;
+      return res.status(owed ? 502 : 200).json(owed ? { error: 'Google did not answer. Try again in a minute.', checklists: s.lists } : { ok: true, checklists: s.lists });
+    }
     const { id, set } = req.body || {};
     const _id = oid(id);
     if (!_id || !set || typeof set !== 'object') return res.status(400).json({ error: 'id and set required' });
@@ -105,10 +116,16 @@ export async function handler(req, res) {
     /* The email system (milestone 6): a line marked paid by hand drafts the payment received email, like the webhook does. */
     const before = allowed.invoices ? await col.findOne({ _id }, { projection: { leadId: 1, invoices: 1, schedule: 1 } }) : null;
     const wasPaid = before ? new Set(invoicesOf(before).filter(o => o.status === 'paid').map(o => o.id)) : null;
+    /* Task to Google (Calendar job): Rob's own write is the one that moves a task's Google event (api/_lib/taskGcal.js). */
+    let syncedLists = null;
+    if (allowed.checklists) {
+      const tb = await col.findOne({ _id }, { projection: { checklists: 1, gcalTaskOwed: 1, leadId: 1 } });
+      if (tb && needsSync(tb, allowed.checklists)) { const s = await syncTaskEvents(db, tb, allowed.checklists, { leadId: tb.leadId }); allowed.checklists = s.lists; allowed.gcalTaskOwed = s.owed; syncedLists = s.lists; }
+    }
     await col.updateOne({ _id }, { $set: allowed });
     if (before) { for (const n of allowed.invoices) { if (n.status === 'paid' && !wasPaid.has(n.id)) { try { await draftEmail(db, { recordId: String(before.leadId), projectId: String(_id), invoiceId: n.id, templateId: 'payment_received' }); } catch { /* the line is paid; the draft can be made from the record */ } } } }
     if (allowed.deliverables || allowed.invoices || allowed.deliveredAt !== undefined || allowed.stage || allowed.checklists) { try { const p = await col.findOne({ _id }, { projection: { leadId: 1 } }); if (p?.leadId) await clientPushTick(db, oid(p.leadId) || p.leadId); } catch { /* the write is done; the sweep tries again */ } }
-    return res.status(200).json({ ok: true });
+    return res.status(200).json({ ok: true, ...(syncedLists ? { checklists: syncedLists } : {}) });
   }
 
   res.setHeader('Allow', 'GET, POST, PATCH');

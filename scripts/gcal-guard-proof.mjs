@@ -24,6 +24,16 @@ const CUTS = {
   'failure-undoes': [MEET, "  await failed(db, lead, meeting, want, save, now);\n", "  await failed(db, lead, meeting, want, save, now);\n  if (want === 'create') await db.collection('call_leads').updateOne({ _id: lead._id }, { $set: { meeting: null } });\n"],
   'title-cached': [EVENTS, "items = r.items; gcache.set(key, { at: Date.now(), items });", "items = r.items; gcache.set(key, { at: Date.now(), items }); await db.collection('settings').updateOne({ _id: 'rate:gcalevents:primary' }, { $set: { at: Date.now(), items } }, { upsert: true });"],
 };
+/* Calendar job, part A: the old concatenation back in email.js, and the Gmail token back in the backup. */
+CUTS['admin-url'] = ['_routes/email.js', "const adminBase = (req) => adminOrigin(req);", "const adminBase = (req) => String(process.env.ADMIN_URL || 'https://admin.visualizeclients.com').replace(/\\/+$/, '');"];
+CUTS['backup-gmail-token'] = ['_routes/backup.js', ".filter(r => !/^rate:/.test(String(r._id)) && r._id !== 'client-log' && r._id !== 'gcal').map(settingsRow)", ".filter(r => !/^rate:/.test(String(r._id)) && r._id !== 'client-log' && r._id !== 'gcal')"];
+CUTS['backup-secret-keys'] = ['_routes/backup.js', "    out.collections[name] = withoutSecrets(out.collections[name]);\n", ""];
+/* Calendar job, part A, task to Google: a cron writing an event, an invite without the tap, a hidden CRM item drawn on the main view,
+   an event left behind after a delete. The layer cut lives in src/, so every cut copies src/ too and gcal-test reads both from the copy. */
+CUTS['task-cron'] = ['_routes/cron-daily.js', "  const settings = db.collection('settings');\n  const today = zoneDayKey(Date.now());", "  const settings = db.collection('settings');\n  { const { syncTaskEvents } = await import('../_lib/taskGcal.js'); for (const l of await leads.find({}).toArray()) await syncTaskEvents(db, {}, l.checklists || [], { leadId: l._id }); }\n  const today = zoneDayKey(Date.now());"];
+CUTS['task-invite'] = ['_lib/gcal.js', "  const body = { summary, description, start: { dateTime: new Date(startMs).toISOString(), timeZone: ZONE }, end: { dateTime: new Date(endMs).toISOString(), timeZone: ZONE } };", "  const body = { summary, description, attendees: [{ email: 'lead@example.com' }], start: { dateTime: new Date(startMs).toISOString(), timeZone: ZONE }, end: { dateTime: new Date(endMs).toISOString(), timeZone: ZONE } };"];
+CUTS['layer-main'] = ['../src/lib/calendarLayers.js', "    if (isMainRow(e)) { main.push(e); continue; }", "    if (isMainRow(e) || layerOf(e)) { main.push(e); continue; }"];
+CUTS['task-left-behind'] = ['_lib/taskGcal.js', "  const gone = [...prev.values()].filter(it => !seen.has(String(it.id)) && it.gcalEventId).map(it => it.gcalEventId);", "  const gone = [];"];
 const only = (process.env.GUARD_ONLY || '').split(',').map(s => s.trim()).filter(Boolean);
 const ids = Object.keys(CUTS).filter(id => !only.length || only.includes(id));
 const base = path.join(repoRoot, '.tmp-verify'); fs.mkdirSync(base, { recursive: true });
@@ -32,6 +42,7 @@ for (const id of ids) {
   const [file, from, to] = CUTS[id];
   const root = fs.mkdtempSync(path.join(base, `gcal-cut-${id}-`));
   fs.cpSync(path.join(repoRoot, 'api'), path.join(root, 'api'), { recursive: true });
+  fs.cpSync(path.join(repoRoot, 'src'), path.join(root, 'src'), { recursive: true });
   const f = path.join(root, 'api', file);
   const src = fs.readFileSync(f, 'utf8');
   if (!src.includes(from)) { bad++; console.log(`FAIL ${id}: the guard's source was not found in api/${file}`); fs.rmSync(root, { recursive: true, force: true }); continue; }

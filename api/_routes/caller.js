@@ -1,4 +1,5 @@
 import { ObjectId } from 'mongodb';
+import { adminOrigin } from '../_lib/config.js';
 import { getDb } from '../_lib/mongo.js';
 import { clientIp } from '../_lib/handler.js';
 import { rateKey, rateState, rateHit, rateClear } from '../_lib/limit.js';
@@ -45,7 +46,7 @@ const actionOf = (req) => { const a = req.query?.a; return typeof a === 'string'
 const notFound = (res) => res.status(404).json({ error: 'not found' });
 const BEYOND = ['booked', 'deal', 'client', 'declined', 'won', 'lost'];
 const MAX_BATCH = 200;
-const adminBase = () => String(process.env.ADMIN_URL || 'https://admin.visualizeclients.com').replace(/\/+$/, '');
+const adminBase = () => adminOrigin();
 const fmtDate = (v) => new Date(v).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' });
 
 /* ── The door: sign in and sign out ───────────────────────────────────── */

@@ -1,4 +1,5 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
+import { adminOrigin } from '../_lib/config.js';
 import { clientPushSweep } from '../_lib/clientPush.js';
 import { todayPushSweep } from '../_lib/plannerPush.js';
 import { getDb } from '../_lib/mongo.js';
@@ -139,7 +140,7 @@ export async function runReminders(db, nowMs = Date.now()) {
   const sent = new Set(doc.sentReminderKeys || []);
   const now = new Date(nowMs);
   const today = zoneDayKey(nowMs);
-  const base = process.env.ADMIN_URL || 'https://admin.visualizeclients.com';
+  const base = adminOrigin();
 
   /* Every place a callback or a meeting lives: a callbackAt (whatever callStatus says: the record's own picker writes it alone), a
      manual next action of kind callback (a snoozed callback row), the structured meeting and the outcome sheet's afterCall text. */

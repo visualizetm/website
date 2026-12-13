@@ -8,8 +8,8 @@ import { Icon } from './icons';
  * plus counts (a phone, or a narrow top bar).
  * @param {object} props
  * @param {{ count: number, next: string }} props.meetings
- * @param {number} props.dueToday
- * @param {number} props.overdue
+ * @param {number|null} props.dueToday  null leaves the chip out
+ * @param {number|null} props.overdue  null leaves the chip out
  * @param {() => void} props.onMeetings
  * @param {() => void} props.onToday
  * @param {() => void} props.onOverdue
@@ -18,10 +18,10 @@ import { Icon } from './icons';
  */
 export default function OverviewStrip({ meetings = { count: 0, next: '' }, dueToday = 0, overdue = 0, onMeetings, onToday, onOverdue, compact = false, loading = false, className = '' }) {
   const chips = [
-    { id: 'meetings', icon: 'Calendar', n: meetings.count, label: meetings.count === 1 ? 'meeting' : 'meetings', extra: meetings.next, aria: `${meetings.count} meeting${meetings.count === 1 ? '' : 's'} in the next 7 days${meetings.next ? `, next ${meetings.next}` : ''}`, onClick: onMeetings, tone: '' },
+    { id: 'meetings', icon: 'Calendar', n: meetings.count, label: meetings.count === 1 ? 'meeting' : 'meetings', extra: meetings.next, aria: `${meetings.count} meeting${meetings.count === 1 ? '' : 's'} ${meetings.when || 'in the next 7 days'}${meetings.next ? `, next ${meetings.next}` : ''}`, onClick: onMeetings, tone: '' },
     { id: 'today', icon: 'CheckCircle', n: dueToday, label: 'due today', aria: `${dueToday} task${dueToday === 1 ? '' : 's'} due today`, onClick: onToday, tone: '' },
     { id: 'overdue', icon: 'AlertTriangle', n: overdue, label: 'overdue', aria: `${overdue} overdue task${overdue === 1 ? '' : 's'}`, onClick: onOverdue, tone: overdue > 0 ? ' is-danger' : '' },
-  ];
+  ].filter(c => c.n !== null); // a page may hide a chip (the Calendar shows due today and overdue only with its CRM layer on)
   return (
     <div className={`v-ov${compact ? ' v-ov--compact' : ''} ${className}`.trim()} role="group" aria-label="Overview" aria-busy={loading || undefined}>
       {chips.map(c => (

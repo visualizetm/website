@@ -26,7 +26,7 @@ export const newDocument = (label, url, kind = 'link', now = Date.now()) => ({ i
 /* Approvals (prompt 3): Rob's list on the client; the client's answers come only through the public door. */
 export const approvalsPatch = (approvals) => ({ portal: { approvals } });
 export const approvalsOf = (lead) => (Array.isArray(portalOf(lead)?.approvals) ? portalOf(lead).approvals : []);
-export const newApproval = (label, url = '', now = Date.now()) => ({ id: `a${now.toString(36)}${Math.random().toString(36).slice(2, 6)}`, label: String(label || '').trim().slice(0, 120), url: String(url || '').trim().slice(0, 600), status: 'pending', note: '', requestedAt: new Date(now).toISOString(), respondedAt: '' });
+export const newApproval = (label, url = '', now = Date.now(), back = '') => ({ id: `a${now.toString(36)}${Math.random().toString(36).slice(2, 6)}`, label: String(label || '').trim().slice(0, 120), url: String(url || '').trim().slice(0, 600), back: String(back || '').trim().slice(0, 600), status: 'pending', note: '', requestedAt: new Date(now).toISOString(), respondedAt: '' });
 /** Resend: the item is pending again with a fresh requestedAt, its old answer kept nowhere. */
 export const resendApproval = (a, now = Date.now()) => ({ ...a, status: 'pending', note: '', requestedAt: new Date(now).toISOString(), respondedAt: '' });
 export const DOCUMENT_KINDS = [['doc', 'Doc'], ['sheet', 'Sheet'], ['pdf', 'PDF'], ['drive', 'Drive folder'], ['link', 'Link']];
@@ -92,3 +92,19 @@ export function activityLine(lead, now = Date.now()) {
   const tops = a.top.length ? ` (${a.top.map(t => `${name(t.card)} ${t.n}`).join(', ')})` : '';
   return `Last 7 days: ${a.views} view${a.views === 1 ? '' : 's'}, ${a.taps} tap${a.taps === 1 ? '' : 's'}${tops}.`;
 }
+
+/* Portal revamp, the client's asks through the app. A call request is portal.callRequest { start, at, taskId }, written only by
+ * the door; it counts while its start is still ahead. Book it (the record's Portal card) is the lead PATCH with the meeting, the
+ * slot check and clearRequest, plus the "Confirm call" task done, in one write; Not this time is clearRequest and the task done.
+ * Neither invites anyone: the invite stays the Invite sheet's. Messages are portal.messages, shown newest first. */
+export function callRequestOf(lead, now = Date.now()) {
+  const r = portalOf(lead)?.callRequest;
+  const t = Date.parse(r?.start || '');
+  return r && Number.isFinite(t) && t > now ? { start: new Date(t).toISOString(), at: String(r.at || ''), taskId: String(r.taskId || '') } : null;
+}
+export const clearRequestPatch = () => ({ portal: { clearRequest: true } });
+export function portalMessagesOf(lead, max = 3) {
+  const all = Array.isArray(portalOf(lead)?.messages) ? portalOf(lead).messages : [];
+  return all.filter(m => m && String(m.text || '').trim()).slice().sort((a, b) => String(b.at || '').localeCompare(String(a.at || ''))).slice(0, max).map(m => ({ id: String(m.id || m.at), text: String(m.text), at: String(m.at || '') }));
+}
+export const portalMessageCount = (lead) => (Array.isArray(portalOf(lead)?.messages) ? portalOf(lead).messages.filter(m => m && String(m.text || '').trim()).length : 0);

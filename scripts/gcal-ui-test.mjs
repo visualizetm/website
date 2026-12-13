@@ -25,6 +25,9 @@ Object.assign(L('L8'), { stage: 'booked', meeting: { date: day(0), time: '22:00'
 Object.assign(L('L9'), { stage: 'booked', meeting: { date: day(0), time: '21:00', type: 'call', location: '', gcalPending: 'create' } });
 Object.assign(L('L10'), { stage: 'booked', email: '', meeting: { date: day(0), time: '21:30', type: 'call', location: '', gcal: { eventId: 'evt10', htmlLink: 'https://www.google.com/calendar/event?eid=evt10', meetUrl: '', invitedAt: '' } } });
 
+/* Task to Google (Calendar job): L9 has a timed task Google still owes its event, which the Tasks screen offers to Retry. */
+L('L9').checklists = [{ id: 'ckL9', name: 'Tasks', templateId: '', items: [{ id: 'tkL9a', text: 'Drop off the proof', done: false, doneAt: '', due: new Date(Date.now() + 2 * 864e5).toISOString(), note: '', order: 0, pinned: false, remindAt: '', notifiedAt: '', source: 'manual', suggestionId: '', gcal: true, gcalEventId: '', gcalPending: 'create' }] }];
+
 async function session(width, gcal = 'connected') {
   const ctx = await browser.newContext({ viewport: { width, height: width < 768 ? 844 : 900 }, hasTouch: width < 768, serviceWorkers: 'block' });
   const page = await ctx.newPage();
@@ -126,6 +129,64 @@ for (const width of [390, 1280]) {
     await p.locator('[role="dialog"] .v-lrow', { hasText: 'Lead Business 4' }).first().locator('.v-stretch, button').first().click(); await wait(p, 700);
     ok(/Google Calendar not checked/.test(await p.locator('.mg-new').innerText().catch(() => '')), 'Google not checked: one quiet line, the times still offered');
     await S.ctx.close();
+  }
+
+  /* Task to Google (Calendar job): the switch in each place a task is typed, on by default when connected, hidden when not; the
+     Tasks screen's Retry on a task Google still owes. */
+  for (const state of ['connected', 'not-connected']) {
+    const S = await session(width, state); const p = S.page;
+    await p.goto(`${BASE}/admin/clients/L9/tasks`, { waitUntil: 'networkidle' }); await wait(p, 900);
+    const addBtn = p.getByRole('button', { name: /^Add task$/ }).first();
+    if (await addBtn.count()) {
+      await addBtn.click(); await wait(p, 600);
+      const sw = p.locator('.tk-quick .tk-gcal');
+      if (state === 'connected') {
+        ok(await sw.count() === 1 && await sw.locator('input').isChecked(), 'the Tasks screen: Add to Google Calendar shows, on by default');
+        await shot(p, 'task-add', width);
+        await p.locator('.tk-quick').getByRole('textbox', { name: /Task/ }).fill('Call the printer'); S.writes.length = 0;
+        await p.locator('.tk-quick-save').click(); await wait(p, 700);
+        const items = S.writes.flatMap(w => (w.body?.set?.checklists || []).flatMap(l => l.items || []));
+        const t = items.find(i => i.text === 'Call the printer');
+        ok(!!t && t.gcal === true && !!t.due && !t.gcalEventId, `the add carries gcal true with its time and no event id (${JSON.stringify(t || {}).slice(0, 80)})`);
+        ok(!S.writes.some(w => /googleapis|attendees/.test(JSON.stringify(w))), 'and no invitee rides on it');
+      } else ok(await sw.count() === 0, 'Google not connected: no Add to Google Calendar switch');
+      if (await p.locator('.tk-quick').count()) { await p.keyboard.press('Escape'); await wait(p, 400); }
+    } else ok(false, 'the Tasks screen has an Add task button');
+    if (state === 'connected') {
+      /* On a phone the record's Tasks are an overview of lists; the row opens the list's step. */
+      if (phone && await p.locator('.tk-gcal-owed').count() === 0) { await p.locator('.v-lrow', { hasText: 'Tasks' }).first().click(); await wait(p, 700); }
+      const owed = p.locator('.tk-gcal-owed').first();
+      ok(/Not on your Google Calendar yet/i.test(await owed.innerText().catch(() => '')) && await owed.locator('.tk-gcal-retry').count() === 1, 'a task Google still owes: the one line and Retry');
+      await shot(p, 'task-retry', width);
+      S.writes.length = 0;
+      await owed.locator('.tk-gcal-retry').click(); await wait(p, 700);
+      ok(S.writes.length === 1 && S.writes[0].body?.action === 'gcal-task-retry' && S.writes[0].body?.id === 'L9', 'Retry asks the server once, for that record');
+      ok(await p.locator('.tk-gcal-owed').count() === 0, 'after it, the line is gone');
+    }
+    ok(S.errors.length === 0, `no page errors (${S.errors.join('; ').slice(0, 100)})`);
+    await S.ctx.close();
+  }
+  if (width < 768) {
+    for (const state of ['connected', 'not-connected']) {
+      const S = await session(width, state); const p = S.page;
+      await p.goto(`${BASE}/admin/tasks`, { waitUntil: 'networkidle' }); await wait(p, 900);
+      await p.locator('.sh-tabs .v-fab').click(); await wait(p, 700);
+      const sw = p.locator('.tc-sheet .tc-gcal');
+      if (state === 'connected') {
+        ok(await sw.count() === 1 && await sw.locator('input').isChecked(), 'the Today composer: Add to Google Calendar, on by default');
+        await shot(p, 'task-composer', width);
+        await p.getByRole('textbox', { name: 'Task' }).fill('Send the proof');
+        await p.locator('.tc-client').click(); await wait(p, 500);
+        await p.locator('.ad-pick .v-lrow').first().click(); await wait(p, 600);
+        await sw.locator('input').uncheck({ force: true }).catch(() => sw.click()); await wait(p, 200);
+        S.writes.length = 0;
+        await p.locator('.tc-sheet .v-sheet-ok').click(); await wait(p, 800);
+        const t = S.writes.flatMap(w => (w.body?.set?.checklists || []).flatMap(l => l.items || [])).find(i => i.text === 'Send the proof');
+        ok(!!t && t.gcal === false, 'switched off, the task is written without Google');
+      } else ok(await sw.count() === 0 && await p.locator('.tc-sheet').count() === 1, 'Google not connected: the composer has no switch');
+      ok(S.errors.length === 0, `no page errors (${S.errors.join('; ').slice(0, 100)})`);
+      await S.ctx.close();
+    }
   }
 
   /* The record's meeting card. */

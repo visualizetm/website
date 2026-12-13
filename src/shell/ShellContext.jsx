@@ -38,3 +38,17 @@ export function useTopBar(spec) {
     return () => shell.setTopBar(null);
   }, [shell, title, hasBack, actionKey, skip]); // eslint-disable-line react-hooks/exhaustive-deps
 }
+
+/* The overview strip's numbers while a page is on screen (the Calendar job: the Calendar's chips follow what it shows). Pass
+   { meetings: { count, next, when }, dueToday, overdue } (a null count hides that chip); unmounting gives the strip back. */
+export function useOverview(spec) {
+  const shell = useShell();
+  const key = spec ? `${spec.meetings?.count}|${spec.meetings?.next}|${spec.meetings?.when}|${spec.dueToday}|${spec.overdue}` : '';
+  const ref = useRef(spec); ref.current = spec;
+  useEffect(() => {
+    if (!shell?.setOverview) return undefined;
+    shell.setOverview(ref.current || null);
+    return undefined;
+  }, [shell, key]);
+  useEffect(() => () => shell?.setOverview?.(null), [shell]);
+}

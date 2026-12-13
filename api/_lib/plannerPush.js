@@ -13,6 +13,7 @@
  * Client quiet hours: the client has no setting, so 9 PM to 8 AM New York is quiet. A push that falls there is not sent and not
  * queued, the same rule as Rob's own quiet hours; its keys stay unseen, so the next send carries them. */
 import { ObjectId } from 'mongodb';
+import { adminOrigin } from './config.js';
 import { sendClientPush, sendPush } from './notify.js';
 import { zoneParts, zoneDayKey } from './zone.js';
 import { inQuiet } from './pushCategories.js';
@@ -124,7 +125,7 @@ export async function monthApprovedPush(db, lead, month) {
   if (!items.length || !items.every(x => DONE.includes(x.status))) return { sent: false, reason: 'not all approved' };
   await db.collection('call_leads').updateOne({ _id: lead._id }, { $push: { 'planner.approvedMonths': { $each: [month], $slice: -24 } } });
   const name = lead.showcase?.displayName || lead.business || 'A client';
-  const base = process.env.ADMIN_URL || 'https://admin.visualizeclients.com';
+  const base = adminOrigin();
   const msg = { title: `${name} approved the whole month`, body: `Everything for ${MONTHS[Number(month.slice(5)) - 1]} is approved.`, url: `${base}/clients/${String(lead._id)}/planner`, category: 'client', tag: `planner-month-${String(lead._id)}-${month}` };
   try { await senders.rob(db, msg); } catch { /* best effort */ }
   return { sent: true, message: msg };

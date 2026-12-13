@@ -162,3 +162,28 @@ export function roomParentOf(rel, search = '') {
 export const roomChromeOf = (rel) => (isRoomRoot(rel) ? 'tabs' : 'focused');
 /** The tab a Call Room path belongs to. */
 export const roomTabOf = (rel) => { const seg = norm(rel).split('/').filter(Boolean)[0] || ''; return seg === 'callbacks' ? 'callbacks' : seg === 'me' ? 'me' : 'calls'; };
+
+/* ── The client portal (the client app at app.visualizeclients.com): its own small tree (portal revamp) ────────────────
+ *
+ *   Home   Project   Money   Files      four roots, each a tab in the glass pill
+ *   Home > You > Settings               You is a sub screen of Home (the round person button); Settings sits under You
+ *
+ * Paths are relative to the app's base (APP_BASE, /app on localhost). A root has no Back; You and Settings are focused (the
+ * pill and the Fab hide). The Message Rob, Ask for a change, Book a call and Pay sheets are sheets, never entries. Tested by
+ * scripts/back-test.mjs. */
+export const PORTAL_ROOTS = ['', 'project', 'money', 'files'];
+export function isPortalRoot(rel) {
+  const segs = norm(rel).split('/').filter(Boolean);
+  return segs.length === 0 || (segs.length === 1 && PORTAL_ROOTS.includes(segs[0]));
+}
+/** The parent of a portal path, one level up; null at a root. */
+export function portalParentOf(rel) {
+  const p = norm(rel);
+  if (isPortalRoot(p)) return null;
+  if (p === '/settings') return '/you';
+  return '/';
+}
+/** The chrome mode of a portal path: tabs on a root, focused on You and Settings. */
+export const portalChromeOf = (rel) => (isPortalRoot(rel) ? 'tabs' : 'focused');
+/** The tab a portal path lights: its root, and Home for You and Settings. */
+export const portalTabOf = (rel) => { const seg = norm(rel).split('/').filter(Boolean)[0] || ''; return PORTAL_ROOTS.includes(seg) && seg ? seg : 'home'; };

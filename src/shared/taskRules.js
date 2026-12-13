@@ -5,7 +5,7 @@
  * function takes `now`.
  *
  * The shape: record.checklists[] { id, name, templateId, items[] { id, text, done, doneAt, due, note, order, pinned,
- * remindAt, notifiedAt, source, suggestionId, client, url, emailId } }. Items written before this existed carry only text and done; every
+ * remindAt, notifiedAt, source, suggestionId, client, url, emailId, gcal, gcalEventId, gcalPending } }. Items written before this existed carry only text and done; every
  * reader here tolerates that and normalizeChecklists() stamps the rest on the next write. */
 const uid = () => Math.random().toString(36).slice(2, 10);
 const str = (v, max) => String(v ?? '').trim().slice(0, max);
@@ -26,6 +26,9 @@ export function normalizeChecklists(lists) {
       client: !!it?.client, url: /^https:\/\/[^\s]+$/i.test(String(it?.url || '')) ? String(it.url).slice(0, 400) : '',
       /* The email system (milestone 8): a task written for a drafted or failed email carries its log entry, so Next up can send it or open it. */
       emailId: str(it?.emailId, 40),
+      /* Task to Google (Calendar job): gcal is Rob's switch in the composer; the event id and what Google is still owed are the
+         server's (api/_lib/taskGcal.js carries them forward by task id and never takes them from a request). */
+      gcal: !!it?.gcal, gcalEventId: str(it?.gcalEventId, 200).replace(/[^A-Za-z0-9_-]/g, ''), gcalPending: ['create', 'move', 'cancel'].includes(it?.gcalPending) ? it.gcalPending : '',
     })),
   }));
 }

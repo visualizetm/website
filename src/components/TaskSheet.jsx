@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Sheet, Stack, Row, Button, Input, Textarea, Select, ChipGroup, Toggle } from '../ui';
 import { REMIND_CHOICES, buildTask, taskTimes, dateKeyOf, timeKeyOf, remindChoiceOf } from '../lib/tasks';
 import { quickTaskDues } from '../lib/calls';
+import { gcalConnectedNow } from '../lib/meetingGcal';
 
 /* Set task: the one editor for a task with a due date. Label, Due date
  * (today), Due time (09:00), Remind me (at the time, an hour before, the
@@ -37,6 +38,10 @@ export default function TaskSheet({ business = '', task = null, item = null, lis
   const [url, setUrl] = useState(isItem ? item.url || '' : '');
   const [listId, setListId] = useState(isItem ? item.listId || lists[0]?.id || '' : '');
   const [busy, setBusy] = useState(false);
+  /* Task to Google (Calendar job): a new task Rob types goes on his Google Calendar by default, once it has a date; shown only when Google is connected. */
+  const [gcalOn, setGcalOn] = useState(false);
+  const [toGoogle, setToGoogle] = useState(true);
+  useEffect(() => { if (!(isNew && isItem)) return undefined; let on = true; gcalConnectedNow().then(v => { if (on) setGcalOn(v); }); return () => { on = false; }; }, [isNew, isItem]);
   const dateRef = useRef(null);
   useEffect(() => { if (focus === 'date') dateRef.current?.focus(); }, [focus]);
   const valid = !!label.trim() && (isItem || !!date);
@@ -47,7 +52,7 @@ export default function TaskSheet({ business = '', task = null, item = null, lis
       let ok;
       if (isItem) {
         const { dueAt, remindAt } = date ? taskTimes({ date, time, remind }) : { dueAt: '', remindAt: '' };
-        ok = await onSave({ text: label.trim().slice(0, 300), due: dueAt, remindAt, note: note.trim().slice(0, 300), listId, client, url: client ? url.trim().slice(0, 400) : '' });
+        ok = await onSave({ text: label.trim().slice(0, 300), due: dueAt, remindAt, note: note.trim().slice(0, 300), listId, client, url: client ? url.trim().slice(0, 400) : '', ...(isNew ? { gcal: gcalOn && toGoogle && !!dueAt } : {}) });
       } else ok = await onSave(buildTask({ label, date, time, remind }));
       if (ok) onClose();
     } finally { setBusy(false); }
@@ -77,6 +82,7 @@ export default function TaskSheet({ business = '', task = null, item = null, lis
             {lists.length > 1 && <Select label="Checklist" value={listId} onChange={(e) => setListId(e.target.value)} options={lists.map(l => ({ id: l.id, label: l.name }))} className="ts-list" />}
             <Textarea label="Note" rows={3} maxLength={300} value={note} onChange={(e) => setNote(e.target.value.slice(0, 300))} placeholder="Where, who, what to bring" hint={`${note.length} of 300.`} className="ts-note" />
             {isItem && <Toggle label="Needs the client" description={client ? 'On their portal, under Needs you.' : 'Just for me.'} checked={client} onChange={setClient} className="ts-client" />}
+            {isNew && gcalOn && !!date && <Toggle checked={toGoogle} onChange={setToGoogle} label="Add to Google Calendar" className="ts-gcal" />}
             {isItem && client && <Input label="Link for them" type="url" value={url} onChange={(e) => setUrl(e.target.value.slice(0, 400))} placeholder="https://... (a form, a folder, a doc)" className="ts-client-url" />}
           </>
         )}

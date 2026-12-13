@@ -1,7 +1,10 @@
 # Client portal: the product rules, the module registry, the security model
 
 Read this before touching the portal. Prompt 1 built the shell; prompts 2 to
-4 add cards by adding registry entries and nothing else.
+4 add cards by adding registry entries and nothing else. The client app job
+moved it to app.visualizeclients.com behind the client's code, and the
+portal revamp (below, "The app") redrew it as an app; the registry, the
+doors and the gates are unchanged.
 
 ## The product
 
@@ -174,11 +177,17 @@ behind the shared limiter, every request value cast):
 | POST site_change `{ text, image }` | a task with the note and the picture link, a line in portal.siteChanges, a push to Rob | 10 a day (rate:psite) |
 | POST push_on `{ subscription }` / push_off `{ endpoint }` | this device's row (role client, leadId) saved or removed; the device count on the record | 10 a day (rate:ppsh) |
 | POST tap `{ card }` | one tap event in the activity ring (a registry id only) | 120 an hour (rate:ptap) |
+| GET `?view=times` (portal revamp) | `{ slots }`: Rob's open start times (api/_lib/openTimes.js), nothing else: never a title, a source or another client's data | 60 an hour (rate:ptimes) |
+| POST message `{ text }` | 1 to 1000 characters, tags stripped, into portal.messages (the last fifty, `$push` with `$slice`); a task "Reply to <business>" on the Portal list and a push | 20 a day (rate:pmsg) |
+| POST call_request `{ start }` | the start must be one of the open times, checked again at the write and against Google busy; portal.callRequest `{ start, at, taskId }`, one at a time (a second while one waits is 409 pending); a task "Confirm call with <business>" and a push. It never books, never writes Google and never invites | 5 a day (rate:pcall) |
+| POST review `{ rating, text, consent }` | the review link's own `submitReview` (api/_routes/review-public.js) on this record, keyed by its review token: the honeypot, the rating, twenty to eight hundred characters, consent true or false, pending | the review link's own (rate:rsub10, rate:rsubday) |
 
 The record fields the doors write and the lead route only carries forward
 (never from the body): portal.views, lastViewedAt, lastPaidSeenAt,
 siteChanges, activity (the last fifty events, views and taps per card, no
-PII), pushDevices, pushAt, pushSeen, lastClientPushAt.
+PII), pushDevices, pushAt, pushSeen, lastClientPushAt, messages and callRequest
+(the portal revamp; the CRM clears callRequest with `{ clearRequest: true }`
+and nothing else).
 
 ## Push rules
 
@@ -252,10 +261,76 @@ later prompts put their modules into the maps where they belong.
    sensitive, defaultState, auto, fields and resolve; copy the file's body
    into `api/_lib/portalModules.js` below PORTAL_MODULE_IDS (the test checks).
 2. Put the id into the template maps where it belongs.
-3. Add the card's component to `src/pages/Portal.jsx`'s CARD map, built from
-   src/ui and the --v tokens, phone first, 44px targets.
+3. Give the card a tab in `CARD_TAB` (src/lib/portalApp.js: Home if it asks
+   the client to act, Project if it is about the work, Money if it has an
+   amount, Files if it is a file, else You) and draw it in that screen
+   (src/clientapp/portal/), built from src/ui and the --v tokens, phone
+   first, 44px targets, with its empty state and its preview (no write
+   control when readOnly).
 4. Give scripts/portal-test.mjs one fixture that renders it and one that
    does not, and a line in the whitelist check.
 5. Add its audit screen entries (scripts/audit-screens.mjs, marketing: true).
 Nothing else changes: the route, the CRM card's controls and the page's
 shell read the registry.
+
+## The app (portal revamp)
+
+The page the client opens is src/clientapp/portal/ (PortalApp.jsx, the
+shell; Home.jsx, Project.jsx, Money.jsx, Files.jsx, You.jsx, the screens;
+sheets.jsx, the four sheets; parts.jsx, the shared pieces; portal.styles.js,
+tokens only). It is dark only, in the CRM's look and type: the --v tokens
+under its own `.lay-root` with `data-v-type="crm"`, a 480px column on a
+computer. The old page, src/pages/Portal.jsx, is gone.
+
+- Four tabs in the glass pill, Home, Project, Money and Files, each a path
+  (/, /project, /money, /files) and a root in `portalParentOf`
+  (src/shell/backTree.js); You (/you) is a sub screen of Home, Settings backs
+  to You, a sheet is never an entry. The red Fab is Message Rob on every tab.
+- Tabs only group resolved cards: `cardsByTab` over `CARD_TAB`
+  (src/lib/portalApp.js). `portalCards()` stays the one source; nothing on a
+  screen decides whether a card exists.
+- Home: the client mark, the business and a person button to You; Hi and the
+  first name at 30px and one status line; Next up from you (`nextUpFrom`:
+  an approval opens Project, an open invoice opens the Pay sheet, a needs_you
+  task its link), You're all set with Open your files and Leave a review
+  when nothing is due and the work is delivered; Your project (the segmented
+  bar, Now, the percent); Your next call (Join, the waiting request line, Book
+  a call); the quick actions Pay and Ask for a change; the planner line; From
+  Rob, the last five events from `portalFeed`.
+- `portalFeed` (the registry) builds the feed on read from stamped fields
+  only: createdAt, a revision round's at, deliveredAt, a paid line's paidAt,
+  an approval's requestedAt and respondedAt. There is no feed collection and
+  no invented event; a stage change and a ticked deliverable carry no stamp
+  and are not events.
+- Project: Needs your OK (the artwork through safeHref, Front and Back when
+  the approval has a back image, Approve and Ask for a change, both the
+  approve door), Where we are, Revisions ("{used} of {max} rounds used"),
+  What you get (`included`: label and done, never a file link), Your website.
+- Money: the invoices card (paid of the total, a bar, one line, rows keyed by
+  their place, Pay on an open row), the plan, the retainer and After launch
+  (the plans from src/shared/pricing.js, Ask about this). No Receipt: no
+  receipt link is stored anywhere. There is no client side "I paid" control.
+- Files: locked until paid in full (the folder names show Locked), the brand
+  kit (a swatch copies its hex, Save your logo through src/lib/share.js),
+  documents as rows.
+- You: How did I do? (the review action), Alerts (the push doors), the
+  reorder, the referral, Add to Home Screen once, Settings, Sign out.
+- Sheets: Message Rob (the message action, Text me and Email me), Ask for a
+  change (the approval's name, Website, Something else: an approval goes to
+  approve with its reason, Website to site_change when the plan has it, else
+  message), Book a call (the open times, Ask for this time, Calendly as the
+  fallback), Pay (Card or Apple Pay, Zelle, Cash App, Venmo with Copy).
+- On the CRM a waiting request is a row on the record's Portal card,
+  "<business> asked for <time>", with Book it (the lead PATCH: the meeting
+  through bookMeeting with the slot checked again, clearRequest and the
+  Confirm call task done, one write) and Not this time. Neither invites
+  anyone; the invite stays the Invite sheet's. Their messages show newest
+  first on the card and all of them in the Portal sheet.
+- Rob's previews (/preview/portal/:id and its tab paths) draw the same app
+  with no Fab, no quick actions and no write control, and stamp nothing.
+
+Tests: scripts/portal-app-test.mjs (the tabs, Next up, the bar, the change
+areas, the links and the feed), portal-test (section 11: the three actions,
+the open times read and the CRM's carry and clear), portal-guard-proof (a
+cut per guard), portal-crm-test (the request and the messages, pure),
+client-app-ui-test (the app in a browser at 390 and 1280).

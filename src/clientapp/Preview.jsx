@@ -9,23 +9,26 @@ import { useHead } from '../marketing/useHead';
  * /preview/planner/:id (/admin/preview/... on localhost). The same screens draw the exact answer the client's door gives
  * (GET /api/admin/client-app, behind the admin cookie), with no write control; no client cookie is ever made for Rob.
  * Opened in its own tab from the CRM, so it has no Back of its own. */
-const Portal = lazy(() => import('../pages/Portal'));
+const PortalApp = lazy(() => import('./portal/PortalApp'));
 const Planner = lazy(() => import('../pages/Planner'));
-const PREVIEW = /\/preview\/(portal|planner)\/([A-Za-z0-9_-]{1,64})\/?$/;
+const PREVIEW = /\/preview\/(portal|planner)\/([A-Za-z0-9_-]{1,64})(\/(?:project|money|files|you))?\/?$/;
 
 export default function ClientPreview() {
   const { pathname } = useLocation();
   useHead({ title: 'Preview | Visualize.', description: 'A read only preview of a client panel.', noindex: true });
   const m = PREVIEW.exec(pathname);
-  const [, view, id] = m || [];
+  const [, view, id, sub = ''] = m || [];
+  const base = sub ? pathname.slice(0, pathname.length - sub.length - (pathname.endsWith('/') ? 1 : 0)) : pathname.replace(/\/$/, '');
   const api = `/api/admin/client-app?view=${view}&id=${encodeURIComponent(id || '')}`;
   const toCrm = () => window.location.assign(ADMIN_HOME);
+  /* The portal app draws its own landmarks, its own note and its four tabs under this preview path (portal revamp). */
+  if (view === 'portal') return <Suspense fallback={<LogoSpinner layout="page" className="client-boot" />}><PortalApp api={api} base={base} readOnly onSignIn={toCrm} /></Suspense>;
   return (
     <>
       <header className="ca-preview-note"><p className="ca-preview-line" role="note">{COPY.clientApp.preview.note}</p></header>
       <main className="page-shell">
         <Suspense fallback={<LogoSpinner layout="page" className="client-boot" />}>
-          {view === 'planner' ? <Planner api={api} readOnly onSignIn={toCrm} /> : <Portal api={api} readOnly hint={false} onSignIn={toCrm} />}
+          <Planner api={api} readOnly onSignIn={toCrm} />
         </Suspense>
       </main>
       <style>{previewStyles}</style>

@@ -1,0 +1,164 @@
+import { useEffect, useState } from 'react';
+import { Sheet, Button, Textarea, Chip, Avatar, EmptyState, ErrorState, SkeletonBlock } from '../../ui';
+import { safeHref } from '../../lib/safeUrl';
+import { COPY } from '../../shared/copy';
+import { changeAreas, roundLine, callTime, smsLink, mailLink } from '../../lib/portalApp';
+import { usePortal, copyText } from './parts';
+
+/* The portal's four sheets (portal revamp): the kit's Sheet (drag to close, Escape, focus kept), never a back stack entry.
+ *   Message Rob      one message to the door's `message` action, or Text me and Email me from the contact card's ready links
+ *   Ask for a change one message: an approval's change goes through `approve` with its reason, a website change through
+ *                    `site_change` (or `message` when the client has no Site Care), anything else through `message`
+ *   Book a call      the open start times from the door (`?view=times`, start times only) and Ask for this time (`call_request`);
+ *                    it never books: I confirm it, and Google emails the invite. No times, the Calendly link.
+ *   Pay              the ways to pay one line: card through Stripe, then Zelle, Cash App and Venmo, each with Copy. There is no
+ *                    "I paid" control: a payment shows once I see it. */
+const C = COPY.clientApp.portal;
+const MESSAGE_MAX = 1000;
+const NOTE_MAX = 400;
+const SITE_MAX = 600;
+const failLine = (r) => (r.status === 429 ? 'That is a lot for one day. Try again tomorrow, or text me.' : r.data?.error ? `${String(r.data.error)[0].toUpperCase()}${String(r.data.error).slice(1)}`.replace(/([^.!?])$/, '$1.') : 'That did not go through. Try again.');
+
+function MessageSheet({ open, onClose, prefill = '' }) {
+  const { post, toast, reload, byId } = usePortal();
+  const [text, setText] = useState(prefill);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { if (open) setText(prefill); }, [open, prefill]);
+  const sms = smsLink(byId.contact?.sms); const mail = mailLink(byId.contact?.mailto);
+  const send = async () => {
+    const t = text.trim(); if (!t) return;
+    setBusy(true); const r = await post({ action: 'message', text: t.slice(0, MESSAGE_MAX) }); setBusy(false);
+    if (r.ok) { toast.success("Sent. I'll get back to you."); onClose(); reload(); } else toast.error(failLine(r));
+  };
+  return (
+    <Sheet open={open} onClose={onClose} title="Message Rob" className="pa-sheet" footer={<Button full onClick={send} loading={busy} disabled={!text.trim()} icon="Send01">Send</Button>}>
+      <div className="pa-who"><Avatar name="Rob" size="md" /><span className="pa-row-text"><span className="pa-row-title">Rob</span><span className="pa-row-line">{C.replies}</span></span></div>
+      <Textarea label="Your message" rows={5} maxLength={MESSAGE_MAX} value={text} onChange={(e) => setText(e.target.value.slice(0, MESSAGE_MAX))} hint={`${text.length} of ${MESSAGE_MAX}.`} />
+      {(sms || mail) && (
+        <div className="pa-actions">
+          {sms && <Button variant="secondary" icon="MessageCircle01" href={sms}>Text me</Button>}
+          {mail && <Button variant="secondary" icon="Mail01" href={mail}>Email me</Button>}
+        </div>
+      )}
+    </Sheet>
+  );
+}
+
+function ChangeSheet({ open, onClose, area: start = '' }) {
+  const { post, toast, reload, byId } = usePortal();
+  const areas = changeAreas(byId);
+  const [area, setArea] = useState(start || areas[0]?.id);
+  const [text, setText] = useState('');
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { if (open) { setArea(start && areas.some(a => a.id === start) ? start : areas[0]?.id); setText(''); } }, [open, start]); // eslint-disable-line react-hooks/exhaustive-deps
+  const a = areas.find(x => x.id === area) || areas[areas.length - 1];
+  const max = a?.kind === 'approval' ? NOTE_MAX : a?.kind === 'website' && a.via === 'site_change' ? SITE_MAX : MESSAGE_MAX;
+  const round = a?.kind === 'approval' ? roundLine(byId.revisions) : '';
+  const send = async () => {
+    const t = text.trim().slice(0, max); if (!t || !a) return;
+    const body = a.kind === 'approval' ? { action: 'approve', id: a.approvalId, decision: 'changes', note: t }
+      : a.via === 'site_change' ? { action: 'site_change', text: t, image: '' }
+      : { action: 'message', text: a.kind === 'website' ? `Website change: ${t}`.slice(0, MESSAGE_MAX) : t };
+    setBusy(true); const r = await post(body); setBusy(false);
+    if (r.ok) { toast.success("Got it. I'll start on your changes."); onClose(); reload(); } else toast.error(failLine(r));
+  };
+  return (
+    <Sheet open={open} onClose={onClose} title="Ask for a change" className="pa-sheet" footer={<Button full onClick={send} loading={busy} disabled={!text.trim()}>Send changes</Button>}>
+      <div className="pa-chips" role="group" aria-label="What is the change for?">
+        {areas.map(x => <Chip key={x.id} label={x.label} selected={x.id === a?.id} onClick={() => setArea(x.id)} />)}
+      </div>
+      <p className="pa-line">{C.oneMessage}</p>
+      <Textarea label="Your changes" rows={6} maxLength={max} value={text} onChange={(e) => setText(e.target.value.slice(0, max))} hint={`${text.length} of ${max}.`} />
+      {round && <p className="pa-line" data-round>{round}</p>}
+    </Sheet>
+  );
+}
+
+function BookSheet({ open, onClose }) {
+  const { api, post, toast, reload, byId } = usePortal();
+  const [state, setState] = useState('loading'); // loading | ready | failed
+  const [slots, setSlots] = useState([]);
+  const [pick, setPick] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [gen, setGen] = useState(0);
+  const cal = safeHref(byId.book?.url);
+  useEffect(() => {
+    if (!open) return undefined;
+    let live = true; setState('loading'); setPick('');
+    fetch(`${api}${api.includes('?') ? '&' : '?'}view=times`, { cache: 'no-store' })
+      .then(r => (r.ok ? r.json() : Promise.reject(r.status)))
+      .then(d => { if (!live) return; setSlots((Array.isArray(d?.slots) ? d.slots : []).filter(s => typeof s === 'string' && !Number.isNaN(Date.parse(s))).slice(0, 24)); setState('ready'); })
+      .catch(() => { if (live) setState('failed'); });
+    return () => { live = false; };
+  }, [open, api, gen]);
+  const ask = async () => {
+    if (!pick) return;
+    setBusy(true); const r = await post({ action: 'call_request', start: pick }); setBusy(false);
+    if (r.ok) { toast.success(C.requested(callTime(pick))); onClose(); reload(); return; }
+    if (r.status === 409 && !r.data?.pending) { toast.info('That time just went. Pick another.'); setGen(g => g + 1); return; }
+    toast.error(failLine(r));
+  };
+  let body;
+  if (state === 'loading') body = <div className="pa-slots" aria-busy="true">{Array.from({ length: 6 }, (_, i) => <SkeletonBlock key={i} height={44} radius="var(--v-radius-md)" />)}</div>;
+  else if (state === 'failed') body = <ErrorState title="I could not load my open times." description={cal ? 'Try again, or pick a time on my booking page.' : 'Try again in a moment.'} onRetry={() => setGen(g => g + 1)} />;
+  else if (!slots.length) body = <EmptyState size="sm" icon="Calendar" title="No open times this week." description={cal ? 'My booking page has more.' : 'Message me and we will find one.'} />;
+  else body = (
+    <div className="pa-slots" role="radiogroup" aria-label="Open times">
+      {slots.map(s => <button key={s} type="button" role="radio" aria-checked={pick === s} className={`pa-slot${pick === s ? ' is-on' : ''}`} onClick={() => setPick(s)} aria-label={callTime(s)}><span className="pa-slot-day">{callTime(s).split(' at ')[0]}</span><span className="pa-slot-time">{callTime(s).split(' at ')[1]}</span></button>)}
+    </div>
+  );
+  return (
+    <Sheet open={open} onClose={onClose} title="Book a call" className="pa-sheet"
+      footer={slots.length && state === 'ready' ? <Button full onClick={ask} loading={busy} disabled={!pick}>Ask for this time</Button> : cal ? <Button full variant="secondary" href={cal} target="_blank" rel="noreferrer" iconEnd="LinkExternal01">Open my booking page</Button> : null}>
+      <p className="pa-line">{C.bookLine}</p>
+      {body}
+    </Sheet>
+  );
+}
+
+const handleOf = (m) => (m.id === 'zelle' ? m.copy : m.id === 'cashapp' ? (/cash\.app\/(\$[A-Za-z0-9_-]+)/.exec(m.url || '') || [])[1] : m.id === 'venmo' ? `@${(/venmo\.com\/u\/([A-Za-z0-9_.-]+)/.exec(m.url || '') || [])[1] || ''}` : '') || '';
+const ORDER = ['card', 'zelle', 'cashapp', 'venmo'];
+function PaySheet({ open, onClose, invoice }) {
+  const { byId, toast } = usePortal();
+  const line = invoice || byId.pay || null;
+  const methods = (Array.isArray(line?.methods) ? line.methods : []).slice().sort((a, b) => ORDER.indexOf(a.id) - ORDER.indexOf(b.id));
+  const amount = line?.amountText || '';
+  return (
+    <Sheet open={open} onClose={onClose} title={amount ? `Pay ${amount}` : 'Pay'} description={line?.label || ''} className="pa-sheet">
+      {!methods.length ? <EmptyState size="sm" icon="CreditCard01" title="No way to pay here yet." description="Message me and I'll send you a link." />
+        : (
+          <ul className="pa-list" aria-label="Ways to pay">
+            {methods.map(m => {
+              const url = safeHref(m.url); const h = handleOf(m);
+              return (
+                <li key={m.id} className="pa-pay">
+                  <span className="pa-row-text"><span className="pa-row-title">{m.name}</span><span className="pa-row-line">{m.id === 'zelle' ? m.copy : m.line}</span></span>
+                  <span className="pa-pay-do">
+                    {url && <Button size="sm" variant={m.id === 'card' ? 'primary' : 'secondary'} href={url} target="_blank" rel="noreferrer">{m.id === 'card' ? 'Pay' : 'Open'}</Button>}
+                    {m.id !== 'card' && h && <Button size="sm" variant="ghost" icon="Copy01" aria-label={`Copy ${m.name} ${h}`} onClick={async () => { if (await copyText(h)) toast.success(`Copied ${h}.`); else toast.info(h); }}>Copy</Button>}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      <p className="pa-line">{C.sentIt}</p>
+    </Sheet>
+  );
+}
+
+/** Every sheet stays mounted so it can close with its own motion; the last one opened keeps its options while it closes. */
+export default function Sheets({ sheet, onClose }) {
+  const [last, setLast] = useState(sheet);
+  useEffect(() => { if (sheet) setLast(sheet); }, [sheet]);
+  const s = sheet || last || {};
+  const is = (k) => !!sheet && sheet.kind === k;
+  return (
+    <>
+      <MessageSheet open={is('message')} onClose={onClose} prefill={s.kind === 'message' ? s.text || '' : ''} />
+      <ChangeSheet open={is('change')} onClose={onClose} area={s.kind === 'change' ? s.area || '' : ''} />
+      <BookSheet open={is('book')} onClose={onClose} />
+      <PaySheet open={is('pay')} onClose={onClose} invoice={s.kind === 'pay' ? s.invoice : null} />
+    </>
+  );
+}

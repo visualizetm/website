@@ -1,4 +1,5 @@
 import { ObjectId } from 'mongodb';
+import { adminOrigin } from '../_lib/config.js';
 import { draftEmail } from '../_lib/email/drafts.js';
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { getDb } from '../_lib/mongo.js';
@@ -263,7 +264,7 @@ export async function handler(req, res) {
     const last = Date.parse(prev.crons?.reminders?.lastRunAt || '');
     if (!Number.isFinite(last) || Date.now() - last > REMINDERS_STALE_MS) {
       const when = Number.isFinite(last) ? new Date(last).toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit', timeZone: ZONE }) : '';
-      const base = process.env.ADMIN_URL || 'https://admin.visualizeclients.com';
+      const base = adminOrigin();
       const r = await sendPush(db, { title: 'Reminders have not run', body: when ? `Reminders have not run since ${when}. Pushes will not arrive until they do.` : 'Reminders have never run. Pushes will not arrive until they do.', url: `${base}/settings`, kind: 'event', category: 'system' });
       reminderAlarm = !!(r && r.delivered > 0);
     }

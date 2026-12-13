@@ -52,3 +52,19 @@ export function meetingOfSlot(iso) {
   const p = {}; for (const x of new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).formatToParts(new Date(iso))) if (x.type !== 'literal') p[x.type] = x.value;
   return { date: `${p.year}-${p.month}-${p.day}`, time: `${p.hour === '24' ? '00' : p.hour}:${p.minute}`, type: 'call', location: '' };
 }
+
+/* Task to Google (Calendar job): is Rob's Google Calendar connected? One read per page load (the Settings card's own status),
+   shared by every composer; false until it answers, so the switch only shows once Google is known to be there. */
+let gcalKnown = null; let gcalAsk = null;
+export function gcalConnectedNow() {
+  if (gcalKnown !== null) return Promise.resolve(gcalKnown);
+  if (!gcalAsk) gcalAsk = apiFetch('/api/admin/email/gcal', { silent: true }).then(r => { gcalKnown = !!(r.ok && r.data?.state === 'connected'); return gcalKnown; }).catch(() => false);
+  return gcalAsk;
+}
+/** The Retry on a task row: { ok, checklists?, error? }. kind: 'lead' or 'project'. */
+export async function taskGcalRetry(kind, id) {
+  const r = await apiFetch(kind === 'project' ? '/api/admin/projects' : '/api/admin/call-leads', { method: 'PATCH', body: { action: 'gcal-task-retry', id } });
+  return r.ok ? { ok: true, checklists: r.data?.checklists } : { ok: false, checklists: r.data?.checklists, error: r.data?.error || 'Google did not answer. Try again in a minute.' };
+}
+/** What a task row says about Google: '' (nothing), 'on', or the owed line for Retry. */
+export const TASK_OWED_LINE = { create: 'Not on your Google Calendar yet.', move: 'Moved here, not yet on your Google Calendar.', cancel: 'Done here, still on your Google Calendar.' };

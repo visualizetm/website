@@ -219,6 +219,8 @@ export default function AdminApp() {
     if (r.ok) {
       /* The meeting as the server wrote it (the Google Calendar job): its Google event and anything still owed to Google. */
       if (r.data?.meeting !== undefined) setCallLeads(ls => ls.map(l => (l._id === id ? { ...l, meeting: r.data.meeting } : l)));
+      /* Task to Google (Calendar job): the checklists as the server stored them, each task's Google event and anything owed. */
+      if (Array.isArray(r.data?.checklists)) setCallLeads(ls => ls.map(l => (l._id === id ? { ...l, checklists: r.data.checklists } : l)));
       if (cur) reconcileRef.current?.(id, { ...cur, ...set }, callLeadsRef.current.map(l => (l._id === id ? { ...l, ...set } : l)), set);
       return true;
     }
@@ -291,7 +293,7 @@ export default function AdminApp() {
     let prev;
     setProjects(ps => ps.map(p => { if (String(p._id) === String(id)) { prev = p; return { ...p, ...set }; } return p; }));
     const r = await apiFetch('/api/admin/projects', { method: 'PATCH', body: { id, set } });
-    if (r.ok) return true;
+    if (r.ok) { if (Array.isArray(r.data?.checklists)) setProjects(ps => ps.map(p => (String(p._id) === String(id) ? { ...p, checklists: r.data.checklists } : p))); return true; }
     if (prev) setProjects(ps => ps.map(p => String(p._id) === String(id) ? prev : p));
     return false;
   }, []);
@@ -635,7 +637,7 @@ export default function AdminApp() {
   /* New task (prompt 3 of 3): the quick add picks a client, then the task sheet (due chips, the reminder on) writes it into that record's checklists through taskWrite. */
   const [newTask, setNewTask] = useState(null); // null | 'pick' | 'compose' (the Today tab's +) | the lead
   const saveNewTask = useCallback(async (lead, v) => {
-    const lists = addTask(lead.checklists || [], v.listId || '', { text: v.text, due: v.due, remindAt: v.remindAt, note: v.note, client: v.client, url: v.url, source: 'manual', listName: 'Tasks' });
+    const lists = addTask(lead.checklists || [], v.listId || '', { text: v.text, due: v.due, remindAt: v.remindAt, note: v.note, client: v.client, url: v.url, gcal: !!v.gcal, source: 'manual', listName: 'Tasks' });
     return patchCallLead(lead._id, checklistsPatch(lead, lists, { projects: projectsRef.current, sets: setsRef.current }));
   }, [patchCallLead]);
   const [pickingDoc, setPickingDoc] = useState(false);

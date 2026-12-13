@@ -9,7 +9,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 /* BACK_ROOT names a copy of the repository with one guard cut out (scripts/back-guard-proof.mjs); the tree and the nav come from there. */
 const ROOT = process.env.BACK_ROOT ? path.resolve(process.env.BACK_ROOT) : path.resolve(new URL('..', import.meta.url).pathname);
-const { parentOf, backTarget, isRoot, isTabRoot, quoteRedirect, callsModeOf, callsPathOf, rootPathOf, roomParentOf, isRoomRoot, roomChromeOf, roomTabOf } = await import(pathToFileURL(path.join(ROOT, 'src/shell/backTree.js')).href);
+const { parentOf, backTarget, isRoot, isTabRoot, quoteRedirect, callsModeOf, callsPathOf, rootPathOf, roomParentOf, isRoomRoot, roomChromeOf, roomTabOf, portalParentOf, isPortalRoot, portalChromeOf, portalTabOf } = await import(pathToFileURL(path.join(ROOT, 'src/shell/backTree.js')).href);
 const { NAV, TAB_NAV, HOME_GROUPS, navForPath, navById, tabOf } = await import(pathToFileURL(path.join(ROOT, 'src/shell/nav.js')).href);
 
 let fails = 0, passes = 0;
@@ -149,6 +149,12 @@ eq(roomParentOf('/booked'), '/', 'the Booked screen backs to Calls (the lead is 
 eq(roomParentOf('/nowhere/at/all'), '/', 'an unknown room path backs to Calls, never nowhere');
 for (const r of ['/lead/C1', '/call/C1', '/book/C1', '/summary', '/booked']) { ok(!isRoomRoot(r), `${r} is not a room root`); eq(roomChromeOf(r), 'focused', `${r} is focused (the tab bar hides)`); }
 eq(roomTabOf('/'), 'calls', 'the hub is the Calls tab'); eq(roomTabOf('/lead/C1'), 'calls', 'a lead sits under the Calls tab'); eq(roomTabOf('/callbacks'), 'callbacks', 'Callbacks is its own tab'); eq(roomTabOf('/me'), 'me', 'Me is its own tab');
+console.log('6. The client portal (portal revamp): four tab roots, You a sub screen of Home, Settings under You.');
+for (const [r, t] of [['/', 'home'], ['/project', 'project'], ['/money', 'money'], ['/files', 'files']]) { ok(isPortalRoot(r), `${r} is a portal root`); eq(portalParentOf(r), null, `${r} has no Back`); eq(portalChromeOf(r), 'tabs', `${r} shows the pill`); eq(portalTabOf(r), t, `${r} lights ${t}`); }
+eq(portalParentOf('/you'), '/', 'You backs to Home'); eq(portalChromeOf('/you'), 'focused', 'You is focused (the pill hides)'); eq(portalTabOf('/you'), 'home', 'You sits under Home');
+eq(portalParentOf('/settings'), '/you', 'Settings backs to You');
+eq(portalParentOf('/nowhere'), '/', 'an unknown portal path backs to Home, never nowhere');
+ok(!isPortalRoot('/you') && !isPortalRoot('/settings'), 'You and Settings are not roots');
 
 const BASE = process.env.AUDIT_BASE || '';
 if (!BASE) { console.log(`\n${passes} passed, ${fails} failed (pure half; set AUDIT_BASE for the browser walk).`); process.exit(fails ? 1 : 0); }

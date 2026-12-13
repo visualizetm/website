@@ -1,4 +1,5 @@
 import { getDb } from '../_lib/mongo.js';
+import { adminOrigin } from '../_lib/config.js';
 import { route, clientIp } from '../_lib/handler.js';
 import { rateKey, rateState, rateHit } from '../_lib/limit.js';
 import { sendPush } from '../_lib/notify.js';
@@ -149,7 +150,7 @@ export async function handler(req, res) {
       started = { hard: true, minutes: 0 };
       if (fails === HARD_LOCK_AT) {
         try {
-          const base = process.env.ADMIN_URL || 'https://admin.visualizeclients.com';
+          const base = adminOrigin();
           const name = String(lead.showcase?.displayName || lead.business || 'A client').slice(0, 120);
           await sendPush(db, { title: `${name}: their code is locked`, body: '10 wrong tries in a row. Reset the code from their record when they ask.', url: `${base}/clients/${encodeURIComponent(String(lead._id))}`, category: 'client', tag: `client-code-locked-${String(lead._id)}` });
         } catch { /* the lock holds; the push is a convenience */ }
