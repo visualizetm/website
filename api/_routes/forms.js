@@ -73,7 +73,8 @@ export async function handler(req, res) {
     if (!form) return res.status(404).json({ error: 'not found' });
     if (!form.fields?.length) return res.status(400).json({ error: 'add a question first' });
     const at = isoNow();
-    const set = { sentAt: at, sentVia: VIA.includes(b.via) ? b.via : 'share', updatedAt: at, ...(form.status === 'draft' || form.status === 'closed' ? { status: 'sent' } : {}) };
+    const via = b.via === 'text' ? 'sms' : b.via; // LinkSend's Text it reports 'text'
+    const set = { sentAt: at, sentVia: VIA.includes(via) ? via : 'share', updatedAt: at, ...(form.status === 'draft' || form.status === 'closed' ? { status: 'sent' } : {}) };
     await forms.updateOne({ _id }, { $set: set });
     return res.status(200).json({ form: { ...form, ...set, id: String(_id) } });
   }

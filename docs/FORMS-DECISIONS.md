@@ -51,3 +51,7 @@ Every call the lead made that the prompt did not settle, and why. Newest last.
 21. **C: prefill fills the first group only when no draft is saved**; the send counts groups with an answer and drops wholly
     empty extra groups; Rob's portal preview shows no forms card (the preview has no POST), while /preview/forms/:id does.
     Without a Cloudinary cloud name the upload button gives a line asking for a text instead.
+22. **D: the route reads `via: 'text'` as `sms`** (LinkSend's Text it reports `text`); A maps it too. Fixture names aligned with
+    the record fixtures (Lead Business 11 and 12, Damian).
+23. **D: the consent guard is two holds** (answerOf drops an unticked box, and `unanswered` requires the one option): the cut
+    removes both, and forms-test gained the unticked consent checks (pure and at the door). forms-test 96, guard proof 19 cuts.
