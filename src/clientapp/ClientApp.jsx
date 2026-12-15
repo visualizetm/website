@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
-import { Routes, Route, Navigate, useNavigate, useParams } from 'react-router-dom';
+import { Routes, Route, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { uiStyles, LogoSpinner } from '../ui';
 import { APP_BASE, appPath } from '../lib/adminPaths';
 import { useHead } from '../marketing/useHead';
@@ -7,6 +7,7 @@ import { appApi, homeCardSeen } from './appApi';
 import { standalone } from './device';
 import { DoorSkeleton, Expired, Failed, SetCode, SignIn, AddToHome } from './Door';
 import { appStyles } from './app.styles';
+import { relOf, rememberNext, takeNext } from './nextPath';
 
 /* The client app (client app job): app.visualizeclients.com, one Home Screen app for every client. Its own lazy chunk; the
  * marketing site, the admin and the Call Room never mount here. "Panel" is the portal and the planner behind one sign in.
@@ -20,7 +21,8 @@ import { appStyles } from './app.styles';
  *   /planner          the planner of the signed in client
  *   /settings         the panel's settings, Sign out at the bottom
  * Anything else goes to /. On localhost every path sits under /app (APP_BASE). The data doors read the vz_client cookie;
- * a 401 from either sends the device back to Sign in. */
+ * a 401 from either sends the device back to Sign in. A form or a tab opened signed out, or open when the session ends, is
+ * kept (src/clientapp/nextPath.js, an allowlist of paths, never a URL) and opened again once the code is in. */
 const PortalApp = lazy(() => import('./portal/PortalApp'));
 const Planner = lazy(() => import('../pages/Planner'));
 const Settings = lazy(() => import('./Settings'));
@@ -29,6 +31,15 @@ const Boot = () => <LogoSpinner layout="page" className="client-boot" />;
 const InMain = ({ children }) => <main className="page-shell page-fade">{children}</main>;
 const PORTAL_PATHS = ['/project', '/money', '/files', '/you'];
 const homePath = (me) => appPath(me?.home === 'planner' || (me && !me.portal) ? '/planner' : '/');
+/* Where to go once signed in: the kept path (a form or a tab), else Home. A planner only client's tab falls to the planner. */
+const afterSignIn = (me) => { const n = takeNext(); return n && n !== '/' ? appPath(n) : homePath(me); };
+const hereRel = () => (typeof window === 'undefined' ? '' : relOf(window.location.pathname, APP_BASE));
+/** Signed out on a form or a tab: keep the path, then Sign in. */
+function ToSignIn() {
+  const { pathname } = useLocation();
+  rememberNext(relOf(pathname, APP_BASE));
+  return <Navigate to={appPath('/')} replace />;
+}
 
 /** A setup link: asks the door which step this token is at, then shows it. */
 function TokenDoor({ me, onSignedIn }) {
@@ -44,7 +55,7 @@ function TokenDoor({ me, onSignedIn }) {
     else setStep(r.data);
   }, [token]);
   useEffect(() => { ask(); }, [ask]);
-  const finish = useCallback(async (data) => { const next = await onSignedIn(data); navigate(homePath(next || data), { replace: true }); }, [onSignedIn, navigate]);
+  const finish = useCallback(async (data) => { const next = await onSignedIn(data); navigate(afterSignIn(next || data), { replace: true }); }, [onSignedIn, navigate]);
   if (justSet) return <AddToHome onDone={() => finish(justSet)} />;
   if (step === null) return <DoorSkeleton />;
   if (step === 'expired') return <Expired />;
@@ -69,16 +80,17 @@ export default function ClientApp() {
   useEffect(() => { loadMe(); }, [loadMe]);
   const signedIn = useCallback(() => loadMe(), [loadMe]);
   /* A data door answered 401: this device's session is gone (signed out elsewhere, or the code was reset). */
-  const signInAgain = useCallback(() => { setMe(m => (m ? { signedIn: false, textRob: m.textRob || '' } : m)); navigate(appPath('/'), { replace: true }); loadMe(); }, [navigate, loadMe]);
-  const signedOut = useCallback(() => { setMe({ signedIn: false }); navigate(appPath('/'), { replace: true }); loadMe(); }, [navigate, loadMe]);
+  const signInAgain = useCallback(() => { rememberNext(hereRel()); setMe(m => (m ? { signedIn: false, textRob: m.textRob || '' } : m)); navigate(appPath('/'), { replace: true }); loadMe(); }, [navigate, loadMe]);
+  /* Signed out from a form (Not you? Sign out) keeps it for the right client; from Settings nothing is kept. */
+  const signedOut = useCallback(() => { rememberNext(hereRel()); setMe({ signedIn: false }); navigate(appPath('/'), { replace: true }); loadMe(); }, [navigate, loadMe]);
 
   const gate = (el) => (failed && !me ? <Failed onRetry={loadMe} /> : !me ? <DoorSkeleton /> : el);
   const portalApp = !me?.portal ? <Navigate to={appPath('/planner')} replace />
     : <PortalApp api="/api/portal" base={APP_BASE} onSignIn={signInAgain} settingsPath={appPath('/settings')} onSignedOut={signedOut} />;
   const home = !me?.signedIn
-    ? <SignIn textRob={me?.textRob || ''} onDone={async (data) => { const next = await signedIn(data); navigate(homePath(next || data), { replace: true }); }} />
+    ? <SignIn textRob={me?.textRob || ''} onDone={async (data) => { const next = await signedIn(data); navigate(afterSignIn(next || data), { replace: true }); }} />
     : portalApp;
-  const tabRoute = (el) => gate(me?.signedIn ? el : <Navigate to={appPath('/')} replace />);
+  const tabRoute = (el) => gate(me?.signedIn ? el : <ToSignIn />);
   return (
     <>
       <Suspense fallback={<Boot />}>

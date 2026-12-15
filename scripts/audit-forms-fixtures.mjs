@@ -26,7 +26,9 @@ export function formsStore() {
   const wc12 = mkForm('FM12a', 'L12', 'website-change', 'sent', { dueAt: iso(1) });
   const tm12 = mkForm('FM12b', 'L12', 'testimonials', 'sent');
   const df12 = mkForm('FM12c', 'L12', 'design-feedback', 'answered', { answeredAt: iso(-3) });
-  const forms = [wc11, tm11, bi11, wc12, tm12, df12];
+  /* Forms link fix: a form of L12's Rob has closed, so the client's own closed form (409) is told apart from another client's (404). */
+  const cl12 = mkForm('FM12d', 'L12', 'brand-intake', 'closed');
+  const forms = [wc11, tm11, bi11, wc12, tm12, df12, cl12];
   const t = (f, label) => f.fields.find(x => x.label === label)?.id;
   const responses = [
     { _id: 'FR11a', id: 'FR11a', formId: 'FM11a', leadId: 'L11', formTitle: wc11.title, mode: 'change', answers: [], draft: false, submittedAt: iso(-2), roundUsed: 2, extraRound: false,
@@ -119,6 +121,8 @@ export function formsDoorHandler(store, body = {}, { leadId = 'L12', empty = fal
     Object.assign(q, { status: 'working', answer: String(body.text).slice(0, 1000), answeredAt: new Date().toISOString() });
     return ok({ ok: true, request: clientRequest(q), line: 'Thanks. I will pick it up from here.' });
   }
+  /* As the door (portal-public.js formOf): her own closed form is 409, anything else not open to her is the one 404. */
+  if (!f && store.forms.some(x => x.id === body.id && x.leadId === leadId && !x.deleted && x.status === 'closed')) return { status: 409, body: { error: 'closed' } };
   if (!f) return { status: 404, body: { error: 'not found' } };
   if (body.action === 'form_get') return ok(viewOf(store, f));
   const groups = Array.isArray(body.groups) ? body.groups : [];

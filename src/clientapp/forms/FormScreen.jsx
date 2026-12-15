@@ -2,10 +2,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { uiStyles, ToastProvider, useToast, Card, Button, Pill, EmptyState, ErrorState, SkeletonBlock, SkeletonText, Reveal, motionReduced } from '../../ui';
 import { FORM_CAPS, sanitizeAnswers, sendLabel } from '../../shared/formFields';
 import { safeHref } from '../../lib/safeUrl';
+import { COPY } from '../../shared/copy';
+import { appApi } from '../appApi';
 import { usePortal } from '../portal/parts';
 import { portalStyles } from '../portal/portal.styles';
 import { Question, qid, missingLine } from './fields';
 import { dueOf, groupFilled, linkOf, failLine, forgetFormsList } from './formsData';
+
+const FC = COPY.clientApp.form;
 import { formStyles } from './forms.styles';
 
 /* Custom forms, the client's form screen at /forms/:id (custom forms job, subagent C; docs/FORMS-CONTRACT.md), and Rob's preview
@@ -60,7 +64,10 @@ function FormSkeleton() {
 
 function FormBody({ load, readOnly, standalone, done }) {
   const toast = useToast();
-  const [status, setStatus] = useState('loading'); // loading | ready | failed | gone
+  /* gone is her own closed form (the door's 409); elsewhere is a form this account cannot open (the one 404: another
+     client's, a draft, or none), told as not on this account with a way to sign out, never as closed. */
+  const [status, setStatus] = useState('loading'); // loading | ready | failed | gone | elsewhere
+  const [leaving, setLeaving] = useState(false);
   const [view, setView] = useState(null);
   const [rows, setRows] = useState([]);
   const [errors, setErrors] = useState({});
@@ -74,11 +81,12 @@ function FormBody({ load, readOnly, standalone, done }) {
     load().then((r) => {
       if (!live) return;
       if (r.ok && r.data?.form) { setView(r.data); setRows(initialRows(r.data)); setErrors({}); setStatus('ready'); }
-      else if (r.status === 404 || r.status === 409) setStatus('gone');
+      else if (r.status === 404) setStatus(readOnly ? 'gone' : 'elsewhere');
+      else if (r.status === 409) setStatus('gone');
       else if (r.status !== 401) setStatus('failed');
     });
     return () => { live = false; };
-  }, [load, gen]);
+  }, [load, gen, readOnly]);
 
   /* A question the door said is missing, or a group just added: scroll to it and put the focus in it. */
   useEffect(() => {
@@ -144,8 +152,9 @@ function FormBody({ load, readOnly, standalone, done }) {
     setBusy('');
     if (r.ok) { forgetFormsList(); toast.success(r.data?.line || 'Sent. Thank you.'); done.home(); return; }
     if (r.status === 400 && Array.isArray(r.data?.missing) && r.data.missing.length) { markMissing(r.data.missing, indexOf); return; }
+    if (r.status === 409 && r.data?.error === 'closed') { forgetFormsList(); setStatus('gone'); return; }
     if (r.status === 409) { forgetFormsList(); toast.info('You already answered this one. Thank you.'); done.home(); return; }
-    if (r.status === 404) { setStatus('gone'); return; }
+    if (r.status === 404) { setStatus('elsewhere'); return; }
     if (r.status !== 401) toast.error(failLine(r));
   };
   const save = async () => {
@@ -154,8 +163,9 @@ function FormBody({ load, readOnly, standalone, done }) {
     const r = await done.post({ action: 'form_save', id: form.id, groups: rows.map(x => cleanGroup(form, x.a)) });
     setBusy('');
     if (r.ok) { forgetFormsList(); toast.success('Saved. Finish it any time from Home.'); done.home(); return; }
+    if (r.status === 409 && r.data?.error === 'closed') { forgetFormsList(); setStatus('gone'); return; }
     if (r.status === 409) { forgetFormsList(); toast.info('You already answered this one. Thank you.'); done.home(); return; }
-    if (r.status === 404) { setStatus('gone'); return; }
+    if (r.status === 404) { setStatus('elsewhere'); return; }
     if (r.status !== 401) toast.error(failLine(r));
   };
 
@@ -164,7 +174,19 @@ function FormBody({ load, readOnly, standalone, done }) {
   let body;
   if (status === 'loading') body = <FormSkeleton />;
   else if (status === 'failed') body = <ErrorState title="I could not load this form." description="Check your connection and try again." onRetry={() => { setStatus('loading'); setGen(g => g + 1); }} className="pa-error" />;
-  else if (status === 'gone') body = <Card className="pa-sec"><EmptyState size="sm" icon="ClipboardCheck" title="This form is closed." description="It may be answered already. Anything else I need shows on Home." action={done.home && !readOnly ? <Button variant="secondary" onClick={done.home}>Back to Home</Button> : null} /></Card>;
+  /* The kit's EmptyState takes { label, onClick }: the closed card used to pass a Button element, which drew an empty button. */
+  else if (status === 'gone') body = <Card className="pa-sec" data-forms="closed"><EmptyState size="sm" icon="ClipboardCheck" title={FC.closed.title} description={FC.closed.lead} action={done.home && !readOnly ? { label: FC.closed.home, onClick: done.home } : null} /></Card>;
+  else if (status === 'elsewhere') {
+    const signOut = async () => { if (leaving) return; setLeaving(true); await appApi.signOut(); done.signOut(); };
+    const live = done.home && !readOnly;
+    body = (
+      <Card className="pa-sec" data-forms="wrong-account">
+        <EmptyState size="sm" icon="User01" title={FC.elsewhere.title} description={FC.elsewhere.lead}
+          action={live ? { label: FC.elsewhere.home, onClick: done.home } : null}
+          secondary={live && done.signOut ? { label: leaving ? FC.elsewhere.signingOut : FC.elsewhere.signOut, onClick: signOut } : null} />
+      </Card>
+    );
+  }
   else body = (
     <div className="pa-stack fm" ref={rootRef} data-forms="form" data-form-id={form.id} data-mode={form.mode}>
       <Card as="section" className="pa-sec fm-head" aria-labelledby="fm-title">
@@ -210,9 +232,9 @@ function FormBody({ load, readOnly, standalone, done }) {
 
 /** In the portal: the door's form_get { id }, and its writes. */
 function PortalForm({ id, portal, readOnly }) {
-  const { post, go, reload } = portal;
+  const { post, go, reload, onSignedOut } = portal;
   const load = useCallback(() => post({ action: 'form_get', id }), [post, id]);
-  const done = useMemo(() => ({ post, home: () => { reload(); go('/', { replace: true }); } }), [post, go, reload]);
+  const done = useMemo(() => ({ post, home: () => { reload(); go('/', { replace: true }); }, signOut: onSignedOut || null }), [post, go, reload, onSignedOut]);
   return (
     <>
       <FormBody load={load} readOnly={readOnly} done={done} standalone={false} />

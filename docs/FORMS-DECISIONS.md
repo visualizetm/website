@@ -81,3 +81,20 @@ Every call the lead made that the prompt did not settle, and why. Newest last.
 28. **Reproduced with fixtures only.** Lead Business 12 (code set) is client A signed in; Lead Business 11 is client B with
     its forms; the live Legacy Therapy Testimonials form and every live client are untouched and unread. The test is
     scripts/forms-link-test.mjs beside forms-ui-test, so neither existing test's steps change.
+29. **The path survives sign in through an allowlist of paths, never a URL** (src/clientapp/nextPath.js): `/forms/:id` with
+    PortalApp's own id pattern and the five tab paths, matched whole, so a full URL, a //host path, a path with .., a query, a
+    hash and anything else in the app are dropped. It is kept in sessionStorage (try/catch), read once and checked again on
+    the way out. A signed out tab or form route keeps it (`ToSignIn`), so does a 401 (`signInAgain`) and Sign out from a
+    form; Sign out from Settings clears it. Both sign in doors (Sign in on /, and a setup link's Sign in or Set your code)
+    open it, else Home. scripts/forms-link-lib-test.mjs holds the allowlist (42 checks).
+30. **The door tells her own closed form apart, and only that.** `formOf` answers 'closed' for a form of this client's with
+    status closed: form_get, form_save and form_submit are 409 `closed`, with nothing of the form. Another client's form, a
+    draft, a deleted form and an id that does not exist stay the one 404, so nothing about another client leaks, and
+    forms-test's "a draft form is not readable" stays as written (forms-test gained three checks: 105).
+31. **The 404 card is honest without guessing.** It cannot tell a wrong account from a draft link (the door keeps them the
+    same), so it says: "This form is not on this account. It may be for someone else. If it is yours, sign in with your own
+    phone or email, or message me and I will send it again." Back to Home and Not you? Sign out (the app's own signOut then
+    onSignedOut, keeping the form for the right client). Copy in COPY.clientApp.form; Rob's preview keeps the closed card.
+32. **Found on the way: the closed card's Back to Home was an empty button.** EmptyState takes `{ label, onClick }` and the
+    card passed a Button element, so it drew a red button with no label. Both cards now use the kit's shape. The two states
+    joined audit-screens.mjs (`mkt-app-forms-elsewhere`, `mkt-app-forms-closed`, marketing and app).

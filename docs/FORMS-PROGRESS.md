@@ -49,3 +49,14 @@ Lead Business 11's form; a signed out visit to a form; a client with no code). O
 failed, every failure one of the three faults (the closed card on a wrong account with no way out, Home after the code, the
 plain form link to a client who cannot sign in). The allowlist checks pass on that build only because it ignores `next`
 entirely; they stay as guards for the fix.
+
+## Milestone 2, the path survives sign in and a 401: done
+
+src/clientapp/nextPath.js and ClientApp (decision 29). forms-link-test: the signed out visit and the 401 mid form both land
+back on the form; forms-link-lib-test 42; client-app-ui-test 112 of 112.
+
+## Milestone 3, the wrong account screen: done
+
+The door's 409 for her own closed form, the fixture mirror and FM12d, the elsewhere card with Back to Home and Not you? Sign
+out, the empty button on the closed card fixed (decisions 30 to 32). forms-test 105; forms-link-test 43 of 51 (the rest is
+milestone 4); a11y on every client forms screen at 390, 768 and 1280: 30 rows, 0 violations.

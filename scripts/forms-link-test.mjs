@@ -22,7 +22,7 @@ let passes = 0; let fails = 0;
 const ok = (c, m) => { if (c) { passes++; console.log(`  ok   ${m}`); } else { fails++; console.log(`  FAIL ${m}`); } };
 const wait = (p, ms = 500) => p.waitForTimeout(ms);
 const relOf = (p) => new URL(p.url()).pathname.replace(/^\/app(?=\/|$)/, '') || '/';
-const shot = async (p, name, width) => { if (SHOTS) await p.screenshot({ path: `${SHOTS}/forms-${name}-${width}.png` }).catch(() => {}); };
+const shot = async (p, name, width) => { if (SHOTS) await p.waitForTimeout(900); if (SHOTS) await p.screenshot({ path: `${SHOTS}/forms-${name}-${width}.png` }).catch(() => {}); };
 const button = (p, name) => p.getByRole('button', { name });
 
 const browser = await chromium.launch({ executablePath: EXE, args: ['--no-sandbox'] });

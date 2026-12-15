@@ -653,6 +653,12 @@ export const COPY = {
       next: 'Next', save: 'Save my code', back: 'Start again', weak: 'Pick something harder to guess', mismatch: 'Those two did not match. Try again.', shape: 'Four digits, numbers only.',
     },
     expired: { title: 'This link expired.', lead: "Message me and I'll send you a new one." },
+    /* A form link (forms link fix): closed is her own form Rob closed (the door's 409); elsewhere is a form this account cannot
+       open (the 404, the same for another client's form, a draft and an id that does not exist, so nothing leaks). */
+    form: {
+      closed: { title: 'This form is closed.', lead: 'It may be answered already. Anything else I need shows on Home.', home: 'Back to Home' },
+      elsewhere: { title: 'This form is not on this account.', lead: 'It may be for someone else. If it is yours, sign in with your own phone or email, or message me and I will send it again.', home: 'Back to Home', signOut: 'Not you? Sign out', signingOut: 'Signing out' },
+    },
     failed: { title: 'That did not load.', lead: 'Check your signal and try again. Nothing was changed.', retry: 'Try again' },
     offline: 'No connection. Check your signal and try again.',
     server: 'Something went wrong on my side. Try again in a minute.',

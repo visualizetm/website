@@ -156,6 +156,15 @@ r = await door({ action: 'form_save', id: formId, groups: [{ [wPage]: 'Home page
 ok(_stores.form_responses.filter(x => x.draft).length === 1, 'a second save replaces the draft');
 r = await door({ action: 'form_get', id: formId }, c1);
 ok(r._json.draft?.groups?.[0]?.[wText] === 'Draft text two', 'the draft comes back to finish');
+/* Forms link fix: the client's own closed form is 409 (the screen says closed); for anyone else it is still the one 404. */
+stored().status = 'closed';
+r = await door({ action: 'form_get', id: formId }, c1);
+ok(r._status === 409 && r._json.error === 'closed' && !r._json.form, 'her own closed form is 409 closed, with nothing of the form');
+r = await door({ action: 'form_get', id: formId }, c2);
+ok(r._status === 404 && r._json.error === 'not found', "another client's closed form is the same 404 as one that does not exist");
+r = await door({ action: 'form_save', id: formId, groups: [] }, c1);
+ok(r._status === 409 && _stores.form_responses.filter(x => x.draft)[0]?.answers?.[0]?.[wText] === 'Draft text two', 'a closed form takes no save');
+stored().status = 'sent';
 ok((await door({ action: 'form_get' }, c1))._json.forms[0].hasDraft === true, 'the Home card knows a draft is saved (Finish the form)');
 r = await door({ action: 'form_save', id: formId, groups: [{ [wPage]: 'Home page', [wText]: 'Draft text two', [wFile]: ['javascript:alert(1)', 'https://evil.example/x.png', CLOUD], evil: '<b>x</b>', leadId: OTHER._id }] }, c1);
 const draftNow = () => _stores.form_responses.find(x => x.draft && x.formId === String(formId));
