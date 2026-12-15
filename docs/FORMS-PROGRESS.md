@@ -10,9 +10,13 @@ backup, `src/lib/formsApi.js`, `scripts/forms-test.mjs` (88 checks), docs/FORMS-
 163, security-test 1306, lint, portal-test 289, client-app-test 91, tasks-test 80, pipeline-test, email-safety 64, caller 108,
 gcal 147, next-action 209.
 
-## Milestone 2, the four builders: next
+## Milestone 2, the four builders: running
 
-A builder (CRM), B requests (CRM), C client app, D tests and guards, each in its own worktree on the contract.
+Before the fan out the lead also wired every shared file (AdminApp sections, backTree and back-test checks, Home's Requests
+row, the record's Forms section, the client app's /forms/:id, Home and Project mount points, /preview/forms/:id, two icons)
+with stub components, and wrote scripts/audit-forms-fixtures.mjs into the audit mocks, so each subagent touches only its own
+files. A builder (CRM), B requests (CRM), C client app, D tests and guards, each in its own worktree (.claude/worktrees/).
+Docs drafted early: ARCHITECTURE "Custom forms", PORTAL-DESIGN "Forms", the CLAUDE.md rule and scripts.
 
 ## Milestone 3, integrate: not started
 ## Milestone 4, independent review: not started

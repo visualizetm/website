@@ -28,3 +28,10 @@ Every call the lead made that the prompt did not settle, and why. Newest last.
 12. **src/lib/formsApi.js is the lead's**, written in milestone 1, so the builder and the requests screens call one module.
 13. **The lead PATCH's sync reads the lead's responses and filters in code** rather than querying `requests.taskId` with `$in`:
     the same result, and the test fake answers it the way Mongo does.
+14. **The lead wired every shared file before the fan out** (AdminApp, backTree, nav, the record registry, PortalApp, Home,
+    Project, Preview, adminPaths, icons) with stub components the subagents replace, and wrote the audit fixtures
+    (scripts/audit-forms-fixtures.mjs). The subagents then own disjoint files and the merge has nothing to resolve.
+15. **No separate /clients/:id/forms page.** The forms list is the record's Forms section (a tab on a computer, a row on a
+    phone), so the builder backs straight to the record. One fewer screen.
+16. **Test hooks are part of the contract** (data-forms and friends), so the browser test (D) and the screens (A, B, C) meet
+    without seeing each other's code.
