@@ -58,3 +58,9 @@ Every call the lead made that the prompt did not settle, and why. Newest last.
 24. **forms-ui-test followed the screens, never loosened**: the template pick is read inside the open sheet (the record's own
     Website change request row behind it has the same words), and on a phone the questions are opened through the builder's
     Questions step and the Send card reached by Back (the mobile guide's overview of rows). Every check still asserts the same.
+25. **B: the Requests screens** take one title, Requests, on both doors (a business name wrapped on a phone); the client's
+    page names the business in its meta line. Copy as prompt is a visible button beside the meta line, one per screen; on
+    /requests it copies one block per client. Done goes through completePatch when the loaded lead holds the task, otherwise
+    the route's Done finishes both on the server. The Open requests card renders nothing until a client has sent a request.
+26. **B's empty copy moved into src/shared/copy.js** (`requests.client`, `requests.all`) with one action each, Send a form
+    (back to the record's Forms section) and Open Clients, and both doors joined scripts/empty-audit.mjs's SCREENS.
