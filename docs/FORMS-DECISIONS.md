@@ -55,3 +55,6 @@ Every call the lead made that the prompt did not settle, and why. Newest last.
     the record fixtures (Lead Business 11 and 12, Damian).
 23. **D: the consent guard is two holds** (answerOf drops an unticked box, and `unanswered` requires the one option): the cut
     removes both, and forms-test gained the unticked consent checks (pure and at the door). forms-test 96, guard proof 19 cuts.
+24. **forms-ui-test followed the screens, never loosened**: the template pick is read inside the open sheet (the record's own
+    Website change request row behind it has the same words), and on a phone the questions are opened through the builder's
+    Questions step and the Send card reached by Back (the mobile guide's overview of rows). Every check still asserts the same.

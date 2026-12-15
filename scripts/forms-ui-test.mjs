@@ -79,13 +79,17 @@ for (const width of [390, 1280]) {
     let landed = false;
     if (await click(control(await count(sec) ? sec : p, /^New form/i))) {
       await wait(p, 600);
-      await click(control(p, /Website change request/));
+      /* The pick is inside the open sheet: the record's own Website change request row sits behind it with the same words. */
+      const picker = p.locator('[role="dialog"]').last();
+      await click(control(await count(picker) ? picker : p, /Website change request/));
       landed = await until(p, '[data-forms="builder"]', 5000);
     }
     ok(landed, 'New form, then a template, lands in the builder (data-forms="builder") [A]');
     if (!landed) { await go(p, '/admin/clients/L11/forms/new?template=website-change'); await until(p, '[data-forms="builder"]', 5000); }
     const builder = p.locator('[data-forms="builder"]');
     await wait(p, 500); await shot(p, 'builder', width);
+    /* A phone editor is an overview of rows, one step per row (docs/MOBILE-UI-GUIDE.md): the questions are the Questions step. */
+    if (phone && !(await count(builder.locator('[data-question]')))) { await click(control(builder, /^Questions/)); await wait(p, 600); }
     ok(await count(builder.locator('[data-question]')) >= 4, `the builder shows the template's questions (data-question, ${await count(builder.locator('[data-question]'))} of 4) [A]`);
 
     /* Add a question: the type sheet with the ten types. */
@@ -96,6 +100,8 @@ for (const width of [390, 1280]) {
     ok(await count(sheet) === 1 && types === 10, `Add a question opens the type sheet (data-forms="type-sheet") with the ten types (${types}) [A]`);
     await shot(p, 'type-sheet', width);
     if (await count(sheet)) { await p.keyboard.press('Escape'); await wait(p, 400); }
+    /* On a phone the Send card is on the overview: Back out of the Questions step first. */
+    if (phone && await count(p.locator('.fb-step'))) { await click(control(p, /^Back$/)); await wait(p, 600); }
 
     /* Send to {first name}: the link buttons, and nothing marks it sent until one is used. */
     S.writes.length = 0;
