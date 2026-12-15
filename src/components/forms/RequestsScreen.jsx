@@ -124,7 +124,9 @@ export default function RequestsScreen({ lead = null, forClient = false, leads =
     ) : <div className="rq-skel" aria-busy="true" />;
   } else if (!all.length) {
     const E = forClient ? REQUESTS_COPY.emptyClient : REQUESTS_COPY.emptyAll;
-    body = <EmptyState icon="ClipboardCheck" title={E.title} description={E.description} />;
+    /* One action: a client's list goes back to the record, where its Forms section sends one; every client's list opens Clients. */
+    const act = forClient ? (onBack ? { label: E.action, onClick: onBack } : undefined) : { label: E.action, onClick: () => shell?.go?.('clients') };
+    body = <EmptyState icon="ClipboardCheck" title={E.title} description={E.description} action={act} />;
   } else {
     body = (
       <>

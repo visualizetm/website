@@ -45,6 +45,9 @@ const SCREENS = [
   /* Drafts (email safety): nothing waiting is the first time state; the chips narrow it, there is no search. */
   { id: 'Drafts', path: '/admin/drafts', resource: 'email', search: false, why: 'the chips narrow it; nothing waiting is the first time state' },
   /* The email system: Settings, Emails' Recent sends (the last fifty, failures first) with nothing sent yet. */
+  /* Custom forms: every client's requests and one client's; no request yet is the first time state, a search that finds nothing names it. */
+  { id: 'Requests', path: '/admin/requests', resource: 'forms', search: true },
+  { id: 'Requests, one client', path: '/admin/clients/L11/requests', resource: 'forms', search: true },
   { id: 'Recent sends', path: '/admin/settings/emails', resource: 'email', search: false, why: 'the last fifty sends have no search; nothing sent yet is the first time state' },
 ];
 const grab = () => {

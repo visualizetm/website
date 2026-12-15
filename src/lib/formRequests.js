@@ -1,4 +1,5 @@
 import { REQUEST_STATUSES, REQUEST_STATUS_LABEL, PRIORITIES, PRIORITY_LABEL } from '../shared/formFields.js';
+import { emptyCopy } from '../shared/copy.js';
 
 /* Custom forms, the Requests screens' pure half (docs/FORMS-CONTRACT.md; the screens are src/components/forms/Request*.jsx).
  * A request row is what formsApi.requests answers: { ...request, responseId, formId, formTitle, leadId, business, firstName,
@@ -125,8 +126,8 @@ export const leadHasTask = (lead, taskId) => !!taskId && (lead?.checklists || []
 
 /** The copy of every Requests state (the screen addresses Rob). */
 export const REQUESTS_COPY = {
-  emptyClient: { title: 'No requests yet', description: 'When they send a change form, each change lands here as a request with its task.' },
-  emptyAll: { title: 'No requests yet', description: 'Changes your clients send through a form land here, one row each.' },
+  emptyClient: emptyCopy('requests.client'),
+  emptyAll: emptyCopy('requests.all'),
   noClient: { title: 'This client is not here', description: 'They may have been deleted.' },
   error: { title: 'Requests did not load', description: 'Nothing was lost. Try again.' },
 };
