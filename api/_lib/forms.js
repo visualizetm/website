@@ -1,0 +1,233 @@
+/* Custom forms, the server's half (custom forms job, milestone 1; docs/FORMS-CONTRACT.md). The admin route (api/_routes/forms.js),
+ * the client door (api/_routes/portal-public.js, form_*), the lead PATCH's task sync and the reminders cron all go through here.
+ *
+ * The rules that hold: the schema is api/_lib/formFields.js (sanitizeForm, sanitizeAnswers, requestsFromAnswers) and nothing
+ * else; a change request is always a task in the lead's Requests list (addTask), and the two stay in step both ways; a collect
+ * form never makes a request and never uses a round; nothing here sends an email or a text; every push goes through
+ * formSenders, carries no answer text, and a push failure never undoes a write. */
+import { ObjectId } from 'mongodb';
+import { addTask, setTaskDone, normalizeChecklists } from './taskRules.js';
+import { sanitizeAnswers, requestsFromAnswers, requestTaskText, requestPatch, requestReply, clientRequest, REQUESTS_LIST, roundLine, prefillFor } from './formFields.js';
+import { safeUrl } from './url.js';
+import { zoneDayKey, zoneDateAt } from './zone.js';
+import { EXTRA_ROUND, extraRoundFee } from './pricing.js';
+import { newestActiveProject, revisionsUsed, revisionsMax, isWebProject } from './portalModules.js';
+import { sendPush, sendClientPush } from './notify.js';
+import { adminOrigin } from './config.js';
+import { CLIENT_APP_BASE } from './portalModules.js';
+
+/* Swappable so a test can watch every push; nothing else sends from here. */
+export const formSenders = { rob: sendPush, client: sendClientPush };
+
+export const RESPONSES_PER_FORM = 200;
+export const oid = (v) => { if (v instanceof ObjectId) return v; try { return new ObjectId(String(v)); } catch { return null; } };
+/** A lead or form id as stored: an ObjectId when it reads as one, else the string (tests and older records). */
+export const idOf = (v) => { const s = String(v ?? '').trim(); if (!/^[A-Za-z0-9_-]{1,64}$/.test(s)) return null; return /^[0-9a-f]{24}$/i.test(s) ? oid(s) : s; };
+const business = (lead) => String(lead?.business || lead?.askFor || 'A client').slice(0, 80);
+export const firstNameOf = (lead) => String(lead?.askFor || lead?.contactName || '').trim().split(/\s+/)[0] || '';
+const today5 = () => new Date(zoneDateAt(zoneDayKey(Date.now()), 17, 0)).toISOString();
+
+/* Uploads: only the studio's own Cloudinary cloud, the path site_change already uses. */
+const cloudName = () => String(process.env.VITE_CLOUDINARY_CLOUD_NAME || '').trim();
+export const ownUpload = (u) => { const v = safeUrl(u, 600); const cloud = cloudName(); if (!/^https:\/\/res\.cloudinary\.com\//i.test(v)) return ''; if (cloud && !v.startsWith(`https://res.cloudinary.com/${cloud}/`)) return ''; return v; };
+export const ANSWER_CHECK = { url: (v) => safeUrl(v, 600), file: ownUpload };
+
+/** What a client may read of a form. */
+export const clientForm = (f) => ({ id: String(f._id), title: f.title, intro: f.intro || '', mode: f.mode, usesRound: !!f.usesRound, allowRepeat: !!f.allowRepeat, dueAt: f.dueAt || '', fields: Array.isArray(f.fields) ? f.fields : [], status: f.status });
+
+/** The pages a change can name: the web project's deliverables, else the site link's pages, else none (free text). */
+export function pagesFor(lead, projects) {
+  const web = (Array.isArray(projects) ? projects : []).filter(p => !p.archived && isWebProject(p));
+  const labels = [...new Set(web.flatMap(p => (Array.isArray(p.deliverables) ? p.deliverables : []).map(d => String(d?.label || '').trim()).filter(Boolean)))].slice(0, 20);
+  if (labels.length) return labels;
+  return lead?.links?.website || lead?.showcase?.website?.url ? ['Home page', 'Whole site'] : [];
+}
+/** The facts a form may prefill from: { business, hours, colors, contact }. */
+export const factsOf = (lead) => ({
+  business: String(lead?.business || ''),
+  hours: String(lead?.portal?.hours || lead?.hours || ''),
+  colors: String(lead?.brand?.primary || (Array.isArray(lead?.brand?.colors) ? lead.brand.colors[0] : '') || ''),
+  contact: String(lead?.address || lead?.phone || lead?.email || ''),
+});
+/** The round a change form would use: { used, max, price, line, over }. */
+export function roundFor(projects, lead, form) {
+  if (!form || form.mode !== 'change' || !form.usesRound) return null;
+  const p = newestActiveProject(lead, projects);
+  if (!p) return null;
+  const used = revisionsUsed(p); const max = revisionsMax(p);
+  const price = extraRoundFee(isWebProject(p) ? 'web' : 'design') || EXTRA_ROUND.design;
+  return { projectId: String(p._id), used, max, price, over: max > 0 && used + 1 > max, line: roundLine({ used, max, price }) };
+}
+
+const PROJ = { leadId: 1, name: 1, kind: 1, packageId: 1, stage: 1, archived: 1, createdAt: 1, deliverables: 1, revisions: 1 };
+const projectsOf = (db, lead) => db.collection('projects').find({ leadId: String(lead._id) }).project(PROJ).limit(50).toArray();
+
+/** form_get's answer for one form: the form, the client's saved draft, the prefill, the pages and the round. */
+export async function formView(db, lead, form, { preview = false } = {}) {
+  const projects = await projectsOf(db, lead);
+  const draft = preview ? null : await db.collection('form_responses').findOne({ formId: String(form._id), leadId: String(lead._id), draft: true });
+  return {
+    form: clientForm(form), draft: draft ? { groups: draft.answers || [], savedAt: draft.updatedAt || '' } : null,
+    prefill: prefillFor(form, factsOf(lead)), pages: pagesFor(lead, projects), round: roundFor(projects, lead, form),
+    client: { firstName: firstNameOf(lead), business: business(lead) },
+  };
+}
+
+/** The open forms and every request for this client, for the Home card and Your requests. */
+export async function formsHome(db, lead) {
+  const forms = await db.collection('forms').find({ leadId: String(lead._id), deleted: { $ne: true }, status: { $in: ['sent', 'answered'] } }).sort({ sentAt: -1 }).limit(20).toArray();
+  const drafts = await db.collection('form_responses').find({ leadId: String(lead._id), draft: true }).project({ formId: 1 }).toArray();
+  const drafted = new Set(drafts.map(d => String(d.formId)));
+  const open = forms.filter(f => f.status === 'sent' || (f.allowRepeat && f.status === 'answered'));
+  const rows = await db.collection('form_responses').find({ leadId: String(lead._id), draft: { $ne: true } }).sort({ submittedAt: -1 }).limit(100).toArray();
+  return {
+    forms: open.map(f => ({ id: String(f._id), title: f.title, intro: f.intro || '', mode: f.mode, dueAt: f.dueAt || '', status: f.status, hasDraft: drafted.has(String(f._id)) })),
+    requests: rows.flatMap(r => (Array.isArray(r.requests) ? r.requests : []).map(q => ({ ...clientRequest(q), responseId: String(r._id), formTitle: r.formTitle || '' }))),
+  };
+}
+
+/** Save and finish later: one draft per form and client, answers loosely cleaned. */
+export async function saveDraft(db, lead, form, groups, now = Date.now()) {
+  const { groups: clean } = sanitizeAnswers(form, groups, { strict: false, check: ANSWER_CHECK });
+  const at = new Date(now).toISOString();
+  const col = db.collection('form_responses');
+  const had = await col.findOne({ formId: String(form._id), leadId: String(lead._id), draft: true });
+  if (had) await col.updateOne({ _id: had._id }, { $set: { answers: clean, updatedAt: at } });
+  else await col.insertOne({ formId: String(form._id), leadId: String(lead._id), formTitle: form.title, mode: form.mode, answers: clean, draft: true, submittedAt: '', roundUsed: null, requests: [], createdAt: at, updatedAt: at });
+  return { groups: clean, savedAt: at };
+}
+
+/** A send: { ok, status, error, missing, requests, line }. Change mode writes the requests and their tasks in one lead write,
+ *  and the round on the project in one project write; collect mode writes one Read answers task and nothing else. */
+export async function submitForm(db, lead, form, groups, now = Date.now()) {
+  const a = sanitizeAnswers(form, groups, { strict: true, check: ANSWER_CHECK });
+  if (!a.ok) return { ok: false, status: 400, error: 'answer the questions marked required', missing: a.missing };
+  const at = new Date(now).toISOString();
+  const leadId = String(lead._id);
+  const fresh = await db.collection('call_leads').findOne({ _id: lead._id }, { projection: { checklists: 1, business: 1, askFor: 1 } });
+  let lists = normalizeChecklists(fresh?.checklists || lead.checklists || []);
+  const listId = () => lists.find(l => l.name === REQUESTS_LIST)?.id || '';
+  let requests = requestsFromAnswers(form, a.groups, { now, makeId: (p) => `${p}${now.toString(36)}${Math.random().toString(36).slice(2, 7)}` });
+  let roundUsed = null; let extra = false;
+  if (form.mode === 'change') {
+    requests = requests.map(r => { const taskId = `fr${r.id.slice(1)}`.slice(0, 24); lists = addTask(lists, listId(), { id: taskId, text: requestTaskText(r, business(lead)), note: r.text.slice(0, 300), url: r.files[0] || '', due: today5(), source: 'manual', listName: REQUESTS_LIST }); return { ...r, taskId }; });
+    if (form.usesRound) {
+      const projects = await projectsOf(db, lead);
+      const round = roundFor(projects, lead, form);
+      if (round) {
+        const p = projects.find(x => String(x._id) === round.projectId);
+        extra = round.over; roundUsed = round.used + 1;
+        const log = [...(Array.isArray(p.revisions?.log) ? p.revisions.log : []), { at, note: `Form: ${form.title}`.slice(0, 600), extra }].slice(-50);
+        await db.collection('projects').updateOne({ _id: p._id }, { $set: { 'revisions.used': round.used + (extra ? 0 : 1), 'revisions.log': log, 'revisions.max': round.max, updatedAt: new Date(now) } });
+      }
+    }
+  } else {
+    lists = addTask(lists, lists.find(l => l.name === 'Portal')?.id || '', { text: `Read ${form.title} answers`.slice(0, 300), due: today5(), source: 'manual', listName: 'Portal' });
+  }
+  const col = db.collection('form_responses');
+  const doc = { formId: String(form._id), leadId, formTitle: form.title, mode: form.mode, answers: a.groups, draft: false, submittedAt: at, roundUsed, extraRound: extra, requests, createdAt: at, updatedAt: at };
+  const ins = await col.insertOne(doc);
+  await col.deleteMany({ formId: String(form._id), leadId, draft: true });
+  await db.collection('call_leads').updateOne({ _id: lead._id }, { $set: { checklists: lists, updatedAt: new Date(now) } });
+  await db.collection('forms').updateOne({ _id: form._id }, { $set: { status: 'answered', answeredAt: at, updatedAt: at } });
+  const n = requests.length;
+  const title = form.mode === 'change' ? `${n} ${n === 1 ? 'change' : 'changes'} from ${business(lead)}` : `${business(lead)} answered ${form.title}`.slice(0, 120);
+  try { await formSenders.rob(db, { title, body: extra ? 'An extra round. Open the record to read them.' : 'Open the record to read them.', url: `${adminOrigin()}/clients/${encodeURIComponent(leadId)}/requests`, category: 'client' }); } catch { /* the answers are stored */ }
+  return { ok: true, responseId: String(ins.insertedId), requests: requests.map(clientRequest), extraRound: extra, line: form.mode === 'change' ? "Got it. I'll start on your changes." : 'Thanks. I have what I need.' };
+}
+
+/** One request on one response, found by ids. */
+export async function findRequest(db, responseId, requestId) {
+  const _id = idOf(responseId);
+  if (!_id) return null;
+  const r = await db.collection('form_responses').findOne({ _id, draft: { $ne: true } });
+  const q = r && (r.requests || []).find(x => x.id === String(requestId || ''));
+  return q ? { response: r, request: q } : null;
+}
+async function writeRequest(db, response, request) {
+  const list = (response.requests || []).map(x => (x.id === request.id ? request : x));
+  await db.collection('form_responses').updateOne({ _id: response._id }, { $set: { requests: list, updatedAt: new Date().toISOString() } });
+  return list;
+}
+/** Rob's status change (the admin route). Done also finishes the task; Need more info pushes the client once, with no text. */
+export async function setRequestStatus(db, responseId, requestId, body, now = Date.now()) {
+  const hit = await findRequest(db, responseId, requestId);
+  if (!hit) return { ok: false, status: 404, error: 'not found' };
+  const next = requestPatch(hit.request, body, now);
+  if (!next) return { ok: false, status: 400, error: body?.status === 'need_info' ? 'ask a question' : 'unknown status' };
+  await writeRequest(db, hit.response, next);
+  const lead = await db.collection('call_leads').findOne({ _id: idOf(hit.response.leadId) }, { projection: { checklists: 1 } });
+  if (lead && next.taskId) {
+    const task = normalizeChecklists(lead.checklists).flatMap(l => l.items).find(t => t.id === next.taskId);
+    if (task && task.done !== (next.status === 'done')) await db.collection('call_leads').updateOne({ _id: lead._id }, { $set: { checklists: setTaskDone(lead.checklists, next.taskId, next.status === 'done', now), updatedAt: new Date(now) } });
+  }
+  if (next.status === 'need_info') { try { await formSenders.client(db, String(hit.response.leadId), { title: 'Rob has a question', body: 'Open the app to answer it.', url: `${CLIENT_APP_BASE}/project` }); } catch { /* the question is stored */ } }
+  return { ok: true, request: next };
+}
+/** The client's reply (the door). Back to Working on it, and one push to Rob with no text. */
+export async function replyToRequest(db, lead, responseId, requestId, text, now = Date.now()) {
+  const hit = await findRequest(db, responseId, requestId);
+  if (!hit || String(hit.response.leadId) !== String(lead._id)) return { ok: false, status: 404, error: 'not found' };
+  const next = requestReply(hit.request, text, now);
+  if (!next) return { ok: false, status: 400, error: hit.request.status === 'need_info' ? 'say something' : 'that one is not waiting on you' };
+  await writeRequest(db, hit.response, next);
+  try { await formSenders.rob(db, { title: `${business(lead)} answered your question`, body: 'Open the request to read it.', url: `${adminOrigin()}/clients/${encodeURIComponent(String(lead._id))}/requests`, category: 'client' }); } catch { /* the reply is stored */ }
+  return { ok: true, request: clientRequest(next) };
+}
+
+/** The other way round (the lead PATCH): a request whose task was ticked is done, one unticked is working again. */
+export async function syncRequestsFromTasks(db, leadId, checklists, now = Date.now()) {
+  const tasks = normalizeChecklists(checklists).flatMap(l => l.items).filter(t => t.id.startsWith('fr') || t.id.startsWith('sc'));
+  if (!tasks.length) return 0;
+  const done = new Map(tasks.map(t => [t.id, t.done]));
+  const rows = (await db.collection('form_responses').find({ leadId: String(leadId), draft: { $ne: true } }).sort({ submittedAt: -1 }).limit(500).toArray()).filter(r => (r.requests || []).some(q => done.has(q.taskId)));
+  let moved = 0;
+  for (const r of rows) {
+    let changed = false;
+    const list = (r.requests || []).map(q => {
+      if (!done.has(q.taskId)) return q;
+      const isDone = done.get(q.taskId);
+      if (isDone && q.status !== 'done') { changed = true; moved++; return requestPatch(q, { status: 'done' }, now); }
+      if (!isDone && q.status === 'done') { changed = true; moved++; return requestPatch(q, { status: 'working' }, now); }
+      return q;
+    });
+    if (changed) await db.collection('form_responses').updateOne({ _id: r._id }, { $set: { requests: list, updatedAt: new Date(now).toISOString() } });
+  }
+  return moved;
+}
+
+/** The portal's Ask for a change, as a one change response row beside the task site_change already wrote. */
+export async function portalChangeRow(db, lead, { text, image, taskId }, now = Date.now()) {
+  const at = new Date(now).toISOString();
+  const req = { id: `r${now.toString(36)}${Math.random().toString(36).slice(2, 7)}`, title: String(text).replace(/\s+/g, ' ').trim().slice(0, 80), page: '', priority: 'normal', text: String(text).slice(0, 2000), files: image ? [image] : [], status: 'new', question: '', answer: '', taskId: String(taskId || ''), createdAt: at, updatedAt: at, askedAt: '', answeredAt: '', doneAt: '' };
+  await db.collection('form_responses').insertOne({ formId: '', leadId: String(lead._id), formTitle: 'Ask for a change', mode: 'change', source: 'portal', answers: [], draft: false, submittedAt: at, roundUsed: null, requests: [req], createdAt: at, updatedAt: at });
+  return req;
+}
+
+/** The due reminder (the reminders cron): the day before a form is due, from 9:00 New York, one push per form, ever. The key is
+ *  the form's own dueRemindedAt, set by a write that only lands when it is not set yet. */
+export async function formDueTick(db, now = Date.now()) {
+  const nyHour = Number(new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hour: 'numeric', hourCycle: 'h23' }).format(new Date(now)));
+  if (nyHour < 9) return 0;
+  const tomorrow = zoneDayKey(now + 24 * 60 * 60 * 1000);
+  const forms = await db.collection('forms').find({ status: 'sent', deleted: { $ne: true }, dueAt: { $ne: '' }, dueRemindedAt: { $exists: false } }).limit(200).toArray();
+  let sent = 0;
+  for (const f of forms) {
+    if (!f.dueAt || zoneDayKey(Date.parse(f.dueAt)) !== tomorrow) continue;
+    const claim = await db.collection('forms').updateOne({ _id: f._id, dueRemindedAt: { $exists: false } }, { $set: { dueRemindedAt: new Date(now).toISOString() } });
+    if (!claim.modifiedCount) continue;
+    try { await formSenders.client(db, String(f.leadId), { title: 'A form is due tomorrow', body: 'Open the app to finish it.', url: `${CLIENT_APP_BASE}/` }); sent++; } catch { /* stamped; never twice */ }
+  }
+  return sent;
+}
+
+/** The indexes, made once per cold start. */
+let indexed = false;
+export async function ensureFormIndexes(db) {
+  if (indexed) return; indexed = true;
+  try {
+    await db.collection('forms').createIndex({ leadId: 1, deleted: 1 });
+    await db.collection('form_responses').createIndex({ formId: 1, leadId: 1 });
+    await db.collection('form_responses').createIndex({ leadId: 1, submittedAt: -1 });
+  } catch { indexed = false; }
+}

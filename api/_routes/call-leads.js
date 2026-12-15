@@ -16,6 +16,7 @@ import { openTimes, slotBusyNow } from '../_lib/openTimes.js';
 import { teamDoc } from '../_lib/team.js';
 import { zoneMeetingMs } from '../_lib/zone.js';
 import { sanitizeChecklists } from '../_lib/checklists.js';
+import { syncRequestsFromTasks } from '../_lib/forms.js';
 import { needsSync, syncTaskEvents } from '../_lib/taskGcal.js';
 import { normalizeHashtags } from './posts.js';
 
@@ -814,6 +815,8 @@ export async function handler(req, res) {
     } else await col.updateOne({ _id: oidOf }, { $set: allowed });
     if (paidBefore) { for (const n of allowed.deal.invoices) { if (n.status === 'paid' && !wasPaid.has(n.id)) { try { await draftEmail(db, { recordId: String(oidOf), invoiceId: n.id, templateId: 'payment_received' }); } catch { /* the line is paid; the draft can be made from the record */ } } } }
     /* Client push (prompt 4): a task for the client or an approval asked is a reason to ping them, six hours apart at most. */
+    /* Custom forms: a ticked Requests task marks its request done, an unticked one working again (api/_lib/forms.js). */
+    if (allowed.checklists) { try { await syncRequestsFromTasks(db, String(oidOf), allowed.checklists); } catch { /* the task write stands */ } }
     if (allowed.checklists || allowed.portal) { try { await clientPushTick(db, oidOf); } catch { /* the write is done; the sweep tries again */ } }
     return res.status(200).json({ ok: true, ...(booked ? { meeting: booked.meeting, gcal: booked.gcal } : {}), ...(syncedLists ? { checklists: syncedLists } : {}) });
   }

@@ -16,6 +16,7 @@ import { openTimes, slotBusyNow } from '../_lib/openTimes.js';
 import { teamDoc } from '../_lib/team.js';
 import { whenLine } from '../_lib/booking.js';
 import { reviewLeadFor, submitReview } from './review-public.js';
+import { formView, formsHome, saveDraft, submitForm, replyToRequest, portalChangeRow, idOf as formIdOf } from '../_lib/forms.js';
 
 /* The client portal's public endpoint (client portal, prompt 1), served by
  * route from the existing public function: vercel.json rewrites /api/portal
@@ -134,6 +135,7 @@ export async function handler(req, res) {
   if (b.action === 'message') return message(db, lead, token, b, res);
   if (b.action === 'call_request') return callRequest(db, lead, token, b, res);
   if (b.action === 'review') return review(db, lead, b, res);
+  if (b.action === 'form_get' || b.action === 'form_save' || b.action === 'form_submit' || b.action === 'form_reply') return formAction(db, lead, token, b, res);
   if (b.action !== 'pin') return res.status(400).json({ error: 'unknown action' });
   if (!lead.portal?.pin) return res.status(200).json({ unlock: '' });
   const key = rateKey('ppin', token);
@@ -223,7 +225,8 @@ async function reorder(db, lead, token, b, res) {
   return res.status(200).json({ ok: true, summary, subtotalText: money(subtotal), line: "Got it. I'll send you a payment link." });
 }
 
-export default route(handler, { methods: ['GET', 'POST'], admin: false, maxBody: 4 * 1024 });
+/* 64 KB: a form's answers (custom forms job; the caps in formFields.js hold each answer, this holds the request). */
+export default route(handler, { methods: ['GET', 'POST'], admin: false, maxBody: 64 * 1024 });
 
 /* A site change (prompt 4): { action: 'site_change', text, image }. Only a client on Site Care or Growth with a website project
  * (the gate recomputed here); the text 1 to 600 characters with tags stripped; the image optional and only on the studio's own
@@ -256,6 +259,7 @@ async function siteChange(db, lead, token, b, res) {
     const base = adminOrigin();
     await sendPush(db, { title: `Site change from ${business}`, body: `${text.slice(0, 160)}${image ? ' (with a picture)' : ''}`, url: `${base}/clients/${encodeURIComponent(String(lead._id))}/tasks`, category: 'client' });
   } catch { /* the ask is stored; a push failure must not undo that */ }
+  try { await portalChangeRow(db, lead, { text, image, taskId }); } catch { /* the task is the ask; the request row follows it */ }
   const recent = siteChangesOf({ ...lead, checklists: lists, portal: { ...(lead.portal || {}), siteChanges: log } });
   return res.status(200).json({ ok: true, recent, line: "Got it. I'll take a look and let you know when it's live." });
 }
@@ -360,4 +364,40 @@ async function review(db, lead, b, res) {
   if (!full || String(full._id) !== String(lead._id)) return notFound(res);
   const name = String(full.askFor || '').trim().split(/[\s,]+/)[0] || businessOf(full);
   return submitReview(db, full, rtoken, { rating: b.rating, text: b.text, consent: b.consent, company: b.company, name, role: '', business: '' }, res);
+}
+
+/* Custom forms (custom forms job; docs/FORMS-CONTRACT.md): { action: 'form_get' | 'form_save' | 'form_submit' | 'form_reply' }.
+ * The lead is the session's (clientFor above), never a token or an id in the body; a form must be this client's, sent (or
+ * answered and repeatable) and not deleted, or it is the same 404. Each action has its own limiter; the answers go through
+ * sanitizeAnswers alone (api/_lib/forms.js); a push failure never undoes a write. */
+const FORM_LIMITS = { form_get: [120, HOUR, 'Give it a minute and try again.'], form_save: [60, HOUR, 'Give it a minute and try again.'], form_submit: [20, DAY_MS, 'That is a lot of forms for one day. Message me and I will sort it.'], form_reply: [30, DAY_MS, 'That is a lot of replies for one day. Message me and I will sort it.'] };
+const FACTS_PROJECTION = { business: 1, askFor: 1, brand: 1, hours: 1, phone: 1, email: 1, address: 1, 'links.website': 1, 'showcase.website.url': 1, 'portal.hours': 1 };
+async function formOf(db, lead, id) {
+  const _id = formIdOf(id);
+  if (!_id) return null;
+  const f = await db.collection('forms').findOne({ _id, leadId: String(lead._id), deleted: { $ne: true } });
+  return f && (f.status === 'sent' || f.status === 'answered') ? f : null;
+}
+async function formAction(db, lead, token, b, res) {
+  const [max, windowMs, error] = FORM_LIMITS[b.action];
+  const hit = await limited(db, b.action === 'form_get' ? 'pfget' : b.action === 'form_save' ? 'pfsave' : b.action === 'form_submit' ? 'pfsub' : 'pfreply', token, max, windowMs, res, error);
+  if (!hit) return undefined;
+  await hit();
+  if (b.action === 'form_reply') {
+    const text = plainText(b.text).slice(0, 1001);
+    if (text.length > 1000) return res.status(400).json({ error: 'keep it to 1000 characters' });
+    const r = await replyToRequest(db, lead, b.responseId, b.requestId, text);
+    return r.ok ? res.status(200).json({ ok: true, request: r.request, line: 'Thanks. I will pick it up from here.' }) : res.status(r.status).json({ error: r.error });
+  }
+  if (b.action === 'form_get' && !b.id) return res.status(200).json(await formsHome(db, lead));
+  const form = await formOf(db, lead, b.id);
+  if (!form) return res.status(404).json({ error: 'not found' });
+  const facts = await db.collection('call_leads').findOne({ _id: lead._id }, { projection: FACTS_PROJECTION });
+  const who = { ...lead, ...(facts || {}), _id: lead._id };
+  if (b.action === 'form_get') return res.status(200).json(await formView(db, who, form));
+  if (form.status === 'answered' && !form.allowRepeat) return res.status(409).json({ error: 'I already have your answers. Message me to change one.' });
+  const groups = Array.isArray(b.groups) ? b.groups : [];
+  if (b.action === 'form_save') return res.status(200).json({ ok: true, ...(await saveDraft(db, who, form, groups)) });
+  const r = await submitForm(db, who, form, groups);
+  return r.ok ? res.status(200).json(r) : res.status(r.status).json({ error: r.error, missing: r.missing || [] });
 }

@@ -1,0 +1,30 @@
+# Custom forms: decisions
+
+Every call the lead made that the prompt did not settle, and why. Newest last.
+
+## Milestone 1
+
+1. **Star rating is a Multiple choice** (5 stars to 1 star). The ten types are fixed; a star rating is not one of them, and a
+   choice reads the same in the answers and in Copy as prompt. Plainer option.
+2. **The consent is a required Checkboxes question with one box.** sanitizeAnswers treats a required single option checkbox as a
+   consent that must be ticked, so the Testimonials rule is the schema's, not a screen's.
+3. **Pages**: the web project's deliverable labels; else, with a site link on the record, Home page and Whole site; else free
+   text. The record has no list of site pages to read, and inventing one would be typed data.
+4. **Collect mode's task goes on the Portal list**, the list the door's other client asks already use; change mode's go on
+   Requests, as the prompt says.
+5. **An extra round does not raise revisions.used.** It writes the log line with `extra: true`; `revisionsUsed` already counts
+   only non-extra lines, so the portal's Round n of m stays honest and the extra is flagged for Rob.
+6. **Done in the CRM goes through taskWrite** (`completePatch` on the lead patch helper), so the next action is recomputed on
+   the same write; the lead PATCH then marks the request done. The route's `done` also finishes the task server side for a
+   screen with no record loaded. Two doors to one fact, but the task stays the source of truth and both end in the same state.
+7. **The door's body cap rises from 4 KB to 64 KB.** A form of twenty changes does not fit in 4 KB; each answer is still held to
+   its own cap by sanitizeAnswers.
+8. **form_get is a POST action**, beside the door's other actions, so the door's GET keeps answering exactly the cards.
+9. **The due reminder's key is the form's own `dueRemindedAt`**, claimed by a write that only lands when it is not set, so two
+   cron runs cannot both push. It runs inside the existing reminders cron.
+10. **The portal's Ask for a change** keeps its task (`sc...`) and adds a one change `form_responses` row pointing at it, so
+    the sync treats `sc` tasks like `fr` tasks.
+11. **forms and form_responses ride in the backup**: they are client data, with no secret in them.
+12. **src/lib/formsApi.js is the lead's**, written in milestone 1, so the builder and the requests screens call one module.
+13. **The lead PATCH's sync reads the lead's responses and filters in code** rather than querying `requests.taskId` with `$in`:
+    the same result, and the test fake answers it the way Mongo does.

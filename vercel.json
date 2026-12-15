@@ -134,6 +134,10 @@
       "destination": "/api/admin/index?r=docs"
     },
     {
+      "source": "/api/admin/forms",
+      "destination": "/api/admin/index?r=forms"
+    },
+    {
       "source": "/api/admin/lists",
       "destination": "/api/admin/index?r=lists"
     },
