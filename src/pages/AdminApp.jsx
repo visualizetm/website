@@ -36,7 +36,7 @@ import { apiFetch } from '../shared/api';
 import useDocs from '../lib/useDocs';
 import useQuotes from '../lib/useQuotes';
 import { defaultLead } from '../lib/defaultLead';
-import { quoteRedirect } from '../shell/backTree';
+import { quoteRedirect, formsRedirect } from '../shell/backTree';
 import NewDocSheet from '../components/docs/NewDocSheet';
 import ClientPickSheet from '../components/docs/ClientPickSheet';
 import TaskComposer from '../components/TaskComposer';
@@ -572,6 +572,8 @@ export default function AdminApp() {
   useEffect(() => { if (relPath === '/email' || relPath === '/email/') navigate(`${BASE}/calls?section=leads`, { replace: true }); }, [relPath]); // eslint-disable-line react-hooks/exhaustive-deps
   /* There is no More page (Less Clutter): Home lists everything it held. An old /more link lands on Home. */
   useEffect(() => { if (relPath === '/more' || relPath.startsWith('/more/')) navigate(`${BASE}/`, { replace: true }); }, [relPath]); // eslint-disable-line react-hooks/exhaustive-deps
+  /* Custom forms: a client's forms list is the record's Forms section. */
+  useEffect(() => { const to = formsRedirect(relPath); if (to) navigate(`${BASE}${to}`, { replace: true }); }, [relPath]); // eslint-disable-line react-hooks/exhaustive-deps
   const forceLoading = new URLSearchParams(location.search).get('loading') === '1'; // the audits' forced loading state: nothing has loaded yet
   const V = forceLoading ? { leads: [], items: [], projects: [], orders: [], posts: [], sets: [], lists: [] } : { leads: callLeads, items, projects, orders, posts, sets, lists };
   const activeNav = useMemo(() => navForPath(relPath, location.search), [relPath, location.search]);

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Sheet, Button, Pill, Textarea } from '../../ui';
 import { safeHref } from '../../lib/safeUrl';
 import { relativeTime } from '../../shared/dates';
@@ -15,6 +15,16 @@ export default function RequestSheet({ request, lead = null, forClient = false, 
   const rid = request?.id || '';
   /* A new request, a fresh sheet: the Ask box closed and empty. */
   useEffect(() => { setAsking(false); setQuestion(''); }, [rid]);
+  /* A write disables the status buttons and Ask closes its box, so focus would fall to the page and Escape (the sheet's focus
+     trap) would stop closing the sheet: once the write is done, focus comes back to the status now pressed. */
+  const statusRef = useRef(null);
+  useEffect(() => {
+    if (!open || busy || asking) return;
+    const el = document.activeElement;
+    if (el && el !== document.body && document.contains(el)) return;
+    const g = statusRef.current;
+    (g?.querySelector('[aria-pressed="true"]') || g?.querySelector('button'))?.focus();
+  }, [open, busy, asking, request?.status]);
   if (!request) return <Sheet open={false} onClose={onClose} label="Request" />;
   const st = statusOfRequest(request);
   const name = askName(request, lead);
@@ -76,7 +86,7 @@ export default function RequestSheet({ request, lead = null, forClient = false, 
         )}
         <section className="rqs-sec" aria-label="Status">
           <h3 className="rqs-h" id={`rqs-st-${request.id}`}>Status</h3>
-          <div className="rqs-status" role="group" aria-labelledby={`rqs-st-${request.id}`}>
+          <div className="rqs-status" ref={statusRef} role="group" aria-labelledby={`rqs-st-${request.id}`}>
             {STATUS_BUTTONS.map(b => (
               <Button key={b.id} variant={(asking ? b.id === 'need_info' : b.id === st) ? 'primary' : 'secondary'} aria-pressed={b.id === st} onClick={() => pick(b.id)}
                 loading={busy === b.id} disabled={!!busy} className="rqs-st">{b.label}</Button>

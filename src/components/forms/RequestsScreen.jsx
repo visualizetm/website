@@ -89,8 +89,16 @@ export default function RequestsScreen({ lead = null, forClient = false, leads =
     const name = askName(r, l);
     setBusy(next);
     let ok = false;
-    if (next === 'done' && l && leadHasTask(l, r.taskId) && onPatchLead) {
-      ok = !!(await onPatchLead(l._id, completePatch(l, r.taskId, true, { projects: shell?.projects || [], sets: shell?.sets || [] })));
+    const holds = !!(l && leadHasTask(l, r.taskId) && onPatchLead);
+    const ctx = { projects: shell?.projects || [], sets: shell?.sets || [] };
+    if (next === 'done' && holds) {
+      ok = !!(await onPatchLead(l._id, completePatch(l, r.taskId, true, ctx)));
+    } else if (holds && statusOfRequest(r) === 'done') {
+      /* Reopening a done request: the task is unticked through the lead patch helper first (the server moves the request to
+         Working on it on that PATCH), then any other status, or Rob's question, goes through the route, which finds the task
+         already open and writes no task of its own. */
+      ok = !!(await onPatchLead(l._id, completePatch(l, r.taskId, false, ctx)));
+      if (ok && next !== 'working') ok = (await formsApi.setRequest(r.responseId, r.id, next, next === 'need_info' ? question : undefined)).ok;
     } else {
       const res = await formsApi.setRequest(r.responseId, r.id, next, next === 'need_info' ? question : undefined);
       ok = res.ok;

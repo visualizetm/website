@@ -93,6 +93,8 @@ ok(F.roundLine({ used: 1, max: 2, price: 75 }) === 'This uses round 2 of 2.', 't
 ok(/extra round, \$75\./.test(F.roundLine({ used: 2, max: 2, price: 75 })), 'the extra round line carries the price it was given');
 ok(F.sendLabel(W, 3) === 'Send 3 changes to Rob' && F.sendLabel(W, 1) === 'Send 1 change to Rob', 'the send button names the count');
 const BI = F.formFromTemplate('brand-intake');
+ok(JSON.stringify(L.pagesFor({ links: { website: 'https://acme.example' } }, [], ['Menu', 'Home page', '', 'Menu'])) === JSON.stringify(['Home page', 'Whole site', 'Menu']) && L.pagesFor({}, [], ['Menu']).length === 0, 'the site link\'s pages: the two every site has and the pages already named; no site link, free text');
+ok(BI.fields.some(f => f.prefill === 'hours') && BI.fields.some(f => f.prefill === 'business') && BI.fields.some(f => f.prefill === 'colors'), 'Brand intake prefills the business name, the hours and a color');
 const pre = F.prefillFor(BI, { business: 'Acme Plumbing', colors: '#AA3300', hours: '', contact: '' });
 ok(Object.values(pre).includes('Acme Plumbing') && Object.values(pre).includes('#aa3300'), 'prefill fills the business name and the color');
 ok(F.requestPatch({ status: 'new' }, { status: 'need_info' }) === null, 'Need more info needs a question');
@@ -171,10 +173,13 @@ const leadNow = () => _stores.call_leads.find(l => l._id === 'a1a1a1a1a1a1a1a1a1
 const reqList = () => (leadNow().checklists || []).find(l => l.name === 'Requests');
 ok(reqList() && resp.requests.every(q => reqList().items.some(t => t.id === q.taskId && !t.done)), "each request is a task on the lead's Requests list");
 ok(!_stores.form_responses.some(x => x.draft), 'the draft is gone once sent');
+ok(_stores.form_responses.filter(x => x.formId === String(formId)).length === 1, 'the saved draft became the sent row ($set, nothing deleted)');
 const proj = () => _stores.projects.find(p => p._id === 'proj1');
 ok(proj().revisions.used === 2 && proj().revisions.log.length === 2 && proj().revisions.log[1].extra === false && resp.roundUsed === 2, 'the send used one round, with its log line, in the same send');
 ok(rob().length === 1 && rob()[0].title === '3 changes from Acme Plumbing' && !JSON.stringify(rob()).includes('hero photo') && !JSON.stringify(rob()).includes('New hours'), "Rob's push names the count and carries no answer text");
 ok(stored().status === 'answered', 'the form is answered');
+{ const h = (await door({ action: 'form_get' }, c1))._json.forms.find(f => f.id === String(formId)); ok(h && h.status === 'answered' && h.dueAt === '', 'an answered form that takes more stays on Home with no due date (Send more)'); }
+{ const g = (await door({ action: 'form_get', id: formId }, c1))._json; ok(Array.isArray(g.pages), 'form_get answers the pages a change can name'); }
 r = await door({ action: 'form_get', id: formId }, c1);
 ok(r._json.round.line.includes('extra round') && r._json.round.line.includes('$'), 'with the rounds used up the form shows the extra round price');
 r = await door({ action: 'form_submit', id: formId, groups: [{ [wPage]: 'Home page', [wText]: 'One more' }] }, c1);
@@ -258,6 +263,9 @@ _stores.forms = [{ _id: 'f1', leadId: 'a1a1a1a1a1a1a1a1a1a1a1a1', title: 'Brand 
 ok(await L.formDueTick(db, Date.parse('2026-12-15T12:00:00Z')) === 0, 'before 9:00 New York nothing goes');
 ok(await L.formDueTick(db, NOW) === 1 && client().length === 1 && client()[0].title === 'A form is due tomorrow', 'the day before, one push for the form due tomorrow');
 ok(await L.formDueTick(db, NOW + 60000) === 0 && await L.formDueTick(db, NOW + 3600000) === 0 && client().length === 1, 'never twice');
+_reset(); client().length = 0;
+_stores.forms = [...Array.from({ length: 250 }, (_, i) => ({ _id: `old${i}`, leadId: 'a1a1a1a1a1a1a1a1a1a1a1a1', title: 'Old', status: 'sent', deleted: false, dueAt: '2026-11-01T22:00:00.000Z' })), { _id: 'fnew', leadId: 'a1a1a1a1a1a1a1a1a1a1a1a1', title: 'New', status: 'sent', deleted: false, dueAt: '2026-12-16T22:00:00.000Z' }];
+ok(await L.formDueTick(db, NOW) === 1 && client().length === 1, 'past due forms never crowd a form due tomorrow out of the read');
 const cron = fs.readFileSync(path.join(apiDst, '_routes/cron-reminders.js'), 'utf8');
 ok(/formDueTick\(db, nowMs\)/.test(cron), 'the reminders cron runs it');
 

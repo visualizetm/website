@@ -36,12 +36,21 @@ export const ANSWER_CHECK = { url: (v) => safeUrl(v, 600), file: ownUpload };
 export const clientForm = (f) => ({ id: String(f._id), title: f.title, intro: f.intro || '', mode: f.mode, usesRound: !!f.usesRound, allowRepeat: !!f.allowRepeat, dueAt: f.dueAt || '', fields: Array.isArray(f.fields) ? f.fields : [], status: f.status });
 
 /** The pages a change can name: the web project's deliverables, else the site link's pages, else none (free text). */
-export function pagesFor(lead, projects) {
+export function pagesFor(lead, projects, named = []) {
   const web = (Array.isArray(projects) ? projects : []).filter(p => !p.archived && isWebProject(p));
   const labels = [...new Set(web.flatMap(p => (Array.isArray(p.deliverables) ? p.deliverables : []).map(d => String(d?.label || '').trim()).filter(Boolean)))].slice(0, 20);
   if (labels.length) return labels;
-  return lead?.links?.website || lead?.showcase?.website?.url ? ['Home page', 'Whole site'] : [];
+  if (!(lead?.links?.website || lead?.showcase?.website?.url)) return [];
+  /* The record keeps no crawl of the site (the door fetches nothing outside): the site's pages are the two every site has and
+     the pages this client has already named on an earlier change. */
+  const seen = (Array.isArray(named) ? named : []).map(x => String(x || '').trim()).filter(x => x && x.length <= 60);
+  return [...new Set(['Home page', 'Whole site', ...seen])].slice(0, 20);
 }
+/** The pages this client has named on earlier changes, newest first. */
+const namedPages = async (db, lead) => {
+  const rows = await db.collection('form_responses').find({ leadId: String(lead._id), draft: { $ne: true } }).sort({ submittedAt: -1 }).limit(50).toArray();
+  return rows.flatMap(r => (Array.isArray(r.requests) ? r.requests : []).map(q => q.page));
+};
 /** The facts a form may prefill from: { business, hours, colors, contact }. */
 export const factsOf = (lead) => ({
   business: String(lead?.business || ''),
@@ -68,7 +77,7 @@ export async function formView(db, lead, form, { preview = false } = {}) {
   const draft = preview ? null : await db.collection('form_responses').findOne({ formId: String(form._id), leadId: String(lead._id), draft: true });
   return {
     form: clientForm(form), draft: draft ? { groups: draft.answers || [], savedAt: draft.updatedAt || '' } : null,
-    prefill: prefillFor(form, factsOf(lead)), pages: pagesFor(lead, projects), round: roundFor(projects, lead, form),
+    prefill: prefillFor(form, factsOf(lead)), pages: pagesFor(lead, projects, await namedPages(db, lead)), round: roundFor(projects, lead, form),
     client: { firstName: firstNameOf(lead), business: business(lead) },
   };
 }
@@ -81,7 +90,7 @@ export async function formsHome(db, lead) {
   const open = forms.filter(f => f.status === 'sent' || (f.allowRepeat && f.status === 'answered'));
   const rows = await db.collection('form_responses').find({ leadId: String(lead._id), draft: { $ne: true } }).sort({ submittedAt: -1 }).limit(100).toArray();
   return {
-    forms: open.map(f => ({ id: String(f._id), title: f.title, intro: f.intro || '', mode: f.mode, dueAt: f.dueAt || '', status: f.status, hasDraft: drafted.has(String(f._id)) })),
+    forms: open.map(f => ({ id: String(f._id), title: f.title, intro: f.intro || '', mode: f.mode, dueAt: f.status === 'answered' ? '' : (f.dueAt || ''), status: f.status, hasDraft: drafted.has(String(f._id)) })),
     requests: rows.flatMap(r => (Array.isArray(r.requests) ? r.requests : []).map(q => ({ ...clientRequest(q), responseId: String(r._id), formTitle: r.formTitle || '' }))),
   };
 }
@@ -125,15 +134,18 @@ export async function submitForm(db, lead, form, groups, now = Date.now()) {
     lists = addTask(lists, lists.find(l => l.name === 'Portal')?.id || '', { text: `Read ${form.title} answers`.slice(0, 300), due: today5(), source: 'manual', listName: 'Portal' });
   }
   const col = db.collection('form_responses');
-  const doc = { formId: String(form._id), leadId, formTitle: form.title, mode: form.mode, answers: a.groups, draft: false, submittedAt: at, roundUsed, extraRound: extra, requests, createdAt: at, updatedAt: at };
-  const ins = await col.insertOne(doc);
-  await col.deleteMany({ formId: String(form._id), leadId, draft: true });
+  const doc = { formId: String(form._id), leadId, formTitle: form.title, mode: form.mode, answers: a.groups, draft: false, submittedAt: at, roundUsed, extraRound: extra, requests, updatedAt: at };
+  /* $set only: a saved draft becomes the sent row; with none, a new row. */
+  const had = await col.findOne({ formId: String(form._id), leadId, draft: true });
+  let responseId;
+  if (had) { await col.updateOne({ _id: had._id }, { $set: doc }); responseId = String(had._id); }
+  else { const ins = await col.insertOne({ ...doc, createdAt: at }); responseId = String(ins.insertedId); }
   await db.collection('call_leads').updateOne({ _id: lead._id }, { $set: { checklists: lists, updatedAt: new Date(now) } });
   await db.collection('forms').updateOne({ _id: form._id }, { $set: { status: 'answered', answeredAt: at, updatedAt: at } });
   const n = requests.length;
   const title = form.mode === 'change' ? `${n} ${n === 1 ? 'change' : 'changes'} from ${business(lead)}` : `${business(lead)} answered ${form.title}`.slice(0, 120);
   try { await formSenders.rob(db, { title, body: extra ? 'An extra round. Open the record to read them.' : 'Open the record to read them.', url: `${adminOrigin()}/clients/${encodeURIComponent(leadId)}/requests`, category: 'client' }); } catch { /* the answers are stored */ }
-  return { ok: true, responseId: String(ins.insertedId), requests: requests.map(clientRequest), extraRound: extra, line: form.mode === 'change' ? "Got it. I'll start on your changes." : 'Thanks. I have what I need.' };
+  return { ok: true, responseId, requests: requests.map(clientRequest), extraRound: extra, line: form.mode === 'change' ? "Got it. I'll start on your changes." : 'Thanks. I have what I need.' };
 }
 
 /** One request on one response, found by ids. */
@@ -210,7 +222,8 @@ export async function formDueTick(db, now = Date.now()) {
   const nyHour = Number(new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hour: 'numeric', hourCycle: 'h23' }).format(new Date(now)));
   if (nyHour < 9) return 0;
   const tomorrow = zoneDayKey(now + 24 * 60 * 60 * 1000);
-  const forms = await db.collection('forms').find({ status: 'sent', deleted: { $ne: true }, dueAt: { $ne: '' }, dueRemindedAt: { $exists: false } }).limit(200).toArray();
+  /* Only forms due from now to two days out, soonest first: a past due form never crowds a new one out of the limit. */
+  const forms = await db.collection('forms').find({ status: 'sent', deleted: { $ne: true }, dueAt: { $gte: new Date(now).toISOString(), $lte: new Date(now + 2 * 24 * 60 * 60 * 1000).toISOString() }, dueRemindedAt: { $exists: false } }).sort({ dueAt: 1 }).limit(200).toArray();
   let sent = 0;
   for (const f of forms) {
     if (!f.dueAt || zoneDayKey(Date.parse(f.dueAt)) !== tomorrow) continue;

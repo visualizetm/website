@@ -19,15 +19,21 @@ export default function FormsHomeCard() {
     );
   }
   if (status !== 'ready' || !forms.length) return null;
+  const isWaiting = (f) => f.status !== 'answered' || f.hasDraft;
+  const waiting = forms.filter(isWaiting).length;
+  /* What is waiting first, then what can take more. */
+  const rows = [...forms.filter(isWaiting), ...forms.filter(f => !isWaiting(f))];
   return (
     <Card as="section" className="pa-sec fm-home" data-forms="home-card" aria-labelledby="fm-home-h">
       <div className="pa-sec-head">
-        <h2 className="pa-sec-h" id="fm-home-h">Rob needs a few things</h2>
-        <span className="pa-count" aria-label={`${forms.length} waiting`}>{forms.length}</span>
+        <h2 className="pa-sec-h" id="fm-home-h">{waiting ? 'Rob needs a few things' : 'Send Rob more'}</h2>
+        {waiting > 0 && <span className="pa-count" aria-label={`${waiting} waiting`}>{waiting}</span>}
       </div>
       <ul className="pa-list">
-        {forms.map(f => {
-          const due = dueOf(f.dueAt);
+        {rows.map(f => {
+          /* A form already sent back that takes another answer stays as Send more: not waiting, no due date. */
+          const more = f.status === 'answered' && !f.hasDraft;
+          const due = more ? null : dueOf(f.dueAt);
           const tid = `fm-home-${f.id}`;
           return (
             <li key={f.id} className="fm-item" data-form={f.id}>
@@ -36,8 +42,8 @@ export default function FormsHomeCard() {
                 {f.intro && <span className="pa-row-line fm-clamp">{f.intro}</span>}
                 {due && <span className="fm-item-due"><Pill tone={due.tone} label={due.label} icon="Calendar" size="sm" /></span>}
               </span>
-              <Button size="md" variant={f.hasDraft ? 'secondary' : 'primary'} className="fm-item-btn" aria-describedby={tid} onClick={() => go?.(`/forms/${encodeURIComponent(f.id)}`)}>
-                {f.hasDraft ? 'Finish the form' : 'Fill it in'}
+              <Button size="md" variant={f.hasDraft || more ? 'secondary' : 'primary'} className="fm-item-btn" aria-describedby={tid} onClick={() => go?.(`/forms/${encodeURIComponent(f.id)}`)}>
+                {f.hasDraft ? 'Finish the form' : more ? 'Send more' : 'Fill it in'}
               </Button>
             </li>
           );

@@ -64,3 +64,14 @@ Every call the lead made that the prompt did not settle, and why. Newest last.
     the route's Done finishes both on the server. The Open requests card renders nothing until a client has sent a request.
 26. **B's empty copy moved into src/shared/copy.js** (`requests.client`, `requests.all`) with one action each, Send a form
     (back to the record's Forms section) and Open Clients, and both doors joined scripts/empty-audit.mjs's SCREENS.
+27. **M4, the independent review: 10 misses, each fixed.** (1) The request sheet lost focus after a write (the status buttons
+    disable, Ask closes its box), so Escape stopped closing it and forms-ui-test's Copy as prompt checks failed: focus returns to
+    the pressed status. (2) An answered form that takes more showed Fill it in and a Due pill on Home: it is Send more, no due,
+    after what is waiting, and the heading is Send Rob more when nothing waits. (3) /clients/:id/forms fell to the Clients grid:
+    `formsRedirect` (backTree.js) sends it to the record. (4) back-test gained the portal's /forms/:id and that redirect. (5) The
+    builder's due line was the browser's zone labelled New York: formatted in New York now. (6) Reopening a done request unticked
+    its task with a raw write: it goes through completePatch and the lead patch helper first. (7) A send deleted the draft row:
+    the draft becomes the sent row by $set. (8) No template prefilled hours: Brand intake asks for the opening hours. (9) The
+    site link's pages are the two every site has plus the pages this client already named (the door fetches nothing outside,
+    and the record keeps no crawl): logged as the plainer option. (10) The due reminder read 200 unsorted forms: only forms due
+    in the next two days, soonest first. forms-test gained a check for 2, 7, 8, 9 and 10 (102 checks).

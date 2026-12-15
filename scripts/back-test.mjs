@@ -9,7 +9,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 /* BACK_ROOT names a copy of the repository with one guard cut out (scripts/back-guard-proof.mjs); the tree and the nav come from there. */
 const ROOT = process.env.BACK_ROOT ? path.resolve(process.env.BACK_ROOT) : path.resolve(new URL('..', import.meta.url).pathname);
-const { parentOf, backTarget, isRoot, isTabRoot, quoteRedirect, callsModeOf, callsPathOf, rootPathOf, roomParentOf, isRoomRoot, roomChromeOf, roomTabOf, portalParentOf, isPortalRoot, portalChromeOf, portalTabOf } = await import(pathToFileURL(path.join(ROOT, 'src/shell/backTree.js')).href);
+const { parentOf, backTarget, isRoot, isTabRoot, quoteRedirect, callsModeOf, callsPathOf, rootPathOf, roomParentOf, isRoomRoot, roomChromeOf, roomTabOf, portalParentOf, isPortalRoot, portalChromeOf, portalTabOf, formsRedirect } = await import(pathToFileURL(path.join(ROOT, 'src/shell/backTree.js')).href);
 const { NAV, TAB_NAV, HOME_GROUPS, navForPath, navById, tabOf } = await import(pathToFileURL(path.join(ROOT, 'src/shell/nav.js')).href);
 
 let fails = 0, passes = 0;
@@ -62,6 +62,9 @@ eq(parentOf('/clients/L11/forms/new'), '/clients/L11', 'a new form backs to the 
 eq(parentOf('/clients/L11/forms/F1'), '/clients/L11', 'a form in the builder backs to the client');
 eq(parentOf('/clients/L11/requests'), '/clients/L11', 'the client\'s requests back to the client');
 eq(parentOf('/requests'), '/', 'every client\'s requests back to Home');
+eq(formsRedirect('/clients/L11/forms'), '/clients/L11', 'a client\'s forms list is the record (its Forms section)');
+eq(formsRedirect('/clients/L11/forms/F1'), null, 'a form in the builder is not redirected');
+eq(parentOf('/clients/L11'), '/clients', 'and the record backs to Clients');
 eq(parentOf('/clients/L11/showcase'), '/clients/L11', 'showcase backs to the client');
 eq(parentOf('/clients/L11/projects/new'), '/clients/L11', 'a new project backs to the client');
 eq(parentOf('/clients/L11'), '/clients', 'a client record backs to Clients');
@@ -158,6 +161,7 @@ console.log('6. The client portal (portal revamp): four tab roots, You a sub scr
 for (const [r, t] of [['/', 'home'], ['/project', 'project'], ['/money', 'money'], ['/files', 'files']]) { ok(isPortalRoot(r), `${r} is a portal root`); eq(portalParentOf(r), null, `${r} has no Back`); eq(portalChromeOf(r), 'tabs', `${r} shows the pill`); eq(portalTabOf(r), t, `${r} lights ${t}`); }
 eq(portalParentOf('/you'), '/', 'You backs to Home'); eq(portalChromeOf('/you'), 'focused', 'You is focused (the pill hides)'); eq(portalTabOf('/you'), 'home', 'You sits under Home');
 eq(portalParentOf('/settings'), '/you', 'Settings backs to You');
+eq(portalParentOf('/forms/F1'), '/', 'a form backs to Home'); eq(portalChromeOf('/forms/F1'), 'focused', 'a form is focused (the pill hides)'); eq(portalTabOf('/forms/F1'), 'home', 'a form sits under Home');
 eq(portalParentOf('/nowhere'), '/', 'an unknown portal path backs to Home, never nowhere');
 ok(!isPortalRoot('/you') && !isPortalRoot('/settings'), 'You and Settings are not roots');
 

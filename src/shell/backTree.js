@@ -108,6 +108,12 @@ export function quoteRedirect(rel, search = '', newestQuoteId = '') {
   return `/quotes/new?lead=${enc(lead)}${pkg ? `&pkg=${enc(pkg)}` : ''}`;
 }
 
+/** Custom forms: /clients/:id/forms (the contract's list path) is the record, where the Forms section lives. */
+export function formsRedirect(rel) {
+  const m = norm(rel).match(/^\/clients\/([^/]+)\/forms$/);
+  return m ? `/clients/${m[1]}` : null;
+}
+
 /** Where Back lands for an entry with no origin: { rel, search, state } (rel relative to the base) to a relative path, or null at a root with nothing open. */
 export function backTarget(rel, search = '', state = null) {
   const p = norm(rel);
@@ -169,8 +175,9 @@ export const roomTabOf = (rel) => { const seg = norm(rel).split('/').filter(Bool
  *
  *   Home   Project   Money   Files      four roots, each a tab in the glass pill
  *   Home > You > Settings               You is a sub screen of Home (the round person button); Settings sits under You
+ *   Home > a form (/forms/:id)          custom forms: the form opens from Home's card and backs to Home
  *
- * Paths are relative to the app's base (APP_BASE, /app on localhost). A root has no Back; You and Settings are focused (the
+ * Paths are relative to the app's base (APP_BASE, /app on localhost). A root has no Back; You, Settings and a form are focused (the
  * pill and the Fab hide). The Message Rob, Ask for a change, Book a call and Pay sheets are sheets, never entries. Tested by
  * scripts/back-test.mjs. */
 export const PORTAL_ROOTS = ['', 'project', 'money', 'files'];
@@ -185,7 +192,7 @@ export function portalParentOf(rel) {
   if (p === '/settings') return '/you';
   return '/';
 }
-/** The chrome mode of a portal path: tabs on a root, focused on You and Settings. */
+/** The chrome mode of a portal path: tabs on a root, focused on You, Settings and a form. */
 export const portalChromeOf = (rel) => (isPortalRoot(rel) ? 'tabs' : 'focused');
-/** The tab a portal path lights: its root, and Home for You and Settings. */
+/** The tab a portal path lights: its root, and Home for You, Settings and a form. */
 export const portalTabOf = (rel) => { const seg = norm(rel).split('/').filter(Boolean)[0] || ''; return PORTAL_ROOTS.includes(seg) && seg ? seg : 'home'; };

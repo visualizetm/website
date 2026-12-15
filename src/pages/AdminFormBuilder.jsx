@@ -8,6 +8,10 @@ import { nyAt, nyParts } from '../shared/callScript';
 import { FORM_CAPS, REQUEST_STATUS_LABEL, PRIORITY_LABEL } from '../shared/formFields';
 import { formsApi } from '../lib/formsApi';
 import { previewPath } from '../lib/adminPaths';
+
+/* The due line is New York time whatever zone the browser is in (the reminder runs on New York's day). */
+const NY_DUE = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+const nyDue = (iso) => { const t = Date.parse(iso); return Number.isFinite(t) ? NY_DUE.format(new Date(t)) : ''; };
 import { safeHref } from '../lib/safeUrl';
 import { sentLine } from '../lib/linkSend';
 import { useAutoSave } from '../lib/useAutoSave';
@@ -81,7 +85,7 @@ function OptionsCard({ draft, onSet }) {
         <div className="fb-chips">
           {DUE_CHIPS.map(c => <Chip key={c.id} label={c.label} selected={on === c.id} onClick={() => onSet({ dueAt: c.days ? dueOn(c.days) : '' })} className={`fb-due-chip fb-due-${c.id}`} />)}
         </div>
-        <p className="fb-hint fb-due-line">{draft.dueAt ? `Due ${fmtDateTime(draft.dueAt)} New York. They get one reminder the day before.` : 'No due date. No reminder goes out.'}</p>
+        <p className="fb-hint fb-due-line">{draft.dueAt ? `Due ${nyDue(draft.dueAt)} New York. They get one reminder the day before.` : 'No due date. No reminder goes out.'}</p>
       </div>
       {draft.mode === 'change' && <Toggle label="Counts as a revision round" description="Sending it uses one of the project's rounds." checked={!!draft.usesRound} onChange={(v) => onSet({ usesRound: v })} className="fb-round" />}
       <Toggle label={draft.mode === 'change' ? 'Let them add another change' : 'Let them add another answer'} description={draft.mode === 'change' ? 'Up to twenty, each its own request.' : 'Up to twenty sets of answers, like one per customer.'} checked={!!draft.allowRepeat} onChange={(v) => onSet({ allowRepeat: v })} className="fb-repeat" />
