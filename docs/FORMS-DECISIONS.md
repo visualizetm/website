@@ -45,3 +45,9 @@ Every call the lead made that the prompt did not settle, and why. Newest last.
 18. **A: Answers only** is the pill for an answered collect form; an answered change form reads Answered, a sent one Waiting,
     a draft Not sent, a closed one Closed. The builder also has Close, Open again and Delete, and a read only Answers card,
     since nothing else shows Rob a collect form's answers.
+19. **The lead's wiring missed ClientApp's route for /forms/:id** (C found it); added beside the portal's tab routes.
+20. **client-app-ui-test's sign in walk allows one more post**, exactly `/api/portal {"action":"form_get"}`: the Home card's
+    read is a POST by the contract (decision 8). The check still fails on any other post; nothing it guarded is loosened.
+21. **C: prefill fills the first group only when no draft is saved**; the send counts groups with an answer and drops wholly
+    empty extra groups; Rob's portal preview shows no forms card (the preview has no POST), while /preview/forms/:id does.
+    Without a Cloudinary cloud name the upload button gives a line asking for a text instead.

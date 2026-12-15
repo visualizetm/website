@@ -85,7 +85,8 @@ for (const width of [390, 1280]) {
     await signOut.click();
     ok(await until(page, '.ca-door-title:has-text("Your panel.")') && /\/app$/.test(page.url()), 'Sign out lands on Sign in');
     ok(await page.getByLabel('Phone or email').count() === 0 && /Signing in as damian@/.test(await page.locator('.ca-door-help').first().innerText()), 'the next sign in asks only for the four digits');
-    ok(posts.every(p => /^\/api\/app\/(signin|signout) /.test(p)), `nothing but the code door was posted to (${posts.length} posts)`);
+    /* Custom forms: the Home card's read is the door's form_get, a POST by the contract; it is the one other post allowed, and only as that exact read. */
+    ok(posts.every(p => /^\/api\/app\/(signin|signout) /.test(p) || /^\/api\/portal {"action":"form_get"}$/.test(p)), `nothing but the code door and the forms read was posted to (${posts.length} posts)`);
     ok(!posts.some(p => /sms|email\/send|send-email/.test(p)), 'the Forgot it line sent nothing');
     await ctx.close();
   }

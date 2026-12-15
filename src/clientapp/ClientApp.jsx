@@ -85,6 +85,8 @@ export default function ClientApp() {
         <Routes>
           <Route path={appPath('/')} element={gate(home)} />
           {PORTAL_PATHS.map(p => <Route key={p} path={appPath(p)} element={tabRoute(portalApp)} />)}
+          {/* Custom forms: the form screen, inside the portal app (src/clientapp/forms/FormScreen.jsx). */}
+          <Route path={appPath('/forms/:id')} element={tabRoute(portalApp)} />
           <Route path={`${APP_BASE}/c/:token`} element={gate(<TokenDoor me={me} onSignedIn={signedIn} />)} />
           <Route path={`${APP_BASE}/planner/:token`} element={gate(<TokenDoor me={me} onSignedIn={signedIn} />)} />
           <Route path={`${APP_BASE}/planner`} element={gate(me?.signedIn ? <InMain><Planner api="/api/planner" onSignIn={signInAgain} back={me.portal ? appPath('/') : ''} settingsHref={appPath('/settings')} textRob={me.textRob || ''} /></InMain> : <Navigate to={appPath('/')} replace />)} />
