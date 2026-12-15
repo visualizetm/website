@@ -334,3 +334,24 @@ areas, the links and the feed), portal-test (section 11: the three actions,
 the open times read and the CRM's carry and clear), portal-guard-proof (a
 cut per guard), portal-crm-test (the request and the messages, pure),
 client-app-ui-test (the app in a browser at 390 and 1280).
+
+## Forms (custom forms job)
+
+Rob sends a form from the record (docs/FORMS-CONTRACT.md); the client fills it in here, in the app, behind the code like
+everything else. The door is the portal's own, four POST actions (form_get, form_save, form_submit, form_reply), the lead from
+the session only.
+
+- Home: "Rob needs a few things", one row per open form with its one line intro, a Due pill when it has a date, and Fill it
+  in (Finish the form when a draft is saved). Nothing renders when nothing is open.
+- The form (/forms/:id, focused, Back to Home): the round note in change mode exactly as the door gives it ("This uses round 2
+  of 2.", or the extra round line with its price); repeat groups (Change 1, Remove, Add another change, or Add another answer
+  in collect mode, at most twenty); the page picker from the project's real pages, else the site's, else free text; photos
+  through the same upload path as Ask for a change; priority chips; the answers Rob already has filled in (the business
+  name, the hours, the colors, the contact); Save and finish later keeps one draft; the send button names the count ("Send 3
+  changes to Rob"). A missing answer is marked where it is; Testimonials will not go without its Okay to post box.
+- Project: Your requests, each with its status (New, Working on it, Need more info, Done); Need more info shows "Rob asked:"
+  and a reply box, and the reply moves it to Working on it.
+- Pushes: Rob has a question (no text) and A form is due tomorrow (the day before at 9:00 New York, once per form).
+- The Ask for a change sheet is unchanged for the client; on the server it now also writes a one change request row, so the
+  change shows in Rob's Requests beside the form ones.
+- Rob's preview (/preview/forms/:id) draws the form with no Save, Send, reply or upload.

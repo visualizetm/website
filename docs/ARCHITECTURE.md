@@ -443,6 +443,22 @@ Rob's meetings land on his own Google Calendar, and his Google busy times come o
 
 **The Calendar screen**: New meeting in the page's more menu (a lead, one of the open times, a note, Book: the lead PATCH with `checkSlot: true`, which refuses a time no longer open or busy on Google with the same 409). Rob's other Google events come from `GET /api/admin/calendly/events?google=1&from&to`: live, a minute in that function's memory, `Cache-Control: private, no-store`, the CRM's own events left out, `{ id, title, start, end, allDay, link }` only; never stored. They draw as quiet read only rows and blocks that open Google. gcal-test, gcal-ui-test and gcal-guard-proof hold it.
 
+## Custom forms (custom forms job)
+
+Rob sends a client a form; what comes back is either a list of changes (each one a task) or answers he keeps. The contract is docs/FORMS-CONTRACT.md, the calls made along the way docs/FORMS-DECISIONS.md.
+
+**The schema** is `src/shared/formFields.js`, mirrored byte for byte in `api/_lib/formFields.js` (forms-test asserts it): ten field types (Short answer, Long answer, Multiple choice, Checkboxes, Date, Link, Photo or file, Page picker, Color, Priority), the caps, `sanitizeForm` (the builder's only door), `sanitizeAnswers` (the client's only door: the form's own field ids and nothing else, links through safeUrl, uploads on the studio's Cloudinary cloud only, a required single box Checkboxes question is a consent that must be ticked), `requestsFromAnswers` (change mode only), the seven templates and `roundLine` (the price comes from pricing.js through the server, never typed).
+
+**Data** (additive): `forms` (leadId, projectId, title, intro, mode change or collect, usesRound (change only), allowRepeat, dueAt, fields, status draft, sent, answered or closed, sentAt, sentVia, soft delete) and `form_responses` (formId, leadId, answers as one set per repeat group, draft, submittedAt, roundUsed, extraRound, requests). Both ride in the backup.
+
+**Rob's route** is `api/_routes/forms.js` (`/api/admin/forms`, behind route(), admin only), called only through `src/lib/formsApi.js`. A form turns sent only through `?a=sent`, which LinkSend's onSent calls when Messages opened or the share sheet resolved; nothing there sends.
+
+**The client's door** is four actions on `api/_routes/portal-public.js` (`form_get`, `form_save`, `form_submit`, `form_reply`): the lead from the session only (a token alone is 401), each behind its own limiter, the body at most 64 KB, a push failure never undoing a write. The server half is `api/_lib/forms.js`.
+
+**Change mode**: one request per repeat group, each one task on the lead's Requests checklist through addTask, in the same lead write; a round on the newest active project (revisions.used + 1 and a log line) when the form counts as one; past the included rounds it still takes it, logged `extra: true` for Rob. A request and its task move together both ways: Done in the CRM is completePatch through the lead patch helper and the lead PATCH marks the request (`syncRequestsFromTasks`); the route's own Done finishes the task. Need more info pushes the client once, with no text; their reply moves it to Working on it and pushes Rob once, with no text. **Collect mode** never makes a request and never uses a round: the answers, one task Read {form} answers, one push. The portal's Ask for a change keeps its task and adds a one change row (`portalChangeRow`). **The due reminder** is `formDueTick` in the reminders cron: the day before, from 9:00 New York, once per form (`dueRemindedAt`).
+
+**Screens**: the record's Forms section (src/components/forms/BuilderSection.jsx) with the Open requests card; the builder at /clients/:id/forms/new and /clients/:id/forms/:formId (src/pages/AdminFormBuilder.jsx); Requests at /clients/:id/requests and /requests (src/components/forms/RequestsScreen.jsx, Copy as prompt in src/lib/formPrompt.js); Rob's preview at /preview/forms/:id; the client's Home card, the form screen at /forms/:id and Your requests in the Project tab (src/clientapp/forms/). forms-test, forms-ui-test and forms-guard-proof hold it.
+
 ## Collections and sanitize shapes
 
 - Quotes: the `quotes` collection and `settings.quotes { quoteCounter, quoteItems }` (see "Quotes"). `deal.quote` on a lead gained, additively, per line `kind`, `qty` and on a custom line `cost`, `supplierUrl`, `note`, and on the quote `quoteId`, `number`, `status`; its prices and totals keep cents. A lead's `source` may be `quote` (Someone new on a quote).
