@@ -98,6 +98,7 @@ export function Question({ f, gi, value, onChange, error, pages = [], readOnly =
         {(f.options || []).map(o => (
           <label key={o} className={`fm-opt${str === o ? ' is-on' : ''}${readOnly ? ' is-off' : ''}`}>
             <input type="radio" name={id} value={o} checked={str === o} disabled={readOnly} onChange={() => onChange(o)} />
+            <span className="fm-opt-dot" aria-hidden="true" />
             <span className="fm-opt-text">{o}</span>
           </label>
         ))}

@@ -36,7 +36,11 @@ export const formStyles = `
     transition: border-color var(--v-dur-fast) var(--v-ease-out), background var(--v-dur-fast) var(--v-ease-out); }
   .fm-opt.is-on { border-color: var(--v-red); background: var(--v-red-soft); }
   .fm-opt.is-off { cursor: default; opacity: 0.7; }
-  .fm-opt input[type=radio] { flex: 0 0 auto; width: 20px; height: 20px; margin: 0; accent-color: var(--v-red); cursor: inherit; }
+  /* The native radio covers the whole row (the 44px target is the row, as the input itself), drawn as a dot beside the text. */
+  .fm-opt { position: relative; }
+  .fm-opt input[type=radio] { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: inherit; }
+  .fm-opt-dot { flex: 0 0 auto; width: 22px; height: 22px; border-radius: var(--v-radius-pill); background: var(--v-surface-2); border: 1px solid var(--v-border-strong); box-sizing: border-box; transition: border var(--v-dur-fast) var(--v-ease-out); }
+  .fm-opt.is-on .fm-opt-dot { border: 7px solid var(--v-red); background: var(--v-text); }
   .fm-opt:has(input:focus-visible) { outline: 2px solid var(--v-border-focus); outline-offset: 2px; }
   .fm-opt-text { min-width: 0; overflow-wrap: anywhere; }
   .fm-opt--check { padding: 0 var(--v-space-3); }
