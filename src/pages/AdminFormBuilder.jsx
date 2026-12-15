@@ -277,9 +277,11 @@ export default function AdminFormBuilder({ formId = '', templateId = '', lead = 
         : undefined,
   });
 
+  /* Text it opens Messages right after the tap: the stamp goes in that same tap (the sheet saved on open, so nothing waits on a
+     save first; a change made since still saves before the stamp). */
   const onSent = async (via) => {
     const v = via === 'text' ? 'sms' : via;
-    await flush();
+    if (dirtyRef.current) await flush();
     const r = await formsApi.markSent(formId, v);
     if (r.ok && r.data?.form) { setStored(s => ({ ...(s || {}), ...r.data.form })); setSaid(`Marked sent to ${first || 'them'}.`); }
     else toast.error(r.data?.error === 'add a question first' ? 'Add a question first.' : 'It did not mark as sent. Try again.');
@@ -335,7 +337,7 @@ export default function AdminFormBuilder({ formId = '', templateId = '', lead = 
     </Card>
   );
   const options = <OptionsCard draft={draft} onSet={set} />;
-  const send = <SendCard stored={stored} draft={draft} first={first} onSend={() => setSendOpen(true)} onPreview={() => { flush(); }} previewHref={previewHref} />;
+  const send = <SendCard stored={stored} draft={draft} first={first} onSend={async () => { await flush(); setSendOpen(true); }} onPreview={() => { flush(); }} previewHref={previewHref} />;
   const answers = responses.length ? <AnswersCard form={{ ...stored, mode: draft.mode }} fields={fields.length ? fields : stored.fields || []} responses={responses} onRequests={() => push(`/clients/${encodeURIComponent(leadId)}/requests`)} /> : null;
   const views = { about, questions, options, answers };
   const summaryOf = {

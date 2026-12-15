@@ -1,8 +1,14 @@
 /* Forms link fix, the pure half: the next path allowlist (src/clientapp/nextPath.js) and the Send sheet's link
  * (formSendLink in src/lib/formLink.js).
  *   node scripts/forms-link-lib-test.mjs */
-import { safeNext, relOf, rememberNext, takeNext, NEXT_KEY } from '../src/clientapp/nextPath.js';
-import { formLink, formSendLink } from '../src/lib/formLink.js';
+import path from 'path';
+import { pathToFileURL } from 'url';
+
+/* FORMS_ROOT reads a copy of the tree (scripts/forms-guard-proof.mjs puts a fault back in one). */
+const ROOT = process.env.FORMS_ROOT || path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+const load = (rel) => import(pathToFileURL(path.join(ROOT, rel)).href);
+const { safeNext, relOf, rememberNext, takeNext, NEXT_KEY } = await load('src/clientapp/nextPath.js');
+const { formLink, formSendLink } = await load('src/lib/formLink.js');
 
 let passes = 0; let fails = 0;
 const ok = (c, m) => { if (c) { passes++; console.log(`  ok   ${m}`); } else { fails++; console.log(`  FAIL ${m}`); } };

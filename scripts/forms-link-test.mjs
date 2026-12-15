@@ -186,6 +186,21 @@ for (const width of [390, 1280]) {
     ok(/\/forms\/FM12b\b/.test(msg) && !/\/c\//.test(msg) && !/next=/.test(msg), `a client with a code gets the plain form link (${msg.replace(/\s+/g, ' ').slice(-60)})`);
     const sheet = await p.locator('.fb-send-sheet').first().innerText().catch(() => '');
     ok(!/sets it first/i.test(sheet), 'and no setup line');
+    /* Text it on a phone: Messages takes the screen right after the tap, so the sent stamp must leave inside the tap itself
+       and outlive the app being put away (keepalive). The sms: navigation is stopped here; the fetch calls are recorded. */
+    await p.evaluate(() => {
+      window.__calls = []; window.__tapEnd = 0;
+      const real = window.fetch.bind(window);
+      window.fetch = (u, init = {}) => { window.__calls.push({ u: String(u), keepalive: !!init.keepalive, at: performance.now() }); return real(u, init); };
+      document.addEventListener('click', () => { setTimeout(() => { window.__tapEnd = performance.now(); }, 0); }, { capture: true, once: true });
+      const a = document.querySelector('.ls-text'); if (a) a.addEventListener('click', (e) => e.preventDefault());
+    });
+    await p.locator('.ls-text').first().click().catch(() => {});
+    await wait(p, 800);
+    const calls = await p.evaluate(() => ({ calls: window.__calls, end: window.__tapEnd }));
+    const stamp = calls.calls.find(c => /[?&]a=sent\b/.test(c.u));
+    ok(!!stamp && stamp.keepalive && calls.end > 0 && stamp.at <= calls.end, `Text it sends the stamp inside the tap, with keepalive (${stamp ? `keepalive ${stamp.keepalive}, ${Math.round(calls.end - stamp.at)}ms before the tap ended` : 'no ?a=sent call'})`);
+    ok(calls.calls.filter(c => /[?&]a=sent\b/.test(c.u)).length === 1, 'and only once');
     await S.ctx.close();
   }
 }

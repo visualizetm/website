@@ -4,11 +4,15 @@
  * replacements, each of which must be found), run scripts/forms-test.mjs against the copy (FORMS_ROOT) and require it to FAIL.
  * A cut whose source text is not found is itself a failure, so a renamed guard cannot make this pass quietly. A cut copy that
  * throws counts as caught, and the line says so.
+ * The forms link fix adds cuts that run scripts/forms-link-lib-test.mjs (the next path allowlist and the Send sheet's link)
+ * on the copy, and BUILT cuts: the copy is built and served on PROOF_PORT (4394) and scripts/forms-link-test.mjs must fail
+ * on the named check (slow, a build each; GUARD_BUILT=0 skips them).
  *   node scripts/forms-guard-proof.mjs                  every cut
  *   GUARD_ONLY=no-task,consent node scripts/forms-guard-proof.mjs */
 import fs from 'fs';
+import os from 'os';
 import path from 'path';
-import { spawnSync } from 'child_process';
+import { spawn, spawnSync } from 'child_process';
 
 const repoRoot = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 const SCHEMA = 'src/shared/formFields.js';
@@ -93,10 +97,37 @@ const CUTS = {
   'consent-template': { what: "the Testimonials consent question no longer required", edits: both(
     "q('checks', 'Okay to post this on the website?', { required: true, options: ['Yes, okay to post'] })",
     "q('checks', 'Okay to post this on the website?', { required: false, options: ['Yes, okay to post'] })") },
+  /* l. the forms link fix, the door: her own closed form told apart, and nobody else's. */
+  'closed-as-404': { what: 'the old door: her own closed form the same 404 as anything else', edits: [[DOOR,
+    "  if (f && f.status === 'closed') return 'closed';\n", '']] },
+  'closed-any-client': { what: "the closed answer reading any client's form, so a 409 tells another client's form exists", edits: [[DOOR,
+    "  if (f && f.status === 'closed') return 'closed';\n",
+    "  const anyF = await db.collection('forms').findOne({ _id, deleted: { $ne: true } });\n  if (anyF && anyF.status === 'closed') return 'closed';\n"]] },
+  /* m. the next path allowlist and the Send sheet's link (forms-link-lib-test on the copy). */
+  'next-any-path': { what: 'safeNext keeping any path that starts with a slash', test: 'forms-link-lib-test.mjs', edits: [['src/clientapp/nextPath.js',
+    "  return FORM_PATH.test(p) || TAB_PATHS.includes(p) ? p : '';", "  return p.startsWith('/') ? p : '';"]] },
+  'next-unchecked-out': { what: 'takeNext trusting what storage holds', test: 'forms-link-lib-test.mjs', edits: [['src/clientapp/nextPath.js',
+    "st.removeItem(NEXT_KEY); return safeNext(v); }", 'st.removeItem(NEXT_KEY); return v; }']] },
+  'send-plain-link': { what: 'the old Send sheet: the plain form link to a client with no code', test: 'forms-link-lib-test.mjs', edits: [['src/lib/formLink.js',
+    '  if (codeIsSet(lead)) return { url: plain, setup: false, noApp: false };', '  return { url: plain, setup: false, noApp: false };']] },
+  'send-token-with-code': { what: 'the setup link (with its token) sent to a client who has a code', test: 'forms-link-lib-test.mjs', edits: [['src/lib/formLink.js',
+    '  if (codeIsSet(lead)) return { url: plain, setup: false, noApp: false };\n', '']] },
+};
+/* The forms link fix's screens: each old behaviour built and served, forms-link-test must fail on the named check. */
+const BUILT = {
+  'wrong-account-closed': { what: 'the old form screen: a 404 reads This form is closed', flag: /wrong account card/, edits: [['src/clientapp/forms/FormScreen.jsx',
+    "      else if (r.status === 404) setStatus(readOnly ? 'gone' : 'elsewhere');", "      else if (r.status === 404) setStatus('gone');"]] },
+  'path-dropped': { what: 'the old tab route: a signed out form link drops its path', flag: /after the code it lands on the form/, edits: [['src/clientapp/ClientApp.jsx',
+    'const tabRoute = (el) => gate(me?.signedIn ? el : <ToSignIn />);', "const tabRoute = (el) => gate(me?.signedIn ? el : <Navigate to={appPath('/')} replace />);"]] },
+  'setup-next-ignored': { what: "the old setup link: its next path ignored", flag: /sets it from the setup link and lands on the form/, edits: [['src/clientapp/ClientApp.jsx',
+    'const n = linkNext || kept;', 'const n = kept;']] },
+  'stamp-no-keepalive': { what: 'the sent stamp without keepalive, lost when Messages takes the phone', flag: /with keepalive/, edits: [['src/lib/formsApi.js',
+    "{ method: 'POST', body: { id, via }, keepalive: true }", "{ method: 'POST', body: { id, via } }"]] },
 };
 
 const only = (process.env.GUARD_ONLY || '').split(',').map(s => s.trim()).filter(Boolean);
 const ids = Object.keys(CUTS).filter(id => !only.length || only.includes(id));
+const builtIds = process.env.GUARD_BUILT === '0' ? [] : Object.keys(BUILT).filter(id => !only.length || only.includes(id));
 const base = path.join(repoRoot, '.tmp-verify'); fs.mkdirSync(base, { recursive: true });
 let bad = 0;
 for (const id of ids) {
@@ -112,11 +143,35 @@ for (const id of ids) {
     fs.writeFileSync(f, src.replace(from, to));
   }
   if (missing) { bad++; console.log(`FAIL ${id}: the guard's source was not found in ${missing}`); fs.rmSync(root, { recursive: true, force: true }); continue; }
-  const r = spawnSync(process.execPath, [path.join(repoRoot, 'scripts', 'forms-test.mjs')], { env: { ...process.env, FORMS_ROOT: root }, encoding: 'utf8', timeout: 300000 });
+  const test = CUTS[id].test || 'forms-test.mjs';
+  const r = spawnSync(process.execPath, [path.join(repoRoot, 'scripts', test)], { env: { ...process.env, FORMS_ROOT: root }, encoding: 'utf8', timeout: 300000 });
   const failed = (r.stdout || '').split('\n').filter(l => /^\s*FAIL /.test(l)).map(l => l.trim().slice(5, 120));
-  if (r.status !== 0) console.log(`ok   ${id} (${what}): forms-test fails (${failed.length} check${failed.length === 1 ? '' : 's'}${failed[0] ? `, first: ${failed[0]}` : `, it threw: ${String(r.stderr || '').split('\n').find(Boolean) || 'no output'}`})`);
-  else { bad++; console.log(`FAIL ${id} (${what}): forms-test still passes with the fault put back`); }
+  if (r.status !== 0) console.log(`ok   ${id} (${what}): ${test.replace('.mjs', '')} fails (${failed.length} check${failed.length === 1 ? '' : 's'}${failed[0] ? `, first: ${failed[0]}` : `, it threw: ${String(r.stderr || '').split('\n').find(Boolean) || 'no output'}`})`);
+  else { bad++; console.log(`FAIL ${id} (${what}): ${test.replace('.mjs', '')} still passes with the fault put back`); }
   fs.rmSync(root, { recursive: true, force: true });
 }
-console.log(bad ? `\n${bad} of ${ids.length} cuts were not caught.` : `\nAll ${ids.length} custom forms faults are caught by forms-test.`);
+const PORT = Number(process.env.PROOF_PORT || 4394);
+const BASE_URL = `http://127.0.0.1:${PORT}`;
+for (const id of builtIds) {
+  const { what, flag, edits } = BUILT[id];
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), `forms-built-${id}-`));
+  for (const f of ['src', 'public', 'index.html', 'vite.config.js', 'vercel.json', 'package.json', 'scripts']) fs.cpSync(path.join(repoRoot, f), path.join(tmp, f), { recursive: true });
+  fs.symlinkSync(path.join(repoRoot, 'node_modules'), path.join(tmp, 'node_modules'), 'dir');
+  let missing = '';
+  for (const [file, from, to] of edits) { const f = path.join(tmp, file); const src = fs.readFileSync(f, 'utf8'); if (!src.includes(from)) { missing = file; break; } fs.writeFileSync(f, src.replace(from, to)); }
+  if (missing) { bad++; console.log(`FAIL ${id}: the guard's source was not found in ${missing}`); fs.rmSync(tmp, { recursive: true, force: true }); continue; }
+  const build = spawnSync('npx', ['vite', 'build', '--outDir', path.join(tmp, 'dist')], { cwd: tmp, encoding: 'utf8', timeout: 600000 });
+  if (build.status !== 0) { bad++; console.log(`FAIL ${id}: the faulted copy did not build: ${(build.stderr || build.stdout || '').slice(-300)}`); fs.rmSync(tmp, { recursive: true, force: true }); continue; }
+  const server = spawn('npx', ['vite', 'preview', '--outDir', path.join(tmp, 'dist'), '--port', String(PORT), '--strictPort'], { cwd: tmp, stdio: 'ignore', detached: true });
+  await new Promise(res => setTimeout(res, 3500));
+  const r = spawnSync(process.execPath, [path.join(repoRoot, 'scripts', 'forms-link-test.mjs')], { cwd: repoRoot, env: { ...process.env, AUDIT_BASE: BASE_URL, FORMS_SHOTS: '' }, encoding: 'utf8', timeout: 900000 });
+  try { process.kill(-server.pid, 'SIGTERM'); } catch { server.kill(); }
+  await new Promise(res => setTimeout(res, 800));
+  fs.rmSync(tmp, { recursive: true, force: true });
+  const line = (r.stdout || '').split('\n').find(l => /^\s*FAIL /.test(l) && flag.test(l));
+  if (r.status !== 0 && line) console.log(`ok   ${id} (${what}): forms-link-test fails (${line.trim().slice(5, 120)})`);
+  else { bad++; console.log(`FAIL ${id} (${what}): forms-link-test let the fault through (exit ${r.status})`); }
+}
+const total = ids.length + builtIds.length;
+console.log(bad ? `\n${bad} of ${total} cuts were not caught.` : `\nAll ${total} custom forms faults are caught (forms-test, forms-link-lib-test, forms-link-test).`);
 process.exit(bad ? 1 : 0);

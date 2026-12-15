@@ -22,7 +22,8 @@ export const formsApi = {
   /** { form } set: any of title, intro, mode, usesRound, allowRepeat, dueAt, fields; status only 'closed' or 'sent' from closed. */
   patch: (id, set) => apiFetch(URL_, { method: 'PATCH', body: { id, set } }),
   /** { form } the link went out: via is sms, share, email or copy. */
-  markSent: (id, via) => apiFetch(`${URL_}?a=sent`, { method: 'POST', body: { id, via } }),
+  /* keepalive: Text it hands the phone to Messages straight after the tap, so the stamp must outlive the app being put away. */
+  markSent: (id, via) => apiFetch(`${URL_}?a=sent`, { method: 'POST', body: { id, via }, keepalive: true }),
   /** { request } status: new, working, need_info (with question), done. */
   setRequest: (responseId, requestId, status, question) => apiFetch(`${URL_}?a=request`, { method: 'PATCH', body: { responseId, requestId, status, ...(question ? { question } : {}) } }),
   remove: (id) => apiFetch(URL_, { method: 'DELETE', body: { id } }),

@@ -19,7 +19,7 @@ const warmStore = new Map();
 /** Start a GET now and hand it to the first apiFetch for the same URL (see src/shared/warm.js). */
 export function warm(urls) { for (const url of urls) if (!warmStore.has(url)) warmStore.set(url, apiFetch(url, { silent: true })); }
 
-export async function apiFetch(url, { method = 'GET', body, headers, silent = false, fresh = false } = {}) {
+export async function apiFetch(url, { method = 'GET', body, headers, silent = false, fresh = false, keepalive = false } = {}) {
   if (method === 'GET' && !fresh && warmStore.has(url)) { const p = warmStore.get(url); warmStore.delete(url); return p; }
   if (method !== 'GET' && isOffline()) {
     // Prompt 14: offline writes are blocked, not queued (see reports/PROMPT-14-REPORT.md section 10).
@@ -33,6 +33,8 @@ export async function apiFetch(url, { method = 'GET', body, headers, silent = fa
       headers: { ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}), ...(fresh ? { 'x-vz-fresh': '1' } : {}), ...(headers || {}) },
       body: body !== undefined ? JSON.stringify(body) : undefined,
       ...(fresh ? { cache: 'no-store' } : {}),
+      // keepalive (forms link fix): a stamp sent from a tap that hands the phone to Messages finishes even when the app is put away.
+      ...(keepalive ? { keepalive: true } : {}),
     });
     let data = null;
     try { data = await res.json(); } catch { /* empty or non-JSON body */ }
