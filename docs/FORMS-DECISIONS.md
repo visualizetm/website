@@ -87,7 +87,7 @@ Every call the lead made that the prompt did not settle, and why. Newest last.
     the way out. A signed out tab or form route keeps it (`ToSignIn`), so does a 401 (`signInAgain`) and Sign out from a
     form; Sign out from Settings clears it. Both sign in doors (Sign in on /, and a setup link's Sign in or Set your code)
     open it, else Home. scripts/forms-link-lib-test.mjs holds the allowlist (42 checks).
-30. **The door tells her own closed form apart, and only that.** `formOf` answers 'closed' for a form of this client's with
+30. **The door tells the client's own closed form apart, and only that.** `formOf` answers 'closed' for a form of this client's with
     status closed: form_get, form_save and form_submit are 409 `closed`, with nothing of the form. Another client's form, a
     draft, a deleted form and an id that does not exist stay the one 404, so nothing about another client leaks, and
     forms-test's "a draft form is not readable" stays as written (forms-test gained three checks: 105).
@@ -99,7 +99,7 @@ Every call the lead made that the prompt did not settle, and why. Newest last.
     card passed a Button element, so it drew a red button with no label. Both cards now use the kit's shape. The two states
     joined audit-screens.mjs (`mkt-app-forms-elsewhere`, `mkt-app-forms-closed`, marketing and app).
 33. **Item 3: option 1, the setup link carries the form.** `formSendLink` (src/lib/formLink.js) gives a client with a code
-    the plain form link and a client with no code her setup link plus `?next=/forms/:id` (the same setup link the CRM already
+    the plain form link and a client with no code their setup link plus `?next=/forms/:id` (the same setup link the CRM already
     sends, through portalUrl). TokenDoor reads `next` through the same allowlist (decision 29) and opens it after Set your
     code, after Sign in with the code, and straight away when the device is already that client. The sheet says "{First
     name} has not set a code yet, so this link sets it first, then opens the form." (the brief's "She" is not assumed: the
@@ -107,3 +107,18 @@ Every call the lead made that the prompt did not settle, and why. Newest last.
     the plain link and says to tap Generate link on the record's Portal card. The form email's button uses the same link.
     No code, cookie or token is added to any response: the token was already on the CRM's record, and once a code is set no
     form link carries one (the rule clientAppLink already keeps for emails). Option 2 was not needed.
+34. **Item 4, Text it on an iPhone: it stamps on the tap, and the tap is all it gets.** Text it is an sms: link whose click
+    posts `?a=sent` (via sms) before the browser follows the link; nothing knows whether Messages then sends. Two weak spots
+    were in the way of that post on an iPhone, where Messages takes the screen straight after the tap and iOS puts the page
+    away: the stamp waited behind a save when the builder had unsaved changes (so it left only after the save came back,
+    by then often with the app suspended), and the request had no keepalive. Now the Send sheet saves when it opens, the
+    stamp goes inside the tap (forms-link-test measures it leaving before the tap's task ends) and it carries keepalive.
+    Share stamps when the share sheet resolves, as before. Copy never stamps, by the links rule (a link counts as sent only
+    when Messages opens or the share sheet resolves): a form whose link was only copied stays a draft, which the client
+    sees as not on this account. When a form can be closed is unchanged. Not run on a real iPhone: there is none here.
+35. **Item 5, Back on a deep linked form** already went to the signed in client's Home (PortalApp's parent of /forms/:id);
+    forms-link-test now asserts it at 390 and 1280.
+36. **Guard cuts.** forms-guard-proof gained the door's two (the client's closed form as 404, a closed answer for any client's form),
+    four on the pure half (any slash path kept, storage trusted on the way out, the plain link to a client with no code, the
+    setup link to a client with a code) and four built ones run against forms-link-test (a 404 reading closed, the path
+    dropped at sign in, the setup link's next ignored, the stamp without keepalive).

@@ -121,7 +121,7 @@ export function formsDoorHandler(store, body = {}, { leadId = 'L12', empty = fal
     Object.assign(q, { status: 'working', answer: String(body.text).slice(0, 1000), answeredAt: new Date().toISOString() });
     return ok({ ok: true, request: clientRequest(q), line: 'Thanks. I will pick it up from here.' });
   }
-  /* As the door (portal-public.js formOf): her own closed form is 409, anything else not open to her is the one 404. */
+  /* As the door (portal-public.js formOf): the client's own closed form is 409, anything else not open to them is the one 404. */
   if (!f && store.forms.some(x => x.id === body.id && x.leadId === leadId && !x.deleted && x.status === 'closed')) return { status: 409, body: { error: 'closed' } };
   if (!f) return { status: 404, body: { error: 'not found' } };
   if (body.action === 'form_get') return ok(viewOf(store, f));

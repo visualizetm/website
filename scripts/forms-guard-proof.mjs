@@ -97,8 +97,8 @@ const CUTS = {
   'consent-template': { what: "the Testimonials consent question no longer required", edits: both(
     "q('checks', 'Okay to post this on the website?', { required: true, options: ['Yes, okay to post'] })",
     "q('checks', 'Okay to post this on the website?', { required: false, options: ['Yes, okay to post'] })") },
-  /* l. the forms link fix, the door: her own closed form told apart, and nobody else's. */
-  'closed-as-404': { what: 'the old door: her own closed form the same 404 as anything else', edits: [[DOOR,
+  /* l. the forms link fix, the door: the client's own closed form told apart, and nobody else's. */
+  'closed-as-404': { what: "the old door: the client's own closed form the same 404 as anything else", edits: [[DOOR,
     "  if (f && f.status === 'closed') return 'closed';\n", '']] },
   'closed-any-client': { what: "the closed answer reading any client's form, so a 409 tells another client's form exists", edits: [[DOOR,
     "  if (f && f.status === 'closed') return 'closed';\n",

@@ -95,6 +95,7 @@ for (const width of [390, 1280]) {
     await wait(p, 1500);
     const words = await p.locator('main').first().innerText().catch(() => '');
     ok(/This form is closed\./.test(words) && await p.locator('[data-forms="wrong-account"]').count() === 0, 'the client\'s own closed form still says This form is closed.');
+    await shot(p, 'closed', width);
     await S.ctx.close();
   }
 

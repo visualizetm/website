@@ -368,11 +368,11 @@ async function review(db, lead, b, res) {
 
 /* Custom forms (custom forms job; docs/FORMS-CONTRACT.md): { action: 'form_get' | 'form_save' | 'form_submit' | 'form_reply' }.
  * The lead is the session's (clientFor above), never a token or an id in the body; a form must be this client's, sent (or
- * answered and repeatable) and not deleted, or it is the same 404, except her own closed form, which is 409. Each action has its own limiter; the answers go through
+ * answered and repeatable) and not deleted, or it is the same 404, except the client's own closed form, which is 409. Each action has its own limiter; the answers go through
  * sanitizeAnswers alone (api/_lib/forms.js); a push failure never undoes a write. */
 const FORM_LIMITS = { form_get: [120, HOUR, 'Give it a minute and try again.'], form_save: [60, HOUR, 'Give it a minute and try again.'], form_submit: [20, DAY_MS, 'That is a lot of forms for one day. Message me and I will sort it.'], form_reply: [30, DAY_MS, 'That is a lot of replies for one day. Message me and I will sort it.'] };
 const FACTS_PROJECTION = { business: 1, askFor: 1, brand: 1, hours: 1, phone: 1, email: 1, address: 1, 'links.website': 1, 'showcase.website.url': 1, 'portal.hours': 1 };
-/* A form this client may open, or 'closed' for one of her own Rob has closed (the forms link fix: the screen then says closed
+/* A form this client may open, or 'closed' for one of the client's own that Rob has closed (the forms link fix: the screen then says closed
  * and only that; another client's form, a draft, a deleted form and an id that does not exist are all the one null, the 404). */
 async function formOf(db, lead, id) {
   const _id = formIdOf(id);

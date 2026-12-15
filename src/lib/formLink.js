@@ -1,6 +1,6 @@
 /* The link a form goes out with (custom forms; forms link fix, docs/FORMS-DECISIONS.md 33). A client who has set a code opens
- * the form itself. A client with no code yet cannot sign in, so the form's link would be a dead end: the link is her setup
- * link with the form as its `next` path, which sets the code first and then opens the form (the app reads `next` through the
+ * the form itself. A client with no code yet cannot sign in, so the form's link would be a dead end: the link is the client's
+ * setup link with the form as its `next` path, which sets the code first and then opens the form (the app reads `next` through the
  * same allowlist as sign in, src/clientapp/nextPath.js). The setup link is the one the CRM already sends (portalUrl); nothing
  * here adds a code or a cookie, and once a code is set no form link carries a token. */
 import { CLIENT_APP_BASE, codeIsSet, portalUrl } from '../shared/portalModules.js';

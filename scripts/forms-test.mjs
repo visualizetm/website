@@ -159,7 +159,7 @@ ok(r._json.draft?.groups?.[0]?.[wText] === 'Draft text two', 'the draft comes ba
 /* Forms link fix: the client's own closed form is 409 (the screen says closed); for anyone else it is still the one 404. */
 stored().status = 'closed';
 r = await door({ action: 'form_get', id: formId }, c1);
-ok(r._status === 409 && r._json.error === 'closed' && !r._json.form, 'her own closed form is 409 closed, with nothing of the form');
+ok(r._status === 409 && r._json.error === 'closed' && !r._json.form, "the client's own closed form is 409 closed, with nothing of the form");
 r = await door({ action: 'form_get', id: formId }, c2);
 ok(r._status === 404 && r._json.error === 'not found', "another client's closed form is the same 404 as one that does not exist");
 r = await door({ action: 'form_save', id: formId, groups: [] }, c1);

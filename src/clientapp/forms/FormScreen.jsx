@@ -64,7 +64,7 @@ function FormSkeleton() {
 
 function FormBody({ load, readOnly, standalone, done }) {
   const toast = useToast();
-  /* gone is her own closed form (the door's 409); elsewhere is a form this account cannot open (the one 404: another
+  /* gone is the client's own closed form (the door's 409); elsewhere is a form this account cannot open (the one 404: another
      client's, a draft, or none), told as not on this account with a way to sign out, never as closed. */
   const [status, setStatus] = useState('loading'); // loading | ready | failed | gone | elsewhere
   const [leaving, setLeaving] = useState(false);
