@@ -21,7 +21,7 @@ const base = { responseId: 'FR11a', formId: 'FM11a', formTitle: 'Website change 
 const rq = (id, extra) => ({ ...base, id, taskId: `fr${id}`, title: '', page: '', priority: 'normal', text: '', files: [], status: 'new', createdAt: '2026-12-10T15:00:00.000Z', ...extra });
 const rows = [
   rq('q111', { title: 'Swap the hero photo for the new van', page: 'Home page', priority: 'high', status: 'new', text: 'Swap the hero photo for the new van. Please make it match the new van photos.', files: [CLOUD, 'javascript:alert(1)'], createdAt: '2026-12-10T16:00:00.000Z' }),
-  rq('q112', { title: 'Update the opening hours', page: 'Contact page', priority: 'normal', status: 'working', text: 'We open at 8 now — not 9.', createdAt: '2026-12-09T16:00:00.000Z' }),
+  rq('q112', { title: 'Update the opening hours', page: 'Contact page', priority: 'normal', status: 'working', text: 'We open at 8 now \u2014 not 9.', createdAt: '2026-12-09T16:00:00.000Z' }),
   rq('q113', { title: 'Fix the map on the footer', page: 'Contact page', priority: 'low', status: 'need_info', text: 'The pin is in the wrong town.', question: 'Which address should the map show?', askedAt: '2026-12-12T15:00:00.000Z' }),
   rq('q114', { title: 'Make the phone number bigger', page: 'Home page', priority: 'normal', status: 'done', doneAt: '2026-12-12T18:00:00.000Z' }),
   rq('q115', { title: 'Add the new logo', page: 'About page', priority: 'normal', status: 'working', text: 'Use the round one.', question: 'The round one in navy or in white?', answer: 'Navy, please.', createdAt: '2026-12-11T16:00:00.000Z' }),
@@ -143,7 +143,7 @@ const want = [
 ].join('\n');
 const md = P.requestsPrompt(P.promptGroups(rows, [lead]));
 eq(md, want, 'the exact markdown for the fixture');
-ok(!/—/.test(md), 'no em dash, even from the client\'s own words');
+ok(!/\u2014/.test(md), 'no em dash, even from the client\'s own words');
 ok(!/frq1|FR11a|FM11a|q11\d|2026-12|need_info|javascript:/.test(md), 'no task id, response id, form id, request id, stamp, status code or unsafe link');
 ok(!/Make the phone number bigger|Old banner/.test(md), 'done requests stay out');
 eq(P.clientPrompt({ business: 'Shop', requests: [rows[3]] }), '', 'nothing open: an empty prompt');

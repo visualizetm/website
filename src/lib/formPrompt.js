@@ -8,7 +8,7 @@ import { isOpenRequest, sortRequests, priorityLabel, requestTitleOf } from './fo
  * response id, a stamp or a status code, and never an em dash (one in the client's own words turns into a comma).
  * scripts/form-prompt-test.mjs checks the exact text. */
 
-const noDash = (s) => String(s ?? '').replace(/\s*[—―]\s*/g, ', ').replace(/ – /g, ', ');
+const noDash = (s) => String(s ?? '').replace(/\s*[\u2014\u2015]\s*/g, ', ').replace(/ \u2013 /g, ', ');
 const clean = (s) => noDash(s).replace(/\r\n?/g, '\n').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
 const oneLine = (s) => clean(s).replace(/\s+/g, ' ');
 const webHref = (v) => { const h = safeHref(v); return /^https?:\/\//i.test(h) ? h : ''; };
