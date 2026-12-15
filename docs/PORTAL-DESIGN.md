@@ -342,10 +342,12 @@ everything else. The door is the portal's own, four POST actions (form_get, form
 the session only.
 
 - Home: "Rob needs a few things", one row per open form with its one line intro, a Due pill when it has a date, and Fill it
-  in (Finish the form when a draft is saved). Nothing renders when nothing is open.
+  in (Finish the form when a draft is saved). A form already sent back that takes more answers stays below them as Send
+  more, with no Due pill; with only those left the heading is Send Rob more. Nothing renders when no form is open.
 - The form (/forms/:id, focused, Back to Home): the round note in change mode exactly as the door gives it ("This uses round 2
   of 2.", or the extra round line with its price); repeat groups (Change 1, Remove, Add another change, or Add another answer
-  in collect mode, at most twenty); the page picker from the project's real pages, else the site's, else free text; photos
+  in collect mode, at most twenty); the page picker from the project's real pages, else, with a site link, Home page, Whole site and the pages this
+  client already named on an earlier change, else free text; photos
   through the same upload path as Ask for a change; priority chips; the answers Rob already has filled in (the business
   name, the hours, the colors, the contact); Save and finish later keeps one draft; the send button names the count ("Send 3
   changes to Rob"). A missing answer is marked where it is; Testimonials will not go without its Okay to post box.
