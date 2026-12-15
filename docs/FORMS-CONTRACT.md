@@ -107,3 +107,34 @@ CRM: `/clients/:id/forms` (the client's forms), `/clients/:id/forms/new`, `/clie
 `/clients/:id/requests` (one client's requests); `/requests` (every client's, under Home's groups); `/preview/forms/:id` (the
 client's view, no write control). Each backs up one level through src/shell/backTree.js (record, or Home for `/requests`).
 Client app: `/forms/:id` (the form screen, focused chrome, back to Home); Your requests is a card in the Project tab.
+
+## Wiring already in place (lead, milestone 1)
+
+AdminApp sections `formBuilder` (lazy `src/pages/AdminFormBuilder.jsx`, props `{ formId ('' for new), templateId, lead,
+projects, loading, onPatchLead, onBack }`) and `requests` (lazy `src/components/forms/RequestsScreen.jsx`, props `{ lead,
+forClient, leads, loading, onPatchLead, onBack }`); the record's `forms` section (`src/components/forms/BuilderSection.jsx`,
+default export `FormsSection({ rec })` and `formsSummary(rec)`), in the client mode right after Project; Home's Requests row
+(nav id `requests`, icon `ClipboardCheck`); backTree parents for every path above; the client app's `/forms/:id`
+(`src/clientapp/forms/FormScreen.jsx`, props `{ id }`; focused chrome, title Form), `FormsHomeCard.jsx` mounted under Home's
+hello, `YourRequests.jsx` mounted at the top of the Project tab; `/preview/forms/:id` renders `FormScreen` with `{ api:
+'/api/admin/forms?a=preview&id=...', readOnly: true }`; `previewPath('forms', formId)` builds its link; icons `ClipboardCheck`
+and `MessageQuestionCircle` are in the kit's registry. Audit fixtures: scripts/audit-forms-fixtures.mjs (clients L11 and L12).
+
+## Hooks for tests (every screen carries these; forms-ui-test reads them)
+
+| Hook | Where |
+| --- | --- |
+| `data-forms="section"` | the record's Forms section root |
+| `data-forms="open-requests"` | the Open requests card |
+| `data-form-row={formId}` | one form row in the section |
+| `data-forms="builder"` | the builder's root; `data-question={fieldId}` on each question row |
+| `data-forms="type-sheet"` | the Add a question sheet |
+| `data-forms="requests"` | the Requests screen's root; `data-request={requestId}` on each row |
+| `data-forms="request-sheet"` | the request sheet |
+| `data-forms="home-card"` | the client's Home card |
+| `data-forms="form"` | the client's form screen; `data-group={index}` on each repeat group |
+| `data-forms="your-requests"` | Your requests in the Project tab; `data-request={requestId}` on each |
+
+Button and heading words the test may read: Send to {first name}; Add a question; Copy as prompt; Ask {first name}; Rob needs a
+few things; Fill it in; Finish the form; Save and finish later; Send {n} changes to Rob (sendLabel); Add another change; Add
+another answer; Remove; Your requests; Rob asked:.
