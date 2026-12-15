@@ -43,6 +43,7 @@ export const NAV = [
   { id: 'quotes',      label: 'Quotes',           icon: 'Receipt',         path: '/quotes',     workspace: 'clients',  group: 'Clients',  badge: null,        home: 'clients', homeOrder: 3 },
   { id: 'planner',     label: 'Planner',          icon: 'Send01',          path: '/clients',    href: '/clients?filter=planner', search: 'filter=planner', workspace: 'clients', group: 'Clients', badge: 'planner', home: 'clients', homeOrder: 4 },
   { id: 'docs',        label: 'Docs',             icon: 'File02',          path: '/docs',       workspace: 'clients',  group: 'Clients',  badge: null,        home: 'clients', homeOrder: 5 },
+  { id: 'requests',    label: 'Requests',         icon: 'ClipboardCheck',  path: '/requests',   workspace: 'clients',  group: 'Clients',  badge: null,        home: 'clients', homeOrder: 5.5 },
   { id: 'drafts',      label: 'Drafts',           icon: 'Mail01',          path: '/drafts',     workspace: 'clients',  group: 'Clients',  badge: 'drafts',    home: 'clients', homeOrder: 6 },
   /* STUDIO: what gets made and what comes in from the site. */
   { id: 'concepts',    label: 'Concepts',         icon: 'Image01',         path: '/concepts',   workspace: 'studio',   group: 'Studio',   badge: 'concepts',  home: 'studio', homeOrder: 1 },

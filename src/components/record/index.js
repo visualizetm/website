@@ -15,6 +15,7 @@ import DetailsSection, { detailsSummary } from './DetailsSection';
 import TasksSection, { tasksSummary, tasksBar } from './TasksSection';
 import ProfileSection, { profileSummary } from './ProfileSection';
 import EmailsSection, { emailsSummary } from './EmailsSection';
+import FormsSection, { formsSummary } from '../forms/BuilderSection';
 
 export { tasksSummary, tasksBar } from './TasksSection';
 export { default as ProfileCard } from './ProfileCard';
@@ -41,6 +42,8 @@ export const SECTIONS = {
   tasks: { label: 'Tasks', Component: TasksSection, summary: tasksSummary, bar: tasksBar },
   notes: { label: 'Notes', Component: NotesSection, summary: notesSummary },
   emails: { label: 'Emails', Component: EmailsSection, summary: emailsSummary },
+  /* Custom forms: the client's forms and the Open requests card (src/components/forms/). */
+  forms: { label: 'Forms', Component: FormsSection, summary: formsSummary },
   history: { label: 'History', Component: HistorySection, summary: historySummary },
   details: { label: 'Details', Component: DetailsSection, summary: detailsSummary },
   /* The client's full profile (client page workspace redesign): a pushed screen on a phone, a side panel on a computer, never a tab or a row. */
@@ -52,5 +55,5 @@ export const SECTIONS_BY_MODE = {
   lead: ['playbook', 'tasks', 'emails', 'notes', 'history', 'details'],
   deal: ['checkpoints', 'meeting', 'pricing', 'money', 'emails', 'tasks', 'playbook', 'notes', 'history', 'details'],
   /* A client (workspace redesign): the facts live in the profile card and the Profile screen, the tasks in the Tasks card; the Tasks tab and row stay as a redirect to the Tasks screen. */
-  client: ['project', 'money', 'emails', 'files', 'retainer', 'notes', 'history', 'profile'],
+  client: ['project', 'forms', 'money', 'emails', 'files', 'retainer', 'notes', 'history', 'profile'],
 };

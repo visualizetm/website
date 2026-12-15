@@ -40,7 +40,7 @@ for (const n of NAV) {
 eq(['calls', 'triage', 'leads', 'lists', 'deals'].map(tabOf).join(), 'calls,calls,calls,calls,calls', 'the Pipeline tab is lit for the hub, its three sections and Deals');
 eq(['tasks', 'calendar'].map(tabOf).join(), 'tasks,tasks', 'Today is lit for the queue and the calendar');
 eq(['dashboard', 'analytics', 'invoices', 'quotes', 'docs', 'settings', 'orders'].map(tabOf).join(), 'dashboard,dashboard,dashboard,dashboard,dashboard,dashboard,dashboard', 'Home is lit for itself and every list it holds');
-eq(HOME_GROUPS.map(g => `${g.label}:${g.items.map(n => n.id).join(' ')}`).join(' | '), 'Pipeline:analytics deals calendar teamday | Clients:projects invoices quotes planner docs drafts | Studio:concepts orders reviews submissions landing | :settings', 'Home lists everything that is not a tab, grouped');
+eq(HOME_GROUPS.map(g => `${g.label}:${g.items.map(n => n.id).join(' ')}`).join(' | '), 'Pipeline:analytics deals calendar teamday | Clients:projects invoices quotes planner docs requests drafts | Studio:concepts orders reviews submissions landing | :settings', 'Home lists everything that is not a tab, grouped');
 ok(HOME_GROUPS.flatMap(g => g.items).every(n => !n.tab), 'nothing a tab already holds is listed twice on Home');
 eq(rootPathOf('leads'), '/calls?section=leads', 'Leads lives in the Calls hub');
 eq(rootPathOf('lists'), '/calls?section=lists', 'Lists lives in the Calls hub');
@@ -57,6 +57,11 @@ eq(parentOf(parentOf('/clients/L11/planner/PO1')), '/clients/L11', 'and the plan
 eq(parentOf('/clients/L11/tasks'), '/clients/L11', 'tasks backs to the client');
 eq(parentOf('/clients/L11/tasks', '?project=P11'), '/clients/L11', 'one project\'s tasks backs to the client');
 eq(parentOf('/clients/L11/docs'), '/clients/L11', 'the client\'s docs back to the client');
+/* Custom forms: the builder and one client's requests back to the record; every client's requests is a section under Home. */
+eq(parentOf('/clients/L11/forms/new'), '/clients/L11', 'a new form backs to the client');
+eq(parentOf('/clients/L11/forms/F1'), '/clients/L11', 'a form in the builder backs to the client');
+eq(parentOf('/clients/L11/requests'), '/clients/L11', 'the client\'s requests back to the client');
+eq(parentOf('/requests'), '/', 'every client\'s requests back to Home');
 eq(parentOf('/clients/L11/showcase'), '/clients/L11', 'showcase backs to the client');
 eq(parentOf('/clients/L11/projects/new'), '/clients/L11', 'a new project backs to the client');
 eq(parentOf('/clients/L11'), '/clients', 'a client record backs to Clients');

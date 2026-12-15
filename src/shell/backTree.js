@@ -28,7 +28,7 @@
                 /leads, /lists, /triage and /booked are older roots AdminApp redirects into the hub and to /deals.
    ROOTS is both: the screens whose chrome is tabs (src/shell/chrome.js). There is no More page; /more is one segment up, Home. */
 export const TAB_ROOTS = ['', 'calls', 'clients', 'tasks', 'deals'];
-export const SECTIONS = ['analytics', 'pipeline', 'calendar', 'overview', 'projects', 'docs', 'drafts', 'invoices', 'quotes', 'orders', 'concepts', 'reviews', 'submissions', 'landing', 'settings', 'leads', 'lists', 'triage', 'booked'];
+export const SECTIONS = ['analytics', 'pipeline', 'calendar', 'overview', 'projects', 'docs', 'requests', 'drafts', 'invoices', 'quotes', 'orders', 'concepts', 'reviews', 'submissions', 'landing', 'settings', 'leads', 'lists', 'triage', 'booked'];
 export const ROOTS = [...TAB_ROOTS, ...SECTIONS];
 /* The hub's sections: a root of one of these is /calls?section=<it>. */
 export const HUB_SECTIONS = ['triage', 'lists', 'leads'];
@@ -70,7 +70,9 @@ export function parentOf(rel, search = '') {
   if (p === '/calls/queue' || p === '/calls/summary') return '/calls';
   if (p.startsWith('/calls/')) return '/calls';
   // A record's sub screens back to the record; the record backs to its list (Leads is a section of the Calls hub).
-  if ((m = p.match(/^\/clients\/([^/]+)\/(planner|tasks|docs|showcase)$/))) return recordPathOf('clients', m[1]);
+  if ((m = p.match(/^\/clients\/([^/]+)\/(planner|tasks|docs|showcase|requests)$/))) return recordPathOf('clients', m[1]);
+  // Custom forms: the builder (a new form or one form) backs to the record, whose Forms section lists them.
+  if ((m = p.match(/^\/clients\/([^/]+)\/forms\/[^/]+$/))) return recordPathOf('clients', m[1]);
   // Planner v2: the editor on a phone is the planner's own sub screen, /clients/:id/planner/:postId, and backs to the planner.
   if ((m = p.match(/^\/clients\/([^/]+)\/planner\/[^/]+$/))) return `${recordPathOf('clients', m[1])}/planner`;
   if ((m = p.match(/^\/clients\/([^/]+)\/projects\/new$/))) return recordPathOf('clients', m[1]);

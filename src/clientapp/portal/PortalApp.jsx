@@ -14,6 +14,7 @@ import Project from './Project';
 import Money from './Money';
 import Files from './Files';
 import You from './You';
+import FormScreen from '../forms/FormScreen';
 import Sheets from './sheets';
 
 /* The client portal as an app (portal revamp, docs/PORTAL-DESIGN.md). Dark only, the CRM's look and type (--v-* tokens under
@@ -94,11 +95,15 @@ function Portal({ api = '/api/portal', base = '', readOnly = false, onSignIn, se
     [api, data, groups, readOnly, go, back, post, reload, openSheet, toast, settingsPath, onSignedOut, state]);
 
   const title = { project: 'Project', money: 'Money', files: 'Files' }[tab];
+  /* Custom forms: /forms/:id is the form screen, focused, backing to Home (src/clientapp/forms/). */
+  const formRoute = decodeURIComponent((rel.match(/^\/forms\/([A-Za-z0-9_-]{1,64})\/?$/) || [])[1] || '');
+  const focusTitle = formRoute ? 'Form' : 'You';
   let body;
   if (state === 'expired') body = <Card className="pa-sec" data-state="expired"><EmptyState icon="Link01" title={C.expired} description={C.expiredLine} /></Card>;
   else if (state === 'failed') body = <ErrorState title={C.failed} description={C.failedLine} onRetry={() => { setState('loading'); reload(); }} className="pa-error" />;
   else if (state === 'loading' || !data) body = <ScreenSkeleton hello={rel === '/'} blocks={3} />;
   else if (rel === '/you') body = <You />;
+  else if (formRoute) body = <FormScreen id={formRoute} />;
   else if (tab === 'project') body = <Project />;
   else if (tab === 'money') body = <Money />;
   else if (tab === 'files') body = <Files />;
@@ -111,13 +116,13 @@ function Portal({ api = '/api/portal', base = '', readOnly = false, onSignIn, se
           {(focused || title) && (
             <header className="pa-top">
               {focused ? <IconButton icon="ChevronLeft" label="Back" onClick={back} className="pa-back" /> : <span className="pa-top-end" aria-hidden="true" />}
-              <h1 className="pa-top-title">{focused ? 'You' : title}</h1>
+              <h1 className="pa-top-title">{focused ? focusTitle : title}</h1>
               <span className="pa-top-end" aria-hidden="true" />
             </header>
           )}
           {readOnly && <aside className="pa-preview" aria-label="Preview"><p className="pa-preview-text">{C.preview}</p></aside>}
           {!online && <p className="pa-offline" role="status">{C.offline}</p>}
-          <main key={rel} className="pa-main" aria-label={focused ? 'You' : title || 'Home'}>
+          <main key={rel} className="pa-main" aria-label={focused ? focusTitle : title || 'Home'}>
             <Reveal className="pa-screen">{body}</Reveal>
           </main>
         </div>

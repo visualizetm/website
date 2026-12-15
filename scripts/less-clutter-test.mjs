@@ -39,7 +39,7 @@ eq(TAB_IDS, ['dashboard', 'calls', 'clients', 'tasks'], 'their ids');
 for (const [id, tab] of [['triage', 'calls'], ['leads', 'calls'], ['lists', 'calls'], ['deals', 'calls'], ['calendar', 'tasks'], ['planner', 'clients'], ['invoices', 'dashboard'], ['settings', 'dashboard'], ['analytics', 'dashboard'], ['notifications', 'dashboard']]) eq(tabOf(id), tab, `${id} lights ${tab}`);
 const homeIds = HOME_GROUPS.flatMap(g => g.items.map(n => n.id));
 eq(HOME_GROUPS.map(g => g.label || 'Settings'), ['Pipeline', 'Clients', 'Studio', 'Settings'], 'Home groups: Pipeline, Clients, Studio, then Settings');
-eq(homeIds, ['analytics', 'deals', 'calendar', 'teamday', 'projects', 'invoices', 'quotes', 'planner', 'docs', 'drafts', 'concepts', 'orders', 'reviews', 'submissions', 'landing', 'settings'], 'Home lists every section once, in the order of the page');
+eq(homeIds, ['analytics', 'deals', 'calendar', 'teamday', 'projects', 'invoices', 'quotes', 'planner', 'docs', 'requests', 'drafts', 'concepts', 'orders', 'reviews', 'submissions', 'landing', 'settings'], 'Home lists every section once, in the order of the page');
 ok(new Set(homeIds).size === homeIds.length && !homeIds.some(id => TAB_IDS.includes(id)), 'no row is listed twice and no tab is a row');
 ok(!NAV.some(n => n.id === 'more' || n.path === '/more' || n.path === '/search'), 'there is no More entry and Search is not a path');
 

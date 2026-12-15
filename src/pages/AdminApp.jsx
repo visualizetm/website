@@ -57,6 +57,8 @@ const loaders = {
   tasks: () => import('./AdminTasks'),
   docEditor: () => import('./AdminDoc'),
   docs: () => import('./AdminDocs'),
+  formBuilder: () => import('./AdminFormBuilder'),
+  requests: () => import('../components/forms/RequestsScreen'),
   pipeline: () => import('./AdminPipeline'),
   tasksAll: () => import('./AdminTasksHome'),
   overview: () => import('./AdminOverview'),
@@ -87,6 +89,8 @@ const AdminPlanner = lazy(loaders.planner);
 const AdminTasks = lazy(loaders.tasks);
 const AdminDoc = lazy(loaders.docEditor);
 const AdminDocs = lazy(loaders.docs);
+const AdminFormBuilder = lazy(loaders.formBuilder);
+const RequestsScreen = lazy(loaders.requests);
 const AdminPipeline = lazy(loaders.pipeline);
 const AdminTasksHome = lazy(loaders.tasksAll);
 const AdminOverview = lazy(loaders.overview);
@@ -504,6 +508,8 @@ export default function AdminApp() {
     if (/^\/clients\/[^/]+\/tasks$/.test(p)) return 'tasks';
     if (/^\/docs\/[^/]+$/.test(p)) return 'docEditor';
     if (/^\/clients\/[^/]+\/docs$/.test(p)) return 'clientDocs';
+    if (/^\/clients\/[^/]+\/forms\/[^/]+$/.test(p)) return 'formBuilder';
+    if (/^\/clients\/[^/]+\/requests$/.test(p) || p === '/requests') return 'requests';
     if (p === '/docs') return 'docs';
     if (p.startsWith('/clients')) return 'clients';
     if (p.startsWith('/concepts')) return 'concepts';
@@ -551,6 +557,9 @@ export default function AdminApp() {
   const docId = (relPath.match(/^\/docs\/([^/]+)$/) || [])[1] || '';
   // /clients/:id/docs: one client's docs, grouped by type.
   const clientDocsId = (relPath.match(/^\/clients\/([^/]+)\/docs$/) || [])[1] || '';
+  // Custom forms: /clients/:id/forms/new and /clients/:id/forms/:formId (the builder); /clients/:id/requests and /requests.
+  const [, formLeadId = '', formId = ''] = relPath.match(/^\/clients\/([^/]+)\/forms\/([^/]+)$/) || [];
+  const requestsLeadId = (relPath.match(/^\/clients\/([^/]+)\/requests$/) || [])[1] || '';
   // /clients/:id/projects/new and /projects/new (nothing computer only): the new project page; /lists/:id/fill: fill from filters.
   const projectNewLeadId = (relPath.match(/^\/clients\/([^/]+)\/projects\/new$/) || [])[1] || '';
   const listFillId = (relPath.match(/^\/lists\/([^/]+)\/fill$/) || [])[1] || '';
@@ -980,6 +989,15 @@ export default function AdminApp() {
       )}
       {section === 'overview' && (
         <AdminOverview leads={V.leads} projects={V.projects} posts={V.posts} sets={V.sets} loading={callLeadsLoading || forceLoading} error={errors.leads} onRetry={loadCallLeads} />
+      )}
+      {section === 'formBuilder' && (
+        <AdminFormBuilder key={`${formLeadId}:${formId}`} formId={formId === 'new' ? '' : decodeURIComponent(formId)} templateId={new URLSearchParams(location.search).get('template') || ''}
+          lead={V.leads.find(l => String(l._id) === formLeadId) || null} projects={V.projects} loading={callLeadsLoading || forceLoading}
+          onPatchLead={patchCallLead} onBack={navBack ? navBack.back : null} />
+      )}
+      {section === 'requests' && (
+        <RequestsScreen lead={requestsLeadId ? (V.leads.find(l => String(l._id) === requestsLeadId) || null) : null} forClient={!!requestsLeadId}
+          leads={V.leads} loading={callLeadsLoading || forceLoading} onPatchLead={patchCallLead} onBack={navBack ? navBack.back : null} />
       )}
       {section === 'clientDocs' && <AdminDocs forClient lead={V.leads.find(l => String(l._id) === clientDocsId) || null} leads={V.leads} docsApi={docsApi} loading={callLeadsLoading || forceLoading} onBack={navBack ? navBack.back : null} />}
       {section === 'docEditor' && (

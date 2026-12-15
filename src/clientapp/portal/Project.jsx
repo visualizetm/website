@@ -4,6 +4,7 @@ import { safeHref } from '../../lib/safeUrl';
 import { COPY } from '../../shared/copy';
 import { projectBar, doneLine, isImageUrl, shortDate } from '../../lib/portalApp';
 import { usePortal, Section, RowLink, TabEmpty } from './parts';
+import YourRequests from '../forms/YourRequests';
 
 /* Project (portal revamp): Needs your OK (the real artwork, Front and Back when there are two, Approve and Ask for a change,
  * both through the door's approve action), Where we are, Revisions, What you get, Your website, and the concepts. */
@@ -50,9 +51,10 @@ export default function Project() {
   const site = safeHref(p?.site?.url);
   const recent = Array.isArray(byId.site_changes?.recent) ? byId.site_changes.recent : [];
   const concepts = byId.concepts && safeHref(byId.concepts.url) ? byId.concepts : null;
-  if (!pending.length && !answered.length && !bar && !concepts && !rev) return <TabEmpty icon="Briefcase01" title={C.projectEmpty} line={C.projectEmptyLine} />;
+  if (!pending.length && !answered.length && !bar && !concepts && !rev) return <div className="pa-stack"><YourRequests /><TabEmpty icon="Briefcase01" title={C.projectEmpty} line={C.projectEmptyLine} /></div>;
   return (
     <div className="pa-stack">
+      <YourRequests />
       {pending.length > 0 && (
         <Section id="ok" title="Needs your OK" count={pending.length}>
           <ul className="pa-list pa-appr-list">{pending.map(a => <Approval key={a.id} a={a} />)}</ul>

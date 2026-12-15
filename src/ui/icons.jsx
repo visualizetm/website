@@ -118,6 +118,8 @@ import MessageTextSquare01 from '@untitled-ui/icons-react/build/esm/MessageTextS
 import Save01 from '@untitled-ui/icons-react/build/esm/Save01';
 import ReverseLeft from '@untitled-ui/icons-react/build/esm/ReverseLeft';
 import AlignLeft from '@untitled-ui/icons-react/build/esm/AlignLeft';
+import ClipboardCheck from '@untitled-ui/icons-react/build/esm/ClipboardCheck';
+import MessageQuestionCircle from '@untitled-ui/icons-react/build/esm/MessageQuestionCircle';
 import CursorClick01 from '@untitled-ui/icons-react/build/esm/CursorClick01';
 import Square from '@untitled-ui/icons-react/build/esm/Square';
 import Home02 from '@untitled-ui/icons-react/build/esm/Home02';
@@ -156,6 +158,7 @@ export const ICONS = {
   Eye, LayersThree01,
   /* the email system: the block kinds in the editor */
   AlignLeft, CursorClick01, Square,
+  ClipboardCheck, MessageQuestionCircle,
   /* Less Clutter: the Home tab, the Filter button, the page's more menu, Back */
   Home02, FilterLines, DotsVertical, ArrowLeft,
 };

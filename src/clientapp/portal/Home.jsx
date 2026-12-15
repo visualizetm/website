@@ -4,6 +4,7 @@ import { appPath } from '../../lib/adminPaths';
 import { COPY } from '../../shared/copy';
 import { nextUpFrom, projectBar, helloOf, statusLine, shortDate, callTime } from '../../lib/portalApp';
 import { usePortal, ClientMark, Section } from './parts';
+import FormsHomeCard from '../forms/FormsHomeCard';
 
 /* Home (portal revamp): the client mark, the hello and one status line; then Next up from you, Your project, Your next call,
  * the quick actions, the content planner and From Rob. A section with nothing to show does not render. */
@@ -37,6 +38,7 @@ export default function Home() {
         <h1 className="pa-hello">{helloOf(client)}</h1>
         <p className="pa-status">{statusLine(byId, next)}</p>
       </div>
+      <FormsHomeCard />
 
       {next.length > 0 ? (
         <Section id="next" title="Next up from you" count={next.length}>

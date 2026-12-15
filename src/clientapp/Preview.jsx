@@ -11,7 +11,8 @@ import { useHead } from '../marketing/useHead';
  * Opened in its own tab from the CRM, so it has no Back of its own. */
 const PortalApp = lazy(() => import('./portal/PortalApp'));
 const Planner = lazy(() => import('../pages/Planner'));
-const PREVIEW = /\/preview\/(portal|planner)\/([A-Za-z0-9_-]{1,64})(\/(?:project|money|files|you))?\/?$/;
+const FormPreview = lazy(() => import('./forms/FormScreen'));
+const PREVIEW = /\/preview\/(portal|planner|forms)\/([A-Za-z0-9_-]{1,64})(\/(?:project|money|files|you))?\/?$/;
 
 export default function ClientPreview() {
   const { pathname } = useLocation();
@@ -22,6 +23,8 @@ export default function ClientPreview() {
   const api = `/api/admin/client-app?view=${view}&id=${encodeURIComponent(id || '')}`;
   const toCrm = () => window.location.assign(ADMIN_HOME);
   /* The portal app draws its own landmarks, its own note and its four tabs under this preview path (portal revamp). */
+  /* Custom forms: the form as the client sees it (GET /api/admin/forms?a=preview), no write control. */
+  if (view === 'forms') return <Suspense fallback={<LogoSpinner layout="page" className="client-boot" />}><FormPreview api={`/api/admin/forms?a=preview&id=${encodeURIComponent(id || '')}`} readOnly /></Suspense>;
   if (view === 'portal') return <Suspense fallback={<LogoSpinner layout="page" className="client-boot" />}><PortalApp api={api} base={base} readOnly onSignIn={toCrm} /></Suspense>;
   return (
     <>
