@@ -60,3 +60,7 @@ back on the form; forms-link-lib-test 42; client-app-ui-test 112 of 112.
 The door's 409 for her own closed form, the fixture mirror and FM12d, the elsewhere card with Back to Home and Not you? Sign
 out, the empty button on the closed card fixed (decisions 30 to 32). forms-test 105; forms-link-test 43 of 51 (the rest is
 milestone 4); a11y on every client forms screen at 390, 768 and 1280: 30 rows, 0 violations.
+
+## Milestone 4, a client with no code gets in: done
+
+Option 1 (decision 33). forms-link-test 51 of 51 at 390 and 1280; forms-link-lib-test 51 (the allowlist and formSendLink).

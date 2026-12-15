@@ -1,7 +1,8 @@
 /* Forms link fix, the pure half: the next path allowlist (src/clientapp/nextPath.js) and the Send sheet's link
- * (formSendLink in src/components/forms/BuilderSection.jsx's sibling src/lib/formSendLink.js).
+ * (formSendLink in src/lib/formLink.js).
  *   node scripts/forms-link-lib-test.mjs */
 import { safeNext, relOf, rememberNext, takeNext, NEXT_KEY } from '../src/clientapp/nextPath.js';
+import { formLink, formSendLink } from '../src/lib/formLink.js';
 
 let passes = 0; let fails = 0;
 const ok = (c, m) => { if (c) { passes++; console.log(`  ok   ${m}`); } else { fails++; console.log(`  FAIL ${m}`); } };
@@ -57,6 +58,28 @@ console.log('remember and take');
   const broken = { getItem() { throw new Error('off'); }, setItem() { throw new Error('off'); }, removeItem() { throw new Error('off'); } };
   let threw = false; try { rememberNext('/forms/a', broken); ok(takeNext(broken) === '', 'storage off: nothing kept, Home after sign in'); } catch { threw = true; }
   ok(!threw, 'storage off never throws');
+}
+
+console.log('formSendLink: the Send sheet\'s link');
+{
+  const TOKEN = 'setupTESTtoken0123456789';
+  const withCode = { portal: { token: TOKEN, code: { set: true, setAt: '2026-12-01' } } };
+  const noCode = { portal: { token: TOKEN, code: { set: false } } };
+  const neverSet = { portal: { token: TOKEN } };
+  const noToken = { portal: { code: { set: false } } };
+  const badToken = { portal: { token: 'short', code: { set: false } } };
+  let r = formSendLink(withCode, 'FM12b');
+  ok(r.url === 'https://app.visualizeclients.com/forms/FM12b' && !r.setup && !r.noApp && !r.url.includes(TOKEN), 'a code set: the plain form link, no token in it');
+  r = formSendLink(noCode, 'FM12b');
+  ok(r.url === `https://app.visualizeclients.com/c/${TOKEN}?next=%2Fforms%2FFM12b` && r.setup, 'no code yet: the setup link with the form as its next path');
+  ok(safeNext(decodeURIComponent(new URL(r.url).searchParams.get('next'))) === '/forms/FM12b', 'and that next passes the app\'s own allowlist');
+  ok(formSendLink(neverSet, 'FM12b').setup, 'a record with no code status at all is no code');
+  r = formSendLink(noToken, 'FM12b');
+  ok(r.url === formLink('FM12b') && r.noApp && !r.setup, 'no setup link to send: the plain link and the no app line');
+  ok(formSendLink(badToken, 'FM12b').noApp, 'a token off the pattern is no setup link');
+  ok(formSendLink(noCode, '../x').noApp && !formSendLink(noCode, '../x').url.includes('next='), 'a form id off the pattern never rides as a next path');
+  ok(formSendLink({ portal: { token: TOKEN, code: { hash: 'h', salt: 's' } } }, 'FM12b').url === formLink('FM12b'), 'the server shape (a hash) counts as a code set');
+  ok(formSendLink(null, 'FM12b').noApp, 'no lead loaded yet: the plain link');
 }
 
 console.log(`\n${passes} passed, ${fails} failed`);

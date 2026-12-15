@@ -7,7 +7,7 @@ import { appApi, homeCardSeen } from './appApi';
 import { standalone } from './device';
 import { DoorSkeleton, Expired, Failed, SetCode, SignIn, AddToHome } from './Door';
 import { appStyles } from './app.styles';
-import { relOf, rememberNext, takeNext } from './nextPath';
+import { relOf, rememberNext, safeNext, takeNext } from './nextPath';
 
 /* The client app (client app job): app.visualizeclients.com, one Home Screen app for every client. Its own lazy chunk; the
  * marketing site, the admin and the Call Room never mount here. "Panel" is the portal and the planner behind one sign in.
@@ -16,7 +16,9 @@ import { relOf, rememberNext, takeNext } from './nextPath';
  *                     client), else Sign in (phone or email, kept on the device, and the four digits)
  *   /project /money /files /you   the portal app's other three tabs and You (portal revamp, src/clientapp/portal/)
  *   /c/:token         a setup link: Set your code when the client has none, Sign in with only the code when they do,
- *                     straight in when this device is already that client; a token alone never shows any client data
+ *                     straight in when this device is already that client; a token alone never shows any client data.
+ *                     ?next=/forms/:id (the form's Send sheet for a client with no code) opens that form after, through
+ *                     the same allowlist
  *   /planner/:token   the same door for the planner's link
  *   /planner          the planner of the signed in client
  *   /settings         the panel's settings, Sign out at the bottom
@@ -44,7 +46,11 @@ function ToSignIn() {
 /** A setup link: asks the door which step this token is at, then shows it. */
 function TokenDoor({ me, onSignedIn }) {
   const { token = '' } = useParams();
+  const { search } = useLocation();
   const navigate = useNavigate();
+  /* The link's own next path, checked like a kept one; it wins over a kept path, which is cleared either way. */
+  const [linkNext] = useState(() => { try { return safeNext(new URLSearchParams(search).get('next') || ''); } catch { return ''; } });
+  const dest = useCallback((who) => { const kept = takeNext(); const n = linkNext || kept; return n && n !== '/' ? appPath(n) : homePath(who); }, [linkNext]);
   const [step, setStep] = useState(null); // null loading | { step, lock } | 'expired' | 'failed'
   const [justSet, setJustSet] = useState(null);
   const ask = useCallback(async () => {
@@ -55,12 +61,12 @@ function TokenDoor({ me, onSignedIn }) {
     else setStep(r.data);
   }, [token]);
   useEffect(() => { ask(); }, [ask]);
-  const finish = useCallback(async (data) => { const next = await onSignedIn(data); navigate(afterSignIn(next || data), { replace: true }); }, [onSignedIn, navigate]);
+  const finish = useCallback(async (data) => { const next = await onSignedIn(data); navigate(dest(next || data), { replace: true }); }, [onSignedIn, navigate, dest]);
   if (justSet) return <AddToHome onDone={() => finish(justSet)} />;
   if (step === null) return <DoorSkeleton />;
   if (step === 'expired') return <Expired />;
   if (step === 'failed') return <Failed onRetry={ask} />;
-  if (step.step === 'in') return <Navigate to={homePath(me)} replace />;
+  if (step.step === 'in') return <Navigate to={linkNext && linkNext !== '/' ? appPath(linkNext) : homePath(me)} replace />;
   if (step.step === 'set') return <SetCode token={token} onDone={(data) => (standalone() || homeCardSeen() ? finish(data) : setJustSet(data))} onTaken={ask} onExpired={() => setStep('expired')} />;
   return <SignIn token={token} lock={step.lock} textRob={me?.textRob || ''} onDone={finish} />;
 }

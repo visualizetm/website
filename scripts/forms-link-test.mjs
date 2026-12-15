@@ -171,7 +171,7 @@ for (const width of [390, 1280]) {
     const msg = await p.locator('[data-forms="send-message"]').first().innerText().catch(() => '');
     ok(/\/c\/setupL11token0123456789ab\?next=%2Fforms%2FFM11c\b/.test(msg), `no code yet: the message carries the setup link with the form as its next path (${msg.replace(/\s+/g, ' ').slice(-90)})`);
     const sheet = await p.locator('.fb-send-sheet').first().innerText().catch(() => '');
-    ok(/has not set (her|their) code yet, so this link sets it first/i.test(sheet), 'and the sheet says this link sets the code first');
+    ok(/\S+ (has|have) not set a code yet, so this link sets it first/.test(sheet), 'and the sheet says this link sets the code first');
     await shot(p, 'send-no-code', width);
     await S.ctx.close();
   }

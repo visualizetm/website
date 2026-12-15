@@ -98,3 +98,12 @@ Every call the lead made that the prompt did not settle, and why. Newest last.
 32. **Found on the way: the closed card's Back to Home was an empty button.** EmptyState takes `{ label, onClick }` and the
     card passed a Button element, so it drew a red button with no label. Both cards now use the kit's shape. The two states
     joined audit-screens.mjs (`mkt-app-forms-elsewhere`, `mkt-app-forms-closed`, marketing and app).
+33. **Item 3: option 1, the setup link carries the form.** `formSendLink` (src/lib/formLink.js) gives a client with a code
+    the plain form link and a client with no code her setup link plus `?next=/forms/:id` (the same setup link the CRM already
+    sends, through portalUrl). TokenDoor reads `next` through the same allowlist (decision 29) and opens it after Set your
+    code, after Sign in with the code, and straight away when the device is already that client. The sheet says "{First
+    name} has not set a code yet, so this link sets it first, then opens the form." (the brief's "She" is not assumed: the
+    line shows for every client, so it names them, and says They with no name). With no setup link at all the sheet keeps
+    the plain link and says to tap Generate link on the record's Portal card. The form email's button uses the same link.
+    No code, cookie or token is added to any response: the token was already on the CRM's record, and once a code is set no
+    form link carries one (the rule clientAppLink already keeps for emails). Option 2 was not needed.

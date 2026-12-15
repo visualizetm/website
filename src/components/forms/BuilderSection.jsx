@@ -5,7 +5,7 @@ import EmptyLine from '../record/EmptyLine';
 import RequestOpenCard from './RequestOpenCard';
 import { formsApi } from '../../lib/formsApi';
 import { FORM_TEMPLATES } from '../../shared/formFields';
-import { CLIENT_APP_BASE, portalFirstName } from '../../shared/portalModules';
+import { portalFirstName } from '../../shared/portalModules';
 import { fmtDate } from '../../shared/dates';
 
 /* Custom forms, the Forms section on the client record (a tab on a computer, a row on a phone; docs/FORMS-CONTRACT.md). The
@@ -27,7 +27,8 @@ export function formStatusOf(form) {
 /** The client's first name for the buttons ("Send to Maria"); "them" when the record has none. */
 export const firstNameFor = (lead) => portalFirstName(lead) || '';
 /** The form's link in the client app. No token: the app's own sign in opens the door. */
-export const formLink = (formId) => `${CLIENT_APP_BASE}/forms/${encodeURIComponent(String(formId || ''))}`;
+/* The form's link lives in src/lib/formLink.js (formSendLink picks the setup link for a client with no code yet). */
+export { formLink } from '../../lib/formLink';
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
 /** The row's second line: what is waiting on whom, in a few words. */

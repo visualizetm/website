@@ -18,7 +18,9 @@ import { useAutoSave } from '../lib/useAutoSave';
 import { SaveChip, saveBarStyles } from '../components/SaveBar';
 import LinkSend from '../components/LinkSend';
 import BuilderQuestions, { builderQuestionStyles } from '../components/forms/BuilderQuestions';
-import { MODE_LABEL, formStatusOf, firstNameFor, formLink } from '../components/forms/BuilderSection';
+import { MODE_LABEL, formStatusOf, firstNameFor } from '../components/forms/BuilderSection';
+import { formSendLink } from '../lib/formLink';
+import { COPY } from '../shared/copy';
 
 /* Custom forms, the builder (/clients/:id/forms/new(?template=) and /clients/:id/forms/:formId; docs/FORMS-CONTRACT.md).
  * /forms/new makes the draft (formsApi.create, a template or blank) and replaces itself with the form's own path, so Back and a
@@ -147,12 +149,14 @@ function AnswersCard({ form, fields, responses, onRequests }) {
   );
 }
 
-function SendSheet({ open, onClose, lead, draft, stored, first, url, onSent, onDraftEmail, busy }) {
+function SendSheet({ open, onClose, lead, draft, stored, first, url, link, onSent, onDraftEmail, busy }) {
   const message = `Hey${first ? ` ${first}` : ''}, ${askLine(draft)} ${url}`;
   return (
     <Sheet open={open} onClose={onClose} title={`Send to ${first || 'them'}`} description="The link opens the form in their app. Nothing goes out until you send it." className="fb-send-sheet">
       <Stack gap={4}>
         <p className="fb-msg" data-forms="send-message">{message}</p>
+        {link?.setup && <p className="fb-hint" data-forms="send-setup">{COPY.clientApp.crm.formSetup(first)}</p>}
+        {link?.noApp && <p className="fb-hint" data-forms="send-noapp">{COPY.clientApp.crm.formNoApp(first)}</p>}
         <LinkSend lead={lead} message={message} url={url} title={draft.title || 'A form from Rob'} sentAt={stored?.sentAt} sentVia={VIA_BACK[stored?.sentVia] || stored?.sentVia} onSent={onSent} />
         <div className="fb-email">
           <Button variant="secondary" icon="Mail01" loading={busy === 'email'} onClick={onDraftEmail} className="fb-draft-email">Draft an email</Button>
@@ -247,7 +251,8 @@ export default function AdminFormBuilder({ formId = '', templateId = '', lead = 
   const set = (p) => setDraft(d => ({ ...d, ...p }));
 
   const first = firstNameFor(lead);
-  const url = formLink(formId);
+  const link = formSendLink(lead, formId);
+  const url = link.url;
   const { selId: step, open: openStep, close: closeStep } = useSelection('form-step');
   const inStep = phone && !!step && STEPS.some(s => s.id === step) && phase === 'ready';
   const leave = async () => { await flush(); onBack?.(); };
@@ -362,7 +367,7 @@ export default function AdminFormBuilder({ formId = '', templateId = '', lead = 
           <div className="fb-col fb-side">{send}{options}{answers}</div>
         </div>
       )}
-      <SendSheet open={sendOpen} onClose={() => setSendOpen(false)} lead={lead} draft={draft} stored={stored} first={first} url={url} onSent={onSent} onDraftEmail={draftEmail} busy={busy} />
+      <SendSheet open={sendOpen} onClose={() => setSendOpen(false)} lead={lead} draft={draft} stored={stored} first={first} url={url} link={link} onSent={onSent} onDraftEmail={draftEmail} busy={busy} />
     </>,
   );
 }
