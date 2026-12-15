@@ -37,3 +37,15 @@ was loosened, skipped or rewritten to pass.
 ## Milestone 5, docs and ship: done
 
 ARCHITECTURE "Custom forms", PORTAL-DESIGN "Forms", the CLAUDE.md standing rule and the forms scripts; merged to main.
+
+# Forms link fix: progress
+
+Blockers: none.
+
+## Milestone 1, failing tests: done
+
+`scripts/forms-link-test.mjs` reproduces the three faults with fixtures at 390 and 1280 (Lead Business 12 signed in opening
+Lead Business 11's form; a signed out visit to a form; a client with no code). On the build before the fix: 25 passed, 26
+failed, every failure one of the three faults (the closed card on a wrong account with no way out, Home after the code, the
+plain form link to a client who cannot sign in). The allowlist checks pass on that build only because it ignores `next`
+entirely; they stay as guards for the fix.

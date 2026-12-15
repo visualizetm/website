@@ -75,3 +75,9 @@ Every call the lead made that the prompt did not settle, and why. Newest last.
     site link's pages are the two every site has plus the pages this client already named (the door fetches nothing outside,
     and the record keeps no crawl): logged as the plainer option. (10) The due reminder read 200 unsorted forms: only forms due
     in the next two days, soonest first. forms-test gained a check for 2, 7, 8, 9 and 10 (102 checks).
+
+## Forms link fix
+
+28. **Reproduced with fixtures only.** Lead Business 12 (code set) is client A signed in; Lead Business 11 is client B with
+    its forms; the live Legacy Therapy Testimonials form and every live client are untouched and unread. The test is
+    scripts/forms-link-test.mjs beside forms-ui-test, so neither existing test's steps change.
