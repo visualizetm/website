@@ -19,8 +19,21 @@ files. A builder (CRM), B requests (CRM), C client app, D tests and guards, each
 Docs drafted early: ARCHITECTURE "Custom forms", PORTAL-DESIGN "Forms", the CLAUDE.md rule and scripts.
 Merged: A 12bec4b, C d272feb, D 13c1547, B ce019c0 (decisions 17 to 26).
 
-## Milestone 3, integrate: running
+## Milestone 3, integrate: done
 
-All four merged cleanly; the gate list is running against the rebuilt preview.
-## Milestone 4, independent review: not started
-## Milestone 5, docs and ship: not started
+All four merged cleanly. Fixes found by the gates: the Requests empty states moved into copy.js with one action each and both
+doors joined empty-audit; a multiple choice option is its whole 44px row (layout-audit at every width). Gates on the final
+build: forms-test 102, forms-ui-test 100, forms-guard-proof 19 of 19, tasks 80, next-action 209 in New York and UTC, portal
+289, portal-guard-proof 156, client-app 91, client-app-guard-proof 18, client-app-ui 112, email-safety 64, security 1306,
+back 245, routing 164, less-clutter 79, form-prompt 64, portal-app 84, hex 78, css-orphans 0, a11y both themes 994 rows with 0
+violations, layout 1730 views on the build before the radio fix and the marketing block's 480 after it, chrome 198, empty 24,
+gesture 21, lint, build, preship.
+
+## Milestone 4, independent review: done
+
+A fresh subagent given only the feature, the contract and the diff found 10 misses; each is fixed (decision 27) and no audit
+was loosened, skipped or rewritten to pass.
+
+## Milestone 5, docs and ship: done
+
+ARCHITECTURE "Custom forms", PORTAL-DESIGN "Forms", the CLAUDE.md standing rule and the forms scripts; merged to main.
