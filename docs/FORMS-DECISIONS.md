@@ -35,3 +35,13 @@ Every call the lead made that the prompt did not settle, and why. Newest last.
     phone), so the builder backs straight to the record. One fewer screen.
 16. **Test hooks are part of the contract** (data-forms and friends), so the browser test (D) and the screens (A, B, C) meet
     without seeing each other's code.
+
+## Milestone 2 and 3
+
+17. **A: the form email is a custom draft.** LinkSend's own Draft an email opens a fixed template with no place for the form
+    link, so the builder drafts through `email/send` with the custom template (the quote editor's path) into the send sheet;
+    nothing leaves without Send now. A form sent by email is stamped `sentVia: 'email'` only when that email's status turns
+    sent. LinkSend's Text it reports `text`, mapped to the contract's `sms`. Plainer than a new template.
+18. **A: Answers only** is the pill for an answered collect form; an answered change form reads Answered, a sent one Waiting,
+    a draft Not sent, a closed one Closed. The builder also has Close, Open again and Delete, and a read only Answers card,
+    since nothing else shows Rob a collect form's answers.
