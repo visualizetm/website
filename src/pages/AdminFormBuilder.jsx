@@ -1,3 +1,417 @@
-/* Custom forms, the builder at /clients/:id/forms/new (?template=) and /clients/:id/forms/:formId (subagent A fills this;
- * docs/FORMS-CONTRACT.md). Props: { formId, templateId, lead, projects, loading, onPatchLead, onBack }. */
-export default function AdminFormBuilder() { return null; }
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { PageShell, ScrollArea, Stack, Row, Card, Button, Chip, Input, Textarea, Toggle, Pill, ListRow, Sheet, Icon, EmptyState, ErrorState, SkeletonBlock, SkeletonText, useToast, useMediaQuery, useConfirm } from '../ui';
+import { useTopBar, useShell } from '../shell/ShellContext';
+import { useSelection, usePushRel } from '../shell/nav-history';
+import { apiFetch } from '../shared/api';
+import { fmtDate, fmtDateTime } from '../shared/dates';
+import { nyAt, nyParts } from '../shared/callScript';
+import { FORM_CAPS, REQUEST_STATUS_LABEL, PRIORITY_LABEL } from '../shared/formFields';
+import { formsApi } from '../lib/formsApi';
+import { previewPath } from '../lib/adminPaths';
+import { safeHref } from '../lib/safeUrl';
+import { sentLine } from '../lib/linkSend';
+import { useAutoSave } from '../lib/useAutoSave';
+import { SaveChip, saveBarStyles } from '../components/SaveBar';
+import LinkSend from '../components/LinkSend';
+import BuilderQuestions, { builderQuestionStyles } from '../components/forms/BuilderQuestions';
+import { MODE_LABEL, formStatusOf, firstNameFor, formLink } from '../components/forms/BuilderSection';
+
+/* Custom forms, the builder (/clients/:id/forms/new(?template=) and /clients/:id/forms/:formId; docs/FORMS-CONTRACT.md).
+ * /forms/new makes the draft (formsApi.create, a template or blank) and replaces itself with the form's own path, so Back and a
+ * reload land on the form. One draft, saved by itself (src/lib/useAutoSave.js and the SaveChip) through formsApi.patch, where
+ * sanitizeForm is the schema:
+ *   About      the name, a line for them, what the form is for (Changes to the work or Information I need) and where answers land
+ *   Questions  BuilderQuestions: the list, its order, Add a question
+ *   Options    the due date (Tomorrow, In 3 days, No date; 5:00 PM New York), Counts as a revision round, Let them add another
+ *   Send       Send to {first name}: a sheet with the link buttons. Nothing sends by itself. The form turns sent only when Messages
+ *              opens or the share sheet resolves (LinkSend's onSent), or when the email Rob drafted here goes out from the send
+ *              sheet (Drafts rule); either way through formsApi.markSent. Preview opens the client's view in a new tab.
+ * A phone shows an overview of rows, one step per row (a history entry each, so Back is Back), the Send card under them; a
+ * computer shows the cards side by side. Back saves first. */
+const STEPS = [{ id: 'about', label: 'Name and purpose' }, { id: 'questions', label: 'Questions' }, { id: 'options', label: 'Due date and options' }, { id: 'answers', label: 'Answers' }];
+const VIA_BACK = { sms: 'text', share: 'share' };
+const bodyOf = (f) => ({ title: f?.title || '', intro: f?.intro || '', mode: f?.mode === 'collect' ? 'collect' : 'change', usesRound: f?.mode !== 'collect' && !!f?.usesRound, allowRepeat: !!f?.allowRepeat, dueAt: f?.dueAt || '', fields: Array.isArray(f?.fields) ? f.fields : [] });
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+/* Due dates are 5:00 PM New York on the day picked: tomorrow, or three days on. */
+const dueOn = (days, now = Date.now()) => new Date(nyAt(now, days, 17)).toISOString();
+const nyDay = (iso) => { const t = Date.parse(iso || ''); if (Number.isNaN(t)) return ''; const p = nyParts(t); return `${p.y}-${p.m}-${p.d}`; };
+/** What Rob asks, in his words, with the due day: the text, the share and the email all say it. */
+const askLine = (d) => `${d.mode === 'change' ? "send me your changes here, one at a time, and I'll get on them." : `a few things I need from you for ${d.title.trim() || 'the project'}. It saves as you go.`}${d.dueAt ? ` By ${fmtDate(d.dueAt)} if you can.` : ''}`;
+const DUE_CHIPS = [{ id: 'd1', label: 'Tomorrow', days: 1 }, { id: 'd3', label: 'In 3 days', days: 3 }, { id: 'none', label: 'No date', days: 0 }];
+
+function answerText(f, v) {
+  if (v === undefined || v === null || v === '') return '';
+  if (f?.type === 'priority') return PRIORITY_LABEL[v] || String(v);
+  if (f?.type === 'date') return fmtDate(`${v}T12:00:00`);
+  if (Array.isArray(v)) return v.join(', ');
+  return String(v);
+}
+
+function AboutCard({ draft, first, business, onSet }) {
+  const lands = draft.mode === 'change' ? `Each change becomes a task in ${first || business || 'their'}${first || business ? "'s" : ''} Requests list.` : 'Answers land on this record, with a task to read them.';
+  return (
+    <Card className="fb-card fb-about" data-step-card="about">
+      <h2 className="fb-h">Name and purpose</h2>
+      <Input label="Form name" value={draft.title} maxLength={FORM_CAPS.title} onChange={(e) => onSet({ title: e.target.value })} placeholder="Untitled form" className="fb-title-in" />
+      <Textarea label="A line for them" hint="Optional, shown at the top of the form" value={draft.intro} maxLength={FORM_CAPS.intro} rows={2} onChange={(e) => onSet({ intro: e.target.value })} className="fb-intro-in" />
+      <div className="fb-modes" role="radiogroup" aria-label="What is this form for?">
+        <p className="fb-label" aria-hidden="true">What is this form for?</p>
+        {[{ id: 'change', icon: 'Pencil01', desc: 'They list changes, one at a time. Each one becomes a task.' }, { id: 'collect', icon: 'ClipboardCheck', desc: 'They answer your questions. No tasks per answer.' }].map(m => (
+          <button key={m.id} type="button" role="radio" aria-checked={draft.mode === m.id} className={`fb-mode${draft.mode === m.id ? ' is-on' : ''}`} data-mode={m.id}
+            onClick={() => onSet(m.id === 'collect' ? { mode: 'collect', usesRound: false } : { mode: 'change' })}>
+            <span className="fb-mode-ic"><Icon icon={m.icon} size="var(--v-icon-md)" /></span>
+            <span className="fb-mode-t"><strong>{MODE_LABEL[m.id]}</strong><span>{m.desc}</span></span>
+            {draft.mode === m.id && <Icon icon="CheckCircle" size="var(--v-icon-sm)" className="fb-mode-on" />}
+          </button>
+        ))}
+      </div>
+      <p className="fb-lands" data-lands={draft.mode}><Icon icon="Inbox01" size="var(--v-icon-sm)" />{lands}</p>
+    </Card>
+  );
+}
+
+function OptionsCard({ draft, onSet }) {
+  const day = nyDay(draft.dueAt);
+  const on = !draft.dueAt ? 'none' : DUE_CHIPS.find(c => c.days && nyDay(dueOn(c.days)) === day)?.id || '';
+  return (
+    <Card className="fb-card fb-options" data-step-card="options">
+      <h2 className="fb-h">Due date and options</h2>
+      <div className="fb-due" role="group" aria-label="Due date">
+        <p className="fb-label" aria-hidden="true">Due</p>
+        <div className="fb-chips">
+          {DUE_CHIPS.map(c => <Chip key={c.id} label={c.label} selected={on === c.id} onClick={() => onSet({ dueAt: c.days ? dueOn(c.days) : '' })} className={`fb-due-chip fb-due-${c.id}`} />)}
+        </div>
+        <p className="fb-hint fb-due-line">{draft.dueAt ? `Due ${fmtDateTime(draft.dueAt)} New York. They get one reminder the day before.` : 'No due date. No reminder goes out.'}</p>
+      </div>
+      {draft.mode === 'change' && <Toggle label="Counts as a revision round" description="Sending it uses one of the project's rounds." checked={!!draft.usesRound} onChange={(v) => onSet({ usesRound: v })} className="fb-round" />}
+      <Toggle label={draft.mode === 'change' ? 'Let them add another change' : 'Let them add another answer'} description={draft.mode === 'change' ? 'Up to twenty, each its own request.' : 'Up to twenty sets of answers, like one per customer.'} checked={!!draft.allowRepeat} onChange={(v) => onSet({ allowRepeat: v })} className="fb-repeat" />
+    </Card>
+  );
+}
+
+function SendCard({ stored, draft, first, onSend, onPreview, previewHref }) {
+  const none = draft.fields.length === 0;
+  const line = sentLine(stored?.sentAt, VIA_BACK[stored?.sentVia] || stored?.sentVia) || 'Not sent yet';
+  return (
+    <Card className="fb-card fb-send" data-step-card="send">
+      <h2 className="fb-h">Send</h2>
+      <p className="fb-hint fb-sent-line">{line}</p>
+      <Row gap={2} wrap>
+        <Button icon="Send01" disabled={none} onClick={onSend} aria-describedby={none ? 'fb-send-why' : undefined} className="fb-send-btn">Send to {first || 'them'}</Button>
+        <Button variant="secondary" icon="Eye" href={previewHref} target="_blank" rel="noopener noreferrer" onClick={onPreview} className="fb-preview">Preview</Button>
+      </Row>
+      {none && <p id="fb-send-why" className="fb-hint fb-send-why">Add a question first. A form with no question cannot be sent.</p>}
+    </Card>
+  );
+}
+
+function AnswersCard({ form, fields, responses, onRequests }) {
+  const reqs = responses.flatMap(r => r.requests || []);
+  return (
+    <Card className="fb-card fb-answers" data-step-card="answers">
+      <h2 className="fb-h">Answers<span className="fb-h-n">{responses.length}</span></h2>
+      {form.mode === 'change' && reqs.length > 0 && (
+        <Row gap={2} align="center" wrap className="fb-req-line">
+          <p className="fb-hint">{plural(reqs.length, 'change', 'changes')}, {reqs.filter(q => q.status !== 'done').length} open</p>
+          <Button variant="ghost" size="md" icon="ClipboardCheck" onClick={onRequests} className="fb-open-reqs">Open requests</Button>
+        </Row>
+      )}
+      {responses.map(r => (
+        <section key={r.id || r._id} className="fb-resp" aria-label={`Sent ${fmtDateTime(r.submittedAt)}`}>
+          <p className="fb-resp-when">Sent {fmtDateTime(r.submittedAt)}{r.extraRound ? ', an extra round' : ''}</p>
+          {form.mode === 'change' && (r.requests || []).length > 0 ? (
+            <ul className="fb-resp-list">{r.requests.map(q => <li key={q.id}><span className="lay-title">{q.page ? `${q.page}: ` : ''}{q.title}</span><span className="fb-hint">{REQUEST_STATUS_LABEL[q.status] || ''}</span></li>)}</ul>
+          ) : (r.answers || []).map((g, gi) => (
+            <div key={gi} className="fb-group">
+              {(r.answers.length > 1) && <p className="fb-group-n">{form.mode === 'change' ? 'Change' : 'Answer'} {gi + 1}</p>}
+              <dl className="fb-dl">
+              {fields.filter(f => g && g[f.id] !== undefined).map(f => (
+                <div key={f.id} className="fb-pair">
+                  <dt>{f.label}</dt>
+                  <dd>{f.type === 'file'
+                    ? (Array.isArray(g[f.id]) ? g[f.id] : [g[f.id]]).map((u, k) => <a key={k} href={safeHref(u)} target="_blank" rel="noopener noreferrer" className="fb-file">File {k + 1}</a>)
+                    : f.type === 'link' ? <a href={safeHref(g[f.id])} target="_blank" rel="noopener noreferrer" className="fb-file">{String(g[f.id])}</a>
+                      : answerText(f, g[f.id])}</dd>
+                </div>
+              ))}
+              </dl>
+            </div>
+          ))}
+        </section>
+      ))}
+    </Card>
+  );
+}
+
+function SendSheet({ open, onClose, lead, draft, stored, first, url, onSent, onDraftEmail, busy }) {
+  const message = `Hey${first ? ` ${first}` : ''}, ${askLine(draft)} ${url}`;
+  return (
+    <Sheet open={open} onClose={onClose} title={`Send to ${first || 'them'}`} description="The link opens the form in their app. Nothing goes out until you send it." className="fb-send-sheet">
+      <Stack gap={4}>
+        <p className="fb-msg" data-forms="send-message">{message}</p>
+        <LinkSend lead={lead} message={message} url={url} title={draft.title || 'A form from Rob'} sentAt={stored?.sentAt} sentVia={VIA_BACK[stored?.sentVia] || stored?.sentVia} onSent={onSent} />
+        <div className="fb-email">
+          <Button variant="secondary" icon="Mail01" loading={busy === 'email'} onClick={onDraftEmail} className="fb-draft-email">Draft an email</Button>
+          <p className="fb-hint">It opens in the send sheet. Nothing goes until you tap Send now there.</p>
+        </div>
+      </Stack>
+    </Sheet>
+  );
+}
+
+function BuilderSkeleton({ phone }) {
+  if (phone) return (
+    <div className="fb-body" aria-busy="true" aria-hidden="true">
+      <div className="fb-head"><SkeletonBlock width={220} height={26} /></div>
+      <Stack gap={2}>{STEPS.slice(0, 3).map(s => <SkeletonBlock key={s.id} height={64} radius="var(--v-radius-md)" />)}</Stack>
+      <Card className="fb-card" style={{ minHeight: 132 }}><SkeletonText lines={3} /></Card>
+    </div>
+  );
+  return (
+    <div className="fb-body fb-cols" aria-busy="true" aria-hidden="true">
+      <div className="fb-col"><div className="fb-head"><SkeletonBlock width={260} height={26} /></div>{[360, 420].map((h, i) => <Card key={i} className="fb-card" style={{ minHeight: h }}><SkeletonText lines={4} /></Card>)}</div>
+      <div className="fb-col">{[160, 260].map((h, i) => <Card key={i} className="fb-card" style={{ minHeight: h }}><SkeletonText lines={3} /></Card>)}</div>
+    </div>
+  );
+}
+
+export default function AdminFormBuilder({ formId = '', templateId = '', lead = null, loading = false, onBack }) {
+  const shell = useShell(); const toast = useToast();
+  const push = usePushRel();
+  const [confirm, confirmEl] = useConfirm();
+  const phone = useMediaQuery('(max-width: 767px)');
+  const leadId = lead ? String(lead._id) : '';
+  const [phase, setPhase] = useState(formId ? 'loading' : 'creating'); // loading | creating | ready | error | missing | createError
+  const [stored, setStored] = useState(null);
+  const [responses, setResponses] = useState([]);
+  const [draft, setDraft] = useState(null);
+  const [savedJson, setSavedJson] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [tick, setTick] = useState(0);
+  const [sendOpen, setSendOpen] = useState(false);
+  const [busy, setBusy] = useState('');
+  const [said, setSaid] = useState('');
+
+  /* A new form: made once (a ref, so a second render or a strict mode rerun makes no second one), then this path is replaced by its own. */
+  const made = useRef(false);
+  useEffect(() => {
+    if (formId || !leadId || loading || made.current) return;
+    made.current = true;
+    (async () => {
+      const r = await formsApi.create(leadId, templateId && templateId !== 'blank' ? templateId : undefined);
+      const id = r.ok ? String(r.data?.form?.id || r.data?.form?._id || '') : '';
+      if (!id) { made.current = false; setPhase('createError'); return; }
+      push(`/clients/${encodeURIComponent(leadId)}/forms/${encodeURIComponent(id)}`, { replace: true });
+    })();
+  }, [formId, leadId, templateId, loading, tick, push]);
+
+  useEffect(() => {
+    if (!formId) return undefined;
+    let live = true;
+    setPhase(p => (p === 'ready' ? p : 'loading'));
+    formsApi.get(formId).then(r => {
+      if (!live) return;
+      if (r.status === 404 || r.status === 400) { setPhase('missing'); return; }
+      if (!r.ok || !r.data?.form) { setPhase('error'); return; }
+      const body = bodyOf(r.data.form);
+      setStored(r.data.form); setResponses(Array.isArray(r.data.responses) ? r.data.responses : []);
+      setDraft(body); setSavedJson(JSON.stringify(body)); setPhase('ready');
+    });
+    return () => { live = false; };
+  }, [formId, tick]);
+
+  const body = useMemo(() => (draft ? JSON.stringify(draft) : ''), [draft]);
+  const dirty = !!draft && body !== savedJson;
+  const draftRef = useRef(draft); draftRef.current = draft;
+  const save = async () => {
+    const d = draftRef.current; if (!d || !formId) return false;
+    const sent = JSON.stringify(d);
+    setSaving(true);
+    try {
+      const r = await formsApi.patch(formId, d);
+      if (!r.ok) return false;
+      setSavedJson(sent);
+      if (r.data?.form) setStored(s => ({ ...(s || {}), ...r.data.form }));
+      return true;
+    } finally { setSaving(false); }
+  };
+  const status = useAutoSave({ dirty, saving, save, watch: body });
+  const dirtyRef = useRef(dirty); dirtyRef.current = dirty;
+  const flush = async () => (dirtyRef.current ? save() : true);
+  /* Leaving by anything but Back inside the autosave wait: the last change still goes. */
+  useEffect(() => () => { if (dirtyRef.current && draftRef.current && formId) formsApi.patch(formId, draftRef.current); }, [formId]);
+  const set = (p) => setDraft(d => ({ ...d, ...p }));
+
+  const first = firstNameFor(lead);
+  const url = formLink(formId);
+  const { selId: step, open: openStep, close: closeStep } = useSelection('form-step');
+  const inStep = phone && !!step && STEPS.some(s => s.id === step) && phase === 'ready';
+  const leave = async () => { await flush(); onBack?.(); };
+  const title = draft ? (draft.title.trim() || 'Untitled form') : 'Form';
+  const closed = stored?.status === 'closed';
+  const setStatus = async (next) => {
+    await flush();
+    const r = await formsApi.patch(formId, { status: next });
+    if (r.ok && r.data?.form) { setStored(s => ({ ...(s || {}), ...r.data.form, status: next })); toast.success(next === 'closed' ? 'Closed. They can no longer send it.' : 'Open again.'); } else toast.error('That did not save. Try again.');
+  };
+  const del = async () => {
+    if (!(await confirm({ title: 'Delete this form?', body: `${title} leaves the list. Answers already sent stay on the record.`, danger: true, confirmLabel: 'Delete' }))) return;
+    const r = await formsApi.remove(formId);
+    if (r.ok) { toast.success('Deleted.'); onBack?.(); } else toast.error('That did not delete. Try again.');
+  };
+  const ready = phase === 'ready' && !!draft;
+  useTopBar({
+    title: inStep ? STEPS.find(s => s.id === step).label : title,
+    back: inStep ? closeStep : (onBack ? leave : undefined),
+    actions: inStep ? [{ id: 'done', label: 'Done', icon: 'Check', onClick: closeStep }]
+      : ready ? [{ id: 'more', label: 'More', icon: 'DotsVertical', menu: [closed ? { id: 'reopen', label: 'Open it again', icon: 'RefreshCw01', onSelect: () => setStatus('sent') } : { id: 'close', label: 'Close the form', icon: 'Lock01', onSelect: () => setStatus('closed') }, 'divider', { id: 'delete', label: 'Delete form', icon: 'Trash01', danger: true, onSelect: del }] }]
+        : undefined,
+  });
+
+  const onSent = async (via) => {
+    const v = via === 'text' ? 'sms' : via;
+    await flush();
+    const r = await formsApi.markSent(formId, v);
+    if (r.ok && r.data?.form) { setStored(s => ({ ...(s || {}), ...r.data.form })); setSaid(`Marked sent to ${first || 'them'}.`); }
+    else toast.error(r.data?.error === 'add a question first' ? 'Add a question first.' : 'It did not mark as sent. Try again.');
+  };
+  const draftEmail = async () => {
+    setBusy('email');
+    try {
+      if (!(await flush())) { toast.error('That did not save. Try again.'); return; }
+      const override = {
+        subject: `${draft.title.trim() || 'A quick form'}, from Rob`,
+        preheader: draft.mode === 'change' ? 'Send me your changes, one at a time.' : 'A few things I need from you.',
+        blocks: [
+          { type: 'heading', text: 'Hey {{firstName}}' },
+          { type: 'text', text: (s => s.charAt(0).toUpperCase() + s.slice(1))(askLine(draft)) },
+          { type: 'button', label: 'Open the form', url, style: 'primary' },
+          { type: 'text', text: 'It saves as you go, so you can finish it later.' },
+        ],
+      };
+      const r = await apiFetch('/api/admin/email/send', { method: 'POST', body: { templateId: 'custom', recordId: leadId, ...(lead?.email ? { to: [lead.email] } : {}), override, reason: `Form: ${draft.title.trim() || 'Untitled form'}` } });
+      if (!r.ok) { toast.error(r.data?.error || 'The draft was not made. Try again.'); return; }
+      window.dispatchEvent(new CustomEvent('vz:drafts-changed'));
+      setSendOpen(false);
+      /* The form turns sent only when this email really goes: Send now in the send sheet. */
+      if (r.data?.logId && shell?.openSendSheet) shell.openSendSheet({ _id: r.data.logId }, { onChanged: (next) => { if (next?.status === 'sent') onSent('email'); } });
+      else toast.success('The email is in Drafts.');
+    } finally { setBusy(''); }
+  };
+
+  const page = (inner) => (
+    <PageShell className="aa-main aa-main--wide fb-page sb-host">
+      <ScrollArea wide className="fb-scroll"><div data-forms="builder" className="fb-root">{inner}</div></ScrollArea>
+      {ready && <SaveChip status={status} />}
+      {confirmEl}
+      <style>{saveBarStyles}{builderQuestionStyles}{fbStyles}</style>
+    </PageShell>
+  );
+  if (loading) return page(<BuilderSkeleton phone={phone} />); // nothing has loaded yet (or the audits' forced loading state)
+  if (!lead) return page(<EmptyState icon="User01" title="This client is not here" description="They may have been deleted." action={onBack ? { label: 'Back', onClick: onBack } : undefined} />);
+  if (phase === 'createError') return page(<Card><ErrorState title="The form was not made" description="Nothing was lost. Try again." onRetry={() => { setPhase('creating'); setTick(t => t + 1); }} /></Card>);
+  if (phase === 'error') return page(<Card><ErrorState title="The form did not load" description="Nothing was lost. Try again." onRetry={() => setTick(t => t + 1)} /></Card>);
+  if (phase === 'missing') return page(<EmptyState icon="ClipboardCheck" title="This form is not here" description="It may have been deleted." action={onBack ? { label: `Back to ${lead.business || 'the client'}`, onClick: onBack } : undefined} />);
+  if (!ready) return page(<BuilderSkeleton phone={phone} />);
+
+  const st = formStatusOf({ ...stored, mode: draft.mode });
+  const fields = draft.fields;
+  const req = fields.filter(f => f.required).length;
+  const previewHref = previewPath('forms', formId);
+  const about = <AboutCard draft={draft} first={first} business={lead.business} onSet={set} />;
+  const questions = (
+    <Card className="fb-card fb-questions" data-step-card="questions">
+      <h2 className="fb-h">Questions<span className="fb-h-n">{fields.length}</span></h2>
+      <BuilderQuestions fields={fields} onChange={(next) => set({ fields: next })} onAnnounce={setSaid} />
+    </Card>
+  );
+  const options = <OptionsCard draft={draft} onSet={set} />;
+  const send = <SendCard stored={stored} draft={draft} first={first} onSend={() => setSendOpen(true)} onPreview={() => { flush(); }} previewHref={previewHref} />;
+  const answers = responses.length ? <AnswersCard form={{ ...stored, mode: draft.mode }} fields={fields.length ? fields : stored.fields || []} responses={responses} onRequests={() => push(`/clients/${encodeURIComponent(leadId)}/requests`)} /> : null;
+  const views = { about, questions, options, answers };
+  const summaryOf = {
+    about: MODE_LABEL[draft.mode],
+    questions: fields.length ? `${plural(fields.length, 'question', 'questions')}${req ? `, ${req} required` : ''}` : 'No questions yet',
+    options: [draft.dueAt ? `Due ${fmtDate(draft.dueAt)}` : 'No due date', draft.mode === 'change' && draft.usesRound ? 'a revision round' : '', draft.allowRepeat ? (draft.mode === 'change' ? 'more than one change' : 'more than one answer') : ''].filter(Boolean).join(', '),
+    answers: plural(responses.length, 'answer', 'answers'),
+  };
+  const head = (Tag) => (
+    <div className="fb-head">
+      <Row gap={2} align="center" wrap={false} style={{ minWidth: 0 }}>{Tag && <Tag className="fb-title lay-title">{title}</Tag>}<Pill tone={st.tone} label={st.label} size="sm" icon={false} className="fb-pill" /></Row>
+      <p className="fb-sub">{[lead.business, MODE_LABEL[draft.mode]].filter(Boolean).join(' · ')}</p>
+    </div>
+  );
+  return page(
+    <>
+      <p className="v-sr-only" aria-live="polite" role="status">{said}</p>
+      {phone ? (
+        inStep && views[step] ? <div className="fb-body fb-step" data-step={step} data-v-enter>{views[step]}</div> : (
+          <div className="fb-body fb-over" data-v-enter>
+            {head(null) /* the top bar holds the title on a phone */}
+            <Stack gap={2}>{STEPS.filter(s => s.id !== 'answers' || answers).map(s => <ListRow key={s.id} title={s.label} subtitle={summaryOf[s.id]} onClick={() => openStep(s.id)} className="fb-step-row" data-step={s.id} />)}</Stack>
+            {send}
+          </div>
+        )
+      ) : (
+        <div className="fb-body fb-cols" data-v-enter>
+          <div className="fb-col">{head('h1')}{about}{questions}</div>
+          <div className="fb-col fb-side">{send}{options}{answers}</div>
+        </div>
+      )}
+      <SendSheet open={sendOpen} onClose={() => setSendOpen(false)} lead={lead} draft={draft} stored={stored} first={first} url={url} onSent={onSent} onDraftEmail={draftEmail} busy={busy} />
+    </>,
+  );
+}
+
+const fbStyles = `
+  .fb-scroll { --v-scroll-extra: var(--sb-scroll-extra); }
+  .fb-root { min-width: 0; }
+  .fb-body { display: flex; flex-direction: column; gap: var(--v-space-4); min-width: 0; }
+  .fb-body[data-v-enter] { animation: v-enter var(--v-dur-enter) var(--v-ease-out) both; }
+  @media (prefers-reduced-motion: reduce) { .fb-body[data-v-enter] { animation: none; } }
+  .fb-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 380px); align-items: start; gap: var(--v-space-4); }
+  .fb-col { display: flex; flex-direction: column; gap: var(--v-space-4); min-width: 0; }
+  @media (max-width: 1023px) { .fb-cols { grid-template-columns: minmax(0, 1fr); } }
+  .fb-head { display: flex; flex-direction: column; gap: var(--v-space-1); min-width: 0; }
+  .fb-title { margin: 0; font-family: var(--v-font-display); font-size: var(--v-text-xl); line-height: var(--v-lh-xl); min-width: 0; }
+  .fb-sub { margin: 0; font-size: var(--v-text-sm); line-height: var(--v-lh-sm); color: var(--v-text-2); }
+  .fb-card { display: flex; flex-direction: column; gap: var(--v-space-3); min-width: 0; }
+  .fb-h { margin: 0; display: flex; align-items: center; gap: var(--v-space-2); font-size: var(--v-text-md); line-height: var(--v-lh-md); font-weight: var(--v-weight-semibold); color: var(--v-text); }
+  .fb-h-n { font-size: var(--v-text-sm); color: var(--v-text-3); font-variant-numeric: tabular-nums; }
+  .fb-hint { margin: 0; font-size: var(--v-text-sm); line-height: var(--v-lh-sm); color: var(--v-text-2); }
+  .fb-label { margin: 0; font-size: var(--v-text-sm); line-height: var(--v-lh-sm); font-weight: var(--v-weight-semibold); color: var(--v-text); }
+  .fb-modes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--v-space-2); }
+  .fb-modes .fb-label { grid-column: 1 / -1; }
+  @media (max-width: 520px) { .fb-modes { grid-template-columns: minmax(0, 1fr); } }
+  .fb-mode { position: relative; display: flex; align-items: flex-start; gap: var(--v-space-3); min-height: 88px; padding: var(--v-space-3) var(--v-space-4); text-align: left; cursor: pointer;
+    border: 1px solid var(--v-border); border-radius: var(--v-radius-md); background: var(--v-surface-2); color: var(--v-text); font: inherit;
+    transition: border-color var(--v-dur-fast) var(--v-ease-out), background var(--v-dur-fast) var(--v-ease-out); }
+  .fb-mode:hover { border-color: var(--v-border-strong); }
+  .fb-mode:focus-visible { outline: 2px solid var(--v-border-focus); outline-offset: 2px; }
+  .fb-mode.is-on { border-color: var(--v-red); background: var(--v-red-soft); }
+  .fb-mode-ic { display: inline-flex; flex: 0 0 auto; color: var(--v-text-2); padding-top: var(--v-space-1); }
+  .fb-mode.is-on .fb-mode-ic { color: var(--v-text); }
+  .fb-mode-t { display: flex; flex-direction: column; gap: var(--v-space-1); min-width: 0; padding-right: var(--v-space-5); }
+  .fb-mode-t strong { font-size: var(--v-text-md); line-height: var(--v-lh-md); font-weight: var(--v-weight-semibold); }
+  .fb-mode-t span { font-size: var(--v-text-sm); line-height: var(--v-lh-sm); color: var(--v-text-2); }
+  .fb-mode-on { position: absolute; top: var(--v-space-3); right: var(--v-space-3); color: var(--v-text); }
+  .fb-lands { margin: 0; display: flex; align-items: flex-start; gap: var(--v-space-2); font-size: var(--v-text-sm); line-height: var(--v-lh-sm); color: var(--v-text-2); }
+  .fb-lands > svg { flex: 0 0 auto; margin-top: 2px; }
+  .fb-due { display: flex; flex-direction: column; gap: var(--v-space-2); }
+  .fb-chips { display: flex; flex-wrap: wrap; gap: var(--v-space-2); }
+  .fb-send .v-row > .v-btn { flex: 0 0 auto; }
+  .fb-msg { margin: 0; padding: var(--v-space-3); border-radius: var(--v-radius-md); background: var(--v-surface-2); border: 1px solid var(--v-border); font-size: var(--v-text-sm); line-height: var(--v-lh-sm); color: var(--v-text); overflow-wrap: anywhere; }
+  .fb-email { display: flex; flex-direction: column; align-items: flex-start; gap: var(--v-space-2); }
+  .fb-req-line { justify-content: space-between; }
+  .fb-resp { display: flex; flex-direction: column; gap: var(--v-space-2); padding-top: var(--v-space-3); border-top: 1px solid var(--v-border); min-width: 0; }
+  .fb-resp-when { margin: 0; font-size: var(--v-text-xs); line-height: var(--v-lh-xs); letter-spacing: var(--v-ls-xs); text-transform: uppercase; font-weight: var(--v-weight-semibold); color: var(--v-text-3); }
+  .fb-resp-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--v-space-2); }
+  .fb-resp-list li { display: flex; flex-direction: column; min-width: 0; }
+  .fb-dl { margin: 0; display: flex; flex-direction: column; gap: var(--v-space-2); min-width: 0; }
+  .fb-group { margin: 0; display: flex; flex-direction: column; gap: var(--v-space-2); min-width: 0; }
+  .fb-group-n { margin: 0; font-size: var(--v-text-sm); font-weight: var(--v-weight-semibold); color: var(--v-text); }
+  .fb-pair { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .fb-pair dt { font-size: var(--v-text-sm); line-height: var(--v-lh-sm); color: var(--v-text-2); }
+  .fb-pair dd { margin: 0; color: var(--v-text); overflow-wrap: anywhere; display: flex; flex-wrap: wrap; gap: var(--v-space-2); }
+  .fb-file { color: var(--v-text); text-decoration: underline; display: inline-flex; align-items: center; min-height: var(--v-tap); }
+`;
