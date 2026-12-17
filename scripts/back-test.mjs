@@ -61,6 +61,7 @@ eq(parentOf('/clients/L11/docs'), '/clients/L11', 'the client\'s docs back to th
 eq(parentOf('/clients/L11/forms/new'), '/clients/L11', 'a new form backs to the client');
 eq(parentOf('/clients/L11/forms/F1'), '/clients/L11', 'a form in the builder backs to the client');
 eq(parentOf('/clients/L11/requests'), '/clients/L11', 'the client\'s requests back to the client');
+eq(parentOf('/clients/L11/portal'), '/clients/L11', 'the portal builder backs to the client');
 eq(parentOf('/requests'), '/', 'every client\'s requests back to Home');
 eq(formsRedirect('/clients/L11/forms'), '/clients/L11', 'a client\'s forms list is the record (its Forms section)');
 eq(formsRedirect('/clients/L11/forms/F1'), null, 'a form in the builder is not redirected');

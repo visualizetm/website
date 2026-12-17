@@ -230,7 +230,7 @@ export const leadDetailStyles = `
   .rc-ws-task-title { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
   .rc-ws-task-due { font-size: var(--v-text-xs); color: var(--v-text-3); }
   .rc-ws-task.is-overdue .rc-ws-task-due { color: var(--v-status-danger-text); font-weight: var(--v-weight-bold); }
-  .rc-ws-foot { margin-top: auto; }
+  .rc-ws-foot { margin-top: auto; display: grid; gap: var(--v-space-2); }
   /* The Concepts middle: each direction and where it stands, so the card fills with what is true instead of air. */
   .rc-ws-dirs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--v-space-1); min-width: 0; }
   .rc-ws-dir { display: flex; justify-content: space-between; align-items: baseline; gap: var(--v-space-2); font-size: var(--v-text-xs); line-height: var(--v-lh-xs); color: var(--v-text-2); min-width: 0; }

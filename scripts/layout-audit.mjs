@@ -838,6 +838,25 @@ for (const width of WIDTHS) {
   await page.keyboard.press('Escape').catch(() => {}); await page.waitForTimeout(300);
   }
   if (only === 'quotes') { await ctx.close(); continue; }
+  if (!only || only === 'portal') {
+  /* The portal builder (/clients/:id/portal): the list of portals, Main and a business, the Add a block grid,
+     a button block's sheet, Business details, Add a business, and the skeleton. */
+  const ptbSheet = async (sel, name) => { await page.locator(sel).first().click({ timeout: 3000 }).catch(() => {}); await page.locator('.v-sheet').first().waitFor({ timeout: 3000 }).catch(() => {}); await page.waitForTimeout(400); await check(name); await page.keyboard.press('Escape').catch(() => {}); await page.waitForTimeout(400); };
+  await goto('/admin/clients/L40/portal');
+  await page.locator('.ptb-root .ptb-row, .ptb-root .ptb-empty').first().waitFor({ timeout: 6000 }).catch(() => {});
+  await check('portal builder: Main');
+  await ptbSheet('.ptb-addblock', 'portal builder: add a block');
+  await ptbSheet('.ptb-row-open', 'portal builder: a block sheet');
+  await ptbSheet('.ptb-details', 'portal builder: header text');
+  await ptbSheet('.ptb-addbiz', 'portal builder: add a business');
+  await page.locator('.ptb-prow[data-portal="L41"]').first().click({ timeout: 3000 }).catch(() => {}); await page.waitForTimeout(600);
+  await check('portal builder: a business');
+  await ptbSheet('.ptb-details', 'portal builder: business details');
+  await ptbSheet('.ptb-rename', 'portal builder: a tab sheet');
+  await goto('/admin/clients/L40/portal?loading=1');
+  await check('portal builder skeleton');
+  }
+  if (only === 'portal') { await ctx.close(); continue; }
 
   if (!only || only === 'settings') {
   // Settings and Submissions (Prompt 12).

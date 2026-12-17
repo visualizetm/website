@@ -1,5 +1,9 @@
 /* The Visualize Dark token block. Declared once on .lay-root; see docs/TOKENS.md.
  * Injected through uiStyles (src/ui/index.js) by the app shells. */
+/** The six colours a client portal can wear (the portal builder's swatches, src/lib/portalBuilder.js). Each is one of the light
+ * theme's inks below, written once here and read by both, dark enough for white initials (luminance under 0.18). */
+export const PORTAL_SWATCHES = ['#6d28d9', '#047857', '#b45309', '#a91b1b', '#1d4ed8', '#4a433c'];
+const [SW_PURPLE, SW_GREEN, SW_AMBER, SW_RED, SW_BLUE, SW_SLATE] = PORTAL_SWATCHES;
 export const tokenStyles = `
   /* ══════════════════════════════════════════════════════════════
      VISUALIZE DARK design tokens (Prompt 2). Prefix --v-.
@@ -193,7 +197,7 @@ export const tokenStyles = `
     /* Lines */
     --v-border: rgba(26,22,19,0.10); --v-border-strong: rgba(26,22,19,0.20);
     /* Text: text-3 passes 4.5:1 on every surface (5.16 on surface-3) */
-    --v-text: #1a1613; --v-text-2: #4a433c; --v-text-3: #5f574e;
+    --v-text: #1a1613; --v-text-2: ${SW_SLATE}; --v-text-3: #5f574e;
     --v-text-inverse: var(--v-text);                 /* solid fills stay light, so their label is the dark text */
     /* Brand: the same red; as text it uses the won tone's dark red */
     --v-red-highlight: var(--v-status-won-text);
@@ -202,10 +206,10 @@ export const tokenStyles = `
     /* Semantic text retuned so every text-on-surface pairing passes 4.5:1; solids keep their hue with dark labels */
     --v-status-new-text: #8a3d0c;
     --v-status-progress-text: #1a44c2;
-    --v-status-callback-text: #6d28d9;
+    --v-status-callback-text: ${SW_PURPLE};
     --v-status-booked-text: #166534;
     --v-status-won-text: #9e2f28;      --v-status-won-soft: rgba(212,76,67,0.12);
-    --v-status-danger-solid: #f87171;  --v-status-danger-text: #a91b1b;  --v-status-danger-soft: rgba(239,68,68,0.12);
+    --v-status-danger-solid: #f87171;  --v-status-danger-text: ${SW_RED};  --v-status-danger-soft: rgba(239,68,68,0.12);
     --v-status-neutral-solid: #a3a3a3; --v-status-neutral-text: var(--v-text-3); --v-status-neutral-soft: rgba(26,22,19,0.06);
     /* Shadows: more spread, warm */
     --v-shadow-2: 0 6px 20px rgba(26,22,19,0.12), 0 0 0 1px var(--v-border);
@@ -215,8 +219,8 @@ export const tokenStyles = `
     --v-glass-bg: color-mix(in srgb, var(--v-bar) 62%, transparent);
     --v-glass-shadow: 0 10px 30px rgba(26,22,19,0.18), inset 0 1px 0 rgba(255,255,255,0.10);
     /* Charts (Prompt 15): darker fills so a bar reads 3:1 on the cream layers and a white label passes 4.5:1 on it */
-    --v-chart-1: var(--v-red-hover); --v-chart-2: #1d4ed8; --v-chart-3: #15803d;
-    --v-chart-4: #b45309; --v-chart-5: var(--v-status-callback-text); --v-chart-6: #047857;
+    --v-chart-1: var(--v-red-hover); --v-chart-2: ${SW_BLUE}; --v-chart-3: #15803d;
+    --v-chart-4: ${SW_AMBER}; --v-chart-5: var(--v-status-callback-text); --v-chart-6: ${SW_GREEN};
     --v-chart-text: var(--v-text-on-red);
     /* The sidebar stays Visualize black */
     --v-sidebar-bg: #0a0a0a; --v-sidebar-text: #fafafa; --v-sidebar-text-2: #cccccc; --v-sidebar-text-3: #8f8f8f;

@@ -108,5 +108,63 @@ const lists = [{ id: 'l1', name: 'Work', items: [{ id: 'a', text: 'Logo', share:
 eq(TR.normalizeChecklists(lists)[0].items.map(i => i.share), [true, true, false], 'share is kept as a boolean');
 eq(TRA.normalizeChecklists(lists), TR.normalizeChecklists(lists), 'the server mirror reads it the same');
 
+console.log('8. The builder, Rob\'s side (src/lib/portalBuilder.js).');
+const PB = await load('src/lib/portalBuilder.js');
+const acctLeads = [
+  { _id: 'H', business: 'Legacy Therapy', portal: { businesses: ['H', 'K', 'GONE', 'X'], code: { set: true } } },
+  { _id: 'K', business: 'Thomas Trucking', portal: { homeId: 'H', shown: false } },
+  { _id: 'X', business: 'Elsewhere', portal: { homeId: 'OTHER', shown: true } },
+  { _id: 'F', business: 'Free one', portal: {} },
+  { _id: 'C', business: 'Has a code', portal: { code: { set: true } } },
+  { _id: 'P', business: 'Has businesses', portal: { businesses: ['P', 'Q'] } },
+];
+const acct = PB.accountOf(acctLeads, 'K');
+eq([String(acct.home._id), acct.businesses.map(b => `${b.id}:${b.shown}:${b.home}`), acct.hasMain, acct.focus], ['H', ['H:true:true', 'K:false:false'], true, 'K'], 'the account from a linked record: its home, the businesses that really sit under it (a gone one and one under someone else left out), hidden kept as hidden');
+eq(PB.accountOf(acctLeads, 'F').businesses.length, 1, 'a client with no businesses is an account of one, no Main portal');
+eq(PB.accountOf(acctLeads, 'nope'), null, 'no record, no account');
+eq(PB.linkable(acctLeads, acctLeads[0]).map(l => l._id), ['F'], 'only a record with no code, no home elsewhere, not already here and no businesses of its own can be added');
+let L = { tabs: [{ id: 't1', name: 'Home', icon: 'home', blocks: [] }] };
+for (let i = 0; i < 5; i++) L = PB.addTab(L);
+eq(L.tabs.length, 4, 'four tabs at most');
+eq(new Set(L.tabs.map(t => t.icon)).size, 4, 'a new tab takes an icon no other tab has');
+L = PB.renameTab(L, L.tabs[1].id, { name: 'X'.repeat(40), icon: 'nope' });
+eq([L.tabs[1].name.length, PB.deleteTab({ tabs: [L.tabs[0]] }, L.tabs[0].id).tabs.length], [20, 1], 'a tab name is 20 at most, an unknown icon is ignored, the last tab cannot go');
+const types = ['heading', 'text', 'button', 'divider', 'card', 'tasks', 'projects'];
+let T = { tabs: [{ id: 'h', name: 'Home', icon: 'home', blocks: [] }] };
+for (const t of types) T = PB.addBlock(T, 'h', PB.newBlock(t));
+eq(B.sanitizeLayout(T, { check }).tabs[0].blocks.map(b => b.type), types, 'every new block the sheet makes goes through sanitizeLayout as it is');
+for (let i = 0; i < 40; i++) T = PB.addBlock(T, 'h', PB.newBlock('divider'));
+eq(T.tabs[0].blocks.length, 30, 'thirty blocks a tab at most');
+let M = { tabs: [{ id: 'h', name: 'Home', icon: 'home', blocks: ['a', 'b', 'c'].map(id => ({ ...PB.newBlock('divider'), id })) }] };
+eq(PB.moveBlock(M, 'h', 'a', -1).tabs[0].blocks.map(b => b.id), ['a', 'b', 'c'], 'the top block does not move up');
+eq(PB.moveBlock(M, 'h', 'a', 1).tabs[0].blocks.map(b => b.id), ['b', 'a', 'c'], 'down one place');
+eq(PB.moveBlock(M, 'h', 'c', 1).tabs[0].blocks.map(b => b.id), ['a', 'b', 'c'], 'the last block does not move down');
+eq(PB.removeBlock(M, 'h', 'b').tabs[0].blocks.map(b => b.id), ['a', 'c'], 'remove');
+eq(PB.updateBlock(M, 'h', 'b', { title: 'x' }).tabs[0].blocks[1].title, 'x', 'update');
+const btn = PB.newBlock('button');
+const toLink = PB.setAction(btn, 'link');
+eq([toLink.label, toLink.action, PB.blockNeeds(toLink)], ['Open', 'link', 'Needs a link'], 'a button set to Open a link: its words follow, it needs a link');
+eq(PB.blockNeeds({ ...toLink, url: 'https://example.com' }), '', 'with a link it is ready');
+eq(PB.setAction({ ...btn, label: 'My words' }, 'pay').label, 'My words', 'words Rob typed stay when the action changes');
+eq(PB.setAction({ ...toLink, url: 'https://x.com' }, 'pay').url, '', 'what the old action needed goes');
+eq(PB.blockNeeds(PB.setAction(btn, 'form')), 'Pick a form', 'a form button needs a form');
+eq(PB.actionOptions('business').some(a => a.id === 'business'), false, 'Open a business is a Main portal choice only');
+eq(PB.blockGroups('business').flatMap(g => g.types.map(t => t.id)).includes('needs'), false, 'Needs you and Businesses only on Main');
+eq(PB.blockRow({ type: 'card', ref: 'pay' }, { liveCards: ['meetings'] }).empty, true, 'a live card the client would not see right now: Empty right now on Rob\'s row');
+eq(PB.blockRow({ type: 'card', ref: 'meetings', title: '' }, { liveCards: ['meetings'] }), { title: 'Next call', kind: 'Live card: Next call', icon: 'LayersThree01', needs: '', empty: false }, 'a card row: its own name when Rob gave it no title');
+const tpl = { name: 'X', kind: 'business', layout: { tabs: [{ id: 'a', name: 'Home', icon: 'home', blocks: [{ ...PB.newBlock('divider'), id: 'z' }] }] } };
+const copied = PB.fromTemplate(tpl);
+ok(copied.tabs[0].id !== 'a' && copied.tabs[0].blocks[0].id !== 'z' && tpl.layout.tabs[0].id === 'a', 'a template is copied with new ids, never linked, and left as it was');
+eq(PB.asTemplate('Y'.repeat(80), 'main', T, many(25, () => ({}))).length, 20, 'twenty templates kept at most');
+eq(PB.asTemplate('Y'.repeat(80), 'main', T, [])[0].name.length, 60, 'a template name is 60 at most');
+eq(PB.templatesFor([{ kind: 'main' }, { kind: 'business' }], 'main').length, 1, 'the Main portal offers Main templates only');
+const shownAcct = PB.accountOf([{ ...acctLeads[0], portal: { businesses: ['H', 'K'] } }, { ...acctLeads[1], portal: { homeId: 'H', shown: true } }], 'H');
+const two = { tabs: [{ id: 'home', blocks: [] }, { id: 'money', blocks: [] }] };
+eq([PB.previewRel(shownAcct, 'main', two, 'home'), PB.previewRel(shownAcct, 'K', two, 'money', true), PB.previewRel(shownAcct, 'K', two, 'money', false), PB.previewRel(shownAcct, 'H', two, 'home')], ['', '/b/K/t/money', '/b/K/money', '/b/H'], 'the preview follows the portal and the tab: Main at the root, a business under /b/, a built tab under /t/, today\'s tabs by name');
+eq(PB.previewRel(acct, 'K', two, 'home'), null, 'a hidden business does not preview');
+eq(PB.previewRel(PB.accountOf(acctLeads, 'F'), 'F', two, 'money'), '/money', 'one business, no Main portal: no /b/');
+eq(PB.saveBody('H', 'main', { greet: 'Hi', intro: '', layout: two, custom: true }), { action: 'portal', op: 'save', id: 'H', main: { greet: 'Hi', intro: '', layout: two } }, 'a Main save sends greet, intro and layout');
+eq(Object.keys(PB.saveBody('K', 'business', { layout: two, look: {}, custom: false })).sort(), ['action', 'id', 'layout', 'look', 'op'], 'a business save sends its layout and its look');
+
 console.log(`\n${passes} passed, ${fails} failed`);
 process.exit(fails ? 1 : 0);

@@ -2,7 +2,7 @@
  *
  * Back goes up exactly one level in a fixed tree, whatever brought the screen up:
  *
- *   Home, Pipeline, Clients, Today (the four tabs) > record > sub screen (planner, tasks, docs, concepts, quote, compose, showcase, a new project) > the planner's post editor on a phone > sheet
+ *   Home, Pipeline, Clients, Today (the four tabs) > record > sub screen (planner, tasks, docs, concepts, quote, compose, showcase, portal, a new project) > the planner's post editor on a phone > sheet
  *   Home > a section list (Invoices, Quotes, Docs, Settings and the rest) > its record or editor; Today > Calendar; Home > Analytics, Notifications, Search
  *   Home > Quotes > a quote (/quotes/:id; the old /leads/:id/quote redirects there, quoteRedirect)
  *   Calls > Queue > Room; Summary backs to Calls
@@ -70,7 +70,7 @@ export function parentOf(rel, search = '') {
   if (p === '/calls/queue' || p === '/calls/summary') return '/calls';
   if (p.startsWith('/calls/')) return '/calls';
   // A record's sub screens back to the record; the record backs to its list (Leads is a section of the Calls hub).
-  if ((m = p.match(/^\/clients\/([^/]+)\/(planner|tasks|docs|showcase|requests)$/))) return recordPathOf('clients', m[1]);
+  if ((m = p.match(/^\/clients\/([^/]+)\/(planner|tasks|docs|showcase|requests|portal)$/))) return recordPathOf('clients', m[1]);
   // Custom forms: the builder (a new form or one form) backs to the record, whose Forms section lists them.
   if ((m = p.match(/^\/clients\/([^/]+)\/forms\/[^/]+$/))) return recordPathOf('clients', m[1]);
   // Planner v2: the editor on a phone is the planner's own sub screen, /clients/:id/planner/:postId, and backs to the planner.

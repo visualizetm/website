@@ -14,7 +14,7 @@ export const OverrideCtx = createContext(null);
 /** A business's badge: its initials on its colour, the letters in ink or paper, whichever reads on it. */
 export function BizBadge({ look, size = 40 }) {
   const hex = normalizeBrandColor(look?.color).hex;
-  const light = hex ? luminance(hex) > 0.4 : false;
+  const light = hex ? luminance(hex) > 0.18 : false;
   return <span className={`pa-badge${hex ? ' pa-mark--brand' : ''}${light ? ' is-light' : ''}`} style={{ '--pa-mark': `${size}px`, ...(hex ? { '--pa-brand': hex } : {}) }} aria-hidden="true">{look?.initials || 'V'}</span>;
 }
 
@@ -24,7 +24,7 @@ export function ClientMark({ client, size = 44 }) {
   const logo = safeHref(client?.logoUrl);
   const hex = normalizeBrandColor(client?.brandHex).hex;
   if (logo) return <span className="pa-mark pa-mark--logo img-fit img-fit--1x1 img-fit--contain" style={{ '--pa-mark': `${size}px` }}><img src={logo} alt={`${client?.business || 'Your'} logo`} width={size} height={size} /></span>;
-  const light = hex ? luminance(hex) > 0.4 : false;
+  const light = hex ? luminance(hex) > 0.18 : false;
   return <span className={`pa-mark${hex ? ' pa-mark--brand' : ''}${light ? ' is-light' : ''}`} style={{ '--pa-mark': `${size}px`, ...(hex ? { '--pa-brand': hex } : {}) }} aria-hidden="true">{initialsOf(client?.business)}</span>;
 }
 

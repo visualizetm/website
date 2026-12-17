@@ -86,6 +86,16 @@ console.log('formSendLink: the Send sheet\'s link');
   ok(formSendLink(noCode, '../x').noApp && !formSendLink(noCode, '../x').url.includes('next='), 'a form id off the pattern never rides as a next path');
   ok(formSendLink({ portal: { token: TOKEN, code: { hash: 'h', salt: 's' } } }, 'FM12b').url === formLink('FM12b'), 'the server shape (a hash) counts as a code set');
   ok(formSendLink(null, 'FM12b').noApp, 'no lead loaded yet: the plain link');
+  // The portal builder: a business linked under another client signs in with that client's code.
+  const homeLead = { _id: 'H1', portal: { token: TOKEN, code: { set: false } } };
+  const biz = { _id: 'B2', portal: { homeId: 'H1' } };
+  r = formSendLink(biz, 'FM12b', homeLead);
+  ok(r.setup && r.url === `https://app.visualizeclients.com/c/${TOKEN}?next=%2Fb%2FB2%2Fforms%2FFM12b`, 'a linked business: the home\'s setup link, its form under /b/ as the next path');
+  ok(safeNext(decodeURIComponent(new URL(r.url).searchParams.get('next'))) === '/b/B2/forms/FM12b', 'and that next passes the allowlist');
+  r = formSendLink(biz, 'FM12b', { ...homeLead, portal: { ...homeLead.portal, code: { set: true } } });
+  ok(r.url === 'https://app.visualizeclients.com/b/B2/forms/FM12b' && !r.setup && !r.url.includes(TOKEN), 'the home has a code: the plain /b/ link, no token');
+  ok(formSendLink(biz, 'FM12b', null).noApp && formSendLink(biz, 'FM12b', { _id: 'OTHER', portal: { token: TOKEN } }).noApp, 'no home, or a home that is not this business\'s: no setup link');
+  ok(!formSendLink(biz, 'FM12b', homeLead).url.includes('/forms/FM12b?') , 'the business\'s own token is never used');
 }
 
 console.log(`\n${passes} passed, ${fails} failed`);

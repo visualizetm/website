@@ -46,7 +46,7 @@ import { COPY } from '../shared/copy';
 export default function AppShell({
   activeNavId, counts, countsLoading, leads, leadsLoading, leadsError, onRetryLeads, onRefetchLeads, hasDetail, focusTask = false,
   onOpenSendSheet = null, drafts = null, draftsLoading = false,
-  onGo, onOpenLead, onOpenShowcase, onOpenPlanner, onOpenTasks, onOpenProjectNew, onOpenListFill, onNewLead, onNewClient, onNewOrder, onNewTask, onCapture, onLogout, projectOps = null, leadOps = null, onPatchLead, projects = [], posts = [], sets = [], lists = [], onOpenConcepts, onOpenQuote, onGoPath, onOpenCompose, onOpenListPicker, listOps = null, docsApi = null, quotesApi = null, styles, children,
+  onGo, onOpenLead, onOpenShowcase, onOpenPlanner, onOpenTasks, onOpenPortalBuilder, onOpenProjectNew, onOpenListFill, onNewLead, onNewClient, onNewOrder, onNewTask, onCapture, onLogout, projectOps = null, leadOps = null, onPatchLead, projects = [], posts = [], sets = [], lists = [], onOpenConcepts, onOpenQuote, onGoPath, onOpenCompose, onOpenListPicker, listOps = null, docsApi = null, quotesApi = null, styles, children,
 }) {
   const [keysOpen, setKeysOpen] = useState(false);
   const [collapsedPref, setCollapsed] = useState(() => readJSON(KEYS.collapsed, false));
@@ -190,13 +190,13 @@ export default function AppShell({
   const markReadRef = useCallback((ids) => markReadLive.current?.(ids), []);
   const openNotifRef = useRef(null); openNotifRef.current = openNotifications;
   const ctx = useMemo(() => ({
-    go, openRecord: openLead, openShowcase: onOpenShowcase, openPlanner: onOpenPlanner, openTasks: onOpenTasks, openCommand: () => setCmdOpen(true), openNotifications: () => openNotifRef.current?.(), notif: notifApi,
+    go, openRecord: openLead, openShowcase: onOpenShowcase, openPlanner: onOpenPlanner, openTasks: onOpenTasks, openPortalBuilder: onOpenPortalBuilder, openCommand: () => setCmdOpen(true), openNotifications: () => openNotifRef.current?.(), notif: notifApi,
     newLead: onNewLead, newClient: onNewClient, newOrder: onNewOrder, capture: onCapture, projectOps, leadOps, emails, refreshLeads: leadOps?.reload || onRefetchLeads, setTopBar, events, calendly, projects, posts, sets, health, healthLoaded, pushInfo, refreshHealth, profile, setProfile, appearance, saveAppearance,
     openConcepts: onOpenConcepts, openQuote: onOpenQuote, goPath: onGoPath, openCompose: onOpenCompose, openProjectNew: onOpenProjectNew, openListFill: onOpenListFill,
     openSendSheet: onOpenSendSheet, drafts, draftsLoading,
     lists, openListPicker: onOpenListPicker, listOps, docsApi, quotesApi, overview, overviewStrip, setOverview,
     counts: countsNow, countsLoading, notifications, todayUnread, readIds, markRead: markReadRef,
-  }), [notifApi, countsNow, countsLoading, notifications, todayUnread, readIds, markReadRef, onOpenSendSheet, drafts, draftsLoading, overview, overviewStrip, docsApi, quotesApi, go, openLead, onOpenShowcase, onOpenPlanner, onOpenTasks, onOpenConcepts, onOpenQuote, onGoPath, onOpenCompose, onOpenProjectNew, onOpenListFill, onOpenListPicker, listOps, lists, onNewLead, onNewClient, onNewOrder, onCapture, projectOps, leadOps, emails, onRefetchLeads, setTopBar, events, calendly, projects, posts, sets, health, profile, appearance, saveAppearance, healthLoaded, pushInfo, refreshHealth]);
+  }), [notifApi, countsNow, countsLoading, notifications, todayUnread, readIds, markReadRef, onOpenSendSheet, drafts, draftsLoading, overview, overviewStrip, docsApi, quotesApi, go, openLead, onOpenShowcase, onOpenPlanner, onOpenTasks, onOpenPortalBuilder, onOpenConcepts, onOpenQuote, onGoPath, onOpenCompose, onOpenProjectNew, onOpenListFill, onOpenListPicker, listOps, lists, onNewLead, onNewClient, onNewOrder, onCapture, projectOps, leadOps, emails, onRefetchLeads, setTopBar, events, calendly, projects, posts, sets, health, profile, appearance, saveAppearance, healthLoaded, pushInfo, refreshHealth]);
 
   /* Chrome mode (src/shell/chrome.js): tabs on a section root, focused on a record, an editor, a setup page or the call room. */
   const location = useLocation();

@@ -264,7 +264,7 @@ export default function AdminTasks({
   const saveEdit = async (l, t, fields) => {
     const o = ownerOf(l.ownerKey);
     const target = lists.find(x => x.id === fields.listId) || l;
-    const set = { text: fields.text, due: fields.due, remindAt: fields.remindAt, note: fields.note, notifiedAt: fields.due !== t.due ? '' : t.notifiedAt, client: !!fields.client, url: fields.client ? String(fields.url || '') : '' };
+    const set = { text: fields.text, due: fields.due, remindAt: fields.remindAt, note: fields.note, notifiedAt: fields.due !== t.due ? '' : t.notifiedAt, client: !!fields.client, share: !fields.client && !!fields.share, url: fields.client ? String(fields.url || '') : '' };
     if (target.key === l.key) return write(o, checklistsPatch(o.record, patchTask(o.record.checklists || [], t.id, set), ctx));
     /* Moved: out of one list (maybe another owner), into the other. */
     const removed = removeTask(o.record.checklists || [], t.id);

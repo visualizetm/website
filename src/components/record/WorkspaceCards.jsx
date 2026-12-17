@@ -100,7 +100,7 @@ function PortalAsks({ rec, ctx }) {
 }
 
 function PortalCard({ rec, ctx }) {
-  const { lead, readOnly, patch } = rec;
+  const { lead, readOnly, patch, shell } = rec;
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const st = portalStatus(lead);
@@ -109,7 +109,11 @@ function PortalCard({ rec, ctx }) {
   return (
     <>
       <CardShell id="portal" title="Portal" icon="Grid01" open={() => setOpen(true)} openLabel={label}
-        action={st.on || readOnly ? <Button variant="secondary" size="md" full onClick={() => setOpen(true)} className="rc-ws-btn">{label}</Button> : <Button variant="secondary" size="md" full onClick={generate} loading={busy} className="rc-ws-btn rc-ws-portal-gen">{COPY.empty['clients.portal'].action}</Button>}>
+        action={<>
+          {st.on || readOnly ? <Button variant="secondary" size="md" full onClick={() => setOpen(true)} className="rc-ws-btn">{label}</Button> : <Button variant="secondary" size="md" full onClick={generate} loading={busy} className="rc-ws-btn rc-ws-portal-gen">{COPY.empty['clients.portal'].action}</Button>}
+          {/* The portal builder: every portal on this client's account, from blocks (/clients/:id/portal). */}
+          {!readOnly && <Button variant="ghost" size="md" full icon="LayoutAlt01" onClick={() => shell?.openPortalBuilder?.(lead)} className="rc-ws-btn rc-ws-edit-portal">Edit portal</Button>}
+        </>}>
         <div className="rc-ws-row">
           <Pill tone={st.on ? 'booked' : 'neutral'} label={st.on ? 'Link on' : 'No link'} size="sm" icon={false} variant="soft" />
           {st.on && st.pinned && <Pill tone="progress" label="PIN" size="sm" icon={false} variant="soft" />}

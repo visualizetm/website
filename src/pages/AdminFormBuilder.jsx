@@ -183,7 +183,7 @@ function BuilderSkeleton({ phone }) {
   );
 }
 
-export default function AdminFormBuilder({ formId = '', templateId = '', lead = null, loading = false, onBack }) {
+export default function AdminFormBuilder({ formId = '', templateId = '', lead = null, home = null, loading = false, onBack }) {
   const shell = useShell(); const toast = useToast();
   const push = usePushRel();
   const [confirm, confirmEl] = useConfirm();
@@ -251,7 +251,7 @@ export default function AdminFormBuilder({ formId = '', templateId = '', lead = 
   const set = (p) => setDraft(d => ({ ...d, ...p }));
 
   const first = firstNameFor(lead);
-  const link = formSendLink(lead, formId);
+  const link = formSendLink(lead, formId, home); // a business under another client goes out on that client's setup link
   const url = link.url;
   const { selId: step, open: openStep, close: closeStep } = useSelection('form-step');
   const inStep = phone && !!step && STEPS.some(s => s.id === step) && phase === 'ready';

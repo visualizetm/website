@@ -28,6 +28,7 @@ import { isWeakCode, codeShape } from '../src/shared/clientCode.js';
 import { slidesOf } from '../src/shared/slides.js';
 import { dealOf } from '../api/_lib/deal.js';
 import { formsStore, formsAdminHandler, formsDoorHandler } from './audit-forms-fixtures.mjs';
+import { sanitizeLayout, sanitizeLook, sanitizeMain, sanitizeTemplates } from '../src/shared/portalBlocks.js';
 /* Billy's Call Room: the mocked caller endpoints answer through the server's own whitelist, so the screens see the shapes production sends. */
 import { callerLead, callerList, callerBooked, callerMay } from '../api/_lib/callerView.js';
 // Hostile fixtures: very long unbroken + slash-joined names, long emails.
@@ -832,7 +833,7 @@ export const PORTAL_PIN_RESOLVE = { ...PORTAL_RESOLVE, cards: [...PORTAL_RESOLVE
 export const PORTAL_PIN = '1234';
 /* The portal builder's fixtures: the Main portal's answer, and each business's own read (?biz=). */
 const ACCT_PAY = [{ id: 'card', name: 'Card or Apple Pay', line: 'Pay securely through Stripe', url: 'https://buy.stripe.com/fixture-legacy' }, { id: 'zelle', name: 'Zelle', line: "Send it here and I'll confirm", copy: 'contact@visualizeclients.com', kind: 'email' }, { id: 'cashapp', name: 'Cash App', line: '$visualize, the amount filled in', url: 'https://cash.app/$visualize/150' }, { id: 'venmo', name: 'Venmo', line: '@visualize, the amount filled in', url: 'https://venmo.com/u/visualize?txn=pay&amount=150' }];
-export const ACCT_LOOKS = { L40: { short: 'Legacy Therapy', initials: 'LT', color: '#6d28d9', status: 'Supervision site: Build' }, L41: { short: 'Thomas Trucking', initials: 'TT', color: '#0f766e', status: 'Getting started' } };
+export const ACCT_LOOKS = { L40: { short: 'Legacy Therapy', initials: 'LT', color: '#6d28d9', status: 'Supervision site: Build' }, L41: { short: 'Thomas Trucking', initials: 'TT', color: '#047857', status: 'Getting started' } };
 const ACCT_CLIENT = { firstName: 'Sharon', business: 'Legacy Therapy & Supervision', logoUrl: '', brandHex: '#6d28d9' };
 const card = (id) => PORTAL_RESOLVE.cards.find(c => c.id === id);
 export const ACCOUNT_RESOLVE = {
@@ -853,11 +854,66 @@ export const ACCOUNT_RESOLVE = {
   ] }] } },
   client: ACCT_CLIENT, cards: ['contact', 'book', 'meetings', 'pay'].map(card), paid: false,
 };
+/* The portal builder, Rob's side: Sharon's two records as the CRM holds them. Served only on her record and builder paths
+ * (/clients/L40, /clients/L41 and their /portal), so every other audit reads the same nineteen leads it always has. Each test
+ * gets a fresh copy (acctLeads()), and the builder's ops write into it the way call-leads' portalBuilder does. */
+const ACCT_CHECK = { url: (v) => (/^https:\/\//i.test(v) ? v : ''), file: (v) => (/^https:\/\/res\.cloudinary\.com\//i.test(v) ? v : '') };
+export const acctLeads = () => [
+  { _id: 'L40', business: 'Legacy Therapy & Supervision', askFor: 'Sharon Thomas-Parker', stage: 'client', clientSince: '2026-09-01T12:00:00.000Z', callStatus: 'booked', email: 'sharon@example.com', phone: '(302) 555-0140', industry: 'Therapy', createdAt: '2026-08-20T12:00:00.000Z',
+    brand: { primary: '#6d28d9' },
+    portal: { token: 'prtlL40setuptoken0123456789', sentAt: '2026-09-02T12:00:00.000Z', views: 12, code: { set: true, setAt: '2026-09-03T12:00:00.000Z', locked: false, lockedUntil: '', fails: 0 }, businesses: ['L40', 'L41'], look: { short: 'Legacy Therapy', initials: 'LT', color: '#6d28d9', status: 'Supervision site: Build' }, main: { greet: 'Hi Sharon', intro: 'Everything across your two businesses, in one place.' } },
+    checklists: [{ id: 'cl40', name: 'Tasks', templateId: '', items: [
+      { id: 'c40a', text: 'Send the supervision hours', done: false, client: true, order: 0, due: '2026-12-21T14:00:00.000Z' },
+      { id: 'c40b', text: 'Build the booking page', done: false, share: true, pinned: true, order: 1 },
+    ] }] },
+  { _id: 'L41', business: 'Thomas Trucking', askFor: 'Sharon Thomas-Parker', stage: 'client', clientSince: '2026-11-20T12:00:00.000Z', callStatus: 'booked', email: '', phone: '', industry: 'Trucking', createdAt: '2026-11-18T12:00:00.000Z',
+    portal: { homeId: 'L40', shown: true, look: { short: 'Thomas Trucking', initials: 'TT', color: '#047857', status: 'Getting started' }, layout: null },
+    checklists: [{ id: 'tl1', name: 'Tasks', templateId: '', items: [
+      { id: 'ti1', text: 'Send me your DOT number', done: false, client: true, order: 0, due: '2026-12-22T14:00:00.000Z' },
+      { id: 'ti2', text: 'Order the trailer wrap', done: false, share: true, pinned: true, order: 1 },
+    ] }] },
+  { _id: 'L42', business: 'Harbor Bakery', askFor: 'Dana', stage: 'client', clientSince: '2026-10-01T12:00:00.000Z', callStatus: 'booked', email: '', phone: '', createdAt: '2026-09-20T12:00:00.000Z', portal: {} },
+];
+let ACCT_DB = null;
+let ACCT_TEMPLATES = [];
+export const resetAcct = () => { ACCT_DB = acctLeads(); ACCT_DB[1].portal.layout = JSON.parse(JSON.stringify(ACCT_BIZ.L41.layout)); ACCT_TEMPLATES = []; };
+export const acctDb = () => { if (!ACCT_DB) resetAcct(); return ACCT_DB; };
+export const acctPath = (url) => /\/clients\/L4[012](?:\/portal)?(?:[/?#]|$)/.test(String(url || ''));
+/** call-leads' action: 'portal' as the server answers it, on the fixture copy. */
+export function acctOp(b) {
+  const db = acctDb();
+  const find = (id) => db.find(l => l._id === String(id || ''));
+  if (b.op === 'templates') { ACCT_TEMPLATES = sanitizeTemplates(b.templates, { check: ACCT_CHECK }); return { status: 200, body: { ok: true, templates: ACCT_TEMPLATES } }; }
+  const lead = find(b.id);
+  if (!lead) return { status: 404, body: { error: 'not found' } };
+  lead.portal = lead.portal || {};
+  if (b.op === 'save') {
+    const out = { ok: true };
+    if (b.layout !== undefined) { const l = sanitizeLayout(b.layout, { kind: 'business', check: ACCT_CHECK }); if (!l) return { status: 400, body: { error: 'a portal needs at least one tab' } }; lead.portal.layout = l; out.layout = l; }
+    if (b.look !== undefined) { lead.portal.look = sanitizeLook(b.look); out.look = lead.portal.look; }
+    if (b.main !== undefined) { lead.portal.main = sanitizeMain(b.main, { check: ACCT_CHECK }); out.main = lead.portal.main; }
+    return { status: 200, body: out };
+  }
+  if (b.op === 'reset') { if (b.which === 'main') { if (lead.portal.main) delete lead.portal.main.layout; } else lead.portal.layout = null; return { status: 200, body: { ok: true, layout: b.which === 'main' ? sanitizeMain({}).layout : { tabs: [{ id: 'home', name: 'Home', icon: 'home', blocks: [] }, { id: 'project', name: 'Project', icon: 'project', blocks: [] }, { id: 'money', name: 'Money', icon: 'money', blocks: [] }, { id: 'files', name: 'Files', icon: 'files', blocks: [] }] } } }; }
+  const ids = lead.portal.businesses?.length ? lead.portal.businesses : [lead._id];
+  if (b.op === 'link') {
+    let target;
+    if (b.create) { target = { _id: `L4${db.length}`, business: String(b.create.business || ''), askFor: String(b.create.name || ''), stage: 'lead', callStatus: 'new', createdAt: NOW_ISO, portal: { homeId: lead._id, shown: true }, checklists: [] }; db.push(target); }
+    else { target = find(b.leadId); if (!target) return { status: 404, body: { error: 'not found' } }; target.portal = { ...(target.portal || {}), homeId: lead._id, shown: true }; }
+    lead.portal.businesses = [...new Set([...ids, target._id])];
+    return { status: 200, body: { ok: true, businesses: lead.portal.businesses, leadId: target._id, created: !!b.create } };
+  }
+  const target = find(b.leadId);
+  if (!target || target.portal?.homeId !== lead._id) return { status: 404, body: { error: 'not found' } };
+  if (b.op === 'shown') { target.portal.shown = b.shown === true; return { status: 200, body: { ok: true, shown: target.portal.shown } }; }
+  if (b.op === 'unlink') { target.portal.homeId = ''; target.portal.shown = false; lead.portal.businesses = ids.filter(x => x !== target._id); return { status: 200, body: { ok: true, businesses: lead.portal.businesses } }; }
+  return { status: 400, body: { error: 'unknown op' } };
+}
 /** Each business's own read: L40 keeps today's four tabs (no layout) with its look; L41 is the portal Rob built. */
 export const ACCT_BIZ = {
   L40: { ...PORTAL_RESOLVE, client: ACCT_CLIENT, look: ACCT_LOOKS.L40 },
   L41: {
-    client: { firstName: 'Sharon', business: 'Thomas Trucking', logoUrl: '', brandHex: '#0f766e' },
+    client: { firstName: 'Sharon', business: 'Thomas Trucking', logoUrl: '', brandHex: '#047857' },
     cards: ['home', 'contact', 'book', 'meetings', 'pay', 'invoices', 'documents'].map(card).map(c => (c.id === 'pay' ? { ...c, label: 'Setup fee', amountText: '$300', amount: 300, plan: false } : c)),
     pinned: false, unlocked: true, paid: false, look: ACCT_LOOKS.L41,
     layout: { tabs: [
@@ -880,6 +936,37 @@ export const ACCT_BIZ = {
     projects: [{ name: 'Trailer wrap', stage: 'Design', pct: 40, current: true }],
   },
 };
+/** Sharon's door over the fixture copy, the way portalAnswer reads it: Main only while two or more businesses are shown, a business
+ * that is hidden or not hers is null (the one 404), and each business carries what Rob saved (look, layout) and the ticks she made. */
+export function acctRead(biz) {
+  const db = acctDb(); const home = db[0];
+  const shown = (home.portal.businesses || ['L40']).filter(id => id === 'L40' || db.some(l => l._id === id && l.portal?.homeId === 'L40' && l.portal?.shown === true));
+  const live = (id) => {
+    const base = ACCT_BIZ[id]; const lead = db.find(l => l._id === id); if (!base || !lead) return null;
+    const out = { ...base, look: lead.portal?.look || base.look };
+    if (lead.portal?.layout) out.layout = lead.portal.layout; else delete out.layout;
+    const items = (lead.checklists || []).flatMap(c => c.items || []);
+    if (out.tasks) out.tasks = { ...out.tasks, mine: out.tasks.mine.map(t => { const it = items.find(i => i.id === t.itemId); return it ? { ...t, done: !!it.done } : t; }) };
+    return out;
+  };
+  if (biz) return shown.includes(String(biz)) ? live(String(biz)) : null;
+  if (shown.length < 2) return live('L40');
+  const ticked = (n) => n.kind === 'task' && db.some(l => (l.checklists || []).some(c => (c.items || []).some(i => i.id === n.itemId && i.done)));
+  const needs = ACCOUNT_RESOLVE.account.needs.filter(n => shown.includes(n.biz) && !ticked(n));
+  const businesses = shown.map(id => ({ id, look: db.find(l => l._id === id).portal.look, needsCount: needs.filter(n => n.biz === id).length }));
+  const main = home.portal.main || {};
+  return { ...ACCOUNT_RESOLVE, account: { ...ACCOUNT_RESOLVE.account, greet: main.greet || ACCOUNT_RESOLVE.account.greet, intro: main.intro ?? ACCOUNT_RESOLVE.account.intro, businesses, needs }, main: { layout: main.layout || ACCOUNT_RESOLVE.main.layout } };
+}
+/** task_done on the fixture copy: only a client item on a business she can open, done and doneAt and nothing else. */
+export function acctTick(b) {
+  const biz = String(b.biz || 'L40');
+  if (!acctRead(biz === 'L40' ? '' : biz) && biz !== 'L40') return { status: 404, body: { error: 'not found' } };
+  const lead = acctDb().find(l => l._id === biz);
+  const item = (lead?.checklists || []).find(c => c.id === String(b.listId || ''))?.items?.find(i => i.id === String(b.itemId || ''));
+  if (!item || item.client !== true) return { status: 404, body: { error: 'not found' } };
+  item.done = b.done === true; item.doneAt = item.done ? new Date().toISOString() : '';
+  return { status: 200, body: { ok: true, done: item.done, doneAt: item.doneAt } };
+}
 export const REVIEW_RESOLVE = { business: 'Lead Business 12', firstName: 'Damian', logoUrl: '/showcase/fixtures/logo.svg', brandHex: '#1d4ed8', googleReviewUrl: 'https://g.page/r/visualize-studio/review', back: '/c/prtlTESTtoken0123456789abcd' };
 
 /* ── Billy's Call Room (part 1): the caller endpoints over a small pile of leads of their own ─────────────────────────
@@ -1012,6 +1099,7 @@ export function googleEventsMock(now = Date.now()) {
   ];
 }
 export async function mockRoutes(page, opts = {}) {
+  resetAcct(); // the portal builder's fixture account, fresh for each page
   globalThis.__gcalMockState = opts.gcal || 'not-connected';
   const empty = new Set(opts.empty || []);
   const failing = new Set(opts.fail || []);
@@ -1074,9 +1162,14 @@ export async function mockRoutes(page, opts = {}) {
     return r.fulfill({ status: out.status, contentType: 'application/json', body: JSON.stringify(out.body) });
   });
   await page.route('**/api/admin/call-leads**', (r) => {
-    if (r.request().method() === 'GET') return respond(r, 'leads', PAYLOADS.leads());
+    if (r.request().method() === 'GET') {
+      if (/[?&]portalTemplates=1/.test(r.request().url())) return r.fulfill(json({ templates: ACCT_TEMPLATES }));
+      return respond(r, 'leads', acctPath(page.url()) ? { items: [...leads, ...acctDb()] } : PAYLOADS.leads());
+    }
     /* The Google Calendar job: Invite and Retry answer as the server does; nothing here reaches Google. */
     let b = {}; try { b = JSON.parse(r.request().postData() || '{}'); } catch { b = {}; }
+    /* The portal builder's ops on Sharon's fixture account. */
+    if (b.action === 'portal') { const out = acctOp(b); return r.fulfill({ ...json(out.body), status: out.status }); }
     if (b.action === 'gcal-invite') { const l = leads.find(x => x._id === b.id); return r.fulfill(json(l?.email ? { ok: true, invitedAt: NOW_ISO, to: l.email } : { error: 'No email on file.' }, l?.email ? 200 : 400)); }
     /* Task to Google (Calendar job): the task row's Retry answers with the lists, the event now on Google. */
     if (b.action === 'gcal-task-retry') { const l = leads.find(x => x._id === b.id); const lists = (l?.checklists || []).map(c => ({ ...c, items: (c.items || []).map(i => (i.gcalPending ? { ...i, gcalPending: '', gcalEventId: 'evtTASKRETRY' } : i)) })); return r.fulfill(json({ ok: true, checklists: lists })); }
@@ -1151,7 +1244,7 @@ export async function mockRoutes(page, opts = {}) {
     if (r.request().method() === 'POST') return r.fulfill(json({ ok: true, code: { set: false, setAt: '', locked: false, lockedUntil: '', fails: 0 } }));
     const view = u.searchParams.get('view'); const id = u.searchParams.get('id');
     if (view === 'portal' && id === 'L12') return r.fulfill(json(PORTAL_RESOLVE));
-    if (view === 'portal' && id === 'L40') { const biz = u.searchParams.get('biz'); if (!biz) return r.fulfill(json(ACCOUNT_RESOLVE)); if (ACCT_BIZ[biz]) return r.fulfill(json(ACCT_BIZ[biz])); } // the portal builder: Sharon's account
+    if (view === 'portal' && id === 'L40') { const out = acctRead(u.searchParams.get('biz') || ''); if (out) return r.fulfill(json(out)); } // the portal builder: Sharon's account
     const pl = leads.find(l => l._id === id && l.planner?.enabled);
     if (view === 'planner' && pl) return r.fulfill(json(plannerPayload(pl, u.searchParams.get('month') || THIS_MONTH)));
     return r.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ error: 'not found' }) });
@@ -1195,7 +1288,7 @@ export async function mockRoutes(page, opts = {}) {
     return r.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ error: 'not found' }) });
   });
   /* Client portal: the public /api/portal door by the fixture token; the pin door answers the fixture PIN with an unlock and 401 otherwise. `?pin=1` on the page URL is the audit's way to the locked state. */
-  await page.route('**/api/portal**', async (r) => { const u = new URL(r.request().url()); const token = await appSession(r); if (!token) return r.fulfill(signInFirst()); const acct = token === PORTAL_ACCT_TOKEN; if (token !== PORTAL_TOKEN && !acct) return r.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ error: 'not found' }) }); if (r.request().method() === 'POST') { let body = {}; try { body = JSON.parse(r.request().postData() || '{}'); } catch { body = {}; } if (body.action === 'task_done') return r.fulfill(json({ ok: true, done: !!body.done, doneAt: body.done ? new Date().toISOString() : '' })); if (String(body.action || '').startsWith('form_')) { if (failing.has('forms')) return r.fulfill(fail()); const out = formsDoorHandler(formStore, body, { empty: empty.has('forms') || /[?&]empty=1/.test(page.url()) }); return r.fulfill({ ...json(out.body), status: out.status }); } if (body.action === 'approve') return r.fulfill(json({ ok: true, item: { id: body.id, status: body.decision, note: body.note || '' } })); if (body.action === 'push_on' || body.action === 'push_off') return r.fulfill(json({ ok: true, on: body.action === 'push_on', devices: body.action === 'push_on' ? 1 : 0 })); if (body.action === 'site_change') return r.fulfill(json({ ok: true, recent: [{ id: 'sc3', text: String(body.text || '').slice(0, 80), at: new Date().toISOString(), image: !!body.image, done: false }], line: "Got it. I'll take a look and let you know when it's live." })); if (body.action === 'reorder') return r.fulfill(json({ ok: true, summary: 'order', subtotalText: '$40', line: "Got it. I'll send you a payment link." })); if (body.action === 'message') return r.fulfill(json({ ok: true })); if (body.action === 'review') return r.fulfill(json({ ok: true })); if (body.action === 'call_request') return PORTAL_TIMES().includes(body.start) ? r.fulfill(json({ ok: true, request: body.start })) : r.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ error: 'that time is not open' }) }); const pin = String(body.pin || ''); return pin === PORTAL_PIN ? r.fulfill(json({ unlock: '9999999999999.fixtureunlock' })) : r.fulfill({ status: 401, contentType: 'application/json', body: JSON.stringify({ error: 'That PIN is not it.' }) }); } if (u.searchParams.get('view') === 'times') return r.fulfill(json({ slots: PORTAL_TIMES() })); if (acct) { const biz = u.searchParams.get('biz'); if (!biz) return r.fulfill(json(ACCOUNT_RESOLVE)); return ACCT_BIZ[biz] ? r.fulfill(json(ACCT_BIZ[biz])) : r.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ error: 'not found' }) }); } const locked = page.url().includes('pin=1') && !u.searchParams.get('unlock'); return r.fulfill(json(locked ? PORTAL_PIN_RESOLVE : page.url().includes('paid=1') ? PORTAL_PAID_RESOLVE : (/[?&]empty=1/.test(page.url()) ? PORTAL_EMPTY_RESOLVE : PORTAL_RESOLVE))); });
+  await page.route('**/api/portal**', async (r) => { const u = new URL(r.request().url()); const token = await appSession(r); if (!token) return r.fulfill(signInFirst()); const acct = token === PORTAL_ACCT_TOKEN; if (token !== PORTAL_TOKEN && !acct) return r.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ error: 'not found' }) }); if (r.request().method() === 'POST') { let body = {}; try { body = JSON.parse(r.request().postData() || '{}'); } catch { body = {}; } if (body.action === 'task_done') { if (!acct) return r.fulfill(json({ ok: true, done: !!body.done, doneAt: body.done ? new Date().toISOString() : '' })); const out = acctTick({ ...body, biz: u.searchParams.has('biz') ? u.searchParams.get('biz') : body.biz }); return r.fulfill({ ...json(out.body), status: out.status }); } if (String(body.action || '').startsWith('form_')) { if (failing.has('forms')) return r.fulfill(fail()); const out = formsDoorHandler(formStore, body, { empty: empty.has('forms') || /[?&]empty=1/.test(page.url()) }); return r.fulfill({ ...json(out.body), status: out.status }); } if (body.action === 'approve') return r.fulfill(json({ ok: true, item: { id: body.id, status: body.decision, note: body.note || '' } })); if (body.action === 'push_on' || body.action === 'push_off') return r.fulfill(json({ ok: true, on: body.action === 'push_on', devices: body.action === 'push_on' ? 1 : 0 })); if (body.action === 'site_change') return r.fulfill(json({ ok: true, recent: [{ id: 'sc3', text: String(body.text || '').slice(0, 80), at: new Date().toISOString(), image: !!body.image, done: false }], line: "Got it. I'll take a look and let you know when it's live." })); if (body.action === 'reorder') return r.fulfill(json({ ok: true, summary: 'order', subtotalText: '$40', line: "Got it. I'll send you a payment link." })); if (body.action === 'message') return r.fulfill(json({ ok: true })); if (body.action === 'review') return r.fulfill(json({ ok: true })); if (body.action === 'call_request') return PORTAL_TIMES().includes(body.start) ? r.fulfill(json({ ok: true, request: body.start })) : r.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ error: 'that time is not open' }) }); const pin = String(body.pin || ''); return pin === PORTAL_PIN ? r.fulfill(json({ unlock: '9999999999999.fixtureunlock' })) : r.fulfill({ status: 401, contentType: 'application/json', body: JSON.stringify({ error: 'That PIN is not it.' }) }); } if (u.searchParams.get('view') === 'times') return r.fulfill(json({ slots: PORTAL_TIMES() })); if (acct) { const out = acctRead(u.searchParams.get('biz') || ''); return out ? r.fulfill(json(out)) : r.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ error: 'not found' }) }); } const locked = page.url().includes('pin=1') && !u.searchParams.get('unlock'); return r.fulfill(json(locked ? PORTAL_PIN_RESOLVE : page.url().includes('paid=1') ? PORTAL_PAID_RESOLVE : (/[?&]empty=1/.test(page.url()) ? PORTAL_EMPTY_RESOLVE : PORTAL_RESOLVE))); });
   await page.route('**/api/review**', (r) => { const u = new URL(r.request().url()); const token = u.searchParams.get('token') || ''; if (token !== REVIEW_TOKEN) return r.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ error: 'not found' }) }); if (r.request().method() === 'POST') return r.fulfill(json({ ok: true })); return r.fulfill(json(REVIEW_RESOLVE)); });
   await page.route('**/api/admin/analytics**', (r) => { if (failing.has('analytics')) return r.fulfill(fail()); const range = new URL(r.request().url()).searchParams.get('range') || 'month'; return r.fulfill(json(empty.has('analytics') ? computeAnalytics([], [], { range }) : computeAnalytics(leads, projects, { range }))); });
   await page.route('**/api/admin/lists**', (r) => {

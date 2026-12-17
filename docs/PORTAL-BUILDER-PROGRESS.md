@@ -32,4 +32,14 @@ docs/PORTAL-BUILDER-DECISIONS.md.
   mkt-portal-biz, mkt-portal-biz-money, mkt-portal-biz-default, mkt-app-preview-main, mkt-app-preview-biz.
 - Tests: back-test 250 (pure), forms-link-lib-test 51, portal-test 322, portal-app-test 84.
 
-Next: milestone 4, Rob's builder at /clients/:id/portal.
+## Milestone 4: Rob's builder (done)
+
+- src/pages/AdminPortalBuilder.jsx at /clients/:id/portal (a sub screen of the record; backTree and back-test 251) over the
+  pure src/lib/portalBuilder.js: the portals list, Editing, Tabs (n of 4), Blocks (move, edit sheet, Add a block grid with
+  Your blocks, Live blocks and Your templates), Business details or Header text, Add a business, Save as a template, Reset to
+  default, autosave with the SaveChip, the preview iframe beside it on a computer and a Preview sheet on a phone.
+- The record's Portal card gains Edit portal; the task sheet gains Show it to them (`share`); formSendLink knows a linked lead.
+- audit-screens: portal-builder-main, -biz, -add, -block, -details, -addbiz; layout-audit's portal block.
+- Tests: portal-blocks-test 127 (the builder's pure half), forms-link-lib-test 56, back-test 251.
+
+Next: milestone 5, scripts/portal-builder-ui-test.mjs, the docs and every audit.

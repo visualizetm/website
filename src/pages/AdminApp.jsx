@@ -59,6 +59,7 @@ const loaders = {
   docs: () => import('./AdminDocs'),
   formBuilder: () => import('./AdminFormBuilder'),
   requests: () => import('../components/forms/RequestsScreen'),
+  portalBuilder: () => import('./AdminPortalBuilder'),
   pipeline: () => import('./AdminPipeline'),
   tasksAll: () => import('./AdminTasksHome'),
   overview: () => import('./AdminOverview'),
@@ -91,6 +92,7 @@ const AdminDoc = lazy(loaders.docEditor);
 const AdminDocs = lazy(loaders.docs);
 const AdminFormBuilder = lazy(loaders.formBuilder);
 const RequestsScreen = lazy(loaders.requests);
+const AdminPortalBuilder = lazy(loaders.portalBuilder);
 const AdminPipeline = lazy(loaders.pipeline);
 const AdminTasksHome = lazy(loaders.tasksAll);
 const AdminOverview = lazy(loaders.overview);
@@ -509,6 +511,7 @@ export default function AdminApp() {
     if (/^\/docs\/[^/]+$/.test(p)) return 'docEditor';
     if (/^\/clients\/[^/]+\/docs$/.test(p)) return 'clientDocs';
     if (/^\/clients\/[^/]+\/forms\/[^/]+$/.test(p)) return 'formBuilder';
+    if (/^\/clients\/[^/]+\/portal$/.test(p)) return 'portalBuilder';
     if (/^\/clients\/[^/]+\/requests$/.test(p) || p === '/requests') return 'requests';
     if (p === '/docs') return 'docs';
     if (p.startsWith('/clients')) return 'clients';
@@ -560,6 +563,8 @@ export default function AdminApp() {
   // Custom forms: /clients/:id/forms/new and /clients/:id/forms/:formId (the builder); /clients/:id/requests and /requests.
   const [, formLeadId = '', formId = ''] = relPath.match(/^\/clients\/([^/]+)\/forms\/([^/]+)$/) || [];
   const requestsLeadId = (relPath.match(/^\/clients\/([^/]+)\/requests$/) || [])[1] || '';
+  // The portal builder: /clients/:id/portal, every portal on the client's account.
+  const portalBuilderId = decodeURIComponent((relPath.match(/^\/clients\/([^/]+)\/portal$/) || [])[1] || '');
   // /clients/:id/projects/new and /projects/new (nothing computer only): the new project page; /lists/:id/fill: fill from filters.
   const projectNewLeadId = (relPath.match(/^\/clients\/([^/]+)\/projects\/new$/) || [])[1] || '';
   const listFillId = (relPath.match(/^\/lists\/([^/]+)\/fill$/) || [])[1] || '';
@@ -600,6 +605,7 @@ export default function AdminApp() {
   // The editors and the setup pages: each a push from the screen it leaves.
   const openShowcase = useCallback((lead) => { push(`${BASE}/clients/${lead._id}/showcase`, { selectedId: lead._id }); }, [push]);
   const openPlanner = useCallback((lead, month) => { push(`${BASE}/clients/${lead._id}/planner${month ? `?month=${month}` : ''}`, { selectedId: lead._id }); }, [push]);
+  const openPortalBuilder = useCallback((lead) => { push(`${BASE}/clients/${lead._id}/portal`, { selectedId: lead._id }); }, [push]);
   const openTasks = useCallback((lead, project) => { push(`${BASE}/clients/${lead._id}/tasks${project ? `?project=${project._id}` : ''}`, { selectedId: lead._id }); }, [push]);
   const openConcepts = useCallback((lead, setId) => { push(`${BASE}/leads/${lead._id}/concepts${setId ? `?set=${setId}` : ''}`, { selectedId: lead._id }); }, [push]);
   /* The quote builder (prompt 2 of 3): a push from the record, the price presenter or the room; ?pkg= seeds the lines with a package. */
@@ -648,7 +654,7 @@ export default function AdminApp() {
   /* New task (prompt 3 of 3): the quick add picks a client, then the task sheet (due chips, the reminder on) writes it into that record's checklists through taskWrite. */
   const [newTask, setNewTask] = useState(null); // null | 'pick' | 'compose' (the Today tab's +) | the lead
   const saveNewTask = useCallback(async (lead, v) => {
-    const lists = addTask(lead.checklists || [], v.listId || '', { text: v.text, due: v.due, remindAt: v.remindAt, note: v.note, client: v.client, url: v.url, gcal: !!v.gcal, source: 'manual', listName: 'Tasks' });
+    const lists = addTask(lead.checklists || [], v.listId || '', { text: v.text, due: v.due, remindAt: v.remindAt, note: v.note, client: v.client, share: !v.client && !!v.share, url: v.url, gcal: !!v.gcal, source: 'manual', listName: 'Tasks' });
     return patchCallLead(lead._id, checklistsPatch(lead, lists, { projects: projectsRef.current, sets: setsRef.current }));
   }, [patchCallLead]);
   const [pickingDoc, setPickingDoc] = useState(false);
@@ -908,7 +914,7 @@ export default function AdminApp() {
   return (
     <ToastProvider>
     <AppShell focusTask={newTask === 'compose'} activeNavId={activeNav.id} counts={counts} funnel={funnel} countsLoading={callLeadsLoading || forceLoading} leads={V.leads} leadsLoading={callLeadsLoading || forceLoading} onRefetchLeads={loadCallLeads}
-      leadsError={errors.leads} onRetryLeads={loadCallLeads} posts={V.posts} hasDetail={!!hasDetail} onGo={goNav} onOpenSendSheet={openSendSheet} drafts={drafts} draftsLoading={draftsLoading} onOpenLead={openLead} onOpenShowcase={openShowcase} onOpenPlanner={openPlanner} onOpenTasks={openTasks} onOpenConcepts={openConcepts} onOpenQuote={openQuote} quotesApi={quotesApi} onGoPath={goPath} onOpenCompose={openCompose} docsApi={docsApi} onOpenProjectNew={openProjectNew} onOpenListFill={openListFill} sets={V.sets} lists={V.lists} onOpenListPicker={openListPicker} listOps={listOps} onNewLead={newLead} onNewTask={(how) => setNewTask(how === 'compose' ? 'compose' : 'pick')} onNewClient={newClient} onNewOrder={newOrder} onCapture={openCapture} onLogout={logout} projectOps={projectOps} leadOps={leadOps} onPatchLead={patchCallLead} projects={projects} styles={uiStyles + shellStyles + aaStyles}>
+      leadsError={errors.leads} onRetryLeads={loadCallLeads} posts={V.posts} hasDetail={!!hasDetail} onGo={goNav} onOpenSendSheet={openSendSheet} drafts={drafts} draftsLoading={draftsLoading} onOpenLead={openLead} onOpenShowcase={openShowcase} onOpenPlanner={openPlanner} onOpenTasks={openTasks} onOpenPortalBuilder={openPortalBuilder} onOpenConcepts={openConcepts} onOpenQuote={openQuote} quotesApi={quotesApi} onGoPath={goPath} onOpenCompose={openCompose} docsApi={docsApi} onOpenProjectNew={openProjectNew} onOpenListFill={openListFill} sets={V.sets} lists={V.lists} onOpenListPicker={openListPicker} listOps={listOps} onNewLead={newLead} onNewTask={(how) => setNewTask(how === 'compose' ? 'compose' : 'pick')} onNewClient={newClient} onNewOrder={newOrder} onCapture={openCapture} onLogout={logout} projectOps={projectOps} leadOps={leadOps} onPatchLead={patchCallLead} projects={projects} styles={uiStyles + shellStyles + aaStyles}>
       {/* Section content: one boundary and one Suspense per screen, keyed so a new screen starts clean. */}
       <ErrorBoundary key={section} label={`the ${activeNav.label} screen`} reload>
       <Suspense fallback={<LogoSpinner tone="auto" layout="panel" />}>
@@ -995,7 +1001,12 @@ export default function AdminApp() {
       {section === 'formBuilder' && (
         <AdminFormBuilder key={`${formLeadId}:${formId}`} formId={formId === 'new' ? '' : decodeURIComponent(formId)} templateId={new URLSearchParams(location.search).get('template') || ''}
           lead={V.leads.find(l => String(l._id) === formLeadId) || null} projects={V.projects} loading={callLeadsLoading || forceLoading}
+          home={(() => { const fl = V.leads.find(l => String(l._id) === formLeadId); const h = fl?.portal?.homeId; return h ? V.leads.find(l => String(l._id) === String(h)) || null : null; })()}
           onPatchLead={patchCallLead} onBack={navBack ? navBack.back : null} />
+      )}
+      {section === 'portalBuilder' && (
+        <AdminPortalBuilder key={portalBuilderId} leadId={portalBuilderId} leads={V.leads} projects={V.projects} posts={V.posts} sets={V.sets} loading={callLeadsLoading || forceLoading}
+          error={errors.leads} onRetry={loadCallLeads} leadOps={leadOps} onBack={navBack ? navBack.back : null} />
       )}
       {section === 'requests' && (
         <RequestsScreen lead={requestsLeadId ? (V.leads.find(l => String(l._id) === requestsLeadId) || null) : null} forClient={!!requestsLeadId}

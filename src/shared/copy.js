@@ -106,6 +106,8 @@ export const COPY = {
     /* Reviews */
     'reviews.none': { title: 'No clients yet', description: 'Reviews track per client. Win a booked meeting or add a client first.', action: 'Open Clients' },
     'reviews.filter': { title: 'No clients in this filter', description: 'Every client is under All.', action: 'Show all' },
+    'portalBuilder.missing': { title: 'This client is not here', description: 'They may have been deleted.' },
+    'portalBuilder.blocks': { title: 'Nothing on this tab yet. Add a block.' },
     'clients.portal': { title: 'No portal link yet', description: 'One link per client: a home screen of cards about their work with me, and the quickest way to reach me.', action: 'Generate link' },
     'reviews.visualize': { title: 'No review link yet', description: 'One link per client, a QR to print on the card, and a message in my voice to send with it.', action: 'Generate review link' },
     'reviews.submissions': { title: 'Nothing in yet', description: 'What comes back through the link lands here, pending until I approve it.' },
@@ -609,6 +611,37 @@ export const COPY = {
     saveHelp: 'They land in your photos, in order.', openHelp: (n) => `Start a new post and pick all ${n}, in order.`,
   },
   /* The client app (src/clientapp): this copy speaks to the client, in Rob's own voice ("I", never "we"). */
+  /* The portal builder (/clients/:id/portal): Rob's words. The client is "they" here, whoever they are. */
+  portalBuilder: {
+    title: 'Portal', preview: 'Preview', previewOf: (n) => `Preview of ${n}`, main: 'Main portal', mainLine: 'What they see first, every business on it',
+    portals: (n) => `${n}'s portals`, homeLine: 'Holds the code', linkedLine: 'On the same app', showing: 'Showing', hidden: 'Hidden',
+    addBusiness: 'Add a business', editing: 'Editing', details: 'Business details', headerText: 'Header text', done: 'Done',
+    greet: 'Greeting', intro: 'The line under it', introPh: 'Everything across your businesses, in one place.',
+    showIt: 'Show it in their app', showOn: 'On the Main portal and its own portal.', showOff: 'Hidden. It is not in their app.',
+    badgeLine: 'The badge on every card for this business.', name: 'Name', status: 'Status line', initials: 'Initials', color: 'Color', brandColor: 'Their brand color',
+    unlink: 'Take it off this account', unlinkQ: (n) => `Take ${n} off this account?`, unlinkBody: 'It leaves their app. The record stays in the CRM.', unlinkYes: 'Take it off',
+    unlinked: (n) => `${n} is off this account.`, linked: 'Added. It shows in their app.', shownNow: (n) => `${n} shows in their app.`, hiddenNow: (n) => `${n} is hidden from their app.`,
+    tabsHead: (n, max) => `Tabs \u00b7 ${n} of ${max}`, tabsLabel: 'Tabs', tabChip: 'Tab', addTab: 'Add a tab', tabsFull: 'Four tabs is the most', rename: 'Rename',
+    oneTab: 'One tab: no tab bar in their app.', renameTab: 'Tab', tabName: 'Name', tabIcon: 'Icon', deleteTab: 'Delete this tab', lastTab: 'A portal keeps one tab at least.', tabGone: (n) => `${n} deleted.`,
+    blocksHead: (tab, n) => `On ${tab} \u00b7 ${n} block${n === 1 ? '' : 's'}`, emptyNow: 'Empty right now', editBlock: (t) => `Edit ${t}`,
+    moveUp: (t) => `Move ${t} up`, moveDown: (t) => `Move ${t} down`, up: 'Move up', down: 'Move down',
+    addBlock: 'Add a block', full: 'Thirty blocks is the most on one tab.', templates: 'Your templates', templateLine: (tabs, blocks) => `${tabs} tab${tabs === 1 ? '' : 's'}, ${blocks} block${blocks === 1 ? '' : 's'}`,
+    templateUsed: (n) => `${n} copied on. Saving.`, removed: (t) => `${t} removed.`,
+    whichCard: 'Which card', whichForm: 'Which form', pickForm: 'Pick a form', whichBusiness: 'Which business', pickBusiness: 'Pick a business',
+    formsLoading: 'Loading the forms.', noForms: 'No open forms on this record yet. Make one from the record first.', formsError: 'The forms did not load', tryAgain: 'Close this and open it again.',
+    picture: 'Picture', titleSees: 'Title they see', titleKeep: 'Leave it empty to keep the card\'s own title.', wordsUnder: 'Words under it',
+    buttonWords: 'The button words', whenTap: 'When they tap it', link: 'Link', linkOptional: 'Link (optional)', calendlyHint: 'Empty uses my booking link.',
+    phoneOptional: 'Number (optional)', phonePh: 'Empty uses my number', removeBlock: 'Remove this block',
+    pickOne: 'Pick a client', makeOne: 'Make a new one', find: 'Find', findPh: 'A business or a name', noMatch: (q) => `Nothing matches ${q}.`,
+    noCandidates: 'No other client can go on this account.', businessName: 'Business name', contactName: 'Their name', contactPh: 'Optional', addIt: 'Add it',
+    newLine: 'A new lead under this client, on the same app and code.',
+    saveTemplate: 'Save as a template', templateName: 'Template name', templatePh: 'Two business account', templateCopy: 'A copy. Changing this portal later does not change the template.',
+    templateSaved: (n) => `${n} saved as a template.`, save: 'Save',
+    reset: 'Reset to default', resetQ: 'Reset to default?', resetBody: 'The tabs and blocks go back to the standard portal. Nothing else changes.', resetYes: 'Reset', resetDone: 'Back to the default.',
+    savedLine: (n) => `Saved \u00b7 ${n} sees changes the next time the app opens`, savingLine: 'Saving...', failedLine: 'Not saved yet, retrying.', notSaved: 'That did not save. Try again.',
+    loadError: 'The portal did not load', loadErrorLine: 'Nothing was lost. Try again.',
+    noLink: 'No portal link yet', noLinkLine: 'Set up the portal link on the record, then the preview shows here.', hiddenPreview: 'Hidden from their app', hiddenPreviewLine: 'Show it to preview it.',
+  },
   clientApp: {
     /* The portal as an app (portal revamp): the client's screens, in Rob's first person, never "we". */
     portal: {

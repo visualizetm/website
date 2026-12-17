@@ -68,3 +68,32 @@ patterns for shared parts.
 27. **New app paths** `/t/:id` and `/b/:id/...` join safeNext's allowlist (matched whole, 160 characters at most) and the
     preview accepts `/b/:biz`; Back from a business's first tab goes to Main (isPortalRoot learns `/t/:id`, back-test checks it).
 28. **The form block's bar reads How far you are**, not the form's title again (the title is already the card's heading).
+
+## Milestone 4: Rob's builder
+
+29. **The builder's copy says they, not she** ("Title they see", "When they tap it", "Saved · Sharon sees changes the next
+    time the app opens"). A client's pronouns are never inferred from a name, so the spec's "she" became "they".
+30. **The share switch lives in the task sheet** ("Show it to them") and only on a task that is not the client's own; a client
+    task is already on their Tasks block. The quick add, the Tasks page and the record's sheet all write `share` through
+    the same field, nothing else changes in taskWrite.
+31. **A linked business's form link is the home's**: `formSendLink(lead, formId, home)` reads the home's code status and setup
+    link and points at `/b/<lead>/forms/<id>`; a linked lead with no matching home answers no app, never a link that opens
+    nothing. forms-link-lib-test checks it.
+32. **The preview follows by path** (`/preview/portal/:home/b/:biz/t/:tab`), the form Milestone 3 taught the preview, rather
+    than a second `?biz=` reader; a hidden business has no preview (its frame says why) because the door 404s it.
+33. **A block that is not ready stays in the draft** (a button with no link, a form block with no form) and its row names what
+    it needs; the server's sanitizer drops it, so she never sees a half block.
+34. **Templates are added from the Add a block sheet** (a third group, Your templates) and replace the tab's blocks with Undo,
+    copied with new ids, never linked. Save as a template is the page's ghost button; 20 templates at most.
+35. **Take it off this account lives in Business details** behind a confirm, never on the list row, and the home cannot be
+    taken off. Adding a business is the one sheet (pick a client, or make a new lead from a name and business).
+36. **Builder classes are `ptb-`**, since the planner board's `pb-` rules are global and indented the lists.
+37. **The fixtures serve the account leads only on their own paths** (L40 to L42) so every other audit keeps its lead count.
+38. **layout-audit gained a portal block** (AUDIT_ONLY=portal): Main, a business, every sheet and the skeleton at five widths.
+    An addition, no check loosened.
+39. **A badge's initials pick their colour by contrast at luminance 0.18** (where white and near black tie), not 0.4, in the
+    builder and in the client app; the builder's badge draws white on a dark colour in both themes. The a11y audit caught
+    Thomas Trucking's teal with dark initials in the light theme (3.28:1).
+40. **The six swatches are written once, in the token block** (`PORTAL_SWATCHES` in src/ui/tokens.js), each an existing light
+    theme ink the CSS now reads from the same array: purple, green, amber, red, blue, warm slate. hex-count stays at 78
+    instead of rising by six; the rendered tokens are byte for byte what they were.

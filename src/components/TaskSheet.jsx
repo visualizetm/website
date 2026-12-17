@@ -35,6 +35,8 @@ export default function TaskSheet({ business = '', task = null, item = null, lis
   const pickWhen = (id) => { if (!id) return; setWhen(id); const c = chips.find(x => x.id === id); if (c) { setDate(dateKeyOf(c.at)); setTime(timeKeyOf(c.at)); } };
   const [note, setNote] = useState(isItem ? item.note || '' : '');
   const [client, setClient] = useState(isItem ? !!item.client : false);
+  /* The portal builder: one of my tasks shown read only on their Tasks block (Up next, In progress, Done). */
+  const [share, setShare] = useState(isItem ? !!item.share : false);
   const [url, setUrl] = useState(isItem ? item.url || '' : '');
   const [listId, setListId] = useState(isItem ? item.listId || lists[0]?.id || '' : '');
   const [busy, setBusy] = useState(false);
@@ -52,7 +54,7 @@ export default function TaskSheet({ business = '', task = null, item = null, lis
       let ok;
       if (isItem) {
         const { dueAt, remindAt } = date ? taskTimes({ date, time, remind }) : { dueAt: '', remindAt: '' };
-        ok = await onSave({ text: label.trim().slice(0, 300), due: dueAt, remindAt, note: note.trim().slice(0, 300), listId, client, url: client ? url.trim().slice(0, 400) : '', ...(isNew ? { gcal: gcalOn && toGoogle && !!dueAt } : {}) });
+        ok = await onSave({ text: label.trim().slice(0, 300), due: dueAt, remindAt, note: note.trim().slice(0, 300), listId, client, share: !client && share, url: client ? url.trim().slice(0, 400) : '', ...(isNew ? { gcal: gcalOn && toGoogle && !!dueAt } : {}) });
       } else ok = await onSave(buildTask({ label, date, time, remind }));
       if (ok) onClose();
     } finally { setBusy(false); }
@@ -82,6 +84,7 @@ export default function TaskSheet({ business = '', task = null, item = null, lis
             {lists.length > 1 && <Select label="Checklist" value={listId} onChange={(e) => setListId(e.target.value)} options={lists.map(l => ({ id: l.id, label: l.name }))} className="ts-list" />}
             <Textarea label="Note" rows={3} maxLength={300} value={note} onChange={(e) => setNote(e.target.value.slice(0, 300))} placeholder="Where, who, what to bring" hint={`${note.length} of 300.`} className="ts-note" />
             {isItem && <Toggle label="Needs the client" description={client ? 'On their portal, under Needs you.' : 'Just for me.'} checked={client} onChange={setClient} className="ts-client" />}
+            {isItem && !client && <Toggle label="Show it to them" description={share ? 'On their Tasks block, read only.' : 'Not on their portal.'} checked={share} onChange={setShare} className="ts-share" />}
             {isNew && gcalOn && !!date && <Toggle checked={toGoogle} onChange={setToGoogle} label="Add to Google Calendar" className="ts-gcal" />}
             {isItem && client && <Input label="Link for them" type="url" value={url} onChange={(e) => setUrl(e.target.value.slice(0, 400))} placeholder="https://... (a form, a folder, a doc)" className="ts-client-url" />}
           </>
