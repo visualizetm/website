@@ -11,8 +11,8 @@ import { usePortal, copyText } from './parts';
  *                    `site_change` (or `message` when the client has no Site Care), anything else through `message`
  *   Book a call      the open start times from the door (`?view=times`, start times only) and Ask for this time (`call_request`);
  *                    it never books: I confirm it, and Google emails the invite. No times, the Calendly link.
- *   Pay              the ways to pay one line: card through Stripe, then Zelle, Cash App and Venmo, each with Copy. There is no
- *                    "I paid" control: a payment shows once I see it. */
+ *   Pay              the amount, one primary card button (Stripe, Apple Pay), then Zelle, Cash App and Venmo, each with Copy.
+ *                    There is no "I paid" control: I mark those paid when they land. */
 const C = COPY.clientApp.portal;
 const MESSAGE_MAX = 1000;
 const NOTE_MAX = 400;
@@ -117,32 +117,44 @@ function BookSheet({ open, onClose }) {
 }
 
 const handleOf = (m) => (m.id === 'zelle' ? m.copy : m.id === 'cashapp' ? (/cash\.app\/(\$[A-Za-z0-9_-]+)/.exec(m.url || '') || [])[1] : m.id === 'venmo' ? `@${(/venmo\.com\/u\/([A-Za-z0-9_.-]+)/.exec(m.url || '') || [])[1] || ''}` : '') || '';
-const ORDER = ['card', 'zelle', 'cashapp', 'venmo'];
+const OTHER = ['zelle', 'cashapp', 'venmo'];
+const dueLine = (d) => { if (!d) return ''; const t = new Date(`${d}T12:00:00`); return Number.isNaN(t.getTime()) ? '' : `Due ${t.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`; };
+/* Pay (portal builder, the spec's sheet): the amount at 34px and the invoice line, one primary "Pay with card or Apple Pay",
+ * then a row each for Zelle, Cash App and Venmo (Open when there is a link, Copy for the handle) and the line that I mark those
+ * paid when they land. There is no "I paid" control. */
 function PaySheet({ open, onClose, invoice }) {
   const { byId, toast } = usePortal();
   const line = invoice || byId.pay || null;
-  const methods = (Array.isArray(line?.methods) ? line.methods : []).slice().sort((a, b) => ORDER.indexOf(a.id) - ORDER.indexOf(b.id));
+  const methods = Array.isArray(line?.methods) ? line.methods : [];
+  const card = methods.find(m => m.id === 'card');
+  const cardUrl = safeHref(card?.url);
+  const others = OTHER.map(id => methods.find(m => m.id === id)).filter(Boolean);
   const amount = line?.amountText || '';
   return (
-    <Sheet open={open} onClose={onClose} title={amount ? `Pay ${amount}` : 'Pay'} description={line?.label || ''} className="pa-sheet">
+    <Sheet open={open} onClose={onClose} title="Pay" className="pa-sheet pa-paysheet">
+      {amount && <p className="pa-pay-amt pa-num" data-amount>{amount}</p>}
+      {line?.label && <p className="pa-line">{[line.label, dueLine(line.due)].filter(Boolean).join('. ')}</p>}
       {!methods.length ? <EmptyState size="sm" icon="CreditCard01" title="No way to pay here yet." description="Message me and I'll send you a link." />
-        : (
-          <ul className="pa-list" aria-label="Ways to pay">
-            {methods.map(m => {
-              const url = safeHref(m.url); const h = handleOf(m);
-              return (
-                <li key={m.id} className="pa-pay">
-                  <span className="pa-row-text"><span className="pa-row-title">{m.name}</span><span className="pa-row-line">{m.id === 'zelle' ? m.copy : m.line}</span></span>
-                  <span className="pa-pay-do">
-                    {url && <Button size="sm" variant={m.id === 'card' ? 'primary' : 'secondary'} href={url} target="_blank" rel="noreferrer">{m.id === 'card' ? 'Pay' : 'Open'}</Button>}
-                    {m.id !== 'card' && h && <Button size="sm" variant="ghost" icon="Copy01" aria-label={`Copy ${m.name} ${h}`} onClick={async () => { if (await copyText(h)) toast.success(`Copied ${h}.`); else toast.info(h); }}>Copy</Button>}
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      <p className="pa-line">{C.sentIt}</p>
+        : <>
+          {cardUrl && <Button full href={cardUrl} target="_blank" rel="noreferrer" icon="CreditCard01" data-pay="card">{C.payCard}</Button>}
+          {others.length > 0 && (
+            <ul className="pa-list" aria-label="Other ways to pay">
+              {others.map(m => {
+                const url = safeHref(m.url); const h = handleOf(m);
+                return (
+                  <li key={m.id} className="pa-pay" data-pay={m.id}>
+                    <span className="pa-row-text"><span className="pa-row-title">{m.name}</span><span className="pa-row-line">{h || m.line}</span></span>
+                    <span className="pa-pay-do">
+                      {url && <Button size="sm" variant="secondary" href={url} target="_blank" rel="noreferrer" aria-label={`Open ${m.name}`}>Open</Button>}
+                      {h && <Button size="sm" variant="ghost" icon="Copy01" aria-label={`Copy ${m.name} ${h}`} title={`Copy ${h}`} onClick={async () => { if (await copyText(h)) toast.success(`Copied ${h}.`); else toast.info(h); }}>Copy</Button>}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          {others.length > 0 && <p className="pa-line">{C.payOther}</p>}
+        </>}
     </Sheet>
   );
 }

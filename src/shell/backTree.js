@@ -176,6 +176,8 @@ export const roomTabOf = (rel) => { const seg = norm(rel).split('/').filter(Bool
  *   Home   Project   Money   Files      four roots, each a tab in the glass pill
  *   Home > You > Settings               You is a sub screen of Home (the round person button); Settings sits under You
  *   Home > a form (/forms/:id)          custom forms: the form opens from Home's card and backs to Home
+ *   /t/:id                              a tab of a portal Rob built (portal builder): a root like the four, its own pill
+ *   /b/:id/...                          a business on a Main portal is its own portal with its own base, so the same tree
  *
  * Paths are relative to the app's base (APP_BASE, /app on localhost). A root has no Back; You, Settings and a form are focused (the
  * pill and the Fab hide). The Message Rob, Ask for a change, Book a call and Pay sheets are sheets, never entries. Tested by
@@ -183,7 +185,7 @@ export const roomTabOf = (rel) => { const seg = norm(rel).split('/').filter(Bool
 export const PORTAL_ROOTS = ['', 'project', 'money', 'files'];
 export function isPortalRoot(rel) {
   const segs = norm(rel).split('/').filter(Boolean);
-  return segs.length === 0 || (segs.length === 1 && PORTAL_ROOTS.includes(segs[0]));
+  return segs.length === 0 || (segs.length === 1 && PORTAL_ROOTS.includes(segs[0])) || (segs.length === 2 && segs[0] === 't' && /^[A-Za-z0-9_-]{1,32}$/.test(segs[1]));
 }
 /** The parent of a portal path, one level up; null at a root. */
 export function portalParentOf(rel) {

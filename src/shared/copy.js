@@ -630,6 +630,14 @@ export const COPY = {
       locked: "Your files unlock when you're paid in full",
       askAbout: (plan) => `Hi Rob, I would like to hear more about ${plan}.`,
       preview: 'Preview as the client. Nothing here changes anything.',
+      /* The portal builder: the Main portal, a business portal, its blocks and the pay sheet. */
+      caughtUp: 'You are all caught up.', caughtUpLine: "I'll put it here the moment something needs you.",
+      needsYou: 'Needs you', businesses: 'Your businesses', allBusinesses: 'All businesses',
+      forYou: 'For you', working: 'What I am working on', projects: 'Your projects',
+      payCard: 'Pay with card or Apple Pay', payOther: 'For Zelle, Cash App or Venmo, I mark it paid as soon as it lands.',
+      tickedUndo: (t) => `Done: ${t}.`, untickedUndo: (t) => `Not done: ${t}.`,
+      formStart: 'Start', formKeep: 'Keep going', formView: 'View what you sent', formHow: 'How far you are',
+      fileAsk: 'I have a file for you: ',
     },
     /* Rob's read only preview on the admin host (this line speaks to Rob). */
     preview: { note: 'Preview as the client. Nothing here changes anything.', writeCard: 'They answer this from their panel. The buttons are hidden in this preview.', signIn: 'Sign in to the CRM to see the preview.' },

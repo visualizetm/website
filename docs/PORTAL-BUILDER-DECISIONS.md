@@ -50,3 +50,21 @@ patterns for shared parts.
 20. **Two portal-guard-proof cuts moved with the code, not loosened.** times-session and call-session anchored on the handler's
     `const lead = await clientFor(...)`, now `const home = ...` (the session's lead is the home). The anchors follow the
     rename and put back the same fault; both still fail portal-test when cut.
+
+## Milestone 3: Sharon's app
+
+21. **A business with no layout renders today's screens untouched**, with the 4px colour bar and All businesses above them.
+    Less code to verify: defaultLayout is the same four tabs, so drawing the old screens is the same thing.
+22. **A card block draws the module's own section through the screen it lives on** (`only` on Home, Project, Money, Files and
+    You), never a second copy of a card. Rob's title and words land on the section that carries `mod`; a section without one
+    (answered approvals, the plan rows, the locked files line) keeps its own title, as the rules ask.
+23. **Upload has no file door yet**, so its button opens Message Rob with a line asking for the file. No new write.
+24. **Needs you acts only on the top item** (one primary per region): Pay opens the pay sheet on that invoice, a task ticks with
+    Undo, a form or an approval opens it in its business. The other rows navigate into the business.
+25. **The Main portal's card blocks resolve contact, book and pay** besides the module cards Rob placed, so a Book a call or Pay
+    button on Main has what it needs. The pay need carries its own methods and amount text.
+26. **The colour bar is sticky** so it names the business while she scrolls; a one tab portal hides the glass pill and keeps
+    the Fab where it is.
+27. **New app paths** `/t/:id` and `/b/:id/...` join safeNext's allowlist (matched whole, 160 characters at most) and the
+    preview accepts `/b/:biz`; Back from a business's first tab goes to Main (isPortalRoot learns `/t/:id`, back-test checks it).
+28. **The form block's bar reads How far you are**, not the form's title again (the title is already the card's heading).

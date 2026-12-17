@@ -10,8 +10,10 @@ import FormsHomeCard from '../forms/FormsHomeCard';
  * the quick actions, the content planner and From Rob. A section with nothing to show does not render. */
 const C = COPY.clientApp.portal;
 
-export default function Home() {
+export default function Home({ only = null }) {
   const { client, byId, go, openSheet, readOnly } = usePortal();
+  const show = (...ids) => !only || ids.some(i => only.includes(i)); // a card block shows one module's section (portal builder)
+  const full = !only;
   const next = nextUpFrom(byId);
   const bar = projectBar(byId.progress);
   const delivered = !!byId.home?.delivered;
@@ -29,6 +31,7 @@ export default function Home() {
   };
   return (
     <div className="pa-stack">
+      {full && <>
       <div className="pa-home-top">
         <ClientMark client={client} />
         <span className="pa-home-name">{client.business || 'Your portal'}</span>
@@ -39,9 +42,10 @@ export default function Home() {
         <p className="pa-status">{statusLine(byId, next)}</p>
       </div>
       <FormsHomeCard />
+      </>}
 
-      {next.length > 0 ? (
-        <Section id="next" title="Next up from you" count={next.length}>
+      {show('needs_you') && next.length > 0 ? (
+        <Section id="next" title="Next up from you" count={next.length} mod="needs_you">
           <ul className="pa-list">
             {next.map(it => (
               <li key={it.key} className="pa-next" data-kind={it.kind}>
@@ -51,7 +55,7 @@ export default function Home() {
             ))}
           </ul>
         </Section>
-      ) : delivered ? (
+      ) : full && delivered ? (
         <Section id="allset" title={C.allSet}>
           <p className="pa-line">{C.allSetLine}</p>
           <div className="pa-actions">
@@ -61,7 +65,7 @@ export default function Home() {
         </Section>
       ) : null}
 
-      {bar && (
+      {full && bar && (
         <Card as="section" className="pa-sec pa-proj" aria-labelledby="pa-proj-h">
           <button type="button" className="pa-proj-btn v-stretch" onClick={() => go('/project')} aria-label={`Your project, ${byId.progress.name}: now ${bar.now}, ${bar.pct} percent. Open Project`} />
           <div className="pa-sec-head"><h2 className="pa-sec-h" id="pa-proj-h">Your project</h2><Icon icon="ChevronRight" size="var(--v-icon-sm)" className="pa-chev" /></div>
@@ -71,8 +75,8 @@ export default function Home() {
         </Card>
       )}
 
-      {(meet || canBook) && (
-        <Section id="call" title="Your next call">
+      {show('meetings', 'book') && (meet || canBook) && (
+        <Section id="call" title="Your next call" mod={['meetings', 'book']}>
           {meet?.at && <p className="pa-big">{callTime(meet.at)}</p>}
           {meet?.at && <p className="pa-line">{meet.name || 'Call with Rob'}. Shown in your time.</p>}
           {asked && <p className="pa-line" data-request="true">{C.requested(callTime(asked))}</p>}
@@ -83,27 +87,27 @@ export default function Home() {
         </Section>
       )}
 
-      {!readOnly && (
+      {full && !readOnly && (
         <div className="pa-quick" role="group" aria-label="Quick actions">
           {byId.pay && !byId.pay.locked && <Card className="pa-quick-i" onClick={() => openSheet('pay')} aria-label={`Pay ${byId.pay.amountText}`}><Icon icon="CreditCard01" size="var(--v-icon-md)" /><span>Pay</span></Card>}
           <Card className="pa-quick-i" onClick={() => openSheet('change')} aria-label="Ask for a change"><Icon icon="Pencil01" size="var(--v-icon-md)" /><span>Ask for a change</span></Card>
         </div>
       )}
 
-      {byId.planner && plannerUrl && (
-        <Section id="planner" title="Content planner" count={Number(byId.planner.needYou) || 0}>
+      {show('planner') && byId.planner && plannerUrl && (
+        <Section id="planner" title="Content planner" count={Number(byId.planner.needYou) || 0} mod="planner">
           <p className="pa-line">{byId.planner.needYou ? `${byId.planner.needYou} post${byId.planner.needYou === 1 ? '' : 's'} waiting for your OK` : `${byId.planner.line}.`}</p>
           <div className="pa-actions"><Button href={plannerUrl} variant={byId.planner.needYou ? 'primary' : 'secondary'} icon="Calendar">Open</Button></div>
         </Section>
       )}
 
-      <Section id="feed" title="From Rob">
+      {full && <Section id="feed" title="From Rob">
         {feed.length ? (
           <ul className="pa-feed">
             {feed.slice(0, 5).map(e => <li key={e.id} className="pa-feed-i"><span className="pa-dot" aria-hidden="true" /><span className="pa-feed-text">{e.text}</span><span className="pa-feed-at">{shortDate(e.at)}</span></li>)}
           </ul>
         ) : <p className="pa-line">{C.feedEmpty}</p>}
-      </Section>
+      </Section>}
     </div>
   );
 }

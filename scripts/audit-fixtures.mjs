@@ -761,11 +761,13 @@ export const APP_CLEAR_TOKEN = 'plnrCLEARtoken0123456789abcd';
 export const APP_CAROUSEL_TOKEN = 'plnrCAROtoken0123456789abcdef';
 export const APP_SET_TOKEN = 'appSETtoken0123456789abcdef';
 export const APP_LOCK_TOKEN = 'appLOCKtoken0123456789abcde';
-export const APP_TOKENS = [PORTAL_TOKEN, APP_PLANNER_TOKEN, APP_CLEAR_TOKEN, APP_CAROUSEL_TOKEN];
+/* The portal builder: Sharon's account, a Main portal over two businesses (L40 Legacy Therapy, default tabs; L41 Thomas Trucking, a portal Rob built). */
+export const PORTAL_ACCT_TOKEN = 'prtlACCTtoken0123456789abcd';
+export const APP_TOKENS = [PORTAL_TOKEN, APP_PLANNER_TOKEN, APP_CLEAR_TOKEN, APP_CAROUSEL_TOKEN, PORTAL_ACCT_TOKEN];
 export const APP_CODE = '4831';
 export const APP_IDENTIFIER = 'damian@leadbusiness12.example';
 /** What /api/app/me says for a signed in fixture client (leadId is the audit's own, never sent by the real door). */
-export const appMe = (t) => (t === PORTAL_TOKEN ? { leadId: 'L12', portal: true, planner: false, home: 'portal', firstName: 'Damian' } : { leadId: 'L11', portal: false, planner: true, home: 'planner', firstName: 'Damian' });
+export const appMe = (t) => (t === PORTAL_ACCT_TOKEN ? { leadId: 'L40', portal: true, planner: false, home: 'portal', firstName: 'Sharon' } : t === PORTAL_TOKEN ? { leadId: 'L12', portal: true, planner: false, home: 'portal', firstName: 'Damian' } : { leadId: 'L11', portal: false, planner: true, home: 'planner', firstName: 'Damian' });
 /** The fixture session: the vz_client cookie the audits set (appSignIn), naming a fixture link; '' when signed out. */
 export async function appSession(r) {
   let raw = ''; try { raw = (await r.request().headerValue('cookie')) || ''; } catch { raw = ''; }
@@ -828,6 +830,56 @@ export const PORTAL_PAID_RESOLVE = { ...PORTAL_RESOLVE, cards: PORTAL_RESOLVE.ca
 export const PORTAL_EMPTY_RESOLVE = { ...PORTAL_RESOLVE, cards: PORTAL_RESOLVE.cards.filter(c => ['home', 'contact', 'book', 'notifications'].includes(c.id)) };
 export const PORTAL_PIN_RESOLVE = { ...PORTAL_RESOLVE, cards: [...PORTAL_RESOLVE.cards.map(c => (c.sensitive ? { id: c.id, title: c.title, sensitive: true, locked: true } : c)), { id: 'secret', title: 'Secret', sensitive: true, locked: true }], pinned: true, unlocked: false };
 export const PORTAL_PIN = '1234';
+/* The portal builder's fixtures: the Main portal's answer, and each business's own read (?biz=). */
+const ACCT_PAY = [{ id: 'card', name: 'Card or Apple Pay', line: 'Pay securely through Stripe', url: 'https://buy.stripe.com/fixture-legacy' }, { id: 'zelle', name: 'Zelle', line: "Send it here and I'll confirm", copy: 'contact@visualizeclients.com', kind: 'email' }, { id: 'cashapp', name: 'Cash App', line: '$visualize, the amount filled in', url: 'https://cash.app/$visualize/150' }, { id: 'venmo', name: 'Venmo', line: '@visualize, the amount filled in', url: 'https://venmo.com/u/visualize?txn=pay&amount=150' }];
+export const ACCT_LOOKS = { L40: { short: 'Legacy Therapy', initials: 'LT', color: '#6d28d9', status: 'Supervision site: Build' }, L41: { short: 'Thomas Trucking', initials: 'TT', color: '#0f766e', status: 'Getting started' } };
+const ACCT_CLIENT = { firstName: 'Sharon', business: 'Legacy Therapy & Supervision', logoUrl: '', brandHex: '#6d28d9' };
+const card = (id) => PORTAL_RESOLVE.cards.find(c => c.id === id);
+export const ACCOUNT_RESOLVE = {
+  account: {
+    greet: 'Hi Sharon', intro: 'Everything across your two businesses, in one place.',
+    businesses: [{ id: 'L40', look: ACCT_LOOKS.L40, needsCount: 2 }, { id: 'L41', look: ACCT_LOOKS.L41, needsCount: 1 }],
+    needs: [
+      { biz: 'L40', ...ACCT_LOOKS.L40, id: 'pay', kind: 'pay', title: 'Deposit for the supervision site', verb: 'Pay $150', due: '2026-12-20', pastDue: false, amountText: '$150', methods: ACCT_PAY },
+      { biz: 'L41', ...ACCT_LOOKS.L41, id: 't-ti1', kind: 'task', title: 'Send me your DOT number', verb: 'Done', due: '2026-12-22', pastDue: false, owner: '', listId: 'tl1', itemId: 'ti1', project: '' },
+      { biz: 'L40', ...ACCT_LOOKS.L40, id: 'ap-ap0', kind: 'approval', title: 'Your OK on the homepage', verb: 'Review', due: '', pastDue: false },
+    ],
+  },
+  main: { layout: { tabs: [{ id: 'main', name: 'Home', icon: 'home', blocks: [
+    { id: 'm-needs', type: 'needs', title: '', text: '', label: '', action: '', url: '', ref: '' },
+    { id: 'm-businesses', type: 'businesses', title: '', text: '', label: '', action: '', url: '', ref: '' },
+    { id: 'd-meetings', type: 'card', title: '', text: '', label: '', action: '', url: '', ref: 'meetings' },
+    { id: 'm-book', type: 'button', title: '', text: '', label: 'Book a call', action: 'calendly', url: '', ref: '' },
+  ] }] } },
+  client: ACCT_CLIENT, cards: ['contact', 'book', 'meetings', 'pay'].map(card), paid: false,
+};
+/** Each business's own read: L40 keeps today's four tabs (no layout) with its look; L41 is the portal Rob built. */
+export const ACCT_BIZ = {
+  L40: { ...PORTAL_RESOLVE, client: ACCT_CLIENT, look: ACCT_LOOKS.L40 },
+  L41: {
+    client: { firstName: 'Sharon', business: 'Thomas Trucking', logoUrl: '', brandHex: '#0f766e' },
+    cards: ['home', 'contact', 'book', 'meetings', 'pay', 'invoices', 'documents'].map(card).map(c => (c.id === 'pay' ? { ...c, label: 'Setup fee', amountText: '$300', amount: 300, plan: false } : c)),
+    pinned: false, unlocked: true, paid: false, look: ACCT_LOOKS.L41,
+    layout: { tabs: [
+      { id: 'home', name: 'Home', icon: 'home', blocks: [
+        { id: 'b1', type: 'text', title: '', text: 'Here is where the trucking side stands. Tick things off as you go.', label: '', action: '', url: '', ref: '' },
+        { id: 'b2', type: 'tasks', title: '', text: '', label: '', action: '', url: '', ref: '' },
+        { id: 'b3', type: 'form', title: 'Tell me about the trucks', text: '', label: '', action: '', url: '', ref: 'FM41' },
+        { id: 'b4', type: 'button', title: '', text: '', label: 'Pay the setup fee', action: 'pay', url: '', ref: '' },
+        { id: 'b5', type: 'card', title: 'Our next call', text: 'Bring the trailer sizes.', label: '', action: '', url: '', ref: 'meetings' },
+        { id: 'b6', type: 'projects', title: '', text: '', label: '', action: '', url: '', ref: '' },
+      ] },
+      { id: 'money', name: 'Money', icon: 'money', blocks: [
+        { id: 'b7', type: 'card', title: '', text: '', label: '', action: '', url: '', ref: 'invoices' },
+        { id: 'b8', type: 'divider', title: '', text: '', label: '', action: '', url: '', ref: '' },
+        { id: 'b9', type: 'button', title: '', text: '', label: 'Message Rob', action: 'message', url: '', ref: '' },
+      ] },
+    ] },
+    forms: [{ id: 'FM41', title: 'Tell me about the trucks', state: 'progress', pct: 50, repeat: false, due: '2026-12-28' }],
+    tasks: { mine: [{ listId: 'tl1', itemId: 'ti1', project: '', text: 'Send me your DOT number', done: false, due: '2026-12-22', owner: '' }, { listId: 'tl1', itemId: 'ti4', project: '', text: 'Pick a trailer wrap colour', done: true, due: '', owner: '' }], rob: [{ id: 'ti2', text: 'Order the trailer wrap', state: 'progress' }, { id: 'ti5', text: 'Set up the logbook site', state: 'next' }, { id: 'ti6', text: 'Logo cleanup', state: 'done' }] },
+    projects: [{ name: 'Trailer wrap', stage: 'Design', pct: 40, current: true }],
+  },
+};
 export const REVIEW_RESOLVE = { business: 'Lead Business 12', firstName: 'Damian', logoUrl: '/showcase/fixtures/logo.svg', brandHex: '#1d4ed8', googleReviewUrl: 'https://g.page/r/visualize-studio/review', back: '/c/prtlTESTtoken0123456789abcd' };
 
 /* ── Billy's Call Room (part 1): the caller endpoints over a small pile of leads of their own ─────────────────────────
@@ -1099,6 +1151,7 @@ export async function mockRoutes(page, opts = {}) {
     if (r.request().method() === 'POST') return r.fulfill(json({ ok: true, code: { set: false, setAt: '', locked: false, lockedUntil: '', fails: 0 } }));
     const view = u.searchParams.get('view'); const id = u.searchParams.get('id');
     if (view === 'portal' && id === 'L12') return r.fulfill(json(PORTAL_RESOLVE));
+    if (view === 'portal' && id === 'L40') { const biz = u.searchParams.get('biz'); if (!biz) return r.fulfill(json(ACCOUNT_RESOLVE)); if (ACCT_BIZ[biz]) return r.fulfill(json(ACCT_BIZ[biz])); } // the portal builder: Sharon's account
     const pl = leads.find(l => l._id === id && l.planner?.enabled);
     if (view === 'planner' && pl) return r.fulfill(json(plannerPayload(pl, u.searchParams.get('month') || THIS_MONTH)));
     return r.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ error: 'not found' }) });
@@ -1142,7 +1195,7 @@ export async function mockRoutes(page, opts = {}) {
     return r.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ error: 'not found' }) });
   });
   /* Client portal: the public /api/portal door by the fixture token; the pin door answers the fixture PIN with an unlock and 401 otherwise. `?pin=1` on the page URL is the audit's way to the locked state. */
-  await page.route('**/api/portal**', async (r) => { const u = new URL(r.request().url()); const token = await appSession(r); if (!token) return r.fulfill(signInFirst()); if (token !== PORTAL_TOKEN) return r.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ error: 'not found' }) }); if (r.request().method() === 'POST') { let body = {}; try { body = JSON.parse(r.request().postData() || '{}'); } catch { body = {}; } if (String(body.action || '').startsWith('form_')) { if (failing.has('forms')) return r.fulfill(fail()); const out = formsDoorHandler(formStore, body, { empty: empty.has('forms') || /[?&]empty=1/.test(page.url()) }); return r.fulfill({ ...json(out.body), status: out.status }); } if (body.action === 'approve') return r.fulfill(json({ ok: true, item: { id: body.id, status: body.decision, note: body.note || '' } })); if (body.action === 'push_on' || body.action === 'push_off') return r.fulfill(json({ ok: true, on: body.action === 'push_on', devices: body.action === 'push_on' ? 1 : 0 })); if (body.action === 'site_change') return r.fulfill(json({ ok: true, recent: [{ id: 'sc3', text: String(body.text || '').slice(0, 80), at: new Date().toISOString(), image: !!body.image, done: false }], line: "Got it. I'll take a look and let you know when it's live." })); if (body.action === 'reorder') return r.fulfill(json({ ok: true, summary: 'order', subtotalText: '$40', line: "Got it. I'll send you a payment link." })); if (body.action === 'message') return r.fulfill(json({ ok: true })); if (body.action === 'review') return r.fulfill(json({ ok: true })); if (body.action === 'call_request') return PORTAL_TIMES().includes(body.start) ? r.fulfill(json({ ok: true, request: body.start })) : r.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ error: 'that time is not open' }) }); const pin = String(body.pin || ''); return pin === PORTAL_PIN ? r.fulfill(json({ unlock: '9999999999999.fixtureunlock' })) : r.fulfill({ status: 401, contentType: 'application/json', body: JSON.stringify({ error: 'That PIN is not it.' }) }); } if (u.searchParams.get('view') === 'times') return r.fulfill(json({ slots: PORTAL_TIMES() })); const locked = page.url().includes('pin=1') && !u.searchParams.get('unlock'); return r.fulfill(json(locked ? PORTAL_PIN_RESOLVE : page.url().includes('paid=1') ? PORTAL_PAID_RESOLVE : (/[?&]empty=1/.test(page.url()) ? PORTAL_EMPTY_RESOLVE : PORTAL_RESOLVE))); });
+  await page.route('**/api/portal**', async (r) => { const u = new URL(r.request().url()); const token = await appSession(r); if (!token) return r.fulfill(signInFirst()); const acct = token === PORTAL_ACCT_TOKEN; if (token !== PORTAL_TOKEN && !acct) return r.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ error: 'not found' }) }); if (r.request().method() === 'POST') { let body = {}; try { body = JSON.parse(r.request().postData() || '{}'); } catch { body = {}; } if (body.action === 'task_done') return r.fulfill(json({ ok: true, done: !!body.done, doneAt: body.done ? new Date().toISOString() : '' })); if (String(body.action || '').startsWith('form_')) { if (failing.has('forms')) return r.fulfill(fail()); const out = formsDoorHandler(formStore, body, { empty: empty.has('forms') || /[?&]empty=1/.test(page.url()) }); return r.fulfill({ ...json(out.body), status: out.status }); } if (body.action === 'approve') return r.fulfill(json({ ok: true, item: { id: body.id, status: body.decision, note: body.note || '' } })); if (body.action === 'push_on' || body.action === 'push_off') return r.fulfill(json({ ok: true, on: body.action === 'push_on', devices: body.action === 'push_on' ? 1 : 0 })); if (body.action === 'site_change') return r.fulfill(json({ ok: true, recent: [{ id: 'sc3', text: String(body.text || '').slice(0, 80), at: new Date().toISOString(), image: !!body.image, done: false }], line: "Got it. I'll take a look and let you know when it's live." })); if (body.action === 'reorder') return r.fulfill(json({ ok: true, summary: 'order', subtotalText: '$40', line: "Got it. I'll send you a payment link." })); if (body.action === 'message') return r.fulfill(json({ ok: true })); if (body.action === 'review') return r.fulfill(json({ ok: true })); if (body.action === 'call_request') return PORTAL_TIMES().includes(body.start) ? r.fulfill(json({ ok: true, request: body.start })) : r.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ error: 'that time is not open' }) }); const pin = String(body.pin || ''); return pin === PORTAL_PIN ? r.fulfill(json({ unlock: '9999999999999.fixtureunlock' })) : r.fulfill({ status: 401, contentType: 'application/json', body: JSON.stringify({ error: 'That PIN is not it.' }) }); } if (u.searchParams.get('view') === 'times') return r.fulfill(json({ slots: PORTAL_TIMES() })); if (acct) { const biz = u.searchParams.get('biz'); if (!biz) return r.fulfill(json(ACCOUNT_RESOLVE)); return ACCT_BIZ[biz] ? r.fulfill(json(ACCT_BIZ[biz])) : r.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ error: 'not found' }) }); } const locked = page.url().includes('pin=1') && !u.searchParams.get('unlock'); return r.fulfill(json(locked ? PORTAL_PIN_RESOLVE : page.url().includes('paid=1') ? PORTAL_PAID_RESOLVE : (/[?&]empty=1/.test(page.url()) ? PORTAL_EMPTY_RESOLVE : PORTAL_RESOLVE))); });
   await page.route('**/api/review**', (r) => { const u = new URL(r.request().url()); const token = u.searchParams.get('token') || ''; if (token !== REVIEW_TOKEN) return r.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ error: 'not found' }) }); if (r.request().method() === 'POST') return r.fulfill(json({ ok: true })); return r.fulfill(json(REVIEW_RESOLVE)); });
   await page.route('**/api/admin/analytics**', (r) => { if (failing.has('analytics')) return r.fulfill(fail()); const range = new URL(r.request().url()).searchParams.get('range') || 'month'; return r.fulfill(json(empty.has('analytics') ? computeAnalytics([], [], { range }) : computeAnalytics(leads, projects, { range }))); });
   await page.route('**/api/admin/lists**', (r) => {

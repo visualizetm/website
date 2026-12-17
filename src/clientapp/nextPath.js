@@ -6,11 +6,14 @@
 export const NEXT_KEY = 'vz_app_next';
 const FORM_PATH = /^\/forms\/[A-Za-z0-9_-]{1,64}$/;
 const TAB_PATHS = ['/', '/project', '/money', '/files', '/you'];
+/* The portal builder: a built tab, and the same paths under one business on a Main portal (/b/:id, its tabs, a form). */
+const BUILT_TAB = /^\/t\/[A-Za-z0-9_-]{1,32}$/;
+const BIZ_PATH = /^\/b\/[A-Za-z0-9_-]{1,64}(\/(project|money|files|you)|\/t\/[A-Za-z0-9_-]{1,32}|\/forms\/[A-Za-z0-9_-]{1,64})?$/;
 
 /** The path when it is one the client app may go to after sign in, else ''. Exact match only: no query, no hash, no host. */
 export function safeNext(p) {
-  if (typeof p !== 'string' || p.length > 80) return '';
-  return FORM_PATH.test(p) || TAB_PATHS.includes(p) ? p : '';
+  if (typeof p !== 'string' || p.length > 160) return '';
+  return FORM_PATH.test(p) || TAB_PATHS.includes(p) || BUILT_TAB.test(p) || BIZ_PATH.test(p) ? p : '';
 }
 
 /** A pathname inside the client app (under APP_BASE on localhost) as the app's own relative path; '' when it is not one. */

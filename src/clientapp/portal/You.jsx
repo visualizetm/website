@@ -31,9 +31,9 @@ function Review({ card }) {
     if (r.ok) { setSent(true); toast.success('Thank you. That means a lot.'); reload(); return; }
     toast.error(r.status === 429 ? 'That one is already in. Thank you.' : r.data?.error ? `${r.data.error[0].toUpperCase()}${r.data.error.slice(1)}.` : 'That did not go through. Try again.');
   };
-  if (sent) return <Section id="review" title="How did I do?"><p className="pa-line">Thank you. I read every one.</p></Section>;
+  if (sent) return <Section id="review" title="How did I do?" mod="review"><p className="pa-line">Thank you. I read every one.</p></Section>;
   return (
-    <Section id="review" title="How did I do?">
+    <Section id="review" title="How did I do?" mod="review">
       {card.line && <p className="pa-line">{card.line}</p>}
       <div className="pa-stars" role="radiogroup" aria-label="Your rating">
         {[1, 2, 3, 4, 5].map(n => <button key={n} type="button" role="radio" aria-checked={stars === n} aria-label={`${n} star${n === 1 ? '' : 's'}`} className={`pa-star${n <= stars ? ' is-on' : ''}`} onClick={() => setStars(n)} disabled={readOnly}><Icon icon="Star01" size="28px" /></button>)}
@@ -61,7 +61,7 @@ function Alerts({ card }) {
     navigator.serviceWorker.ready.then(reg => reg.pushManager.getSubscription()).then(sub => { if (alive && sub) setOn(true); }).catch(() => {});
     return () => { alive = false; };
   }, [supported]);
-  if (!supported) return needsHomeScreenForPush() ? <Section id="alerts" title="Alerts on this phone"><p className="pa-line" role="note">{S.pingsIos}</p></Section> : null;
+  if (!supported) return needsHomeScreenForPush() ? <Section id="alerts" title="Alerts on this phone" mod="notifications"><p className="pa-line" role="note">{S.pingsIos}</p></Section> : null;
   const turnOn = async () => {
     const perm = await Notification.requestPermission();
     if (perm !== 'granted') { toast.info(perm === 'denied' ? 'Notifications are blocked for this site in your browser settings.' : 'No permission given, so nothing changes.'); return; }
@@ -81,7 +81,7 @@ function Alerts({ card }) {
   };
   const toggle = async () => { if (busy) return; setBusy(true); try { if (on) await turnOff(); else await turnOn(); } catch { toast.error('That did not go through. Try again.'); } finally { setBusy(false); } };
   return (
-    <Section id="alerts" title="Alerts on this phone">
+    <Section id="alerts" title="Alerts on this phone" mod="notifications">
       <Toggle checked={on} onChange={toggle} disabled={busy || readOnly} label="Pings from Rob" description={card.line} className="pa-push" />
     </Section>
   );
@@ -117,7 +117,7 @@ function Reorder({ card }) {
     toast.undo(`Sending your order: ${chosen.map(p => `${p.qty} x ${p.label}`).join(', ')}.`, () => { const p = pending.current; if (p) clearTimeout(p.timer); pending.current = null; setStep('pick'); toast.info('Cancelled. Nothing was sent.'); }, { seconds: UNDO_S });
   };
   return (
-    <Section id="reorder" title="Need more cards printed?">
+    <Section id="reorder" title="Need more cards printed?" mod="reorder">
       <p className="pa-line">{card.line}</p>
       {step === 'pick' && (
         <>
@@ -156,7 +156,7 @@ function Referral({ card }) {
     toast[(await copyText(String(card.message || url))) ? 'success' : 'info']('Copied. Paste it anywhere.');
   };
   return (
-    <Section id="refer" title="Know someone who needs this?">
+    <Section id="refer" title="Know someone who needs this?" mod="referral">
       <p className="pa-line">Send them your link. I'll know they came from you.</p>
       <p className="pa-line pa-url">{url.replace(/^https:\/\//, '')}</p>
       <div className="pa-actions">
@@ -184,27 +184,28 @@ function HomeScreenCard() {
   );
 }
 
-export default function You() {
+export default function You({ only = null }) {
   const { byId, readOnly, settingsPath, onSignedOut } = usePortal();
+  const on = (...ids) => !only || ids.some(i => only.includes(i)); // a card block shows one module's section (portal builder)
   const navigate = useNavigate();
   const [busy, setBusy] = useState(false);
   const signOut = async () => { setBusy(true); await appApi.signOut(); setBusy(false); onSignedOut?.(); };
   const theirs = safeHref(byId.their_reviews?.googleLink); const show = safeHref(byId.showcase?.url);
   return (
     <div className="pa-stack">
-      {byId.review && <Review card={byId.review} />}
-      {byId.notifications && !readOnly && <Alerts card={byId.notifications} />}
-      {byId.reorder && <Reorder card={byId.reorder} />}
-      {byId.referral && <Referral card={byId.referral} />}
-      {(theirs || show) && (
-        <Section id="links" title="Your pages">
+      {on('review') && byId.review && <Review card={byId.review} />}
+      {on('notifications') && byId.notifications && !readOnly && <Alerts card={byId.notifications} />}
+      {on('reorder') && byId.reorder && <Reorder card={byId.reorder} />}
+      {on('referral') && byId.referral && <Referral card={byId.referral} />}
+      {on('their_reviews', 'showcase') && (theirs || show) && (
+        <Section id="links" title="Your pages" mod={['their_reviews', 'showcase']}>
           {theirs && <RowLink href={theirs} icon="Star01" title="Your Google reviews" line={byId.their_reviews.line || 'Open on Google'} trailing={<Icon icon="LinkExternal01" size="var(--v-icon-sm)" />} />}
           {show && <RowLink href={show} icon="Globe01" title="Your showcase" line="Your work on visualizestudio.org" trailing={<Icon icon="LinkExternal01" size="var(--v-icon-sm)" />} />}
         </Section>
       )}
-      {!readOnly && <HomeScreenCard />}
-      {!readOnly && settingsPath && <Section id="settings" title="Settings"><RowLink onClick={() => navigate(settingsPath, { state: { pa: true } })} icon="Settings01" title={S.title} line={S.codeLine} trailing={<Icon icon="ChevronRight" size="var(--v-icon-sm)" />} /></Section>}
-      {!readOnly && <Button variant="ghost" className="pa-signout" onClick={signOut} loading={busy}>{busy ? S.signingOut : S.signOut}</Button>}
+      {!only && !readOnly && <HomeScreenCard />}
+      {!only && !readOnly && settingsPath && <Section id="settings" title="Settings"><RowLink onClick={() => navigate(settingsPath, { state: { pa: true } })} icon="Settings01" title={S.title} line={S.codeLine} trailing={<Icon icon="ChevronRight" size="var(--v-icon-sm)" />} /></Section>}
+      {!only && !readOnly && <Button variant="ghost" className="pa-signout" onClick={signOut} loading={busy}>{busy ? S.signingOut : S.signOut}</Button>}
     </div>
   );
 }

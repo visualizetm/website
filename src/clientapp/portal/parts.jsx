@@ -8,6 +8,15 @@ import { initialsOf } from '../../lib/portalApp';
  * skeletons. Kit pieces only (src/ui), --v-* tokens only (portal.styles.js). */
 export const PortalCtx = createContext(null);
 export const usePortal = () => useContext(PortalCtx);
+/** A card block's own words (portal builder): { ref, title, text }. The module's main section (its `mod`) reads them in place of
+ *  its own title, the words under its heading; a section with no `mod` keeps its own title. */
+export const OverrideCtx = createContext(null);
+/** A business's badge: its initials on its colour, the letters in ink or paper, whichever reads on it. */
+export function BizBadge({ look, size = 40 }) {
+  const hex = normalizeBrandColor(look?.color).hex;
+  const light = hex ? luminance(hex) > 0.4 : false;
+  return <span className={`pa-badge${hex ? ' pa-mark--brand' : ''}${light ? ' is-light' : ''}`} style={{ '--pa-mark': `${size}px`, ...(hex ? { '--pa-brand': hex } : {}) }} aria-hidden="true">{look?.initials || 'V'}</span>;
+}
 
 /** The client's mark: their logo through safeHref, else their initials on their first brand colour (the text in ink or paper,
  *  whichever reads on it), else the initials on the surface. */
@@ -20,14 +29,17 @@ export function ClientMark({ client, size = 44 }) {
 }
 
 /** A section: one card with its heading (h2, named for the landmark) and an optional count. */
-export function Section({ id, title, count, children, className = '', action = null }) {
+export function Section({ id, title, count, children, className = '', action = null, mod = null }) {
+  const ov = useContext(OverrideCtx);
+  const mine = ov && mod && [].concat(mod).includes(ov.ref) ? ov : null;
   return (
     <Card as="section" className={`pa-sec ${className}`.trim()} aria-labelledby={`pa-${id}-h`} data-section={id}>
       <div className="pa-sec-head">
-        <h2 className="pa-sec-h" id={`pa-${id}-h`}>{title}</h2>
+        <h2 className="pa-sec-h" id={`pa-${id}-h`}>{mine?.title || title}</h2>
         {count > 0 && <span className="pa-count" aria-label={`${count} waiting`}>{count}</span>}
         {action}
       </div>
+      {mine?.text && <p className="pa-line pa-pre">{mine.text}</p>}
       {children}
     </Card>
   );

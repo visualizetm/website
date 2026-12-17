@@ -41,8 +41,9 @@ function Approval({ a }) {
   );
 }
 
-export default function Project() {
+export default function Project({ only = null }) {
   const { byId, openSheet, readOnly } = usePortal();
+  const show = (...ids) => !only || ids.some(i => only.includes(i)); // a card block shows one module's section (portal builder)
   const items = Array.isArray(byId.approvals?.items) ? byId.approvals.items : [];
   const pending = items.filter(a => a.status === 'pending');
   const answered = items.filter(a => a.status !== 'pending');
@@ -51,38 +52,38 @@ export default function Project() {
   const site = safeHref(p?.site?.url);
   const recent = Array.isArray(byId.site_changes?.recent) ? byId.site_changes.recent : [];
   const concepts = byId.concepts && safeHref(byId.concepts.url) ? byId.concepts : null;
-  if (!pending.length && !answered.length && !bar && !concepts && !rev) return <div className="pa-stack"><YourRequests /><TabEmpty icon="Briefcase01" title={C.projectEmpty} line={C.projectEmptyLine} /></div>;
+  if (!only && !pending.length && !answered.length && !bar && !concepts && !rev) return <div className="pa-stack"><YourRequests /><TabEmpty icon="Briefcase01" title={C.projectEmpty} line={C.projectEmptyLine} /></div>;
   return (
     <div className="pa-stack">
-      <YourRequests />
-      {pending.length > 0 && (
-        <Section id="ok" title="Needs your OK" count={pending.length}>
+      {!only && <YourRequests />}
+      {show('approvals') && pending.length > 0 && (
+        <Section id="ok" title="Needs your OK" count={pending.length} mod="approvals">
           <ul className="pa-list pa-appr-list">{pending.map(a => <Approval key={a.id} a={a} />)}</ul>
         </Section>
       )}
-      {bar && (
-        <Section id="where" title="Where we are">
+      {show('progress') && bar && (
+        <Section id="where" title="Where we are" mod="progress">
           <p className="pa-line">{p.name}{p.line ? `: ${p.line}` : ''}</p>
           <ol className="pa-steps">
             {bar.segments.map(s => <li key={s.id} className={`pa-step is-${s.state}`} aria-current={s.state === 'now' ? 'step' : undefined}><span className="pa-step-dot" aria-hidden="true" /><span className="pa-step-label">{s.label}</span><span className="pa-step-state">{STATE_WORD[s.state]}</span></li>)}
           </ol>
         </Section>
       )}
-      {rev && Number(rev.max) > 0 && (
-        <Section id="rev" title="Revisions">
+      {show('revisions') && rev && Number(rev.max) > 0 && (
+        <Section id="rev" title="Revisions" mod="revisions">
           <p className="pa-big">{rev.used} of {rev.max} rounds used</p>
           <ProgressBar value={Math.min(100, Math.round((Number(rev.used) / Number(rev.max)) * 100))} label={`${rev.used} of ${rev.max} rounds used`} />
           <p className="pa-line">{C.roundExplain}</p>
           {rev.last && rev.line && <p className="pa-line pa-warn">{rev.line}</p>}
         </Section>
       )}
-      {dels.length > 0 && (
+      {show('progress') && dels.length > 0 && (
         <Section id="get" title="What you get" action={<span className="pa-row-line">{doneLine(dels)}</span>}>
           <ul className="pa-checks">{dels.map((d, i) => <li key={`${d.label}-${i}`} className={`pa-check${d.done ? ' is-done' : ''}`}><span className="pa-check-box" aria-hidden="true">{d.done && <Icon icon="Check" size="var(--v-icon-xs, 14px)" />}</span><span>{d.label}</span><span className="v-sr-only">{d.done ? ', done' : ', not done yet'}</span></li>)}</ul>
         </Section>
       )}
-      {site && (
-        <Section id="site" title="Your website">
+      {show('progress', 'site_changes') && site && (
+        <Section id="site" title="Your website" mod="site_changes">
           <p className="pa-line pa-url">{site.replace(/^https?:\/\//, '').replace(/\/$/, '')}</p>
           <div className="pa-actions">
             <Button href={site} target="_blank" rel="noreferrer" iconEnd="LinkExternal01">Visit site</Button>
@@ -91,12 +92,12 @@ export default function Project() {
           {recent.length > 0 && <ul className="pa-list">{recent.map(r => <li key={r.id} className="pa-row pa-row--static"><span className="pa-row-text"><span className="pa-row-title">{r.text}</span><span className="pa-row-line">{shortDate(r.at)}{r.image ? ', with a picture' : ''}</span></span><span className={`pa-tag${r.done ? ' is-done' : ''}`}>{r.done ? 'Done' : 'Open'}</span></li>)}</ul>}
         </Section>
       )}
-      {concepts && (
-        <Section id="concepts" title="Concepts">
+      {show('concepts') && concepts && (
+        <Section id="concepts" title="Concepts" mod="concepts">
           <RowLink href={concepts.url} external={false} icon="Palette" title={concepts.name} line={concepts.stateLabel} trailing={<Icon icon="ChevronRight" size="var(--v-icon-sm)" />} />
         </Section>
       )}
-      {answered.length > 0 && (
+      {show('approvals') && answered.length > 0 && (
         <Section id="answered" title="Answered">
           <ul className="pa-list">{answered.map(a => <li key={a.id} className="pa-row pa-row--static"><span className="pa-row-text"><span className="pa-row-title">{a.label}</span><span className="pa-row-line">{a.status === 'approved' ? 'You approved this' : `You asked for changes: ${a.note}`}</span></span></li>)}</ul>
         </Section>

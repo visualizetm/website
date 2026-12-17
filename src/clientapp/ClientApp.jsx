@@ -22,6 +22,9 @@ import { relOf, rememberNext, safeNext, takeNext } from './nextPath';
  *   /planner/:token   the same door for the planner's link
  *   /planner          the planner of the signed in client
  *   /settings         the panel's settings, Sign out at the bottom
+ *   /t/:tab           a tab of a portal Rob built (portal builder)
+ *   /b/:biz/...       one business on a Main portal (portal builder): its own portal app over /api/portal?biz=, the same
+ *                     tabs, forms and You under its own base, and Back to All businesses
  * Anything else goes to /. On localhost every path sits under /app (APP_BASE). The data doors read the vz_client cookie;
  * a 401 from either sends the device back to Sign in. A form or a tab opened signed out, or open when the session ends, is
  * kept (src/clientapp/nextPath.js, an allowlist of paths, never a URL) and opened again once the code is in. */
@@ -32,6 +35,7 @@ const Boot = () => <LogoSpinner layout="page" className="client-boot" />;
 /* The portal and the planner sit in the page's one main landmark, as they did as standalone pages. */
 const InMain = ({ children }) => <main className="page-shell page-fade">{children}</main>;
 const PORTAL_PATHS = ['/project', '/money', '/files', '/you'];
+const BIZ_ID = /^[A-Za-z0-9_-]{1,64}$/;
 const homePath = (me) => appPath(me?.home === 'planner' || (me && !me.portal) ? '/planner' : '/');
 /* Where to go once signed in: the kept path (a form or a tab), else Home. A planner only client's tab falls to the planner. */
 const afterSignIn = (me) => { const n = takeNext(); return n && n !== '/' ? appPath(n) : homePath(me); };
@@ -71,6 +75,13 @@ function TokenDoor({ me, onSignedIn }) {
   return <SignIn token={token} lock={step.lock} textRob={me?.textRob || ''} onDone={finish} />;
 }
 
+/** One business on her account: the same portal app, read through ?biz=, under /b/:biz. The door answers 404 for anything not hers. */
+function BusinessApp({ signInAgain, signedOut }) {
+  const { biz = '' } = useParams();
+  if (!BIZ_ID.test(biz)) return <Navigate to={appPath('/')} replace />;
+  return <PortalApp key={biz} api={`/api/portal?biz=${encodeURIComponent(biz)}`} base={appPath(`/b/${biz}`)} root={APP_BASE} hasMain onSignIn={signInAgain} settingsPath={appPath('/settings')} onSignedOut={signedOut} />;
+}
+
 export default function ClientApp() {
   const [me, setMe] = useState(null); // null while the door answers, then { signedIn, ... }
   const [failed, setFailed] = useState(false);
@@ -105,6 +116,9 @@ export default function ClientApp() {
           {PORTAL_PATHS.map(p => <Route key={p} path={appPath(p)} element={tabRoute(portalApp)} />)}
           {/* Custom forms: the form screen, inside the portal app (src/clientapp/forms/FormScreen.jsx). */}
           <Route path={appPath('/forms/:id')} element={tabRoute(portalApp)} />
+          {/* The portal builder: a built tab, and one business on a Main portal with everything under it. */}
+          <Route path={appPath('/t/:tab')} element={tabRoute(portalApp)} />
+          <Route path={appPath('/b/:biz/*')} element={tabRoute(!me?.portal ? <Navigate to={appPath('/planner')} replace /> : <BusinessApp signInAgain={signInAgain} signedOut={signedOut} />)} />
           <Route path={`${APP_BASE}/c/:token`} element={gate(<TokenDoor me={me} onSignedIn={signedIn} />)} />
           <Route path={`${APP_BASE}/planner/:token`} element={gate(<TokenDoor me={me} onSignedIn={signedIn} />)} />
           <Route path={`${APP_BASE}/planner`} element={gate(me?.signedIn ? <InMain><Planner api="/api/planner" onSignIn={signInAgain} back={me.portal ? appPath('/') : ''} settingsHref={appPath('/settings')} textRob={me.textRob || ''} /></InMain> : <Navigate to={appPath('/')} replace />)} />

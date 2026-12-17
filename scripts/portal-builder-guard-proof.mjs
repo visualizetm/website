@@ -31,7 +31,7 @@ const CUTS = {
   'pb-account-read': [[PP, 'if (businesses.length < 2) return portalRead(db, home, { preview, token });', 'if (businesses.length < 99) return portalRead(db, home, { preview, token });']],
   'pb-needs-sort': [[PA, 'export const sortNeeds = (items) => items.map(', 'export const sortNeeds = (items) => items; export const _unsorted = (items) => items.map(']],
   'pb-needs-own': [[PP, "db.collection('forms').find({ leadId: String(b._id), status: 'sent'", "db.collection('forms').find({ status: 'sent'"]],
-  'pb-biz-read': [[PP, 'if (look) extra.look = lookOf(lead);', '']],
+  'pb-biz-read': [[PP, 'if (look || lay.custom) extra.look = lookOf(lead);', '']],
   'pb-biz-other': [[PA, "if (!lead || lead.portal?.homeId !== String(home._id) || lead.portal?.shown !== true) return null;", "if (!lead || lead.portal?.shown !== true) return null;"]],
   'pb-biz-hidden': [[PA, "if (!lead || lead.portal?.homeId !== String(home._id) || lead.portal?.shown !== true) return null;", "if (!lead || lead.portal?.homeId !== String(home._id)) return null;"]],
   'pb-biz-cast': [[PA, "const id = idStr(biz);\n  if (!id) return null;\n  if (id === String(home._id)) return home;\n  const lead = await db.collection('call_leads').findOne({ _id: leadKey(id),", "const id = biz;\n  if (!id) return null;\n  if (id === String(home._id)) return home;\n  const lead = await db.collection('call_leads').findOne({ _id: id,"]],

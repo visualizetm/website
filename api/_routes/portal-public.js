@@ -115,7 +115,7 @@ export async function portalRead(db, lead, { preview = false, token = lead.porta
      * layout answers exactly as before and draws today's four tabs. A business on an account also carries its look. */
     const lay = layoutOf(lead, { check: CHECK });
     const extra = lay.custom ? { layout: { tabs: lay.tabs }, ...(await blockData(db, lead, projects, lay)) } : {};
-    if (look) extra.look = lookOf(lead);
+    if (look || lay.custom) extra.look = lookOf(lead); // a custom layout draws the business header, so it carries the look
     return { client: portalClient(lead), cards: portalCards(lead, projects, settings, { unlocked, ctx }), pinned: !!lead.portal?.pin, unlocked, paid: !!paidAt, ...extra };
 }
 /** What GET answers, the client's door and Rob's preview alike: no biz on an account of two or more shown businesses is the Main
@@ -138,7 +138,8 @@ export async function portalAnswer(db, home, biz, { preview = false } = {}) {
   }));
   const read = await portalRead(db, home, { preview, token });
   const acc = await accountRead(db, home, businesses, per);
-  const refs = new Set(['contact', ...acc.main.layout.tabs.flatMap(t => t.blocks.filter(x => x.type === 'card').map(x => x.ref))]);
+  /* contact feeds Message Rob, book and pay feed the Main portal's buttons (Book a call, Pay); the rest only when a card block shows them. */
+  const refs = new Set(['contact', 'book', 'pay', ...acc.main.layout.tabs.flatMap(t => t.blocks.filter(x => x.type === 'card').map(x => x.ref))]);
   return { ...acc, client: read.client, cards: read.cards.filter(c => refs.has(c.id)), paid: read.paid };
 }
 /** The lead a preview reads: the same projection the door reads, by id, with a portal. */

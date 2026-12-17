@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { uiStyles, ToastProvider, useToast, Fab, IconButton, ErrorState, Card, EmptyState, Reveal } from '../../ui';
+import { uiStyles, ToastProvider, useToast, Fab, IconButton, Button, ErrorState, Card, EmptyState, Reveal } from '../../ui';
 import TabBar, { tabBarStyles } from '../../shell/TabBar';
 import { useEdgeBack, edgeBackStyles } from '../../shell/useEdgeBack';
 import { portalParentOf, portalChromeOf, portalTabOf } from '../../shell/backTree';
@@ -16,6 +16,7 @@ import Files from './Files';
 import You from './You';
 import FormScreen from '../forms/FormScreen';
 import Sheets from './sheets';
+import Blocks, { MainHead, BizHead, layoutTabs } from './blocks';
 
 /* The client portal as an app (portal revamp, docs/PORTAL-DESIGN.md). Dark only, the CRM's look and type (--v-* tokens under
  * this .lay-root with data-v-type="crm"), Rob in the first person.
@@ -28,7 +29,12 @@ import Sheets from './sheets';
  * src/lib/portalApp.js groups the cards the registry resolved; nothing here decides what a client may see. Every write goes
  * through `post` to the same door, and a 401 sends the device back to Sign in. Rob's preview (readOnly) draws the same
  * screens with no write control and no Fab, and stamps nothing. The sheets (Message Rob, Ask for a change, Book a call, Pay)
- * are sheets, never entries in the back stack. */
+ * are sheets, never entries in the back stack.
+ *
+ * The portal builder (docs/PORTAL-DESIGN.md "The builder"): when the read carries a layout (Rob built this portal) or an account
+ * (the Main portal, two or more businesses), the screens are that layout's tabs of blocks: the first tab at the root, the rest at
+ * /t/:id, the pill only with two or more. A business opens at /b/:id (base) with its 4px colour bar and, when there is a Main
+ * portal (`hasMain`), Back labelled All businesses; `root` is the app's own root, for the Main portal and the other businesses. */
 const C = COPY.clientApp.portal;
 const LAST = new Map(); // the last answer per door, in memory: a repeat visit paints at once and reads again
 
@@ -36,21 +42,28 @@ export default function PortalApp(props) {
   return <ToastProvider><Portal {...props} /></ToastProvider>;
 }
 
-function Portal({ api = '/api/portal', base = '', readOnly = false, onSignIn, settingsPath = '', onSignedOut }) {
+function Portal({ api = '/api/portal', base = '', root = base, hasMain = false, readOnly = false, onSignIn, settingsPath = '', onSignedOut }) {
   const location = useLocation();
   const navigate = useNavigate();
   const toast = useToast();
   const rel = location.pathname.slice(base.length) || '/';
   const chrome = portalChromeOf(rel);
   const focused = chrome === 'focused';
-  const tab = portalTabOf(rel);
   const [data, setData] = useState(() => LAST.get(api) || null);
   const [state, setState] = useState(() => (LAST.get(api) ? 'ready' : 'loading')); // loading | ready | expired | failed
   const [gen, setGen] = useState(0);
   const [sheet, setSheet] = useState(null); // { kind: 'message' | 'change' | 'book' | 'pay', ...options }
   const [online, setOnline] = useState(() => (typeof navigator === 'undefined' ? true : navigator.onLine !== false));
   useEffect(() => { const up = () => setOnline(true); const down = () => setOnline(false); window.addEventListener('online', up); window.addEventListener('offline', down); return () => { window.removeEventListener('online', up); window.removeEventListener('offline', down); }; }, []);
-  useHead({ title: `${data?.client?.business || 'Your portal'} | Visualize.`, description: 'Everything about your work with Rob, in one place.', noindex: true });
+  /* The portal builder: a layout (Rob's, or the Main portal's) draws its own tabs of blocks; no layout is today's four tabs. */
+  const layout = data?.account ? data.main?.layout || null : data?.layout || null;
+  const look = data?.look || null;
+  const lTabs = useMemo(() => (layout ? layoutTabs(layout) : null), [layout]);
+  const tabMatch = /^\/t\/([A-Za-z0-9_-]{1,32})\/?$/.exec(rel);
+  const lTab = layout ? (layout.tabs.find(t => tabMatch && t.id === tabMatch[1]) || layout.tabs[0]) : null;
+  const tab = layout ? (focused ? layout.tabs[0].id : lTab.id) : portalTabOf(rel);
+  const tabs = lTabs || PORTAL_TABS;
+  useHead({ title: `${look?.short || data?.client?.business || 'Your portal'} | Visualize.`, description: 'Everything about your work with Rob, in one place.', noindex: true });
 
   useEffect(() => {
     let live = true;
@@ -70,6 +83,8 @@ function Portal({ api = '/api/portal', base = '', readOnly = false, onSignIn, se
   useEffect(() => { if (data?.paid) toast.success(C.paidThanks); }, [data?.paid]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const go = useCallback((to, { replace = false } = {}) => navigate(`${base}${to === '/' ? (base ? '' : '/') : to}` || '/', { replace, state: replace ? null : { pa: true } }), [navigate, base]);
+  /** Out of this portal to another place in the app: the Main portal ('/') or another business ('/b/:id'). */
+  const goApp = useCallback((to) => navigate(`${root}${to === '/' ? (root ? '' : '/') : to}` || '/', { state: { pa: true } }), [navigate, root]);
   const parent = portalParentOf(rel);
   const back = useCallback(() => { if (location.state?.pa && window.history.length > 1) navigate(-1); else go(parent || '/', { replace: true }); }, [location.state, navigate, go, parent]);
   useEdgeBack({ enabled: focused, onBack: back, idx: 0, locKey: location.key });
@@ -91,10 +106,11 @@ function Portal({ api = '/api/portal', base = '', readOnly = false, onSignIn, se
   const closeSheet = useCallback(() => setSheet(null), []);
 
   const groups = useMemo(() => cardsByTab(data?.cards), [data]);
-  const ctx = useMemo(() => ({ api, data, client: data?.client || {}, groups, byId: groups.byId, readOnly, go, back, post, reload, openSheet, toast, settingsPath, onSignedOut, ready: state === 'ready' && !!data }),
-    [api, data, groups, readOnly, go, back, post, reload, openSheet, toast, settingsPath, onSignedOut, state]);
+  const ctx = useMemo(() => ({ api, data, client: data?.client || {}, groups, byId: groups.byId, readOnly, go, goApp, back, post, reload, openSheet, toast, settingsPath, onSignedOut, ready: state === 'ready' && !!data }),
+    [api, data, groups, readOnly, go, goApp, back, post, reload, openSheet, toast, settingsPath, onSignedOut, state]);
 
-  const title = { project: 'Project', money: 'Money', files: 'Files' }[tab];
+  const firstTab = !layout || lTab === layout.tabs[0];
+  const title = layout ? (firstTab ? '' : lTab.name) : { project: 'Project', money: 'Money', files: 'Files' }[tab];
   /* Custom forms: /forms/:id is the form screen, focused, backing to Home (src/clientapp/forms/). */
   const formRoute = decodeURIComponent((rel.match(/^\/forms\/([A-Za-z0-9_-]{1,64})\/?$/) || [])[1] || '');
   const focusTitle = formRoute ? 'Form' : 'You';
@@ -104,6 +120,7 @@ function Portal({ api = '/api/portal', base = '', readOnly = false, onSignIn, se
   else if (state === 'loading' || !data) body = <ScreenSkeleton hello={rel === '/'} blocks={3} />;
   else if (rel === '/you') body = <You />;
   else if (formRoute) body = <FormScreen id={formRoute} />;
+  else if (layout) body = <>{firstTab && (data.account ? <MainHead /> : look ? <BizHead look={look} /> : null)}<Blocks key={lTab.id} blocks={lTab.blocks} /></>;
   else if (tab === 'project') body = <Project />;
   else if (tab === 'money') body = <Money />;
   else if (tab === 'files') body = <Files />;
@@ -111,8 +128,11 @@ function Portal({ api = '/api/portal', base = '', readOnly = false, onSignIn, se
 
   return (
     <PortalCtx.Provider value={ctx}>
-      <div className={`lay-root pa-root${focused ? ' is-focused' : ''}`} data-v-type="crm" data-v-theme="dark" data-chrome={chrome} data-tab={rel === '/you' ? 'you' : tab} data-preview={readOnly ? 'true' : undefined}>
+      <div className={`lay-root pa-root${focused ? ' is-focused' : ''}`} data-v-type="crm" data-v-theme="dark" data-chrome={chrome} data-tab={rel === '/you' ? 'you' : tab} data-preview={readOnly ? 'true' : undefined}
+        data-portal={data?.account ? 'main' : look ? 'business' : undefined} data-tabs={tabs.length >= 2 ? undefined : 'one'}>
+        {look && <div className="pa-bizbar" style={look.color ? { '--pa-brand': look.color } : undefined} aria-hidden="true" />}
         <div className="pa-col">
+          {hasMain && !focused && <Button variant="ghost" size="sm" icon="ChevronLeft" onClick={() => goApp('/')} className="pa-allbiz">{C.allBusinesses}</Button>}
           {(focused || title) && (
             <header className="pa-top">
               {focused ? <IconButton icon="ChevronLeft" label="Back" onClick={back} className="pa-back" /> : <span className="pa-top-end" aria-hidden="true" />}
@@ -126,7 +146,7 @@ function Portal({ api = '/api/portal', base = '', readOnly = false, onSignIn, se
             <Reveal className="pa-screen">{body}</Reveal>
           </main>
         </div>
-        <TabBar tabs={PORTAL_TABS} activeId={tab} counts={{}} countsLoading={false} onGo={(id) => go(PORTAL_TABS.find(t => t.id === id)?.path || '/')} hidden={focused}
+        <TabBar tabs={tabs.length >= 2 ? tabs : []} activeId={tab} counts={{}} countsLoading={false} onGo={(id) => go(tabs.find(t => t.id === id)?.path || '/')} hidden={focused}
           fab={readOnly ? null : <Fab label="Message Rob" icon="MessageCircle01" className="pa-fab" onClick={() => openSheet('message')} />} />
         {!readOnly && <Sheets sheet={sheet} onClose={closeSheet} />}
         <style>{uiStyles + edgeBackStyles + tabBarStyles + portalStyles}</style>

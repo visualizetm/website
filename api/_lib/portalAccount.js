@@ -59,7 +59,7 @@ export function needsOf(lead, projects, settings, forms = [], now = Date.now()) 
   const out = [];
   const on = (id) => portalStateOf(lead, id) !== 'off';
   if (on('approvals')) for (const a of (Array.isArray(lead.portal?.approvals) ? lead.portal.approvals : [])) if (a && a.status === 'pending' && str(a.label, 120)) out.push({ ...tag, id: `ap-${str(a.id, 40)}`, kind: 'approval', title: `Your OK on ${str(a.label, 120)}`, verb: 'Review', due: '', pastDue: false });
-  if (on('pay')) { let pay = null; try { pay = portalModuleOf('pay').resolve(lead, projects, settings); } catch { pay = null; } if (pay) out.push({ ...tag, id: 'pay', kind: 'pay', title: pay.label, verb: `Pay ${pay.amountText}`, due: pay.due || '', pastDue: !!pay.pastDue }); }
+  if (on('pay')) { let pay = null; try { pay = portalModuleOf('pay').resolve(lead, projects, settings); } catch { pay = null; } if (pay) out.push({ ...tag, id: 'pay', kind: 'pay', title: pay.label, verb: `Pay ${pay.amountText}`, due: pay.due || '', pastDue: !!pay.pastDue, amountText: pay.amountText, methods: Array.isArray(pay.methods) ? pay.methods : [] }); }
   if (on('needs_you')) {
     const take = (record, owner) => (Array.isArray(record?.checklists) ? record.checklists : []).forEach(l => (Array.isArray(l?.items) ? l.items : []).forEach(it => { if (it && it.client && !it.done && str(it.text, 300)) out.push({ ...tag, id: `t-${str(it.id, 24)}`, kind: 'task', title: str(it.text, 140), verb: 'Done', due: dueOf(it.due), pastDue: !!(dueOf(it.due) && Date.parse(it.due) < now), owner, listId: str(l.id, 24), itemId: str(it.id, 24), project: record === lead ? '' : String(record._id) }); }));
     take(lead, '');

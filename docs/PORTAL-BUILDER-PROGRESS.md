@@ -22,4 +22,14 @@ docs/PORTAL-BUILDER-DECISIONS.md.
 - call-leads.js: `action: 'portal'` ops and GET `?portalTemplates=1`; the portal merge carries the builder's fields.
 - Tests: portal-test 289 to 322 (pb- guards), security-test section 4g, portal-builder-guard-proof 27 cuts.
 
-Next: milestone 3, Sharon's app (Main portal, business portal, blocks, pay sheet, tasks).
+## Milestone 3: Sharon's app (done)
+
+- src/clientapp/portal/blocks.jsx: `Blocks` (heading, text, button, picture, divider, card, form, tasks, projects, needs,
+  businesses), `MainHead`, `BizHead`, `layoutTabs`. PortalApp reads `data.main.layout` or `data.layout`, routes `/t/:id`, draws
+  the bar, All businesses and the tab bar only with 2 or more tabs. ClientApp routes `/b/:biz/*` to a BusinessApp.
+- The pay sheet: the amount at 34px, Pay with card or Apple Pay, Zelle, Cash App and Venmo rows, the mark it paid line.
+- safeNext, the preview, adminPaths and backTree learn the new paths. audit-screens: mkt-portal-main, mkt-portal-main-pay,
+  mkt-portal-biz, mkt-portal-biz-money, mkt-portal-biz-default, mkt-app-preview-main, mkt-app-preview-biz.
+- Tests: back-test 250 (pure), forms-link-lib-test 51, portal-test 322, portal-app-test 84.
+
+Next: milestone 4, Rob's builder at /clients/:id/portal.

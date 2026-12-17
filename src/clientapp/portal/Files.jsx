@@ -12,12 +12,13 @@ import { usePortal, Section, RowLink, TabEmpty, copyText } from './parts';
 const C = COPY.clientApp.portal;
 const KIND = { doc: 'Doc', pdf: 'PDF', sheet: 'Sheet', drive: 'Drive', link: 'Link' };
 
-export default function Files() {
+export default function Files({ only = null }) {
   const { byId, client, openSheet, toast, readOnly } = usePortal();
+  const show = (...ids) => !only || ids.some(i => only.includes(i)); // a card block shows one module's section (portal builder)
   const files = byId.files && !byId.files.locked ? byId.files : null;
   const kit = byId.brand_kit; const docs = Array.isArray(byId.documents?.items) ? byId.documents.items : [];
   const pay = byId.pay && !byId.pay.locked ? byId.pay : null;
-  if (!files && !kit && !docs.length) return <TabEmpty icon="Folder" title={C.filesEmpty} line={C.filesEmptyLine} />;
+  if (!only && !files && !kit && !docs.length) return <TabEmpty icon="Folder" title={C.filesEmpty} line={C.filesEmptyLine} />;
   const unlocked = !!files?.unlocked;
   const drive = unlocked ? safeHref(files?.drive) : '';
   const colors = Array.isArray(kit?.colors) ? kit.colors.map(c => ({ ...c, hex: normalizeBrandColor(c.hex).hex })).filter(c => c.hex) : [];
@@ -30,14 +31,14 @@ export default function Files() {
   };
   return (
     <div className="pa-stack">
-      {files && !unlocked && (
+      {show('files') && files && !unlocked && (
         <Section id="locked" title={C.locked}>
           <p className="pa-line">{files.line}</p>
           {pay && !readOnly && <div className="pa-actions"><Button icon="CreditCard01" onClick={() => openSheet('pay')}>Pay {pay.amountText}</Button></div>}
         </Section>
       )}
-      {files && (
-        <Section id="folders" title="Your files">
+      {show('files') && files && (
+        <Section id="folders" title="Your files" mod="files">
           {unlocked && files.line && <p className="pa-line">{files.line}</p>}
           {drive && <RowLink href={drive} icon="Folder" title="Everything, in one folder" line="Your Drive folder" trailing={<Icon icon="LinkExternal01" size="var(--v-icon-sm)" />} />}
           {(files.groups || []).map(g => (
@@ -53,8 +54,8 @@ export default function Files() {
           ))}
         </Section>
       )}
-      {kit && (
-        <Section id="kit" title="Brand kit">
+      {show('brand_kit') && kit && (
+        <Section id="kit" title="Brand kit" mod="brand_kit">
           {colors.length > 0 && (
             <ul className="pa-swatches" aria-label="Brand colours, tap one to copy it">
               {colors.map(c => <li key={c.hex}><button type="button" className="pa-swatch" style={{ '--pa-swatch': c.hex }} onClick={async () => { const ok = await copyText(c.hex); toast[ok ? 'success' : 'info'](ok ? `${c.hex} copied.` : `The colour is ${c.hex}.`); }} aria-label={`Copy ${c.name ? `${c.name}, ` : ''}${c.hex}`}><span className="pa-swatch-chip" aria-hidden="true" /><span className="pa-swatch-hex">{c.hex}</span>{c.name && <span className="pa-row-line">{c.name}</span>}</button></li>)}
@@ -64,8 +65,8 @@ export default function Files() {
           {logo && <div className="pa-actions"><Button variant="secondary" icon="Download01" onClick={saveLogo}>Save your logo</Button></div>}
         </Section>
       )}
-      {docs.length > 0 && (
-        <Section id="docs" title="Documents">
+      {show('documents') && docs.length > 0 && (
+        <Section id="docs" title="Documents" mod="documents">
           <ul className="pa-list">{docs.map(d => <li key={d.id || d.url}><RowLink href={d.url} icon="File06" title={d.label} line={KIND[d.kind] || 'Link'} trailing={<Icon icon="LinkExternal01" size="var(--v-icon-sm)" />} /></li>)}</ul>
         </Section>
       )}

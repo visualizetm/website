@@ -163,6 +163,9 @@ eq(portalParentOf('/you'), '/', 'You backs to Home'); eq(portalChromeOf('/you'),
 eq(portalParentOf('/settings'), '/you', 'Settings backs to You');
 eq(portalParentOf('/forms/F1'), '/', 'a form backs to Home'); eq(portalChromeOf('/forms/F1'), 'focused', 'a form is focused (the pill hides)'); eq(portalTabOf('/forms/F1'), 'home', 'a form sits under Home');
 eq(portalParentOf('/nowhere'), '/', 'an unknown portal path backs to Home, never nowhere');
+/* The portal builder: a built tab (/t/:id) is a root with the pill; a form or You under it still backs to Home. */
+ok(isPortalRoot('/t/trucks'), 'a built tab is a portal root'); eq(portalParentOf('/t/trucks'), null, 'a built tab has no Back'); eq(portalChromeOf('/t/trucks'), 'tabs', 'a built tab shows the pill');
+ok(!isPortalRoot('/t/a/b') && !isPortalRoot('/t/'), 'only /t/:id is a built tab'); eq(portalParentOf('/t/a/b'), '/', 'anything deeper backs to Home');
 ok(!isPortalRoot('/you') && !isPortalRoot('/settings'), 'You and Settings are not roots');
 
 const BASE = process.env.AUDIT_BASE || '';

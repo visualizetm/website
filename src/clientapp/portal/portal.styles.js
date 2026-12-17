@@ -152,6 +152,60 @@ export const portalStyles = `
   .pa-pay-do { flex: 0 0 auto; display: inline-flex; gap: var(--v-space-1); }
   .pa-pay-do > * { min-height: var(--v-tap); }
 
+  /* The portal builder: the Main portal, a business portal and their blocks (src/clientapp/portal/blocks.jsx). */
+  .pa-pre { white-space: pre-line; }
+  .pa-bizbar { position: sticky; top: 0; z-index: 2; height: 4px; background: var(--pa-brand, var(--v-red)); }
+  .pa-allbiz { justify-self: start; margin: 0 0 var(--v-space-2) calc(-1 * var(--v-space-2)); min-height: var(--v-tap); }
+  .pa-hello--main { font-size: 32px; line-height: 38px; }
+  .pa-head { gap: var(--v-space-3); }
+  .pa-biz-head { margin-bottom: var(--v-space-3); }
+  .pa-biz-name { margin: 0; font-family: var(--v-font-display); font-size: var(--v-text-2xl); line-height: var(--v-lh-2xl); letter-spacing: var(--v-ls-2xl); font-weight: var(--v-weight-bold); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+  .pa-badge { flex: 0 0 auto; width: var(--pa-mark, 40px); height: var(--pa-mark, 40px); border-radius: var(--v-radius-md); display: inline-flex; align-items: center; justify-content: center;
+    background: var(--v-surface-3); color: var(--v-text); font-weight: var(--v-weight-bold); font-size: var(--v-text-xs); letter-spacing: 0.02em; }
+  .pa-badge.pa-mark--brand { background: var(--pa-brand); color: var(--v-text); }
+  .pa-badge.pa-mark--brand.is-light { color: var(--v-text-inverse); }
+  .pa-bh { margin: var(--v-space-2) 0 0; font-size: var(--v-text-lg); line-height: var(--v-lh-lg); font-weight: var(--v-weight-semibold); }
+  .pa-btext { margin: 0; color: var(--v-text-2); font-size: var(--v-text-sm); line-height: var(--v-lh-sm); }
+  .pa-div { width: 100%; height: 1px; margin: var(--v-space-1) 0; border: 0; background: var(--v-border); }
+  .pa-pic { margin: 0; display: grid; gap: var(--v-space-2); }
+  .pa-pic img { display: block; width: 100%; height: auto; border-radius: var(--v-radius-md); background: var(--v-surface-2); }
+  .pa-cardblock { display: grid; gap: var(--v-space-4); }
+  .pa-cardblock:empty { display: none; }
+  .pa-cardblock > .pa-stack:empty { display: none; }
+  /* Needs you: the most urgent on top with its business and one full width verb, the rest as rows. */
+  .pa-need-top { display: grid; gap: var(--v-space-3); padding: var(--v-space-3); border-radius: var(--v-radius-md); background: var(--v-surface-2); }
+  .pa-need-head { display: flex; align-items: center; gap: var(--v-space-3); }
+  .pa-need-title { font-size: var(--v-text-md); line-height: var(--v-lh-md); font-weight: var(--v-weight-semibold); overflow-wrap: anywhere; }
+  .pa-caught { margin: 0; display: flex; align-items: flex-start; gap: var(--v-space-3); color: var(--v-text-2); font-size: var(--v-text-sm); line-height: var(--v-lh-sm); }
+  .pa-caught strong { color: var(--v-text); font-weight: var(--v-weight-semibold); }
+  .pa-caught-i { flex: 0 0 auto; width: 28px; height: 28px; border-radius: var(--v-radius-pill); display: inline-flex; align-items: center; justify-content: center; background: var(--v-status-booked-soft); color: var(--v-status-booked-text); }
+  /* Businesses: one card each, the deciding pill in the same top right spot on every card. */
+  .pa-bizs { display: grid; gap: var(--v-space-3); }
+  .pa-bizlist { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--v-space-3); }
+  .v-card.pa-biz { position: relative; display: grid; grid-template-columns: auto 1fr; grid-template-areas: 'badge pill' 'text text'; align-items: start; gap: var(--v-space-3); padding: var(--v-space-4); min-height: 112px; }
+  .pa-biz .pa-badge { grid-area: badge; }
+  .pa-biz .pa-row-text { grid-area: text; }
+  .pa-biz-title { font-size: var(--v-text-md); line-height: var(--v-lh-md); font-weight: var(--v-weight-semibold); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+  .pa-bizpill { grid-area: pill; justify-self: end; align-self: start; padding: var(--v-space-1) var(--v-space-3); border-radius: var(--v-radius-pill); font-size: var(--v-text-xs); line-height: var(--v-lh-xs); font-weight: var(--v-weight-semibold); white-space: nowrap; }
+  .pa-bizpill.is-needs { background: var(--v-status-danger-soft); color: var(--v-status-danger-text); }
+  .pa-bizpill.is-set { background: var(--v-status-booked-soft); color: var(--v-status-booked-text); }
+  .pa-biz-btn { border: 0; background: transparent; cursor: pointer; border-radius: inherit; }
+  .pa-biz:hover { border-color: var(--v-border-strong); }
+  .pa-biz:has(.pa-biz-btn:active) { transform: scale(0.98); }
+  /* Tasks: her 26px boxes, then what I am on with its pill. */
+  .pa-task { display: flex; align-items: center; gap: var(--v-space-3); min-height: var(--v-tap); padding: var(--v-space-1) 0; }
+  .pa-task-box { flex: 0 0 auto; position: relative; width: 26px; height: 26px; padding: 0; border-radius: var(--v-radius-sm); border: 2px solid var(--v-border-strong); background: transparent; color: var(--v-text-inverse); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+  button.pa-task-box::before { content: ''; position: absolute; inset: -10px; }
+  .pa-task-box:focus-visible { outline: 2px solid var(--v-border-focus); outline-offset: 2px; }
+  .pa-task.is-done .pa-task-box { background: var(--v-text); border-color: var(--v-text); }
+  .pa-task.is-done .pa-row-title { color: var(--v-text-2); text-decoration: line-through; }
+  .pa-projrow { display: grid; gap: var(--v-space-2); padding: var(--v-space-3) 0; }
+  /* The pay sheet: the amount at 34px, one primary card button, the other three as rows. */
+  .pa-pay-amt { margin: 0; font-family: var(--v-font-display); font-size: 34px; line-height: 40px; font-weight: var(--v-weight-bold); letter-spacing: -0.02em; }
+  /* With one tab there is no pill: the Fab alone, at the right. */
+  .pa-root[data-tabs='one'] .sh-tabs-glass { display: none; }
+  .pa-root[data-tabs='one'] .sh-tabs-row { justify-content: flex-end; }
+
   /* The pill and the Fab at every width: on a computer the pill sits centred under the column. Toasts at the top. */
   .pa-root .sh-tabs { display: block; }
   .pa-root .sh-tabs-row { left: 50%; right: auto; width: min(calc(var(--pa-col) - 2 * var(--v-space-4)), calc(100% - 2 * var(--v-space-4))); transform: translateX(-50%); }
