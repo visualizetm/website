@@ -459,6 +459,20 @@ Rob sends a client a form; what comes back is either a list of changes (each one
 
 **Screens**: the record's Forms section (src/components/forms/BuilderSection.jsx) with the Open requests card; the builder at /clients/:id/forms/new and /clients/:id/forms/:formId (src/pages/AdminFormBuilder.jsx; /clients/:id/forms itself is the record, `formsRedirect` in backTree.js); Requests at /clients/:id/requests and /requests (src/components/forms/RequestsScreen.jsx, Copy as prompt in src/lib/formPrompt.js); Rob's preview at /preview/forms/:id; the client's Home card, the form screen at /forms/:id and Your requests in the Project tab (src/clientapp/forms/). forms-test, forms-ui-test and forms-guard-proof hold it.
 
+## Portal builder (portal builder job)
+
+One client, one app and one code, a portal per business. The product rules are docs/PORTAL-DESIGN.md, "The builder"; the calls made along the way docs/PORTAL-BUILDER-DECISIONS.md; progress docs/PORTAL-BUILDER-PROGRESS.md.
+
+**The schema** is `src/shared/portalBlocks.js`, mirrored byte for byte in `api/_lib/portalBlocks.js` (portal-blocks-test asserts it): the block types, the button actions, the caps (4 tabs, 30 blocks a tab, title 80, text 400, label 40), `sanitizeLayout` (Rob's only door for a layout; every url through safeUrl, a picture on the studio's cloud only), `sanitizeLook`, `sanitizeMain`, `sanitizeTemplates`, and `defaultLayout(lead)`, today's four tabs as card blocks.
+
+**Data** (additive, $set only): on each lead `portal.layout` and `portal.look { short, initials, color, status }`; on the home lead (the one holding the code) `portal.main { greet, intro, layout }` and `portal.businesses [leadId]`, home first; on a linked lead `portal.homeId` (a string) and `portal.shown` (a boolean); `settings.portal.templates[] { id, name, kind main | business, layout }`; on a checklist item `share: true` (one of Rob's tasks shown read only; src/shared/taskRules.js and its mirror).
+
+**Rob's route** is the call-leads PATCH `{ action: 'portal', op }` behind route() (`portalBuilder` in api/_lib/portalAccount.js): save (layout, look, main, each through its sanitizer), reset, link (an existing lead, or a new one from a name and business; refused for a lead with its own code, one linked elsewhere, or a third level), unlink, shown, order and templates; GET `?portalTemplates=1` reads the templates. A homeId from anywhere else is dropped by the lead sanitize.
+
+**The client's door**: every portal read and action on api/_routes/portal-public.js takes an optional `biz` (the query first, then the body), resolved by `accountLead(db, home, biz)` and nothing else; a business that is hidden, not this home's, or malformed is the one 404. GET with no biz and two or more shown businesses answers `{ account: { greet, intro, businesses: [{ id, look, needsCount }], needs }, main }` (`accountRead`); with one business it is today's read. `needs` is each shown business's needs_you items with its look, the most urgent first. `task_done` flips done and doneAt on a `client: true` item through completePatch and pushes Rob. A linked lead's token never opens the app (app-public.js); its form links use the home's setup link and the /b/:id/forms path (`formSendLink`).
+
+**Screens**: the client app's Main portal and business portals (src/clientapp/portal/blocks.jsx, PortalApp, ClientApp's /b/:biz); the builder at /clients/:id/portal (src/pages/AdminPortalBuilder.jsx over src/lib/portalBuilder.js; the swatches are `PORTAL_SWATCHES` in the token block); the preview at /preview/portal/:id/b/:biz. portal-blocks-test, portal-test (the pb- cases), security-test 4g, portal-builder-guard-proof and portal-builder-ui-test hold it.
+
 ## Collections and sanitize shapes
 
 - Quotes: the `quotes` collection and `settings.quotes { quoteCounter, quoteItems }` (see "Quotes"). `deal.quote` on a lead gained, additively, per line `kind`, `qty` and on a custom line `cost`, `supplierUrl`, `note`, and on the quote `quoteId`, `number`, `status`; its prices and totals keep cents. A lead's `source` may be `quote` (Someone new on a quote).

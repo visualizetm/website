@@ -357,3 +357,55 @@ the session only.
 - The Ask for a change sheet is unchanged for the client; on the server it now also writes a one change request row, so the
   change shows in Rob's Requests beside the form ones.
 - Rob's preview (/preview/forms/:id) draws the form with no Save, Send, reply or upload.
+
+## The builder (portal builder job)
+
+One client can own more than one business and still has one app and one code. The record that holds the code is the home; the
+other businesses are linked leads (`portal.homeId`, `portal.shown`), listed in order on the home's `portal.businesses`. Each
+business has its own portal, built from blocks; with two or more shown businesses the app opens on a Main portal first. The
+calls made along the way are docs/PORTAL-BUILDER-DECISIONS.md.
+
+**What the client sees.**
+- Main portal (two or more shown businesses): avatar and name, the greeting at 32px, the intro line, then its blocks. The
+  default is Needs you, Businesses, the next call and Book a call.
+- Needs you: a red count; the most urgent item with its title, the business badge, its due line and one full width verb
+  ("Pay $150", "Done", "Review"); the rest as rows with a chevron; "You are all caught up." with a check when empty. It is
+  the one thing pooled across businesses; everything else in a business reads only that business's records.
+- A business card: badge, name, status, and the pill in the same top right spot on every card ("2 things for you" in a red
+  tint, "All set" in green).
+- A business portal (/b/:id, its tabs /b/:id/t/:tab): the 4px colour bar, All businesses (only with a Main portal), badge,
+  name and status, the tab's blocks; the glass tab bar only with two or more tabs; Message Rob on every screen. A business
+  with no layout draws today's four tabs untouched.
+- The pay sheet: the amount at 34px, the invoice line, Pay with card or Apple Pay, rows for Zelle, Cash App and Venmo, and
+  "For Zelle, Cash App or Venmo, I mark it paid as soon as it lands." There is no I paid control.
+- The form block: title, Not started, In progress or Sent, a progress bar, and Start, Keep going or View what you sent.
+- The tasks block: For you with N left and 26px boxes (task_done, with Undo), then What I am working on, read only: Rob's
+  tasks marked Show it to them (`share: true`) as Up next, In progress (pinned) or Done.
+
+**The blocks** (`src/shared/portalBlocks.js`, mirrored byte for byte in `api/_lib/portalBlocks.js`): a layout is at most four
+tabs (home, tasks, money, files, calls, project or star icons) of at most thirty blocks. Your blocks are heading, text, button,
+picture (the studio's cloud only) and divider; live blocks are card (a module, Rob's title and words over its own), form (a
+form of this lead), tasks, projects, and on Main only needs and businesses. A button does one of calendly, link, form, pay,
+message, call, text, request, upload, review, approve or business. `sanitizeLayout` is the only way Rob's writes get in; every
+link goes through safeUrl. An empty live block renders nothing for the client and "Empty right now" on Rob's row.
+
+**Rob's side** (/clients/:id/portal, a sub screen of the record, opened from Edit portal on the Portal card;
+src/pages/AdminPortalBuilder.jsx over the pure src/lib/portalBuilder.js):
+- The portals: Main (with two or more businesses), each business with its badge, status and Showing or Hidden, and Add a
+  business (pick a client or lead, or make a new lead from a name and business). Linking refuses a lead with its own code,
+  one already linked elsewhere, and a third level.
+- Editing: Business details (show it, name, status, initials, six swatches plus their brand colour, Take it off this
+  account) or Header text on Main (greeting and intro).
+- Tabs · n of 4: chips, a dashed + Tab, Rename (name, icon, Delete this tab).
+- On {tab} · n blocks: rows with icon, title and kind, Up and Down dimmed at the ends; a row opens its sheet (Title they see,
+  Words under it, the button words, When they tap it, a link or a form where needed, Remove this block); Add a block opens
+  the grid (Your blocks, Live blocks, Your templates).
+- It saves itself (useAutoSave and the SaveChip): "Saved · {name} sees changes the next time the app opens". Save as a
+  template copies the portal into `settings.portal.templates` (copied, never linked); Reset to default only unsets the layout.
+- On a computer the client's app sits beside the builder (/preview/portal/:home, /b/:biz, /t/:tab, read only, following the
+  portal and tab after each save); on a phone it is the Preview button in the top bar.
+
+**The door.** Every read and action takes an optional `biz`, resolved by `accountLead` (no biz is the home; otherwise the
+lead's homeId must be the home's id and shown must be true, the id cast; anything else is the one 404). `task_done { biz,
+listId, itemId, done }` ticks only an item marked `client: true` on that lead or its projects, through the server's
+completePatch, and pushes Rob as a form send does. Nothing else in a checklist is writable from the app.

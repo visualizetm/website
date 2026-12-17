@@ -1,0 +1,15 @@
+# Portal builder: report
+
+Commits (all 2026-12-17, on main): M1 57a4788 blocks, layout, share flag · M2 75d472c account and doors · M3 8fff696 Sharon's app · M4 0f12878 Rob's builder · M5 (this commit) proof, docs, two client app fixes.
+Tests before > after: portal-test 289 > 322 · security-test 1306 > 1320 (4g) · back-test 245 > 251 pure, 323 with the browser walk · forms-link-lib-test 51 > 56 · new: portal-blocks-test 127, portal-builder-ui-test 100, portal-builder-guard-proof 27. Unchanged and passing: portal-app 84, tasks 80, client-app 91, forms 105, client-app-ui 112, forms-ui 100, forms-link 55.
+Decisions (docs/PORTAL-BUILDER-DECISIONS.md, 45): M1 1-10 the schema, caps, defaultLayout, share · M2 11-20 accountLead, the one 404, task_done, the guard anchors · M3 21-28 default tabs untouched, card overrides, Upload opens Message Rob, one primary in Needs you, new app paths · M4 29-40 "they" in Rob's copy, the share switch, linked form links, preview by path, unready blocks, templates, ptb- classes, badge contrast at 0.18, swatches in the token block (hex stays 78) · M5 41-45 five guard anchors moved, stateful fixtures, the 26px box in a 44px button, the blocks entrance, the 320 column fix.
+Audits changed: layout-audit gained a portal block; back-guard-proof and forms-guard-proof anchors follow the code (same faults, all fail again when cut). Nothing loosened.
+Guard proofs: portal-builder 27/27, portal 156/156, client-app 18/18, forms 25/25 (pure and lib cuts; built cuts not rerun), back 14/14.
+Audits: a11y full 1036 rows, 0 violations · feel 0 gaps on the builder (48) and portals (16) · layout full five widths: one view failed (fixed, rechecked at 320 and 390) · chrome 204/0 · empty 24/0 · gesture, lint, hex 78, routing, caller, gcal, docs audits pass in preship · site-regression passes.
+Pre-existing, identical on 312113a: regression 6 failures (25a/25c Requests row, 26b 23 modules, 26d old empty home); feel gaps on Call Console, record detail and fit rows; Home 1280 fit depends on the time of day.
+Not rerun end to end after the last two CSS fixes: npm run preship and the scene audits (no landing code changed).
+New fields: portal.layout, portal.look, portal.main, portal.businesses, portal.homeId, portal.shown, settings.portal.templates, share on a checklist item.
+New routes: call-leads PATCH action portal (save, reset, link, unlink, shown, order, templates), GET ?portalTemplates=1, biz on every /api/portal read and action, task_done, /preview/portal/:id/b/:biz, app paths /t/:tab and /b/:biz, admin /clients/:id/portal.
+Screenshots (390 and 1280): reports/portal-builder-shots/ pb-main, pb-biz, pb-pay, pb-builder-main, pb-builder-biz, pb-add, pb-details.
+Needs Rob's iPhone: sign in once as Sharon and see both businesses on Main; tick a task and see it on the record; Pay with Apple Pay from the pay sheet; the builder's Preview sheet.
+Next step: build Sharon's real account in the builder (link Thomas Trucking to Legacy Therapy) and walk the iPhone list.

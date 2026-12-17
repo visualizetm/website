@@ -7,7 +7,7 @@ export const portalStyles = `
   .pa-col { max-width: var(--pa-col); margin: 0 auto; padding: calc(var(--v-inset-top) + var(--v-space-3)) var(--v-space-4) calc(var(--v-tabbar-now) + var(--v-inset-bottom) + var(--v-space-8)); box-sizing: border-box; }
   .pa-main { outline: none; }
   .pa-screen { display: block; }
-  .pa-stack, .pa-skel { display: grid; gap: var(--v-space-4); }
+  .pa-stack, .pa-skel { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--v-space-4); }
 
   /* The top bar of a tab or a focused screen: Back (or room for it), the 30px title, nothing else. */
   .pa-top { display: grid; grid-template-columns: var(--v-tap) 1fr var(--v-tap); align-items: center; min-height: var(--v-tap); margin-bottom: var(--v-space-3); }
@@ -193,10 +193,13 @@ export const portalStyles = `
   .pa-biz:hover { border-color: var(--v-border-strong); }
   .pa-biz:has(.pa-biz-btn:active) { transform: scale(0.98); }
   /* Tasks: her 26px boxes, then what I am on with its pill. */
+  .pa-stack > .v-stagger-item:empty { display: none; } /* an empty live block renders nothing, not a gap */
   .pa-task { display: flex; align-items: center; gap: var(--v-space-3); min-height: var(--v-tap); padding: var(--v-space-1) 0; }
   .pa-task-box { flex: 0 0 auto; position: relative; width: 26px; height: 26px; padding: 0; border-radius: var(--v-radius-sm); border: 2px solid var(--v-border-strong); background: transparent; color: var(--v-text-inverse); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
-  button.pa-task-box::before { content: ''; position: absolute; inset: -10px; }
-  .pa-task-box:focus-visible { outline: 2px solid var(--v-border-focus); outline-offset: 2px; }
+  .pa-task-hit { flex: 0 0 auto; width: var(--v-tap); height: var(--v-tap); margin: calc((26px - var(--v-tap)) / 2); padding: 0; border: 0; background: transparent; display: grid; place-items: center; cursor: pointer; border-radius: var(--v-radius-sm); }
+  .pa-task-hit:focus-visible { outline: none; }
+  .pa-task-hit:focus-visible .pa-task-box { outline: 2px solid var(--v-border-focus); outline-offset: 2px; }
+  .pa-task-hit:active .pa-task-box { transform: scale(0.98); }
   .pa-task.is-done .pa-task-box { background: var(--v-text); border-color: var(--v-text); }
   .pa-task.is-done .pa-row-title { color: var(--v-text-2); text-decoration: line-through; }
   .pa-projrow { display: grid; gap: var(--v-space-2); padding: var(--v-space-3) 0; }

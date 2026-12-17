@@ -1,0 +1,192 @@
+#!/usr/bin/env node
+/* The portal builder in a browser (portal builder job, milestone 5), at 390 and 1280, both sides, over the audit fixtures'
+ * account (scripts/audit-fixtures.mjs: Sharon's home L40 Legacy Therapy & Supervision, her linked L41 Thomas Trucking, and
+ * Harbor Bakery L42 to link; one fixture copy shared by every page in this process, the builder's ops and her door write it):
+ *   Rob     /clients/L40/portal: the portals list (Main, both businesses, Showing), + Tab adding a third tab and its sheet,
+ *           Add a block's grid putting a heading on the tab, its sheet's Title they see autosaving as one save op, a row moved
+ *           down (its Up and Down labelled, dimmed at the ends), Business details' switch hiding Thomas Trucking (one shown op),
+ *           and the computer's preview frame following the portal on screen.
+ *   Sharon  /app: the Main portal with both cards, Needs you's Pay $150 opening the pay sheet (the amount, card or Apple Pay,
+ *           Zelle, Cash App, Venmo, the mark it paid line, no I paid); Thomas Trucking's Tasks block ticking Send me your DOT
+ *           number through task_done, then Rob's record showing it done; once Rob hides it, Main is gone and its card with it.
+ *   Preview /admin/preview/portal/L40 and its /b/L41: the same screens, no Message Rob, no tick, no Pay, nothing posted.
+ *   AUDIT_BASE=http://127.0.0.1:4330 PW_CHROME=/opt/pw-browsers/chromium node scripts/portal-builder-ui-test.mjs
+ *   PB_SHOTS=<dir> also saves the screens at deviceScaleFactor 2. */
+import fs from 'fs';
+import { chromium } from 'playwright-core';
+import { mockRoutes, appSignIn, PORTAL_ACCT_TOKEN, acctDb } from './audit-fixtures.mjs';
+
+const EXE = process.env.PW_CHROME || '/opt/pw-browsers/chromium';
+const BASE = process.env.AUDIT_BASE || 'http://127.0.0.1:4330';
+const SHOTS = process.env.PB_SHOTS || '';
+if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
+const browser = await chromium.launch({ executablePath: EXE, args: ['--no-sandbox'] });
+let fails = 0; let passes = 0;
+const ok = (c, m) => { if (c) passes++; else fails++; console.log((c ? 'ok   ' : 'FAIL ') + m); };
+const wait = (p, ms = 500) => p.waitForTimeout(ms);
+const until = (p, sel, t = 6000) => p.waitForSelector(sel, { timeout: t, state: 'attached' }).then(() => true).catch(() => false);
+const count = (loc) => loc.count().catch(() => 0);
+const click = (loc, t = 3000) => loc.first().click({ timeout: t }).then(() => true).catch(() => false);
+const text = (loc) => loc.first().innerText({ timeout: 1500 }).catch(() => '');
+const shot = async (p, name, width) => { if (SHOTS) await p.screenshot({ path: `${SHOTS}/pb-${name}-${width}.png` }).catch(() => {}); };
+const go = (p, path) => p.goto(BASE + path, { waitUntil: 'domcontentloaded', timeout: 15000 }).catch(() => {});
+const sheet = (p) => p.locator('.v-sheet').last();
+const closeSheet = async (p) => { await p.keyboard.press('Escape').catch(() => {}); await wait(p, 500); };
+const portalOps = (writes, op) => writes.filter(w => /\/api\/admin\/call-leads/.test(w.url) && w.body?.action === 'portal' && w.body?.op === op);
+const doorPosts = (writes, action) => writes.filter(w => /\/api\/portal/.test(w.url) && w.body?.action === action);
+
+async function session(width, { client = '' } = {}) {
+  const ctx = await browser.newContext({ viewport: { width, height: width < 768 ? 844 : 900 }, hasTouch: width < 768, serviceWorkers: 'block', deviceScaleFactor: SHOTS ? 2 : 1 });
+  const page = await ctx.newPage();
+  page.setDefaultTimeout(2500);
+  await page.addInitScript(() => { try { localStorage.setItem('vz_theme', 'dark'); localStorage.setItem('vz_boot', '1'); } catch { /* none */ } });
+  await mockRoutes(page);
+  if (client) await appSignIn(page, client, BASE);
+  const writes = [];
+  page.on('request', (r) => { if (!['GET', 'HEAD'].includes(r.method()) && /\/api\//.test(r.url())) { let b = {}; try { b = JSON.parse(r.postData() || '{}'); } catch { b = {}; } writes.push({ url: r.url(), method: r.method(), body: b }); } });
+  const errors = []; page.on('pageerror', (e) => errors.push(String(e)));
+  return { ctx, page, writes, errors };
+}
+
+for (const width of [390, 1280]) {
+  const phone = width < 768;
+  console.log(`\n── ${width}px ──`);
+  /* Both pages before any write: each mockRoutes starts the shared fixture copy fresh. */
+  const R = await session(width); const S = await session(width, { client: PORTAL_ACCT_TOKEN });
+  const rp = R.page; const sp = S.page;
+
+  /* Sharon first: the Main portal, the pay sheet, a tick. */
+  await go(sp, '/app'); await until(sp, '[data-block="businesses"]', 8000); await wait(sp, 400);
+  ok(await count(sp.locator('.pa-biz[data-biz="L40"]')) === 1 && await count(sp.locator('.pa-biz[data-biz="L41"]')) === 1, 'Main shows a card for each shown business (L40, L41)');
+  ok(await count(sp.locator('[data-block="needs"] .pa-count')) === 1, 'Needs you carries its count');
+  await shot(sp, 'main', width);
+  ok(await click(sp.getByRole('button', { name: 'Pay $150' })), 'Needs you\'s top item is one primary verb, Pay $150');
+  await wait(sp, 600);
+  const pay = sp.locator('.pa-paysheet');
+  ok(await until(sp, '.pa-paysheet', 3000), 'Pay $150 opens the pay sheet');
+  ok(/\$150/.test(await text(pay.locator('[data-amount]'))), 'the pay sheet leads with the amount');
+  ok(await count(pay.locator('[data-pay="card"]')) === 1 && /card or Apple Pay/i.test(await text(pay.locator('[data-pay="card"]'))), 'one primary, Pay with card or Apple Pay');
+  ok(await count(pay.locator('.pa-pay[data-pay="zelle"]')) === 1 && await count(pay.locator('.pa-pay[data-pay="cashapp"]')) === 1 && await count(pay.locator('.pa-pay[data-pay="venmo"]')) === 1, 'rows for Zelle, Cash App and Venmo');
+  ok(/I mark it paid as soon as it lands/.test(await text(pay)), 'the line: I mark it paid as soon as it lands');
+  ok(await count(pay.getByRole('button', { name: /I paid/i })) === 0 && !/\bI paid\b/.test(await text(pay)), 'no I paid control');
+  await shot(sp, 'pay', width);
+  await closeSheet(sp);
+
+  await go(sp, '/app/b/L41'); await until(sp, '[data-block="tasks"]', 8000); await wait(sp, 400);
+  await shot(sp, 'biz', width);
+  const box = sp.getByRole('checkbox', { name: 'Send me your DOT number' });
+  ok(await count(box) === 1 && await box.first().getAttribute('aria-checked') === 'false', 'Thomas Trucking\'s Tasks block has her box, not ticked');
+  await click(box); await wait(sp, 800);
+  const ticks = doorPosts(S.writes, 'task_done');
+  const bizOf = (w) => (new URL(w.url).searchParams.has('biz') ? new URL(w.url).searchParams.get('biz') : w.body.biz); // the server reads the query first
+  ok(ticks.length === 1 && bizOf(ticks[0]) === 'L41' && ticks[0].body.listId === 'tl1' && ticks[0].body.itemId === 'ti1' && ticks[0].body.done === true, `the tick is one task_done for L41's ti1 (${JSON.stringify(ticks.map(t => [bizOf(t), t.body]))})`);
+  ok(await box.first().getAttribute('aria-checked') === 'true', 'the box shows ticked');
+  ok(await count(sp.getByRole('checkbox', { name: 'Order the trailer wrap' })) === 0, 'Rob\'s shared task is read only (no box)');
+
+  /* Rob: his record shows the tick. */
+  await go(rp, '/admin/clients/L41/tasks'); await until(rp, '.tk-list-bar, .tk-rows, .v-listrow', 8000); await wait(rp, 600);
+  ok(/1 of 2 done/.test(await text(rp.locator('main'))), 'Rob\'s Tasks for Thomas Trucking counts her task done (1 of 2 done)');
+  if (phone) { await click(rp.getByRole('button', { name: /^Tasks/ })); await wait(rp, 600); }
+  ok(await count(rp.getByRole('button', { name: /^Done: Send me your DOT number/ })) === 1, 'and its row is ticked');
+  ok(!!acctDb().find(l => l._id === 'L41').checklists[0].items.find(i => i.id === 'ti1').doneAt, 'the tick stamped doneAt on the record');
+
+  /* Rob: the builder. */
+  await go(rp, '/admin/clients/L40/portal'); await until(rp, '.ptb-prow[data-portal="main"]', 8000); await wait(rp, 500);
+  ok(await count(rp.locator('.ptb-prow[data-portal="main"]')) === 1 && await count(rp.locator('.ptb-prow[data-portal="L40"]')) === 1 && await count(rp.locator('.ptb-prow[data-portal="L41"]')) === 1, 'the portals list: Main and both businesses');
+  ok(/Showing/.test(await text(rp.locator('.ptb-prow[data-portal="L41"]'))), 'Thomas Trucking reads Showing');
+  const icons = rp.locator('.ptb-root .v-ibtn');
+  let unlabelled = 0; for (let i = 0; i < await count(icons); i++) { const b = icons.nth(i); if (!(await b.getAttribute('aria-label')) || !(await b.getAttribute('title'))) unlabelled++; }
+  ok(unlabelled === 0, `every icon button has a label and a title (${unlabelled} missing)`);
+  if (!phone) ok(await until(rp, '.ptb-preview iframe.ptb-frame', 4000) && (await rp.locator('.ptb-frame').getAttribute('src')) === '/admin/preview/portal/L40', 'on a computer the preview frame shows Main beside the builder');
+  await shot(rp, 'builder-main', width);
+
+  await click(rp.locator('.ptb-prow[data-portal="L41"]')); await until(rp, '.ptb-row[data-block="b1"]', 4000); await wait(rp, 400);
+  ok(await rp.locator('.ptb-prow[data-portal="L41"]').getAttribute('aria-current') === 'true', 'Thomas Trucking is the portal being edited');
+  if (!phone) ok(/\/b\/L41/.test(await rp.locator('.ptb-frame').getAttribute('src') || ''), 'the preview follows to Thomas Trucking');
+  const chips = rp.locator('.ptb-chips .v-chip');
+  const before = await count(chips);
+  ok(/Tabs · 2 of 4/.test(await text(rp.locator('.ptb-root'))), 'the Tabs card reads Tabs · 2 of 4');
+
+  /* Add a tab: the dashed + Tab, a third chip, its rename sheet. */
+  ok(await click(rp.locator('.ptb-addtab')), '+ Tab');
+  await wait(rp, 500);
+  ok(await count(chips) === before + 1, `a third tab chip (${await count(chips)})`);
+  ok(await count(sheet(rp).locator('.ptb-tabname input, input.ptb-tabname')) === 1, 'the new tab opens its sheet with the name');
+  await sheet(rp).locator('.ptb-tabname input, input.ptb-tabname').first().fill('Trucks').catch(() => {});
+  await closeSheet(rp);
+  ok(/Trucks/.test(await text(rp.locator('.ptb-chips'))), 'the tab is named Trucks');
+
+  /* Add a block: the grid, a heading, its sheet. */
+  ok(await click(rp.locator('.ptb-addblock')), 'Add a block (the full width primary)');
+  await wait(rp, 500);
+  ok(/Your blocks/i.test(await text(sheet(rp))) && /Live blocks/i.test(await text(sheet(rp))), 'the grid in two groups, Your blocks and Live blocks');
+  await shot(rp, 'add', width);
+  ok(await click(sheet(rp).locator('.ptb-tile[data-add="heading"]')), 'a Heading tile');
+  await wait(rp, 500);
+  const titleIn = sheet(rp).locator('.ptb-title input, input.ptb-title');
+  ok(await count(titleIn) === 1, 'the new heading opens its sheet with Title they see');
+  await titleIn.first().fill('Your trucks').catch(() => {});
+  await closeSheet(rp);
+  ok(await count(rp.locator('.ptb-row[data-type="heading"]')) === 1 && /Your trucks/.test(await text(rp.locator('.ptb-row[data-type="heading"]'))), 'the row shows the heading and its title');
+  await rp.waitForTimeout(2600);
+  const saves = portalOps(R.writes, 'save');
+  const last = saves[saves.length - 1]?.body;
+  ok(saves.length >= 1 && last.id === 'L41' && last.layout?.tabs?.length === 3 && last.layout.tabs[2].name === 'Trucks' && last.layout.tabs[2].blocks.some(b => b.type === 'heading' && b.title === 'Your trucks'), `autosave sent the layout as a save op (${saves.length} save${saves.length === 1 ? '' : 's'})`);
+  ok(/sees changes the next time the app opens/.test(await text(rp.locator('.ptb-saved'))), 'the saved line under the builder');
+  ok(acctDb().find(l => l._id === 'L41').portal.layout.tabs.length === 3, 'the fixture record holds the three tabs');
+
+  /* Reorder on Home: the first row moves down; Up is dimmed at the top, Down at the bottom. */
+  await click(rp.locator('.ptb-chips .v-chip').first()); await wait(rp, 400);
+  const order = async () => rp.locator('.ptb-row').evaluateAll(els => els.map(e => e.getAttribute('data-block')));
+  const o1 = await order();
+  ok(await rp.locator('.ptb-row').first().locator('.ptb-up').isDisabled() && await rp.locator('.ptb-row').last().locator('.ptb-down').isDisabled(), 'Up is off on the first row and Down on the last');
+  await click(rp.locator('.ptb-row').first().locator('.ptb-down')); await wait(rp, 300);
+  const o2 = await order();
+  ok(o1.length > 1 && o2[0] === o1[1] && o2[1] === o1[0], `the first block moved down (${o1.slice(0, 2).join(',')} to ${o2.slice(0, 2).join(',')})`);
+  await rp.waitForTimeout(2600);
+  const h = acctDb().find(l => l._id === 'L41').portal.layout.tabs[0].blocks.map(b => b.id);
+  ok(h[0] === o1[1] && h[1] === o1[0], 'the move saved');
+
+  /* Edit a block: the button's words and When they tap it. */
+  await click(rp.locator('.ptb-row[data-block="b4"] .ptb-row-open')); await wait(rp, 500);
+  ok(/When they tap it/i.test(await text(sheet(rp))), 'a button block\'s sheet has When they tap it');
+  ok(await count(sheet(rp).getByRole('button', { name: /Remove this block/ })) === 1, 'and Remove this block');
+  await closeSheet(rp);
+
+  /* Hide Thomas Trucking: Business details, the switch, one shown op. */
+  ok(await click(rp.locator('.ptb-details')), 'Business details');
+  await wait(rp, 500);
+  await shot(rp, 'details', width);
+  ok(await click(sheet(rp).locator('.ptb-shown')), 'the show switch');
+  await wait(rp, 800);
+  const shownOps = portalOps(R.writes, 'shown');
+  ok(shownOps.length === 1 && shownOps[0].body.leadId === 'L41' && shownOps[0].body.shown === false, `one shown op hiding L41 (${JSON.stringify(shownOps.map(o => o.body))})`);
+  await closeSheet(rp);
+  await wait(rp, 600);
+  ok(/Hidden/.test(await text(rp.locator('.ptb-prow[data-portal="L41"]'))), 'the row now reads Hidden');
+  await shot(rp, 'builder-biz', width);
+
+  /* Sharon: with one business shown, Main is gone, and the card with it; her old link to it is the one 404. */
+  await go(sp, '/app'); await wait(sp, 1500);
+  ok(await count(sp.locator('[data-block="businesses"]')) === 0 && await count(sp.locator('.pa-biz[data-biz="L41"]')) === 0, 'Thomas Trucking left Main (with one business shown there is no Main)');
+  const res = await sp.evaluate(() => fetch('/api/portal?biz=L41', { credentials: 'include' }).then(r => r.status).catch(() => 0));
+  ok(res === 404, `the hidden business is the one 404 at her door (${res})`);
+
+  /* Rob's preview: read only. Show it again first so the business preview has something to draw. */
+  await click(rp.locator('.ptb-details')); await wait(rp, 400); await click(sheet(rp).locator('.ptb-shown')); await wait(rp, 600); await closeSheet(rp);
+  const P = await session(width); const pp = P.page;
+  await go(pp, '/admin/preview/portal/L40'); await until(pp, '.pa-root[data-preview="true"]', 8000); await wait(pp, 800);
+  ok(await count(pp.locator('[data-block="businesses"]')) === 1, 'the preview draws Main');
+  ok(await count(pp.getByRole('button', { name: 'Pay $150' })) === 0 && await count(pp.locator('.pa-fab')) === 0, 'Main\'s preview has no Pay and no Message Rob');
+  await go(pp, '/admin/preview/portal/L40/b/L41'); await until(pp, '[data-block="tasks"]', 8000); await wait(pp, 600);
+  ok(await count(pp.getByRole('checkbox')) === 0 && await count(pp.locator('.pa-fab')) === 0, 'the business preview has no box to tick and no Message Rob');
+  ok(P.writes.length === 0, `the previews posted nothing (${P.writes.length})`);
+  await P.ctx.close();
+
+  ok(R.errors.length === 0 && S.errors.length === 0, `no page errors (${[...R.errors, ...S.errors].slice(0, 2).join(' | ')})`);
+  await R.ctx.close(); await S.ctx.close();
+}
+
+await browser.close();
+console.log(`\n${passes} passed, ${fails} failed`);
+process.exit(fails ? 1 : 0);

@@ -48,8 +48,8 @@ const CUTS = {
     'async function formAction(db, lead, token, b, res) {\n',
     "async function formAction(db, lead, token, b, res) {\n  if (b.token) { const other = await db.collection('call_leads').findOne({ 'portal.token': String(b.token) }); if (other) lead = other; }\n"]] },
   'door-query-token': { what: 'the form actions answering a token in the query with no session', edits: [[DOOR,
-    '  const lead = await clientFor(db, req);\n',
-    "  const lead = String(req.body?.action || '').startsWith('form_') && req.query?.token ? await db.collection('call_leads').findOne({ 'portal.token': String(req.query.token) }) : await clientFor(db, req);\n"]] },
+    '  const home = await clientFor(db, req);\n',
+    "  const home = String(req.body?.action || '').startsWith('form_') && req.query?.token ? await db.collection('call_leads').findOne({ 'portal.token': String(req.query.token) }) : await clientFor(db, req);\n"]] },
   /* e. an answer field outside the whitelist */
   'unknown-keys': { what: 'sanitizeAnswers keeping keys the form does not have', edits: both(
     '    const clean = {};\n    for (const f of fields) {',
@@ -105,13 +105,13 @@ const CUTS = {
     "  const anyF = await db.collection('forms').findOne({ _id, deleted: { $ne: true } });\n  if (anyF && anyF.status === 'closed') return 'closed';\n"]] },
   /* m. the next path allowlist and the Send sheet's link (forms-link-lib-test on the copy). */
   'next-any-path': { what: 'safeNext keeping any path that starts with a slash', test: 'forms-link-lib-test.mjs', edits: [['src/clientapp/nextPath.js',
-    "  return FORM_PATH.test(p) || TAB_PATHS.includes(p) ? p : '';", "  return p.startsWith('/') ? p : '';"]] },
+    "  return FORM_PATH.test(p) || TAB_PATHS.includes(p) || BUILT_TAB.test(p) || BIZ_PATH.test(p) ? p : '';", "  return p.startsWith('/') ? p : '';"]] },
   'next-unchecked-out': { what: 'takeNext trusting what storage holds', test: 'forms-link-lib-test.mjs', edits: [['src/clientapp/nextPath.js',
     "st.removeItem(NEXT_KEY); return safeNext(v); }", 'st.removeItem(NEXT_KEY); return v; }']] },
   'send-plain-link': { what: 'the old Send sheet: the plain form link to a client with no code', test: 'forms-link-lib-test.mjs', edits: [['src/lib/formLink.js',
-    '  if (codeIsSet(lead)) return { url: plain, setup: false, noApp: false };', '  return { url: plain, setup: false, noApp: false };']] },
+    '  if (codeIsSet(acct)) return { url: plain, setup: false, noApp: false };', '  return { url: plain, setup: false, noApp: false };']] },
   'send-token-with-code': { what: 'the setup link (with its token) sent to a client who has a code', test: 'forms-link-lib-test.mjs', edits: [['src/lib/formLink.js',
-    '  if (codeIsSet(lead)) return { url: plain, setup: false, noApp: false };\n', '']] },
+    '  if (codeIsSet(acct)) return { url: plain, setup: false, noApp: false };\n', '']] },
 };
 /* The forms link fix's screens: each old behaviour built and served, forms-link-test must fail on the named check. */
 const BUILT = {

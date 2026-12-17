@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Button, Card, Icon, IconButton, Avatar, ProgressBar, Pill } from '../../ui';
+import { Button, Card, Icon, IconButton, Avatar, ProgressBar, Pill, Stagger } from '../../ui';
 import { safeHref } from '../../lib/safeUrl';
 import { COPY } from '../../shared/copy';
 import { helloOf } from '../../lib/portalApp';
@@ -65,7 +65,7 @@ export function BizHead({ look }) {
 /* ── The blocks ──────────────────────────────────────────────────────────────────────────────────────────────────────────── */
 export default function Blocks({ blocks = [] }) {
   const firstButton = blocks.find(b => b.type === 'button')?.id;
-  return <div className="pa-stack" data-blocks="true">{blocks.map(b => <Block key={b.id} b={b} primary={b.id === firstButton} />)}</div>;
+  return <Stagger className="pa-stack" data-blocks="true">{blocks.map(b => <Block key={b.id} b={b} primary={b.id === firstButton} />)}</Stagger>;
 }
 
 function Block({ b, primary }) {
@@ -162,7 +162,7 @@ function TasksBlock({ b }) {
             <li key={`${t.listId}-${t.itemId}`} className={`pa-task${t.done ? ' is-done' : ''}`}>
               {readOnly
                 ? <span className="pa-task-box" aria-hidden="true">{t.done && <Icon icon="Check" size="var(--v-icon-sm)" />}</span>
-                : <button type="button" role="checkbox" aria-checked={t.done} className="pa-task-box" onClick={() => tick(t)} aria-label={t.text} title={t.done ? 'Mark not done' : 'Mark done'}>{t.done && <Icon icon="Check" size="var(--v-icon-sm)" />}</button>}
+                : <button type="button" role="checkbox" aria-checked={t.done} className="pa-task-hit" onClick={() => tick(t)} aria-label={t.text} title={t.done ? 'Mark not done' : 'Mark done'}><span className="pa-task-box" aria-hidden="true">{t.done && <Icon icon="Check" size="var(--v-icon-sm)" />}</span></button>}
               <span className="pa-row-text"><span className="pa-row-title">{t.text}</span>{(t.owner || t.due) && <span className="pa-row-line">{[t.owner, t.done ? '' : dueText(t.due)].filter(Boolean).join(', ')}</span>}</span>
             </li>
           ))}

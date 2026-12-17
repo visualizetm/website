@@ -97,3 +97,20 @@ patterns for shared parts.
 40. **The six swatches are written once, in the token block** (`PORTAL_SWATCHES` in src/ui/tokens.js), each an existing light
     theme ink the CSS now reads from the same array: purple, green, amber, red, blue, warm slate. hex-count stays at 78
     instead of rising by six; the rendered tokens are byte for byte what they were.
+
+## Milestone 5: proof and docs
+
+41. **Five guard proof anchors follow the code they cut**, each putting back the same fault as before: back-guard-proof's
+    planner-to-root (the record's sub screens now include requests and portal), and forms-guard-proof's door-query-token (the
+    door's lead is now `home`), next-any-path (safeNext also allows the /t/ and /b/ paths), send-plain-link and
+    send-token-with-code (formSendLink reads the account's home as `acct`). No check was loosened; all five fail again when cut.
+42. **The fixtures' account is stateful** (acctRead, acctTick): her door and Rob's preview read the same copy the builder writes,
+    so the UI test can hide a business and see Main go, and tick a task and see it on Rob's record. A POST's `biz` is read from
+    the query first, as the server does.
+43. **Her task box is 26px inside a 44px button** (`.pa-task-hit`, a negative margin so the row does not move): the spec asks
+    for 26px boxes and the layout audit for 44px targets, and the full sweep caught the box itself being the button.
+44. **Her blocks enter through the kit's Stagger** (`.pa-stack` is a Stagger, the feel entries name `.pa-root` as their region):
+    the feel audit found Main and a business portal with no entrance; an empty stagger item is hidden so a block that draws
+    nothing leaves no gap.
+45. **`.pa-stack` has one `minmax(0, 1fr)` column**: at 320 a business on the default tabs under Main grew its implicit column
+    to 362px and the layout audit flagged the overflow; a grid column that may shrink below its content fixes it.

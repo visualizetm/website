@@ -42,4 +42,11 @@ docs/PORTAL-BUILDER-DECISIONS.md.
 - audit-screens: portal-builder-main, -biz, -add, -block, -details, -addbiz; layout-audit's portal block.
 - Tests: portal-blocks-test 127 (the builder's pure half), forms-link-lib-test 56, back-test 251.
 
-Next: milestone 5, scripts/portal-builder-ui-test.mjs, the docs and every audit.
+## Milestone 5: proof and docs (done)
+
+- scripts/portal-builder-ui-test.mjs: 100 checks at 390 and 1280 (both sides, the previews); the fixtures' account is
+  stateful (acctRead, acctTick). Screens in reports/portal-builder-shots/.
+- Docs: PORTAL-DESIGN.md "The builder", ARCHITECTURE.md "Portal builder", the CLAUDE.md standing rule and script lines.
+- Five guard proof anchors moved with the code (decision 41). Report: reports/PORTAL-BUILDER-REPORT.md.
+
+The job is done. Next: Rob signs in once on his iPhone as Sharon's preview and walks the four phone checks in the report.
