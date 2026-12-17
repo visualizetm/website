@@ -1,0 +1,112 @@
+#!/usr/bin/env node
+/* The portal builder's blocks (portal builder job, milestone 1): src/shared/portalBlocks.js and its mirror. The mirror byte for
+ * byte; every cap; every link through the caller's safeUrl and a picture only on the studio's cloud; an unknown type, an unknown
+ * action and a Main portal block on a business dropped; defaultLayout equal to today's four tabs for each template; the share
+ * flag on a task kept on both sides.
+ *   node scripts/portal-blocks-test.mjs        (PORTAL_BLOCKS_ROOT=<copy> runs it against a copy, the guard proof's way) */
+import fs from 'node:fs';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+const ROOT = process.env.PORTAL_BLOCKS_ROOT ? path.resolve(process.env.PORTAL_BLOCKS_ROOT) : path.resolve(new URL('..', import.meta.url).pathname);
+const load = (p) => import(pathToFileURL(path.join(ROOT, p)).href);
+const B = await load('api/_lib/portalBlocks.js');
+const S = await load('src/shared/portalBlocks.js');
+const { PORTAL_MODULES, PORTAL_TEMPLATES, PORTAL_MODULE_IDS } = await load('src/shared/portalModules.js');
+const { PORTAL_TABS, CARD_TAB } = await load('src/lib/portalApp.js');
+const { safeUrl } = await load('api/_lib/url.js');
+const TR = await load('src/shared/taskRules.js');
+const TRA = await load('api/_lib/taskRules.js');
+
+let fails = 0, passes = 0;
+const ok = (c, m) => { if (!c) { fails++; console.log('FAIL', m); } else { passes++; console.log('ok  ', m); } };
+const eq = (got, want, m) => ok(JSON.stringify(got) === JSON.stringify(want), `${m} (${JSON.stringify(got)}${JSON.stringify(got) === JSON.stringify(want) ? '' : `, wanted ${JSON.stringify(want)}`})`);
+const CLOUD = 'https://res.cloudinary.com/visualize/';
+const check = { url: (v) => safeUrl(v, 600), file: (v) => { const u = safeUrl(v, 600); return u.startsWith(CLOUD) ? u : ''; } };
+const lay = (blocks, kind = 'business') => B.sanitizeLayout({ tabs: [{ id: 'home', name: 'Home', icon: 'home', blocks }] }, { kind, check });
+const one = (b, kind) => lay([b], kind)?.tabs[0].blocks[0] || null;
+
+console.log('1. The mirror and the shape.');
+ok(fs.readFileSync(path.join(ROOT, 'src/shared/portalBlocks.js'), 'utf8') === fs.readFileSync(path.join(ROOT, 'api/_lib/portalBlocks.js'), 'utf8'), 'api/_lib/portalBlocks.js mirrors src/shared/portalBlocks.js byte for byte');
+eq(Object.keys(one({ type: 'heading', title: 'Hi', extra: 'x', html: '<b>' })), ['id', 'type', 'title', 'text', 'label', 'action', 'url', 'ref'], 'a block is always the one shape; a key the whitelist does not know is not kept');
+eq(B.TAB_ICONS, ['home', 'tasks', 'money', 'files', 'calls', 'project', 'star'], 'seven tab icons');
+for (const i of B.TAB_ICONS) ok(typeof B.TAB_ICON_GLYPH[i] === 'string', `${i} draws a glyph`);
+eq(S.CARD_TAB, CARD_TAB, 'the app reads the same card map (src/lib/portalApp.js re-exports it)');
+
+console.log('2. The caps.');
+const many = (n, f) => Array.from({ length: n }, (_, i) => f(i));
+const big = B.sanitizeLayout({ tabs: many(6, i => ({ id: `t${i}`, name: 'N'.repeat(40), icon: 'home', blocks: many(45, j => ({ type: 'text', text: `x${j}` })) })) }, { check });
+eq(big.tabs.length, 4, 'at most four tabs');
+eq(big.tabs.map(t => t.blocks.length), [30, 30, 30, 30], 'at most thirty blocks a tab');
+eq(big.tabs[0].name.length, 20, 'a tab name is cut at 20');
+const capped = one({ type: 'button', action: 'message', title: 'T'.repeat(200), text: 'W'.repeat(900), label: 'L'.repeat(90) });
+eq([capped.title.length, capped.text.length, capped.label.length], [80, 400, 40], 'title 80, words 400, button words 40');
+eq(one({ type: 'text', text: '<script>alert(1)</script>Hello' }).text, 'alert(1)Hello', 'tags are stripped from words');
+eq(B.sanitizeLayout({ tabs: [] }, { check }), null, 'no tab is no layout');
+eq(B.sanitizeLayout({ tabs: [{ id: 'a', blocks: [] }, { id: 'a', blocks: [] }] }, { check }).tabs.map(t => t.id), ['a', 'a-2'], 'tab ids are unique');
+eq(lay([{ id: 'x', type: 'divider' }, { id: 'x', type: 'divider' }]).tabs[0].blocks.map(b => b.id), ['x', 'x-2'], 'block ids are unique');
+eq(B.sanitizeLayout({ tabs: [{ icon: 'rocket', name: '' }] }, { check }).tabs[0], { id: 't1', name: 'Home', icon: 'home', blocks: [] }, 'an unknown icon is home, an empty name is Home, a missing id is made');
+
+console.log('3. Links through safeUrl, pictures on the studio cloud.');
+eq(one({ type: 'button', action: 'link', url: 'javascript:alert(1)' }), null, 'a javascript: link drops the link button');
+eq(one({ type: 'button', action: 'link', url: 'https://example.com/a' }).url, 'https://example.com/a', 'a https link stays');
+eq(one({ type: 'button', action: 'link', url: '' }), null, 'a link button with no link is dropped');
+eq(one({ type: 'button', action: 'calendly', url: 'javascript:x' }).url, '', 'a bad Calendly link is cleared (it falls back to the one in Settings)');
+eq(one({ type: 'button', action: 'calendly' }).label, 'Book a call', 'a button with no words gets its action\'s word');
+eq(one({ type: 'picture', url: 'https://evil.example/a.png' }), null, 'a picture off the studio cloud is dropped');
+eq(one({ type: 'picture', url: `${CLOUD}image/upload/a.png`, title: 'Truck' }).url, `${CLOUD}image/upload/a.png`, 'a picture on the cloud stays');
+eq(one({ type: 'picture', url: `${CLOUD}a.png` }, 'business') && B.sanitizeBlock({ type: 'picture', url: `${CLOUD}a.png` }, {}), null, 'with no check given, no link survives');
+eq(one({ type: 'button', action: 'call', ref: '(555) 123-4567' }).ref, '5551234567', 'a call button keeps the digits');
+eq(one({ type: 'button', action: 'call', ref: 'abc' }).ref, '', 'a phone that is not one is cleared (Rob\'s own number then)');
+
+console.log('4. Unknown types, actions and refs dropped.');
+eq(one({ type: 'iframe', url: 'https://x.example' }), null, 'an unknown type is dropped');
+eq(one({ type: 'button', action: 'delete-account' }), null, 'an unknown action is dropped');
+eq(one({ type: 'card', ref: 'home' }), null, 'home is not a card block (it is the header)');
+eq(one({ type: 'card', ref: 'contact' }), null, 'contact is not a card block (it is the Message Rob sheet)');
+eq(one({ type: 'card', ref: 'nope' }), null, 'a module that does not exist is dropped');
+eq(one({ type: 'card', ref: 'pay', title: 'Your deposit' }).title, 'Your deposit', 'a card keeps Rob\'s title');
+eq(one({ type: 'form', ref: 'bad id!' }), null, 'a form ref that is not an id is dropped');
+eq(one({ type: 'button', action: 'business', ref: '' }), null, 'a business button with no business is dropped');
+eq(one({ type: 'needs' }), null, 'Needs you is not a business block');
+eq(one({ type: 'businesses' }), null, 'Businesses is not a business block');
+eq(one({ type: 'needs' }, 'main').type, 'needs', 'Needs you is a Main portal block');
+eq(one({ type: 'heading', title: '' }), null, 'an empty heading is dropped');
+eq(one({ type: 'text', text: '  ' }), null, 'empty words are dropped');
+for (const id of B.CARD_REFS) ok(PORTAL_MODULE_IDS.includes(id), `card ref ${id} is a module`);
+
+console.log('5. defaultLayout is today\'s four tabs, for each template.');
+const fourTabs = PORTAL_TABS.map(t => t.id);
+const expectFor = (lead) => fourTabs.map(tab => PORTAL_MODULES.filter(m => m.id !== 'home' && CARD_TAB[m.id] === tab).sort((a, b) => a.order - b.order).filter(m => { const s = lead.portal?.modules?.[m.id]; return (['off', 'on', 'auto'].includes(s) ? s : m.defaultState) !== 'off'; }).map(m => m.id));
+for (const [tpl, modules] of [['none', null], ...Object.entries(PORTAL_TEMPLATES)]) {
+  const lead = { _id: 'L1', portal: modules ? { modules: Object.fromEntries(PORTAL_MODULES.filter(m => !m.fixed).map(m => [m.id, modules[m.id] || 'off'])) } : {} };
+  const d = B.defaultLayout(lead);
+  eq(d.tabs.map(t => t.id), fourTabs, `${tpl}: the tabs are Home, Project, Money, Files`);
+  eq(d.tabs.map(t => t.blocks.map(b => b.ref)), expectFor(lead), `${tpl}: each tab holds its modules in the registry's order, none that is off`);
+  ok(d.tabs.every(t => t.blocks.every(b => b.type === 'card')), `${tpl}: every block is a card`);
+  eq(B.sanitizeLayout(d, { check }), { tabs: d.tabs }, `${tpl}: the default goes through sanitizeLayout unchanged`);
+}
+const off = B.defaultLayout({ portal: { modules: { pay: 'off' } } });
+ok(!off.tabs[2].blocks.some(b => b.ref === 'pay'), 'a module turned off is not in the default');
+eq(B.layoutOf({ portal: {} }).custom, false, 'a lead with no layout draws the default');
+eq(B.layoutOf({ portal: { layout: { tabs: [{ id: 'x', name: 'Trucks', icon: 'star', blocks: [{ type: 'divider' }] }] } } }).tabs[0].name, 'Trucks', 'a saved layout draws');
+eq(B.layoutOf({ portal: { layout: { tabs: 'nope' } } }).custom, false, 'a broken saved layout falls back to the default');
+
+console.log('6. The look, the Main portal and the templates.');
+eq(B.sanitizeLook({ short: 'Legacy Therapy & Supervision Services LLC of the Tri State Area', initials: 'l.t.s.x', color: 'ABC', status: '<i>Busy</i>', x: 1 }), { short: 'Legacy Therapy & Supervision Services LL', initials: 'LTS', color: '#aabbcc', status: 'Busy' }, 'the look: 40, three letters upper case, a hex, tags stripped, nothing else');
+eq(B.sanitizeLook({ color: 'red' }).color, '', 'a colour that is not a hex is cleared');
+eq(B.lookOf({ business: 'Thomas Trucking', brand: { primary: '#123456' } }), { short: 'Thomas Trucking', initials: 'TT', color: '#123456', status: '' }, 'with no look set, the record\'s name, its initials and its brand colour');
+const main = B.sanitizeMain({ greet: 'G'.repeat(120), intro: 'I'.repeat(300), layout: { tabs: [{ blocks: [{ type: 'needs' }, { type: 'businesses' }, { type: 'nope' }] }] } }, { check });
+eq([main.greet.length, main.intro.length, main.layout.tabs[0].blocks.map(b => b.type)], [80, 200, ['needs', 'businesses']], 'the Main portal: greet 80, intro 200, needs and businesses kept');
+eq(B.sanitizeMain({}, { check }).layout, B.defaultMain().layout, 'no Main layout is the default: Needs you, Businesses, Next call, Book a call');
+eq(B.defaultMain().layout.tabs[0].blocks.map(b => `${b.type}${b.ref ? `:${b.ref}` : ''}${b.action ? `:${b.action}` : ''}`), ['needs', 'businesses', 'card:meetings', 'button:calendly'], 'the default Main portal');
+const tpls = B.sanitizeTemplates([{ name: 'Trucking', kind: 'business', layout: { tabs: [{ blocks: [{ type: 'needs' }, { type: 'divider' }] }] } }, { name: '', layout: { tabs: [{}] } }, { name: 'Bad', layout: null }, { id: 'x', name: 'Main', kind: 'main', layout: { tabs: [{ blocks: [{ type: 'needs' }] }] } }], { check });
+eq(tpls.map(t => `${t.name}:${t.kind}:${t.layout.tabs[0].blocks.map(b => b.type).join('+')}`), ['Trucking:business:divider', 'Main:main:needs'], 'templates: a name and a layout each, sanitized for their kind');
+eq(B.sanitizeTemplates(many(30, i => ({ name: `T${i}`, layout: { tabs: [{}] } })), { check }).length, 20, 'at most twenty templates');
+
+console.log('7. The share flag on a task, both sides.');
+const lists = [{ id: 'l1', name: 'Work', items: [{ id: 'a', text: 'Logo', share: true }, { id: 'b', text: 'Mine', share: 'yes' }, { id: 'c', text: 'Theirs', client: true }] }];
+eq(TR.normalizeChecklists(lists)[0].items.map(i => i.share), [true, true, false], 'share is kept as a boolean');
+eq(TRA.normalizeChecklists(lists), TR.normalizeChecklists(lists), 'the server mirror reads it the same');
+
+console.log(`\n${passes} passed, ${fails} failed`);
+process.exit(fails ? 1 : 0);

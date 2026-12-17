@@ -13,16 +13,9 @@ export const PORTAL_TABS = [
 ];
 export const PORTAL_TAB_IDS = PORTAL_TABS.map(t => t.id);
 
-/* Where each module's card lives, by the decision rule: Home if it asks the client to act, Project if it is about the work, Money
- * if it carries an amount, Files if it is a file, else You. contact is not a screen's card: it feeds the Message Rob sheet. */
-export const CARD_TAB = {
-  home: 'home', needs_you: 'home', planner: 'home', meetings: 'home', book: 'home',
-  approvals: 'project', progress: 'project', revisions: 'project', concepts: 'project', site_changes: 'project',
-  pay: 'money', plan: 'money', invoices: 'money', retainer: 'money',
-  files: 'files', brand_kit: 'files', documents: 'files',
-  review: 'you', referral: 'you', reorder: 'you', notifications: 'you', their_reviews: 'you', showcase: 'you',
-  contact: 'sheet',
-};
+/* Where each module's card lives: src/shared/portalBlocks.js holds the one map (the builder's default layout reads it too). */
+import { CARD_TAB } from '../shared/portalBlocks.js';
+export { CARD_TAB };
 /** The tab a card belongs to; a card this page does not know goes to You, never dropped. */
 export const tabOfCard = (id) => CARD_TAB[id] || 'you';
 

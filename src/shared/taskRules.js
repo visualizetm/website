@@ -5,7 +5,7 @@
  * function takes `now`.
  *
  * The shape: record.checklists[] { id, name, templateId, items[] { id, text, done, doneAt, due, note, order, pinned,
- * remindAt, notifiedAt, source, suggestionId, client, url, emailId, gcal, gcalEventId, gcalPending } }. Items written before this existed carry only text and done; every
+ * remindAt, notifiedAt, source, suggestionId, share, client, url, emailId, gcal, gcalEventId, gcalPending } }. Items written before this existed carry only text and done; every
  * reader here tolerates that and normalizeChecklists() stamps the rest on the next write. */
 const uid = () => Math.random().toString(36).slice(2, 10);
 const str = (v, max) => String(v ?? '').trim().slice(0, max);
@@ -23,6 +23,8 @@ export function normalizeChecklists(lists) {
       order: Number.isFinite(Number(it?.order)) ? Number(it.order) : ii, pinned: !!it?.pinned, remindAt: str(it?.remindAt, 40), notifiedAt: str(it?.notifiedAt, 40),
       source: ['manual', 'template', 'suggestion'].includes(it?.source) ? it.source : 'manual', suggestionId: str(it?.suggestionId, 64),
       /* Client portal (prompt 2): an item the client has to do shows on their Needs you card, with a link when one is set (https only). */
+      /* The portal builder: share puts one of my tasks on the client's Tasks block, read only (Up next, In progress, Done). */
+      share: !!it?.share,
       client: !!it?.client, url: /^https:\/\/[^\s]+$/i.test(String(it?.url || '')) ? String(it.url).slice(0, 400) : '',
       /* The email system (milestone 8): a task written for a drafted or failed email carries its log entry, so Next up can send it or open it. */
       emailId: str(it?.emailId, 40),

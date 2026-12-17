@@ -1,0 +1,212 @@
+/* The portal builder's blocks (portal builder job, docs/PORTAL-DESIGN.md "The builder"). Mirrored byte for byte in
+ * api/_lib/portalBlocks.js (a serverless function cannot import src/; the one import below resolves to the portal registry
+ * beside each copy); scripts/portal-blocks-test.mjs asserts it.
+ *
+ * A portal is a layout: { tabs: [{ id, name, icon, blocks: [block] }] }, at most four tabs and thirty blocks a tab. A block is
+ * always the one shape { id, type, title, text, label, action, url, ref }, every field a string, the unused ones ''.
+ *
+ *   Your blocks   heading, text, button, picture, divider: words and links Rob writes
+ *   Live blocks   card (ref: a module id: that module's card, Rob's title and text over it when set), form (ref: a form id of
+ *                 this lead), tasks, projects; and on the Main portal only, needs and businesses
+ *
+ * sanitizeLayout() is the only way a layout gets in (the same pattern as docBlocks and formFields): an unknown type, an unknown
+ * button action, a link that is not safe and a picture off the studio's cloud are dropped, never stored. The one thing this file
+ * cannot know (whether a link or an upload is safe) is handed in by the caller as `check: { url, file }`.
+ *
+ * A lead with no portal.layout draws defaultLayout(lead): today's four tabs (Home, Project, Money, Files) as card blocks from its
+ * modules, so nobody sees a change until Rob edits. Reset to default is an unset of portal.layout and nothing else. */
+import { PORTAL_MODULES, portalStateOf, portalBusiness, portalBrandHex } from './portalModules.js';
+
+export const LAYOUT_CAPS = { tabs: 4, blocks: 30, tabName: 20, title: 80, text: 400, label: 40, url: 600, ref: 64, greet: 80, intro: 200, short: 40, initials: 3, status: 80, templates: 20, templateName: 60 };
+export const TAB_ICONS = ['home', 'tasks', 'money', 'files', 'calls', 'project', 'star'];
+/** The Untitled UI glyph each tab icon draws. */
+export const TAB_ICON_GLYPH = { home: 'Home02', tasks: 'CheckSquare', money: 'CurrencyDollar', files: 'Folder', calls: 'PhoneCall01', project: 'Briefcase01', star: 'Star01' };
+
+export const BLOCK_TYPES = [
+  { id: 'heading', group: 'yours', label: 'Heading', icon: 'Heading01', line: 'A title for a part of the page' },
+  { id: 'text', group: 'yours', label: 'Text', icon: 'AlignLeft', line: 'A few lines in your words' },
+  { id: 'button', group: 'yours', label: 'Button', icon: 'CursorClick01', line: 'One tap: book, pay, a link, a form' },
+  { id: 'picture', group: 'yours', label: 'Picture', icon: 'Image01', line: 'An image from your uploads' },
+  { id: 'divider', group: 'yours', label: 'Divider', icon: 'Minus', line: 'A line between parts' },
+  { id: 'card', group: 'live', label: 'Card', icon: 'LayersThree01', line: 'A live card: payment, next call, files and more' },
+  { id: 'form', group: 'live', label: 'Form', icon: 'ClipboardCheck', line: 'One of this client\'s forms, with its progress' },
+  { id: 'tasks', group: 'live', label: 'Tasks', icon: 'CheckSquare', line: 'Their tasks to tick, and what you are on' },
+  { id: 'projects', group: 'live', label: 'Projects', icon: 'Briefcase01', line: 'Each project and where it stands' },
+  { id: 'needs', group: 'live', label: 'Needs you', icon: 'Bell01', line: 'Everything waiting on them, every business', main: true },
+  { id: 'businesses', group: 'live', label: 'Businesses', icon: 'Grid01', line: 'A card for each business', main: true },
+];
+export const BLOCK_TYPE_IDS = BLOCK_TYPES.map(t => t.id);
+export const MAIN_ONLY = BLOCK_TYPES.filter(t => t.main).map(t => t.id);
+export const blockTypeOf = (id) => BLOCK_TYPES.find(t => t.id === id) || null;
+
+/* What a button does when it is tapped. `needs`: url (a link), form (one of this lead's forms), business (a linked business),
+ * phone (optional: Rob's own number when it is empty). */
+export const BUTTON_ACTIONS = [
+  { id: 'calendly', label: 'Book a call on my calendar', word: 'Book a call', needs: 'url?' },
+  { id: 'link', label: 'Open a link', word: 'Open', needs: 'url' },
+  { id: 'form', label: 'Open a form', word: 'Start', needs: 'form' },
+  { id: 'pay', label: 'Pay the oldest open invoice', word: 'Pay' },
+  { id: 'message', label: 'Message me', word: 'Message Rob' },
+  { id: 'call', label: 'Call me', word: 'Call Rob', needs: 'phone?' },
+  { id: 'text', label: 'Text me', word: 'Text Rob', needs: 'phone?' },
+  { id: 'request', label: 'Ask for a call time', word: 'Ask for a call' },
+  { id: 'upload', label: 'Send me a file', word: 'Send a file' },
+  { id: 'review', label: 'Leave a review', word: 'Leave a review' },
+  { id: 'approve', label: 'Open approvals', word: 'Review and approve' },
+  { id: 'business', label: 'Open a business', word: 'Open', needs: 'business' },
+];
+export const BUTTON_ACTION_IDS = BUTTON_ACTIONS.map(a => a.id);
+export const buttonActionOf = (id) => BUTTON_ACTIONS.find(a => a.id === id) || null;
+
+/* Where each module's card lives in the four tab app (portal revamp): Home if it asks the client to act, Project if it is about
+ * the work, Money if it carries an amount, Files if it is a file, else You. contact is not a screen's card: it feeds the Message
+ * Rob sheet. src/lib/portalApp.js reads this same map. */
+export const CARD_TAB = {
+  home: 'home', needs_you: 'home', planner: 'home', meetings: 'home', book: 'home',
+  approvals: 'project', progress: 'project', revisions: 'project', concepts: 'project', site_changes: 'project',
+  pay: 'money', plan: 'money', invoices: 'money', retainer: 'money',
+  files: 'files', brand_kit: 'files', documents: 'files',
+  review: 'you', referral: 'you', reorder: 'you', notifications: 'you', their_reviews: 'you', showcase: 'you',
+  contact: 'sheet',
+};
+/** The modules a card block may show: every one but home (the header) and contact (the Message Rob sheet). */
+export const CARD_REFS = PORTAL_MODULES.map(m => m.id).filter(id => id !== 'home' && id !== 'contact');
+/** What Rob's builder calls a card: its own name, said the way he would. */
+export const CARD_LABEL = { pay: 'Payment due', invoices: 'Paid so far', plan: 'Payment plan', retainer: 'Retainer', meetings: 'Next call', book: 'Book a call', progress: 'Project progress', revisions: 'Revisions', needs_you: 'Their to do', files: 'Files', brand_kit: 'Brand kit', approvals: 'Approvals', concepts: 'Concepts', planner: 'Content planner', review: 'Review ask', their_reviews: 'Their reviews', documents: 'Documents', reorder: 'Reorder print', site_changes: 'Site changes', referral: 'Referral', showcase: 'Showcase', notifications: 'Notifications' };
+
+export const DEFAULT_TABS = [
+  { id: 'home', name: 'Home', icon: 'home' },
+  { id: 'project', name: 'Project', icon: 'project' },
+  { id: 'money', name: 'Money', icon: 'money' },
+  { id: 'files', name: 'Files', icon: 'files' },
+];
+
+const blank = { id: '', type: '', title: '', text: '', label: '', action: '', url: '', ref: '' };
+const line = (v, n) => String(v ?? '').replace(/<\/?[a-z!][^>]*>/gi, '').replace(/\s+/g, ' ').trim().slice(0, n);
+const para = (v, n) => String(v ?? '').replace(/<\/?[a-z!][^>]*>/gi, '').replace(/\r/g, '').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim().slice(0, n);
+const idOf = (v) => (/^[A-Za-z0-9_-]{1,32}$/.test(String(v ?? '')) ? String(v) : '');
+const refOf = (v) => (/^[A-Za-z0-9_-]{1,64}$/.test(String(v ?? '')) ? String(v) : '');
+const phoneOf = (v) => { const d = String(v ?? '').replace(/[^\d+]/g, ''); return /^\+?\d{7,15}$/.test(d) ? d : ''; };
+/** A colour as #rrggbb, or ''. */
+export const hexColor = (v) => { const m = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(String(v ?? '').trim()); return m ? `#${(m[1].length === 3 ? m[1].split('').map(c => c + c).join('') : m[1]).toLowerCase()}` : ''; };
+/** Up to three letters or digits, upper case: what a business badge reads. */
+export const initialsFrom = (name) => String(name || '').trim().split(/[\s&+/-]+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').replace(/[^A-Za-z0-9]/g, '').toUpperCase().slice(0, 3) || 'V';
+
+/** A card block for one module, as defaultLayout writes it. */
+export const cardBlock = (ref) => ({ ...blank, id: `d-${ref}`.replace(/_/g, '-'), type: 'card', ref });
+
+/** One block through the whitelist, or null (an unknown type, a Main portal block on a business, a button whose link is not safe). */
+export function sanitizeBlock(raw, { kind = 'business', check = {} } = {}) {
+  const b = raw && typeof raw === 'object' ? raw : {};
+  const type = BLOCK_TYPE_IDS.includes(b.type) ? b.type : '';
+  if (!type) return null;
+  if (MAIN_ONLY.includes(type) && kind !== 'main') return null;
+  const out = { ...blank, id: idOf(b.id), type, title: line(b.title, LAYOUT_CAPS.title), text: para(b.text, LAYOUT_CAPS.text) };
+  const url = (v) => (typeof check.url === 'function' ? String(check.url(String(v ?? '').trim().slice(0, LAYOUT_CAPS.url)) || '') : '');
+  const file = (v) => (typeof check.file === 'function' ? String(check.file(String(v ?? '').trim().slice(0, LAYOUT_CAPS.url)) || '') : '');
+  if (type === 'heading') return out.title ? { ...out, text: '' } : null;
+  if (type === 'text') return out.text ? { ...out, title: '' } : null;
+  if (type === 'divider') return { ...out, title: '', text: '' };
+  if (type === 'picture') { const u = file(b.url); return u ? { ...out, url: u } : null; }
+  if (type === 'card') { const ref = String(b.ref ?? ''); return CARD_REFS.includes(ref) ? { ...out, ref } : null; }
+  if (type === 'form') { const ref = refOf(b.ref); return ref ? { ...out, ref } : null; }
+  if (type !== 'button') return out; // tasks, projects, needs, businesses: a title and words over them, nothing else
+  const act = buttonActionOf(b.action);
+  if (!act) return null;
+  const btn = { ...out, action: act.id, label: line(b.label, LAYOUT_CAPS.label) || act.word };
+  if (act.needs === 'url') { const u = url(b.url); return u ? { ...btn, url: u } : null; }
+  if (act.needs === 'url?') return { ...btn, url: b.url ? url(b.url) : '' };
+  if (act.needs === 'form' || act.needs === 'business') { const ref = refOf(b.ref); return ref ? { ...btn, ref } : null; }
+  if (act.needs === 'phone?') return { ...btn, ref: phoneOf(b.ref) };
+  return btn;
+}
+
+/** A layout through the whitelist: at most four tabs, thirty blocks a tab, ids unique; null when no tab survives. */
+export function sanitizeLayout(raw, { kind = 'business', check = {} } = {}) {
+  const tabsIn = Array.isArray(raw?.tabs) ? raw.tabs.slice(0, LAYOUT_CAPS.tabs) : [];
+  const tabIds = new Set(); const blockIds = new Set();
+  const tabs = tabsIn.filter(t => t && typeof t === 'object').map((t, i) => {
+    let id = idOf(t.id) || `t${i + 1}`;
+    while (tabIds.has(id)) id = `${id.slice(0, 28)}-${i + 1}`;
+    tabIds.add(id);
+    const blocks = (Array.isArray(t.blocks) ? t.blocks.slice(0, LAYOUT_CAPS.blocks * 2) : []).map(b => sanitizeBlock(b, { kind, check })).filter(Boolean).slice(0, LAYOUT_CAPS.blocks).map((b, j) => {
+      let bid = b.id || `b${i + 1}-${j + 1}`;
+      while (blockIds.has(bid)) bid = `${bid.slice(0, 26)}-${j + 1}`;
+      blockIds.add(bid);
+      return { ...b, id: bid };
+    });
+    return { id, name: line(t.name, LAYOUT_CAPS.tabName) || (i === 0 ? 'Home' : `Tab ${i + 1}`), icon: TAB_ICONS.includes(t.icon) ? t.icon : 'home', blocks };
+  });
+  return tabs.length ? { tabs } : null;
+}
+
+/** A business's look: the short name, the badge's letters, its colour and the status line she reads. */
+export function sanitizeLook(raw) {
+  const l = raw && typeof raw === 'object' ? raw : {};
+  return { short: line(l.short, LAYOUT_CAPS.short), initials: String(l.initials ?? '').replace(/[^A-Za-z0-9]/g, '').toUpperCase().slice(0, LAYOUT_CAPS.initials), color: hexColor(l.color), status: line(l.status, LAYOUT_CAPS.status) };
+}
+
+/** The Main portal: the greeting, the line under it and its own layout (needs and businesses allowed). */
+export function sanitizeMain(raw, { check = {} } = {}) {
+  const m = raw && typeof raw === 'object' ? raw : {};
+  return { greet: line(m.greet, LAYOUT_CAPS.greet), intro: line(m.intro, LAYOUT_CAPS.intro), layout: sanitizeLayout(m.layout, { kind: 'main', check }) || defaultMain().layout };
+}
+
+/** Saved portals Rob reuses: copied onto a portal, never linked. */
+export function sanitizeTemplates(list, { check = {} } = {}) {
+  const out = []; const ids = new Set();
+  for (const t of (Array.isArray(list) ? list : []).slice(0, LAYOUT_CAPS.templates * 2)) {
+    const kind = t?.kind === 'main' ? 'main' : 'business';
+    const name = line(t?.name, LAYOUT_CAPS.templateName);
+    const layout = sanitizeLayout(t?.layout, { kind, check });
+    if (!name || !layout) continue;
+    let id = idOf(t?.id) || `tpl${out.length + 1}`;
+    while (ids.has(id)) id = `${id.slice(0, 28)}-${out.length + 1}`;
+    ids.add(id);
+    out.push({ id, name, kind, layout });
+    if (out.length >= LAYOUT_CAPS.templates) break;
+  }
+  return out;
+}
+
+/** Today's four tab app as card blocks: each module the lead does not have off, on the tab it lives on, in the registry's order. */
+export function defaultLayout(lead) {
+  const tabs = DEFAULT_TABS.map(t => ({ ...t, blocks: [] }));
+  for (const m of [...PORTAL_MODULES].sort((a, b) => a.order - b.order)) {
+    const tab = tabs.find(t => t.id === CARD_TAB[m.id]);
+    if (!tab || m.id === 'home' || portalStateOf(lead, m.id, m) === 'off') continue;
+    tab.blocks.push(cardBlock(m.id));
+  }
+  return { tabs };
+}
+
+/** The Main portal before Rob writes one: Needs you, the businesses, the next call and a Book a call button. */
+export function defaultMain() {
+  return { greet: '', intro: '', layout: { tabs: [{ id: 'main', name: 'Home', icon: 'home', blocks: [
+    { ...blank, id: 'm-needs', type: 'needs' },
+    { ...blank, id: 'm-businesses', type: 'businesses' },
+    cardBlock('meetings'),
+    { ...blank, id: 'm-book', type: 'button', action: 'calendly', label: 'Book a call' },
+  ] }] } };
+}
+
+/** The layout a lead draws: its own when Rob saved one, else today's tabs. `custom` says which. */
+export function layoutOf(lead, { check = {} } = {}) {
+  const own = lead?.portal?.layout ? sanitizeLayout(lead.portal.layout, { kind: 'business', check }) : null;
+  return own ? { ...own, custom: true } : { ...defaultLayout(lead), custom: false };
+}
+
+/** A business as her app shows it: the look Rob set, else the record's own name and brand colour. */
+export function lookOf(lead) {
+  const l = sanitizeLook(lead?.portal?.look);
+  const short = l.short || portalBusiness(lead) || 'Your business';
+  return { short, initials: l.initials || initialsFrom(short), color: l.color || portalBrandHex(lead) || '', status: l.status };
+}
+
+/** Rob's line for a block in his list: what it is, said plainly. */
+export function blockKindLine(b) {
+  if (!b) return '';
+  if (b.type === 'card') return `Live card: ${CARD_LABEL[b.ref] || b.ref}`;
+  if (b.type === 'button') return `Button: ${buttonActionOf(b.action)?.label || 'Does nothing yet'}`;
+  return `${blockTypeOf(b.type)?.group === 'live' ? 'Live' : 'Your'} block: ${blockTypeOf(b.type)?.label || b.type}`;
+}
