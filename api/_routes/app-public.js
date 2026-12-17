@@ -29,7 +29,7 @@ import { signClient, clientCookie, verifyClient, sessionLead, hashCode, codeMatc
 const HOUR = 60 * 60 * 1000;
 const TRIES_PER_HOUR = 20;
 const tokenStr = (v) => { const t = String(v ?? '').trim(); return /^[A-Za-z0-9_-]{16,64}$/.test(t) ? t : ''; };
-const PROJECTION = { business: 1, askFor: 1, phone: 1, email: 1, 'showcase.displayName': 1, 'portal.token': 1, 'portal.code': 1, 'planner.token': 1, 'planner.enabled': 1 };
+const PROJECTION = { business: 1, askFor: 1, phone: 1, email: 1, 'showcase.displayName': 1, 'portal.token': 1, 'portal.code': 1, 'portal.homeId': 1, 'planner.token': 1, 'planner.enabled': 1 };
 /* The phone and email lookup reads whole top level fields, so the shape is the same under every driver. */
 const LOOKUP_PROJECTION = { business: 1, askFor: 1, phone: 1, email: 1, showcase: 1, portal: 1, planner: 1 };
 const notFound = (res) => res.status(404).json({ error: 'not found' });
@@ -45,7 +45,8 @@ async function tokenLead(db, token) {
   if (!token) return null;
   const col = db.collection('call_leads');
   const byPortal = await col.findOne({ 'portal.token': token, deleted: { $ne: true } }, { projection: PROJECTION });
-  if (byPortal) return byPortal;
+  /* The portal builder: a business linked under another client signs in through that client's code, never a code of its own. */
+  if (byPortal) return byPortal.portal?.homeId ? null : byPortal;
   const byPlanner = await col.findOne({ 'planner.token': token, deleted: { $ne: true } }, { projection: PROJECTION });
   return byPlanner && hasPlanner(byPlanner) ? byPlanner : null;
 }

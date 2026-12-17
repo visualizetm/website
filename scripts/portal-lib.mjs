@@ -941,6 +941,113 @@ export async function runPortal(apiSrc = path.join(repoRoot, 'api')) {
   const rAgain = await pub('POST', { token: tR }, { action: 'review', rating: 4, text: 'One more review from the same client, ten minutes later.', consent: true });
   ok(rAgain._status === 429 && lead().reviews.testimonials.length === 2, `the review link's limiter holds through the app: a second within ten minutes is 429 (${rAgain._status})`, 'app-review-limit');
 
+
+  /* The portal builder (portal builder job): one client, a Main portal, a portal per business. */
+  {
+    seed(); await admin({ id: LEAD, set: { portal: {} } });
+    const tH = lead().portal.token;
+    const TRUCK = '507f1f77bcf86cd799439064'; const ACC2 = '507f1f77bcf86cd799439065'; const L2 = '507f1f77bcf86cd799439066'; const CODED = '507f1f77bcf86cd799439067';
+    _stores.call_leads.push(
+      { _id: TRUCK, business: 'Thomas Trucking', stage: 'lead', askFor: 'Dan', brand: { primary: '#0f766e' }, checklists: [{ id: 'tl1', name: 'Setup', items: [{ id: 'ti1', text: 'Send the DOT number', client: true, due: '2026-12-20T14:00:00.000Z' }, { id: 'ti2', text: 'Order the trailer wrap', share: true }, { id: 'ti3', text: 'My own task' }] }] },
+      { _id: ACC2, business: 'Second Account', stage: 'client', portal: { token: 'acc2TOKENabcdefghijklmnop', businesses: [ACC2, L2] } },
+      { _id: L2, business: 'Not Hers', stage: 'client', portal: { homeId: ACC2, shown: true }, checklists: [{ id: 'x1', name: 'X', items: [{ id: 'xi1', text: 'Theirs', client: true }] }] },
+      { _id: CODED, business: 'Coded Co', stage: 'client', portal: { token: 'codedTOKENabcdefghijklmno', code: { hash: 'h', salt: 's', version: 1 } } },
+    );
+    const L = (id) => _stores.call_leads.find(l => String(l._id) === id);
+    const portalOp = (body) => admin({ action: 'portal', ...body });
+    const preview = async (query) => { const req = { method: 'GET', query: { r: 'client-app', view: 'portal', ...query }, headers: { cookie, 'x-forwarded-for': '203.0.113.9' }, url: '/api/admin/index', socket: {} }; const res = fakeRes(); try { await adminIndex(req, res); } catch (e) { res._status = 599; res._json = { thrown: String(e?.message || e) }; } return res; };
+
+    /* linking and its refusals */
+    let r = await portalOp({ op: 'link', id: LEAD, leadId: TRUCK });
+    ok(r._status === 200 && L(TRUCK).portal?.homeId === LEAD && L(TRUCK).portal?.shown === true && JSON.stringify(lead().portal.businesses) === JSON.stringify([LEAD, TRUCK]), `linking a lead writes its homeId and shown, and the home's list with the home first (${r._status} ${JSON.stringify(lead().portal.businesses)})`, 'pb-link-write');
+    const rCode = await portalOp({ op: 'link', id: LEAD, leadId: CODED });
+    ok(rCode._status === 409 && !L(CODED).portal.homeId, `a lead with its own code is refused (${rCode._status})`, 'pb-link-code');
+    const rElse = await portalOp({ op: 'link', id: LEAD, leadId: L2 });
+    ok(rElse._status === 409 && L(L2).portal.homeId === ACC2, `a lead already under another client is refused (${rElse._status})`, 'pb-link-elsewhere');
+    const rThird = await portalOp({ op: 'link', id: TRUCK, leadId: OTHER });
+    const rHome = await portalOp({ op: 'link', id: LEAD, leadId: ACC2 });
+    ok(rThird._status === 409 && rHome._status === 409 && !L(OTHER).portal?.homeId && !L(ACC2).portal.homeId, `no third level: a linked lead cannot take a business, and a client with businesses cannot go under another (${rThird._status}, ${rHome._status})`, 'pb-link-third');
+    const rBad = await portalOp({ op: 'link', id: LEAD, leadId: { $ne: null } });
+    ok(rBad._status === 404 && rBad._status !== 599, `an operator for a lead id is cast away: 404, nothing thrown (${rBad._status})`, 'pb-link-cast');
+    const rNew = await portalOp({ op: 'link', id: LEAD, create: { name: 'Dan', business: 'Thomas Logistics' } });
+    const fresh = _stores.call_leads.find(l => l.business === 'Thomas Logistics');
+    ok(rNew._status === 200 && fresh && fresh.portal.homeId === LEAD && fresh.stage === 'lead' && lead().portal.businesses.length === 3, `a new business is a new lead made under this client (${rNew._status})`, 'pb-link-create');
+    const rOrder = await portalOp({ op: 'order', id: LEAD, order: [String(fresh._id), TRUCK] });
+    const rOrderBad = await portalOp({ op: 'order', id: LEAD, order: [TRUCK] });
+    ok(rOrder._status === 200 && JSON.stringify(lead().portal.businesses) === JSON.stringify([LEAD, String(fresh._id), TRUCK]) && rOrderBad._status === 400, `the order keeps the home first and must name every business once (${rOrder._status}, ${rOrderBad._status})`, 'pb-order');
+    await portalOp({ op: 'unlink', id: LEAD, leadId: String(fresh._id) });
+    ok(fresh.portal.homeId === '' && fresh.portal.shown === false && !lead().portal.businesses.includes(String(fresh._id)), 'unlink clears its homeId and shown and takes it off the list', 'pb-unlink');
+
+    /* the generic PATCH: a forged homeId, layout or list is dropped; a portal save keeps what the builder wrote */
+    await admin({ id: OTHER, set: { portal: { homeId: LEAD, shown: true, businesses: [OTHER, LEAD], layout: { tabs: [{ blocks: [{ type: 'text', text: 'x' }] }] }, look: { short: 'Forged' } } } });
+    ok(!L(OTHER).portal.homeId && !L(OTHER).portal.shown && !L(OTHER).portal.businesses && !L(OTHER).portal.layout && !L(OTHER).portal.look, 'a homeId, shown, list, layout or look sent through the lead PATCH is dropped', 'pb-forged-home');
+    await admin({ id: LEAD, set: { portal: { hours: 'Weekdays' } } });
+    ok(JSON.stringify(lead().portal.businesses) === JSON.stringify([LEAD, TRUCK]), 'a portal save through the lead PATCH keeps the list the builder wrote', 'pb-carry-builder');
+
+    /* the Main portal */
+    lead().portal.approvals = [{ id: 'a9', label: 'Logo', status: 'pending', requestedAt: '2026-12-01T00:00:00.000Z' }];
+    _stores.forms = [{ _id: 'f-other', leadId: L2, title: 'Not hers', status: 'sent', fields: [] }];
+    let main = await pub('GET', { token: tH });
+    const acc = main._json?.account;
+    ok(main._status === 200 && Object.keys(main._json || {}).sort().join(',') === 'account,cards,client,main,paid' && acc && JSON.stringify(acc.businesses.map(b => b.id)) === JSON.stringify([LEAD, TRUCK]), `no biz with two shown businesses is the Main portal: { account, main, client, cards, paid } and the businesses in order (${main._status} ${Object.keys(main._json || {}).join(',')})`, 'pb-account-read');
+    ok(acc && acc.businesses[1].look.short === 'Thomas Trucking' && acc.businesses[1].look.initials === 'TT' && acc.businesses[1].look.color === '#0f766e' && acc.businesses[1].needsCount === 1, `each business carries its look and how many things wait there (${JSON.stringify(acc?.businesses?.[1])})`, 'pb-account-read');
+    ok(acc && acc.needs.map(n => `${n.kind}:${n.biz === TRUCK ? 'T' : 'S'}`).join(',') === 'pay:S,task:T,approval:S', `Needs you pools every shown business, most urgent first: past due, then by date, undated last (${acc?.needs?.map(n => `${n.kind}:${n.due}`).join(',')})`, 'pb-needs-sort');
+    ok(acc && !JSON.stringify(acc).includes('Not hers') && !JSON.stringify(acc).includes('Theirs'), 'nothing from another account is in her Main portal', 'pb-needs-own');
+    ok(acc && acc.needs[0].verb === 'Pay $350' && acc.needs[1].due === '2026-12-20', 'the most urgent carries its verb (Pay $350) and a task its due day', 'pb-needs-sort');
+    const mainKeys = [...keysDeep(main._json)].filter(k => FORBIDDEN_KEYS.includes(k) && k !== 'token');
+    ok(mainKeys.length === 0 && !JSON.stringify(main._json).includes(tH), `the Main portal carries no forbidden key and no token (${mainKeys.join(',') || 'none'})`, 'pb-account-read');
+
+    /* one business's own read, and the 404s */
+    const truck = await pub('GET', { token: tH, biz: TRUCK });
+    ok(truck._status === 200 && truck._json?.look?.short === 'Thomas Trucking' && Array.isArray(truck._json?.cards) && truck._json.client.business === 'Thomas Trucking', `biz is that business's own read, with its look (${truck._status})`, 'pb-biz-read');
+    const other = await pub('GET', { token: tH, biz: L2 });
+    const otherPost = await pub('POST', { token: tH }, { action: 'message', text: 'hello', biz: L2 });
+    ok(other._status === 404 && otherPost._status === 404 && !(L(L2).portal.messages || []).length, `another account's business is the same 404 on a read and an action (${other._status}, ${otherPost._status})`, 'pb-biz-other');
+    const unknown = await pub('GET', { token: tH, biz: '507f1f77bcf86cd799439099' });
+    const opBiz = await pub('GET', { token: tH, biz: { $in: [TRUCK] } });
+    ok(unknown._status === 404 && opBiz._status === 404, `an unknown business and an operator are the same 404 (${unknown._status}, ${opBiz._status})`, 'pb-biz-cast');
+    const msg = await pub('POST', { token: tH }, { action: 'message', text: 'About the truck', biz: TRUCK });
+    ok(msg._status === 200 && (L(TRUCK).portal.messages || []).length === 1 && !(lead().portal.messages || []).length, `an action with biz runs on that business's own record (${msg._status})`, 'pb-biz-actions');
+
+    /* her tick */
+    const tOther = await pub('POST', { token: tH, biz: TRUCK }, { action: 'task_done', listId: 'tl1', itemId: 'ti3', done: true });
+    const tShared = await pub('POST', { token: tH, biz: TRUCK }, { action: 'task_done', listId: 'tl1', itemId: 'ti2', done: true });
+    const tWrong = await pub('POST', { token: tH }, { action: 'task_done', listId: 'x1', itemId: 'xi1', done: true });
+    ok(tOther._status === 404 && tShared._status === 404 && tWrong._status === 404 && !L(TRUCK).checklists[0].items[2].done && !L(TRUCK).checklists[0].items[1].done && !L(L2).checklists[0].items[0].done, `a task not marked for her (mine, a shared one, another account's) is refused and nothing moves (${tOther._status}, ${tShared._status}, ${tWrong._status})`, 'pb-task-client');
+    const tOk = await pub('POST', { token: tH, biz: TRUCK }, { action: 'task_done', listId: 'tl1', itemId: 'ti1', done: true, text: 'rewritten', client: false });
+    const it1 = L(TRUCK).checklists[0].items[0];
+    ok(tOk._status === 200 && it1.done === true && !!it1.doneAt, `her tick flips done and stamps doneAt (${tOk._status} ${JSON.stringify(it1).slice(0, 120)})`, 'pb-task-done');
+    ok(it1.text === 'Send the DOT number' && it1.client === true, `and nothing else she sent moves (${JSON.stringify(it1).slice(0, 120)})`, 'pb-task-only');
+    const tBack = await pub('POST', { token: tH, biz: TRUCK }, { action: 'task_done', listId: 'tl1', itemId: 'ti1', done: false });
+    ok(tBack._status === 200 && L(TRUCK).checklists[0].items[0].done === false && L(TRUCK).checklists[0].items[0].doneAt === '', 'an undo puts it back', 'pb-task-done');
+
+    /* a layout through the builder */
+    const rSave = await portalOp({ op: 'save', id: TRUCK, layout: { tabs: [{ id: 'home', name: 'Trucks', icon: 'calls', blocks: [{ type: 'button', action: 'link', url: 'javascript:alert(1)' }, { type: 'text', text: 'Hi' }, { type: 'needs' }, { type: 'tasks' }] }] }, look: { short: 'Trucking', initials: 'tt', color: '#123', status: 'Getting started' } });
+    const sl = L(TRUCK).portal.layout;
+    ok(rSave._status === 200 && sl.tabs[0].blocks.map(b => b.type).join(',') === 'text,tasks' && L(TRUCK).portal.look.color === '#112233', `a saved layout goes through sanitizeLayout: the javascript: link and a Main portal block on a business are dropped (${sl?.tabs?.[0]?.blocks?.map(b => b.type).join(',')})`, 'pb-save-sanitize');
+    const truck2 = await pub('GET', { token: tH, biz: TRUCK });
+    ok(truck2._json?.layout?.tabs?.[0]?.name === 'Trucks' && truck2._json?.tasks?.mine?.[0]?.itemId === 'ti1' && truck2._json?.tasks?.rob?.map(t => `${t.text}:${t.state}`).join(',') === 'Order the trailer wrap:next' && !JSON.stringify(truck2._json).includes('My own task'), `her read carries the layout and its tasks: hers to tick, mine shared read only, an unshared one never (${JSON.stringify(truck2._json?.tasks?.rob)})`, 'pb-layout-read');
+    const rMainOnLinked = await portalOp({ op: 'save', id: TRUCK, main: { greet: 'x' } });
+    ok(rMainOnLinked._status === 409, 'only the home business has a Main portal', 'pb-save-sanitize');
+    await portalOp({ op: 'reset', id: TRUCK });
+    ok(!('layout' in L(TRUCK).portal) && L(TRUCK).portal.look.short === 'Trucking', 'Reset to default unsets the layout and nothing else', 'pb-reset');
+
+    /* hidden, the code door, Rob's preview, templates */
+    const pv = await preview({ id: LEAD, biz: TRUCK }); const pvOther = await preview({ id: LEAD, biz: L2 }); const pvMain = await preview({ id: LEAD });
+    ok(pv._status === 200 && pv._json?.look?.short === 'Trucking' && pvOther._status === 404 && pvMain._json?.account, `Rob's preview takes ?biz= by the same rule (${pv._status}, ${pvOther._status})`, 'pb-preview-biz');
+    await portalOp({ op: 'shown', id: LEAD, leadId: TRUCK, shown: false });
+    const hidden = await pub('GET', { token: tH, biz: TRUCK });
+    const back = await pub('GET', { token: tH });
+    ok(hidden._status === 404 && Object.keys(back._json || {}).sort().join(',') === 'cards,client,paid,pinned,unlocked', `a hidden business is 404, and with one business left her app is today's read (${hidden._status}, ${Object.keys(back._json || {}).join(',')})`, 'pb-biz-hidden');
+    L(TRUCK).portal.token = 'truckTOKENabcdefghijklmno';
+    const door = await appDoor('GET', 'token', { token: 'truckTOKENabcdefghijklmno' });
+    ok(door._status === 404, `a business linked under another client opens no code door of its own (${door._status})`, 'pb-link-no-code');
+    const rTpl = await portalOp({ op: 'templates', templates: [{ name: 'Trucking', kind: 'business', layout: { tabs: [{ blocks: [{ type: 'button', action: 'link', url: 'javascript:x' }, { type: 'divider' }] }] } }] });
+    const gTpl = await admin(undefined, 'call-leads', 'GET');
+    const tplDoc = (_stores.settings || []).find(x => x._id === 'portal');
+    ok(rTpl._status === 200 && tplDoc?.templates?.[0]?.layout?.tabs?.[0]?.blocks?.map(b => b.type).join(',') === 'divider', `templates are stored through sanitizeTemplates (${JSON.stringify(tplDoc?.templates?.[0]?.layout?.tabs?.[0]?.blocks?.map(b => b.type))})`, 'pb-templates');
+    ok(gTpl._status === 200, 'the lead list still reads', null);
+  }
   }
   fs.rmSync(tmp, { recursive: true, force: true });
   return results;

@@ -22,3 +22,31 @@ patterns for shared parts.
    stay on the You screen, as today; a default layout puts nothing new in front of anyone.
 8. **A picture is the forms upload rule**: the caller's `check.file` (the server's `ownUpload`, the studio's Cloudinary cloud
    only). With no check handed in, no link or picture survives.
+
+## Milestone 2: the account and the doors
+
+9. **The builder's writes are one op on the lead PATCH** (`{ action: 'portal', op }` on call-leads, behind route()): save, reset,
+   link, unlink, shown, order, templates. No new route file, function or rewrite, so routing-test needs no new entry.
+10. **The lead PATCH never writes the account fields.** layout, look, main, businesses, homeId and shown are not in its sanitize
+    and are carried forward from the stored portal, so a forged homeId is dropped and a portal save keeps the builder's work.
+11. **A linked business has no token and no code of its own.** Its read keys the once an hour view count by the home's token and
+    its id; the code door answers a linked lead's token 404 (one code per client, the home's). A lead with a code set cannot
+    be linked: it signs in on its own.
+12. **At most six businesses on one account**, the home first. Enough for the case and it bounds the Main portal's reads.
+13. **Push devices belong to the account.** push_on and push_off write the home lead; `clientSubs` follows a linked lead's homeId
+    to the home's devices, so a push about a business reaches the one app.
+14. **The limiters key by the home token**, whichever business is open: one client, one budget.
+15. **Her tick is the server half of completePatch on one list** (`setTaskDone`), on the business record or an open project
+    that holds an item marked `client: true` with that list and item id. A shared task of mine is read only and is the same
+    404 as an item that does not exist. A tick that finishes the pinned next action recomputes it on the same write. The
+    tick has its own limiter (120 an hour).
+16. **Needs you is what the record already says**: a pending approval, the oldest open invoice through the pay card's own
+    resolve, a task marked for her, a sent form. Past due first, then by date, undated last, each tagged with its business.
+17. **The Main portal answer keeps `client`, `cards` and `paid`** beside `account` and `main`, so the Message Rob sheet and a
+    card block on Main read what they always read. The cards are only contact and the card blocks Main uses.
+18. **The PIN action stays the home lead's.** A pin with a biz is 404.
+19. **The new checks are guards prefixed `pb-`** in scripts/portal-lib.mjs, proven by portal-builder-guard-proof.mjs (27 cuts);
+    portal-guard-proof.mjs skips them, so neither proof needed loosening.
+20. **Two portal-guard-proof cuts moved with the code, not loosened.** times-session and call-session anchored on the handler's
+    `const lead = await clientFor(...)`, now `const home = ...` (the session's lead is the home). The anchors follow the
+    rename and put back the same fault; both still fail portal-test when cut.

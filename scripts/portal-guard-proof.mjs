@@ -170,11 +170,11 @@ const CUTS = {
   'msg-limit': [[PP, "const MESSAGE_RATE = 20;", "const MESSAGE_RATE = 2000;"]],
   'msg-carry': [[CL, "        messages: Array.isArray(had.messages) ? had.messages : [], // Message Rob (portal revamp): written only by the public door\n", ""]],
   'times-whitelist': [[PP, "return res.status(200).json({ slots: open.slots.slice(0, 80) });", "return res.status(200).json(open);"]],
-  'times-session': [[PP, "  const lead = await clientFor(db, req);\n  if (lead?.signIn) return signInFirst(res);", "  if (req.query?.view === 'times') return times(db, 'anyone', res);\n  const lead = await clientFor(db, req);\n  if (lead?.signIn) return signInFirst(res);"]],
+  'times-session': [[PP, "  const home = await clientFor(db, req);\n  if (home?.signIn) return signInFirst(res);", "  if (req.query?.view === 'times') return times(db, 'anyone', res);\n  const home = await clientFor(db, req);\n  if (home?.signIn) return signInFirst(res);"]],
   'book-live': [[PP, "meeting, bookLive: true };", "meeting };"]],
   'call-open': [[PP, "if (!open.slots.includes(start) || await slotBusyNow(db, atMs) === true)", "if (await slotBusyNow(db, atMs) === true)"]],
   'call-recheck': [[PP, "  const open = await openTimes(db, await teamDoc(db), now);\n  if (!open.slots.includes(start)", "  const open = { slots: [start] };\n  if (!open.slots.includes(start)"]],
-  'call-session': [[PP, "  const lead = await clientFor(db, req);\n  if (lead?.signIn) return signInFirst(res);", "  if (req.body?.action === 'call_request') { const l = await db.collection('call_leads').findOne({ 'portal.token': String(req.query?.token || '') }); if (l) return callRequest(db, l, l.portal.token, req.body, res); }\n  const lead = await clientFor(db, req);\n  if (lead?.signIn) return signInFirst(res);"]],
+  'call-session': [[PP, "  const home = await clientFor(db, req);\n  if (home?.signIn) return signInFirst(res);", "  if (req.body?.action === 'call_request') { const l = await db.collection('call_leads').findOne({ 'portal.token': String(req.query?.token || '') }); if (l) return callRequest(db, l, l.portal.token, req.body, res); }\n  const home = await clientFor(db, req);\n  if (home?.signIn) return signInFirst(res);"]],
   'call-store': [[PP, "{ $set: { 'portal.callRequest': { start, at: new Date(now).toISOString(), taskId }, checklists: lists,", "{ $set: { 'portal.callRequest': { start, at: new Date(now).toISOString() }, checklists: lists,"]],
   'call-task': [[PP, "const lists = portalTask(lead, { id: taskId, text: `Confirm call with ${business}`,", "const lists = portalTask(lead, { text: `Confirm call with ${business}`,"]],
   'call-no-book': [[PP, "{ $set: { 'portal.callRequest': { start, at: new Date(now).toISOString(), taskId },", "{ $set: { meeting: { date: start.slice(0, 10), time: '10:00', type: 'call' }, 'portal.callRequest': { start, at: new Date(now).toISOString(), taskId },"]],
@@ -192,7 +192,7 @@ const CUTS = {
 const base = await runPortal();
 const baseFails = base.filter(r => !r.ok);
 if (baseFails.length) { console.log('The real source must pass first:'); baseFails.forEach(r => console.log('  FAIL ' + r.msg)); process.exit(1); }
-const guards = [...new Set(base.map(r => r.guard).filter(Boolean))];
+const guards = [...new Set(base.map(r => r.guard).filter(Boolean))].filter(g => !g.startsWith('pb-')); // the portal builder's guards are proven by portal-builder-guard-proof.mjs
 const missing = guards.filter(g => !CUTS[g]);
 if (missing.length) { console.log(`No cut defined for: ${missing.join(', ')}`); process.exit(1); }
 

@@ -6,6 +6,8 @@ import { dealOf } from '../_lib/deal.js';
 import { clientPushTick } from '../_lib/clientPush.js';
 import { randomBytes, createHash } from 'node:crypto';
 import { PORTAL_MODULE_IDS, PORTAL_STATE_IDS, PORTAL_TEMPLATE_IDS, PORTAL_TEMPLATES, DOCUMENT_KIND_IDS } from '../_lib/portalModules.js';
+import { portalBuilder } from '../_lib/portalAccount.js';
+import { sanitizeTemplates } from '../_lib/portalBlocks.js';
 import { sessionSecret } from '../_lib/config.js';
 import { getDb } from '../_lib/mongo.js';
 import { safeUrl } from '../_lib/url.js';
@@ -518,6 +520,11 @@ export async function handler(req, res) {
   const col = db.collection('call_leads');
 
   if (req.method === 'GET') {
+    /* The portal builder: my saved portals (settings.portal.templates), copied onto a portal, never linked. */
+    if (req.query?.portalTemplates === '1') {
+      const doc = await db.collection('settings').findOne({ _id: 'portal' });
+      return res.status(200).json({ templates: sanitizeTemplates(doc?.templates, { check: { url: (v) => v, file: (v) => v } }) });
+    }
     // Recently deleted view (?deleted=1): lazily purge anything older than
     // 30 days, then return what's still restorable.
     if (req.query?.deleted === '1') {
@@ -625,6 +632,9 @@ export async function handler(req, res) {
     /* Google Calendar (the Google Calendar job): Retry asks Google again for what the meeting still owes it; Invite is Rob's tap
        on the meeting card's sheet, the one path that adds an attendee. */
     /* Task to Google (Calendar job): Retry on a task row asks Google again for what that record's tasks still owe it. */
+    /* The portal builder (portal builder job): a business's layout and look, the Main portal, linking a business under this
+       client, hiding one, the order and the templates, each through portalBlocks.js's sanitizers (api/_lib/portalAccount.js). */
+    if (req.body?.action === 'portal') return portalBuilder(db, req.body, res);
     if (req.body?.action === 'gcal-task-retry') {
       const lid = oid(req.body.id);
       const rec = lid ? await col.findOne({ _id: lid, deleted: { $ne: true } }) : null;
@@ -714,6 +724,8 @@ export async function handler(req, res) {
         activity: Array.isArray(had.activity) ? had.activity : [], // the ring of views and taps, written only by the public door
         pushDevices: Number(had.pushDevices) || 0, pushAt: had.pushAt || '', pushSeen: Array.isArray(had.pushSeen) ? had.pushSeen : [], lastClientPushAt: had.lastClientPushAt || '', // the client's devices and what they were pushed: the public door and clientPush.js write these
         ...(had.code && typeof had.code === 'object' ? { code: had.code } : {}), // the client's own code (client app job): written only by the code door and Reset code, never by a request
+        /* The portal builder: written only by its own op (action: 'portal'), never by this merge; carried forward so a portal save here keeps them. */
+        ...Object.fromEntries(['layout', 'look', 'main', 'businesses', 'homeId', 'shown'].filter(k => had[k] !== undefined).map(k => [k, had[k]])),
       };
       if (asked.template && PORTAL_TEMPLATES[asked.template]) allowed.portal.modules = { ...PORTAL_TEMPLATES[asked.template], ...(asked.modules || {}) };
     }

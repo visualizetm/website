@@ -13,4 +13,13 @@ docs/PORTAL-BUILDER-DECISIONS.md.
   defaultLayout equal to today's tabs for each template, the share flag on both sides).
 - Before: tasks-test 80, portal-app-test 84. After: the same, plus portal-blocks-test 95.
 
-Next: milestone 2, the account and the doors.
+## Milestone 2: the account and the doors (done)
+
+- api/_lib/portalAccount.js: `accountLead` (the one way `biz` resolves), `shownBusinesses`, `needsOf` and `sortNeeds`,
+  `tasksOf`, `projectsOf`, `holdsClientItem`, `clientTick`, `blockData`, `accountRead`, `portalBuilder` (Rob's ops).
+- api/_routes/portal-public.js: `portalAnswer` (Main portal, a business, or today's read), every action on the resolved lead,
+  `task_done`; client-app.js preview takes `?biz=`; app-public.js refuses a linked lead's token; notify.js follows homeId.
+- call-leads.js: `action: 'portal'` ops and GET `?portalTemplates=1`; the portal merge carries the builder's fields.
+- Tests: portal-test 289 to 322 (pb- guards), security-test section 4g, portal-builder-guard-proof 27 cuts.
+
+Next: milestone 3, Sharon's app (Main portal, business portal, blocks, pay sheet, tasks).

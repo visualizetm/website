@@ -1,3 +1,4 @@
+import { leadKey } from './clientSession.js';
 import webpush from 'web-push';
 import { pushSkipReason } from './pushPrefs.js';
 
@@ -35,7 +36,12 @@ const SEND_TIMEOUT_MS = 10 * 1000; // a push service that does not answer must n
 /* Two kinds of device (client portal, prompt 4): Rob's, saved from the admin with no role, and a client's, saved from their
  * portal with role 'client' and the client's leadId. Rob's pushes go to his devices only; a client's go to that client's only. */
 export const ownerSubs = (db) => db.collection('push_subscriptions').find({ role: { $ne: 'client' } }).toArray();
-export const clientSubs = (db, leadId) => db.collection('push_subscriptions').find({ role: 'client', leadId: String(leadId) }).toArray();
+/* The portal builder: a business linked under another client has no devices of its own; its pushes go to the account's (the home lead's). */
+export const clientSubs = async (db, leadId) => {
+  let id = String(leadId);
+  try { const lead = await db.collection('call_leads').findOne({ _id: leadKey(id) }, { projection: { 'portal.homeId': 1 } }); if (/^[A-Za-z0-9_-]{1,64}$/.test(String(lead?.portal?.homeId || ''))) id = String(lead.portal.homeId); } catch { /* the lead's own devices */ }
+  return db.collection('push_subscriptions').find({ role: 'client', leadId: id }).toArray();
+};
 
 const nothing = (code) => ({ attempted: 0, delivered: 0, removed: 0, errors: [code] });
 

@@ -435,6 +435,50 @@ section('4d. client docs: admin only, the block schema, references on the client
   ok(docFiles.length > 0 && sinks.length === 0, `no file that draws or edits a doc writes HTML (${docFiles.length} files scanned${sinks.length ? `, found in ${sinks.map(f => path.relative(repoRoot, f)).join(', ')}` : ''})`);
 }
 
+section('4g. the portal builder: one code, a business per lead, nothing crosses accounts');
+{
+  seed();
+  const PT = 'prtl_acct_token_abcdefghijklmn';
+  const BIZ = '507f1f77bcf86cd799439041'; const ACC = '507f1f77bcf86cd799439042'; const THEIRS = '507f1f77bcf86cd799439043';
+  lead().portal = { token: PT, businesses: [LEAD_ON, BIZ] };
+  _stores.call_leads.push(
+    { _id: BIZ, business: 'Kims Trucks', stage: 'client', portal: { homeId: LEAD_ON, shown: true }, checklists: [{ id: 'l1', name: 'L', items: [{ id: 'i1', text: 'Hers', client: true }, { id: 'i2', text: 'Mine' }, { id: 'i3', text: 'Shared', share: true }] }] },
+    { _id: ACC, business: 'Another', stage: 'client', portal: { token: 'acct_other_token_abcdefghijk', businesses: [ACC, THEIRS] } },
+    { _id: THEIRS, business: 'Theirs', stage: 'client', portal: { homeId: ACC, shown: true }, checklists: [{ id: 'l9', name: 'L', items: [{ id: 'i9', text: 'Theirs', client: true }] }] },
+  );
+  const L = (id) => _stores.call_leads.find(l => String(l._id) === id);
+  const set = await call(appDoor, 'POST', { query: { a: 'set' }, body: { token: PT, code: '4831', again: '4831' }, headers: { ip: '198.18.1.1' } });
+  const cookie = String(set._headers['Set-Cookie'] || '').split(';')[0];
+  const get = (biz) => call(portalDoor, 'GET', { query: biz === undefined ? {} : { biz }, headers: { cookie } });
+  const post = (body) => call(portalDoor, 'POST', { body, headers: { cookie } });
+  ok((await get(BIZ))._status === 200, 'her own shown business reads');
+  const other = [await get(THEIRS), await get(ACC), await post({ action: 'message', text: 'x', biz: THEIRS }), await post({ action: 'task_done', biz: THEIRS, listId: 'l9', itemId: 'i9', done: true })];
+  ok(other.every(r => bytes(r) === bytes(other[0]) && r._status === 404), `another account's business, or its home, is the same 404 on every read and action (${other.map(r => r._status).join(' ')})`);
+  ok(!L(THEIRS).checklists[0].items[0].done && !(L(THEIRS).portal.messages || []).length, 'and nothing of theirs moved');
+  for (const v of OPS) { const mark = _log.length; const r = await get(v); ok(r._status === 404 && !_log.slice(mark).some(e => hasSentinel(e.filter)), `an operator for biz is cast away: 404 and no filter carries it (${JSON.stringify(v)})`); }
+  L(BIZ).portal.shown = false;
+  ok((await get(BIZ))._status === 404 && (await post({ action: 'message', text: 'x', biz: BIZ }))._status === 404, 'a hidden business is 404 on a read and an action');
+  L(BIZ).portal.shown = true;
+  const notHers = [await post({ action: 'task_done', biz: BIZ, listId: 'l1', itemId: 'i2', done: true }), await post({ action: 'task_done', biz: BIZ, listId: 'l1', itemId: 'i3', done: true })];
+  ok(notHers.every(r => r._status === 404) && !L(BIZ).checklists[0].items[1].done && !L(BIZ).checklists[0].items[2].done, `a task not marked for her is refused, shared or not (${notHers.map(r => r._status).join(' ')})`);
+  const hers = await post({ action: 'task_done', biz: BIZ, listId: 'l1', itemId: 'i1', done: true, text: '<script>x</script>', client: false, share: true });
+  const it = L(BIZ).checklists[0].items[0];
+  ok(hers._status === 200 && it.done === true && it.text === 'Hers' && it.client === true && !it.share, 'her own tick writes done and doneAt and nothing she sent beside them');
+  const bare = await call(portalDoor, 'POST', { query: { token: PT }, body: { action: 'task_done', biz: BIZ, listId: 'l1', itemId: 'i1', done: false }, bare: true });
+  ok(bytes(bare) === '401 {"error":"sign in"}', 'the token alone cannot tick a task');
+  /* the admin route: a forged homeId through the lead PATCH is dropped */
+  await call(routes['call-leads'], 'PATCH', { body: { id: LEAD_OFF, set: { portal: { homeId: LEAD_ON, shown: true, businesses: [LEAD_OFF], main: { greet: 'x' } } } } });
+  const off = L(LEAD_OFF).portal || {};
+  ok(!off.homeId && !off.shown && !off.businesses && !off.main, `a homeId, shown, a list or a Main portal sent through the lead PATCH is dropped (${JSON.stringify(off).slice(0, 120)})`);
+  ok((await get(LEAD_OFF))._status === 404, 'so a forged link opens nothing');
+  const link = await call(routes['call-leads'], 'PATCH', { body: { action: 'portal', op: 'link', id: LEAD_ON, leadId: THEIRS } });
+  ok(link._status === 409 && L(THEIRS).portal.homeId === ACC, `the builder will not move another account's business (${link._status})`);
+  const tok = await call(appDoor, 'GET', { query: { a: 'token', token: 'biz_token_abcdefghijklmnopq' } });
+  L(BIZ).portal.token = 'biz_token_abcdefghijklmnopq';
+  const tok2 = await call(appDoor, 'POST', { query: { a: 'set' }, body: { token: 'biz_token_abcdefghijklmnopq', code: '5926', again: '5926' }, headers: { ip: '198.18.1.2' } });
+  ok(tok._status === 404 && tok2._status === 404 && !L(BIZ).portal.code, `a linked business cannot set a code of its own (${tok2._status})`);
+}
+
 /* ── 5. The admin guard and the login limiter ───────────────────────── */
 section('4e. the caller (Billy\'s Call Room): the cookie, the role guard, the line, the whitelist');
 {

@@ -17,6 +17,9 @@ import { teamDoc } from '../_lib/team.js';
 import { whenLine } from '../_lib/booking.js';
 import { reviewLeadFor, submitReview } from './review-public.js';
 import { formView, formsHome, saveDraft, submitForm, replyToRequest, portalChangeRow, idOf as formIdOf } from '../_lib/forms.js';
+import { accountLead, shownBusinesses, needsOf, accountRead, blockData, holdsClientItem, clientTick, CHECK } from '../_lib/portalAccount.js';
+import { layoutOf, lookOf } from '../_lib/portalBlocks.js';
+import { nextActionFor, resolveNextAction } from '../_lib/nextAction.js';
 
 /* The client portal's public endpoint (client portal, prompt 1), served by
  * route from the existing public function: vercel.json rewrites /api/portal
@@ -84,7 +87,7 @@ async function clientFor(db, req) {
 
 /** What GET answers for one client, exactly (client app job): the signed in client's read, and Rob's read only preview
  *  (api/_routes/client-app.js, preview: true), which stamps nothing: no view, no activity, no paid thanks moved. */
-export async function portalRead(db, lead, { preview = false } = {}) {
+export async function portalRead(db, lead, { preview = false, token = lead.portal?.token, look = false } = {}) {
     const [profile, projects, posts, sets, orders] = await Promise.all([
       db.collection('settings').findOne({ _id: 'profile' }),
       db.collection('projects').find({ leadId: String(lead._id) }).project(PROJECT_PROJECTION).limit(50).toArray(),
@@ -97,7 +100,7 @@ export async function portalRead(db, lead, { preview = false } = {}) {
     const who = await db.collection('call_leads').findOne({ _id: lead._id }, { projection: { email: 1 } });
     const meeting = await nextMeetingFor(db, lead._id, who?.email);
     const ctx = { posts, sets, orders, todayKey: zoneDayKey(Date.now()), meeting, bookLive: true }; // bookLive: the app's Book a call sheet reads the open times through this door
-    const key = rateKey('pview', lead.portal.token);
+    const key = rateKey('pview', lead.portal?.token ? lead.portal.token : `${token}:${String(lead._id)}`); // a linked business has no token of its own: the home's, with its id
     const st = preview ? { exceeded: true } : await rateState(db, key, { max: 1, windowMs: HOUR });
     if (!st.exceeded) {
       await rateHit(db, key, st.hits);
@@ -108,7 +111,35 @@ export async function portalRead(db, lead, { preview = false } = {}) {
     /* Prompt 2: a payment landed since the last read (the webhook or Rob marking it): the page thanks them once, and the stamp moves so it never repeats. Server owned. */
     const paidAt = unseenPayment(lead, projects);
     if (paidAt && !preview) await db.collection('call_leads').updateOne({ _id: lead._id }, { $set: { 'portal.lastPaidSeenAt': paidAt } });
-    return { client: portalClient(lead), cards: portalCards(lead, projects, settings, { unlocked, ctx }), pinned: !!lead.portal?.pin, unlocked, paid: !!paidAt };
+    /* The portal builder: a layout Rob saved rides along with what its live blocks read (forms, tasks, projects); a lead with no
+     * layout answers exactly as before and draws today's four tabs. A business on an account also carries its look. */
+    const lay = layoutOf(lead, { check: CHECK });
+    const extra = lay.custom ? { layout: { tabs: lay.tabs }, ...(await blockData(db, lead, projects, lay)) } : {};
+    if (look) extra.look = lookOf(lead);
+    return { client: portalClient(lead), cards: portalCards(lead, projects, settings, { unlocked, ctx }), pinned: !!lead.portal?.pin, unlocked, paid: !!paidAt, ...extra };
+}
+/** What GET answers, the client's door and Rob's preview alike: no biz on an account of two or more shown businesses is the Main
+ *  portal; a biz is that business's own read (accountLead, else null: the 404); no biz on one business is today's read. */
+export async function portalAnswer(db, home, biz, { preview = false } = {}) {
+  const token = home.portal.token;
+  const lead = await accountLead(db, home, biz, PROJECTION);
+  if (!lead) return null;
+  if (lead !== home || (biz !== undefined && biz !== '')) return portalRead(db, lead, { preview, token, look: true });
+  const businesses = await shownBusinesses(db, home, PROJECTION);
+  if (businesses.length < 2) return portalRead(db, home, { preview, token });
+  const profile = await db.collection('settings').findOne({ _id: 'profile' });
+  const settings = { profile: profile || {}, meetingLink: meetingLink() };
+  const per = await Promise.all(businesses.map(async (b) => {
+    const [projects, forms] = await Promise.all([
+      db.collection('projects').find({ leadId: String(b._id) }).project(PROJECT_PROJECTION).limit(50).toArray(),
+      db.collection('forms').find({ leadId: String(b._id), status: 'sent', deleted: { $ne: true } }).project({ title: 1, status: 1, dueAt: 1 }).limit(20).toArray(),
+    ]);
+    return { needs: needsOf(b, projects, settings, forms) };
+  }));
+  const read = await portalRead(db, home, { preview, token });
+  const acc = await accountRead(db, home, businesses, per);
+  const refs = new Set(['contact', ...acc.main.layout.tabs.flatMap(t => t.blocks.filter(x => x.type === 'card').map(x => x.ref))]);
+  return { ...acc, client: read.client, cards: read.cards.filter(c => refs.has(c.id)), paid: read.paid };
 }
 /** The lead a preview reads: the same projection the door reads, by id, with a portal. */
 export async function portalLeadById(db, id) {
@@ -119,24 +150,35 @@ export async function portalLeadById(db, id) {
 export async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
   const db = await getDb();
-  const lead = await clientFor(db, req);
-  if (lead?.signIn) return signInFirst(res);
-  if (!lead) return notFound(res);
-  const token = lead.portal.token; // the per client limiter keys and the unlock token, unchanged
-
-  if (req.method === 'GET') return req.query?.view === 'times' ? times(db, token, res) : res.status(200).json(await portalRead(db, lead));
-
+  const home = await clientFor(db, req);
+  if (home?.signIn) return signInFirst(res);
+  if (!home) return notFound(res);
+  const token = home.portal.token; // the per client limiter keys and the unlock token: the account's, whichever business is open
   const b = req.body && typeof req.body === 'object' ? req.body : {};
+  /* The portal builder: every read and action may name a business (biz) on this account; accountLead resolves it or it is the
+   * same 404 as a client with no portal. Every action below then runs on that business's own record. */
+  const biz = req.query?.biz !== undefined ? req.query.biz : b.biz;
+
+  if (req.method === 'GET') {
+    if (req.query?.view === 'times') return times(db, token, res);
+    const answer = await portalAnswer(db, home, biz);
+    return answer ? res.status(200).json(answer) : notFound(res);
+  }
+  const lead = await accountLead(db, home, biz, PROJECTION);
+  if (!lead) return notFound(res);
+
   if (b.action === 'approve') return approve(db, lead, token, b, res);
   if (b.action === 'reorder') return reorder(db, lead, token, b, res);
   if (b.action === 'site_change') return siteChange(db, lead, token, b, res);
-  if (b.action === 'push_on' || b.action === 'push_off') return pushToggle(db, lead, token, b, res);
+  if (b.action === 'push_on' || b.action === 'push_off') return pushToggle(db, home, token, b, res); // her devices belong to the account, the home lead
   if (b.action === 'tap') return tap(db, lead, token, b, res);
   if (b.action === 'message') return message(db, lead, token, b, res);
   if (b.action === 'call_request') return callRequest(db, lead, token, b, res);
   if (b.action === 'review') return review(db, lead, b, res);
   if (b.action === 'form_get' || b.action === 'form_save' || b.action === 'form_submit' || b.action === 'form_reply') return formAction(db, lead, token, b, res);
+  if (b.action === 'task_done') return taskDone(db, lead, token, b, res);
   if (b.action !== 'pin') return res.status(400).json({ error: 'unknown action' });
+  if (lead !== home) return notFound(res); // the old PIN is the home lead's alone
   if (!lead.portal?.pin) return res.status(200).json({ unlock: '' });
   const key = rateKey('ppin', token);
   const st = await rateState(db, key, { max: PIN_TRIES, windowMs: PIN_WINDOW });
@@ -404,4 +446,35 @@ async function formAction(db, lead, token, b, res) {
   if (b.action === 'form_save') return res.status(200).json({ ok: true, ...(await saveDraft(db, who, form, groups)) });
   const r = await submitForm(db, who, form, groups);
   return r.ok ? res.status(200).json(r) : res.status(r.status).json({ error: r.error, missing: r.missing || [] });
+}
+
+/* A tick on one of her tasks (portal builder): { action: 'task_done', biz, listId, itemId, done }. Only an item marked for her
+ * (client: true) on this business's record or one of its open projects, found by its list and its id; done and doneAt move
+ * through the task rule's setTaskDone and nothing else in a checklist is writable from here. A tick that finishes the record's
+ * pinned next action recomputes it on the same write. A done tick pushes me, the same push a form submit makes. */
+const TASK_RATE = 120; // ticks an hour per client (rate:ptask)
+const shortId = (v) => (/^[A-Za-z0-9_-]{1,24}$/.test(String(v ?? '')) ? String(v) : '');
+async function taskDone(db, lead, token, b, res) {
+  const listId = shortId(b.listId); const itemId = shortId(b.itemId);
+  if (!listId || !itemId || typeof b.done !== 'boolean') return res.status(400).json({ error: 'listId, itemId and done required' });
+  const hit = await limited(db, 'ptask', token, TASK_RATE, HOUR, res, 'Give it a minute and try again.');
+  if (!hit) return undefined;
+  const col = db.collection('call_leads');
+  const full = await col.findOne({ _id: lead._id }, { projection: { checklists: 1, nextAction: 1, business: 1, askFor: 1, stage: 1, meeting: 1, callStatus: 1, callbackAt: 1, deal: 1, bookedOutcome: 1 } });
+  let rec = holdsClientItem(full, listId, itemId) ? { col, doc: full } : null;
+  if (!rec) {
+    const projects = await db.collection('projects').find({ leadId: String(lead._id), archived: { $ne: true } }).project({ checklists: 1, stage: 1, nextAction: 1, name: 1 }).limit(50).toArray();
+    const p = projects.find(x => x.stage !== 'delivered' && holdsClientItem(x, listId, itemId));
+    if (p) rec = { col: db.collection('projects'), doc: p };
+  }
+  if (!rec) return res.status(404).json({ error: 'not found' });
+  await hit();
+  const now = Date.now();
+  const lists = clientTick(rec.doc.checklists, listId, itemId, b.done, now);
+  const set = { checklists: lists, updatedAt: new Date(now) };
+  if (rec.doc.nextAction?.taskId === itemId && b.done) { try { set.nextAction = resolveNextAction({ ...rec.doc, checklists: lists, nextAction: null }, nextActionFor({ ...rec.doc, checklists: lists }, {}, now)); } catch { /* the cron repairs it */ } }
+  await rec.col.updateOne({ _id: rec.doc._id }, { $set: set });
+  const item = lists.flatMap(l => l.items).find(it => it.id === itemId);
+  if (b.done) await pushRob(db, lead, `${businessOf(lead)} ticked a task`, String(item?.text || '').slice(0, 160));
+  return res.status(200).json({ ok: true, done: !!item?.done, doneAt: item?.doneAt || '' });
 }
