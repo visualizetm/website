@@ -64,8 +64,11 @@ export function BizHead({ look }) {
 
 /* ── The blocks ──────────────────────────────────────────────────────────────────────────────────────────────────────────── */
 export default function Blocks({ blocks = [] }) {
+  const { readOnly } = usePortal();
   const firstButton = blocks.find(b => b.type === 'button')?.id;
-  return <Stagger className="pa-stack" data-blocks="true">{blocks.map(b => <Block key={b.id} b={b} primary={b.id === firstButton} />)}</Stagger>;
+  /* Preview fidelity (portal fixes, M2): Rob's read only preview renders settled, never mid entrance, and a block that draws nothing
+     leaves no wrapper behind (.pa-stack's :empty rule), so the preview is exactly what they see. */
+  return <Stagger className="pa-stack" data-blocks="true" play={!readOnly}>{blocks.map(b => <Block key={b.id} b={b} primary={b.id === firstButton} />)}</Stagger>;
 }
 
 function Block({ b, primary }) {
@@ -73,6 +76,7 @@ function Block({ b, primary }) {
   if (b.type === 'text') return <p className="pa-btext pa-pre" data-block={b.type}>{b.text}</p>;
   if (b.type === 'divider') return <hr className="pa-div" data-block={b.type} />;
   if (b.type === 'picture') { const src = safeHref(b.url); return src ? <figure className="pa-pic" data-block={b.type}><img src={src} alt={b.title || ''} loading="lazy" decoding="async" />{b.title && <figcaption className="pa-row-line">{b.title}</figcaption>}</figure> : null; }
+  if (b.type === 'steps') return <StepsBlock b={b} />;
   if (b.type === 'button') return <ButtonBlock b={b} primary={primary} />;
   if (b.type === 'card') return <CardBlock b={b} />;
   if (b.type === 'form') return <FormBlock b={b} />;
@@ -81,6 +85,23 @@ function Block({ b, primary }) {
   if (b.type === 'needs') return <NeedsBlock b={b} />;
   if (b.type === 'businesses') return <BusinessesBlock b={b} />;
   return null;
+}
+
+/** Steps (portal fixes, M2): a segmented bar, Step n of m and the step they are on, in the business colour once the app sets it. */
+function StepsBlock({ b }) {
+  const steps = Array.isArray(b.steps) ? b.steps.filter(Boolean) : [];
+  if (steps.length < 2) return null;
+  const now = Math.min(Math.max(Number(b.current) || 0, 0), steps.length - 1);
+  return (
+    <Card as="section" className="pa-sec pa-steps" aria-label={b.title || C.stepOf(now + 1, steps.length)} data-block="steps">
+      {b.title && <div className="pa-sec-head"><h2 className="pa-sec-h">{b.title}</h2></div>}
+      <ol className="pa-steps-bar" aria-label={C.stepsAria(now + 1, steps.length, steps[now])}>
+        {steps.map((st, i) => <li key={i} className={`pa-step${i <= now ? ' is-done' : ''}${i === now ? ' is-now' : ''}`} aria-current={i === now ? 'step' : undefined}><span className="v-sr-only">{st}</span></li>)}
+      </ol>
+      <p className="pa-steps-of">{C.stepOf(now + 1, steps.length)}</p>
+      <p className="pa-steps-now">{steps[now]}</p>
+    </Card>
+  );
 }
 
 /** One tap. Each action uses what the door already gave her; with nothing behind it the button does not draw. */

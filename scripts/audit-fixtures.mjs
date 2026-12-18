@@ -918,6 +918,7 @@ export const ACCT_BIZ = {
     pinned: false, unlocked: true, paid: false, look: ACCT_LOOKS.L41,
     layout: { tabs: [
       { id: 'home', name: 'Home', icon: 'home', blocks: [
+        { id: 'b0', type: 'steps', title: 'Your trucking setup', text: '', label: '', action: '', url: '', ref: '', steps: ['Paperwork', 'Insurance', 'Trucks on the road'], current: 1 }, // portal fixes, M2
         { id: 'b1', type: 'text', title: '', text: 'Here is where the trucking side stands. Tick things off as you go.', label: '', action: '', url: '', ref: '' },
         { id: 'b2', type: 'tasks', title: '', text: '', label: '', action: '', url: '', ref: '' },
         { id: 'b3', type: 'form', title: 'Tell me about the trucks', text: '', label: '', action: '', url: '', ref: 'FM41' },
@@ -929,6 +930,7 @@ export const ACCT_BIZ = {
         { id: 'b7', type: 'card', title: '', text: '', label: '', action: '', url: '', ref: 'invoices' },
         { id: 'b8', type: 'divider', title: '', text: '', label: '', action: '', url: '', ref: '' },
         { id: 'b9', type: 'button', title: '', text: '', label: 'Message Rob', action: 'message', url: '', ref: '' },
+        { id: 'b10', type: 'button', title: '', text: '', label: 'Leave a review', action: 'review', url: '', ref: '' }, // portal fixes, M2: no review link yet, so it draws nothing on her side
       ] },
     ] },
     forms: [{ id: 'FM41', title: 'Tell me about the trucks', state: 'progress', pct: 50, repeat: false, due: '2026-12-28' }],

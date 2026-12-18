@@ -26,5 +26,7 @@ export const formsApi = {
   markSent: (id, via) => apiFetch(`${URL_}?a=sent`, { method: 'POST', body: { id, via }, keepalive: true }),
   /** { request } status: new, working, need_info (with question), done. */
   setRequest: (responseId, requestId, status, question) => apiFetch(`${URL_}?a=request`, { method: 'PATCH', body: { responseId, requestId, status, ...(question ? { question } : {}) } }),
+  /** { form } Move to another business of the same account: a draft never sent with no answers (portal fixes, M2). */
+  move: (id, leadId) => apiFetch(`${URL_}?a=move`, { method: 'PATCH', body: { id, leadId } }),
   remove: (id) => apiFetch(URL_, { method: 'DELETE', body: { id } }),
 };

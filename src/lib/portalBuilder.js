@@ -78,6 +78,7 @@ export function newBlock(type, extra = {}) {
   if (type === 'text' && !b.text) b.text = 'A few words for them.';
   if (type === 'button' && !b.action) { b.action = 'message'; b.label = b.label || buttonActionOf('message').word; }
   if (type === 'card' && !CARD_REFS.includes(b.ref)) b.ref = 'meetings';
+  if (type === 'steps' && !(Array.isArray(b.steps) && b.steps.length >= 2)) { b.steps = ['Getting started', 'In the works', 'Done']; b.current = 0; } // portal fixes, M2
   return b;
 }
 export const addBlock = (layout, tabId, block) => (canAddBlock(layout, tabId) ? onTab(layout, tabId, bs => [...bs, block]) : layout);
@@ -111,6 +112,30 @@ export function blockNeeds(b) {
   return '';
 }
 
+/* Unready blocks say so (portal fixes, M2): what would keep a block from drawing on their side, said as what it waits for, and
+   the one fix where there is one (review: make the review link, files: add a Drive folder, form: pick a form, call: book a call).
+   Their side never fakes content; this only tells Rob why it is missing. liveCards null (the Main portal) skips the card checks. */
+const CARD_WAIT = { review: ['there is a review link', 'review'], files: ['a Drive folder is added', 'files'], meetings: ['a call is booked', 'call'], pay: ['an invoice is due', ''], approvals: ['there is something to approve', ''], book: ['your open times are set', ''] };
+export function blockHidden(b, { liveCards = null, forms = [] } = {}) {
+  if (!b) return null;
+  const live = (id) => !Array.isArray(liveCards) || liveCards.includes(id);
+  const wait = (id) => { const w = CARD_WAIT[id] || ['there is something on it to show', '']; return { why: w[0], fix: w[1] }; };
+  if (b.type === 'card') return live(b.ref) ? null : wait(b.ref);
+  if (b.type === 'form' || (b.type === 'button' && b.action === 'form')) {
+    const f = forms.find(x => x.id === b.ref);
+    if (!b.ref || !f) return { why: 'a form is picked', fix: 'form' };
+    if (f.status && f.status === 'draft') return { why: 'the form goes out to them', fix: '' };
+    return null;
+  }
+  if (b.type === 'button') {
+    if (b.action === 'review') return live('review') ? null : wait('review');
+    if (b.action === 'pay') return live('pay') ? null : wait('pay');
+    if (b.action === 'approve') return live('approvals') ? null : wait('approvals');
+    if (b.action === 'request') return live('book') ? null : wait('book');
+  }
+  return null;
+}
+
 /** A row in Rob's list: { title, kind, needs }. A live card the client would not see right now says Empty right now. */
 export function blockRow(b, { liveCards = null, forms = [], businesses = [] } = {}) {
   const t = blockTypeOf(b.type);
@@ -123,8 +148,9 @@ export function blockRow(b, { liveCards = null, forms = [], businesses = [] } = 
     else title = t?.label || b.type;
   }
   if (b.type === 'button' && b.action === 'business') { const biz = businesses.find(x => x.id === b.ref); if (biz && !b.title) title = `${b.label || 'Open'}: ${biz.look.short}`; }
-  const empty = b.type === 'card' && Array.isArray(liveCards) && !liveCards.includes(b.ref);
-  return { title, kind: blockKindLine(b), icon: t?.icon || 'LayersThree01', needs: blockNeeds(b), empty };
+  const hidden = blockHidden(b, { liveCards, forms });
+  const empty = !!hidden;
+  return { title, kind: blockKindLine(b), icon: t?.icon || 'LayersThree01', needs: blockNeeds(b), empty, hidden };
 }
 
 /** The Add a block sheet's two groups (Main portal blocks only on Main). */
@@ -168,4 +194,11 @@ export function previewRel(acct, which, layout, tabId, custom = false) {
   const biz = acct.businesses.find(b => b.id === which);
   if (!biz || !biz.shown) return null; // a hidden business does not open in her app, so it does not preview
   return acct.hasMain ? `/b/${encodeURIComponent(which)}${tabPart}` : tabPart;
+}
+
+/* The Steps block's edits (portal fixes, M2): labels kept to two to eight, the current step kept inside them. */
+export function stepsSet(b, { steps, current } = {}) {
+  const list = (Array.isArray(steps) ? steps : Array.isArray(b?.steps) ? b.steps : []).map(x => String(x ?? '').slice(0, 40)).slice(0, 8);
+  const n = Math.trunc(Number(current ?? b?.current ?? 0));
+  return { steps: list, current: Math.min(Math.max(Number.isFinite(n) ? n : 0, 0), Math.max(list.length - 1, 0)) };
 }

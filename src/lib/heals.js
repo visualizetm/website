@@ -22,6 +22,11 @@ export function healItems(records, leads = [], snoozed = {}, now = Date.now()) {
     const sn = snoozed[id]; if (sn && new Date(sn).getTime() > now) continue;
     const repeat = Number(r.count) > 2;
     const lead = leads.find(l => String(l._id) === String(r.id));
+    if (Array.isArray(r.rules) && r.rules.includes('linked')) {
+      /* Portal fixes, M2: a business under a client's account made a client, said plainly rather than as a wiped stage. */
+      items.push({ id, kind: 'heal', group: 'system', tone: 'booked', icon: 'RefreshCw01', lead, at, title: `${r.business || lead?.business || 'A business'} is now a client`, detail: 'It sits under a client\'s account, so the daily check made it a client too.' });
+      continue;
+    }
     items.push({
       id, kind: 'heal', group: 'system', tone: repeat ? 'danger' : 'booked', icon: repeat ? 'AlertTriangle' : 'RefreshCw01', lead, at,
       title: `${r.business || lead?.business || 'A client'} was restored to Clients`,

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { PageShell, ScrollArea, Stack, Row, Card, Button, IconButton, Chip, Input, Textarea, Select, Toggle, Pill, Sheet, Icon, EmptyState, ErrorState, SkeletonBlock, SkeletonText, SegmentedControl, useToast, useConfirm, useMediaQuery } from '../ui';
 import { useTopBar } from '../shell/ShellContext';
+import { usePushRel } from '../shell/nav-history';
 import { apiFetch } from '../shared/api';
 import { previewPath } from '../lib/adminPaths';
 import { normalizeBrandColor, luminance } from '../shared/color';
@@ -15,7 +16,7 @@ import { COPY } from '../shared/copy';
 import {
   accountOf, linkable, businessDraft, mainDraft, saveBody, draftKey, canAddTab, addTab, renameTab, deleteTab, canAddBlock, newBlock, addBlock,
   updateBlock, removeBlock, moveBlock, setAction, blockRow, blockGroups, actionOptions, cardOptions, lookFields, swatchesFor, templatesFor,
-  fromTemplate, asTemplate, previewRel,
+  fromTemplate, asTemplate, previewRel, stepsSet, blockHidden,
 } from '../lib/portalBuilder';
 
 /* The portal builder (/clients/:id/portal, a sub screen of the record; docs/PORTAL-DESIGN.md, "The builder"). Rob builds every
@@ -26,6 +27,7 @@ import {
  * A computer shows the client's app beside the builder (the read only preview, /preview/portal/:id, following the portal and the
  * tab on screen after each save); a phone opens it from Preview in the top bar. */
 const C = COPY.portalBuilder;
+const FIX_LABEL = { review: C.fixReview, files: C.fixFiles, form: C.fixForm, call: C.fixCall };
 const CALL = '/api/admin/call-leads';
 const SPLIT = '(min-width: 1100px)';
 
@@ -110,20 +112,41 @@ function TabSheet({ open, onClose, tab, canDelete, onSet, onDelete }) {
   );
 }
 
-function BlockSheet({ open, onClose, block, which, forms, formsState, businesses, onSet, onRemove }) {
+/* The Steps block (portal fixes, M2): each label on its own line, two to eight, and the step they are on. */
+function StepsEdit({ b, onSet }) {
+  const steps = Array.isArray(b.steps) ? b.steps : [];
+  const set = (p) => onSet(stepsSet(b, p));
+  return (
+    <fieldset className="ptb-steps" data-edit="steps">
+      <legend className="v-field-label">{C.stepsLabel}</legend>
+      {steps.map((st, i) => (
+        <Row key={i} gap={2} className="ptb-step-row">
+          <Input label={C.stepN(i + 1)} value={st} maxLength={LAYOUT_CAPS.step} onChange={(e) => set({ steps: steps.map((x, j) => (j === i ? e.target.value : x)) })} className="ptb-step-in" />
+          {steps.length > 2 && <IconButton icon="Trash01" label={C.stepRemove(i + 1)} title={C.stepRemove(i + 1)} variant="ghost" onClick={() => set({ steps: steps.filter((_, j) => j !== i), current: b.current > i ? b.current - 1 : b.current })} />}
+        </Row>
+      ))}
+      {steps.length < LAYOUT_CAPS.steps && <Button variant="ghost" icon="Plus" onClick={() => set({ steps: [...steps, `Step ${steps.length + 1}`] })} className="ptb-step-add">{C.stepAdd}</Button>}
+      <Select label={C.stepNow} value={String(b.current || 0)} onChange={(e) => set({ current: Number(e.target.value) })} options={steps.map((st, i) => ({ id: String(i), label: `${i + 1}. ${st || C.stepN(i + 1)}` }))} className="ptb-step-now" />
+    </fieldset>
+  );
+}
+
+function BlockSheet({ open, onClose, block, which, forms, formsState, businesses, onSet, onRemove, hidden = null, onFix }) {
   if (!block) return null;
   const b = block;
   const act = b.type === 'button' ? buttonActionOf(b.action) : null;
   const hasTitle = b.type !== 'text' && b.type !== 'divider';
-  const hasWords = b.type !== 'heading' && b.type !== 'divider';
+  const hasWords = b.type !== 'heading' && b.type !== 'divider' && b.type !== 'steps';
   const titlePh = b.type === 'card' ? CARD_LABEL[b.ref] || '' : b.type === 'form' ? (forms.find(f => f.id === b.ref)?.title || '') : '';
   return (
     <Sheet open={open} onClose={onClose} title={blockRow(b).kind} footer={<Button full onClick={onClose}>{C.done}</Button>}>
       <Stack gap={3} className="ptb-block-form">
+        {hidden && <div className="ptb-hidden" role="status" data-hidden="true"><p className="ptb-hidden-t">{C.hiddenUntil(hidden.why)}</p>{hidden.fix && <Button variant="secondary" size="sm" onClick={() => onFix?.(hidden.fix)} data-fix={hidden.fix}>{FIX_LABEL[hidden.fix]}</Button>}</div>}
         {b.type === 'card' && <Select label={C.whichCard} value={b.ref} onChange={(e) => onSet({ ref: e.target.value })} options={cardOptions()} className="ptb-card-ref" />}
         {b.type === 'form' && (formsState === 'error' ? <ErrorState title={C.formsError} description={C.tryAgain} />
           : forms.length ? <Select label={C.whichForm} value={b.ref} onChange={(e) => onSet({ ref: e.target.value })} options={[{ id: '', label: C.pickForm }, ...forms.map(f => ({ id: f.id, label: f.title || 'Untitled form' }))]} className="ptb-form-ref" />
             : <p className="ptb-muted">{formsState === 'loading' ? C.formsLoading : C.noForms}</p>)}
+        {b.type === 'steps' && <StepsEdit b={b} onSet={onSet} />}
         {b.type === 'picture' && <div className="v-field"><span className="v-field-label">{C.picture}</span><ImageField value={b.url} label={C.picture} placeholder="https://res.cloudinary.com/..." onSave={(v) => onSet({ url: v })} /></div>}
         {hasTitle && <Input label={C.titleSees} value={b.title} maxLength={LAYOUT_CAPS.title} placeholder={titlePh} hint={b.type === 'card' || b.type === 'form' ? C.titleKeep : undefined} onChange={(e) => onSet({ title: e.target.value })} className="ptb-title" />}
         {hasWords && <Textarea label={C.wordsUnder} rows={3} value={b.text} maxLength={LAYOUT_CAPS.text} onChange={(e) => onSet({ text: e.target.value })} className="ptb-text" />}
@@ -292,7 +315,7 @@ export default function AdminPortalBuilder({ leadId = '', leads = [], projects =
     if (!formsLead) return undefined;
     let on = true;
     setForms({ list: [], state: 'loading' });
-    formsApi.list(formsLead).then(r => { if (on) setForms(r.ok ? { list: (r.data?.forms || []).filter(f => f.status !== 'closed').map(f => ({ id: String(f.id || f._id), title: f.title })), state: 'ready' } : { list: [], state: 'error' }); });
+    formsApi.list(formsLead).then(r => { if (on) setForms(r.ok ? { list: (r.data?.forms || []).filter(f => f.status !== 'closed').map(f => ({ id: String(f.id || f._id), title: f.title, status: f.status || 'draft' })), state: 'ready' } : { list: [], state: 'error' }); });
     return () => { on = false; };
   }, [formsLead]);
   /* My saved portals. */
@@ -310,6 +333,15 @@ export default function AdminPortalBuilder({ leadId = '', leads = [], projects =
   const edit = (fn) => setDraft(d => ({ ...d, layout: fn(d.layout) }));
   const block = tab?.blocks.find(b => b.id === blockId) || null;
   const liveCards = useMemo(() => (selLead && which === 'business' ? portalCardsNow(selLead, { projects: projects.filter(p => String(p.leadId) === String(selLead._id)), posts, sets }).filter(Boolean).map(c => c.id) : null), [selLead, which, projects, posts, sets]);
+  /* Unready blocks (portal fixes, M2): the one fix for what keeps a block off their side. A form opens the block's own sheet on its
+     picker; the review link and a Drive folder live on the record; a call is booked from the Calendar's New meeting. */
+  const pushRel = usePushRel();
+  const fixBlock = async (b, fix) => {
+    if (fix === 'form') { setBlockId(b.id); setSheet('block'); return; }
+    await flush();
+    if (fix === 'call') pushRel('/calendar');
+    else if (selLead) pushRel(`/clients/${encodeURIComponent(String(selLead._id))}`);
+  };
 
   /* ---- The account's writes (at once, each with a toast) ---- */
   const op = async (body, ok) => {
@@ -480,8 +512,9 @@ export default function AdminPortalBuilder({ leadId = '', leads = [], projects =
                   <span className="ptb-row-t">
                     <span className="ptb-row-name">{r.title}</span>
                     <span className="ptb-muted">{r.kind}</span>
-                    {(r.needs || r.empty) && <span className={`ptb-row-note${r.needs ? ' is-needs' : ''}`}>{r.needs || C.emptyNow}</span>}
+                    {(r.needs || r.hidden) && <span className={`ptb-row-note${r.needs ? ' is-needs' : ''}`} data-hidden={r.hidden && !r.needs ? 'true' : undefined}>{r.needs || C.hiddenUntil(r.hidden.why)}</span>}
                   </span>
+                  {!r.needs && r.hidden?.fix && <Button variant="secondary" size="sm" onClick={() => fixBlock(b, r.hidden.fix)} className="ptb-row-fix" data-fix={r.hidden.fix}>{FIX_LABEL[r.hidden.fix]}</Button>}
                   <button type="button" className="ptb-row-open v-stretch" onClick={() => { setBlockId(b.id); setSheet('block'); }} aria-label={C.editBlock(r.title)} />
                   <span className="ptb-row-moves">
                     <IconButton icon="ChevronUp" label={C.moveUp(r.title)} title={C.up} disabled={i === 0} onClick={() => edit(l => moveBlock(l, tid, b.id, -1))} className="ptb-up" />
@@ -506,6 +539,7 @@ export default function AdminPortalBuilder({ leadId = '', leads = [], projects =
       <DetailsSheet open={sheet === 'details'} onClose={close} which={which} biz={biz} draft={draft} setDraft={setDraft} home={home} onShown={setShown} onUnlink={unlink} />
       <TabSheet open={sheet === 'tab'} onClose={close} tab={tab} canDelete={layout.tabs.length > 1} onSet={(set) => edit(l => renameTab(l, tid, set))} onDelete={dropTab} />
       <BlockSheet open={sheet === 'block' && !!block} onClose={close} block={block} which={which} forms={forms.list} formsState={forms.state} businesses={acct.businesses}
+        hidden={block ? blockHidden(block, { liveCards, forms: forms.list }) : null} onFix={(fix) => (fix === 'form' ? document.querySelector('.ptb-form-ref select, select.ptb-form-ref')?.focus() : fixBlock(block, fix))}
         onSet={(set) => edit(l => updateBlock(l, tid, block.id, set))} onRemove={removeOne} />
       <AddBlockSheet open={sheet === 'add'} onClose={close} which={which} full={!canAddBlock(layout, tid)} templates={tplList} onAdd={addOne} onTemplate={applyTemplate} />
       <AddBusinessSheet open={sheet === 'biz'} onClose={close} candidates={linkable(leads, home)} busy={busy === 'link'} onPick={(l) => link({ leadId: String(l._id) })} onCreate={(v) => link({ create: v })} />
@@ -559,6 +593,12 @@ const pbStyles = `
   .ptb-row-note { font-size: var(--v-text-xs); line-height: var(--v-lh-xs); color: var(--v-text-2); }
   .ptb-row-note.is-needs { color: var(--v-status-callback-text); }
   .ptb-row-open { border: 0; background: transparent; cursor: pointer; border-radius: inherit; }
+  .ptb-row-fix { position: relative; z-index: 2; flex: 0 0 auto; }
+  .ptb-hidden { display: flex; flex-wrap: wrap; align-items: center; gap: var(--v-space-2); padding: var(--v-space-3); border-radius: var(--v-radius-md); background: var(--v-surface-2); }
+  .ptb-hidden-t { margin: 0; flex: 1 1 180px; font-size: var(--v-text-sm); line-height: var(--v-lh-sm); color: var(--v-text-2); }
+  .ptb-steps { display: flex; flex-direction: column; gap: var(--v-space-2); margin: 0; padding: 0; border: 0; min-width: 0; }
+  .ptb-step-row { align-items: flex-end; }
+  .ptb-step-row > :first-child { flex: 1 1 auto; min-width: 0; }
   .ptb-row-moves { position: relative; z-index: 2; flex: 0 0 auto; display: flex; gap: var(--v-space-1); }
   .ptb-row-moves .v-ibtn:disabled { opacity: 0.35; }
   .ptb-foot { display: grid; gap: var(--v-space-2); }

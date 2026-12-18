@@ -44,7 +44,7 @@ import { money } from '../shared/pricing';
 import { fmtDate, fmtDateTime } from '../shared/dates';
 import { COPY } from '../shared/copy';
 import { durationMs } from '../ui/motion';
-import { RecordHeader, NextActionStrip, SocialsStrip, FactsGrid, AnglePara, SectionRows, SECTIONS, SECTIONS_BY_MODE, checkpointAction, runKeyFor, tasksSummary, tasksBar, ProfileCard, ProfileSection, WorkspaceCards, QuickActions } from './record';
+import { RecordHeader, NextActionStrip, SocialsStrip, FactsGrid, AnglePara, SectionRows, SECTIONS, SECTIONS_BY_MODE, sectionsFor, checkpointAction, runKeyFor, tasksSummary, tasksBar, ProfileCard, ProfileSection, WorkspaceCards, QuickActions } from './record';
 import { plannerStatus, conceptsStatus } from '../lib/workspace';
 import { completePatch } from '../lib/taskWrite';
 import { socialLinks, openLinks, openAllMessage } from '../lib/socials';
@@ -79,7 +79,7 @@ export default function LeadDetail({ lead: rawLead, submissions = [], onPatch, o
   const clientMode = !!client && (stage === 'client' || stage === 'won');
   const dealMode = !clientMode && (stage === 'booked' || stage === 'deal');
   const mode = clientMode ? 'client' : dealMode ? 'deal' : 'lead';
-  const ids = SECTIONS_BY_MODE[mode];
+  const ids = sectionsFor(mode, lead);
   const deal = dealOf(lead);
   const [confirm, confirmDialog] = useConfirm();
   // Two write paths: `patch` toasts on failure (buttons, menus, checkboxes); `patchRaw` is for InlineEdit, which shows its own failure toast.

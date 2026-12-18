@@ -13,7 +13,7 @@ import { getDb } from '../_lib/mongo.js';
 import { safeUrl } from '../_lib/url.js';
 import { QUOTE_STATUS_IDS } from '../_lib/quoteLines.js';
 import { sanitizeNextAction, nextActionFor, resolveNextAction } from '../_lib/nextAction.js';
-import { bookMeeting, retryMeeting, inviteLead, sanitizeGcal } from '../_lib/meetings.js';
+import { bookMeeting, retryMeeting, inviteLead, sanitizeGcal, settledRecord } from '../_lib/meetings.js';
 import { openTimes, slotBusyNow } from '../_lib/openTimes.js';
 import { teamDoc } from '../_lib/team.js';
 import { zoneMeetingMs } from '../_lib/zone.js';
@@ -663,6 +663,12 @@ export async function handler(req, res) {
        dialogs send. A status change, an import, a merge or any other write
        that happens to carry a lower stage is refused with 409 and the
        record is left as it was. */
+    /* A booking on a settled record (a client, won, or a linked business) keeps its stage: the pipeline keys ride along
+       unwritten instead of turning the booking into a 409 (portal fixes, M2; bookMeeting holds the same rule). */
+    if ('meeting' in set && (clean.stage !== undefined || clean.callStatus !== undefined)) {
+      const cur = await col.findOne({ _id: oidOf }, { projection: { stage: 1, portal: 1 } });
+      if (settledRecord(cur)) { delete clean.stage; delete clean.callStatus; }
+    }
     if (clean.stage !== undefined && 'stage' in set) {
       const before = await col.findOne({ _id: oidOf }, { projection: { stage: 1 } });
       const was = before?.stage;

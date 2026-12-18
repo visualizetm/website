@@ -971,7 +971,7 @@ export async function runPortal(apiSrc = path.join(repoRoot, 'api')) {
     ok(rBad._status === 404 && rBad._status !== 599, `an operator for a lead id is cast away: 404, nothing thrown (${rBad._status})`, 'pb-link-cast');
     const rNew = await portalOp({ op: 'link', id: LEAD, create: { name: 'Dan', business: 'Thomas Logistics' } });
     const fresh = _stores.call_leads.find(l => l.business === 'Thomas Logistics');
-    ok(rNew._status === 200 && fresh && fresh.portal.homeId === LEAD && fresh.stage === 'lead' && lead().portal.businesses.length === 3, `a new business is a new lead made under this client (${rNew._status})`, 'pb-link-create');
+    ok(rNew._status === 200 && fresh && fresh.portal.homeId === LEAD && fresh.stage === (['client', 'won'].includes(lead().stage) ? 'client' : (lead().stage || 'lead')) && (!['client', 'won'].includes(lead().stage) || !!fresh.clientSince) && lead().portal.businesses.length === 3, `a new business is made under this client at its stage (a client's is a client with clientSince; portal fixes, M2) (${rNew._status} ${fresh?.stage})`, 'pb-link-create');
     const rOrder = await portalOp({ op: 'order', id: LEAD, order: [String(fresh._id), TRUCK] });
     const rOrderBad = await portalOp({ op: 'order', id: LEAD, order: [TRUCK] });
     ok(rOrder._status === 200 && JSON.stringify(lead().portal.businesses) === JSON.stringify([LEAD, String(fresh._id), TRUCK]) && rOrderBad._status === 400, `the order keeps the home first and must name every business once (${rOrder._status}, ${rOrderBad._status})`, 'pb-order');

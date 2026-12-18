@@ -48,3 +48,18 @@ export function earliestClientSince(lead, projects = []) {
   if (!times.length) return '';
   return new Date(Math.min(...times)).toISOString();
 }
+
+/* A linked business is never a lead (portal fixes, M2). The daily heal makes a client of a record only when all three hold: it
+   carries portal.homeId, that home is a client or won, and the home lists it in portal.businesses. Any other record is left alone.
+   Returns the $set, or null. Pure, so pipeline-test reads it directly. */
+export function linkedHealSet(lead, home, nowIso) {
+  if (!lead || !home || typeof lead.portal !== 'object' || !lead.portal) return null;
+  const homeId = String(lead.portal.homeId || '');
+  if (!homeId || homeId !== String(home._id)) return null;
+  if (!['client', 'won'].includes(String(home.stage || ''))) return null;
+  const listed = Array.isArray(home.portal?.businesses) && home.portal.businesses.map(String).includes(String(lead._id));
+  if (!listed || ['client', 'won'].includes(String(lead.stage || ''))) return null;
+  const set = { stage: 'client', clientStatus: lead.clientStatus || 'active', stageHeals: { count: (Number(lead.stageHeals?.count) || 0) + 1, lastAt: nowIso, lastRules: ['linked'] } };
+  if (!(typeof lead.clientSince === 'string' && lead.clientSince.trim())) set.clientSince = nowIso;
+  return set;
+}

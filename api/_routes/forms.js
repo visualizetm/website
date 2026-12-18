@@ -13,6 +13,8 @@ import { idOf, formView, setRequestStatus, firstNameOf, ensureFormIndexes } from
  *   PATCH  { id, set }                  { form } $set through sanitizeForm (title, intro, mode, usesRound, allowRepeat, dueAt, fields)
  *   POST   ?a=sent { id, via }          { form } the link went out (LinkSend's tap: Messages opened or the share resolved)
  *   PATCH  ?a=request { responseId, requestId, status, question? }   { request } Rob's status change
+ *   PATCH  ?a=move { id, leadId }       { form } Move to another business (portal fixes, M2): a draft never sent with no answers, between
+ *                                        records of the same account only; writes the new leadId and nothing else of the form
  *   DELETE { id }                       soft delete
  *
  * Nothing here sends an email or a text. The only push is Need more info's, to the client, with no text. */
@@ -94,6 +96,29 @@ export async function handler(req, res) {
   if (req.method === 'PATCH' && q.a === 'request') {
     const r = await setRequestStatus(db, b.responseId, b.requestId, { status: b.status, question: b.question });
     return r.ok ? res.status(200).json({ request: r.request }) : res.status(r.status).json({ error: r.error });
+  }
+
+  if (req.method === 'PATCH' && q.a === 'move') {
+    const _id = idOf(b.id); const to = idOf(b.leadId);
+    if (!_id || !to) return res.status(400).json({ error: 'bad id' });
+    const form = await forms.findOne({ _id, deleted: { $ne: true } });
+    if (!form) return res.status(404).json({ error: 'not found' });
+    if (form.status !== 'draft' || form.sentAt) return res.status(409).json({ error: 'A form that went out stays with its business.' });
+    if (await db.collection('form_responses').countDocuments({ formId: String(_id) })) return res.status(409).json({ error: 'A form with answers stays with its business.' });
+    const L = db.collection('call_leads');
+    const proj = { projection: { _id: 1, portal: 1 } };
+    const from = idOf(form.leadId) ? await L.findOne({ _id: idOf(form.leadId), deleted: { $ne: true } }, proj) : null;
+    const target = await L.findOne({ _id: to, deleted: { $ne: true } }, proj);
+    if (!from || !target) return res.status(404).json({ error: 'not found' });
+    if (String(from._id) === String(target._id)) return res.status(409).json({ error: 'It is already on that business.' });
+    const homeOf = (l) => String(l.portal?.homeId || l._id);
+    const homeId = homeOf(from);
+    const home = homeId === String(from._id) ? from : homeId === String(target._id) ? target : await L.findOne({ _id: idOf(homeId), deleted: { $ne: true } }, proj);
+    const listed = (l) => String(l._id) === homeId || (Array.isArray(home?.portal?.businesses) && home.portal.businesses.map(String).includes(String(l._id)));
+    if (!home || homeOf(target) !== homeId || !listed(from) || !listed(target)) return res.status(409).json({ error: 'A form only moves between the businesses of one client.' });
+    const set = { leadId: String(target._id), projectId: '', updatedAt: isoNow() };
+    await forms.updateOne({ _id }, { $set: set });
+    return res.status(200).json({ form: { ...form, ...set, id: String(_id) } });
   }
 
   if (req.method === 'PATCH') {

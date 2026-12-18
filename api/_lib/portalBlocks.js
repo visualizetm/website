@@ -17,7 +17,7 @@
  * modules, so nobody sees a change until Rob edits. Reset to default is an unset of portal.layout and nothing else. */
 import { PORTAL_MODULES, portalStateOf, portalBusiness, portalBrandHex } from './portalModules.js';
 
-export const LAYOUT_CAPS = { tabs: 4, blocks: 30, tabName: 20, title: 80, text: 400, label: 40, url: 600, ref: 64, greet: 80, intro: 200, short: 40, initials: 3, status: 80, templates: 20, templateName: 60 };
+export const LAYOUT_CAPS = { tabs: 4, blocks: 30, tabName: 20, title: 80, text: 400, label: 40, url: 600, ref: 64, greet: 80, intro: 200, short: 40, initials: 3, status: 80, templates: 20, templateName: 60, steps: 8, stepsMin: 2, step: 40 };
 export const TAB_ICONS = ['home', 'tasks', 'money', 'files', 'calls', 'project', 'star'];
 /** The Untitled UI glyph each tab icon draws. */
 export const TAB_ICON_GLYPH = { home: 'Home02', tasks: 'CheckSquare', money: 'CurrencyDollar', files: 'Folder', calls: 'PhoneCall01', project: 'Briefcase01', star: 'Star01' };
@@ -28,6 +28,7 @@ export const BLOCK_TYPES = [
   { id: 'button', group: 'yours', label: 'Button', icon: 'CursorClick01', line: 'One tap: book, pay, a link, a form' },
   { id: 'picture', group: 'yours', label: 'Picture', icon: 'Image01', line: 'An image from your uploads' },
   { id: 'divider', group: 'yours', label: 'Divider', icon: 'Minus', line: 'A line between parts' },
+  { id: 'steps', group: 'yours', label: 'Steps', icon: 'CheckDone01', line: 'Where they are: step 2 of 5, and what it is' },
   { id: 'card', group: 'live', label: 'Card', icon: 'LayersThree01', line: 'A live card: payment, next call, files and more' },
   { id: 'form', group: 'live', label: 'Form', icon: 'ClipboardCheck', line: 'One of this client\'s forms, with its progress' },
   { id: 'tasks', group: 'live', label: 'Tasks', icon: 'CheckSquare', line: 'Their tasks to tick, and what you are on' },
@@ -110,6 +111,13 @@ export function sanitizeBlock(raw, { kind = 'business', check = {} } = {}) {
   if (type === 'picture') { const u = file(b.url); return u ? { ...out, url: u } : null; }
   if (type === 'card') { const ref = String(b.ref ?? ''); return CARD_REFS.includes(ref) ? { ...out, ref } : null; }
   if (type === 'form') { const ref = refOf(b.ref); return ref ? { ...out, ref } : null; }
+  /* Steps (portal fixes, M2): two to eight labels of forty characters and the step they are on (0 based, kept inside the list). */
+  if (type === 'steps') {
+    const steps = (Array.isArray(b.steps) ? b.steps : []).map(x => line(x, LAYOUT_CAPS.step)).filter(Boolean).slice(0, LAYOUT_CAPS.steps);
+    if (steps.length < LAYOUT_CAPS.stepsMin) return null;
+    const n = Math.trunc(Number(b.current));
+    return { ...out, text: '', steps, current: Number.isFinite(n) ? Math.min(Math.max(n, 0), steps.length - 1) : 0 };
+  }
   if (type !== 'button') return out; // tasks, projects, needs, businesses: a title and words over them, nothing else
   const act = buttonActionOf(b.action);
   if (!act) return null;
@@ -196,10 +204,18 @@ export function layoutOf(lead, { check = {} } = {}) {
   return own ? { ...own, custom: true } : { ...defaultLayout(lead), custom: false };
 }
 
-/** A business as her app shows it: the look Rob set, else the record's own name and brand colour. */
+/** The short name when Rob set none (portal fixes, M2): the business name with ", Inc.", ", LLC" and anything after " & " taken off. */
+export function shortNameOf(name) {
+  let n = String(name || '').trim();
+  const amp = n.indexOf(' & '); if (amp > 0) n = n.slice(0, amp);
+  n = n.replace(/,?\s+(Inc\.?|LLC|L\.L\.C\.)$/i, '').replace(/,\s*$/, '').trim();
+  return n.slice(0, LAYOUT_CAPS.short).trim();
+}
+
+/** A business as her app shows it: the look Rob set, else the record's own name made short, and its brand colour. */
 export function lookOf(lead) {
   const l = sanitizeLook(lead?.portal?.look);
-  const short = l.short || portalBusiness(lead) || 'Your business';
+  const short = l.short || shortNameOf(portalBusiness(lead)) || 'Your business';
   return { short, initials: l.initials || initialsFrom(short), color: l.color || portalBrandHex(lead) || '', status: l.status };
 }
 
@@ -208,5 +224,6 @@ export function blockKindLine(b) {
   if (!b) return '';
   if (b.type === 'card') return `Live card: ${CARD_LABEL[b.ref] || b.ref}`;
   if (b.type === 'button') return `Button: ${buttonActionOf(b.action)?.label || 'Does nothing yet'}`;
+  if (b.type === 'steps' && Array.isArray(b.steps)) return `Steps: ${Math.min((Number(b.current) || 0) + 1, b.steps.length)} of ${b.steps.length}`;
   return `${blockTypeOf(b.type)?.group === 'live' ? 'Live' : 'Your'} block: ${blockTypeOf(b.type)?.label || b.type}`;
 }

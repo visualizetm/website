@@ -174,7 +174,10 @@ export async function portalBuilder(db, b, res) {
       const business = str(b.create.business, 120); const name = str(b.create.name, 80);
       if (!business) return err(res, 400, 'a business name is needed');
       if (ids.length >= MAX_BUSINESSES) return err(res, 409, `At most ${MAX_BUSINESSES} businesses on one account.`);
-      const doc = { business, askFor: name, stage: 'lead', callStatus: 'new', source: 'portal', checklists: [], createdAt: now, updatedAt: now, portal: { homeId: String(lead._id), shown: true } };
+      /* A linked business is never a lead (portal fixes, M2): it is made at the home's stage, so under a client it is a client
+         from its first write, clientSince stamped, and no dial list, triage, score or deal count ever sees it. */
+      const settled = ['client', 'won'].includes(String(lead.stage || ''));
+      const doc = { business, askFor: name, stage: settled ? 'client' : (str(lead.stage, 20) || 'lead'), callStatus: 'new', ...(settled ? { clientSince: now.toISOString(), clientStatus: 'active' } : {}), source: 'portal', checklists: [], createdAt: now, updatedAt: now, portal: { homeId: String(lead._id), shown: true } };
       const r = await col.insertOne(doc);
       target = { _id: r.insertedId, ...doc };
     } else {

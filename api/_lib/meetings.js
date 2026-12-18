@@ -57,6 +57,17 @@ const taskId = (lead) => `gc${String(lead._id).slice(-20)}`;
  * @param opts.notify true only when Rob confirmed Google's notice to an invited lead (a move or a cancel)
  * @returns { meeting, gcal: 'created' | 'moved' | 'cancelled' | 'unchanged' | 'skipped' | 'failed' }
  */
+/* A booking never moves a settled record (portal fixes, M2): a client or won record, or a business linked under an account
+   (portal.homeId), keeps its stage and its call status whatever the booking write carried. Mirrored by bookingKeepsStage in
+   src/lib/callOutcome.js so the screen's own write agrees. */
+export const SETTLED_STAGES = ['client', 'won'];
+export const settledRecord = (lead) => SETTLED_STAGES.includes(String(lead?.stage || '')) || !!(lead?.portal && typeof lead.portal === 'object' && lead.portal.homeId);
+export function keepStage(lead, set) {
+  if (!settledRecord(lead) || !set || typeof set !== 'object') return set || {};
+  const { stage, callStatus, ...rest } = set;
+  return rest;
+}
+
 export async function bookMeeting(db, lead, next, { write, set = {}, notify = false, now = Date.now() } = {}) {
   const prev = lead?.meeting && typeof lead.meeting === 'object' ? lead.meeting : null;
   const stored = sanitizeGcal(prev?.gcal);
@@ -70,7 +81,7 @@ export async function bookMeeting(db, lead, next, { write, set = {}, notify = fa
   if (stored) meeting.gcal = stored;
   if (prev?.gcalPending) meeting.gcalPending = str(prev.gcalPending, 10);
   /* 1. The CRM: written first, and it stands whatever Google says. */
-  await write({ ...set, meeting });
+  await write({ ...keepStage(lead, set), meeting });
   const save = async (patch) => { Object.assign(meeting, patch); await db.collection('call_leads').updateOne({ _id: lead._id }, { $set: { meeting, updatedAt: new Date() } }); };
   /* 2. Google, when connected. Nothing to do when the time did not change and the event is already there. */
   const doc = await readGcal(db);

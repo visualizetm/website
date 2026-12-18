@@ -43,6 +43,7 @@ import TaskComposer from '../components/TaskComposer';
 import TaskSheet from '../components/TaskSheet';
 import { addTask, normalizeChecklists } from '../shared/taskRules';
 import { checklistsPatch } from '../lib/taskWrite';
+import { moveTargets } from '../lib/formMove';
 
 /* Code split by screen (Prompt 15): the entry chunk is the shell plus the
  * Dashboard; every other screen is its own chunk, loaded on first visit.
@@ -1002,7 +1003,7 @@ export default function AdminApp() {
         <AdminFormBuilder key={`${formLeadId}:${formId}`} formId={formId === 'new' ? '' : decodeURIComponent(formId)} templateId={new URLSearchParams(location.search).get('template') || ''}
           lead={V.leads.find(l => String(l._id) === formLeadId) || null} projects={V.projects} loading={callLeadsLoading || forceLoading}
           home={(() => { const fl = V.leads.find(l => String(l._id) === formLeadId); const h = fl?.portal?.homeId; return h ? V.leads.find(l => String(l._id) === String(h)) || null : null; })()}
-          onPatchLead={patchCallLead} onBack={navBack ? navBack.back : null} />
+          moveTo={moveTargets(V.leads, formLeadId)} onPatchLead={patchCallLead} onBack={navBack ? navBack.back : null} />
       )}
       {section === 'portalBuilder' && (
         <AdminPortalBuilder key={portalBuilderId} leadId={portalBuilderId} leads={V.leads} projects={V.projects} posts={V.posts} sets={V.sets} loading={callLeadsLoading || forceLoading}

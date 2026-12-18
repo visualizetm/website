@@ -4,7 +4,7 @@ import { draftEmail } from '../_lib/email/drafts.js';
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { getDb } from '../_lib/mongo.js';
 import { stripeHealth } from '../_lib/stripe.js';
-import { STAGE_IDS, clientEvidence, earliestClientSince } from '../_lib/pipeline.js';
+import { STAGE_IDS, clientEvidence, earliestClientSince, linkedHealSet } from '../_lib/pipeline.js';
 import { nextActionFor, resolveNextAction, sameAction } from '../_lib/nextAction.js';
 import { syncCallbacksDue } from '../_lib/lists.js';
 import { scoreFor, topClientIndustries, briefedLeadIds } from '../_lib/score.js';
@@ -112,6 +112,20 @@ export async function handler(req, res) {
     }
     await leads.updateOne({ _id: l._id }, { $set: set });
     healedRecords.push({ id: String(l._id), business: String(l.business || ''), at: nowIso, count, rules });
+  }
+  /* 1b2. A business linked under a client's account is a client (portal fixes, M2): portal.homeId pointing at a client or won
+     record that lists it makes it one, named in the drawer like any heal. Nothing without portal.homeId is touched. */
+  const linkedRows = await leads.find({ deleted: { $ne: true }, 'portal.homeId': { $exists: true, $nin: ['', null] }, stage: { $nin: ['client', 'won'] } })
+    .project({ business: 1, stage: 1, clientSince: 1, clientStatus: 1, stageHeals: 1, portal: 1 }).toArray();
+  if (linkedRows.length) {
+    const homeOids = [...new Set(linkedRows.map(l => String(l.portal.homeId)))].map(x => { try { return new ObjectId(x); } catch { return null; } }).filter(Boolean);
+    const homes = new Map((await leads.find({ _id: { $in: homeOids }, deleted: { $ne: true } }).project({ stage: 1, portal: 1 }).toArray()).map(h => [String(h._id), h]));
+    for (const l of linkedRows) {
+      const set = linkedHealSet(l, homes.get(String(l.portal.homeId)), nowIso);
+      if (!set) continue;
+      await leads.updateOne({ _id: l._id }, { $set: { ...set, updatedAt: new Date() } });
+      healedRecords.push({ id: String(l._id), business: String(l.business || ''), at: nowIso, count: set.stageHeals.count, rules: ['linked'] });
+    }
   }
   const healedCount = healedRecords.length;
 
@@ -225,10 +239,11 @@ export async function handler(req, res) {
      the one set of rules in api/_lib/score.js, so the pile in Triage sorts
      on what the scan found overnight. */
   let scored = 0;
-  const scoreRows = await leads.find({ deleted: { $ne: true } }).project({ phone: 1, socials: 1, intel: 1, industry: 1, stage: 1, score: 1 }).toArray();
+  const scoreRows = await leads.find({ deleted: { $ne: true } }).project({ phone: 1, socials: 1, intel: 1, industry: 1, stage: 1, score: 1, portal: 1 }).toArray();
   const briefs = await db.collection('submissions').find({ deleted: { $ne: true }, type: { $in: ['start', 'contact'] }, linkedLeadId: { $exists: true, $ne: '' } }).project({ type: 1, linkedLeadId: 1 }).toArray();
   const scoreCtx = { topIndustries: topClientIndustries(scoreRows), briefed: briefedLeadIds(briefs) };
   for (const l of scoreRows) {
+    if (l.portal && l.portal.homeId) continue; // a linked business is never scored (portal fixes, M2)
     const score = scoreFor(l, scoreCtx);
     if (score === Number(l.score)) continue;
     await leads.updateOne({ _id: l._id }, { $set: { score, updatedAt: new Date() } }); scored++;

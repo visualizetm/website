@@ -407,6 +407,64 @@ section('9. deals and invoices (CRM revamp, step 5): the whitelist and the migra
   ok(r._status === 200 && r._json.item.invoices?.[0]?.status === 'sent' && !('schedule' in r._json.item), 'a project POST that says schedule stores invoices');
 }
 
+section('12. a linked business is never a lead (portal fixes, M2)');
+{
+  seed();
+  const { linkedHealSet } = await load('_lib/pipeline.js');
+  const { keepStage, settledRecord } = await load('_lib/meetings.js');
+  const { computeAnalytics } = await load('_lib/analytics.js');
+  const { callbacksDueIds } = await load('_lib/lists.js');
+  const { callOutcomeSet, bookingKeepsStage } = await import(pathToFileURL(path.join(repoRoot, 'src', 'lib', 'callOutcome.js')).href);
+  // Add a business under a client: made a client, clientSince stamped, linked
+  let r = await call(callLeads, 'PATCH', { body: { action: 'portal', op: 'link', id: CLIENT, create: { business: 'Trucking Co', name: 'Sharon' } } });
+  const made = _stores.call_leads.find(l => l.business === 'Trucking Co');
+  ok(r._status === 200 && made && made.stage === 'client' && typeof made.clientSince === 'string' && made.clientSince && made.portal?.homeId === CLIENT, `Add a business under a client makes a client with clientSince and portal.homeId (${r._status} ${made?.stage})`);
+  // under a lead home it takes the lead's stage, never client
+  r = await call(callLeads, 'PATCH', { body: { action: 'portal', op: 'link', id: LEAD, create: { business: 'Side Shop' } } });
+  const side = _stores.call_leads.find(l => l.business === 'Side Shop');
+  ok(side && side.stage === 'lead' && !side.clientSince, 'under a lead home the new business is at the home\'s stage, not a client');
+  // a booking PATCH on the linked client keeps its stage and call status, no 409
+  r = await call(callLeads, 'PATCH', { body: { id: String(made._id), set: { stage: 'booked', callStatus: 'booked', meeting: { date: '2026-12-23', time: '19:30', type: 'call' } } } });
+  const after = lead(String(made._id));
+  ok(r._status === 200 && after.stage === 'client' && after.callStatus !== 'booked' && after.meeting?.date === '2026-12-23', `booking a linked client keeps stage client and writes the meeting (${r._status} ${after.stage} ${after.callStatus})`);
+  r = await call(callLeads, 'PATCH', { body: { id: CLIENT, set: { stage: 'booked', callStatus: 'booked', meeting: { date: '2026-12-24', time: '10:00', type: 'call' } } } });
+  ok(r._status === 200 && lead(CLIENT).stage === 'client' && lead(CLIENT).meeting?.date === '2026-12-24', 'booking a client keeps it a client (no 409, the meeting written)');
+  r = await call(callLeads, 'PATCH', { body: { id: LEAD, set: { stage: 'booked', callStatus: 'booked', meeting: { date: '2026-12-26', time: '10:00', type: 'call' } } } });
+  ok(r._status === 200 && lead(LEAD).stage === 'booked', 'booking a lead still books it');
+  ok(settledRecord({ stage: 'won' }) && settledRecord({ stage: 'lead', portal: { homeId: 'x' } }) && !settledRecord({ stage: 'lead' }), 'settledRecord: client, won and linked are settled; a lead is not');
+  ok(!('stage' in keepStage({ stage: 'client' }, { stage: 'booked', callStatus: 'booked', notes: 'x' })) && keepStage({ stage: 'client' }, { notes: 'x' }).notes === 'x' && keepStage({ stage: 'lead' }, { stage: 'booked' }).stage === 'booked', 'keepStage drops only stage and callStatus, only on a settled record');
+  // the screen's own write agrees
+  const cs = callOutcomeSet({ _id: 'a', stage: 'client', callLog: [] }, 'booked', { meeting: { date: '2026-12-23', time: '19:30' } }).set;
+  ok(bookingKeepsStage({ portal: { homeId: 'h' } }) && !('stage' in cs) && !('callStatus' in cs) && !('deal' in cs) && cs.meeting?.date === '2026-12-23', 'the Log outcome write on a client books the meeting and leaves stage, call status and deal');
+  ok(callOutcomeSet({ _id: 'b', stage: 'lead', callLog: [] }, 'booked', {}).set.stage === 'booked', 'on a lead the outcome still books');
+  // the heal: only a record under a client home that lists it
+  const nowIso = '2026-12-18T12:00:00.000Z';
+  const home = { _id: 'H', stage: 'client', portal: { businesses: ['H', 'K'] } };
+  ok(linkedHealSet({ _id: 'K', stage: 'booked', portal: { homeId: 'H' } }, home, nowIso)?.stage === 'client', 'the heal makes a linked business under a client a client');
+  ok(linkedHealSet({ _id: 'Z', stage: 'booked', portal: { homeId: 'H' } }, home, nowIso) === null, 'not when the home does not list it');
+  ok(linkedHealSet({ _id: 'K', stage: 'booked', portal: { homeId: 'H' } }, { ...home, stage: 'lead' }, nowIso) === null, 'not when the home is not a client');
+  ok(linkedHealSet({ _id: 'K', stage: 'booked' }, home, nowIso) === null && linkedHealSet({ _id: 'K', stage: 'booked', portal: { homeId: 'Q' } }, home, nowIso) === null, 'never a record without that homeId');
+  // the cron heals the booked trucking record and names it
+  seed();
+  _stores.call_leads[0].portal = { businesses: [CLIENT, '507f1f77bcf86cd799439044'] };
+  _stores.call_leads.push({ _id: '507f1f77bcf86cd799439044', business: 'Sharon Trucking', stage: 'booked', callStatus: 'booked', portal: { homeId: CLIENT, shown: true }, socials: {}, callLog: [{ outcome: 'booked', at: '2026-12-10T00:00:00Z' }] });
+  _stores.call_leads.push({ _id: '507f1f77bcf86cd799439045', business: 'Not linked', stage: 'booked', callStatus: 'booked', socials: {}, callLog: [] });
+  r = await call(cronDaily, 'GET', { headers: { authorization: 'Bearer cron-test-secret' } });
+  const healed = r._json?.healed || [];
+  ok(lead('507f1f77bcf86cd799439044').stage === 'client' && lead('507f1f77bcf86cd799439044').clientSince && healed.some(h => h.business === 'Sharon Trucking' && h.rules.includes('linked')), `the daily cron makes the linked business a client and names the heal (${JSON.stringify(healed)})`);
+  ok(lead('507f1f77bcf86cd799439045').stage === 'booked', 'a booked record that is not linked is left alone');
+  const { healItems } = await import(pathToFileURL(path.join(repoRoot, 'src', 'lib', 'heals.js')).href);
+  const hi = healItems(healed, [], {}, Date.now());
+  ok(hi.some(i => /Sharon Trucking is now a client/.test(i.title)), 'the drawer names it as now a client');
+  // Analytics leave it out of the funnel, leads added and clients gained; dial rules too
+  const now = Date.parse('2026-12-18T15:00:00Z');
+  const base = [{ _id: 'h', stage: 'client', clientSince: '2026-12-02T00:00:00Z', createdAt: '2026-12-01T00:00:00Z' }];
+  const linkedRec = { _id: 'k', stage: 'client', clientSince: '2026-12-10T00:00:00Z', createdAt: '2026-12-10T00:00:00Z', callStatus: 'booked', callLog: [{ outcome: 'booked' }], portal: { homeId: 'h' } };
+  const a1 = computeAnalytics(base, [], { range: 'month', now }); const a2 = computeAnalytics([...base, linkedRec], [], { range: 'month', now });
+  ok(JSON.stringify(a1.funnel) === JSON.stringify(a2.funnel) && a1.kpis.leadsAdded.value === a2.kpis.leadsAdded.value && a1.kpis.clientsGained.value === a2.kpis.clientsGained.value, 'Analytics: a linked business adds nothing to the funnel, leads added or clients gained');
+  ok(callbacksDueIds([{ _id: 'c', stage: 'lead', callStatus: 'callback', callbackAt: '2026-12-01T00:00:00Z', portal: { homeId: 'h' } }], now).length === 0, 'Callbacks due never holds a linked business');
+}
+
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log(`\n${passes} checks passed, ${fails} failed.`);
 if (fails) { console.log('Pipeline tests FAILED.'); process.exit(1); }

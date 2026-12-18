@@ -96,8 +96,11 @@ export function computeAnalytics(leads = [], projects = [], { range = 'month', n
   for (const l of leads || []) {
     if (!l || l.deleted) continue;
     const stage = normalizeStage(l);
-    if (stage === 'triage') funnel.triage++;
-    if (stage !== 'lost' && stage !== 'declined' && stage !== 'triage') {
+    /* A business linked under a client's account (portal.homeId) is never a lead (portal fixes, M2): it stays out of the funnel,
+       the leads added and the clients gained; its money, tasks and meetings still count. */
+    const linked = !!(l.portal && typeof l.portal === 'object' && l.portal.homeId);
+    if (stage === 'triage' && !linked) funnel.triage++;
+    if (stage !== 'lost' && stage !== 'declined' && stage !== 'triage' && !linked) {
       funnel.leads++;
       if (list(l.callLog).length > 0 || (l.callStatus && l.callStatus !== 'not-called')) funnel.contacted++;
       if (stage === 'booked' || stage === 'deal' || stage === 'won' || stage === 'client') funnel.booked++;
@@ -105,9 +108,9 @@ export function computeAnalytics(leads = [], projects = [], { range = 'month', n
       if (stage === 'won' || stage === 'client') funnel.clients++;
     }
     const created = whenMs(l.createdAt);
-    if (inPeriod(P, created)) k.leadsAdded++; else if (inPrev(P, created)) k.leadsAddedPrev++;
+    if (!linked) { if (inPeriod(P, created)) k.leadsAdded++; else if (inPrev(P, created)) k.leadsAddedPrev++; }
     const since = whenMs(l.clientSince);
-    if (since && (stage === 'client' || stage === 'won')) { if (inPeriod(P, since)) { k.clientsGained++; addBucket('clients', since); } else if (inPrev(P, since)) k.clientsGainedPrev++; }
+    if (since && !linked && (stage === 'client' || stage === 'won')) { if (inPeriod(P, since)) { k.clientsGained++; addBucket('clients', since); } else if (inPrev(P, since)) k.clientsGainedPrev++; }
     if (stage === 'client' && ['active', 'ending'].includes(l.retainer?.status)) k.mrr += num(l.retainer.amount);
     for (const pu of list(l.purchases)) {
       const amt = num(pu?.amount); const t = whenMs(pu?.at);

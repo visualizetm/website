@@ -91,6 +91,7 @@ export const portalStyles = `
   .pa-appr-label { margin: 0; font-weight: var(--v-weight-semibold); font-size: var(--v-text-sm); line-height: var(--v-lh-sm); }
   .pa-art { display: block; width: 100%; border-radius: var(--v-radius-md); overflow: hidden; background: var(--v-surface-2); }
   .pa-art { margin: 0; }
+  .pa-stack > .v-stagger-item:empty { display: none; }
   .pa-steps { list-style: none; margin: 0; padding: 0; display: grid; }
   .pa-step { display: grid; grid-template-columns: 20px 1fr auto; align-items: center; gap: var(--v-space-3); min-height: var(--v-tap); }
   .pa-step-dot { width: 12px; height: 12px; border-radius: var(--v-radius-pill); background: var(--v-surface-3); justify-self: center; }
@@ -167,6 +168,12 @@ export const portalStyles = `
   .pa-meet-biz { margin: 0; display: flex; align-items: center; gap: var(--v-space-2); color: var(--v-text-2); font-size: var(--v-text-sm); line-height: var(--v-lh-sm); font-weight: var(--v-weight-semibold); }
   .pa-bh { margin: var(--v-space-2) 0 0; font-size: var(--v-text-lg); line-height: var(--v-lh-lg); font-weight: var(--v-weight-semibold); }
   .pa-btext { margin: 0; color: var(--v-text-2); font-size: var(--v-text-sm); line-height: var(--v-lh-sm); }
+  .pa-steps { display: flex; flex-direction: column; gap: var(--v-space-2); }
+  .pa-steps-bar { display: flex; gap: var(--v-space-1); margin: 0; padding: 0; list-style: none; }
+  .pa-step { flex: 1 1 0; min-width: 0; height: 8px; border-radius: var(--v-radius-pill); background: var(--v-surface-3); }
+  .pa-step.is-done { background: var(--pa-brand, var(--v-status-booked-solid)); }
+  .pa-steps-of { margin: 0; font-size: var(--v-text-xs); line-height: var(--v-lh-xs); letter-spacing: 0; color: var(--v-text-2); font-weight: var(--v-weight-semibold); }
+  .pa-steps-now { margin: 0; font-size: var(--v-text-sm); line-height: var(--v-lh-sm); font-weight: var(--v-weight-semibold); overflow-wrap: anywhere; }
   .pa-div { width: 100%; height: 1px; margin: var(--v-space-1) 0; border: 0; background: var(--v-border); }
   .pa-pic { margin: 0; display: grid; gap: var(--v-space-2); }
   .pa-pic img { display: block; width: 100%; height: auto; border-radius: var(--v-radius-md); background: var(--v-surface-2); }

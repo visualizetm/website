@@ -278,6 +278,36 @@ ok(await L.formDueTick(db, NOW) === 1 && client().length === 1, 'past due forms 
 const cron = fs.readFileSync(path.join(apiDst, '_routes/cron-reminders.js'), 'utf8');
 ok(/formDueTick\(db, nowMs\)/.test(cron), 'the reminders cron runs it');
 
+section('Move to another business (portal fixes, M2)');
+{
+  const H = 'b1b1b1b1b1b1b1b1b1b1b1b1', K = 'b2b2b2b2b2b2b2b2b2b2b2b2', X = 'b3b3b3b3b3b3b3b3b3b3b3b3', Z = 'b4b4b4b4b4b4b4b4b4b4b4b4';
+  _stores.call_leads ||= []; _stores.forms ||= []; _stores.form_responses ||= [];
+  _stores.call_leads.push({ _id: H, business: 'Legacy Therapy', stage: 'client', portal: { businesses: [H, K] } }, { _id: K, business: 'Trucking', stage: 'client', portal: { homeId: H, shown: true } }, { _id: X, business: 'Someone else', stage: 'client' }, { _id: Z, business: 'Claims to be under H', stage: 'client', portal: { homeId: H } });
+  const mk = await admin('POST', {}, { leadId: H, templateId: 'testimonials' });
+  const fid = mk._json?.form?.id;
+  let r = await admin('PATCH', { a: 'move' }, { id: fid, leadId: K });
+  const moved = _stores.forms.find(f => String(f._id) === String(fid));
+  ok(r._status === 200 && moved?.leadId === K && moved.projectId === '' && moved.title === mk._json.form.title && moved.fields.length === mk._json.form.fields.length, 'a draft moves to a business of the same account, writing only the new leadId');
+  r = await admin('PATCH', { a: 'move' }, { id: fid, leadId: H });
+  ok(r._status === 200 && _stores.forms.find(f => String(f._id) === String(fid)).leadId === H, 'and back to the home');
+  r = await admin('PATCH', { a: 'move' }, { id: fid, leadId: X });
+  ok(r._status === 409 && _stores.forms.find(f => String(f._id) === String(fid)).leadId === H, 'never to another client');
+  r = await admin('PATCH', { a: 'move' }, { id: fid, leadId: Z });
+  ok(r._status === 409, 'never to a record that only claims the home (the home does not list it)');
+  r = await admin('PATCH', { a: 'move' }, { id: fid, leadId: { $ne: '' } });
+  ok(r._status === 400, 'an operator for the target is refused before any filter');
+  const sentOne = await admin('POST', {}, { leadId: H, templateId: 'testimonials' });
+  await admin('POST', { a: 'sent' }, { id: sentOne._json.form.id, via: 'sms' });
+  r = await admin('PATCH', { a: 'move' }, { id: sentOne._json.form.id, leadId: K });
+  ok(r._status === 409, 'a form that went out stays');
+  const answered = await admin('POST', {}, { leadId: H, templateId: 'testimonials' });
+  _stores.form_responses.push({ _id: 'mv-r1', formId: String(answered._json.form.id), leadId: H, answers: [], draft: true });
+  r = await admin('PATCH', { a: 'move' }, { id: answered._json.form.id, leadId: K });
+  ok(r._status === 409, 'a form with any answer, even a draft, stays');
+  r = await admin('PATCH', { a: 'move' }, { id: fid, leadId: K }, false);
+  ok(r._status === 401 || r._status === 403, 'admin only');
+}
+
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log(`\n${passes} passed, ${fails} failed`);
 process.exit(fails ? 1 : 0);

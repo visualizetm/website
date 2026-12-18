@@ -20,6 +20,7 @@ import LinkSend from '../components/LinkSend';
 import BuilderQuestions, { builderQuestionStyles } from '../components/forms/BuilderQuestions';
 import { MODE_LABEL, formStatusOf, firstNameFor } from '../components/forms/BuilderSection';
 import { formSendLink } from '../lib/formLink';
+import { canMoveForm } from '../lib/formMove';
 import { COPY } from '../shared/copy';
 
 /* Custom forms, the builder (/clients/:id/forms/new(?template=) and /clients/:id/forms/:formId; docs/FORMS-CONTRACT.md).
@@ -183,7 +184,7 @@ function BuilderSkeleton({ phone }) {
   );
 }
 
-export default function AdminFormBuilder({ formId = '', templateId = '', lead = null, home = null, loading = false, onBack }) {
+export default function AdminFormBuilder({ formId = '', templateId = '', lead = null, home = null, moveTo = [], loading = false, onBack }) {
   const shell = useShell(); const toast = useToast();
   const push = usePushRel();
   const [confirm, confirmEl] = useConfirm();
@@ -269,11 +270,22 @@ export default function AdminFormBuilder({ formId = '', templateId = '', lead = 
     if (r.ok) { toast.success('Deleted.'); onBack?.(); } else toast.error('That did not delete. Try again.');
   };
   const ready = phase === 'ready' && !!draft;
+  /* Move to another business (portal fixes, M2): a draft never sent with no answers, to another business of this client only. */
+  const [moveOpen, setMoveOpen] = useState(false);
+  const movable = ready && canMoveForm(stored, responses.length) && moveTo.length > 0;
+  const moveForm = async (target) => {
+    if (!(await confirm({ title: `Move to ${target.business}?`, body: `${title} leaves ${lead?.business || 'this business'} and sits on ${target.business}.`, confirmLabel: 'Move' }))) return;
+    if (!(await flush())) { toast.error('That did not save. Try again.'); return; }
+    const r = await formsApi.move(formId, target.id);
+    setMoveOpen(false);
+    if (r.ok) { toast.success(`Moved to ${target.business}.`); push(`/clients/${encodeURIComponent(target.id)}/forms/${encodeURIComponent(formId)}`, { replace: true }); }
+    else toast.error(r.data?.error || 'That did not move. Try again.');
+  };
   useTopBar({
     title: inStep ? STEPS.find(s => s.id === step).label : title,
     back: inStep ? closeStep : (onBack ? leave : undefined),
     actions: inStep ? [{ id: 'done', label: 'Done', icon: 'Check', onClick: closeStep }]
-      : ready ? [{ id: 'more', label: 'More', icon: 'DotsVertical', menu: [closed ? { id: 'reopen', label: 'Open it again', icon: 'RefreshCw01', onSelect: () => setStatus('sent') } : { id: 'close', label: 'Close the form', icon: 'Lock01', onSelect: () => setStatus('closed') }, 'divider', { id: 'delete', label: 'Delete form', icon: 'Trash01', danger: true, onSelect: del }] }]
+      : ready ? [{ id: 'more', label: 'More', icon: 'DotsVertical', menu: [closed ? { id: 'reopen', label: 'Open it again', icon: 'RefreshCw01', onSelect: () => setStatus('sent') } : { id: 'close', label: 'Close the form', icon: 'Lock01', onSelect: () => setStatus('closed') }, ...(movable ? [{ id: 'move', label: 'Move to another business', icon: 'ArrowRight', onSelect: () => setMoveOpen(true) }] : []), 'divider', { id: 'delete', label: 'Delete form', icon: 'Trash01', danger: true, onSelect: del }] }]
         : undefined,
   });
 
@@ -315,6 +327,9 @@ export default function AdminFormBuilder({ formId = '', templateId = '', lead = 
       <ScrollArea wide className="fb-scroll"><div data-forms="builder" className="fb-root">{inner}</div></ScrollArea>
       {ready && <SaveChip status={status} />}
       {confirmEl}
+      <Sheet open={moveOpen} onClose={() => setMoveOpen(false)} title="Move to another business" description="Only a form that has not gone out moves. It keeps its questions.">
+        <ul className="fb-move" data-forms="move">{moveTo.map(t => <li key={t.id}><ListRow title={t.business} leading={<Icon name="Briefcase01" size={20} />} onClick={() => moveForm(t)} aria-label={`Move to ${t.business}`} /></li>)}</ul>
+      </Sheet>
       <style>{saveBarStyles}{builderQuestionStyles}{fbStyles}</style>
     </PageShell>
   );

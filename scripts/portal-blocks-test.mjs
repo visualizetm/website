@@ -151,7 +151,7 @@ eq(PB.blockNeeds(PB.setAction(btn, 'form')), 'Pick a form', 'a form button needs
 eq(PB.actionOptions('business').some(a => a.id === 'business'), false, 'Open a business is a Main portal choice only');
 eq(PB.blockGroups('business').flatMap(g => g.types.map(t => t.id)).includes('needs'), false, 'Needs you and Businesses only on Main');
 eq(PB.blockRow({ type: 'card', ref: 'pay' }, { liveCards: ['meetings'] }).empty, true, 'a live card the client would not see right now: Empty right now on Rob\'s row');
-eq(PB.blockRow({ type: 'card', ref: 'meetings', title: '' }, { liveCards: ['meetings'] }), { title: 'Next call', kind: 'Live card: Next call', icon: 'LayersThree01', needs: '', empty: false }, 'a card row: its own name when Rob gave it no title');
+eq(PB.blockRow({ type: 'card', ref: 'meetings', title: '' }, { liveCards: ['meetings'] }), { title: 'Next call', kind: 'Live card: Next call', icon: 'LayersThree01', needs: '', empty: false, hidden: null }, 'a card row: its own name when Rob gave it no title');
 const tpl = { name: 'X', kind: 'business', layout: { tabs: [{ id: 'a', name: 'Home', icon: 'home', blocks: [{ ...PB.newBlock('divider'), id: 'z' }] }] } };
 const copied = PB.fromTemplate(tpl);
 ok(copied.tabs[0].id !== 'a' && copied.tabs[0].blocks[0].id !== 'z' && tpl.layout.tabs[0].id === 'a', 'a template is copied with new ids, never linked, and left as it was');
@@ -165,6 +165,42 @@ eq(PB.previewRel(acct, 'K', two, 'home'), null, 'a hidden business does not prev
 eq(PB.previewRel(PB.accountOf(acctLeads, 'F'), 'F', two, 'money'), '/money', 'one business, no Main portal: no /b/');
 eq(PB.saveBody('H', 'main', { greet: 'Hi', intro: '', layout: two, custom: true }), { action: 'portal', op: 'save', id: 'H', main: { greet: 'Hi', intro: '', layout: two } }, 'a Main save sends greet, intro and layout');
 eq(Object.keys(PB.saveBody('K', 'business', { layout: two, look: {}, custom: false })).sort(), ['action', 'id', 'layout', 'look', 'op'], 'a business save sends its layout and its look');
+
+
+console.log('\nM2. Portal fixes: the Steps block, the short name, unready blocks, Move.');
+{
+  const st = one({ id: 's1', type: 'steps', title: 'Your trucking setup', steps: ['Paperwork', ' ', 'Insurance', 'x'.repeat(90), 'Trucks'], current: 2 });
+  eq(st && { steps: st.steps.map(x => x.length), current: st.current, text: st.text }, { steps: [9, 9, 40, 6], current: 2, text: '' }, 'Steps: blanks dropped, labels cut at 40, the current step kept');
+  ok(one({ id: 's2', type: 'steps', steps: ['Only one'] }) === null, 'Steps: fewer than two labels is no block');
+  eq(one({ id: 's3', type: 'steps', steps: Array.from({ length: 12 }, (_, i) => `S${i}`), current: 99 })?.steps.length, 8, 'Steps: at most eight labels');
+  eq(one({ id: 's4', type: 'steps', steps: ['A', 'B', 'C'], current: 99 })?.current, 2, 'Steps: a current past the end is the last step');
+  eq(one({ id: 's5', type: 'steps', steps: ['A', 'B'], current: -4 })?.current, 0, 'Steps: a negative current is the first');
+  ok(!('<b>' + '').includes('x') && one({ id: 's6', type: 'steps', steps: ['<b>One</b>', 'Two'] })?.steps[0] === 'One', 'Steps: no markup in a label');
+  ok(S.blockKindLine({ type: 'steps', steps: ['A', 'B', 'C'], current: 1 }) === 'Steps: 2 of 3', 'Steps: Rob\'s row says where they are');
+  eq(PB.newBlock('steps').steps.length, 3, 'a new Steps block starts with three labels');
+  eq(PB.stepsSet({ steps: ['A', 'B', 'C'], current: 2 }, { steps: ['A', 'B'] }), { steps: ['A', 'B'], current: 1 }, 'removing a step keeps current inside the list');
+  eq(S.shortNameOf('Parker Trucking, LLC'), 'Parker Trucking', 'short name: , LLC goes');
+  eq(S.shortNameOf('Legacy Therapy, Inc.'), 'Legacy Therapy', 'short name: , Inc. goes');
+  eq(S.shortNameOf('Smith & Sons Hauling'), 'Smith', 'short name: anything after & goes');
+  eq(S.lookOf({ business: 'Parker Trucking, LLC', portal: { look: { short: 'Trucking' } } }).short, 'Trucking', 'the short name Rob set wins');
+  eq(S.lookOf({ business: 'Parker Trucking, LLC' }).short, 'Parker Trucking', 'no short name: the business name made short');
+  eq(B.sanitizeLook({ short: 'x'.repeat(60) }).short.length, 40, 'a short name is at most forty characters');
+  const live = ['pay', 'files'];
+  eq(PB.blockHidden({ type: 'button', action: 'review' }, { liveCards: live }), { why: 'there is a review link', fix: 'review' }, 'Leave a review with no review link: hidden until there is one, fix Make the review link');
+  eq(PB.blockHidden({ type: 'card', ref: 'files' }, { liveCards: ['pay'] })?.fix, 'files', 'a Files card with no folder: fix Add a Drive folder');
+  eq(PB.blockHidden({ type: 'card', ref: 'meetings' }, { liveCards: live })?.fix, 'call', 'a Next call card with no call: fix Book a call');
+  eq(PB.blockHidden({ type: 'form', ref: '' }, { forms: [] })?.fix, 'form', 'a form block with no form: fix Pick a form');
+  eq(PB.blockHidden({ type: 'form', ref: 'f1' }, { forms: [{ id: 'f1', status: 'draft' }] })?.why, 'the form goes out to them', 'a form still in draft: hidden until it goes out');
+  ok(PB.blockHidden({ type: 'form', ref: 'f1' }, { forms: [{ id: 'f1', status: 'sent' }] }) === null && PB.blockHidden({ type: 'card', ref: 'pay' }, { liveCards: live }) === null && PB.blockHidden({ type: 'heading', title: 'x' }, {}) === null, 'a block that draws says nothing');
+  ok(PB.blockHidden({ type: 'card', ref: 'files' }, { liveCards: null }) === null, 'the Main portal (no live cards known) is not second guessed');
+  ok(PB.blockRow({ type: 'button', action: 'review', label: 'Leave a review' }, { liveCards: live }).hidden?.fix === 'review', 'the row carries the hint');
+  const FM = await load('src/lib/formMove.js');
+  const leads = [{ _id: 'H', business: 'Legacy', portal: { businesses: ['H', 'K', 'Z'] } }, { _id: 'K', business: 'Trucking', portal: { homeId: 'H' } }, { _id: 'Z', business: 'Gone', portal: { homeId: 'Q' } }, { _id: 'O', business: 'Other' }];
+  eq(FM.moveTargets(leads, 'H').map(x => x.id), ['K'], 'Move: from the home, only a business that is really under it');
+  eq(FM.moveTargets(leads, 'K').map(x => x.id), ['H'], 'Move: from a linked business, back to the home');
+  eq(FM.moveTargets(leads, 'O'), [], 'Move: a client with no account has nowhere to move to');
+  ok(FM.canMoveForm({ status: 'draft', sentAt: '' }, 0) && !FM.canMoveForm({ status: 'draft', sentAt: '2026-12-01' }, 0) && !FM.canMoveForm({ status: 'sent' }, 0) && !FM.canMoveForm({ status: 'draft' }, 1), 'Move: only a draft never sent with no answers');
+}
 
 console.log(`\n${passes} passed, ${fails} failed`);
 process.exit(fails ? 1 : 0);

@@ -57,3 +57,11 @@ export const SECTIONS_BY_MODE = {
   /* A client (workspace redesign): the facts live in the profile card and the Profile screen, the tasks in the Tasks card; the Tasks tab and row stay as a redirect to the Tasks screen. */
   client: ['project', 'forms', 'money', 'emails', 'files', 'retainer', 'notes', 'history', 'profile'],
 };
+
+/* Forms on every record (portal fixes, M2): a client has Forms in its sections; a business linked under an account (portal.homeId)
+   gets them too whatever its stage, second after its first section. */
+export function sectionsFor(mode, lead) {
+  const ids = SECTIONS_BY_MODE[mode] || SECTIONS_BY_MODE.lead;
+  const linked = !!(lead?.portal && typeof lead.portal === 'object' && lead.portal.homeId);
+  return linked && !ids.includes('forms') ? [ids[0], 'forms', ...ids.slice(1)] : ids;
+}

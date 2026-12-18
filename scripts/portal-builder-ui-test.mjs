@@ -206,6 +206,34 @@ for (const width of [390, 1280]) {
     ok(off.n > 0 && off.moving === 0 && off.faded === 0, `Rob's preview with his Reduce motion switch: no entrance (${off.moving} moving, ${off.faded} faded of ${off.n})`);
   }
 
+  /* Portal fixes, M2: the Steps block, the unready hint and its fix, and a preview that is exactly her screen. */
+  {
+    const M = await session(width, { client: PORTAL_ACCT_TOKEN }); await go(M.page, '/app/b/L41'); await until(M.page, '[data-block="steps"]', 8000); await wait(M.page, 600);
+    const st = M.page.locator('[data-block="steps"]');
+    ok(await count(st) === 1 && /Step 2 of 3/.test(await text(st)) && /Insurance/.test(await text(st.locator('.pa-steps-now'))), `the Steps block reads Step 2 of 3 and the step they are on (${(await text(st)).replace(/\s+/g, ' ')})`);
+    ok(await count(st.locator('.pa-step')) === 3 && await count(st.locator('.pa-step.is-done')) === 2 && await count(st.locator('[aria-current="step"]')) === 1, 'three segments, two filled, one marked current');
+    const nowPx = await st.locator('.pa-steps-now').evaluate(e => parseFloat(getComputedStyle(e).fontSize)).catch(() => 0);
+    ok(nowPx === 15, `the current step reads at 15px (${nowPx})`);
+    await go(M.page, '/app/b/L41/money'); await until(M.page, '[data-block="button"][data-action="message"]', 8000); await wait(M.page, 600);
+    ok(await count(M.page.locator('[data-action="review"]')) === 0, 'Leave a review with no review link draws nothing on her side');
+    const ghosts = await M.page.locator('.pa-stack > .v-stagger-item').evaluateAll(els => els.filter(e => !e.children.length && e.getBoundingClientRect().height + parseFloat(getComputedStyle(e).marginTop || '0') > 0 && getComputedStyle(e).display !== 'none').length).catch(() => -1);
+    ok(ghosts === 0, `a block that draws nothing leaves no gap (${ghosts} empty wrappers showing)`);
+    await M.ctx.close();
+    await go(rp, '/admin/clients/L40/portal'); await until(rp, '.ptb-prow[data-portal="L41"]', 8000); await click(rp.locator('.ptb-prow[data-portal="L41"]')); await until(rp, '.ptb-row[data-block="b1"]', 4000); await wait(rp, 400);
+    await click(rp.locator('.ptb-chips .v-chip').filter({ hasText: 'Money' })); await until(rp, '.ptb-row[data-block="b10"]', 4000); await wait(rp, 300);
+    const row = rp.locator('.ptb-row[data-block="b10"]');
+    ok(/Hidden from them until: there is a review link/.test(await text(row)), `the Leave a review row says why it is hidden (${(await text(row)).replace(/\s+/g, ' ')})`);
+    ok(await count(row.locator('[data-fix="review"]')) === 1 && /Make the review link/.test(await text(row.locator('[data-fix="review"]'))), 'and offers the one fix, Make the review link');
+    await row.locator('.ptb-row-open').click({ position: { x: 8, y: 8 }, timeout: 3000 }).catch(() => {}); await wait(rp, 500); // the row's own tap, beside the fix button
+    ok(/Hidden from them until: there is a review link/.test(await text(sheet(rp))) && await count(sheet(rp).locator('[data-fix="review"]')) === 1, 'the edit sheet says it too, with the same fix');
+    await closeSheet(rp);
+    const P = await session(width); await go(P.page, '/admin/preview/portal/L40/b/L41'); await until(P.page, '.pa-root[data-preview="true"] .pa-stack[data-blocks]', 8000);
+    const first = await entrance(P.page, '.pa-root[data-preview="true"] .pa-stack[data-blocks]');
+    ok(first.n > 0 && first.moving === 0 && first.faded === 0, `Rob's preview renders settled with motion on, never mid entrance (${first.moving} moving, ${first.faded} faded of ${first.n})`);
+    ok(await count(P.page.locator('[data-block="steps"]')) === 1, 'the preview shows the Steps block she sees');
+    await P.ctx.close();
+  }
+
   ok(R.errors.length === 0 && S.errors.length === 0, `no page errors (${[...R.errors, ...S.errors].slice(0, 2).join(' | ')})`);
   await R.ctx.close(); await S.ctx.close();
 }

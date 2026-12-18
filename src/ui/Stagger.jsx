@@ -10,10 +10,11 @@ import { durationMs } from './motion';
  * @param {number} [props.offset=0] stagger steps to wait before the first child (reading order across columns)
  * @param {string} [props.as='div'] wrapper tag (pass 'contents'-style layout via className)
  * @param {string} [props.className] applied to the wrapper (use Stack/Grid classes or your own)
+ * @param {boolean} [props.play=true] false renders settled from the first frame (a read only preview shows what is there, never mid entrance)
  */
-export default function Stagger({ cap = 8, offset = 0, as: Tag = 'div', className = '', style, children, ...rest }) {
-  const [playing, setPlaying] = useState(true);
-  const played = useRef(false);
+export default function Stagger({ cap = 8, offset = 0, as: Tag = 'div', className = '', style, play = true, children, ...rest }) {
+  const [playing, setPlaying] = useState(play);
+  const played = useRef(!play);
   useEffect(() => {
     if (played.current) return undefined;
     played.current = true;

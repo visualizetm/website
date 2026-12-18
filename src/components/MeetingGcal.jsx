@@ -7,6 +7,7 @@ import { meetingDate } from '../lib/booked';
 import { normalizeStage } from '../shared/semantics';
 import { formatPhone } from '../shared/phone';
 import { gcalLine, OWED_LINE, firstNameOf, leadEmailOf, meetingAction, robOpenTimes, slotsByDay, meetingOfSlot } from '../lib/meetingGcal';
+import { bookingKeepsStage } from '../lib/callOutcome';
 import { useShell } from '../shell/ShellContext';
 
 /* Google Calendar on the meeting card (the Google Calendar job). The record's Meeting section and the Calendar's meeting rows
@@ -112,7 +113,7 @@ export function NewMeetingSheet({ leads = [], onPatch, onClose }) {
     if (!slot) return;
     setBusy(true);
     const before = normalizeStage(lead);
-    const set = { meeting: meetingOfSlot(slot), ...(['triage', 'new', 'lead', 'nurture'].includes(before) || !before ? { stage: 'booked', callStatus: 'booked' } : {}), ...(note.trim() ? { prepNotes: [String(lead.prepNotes || '').trim(), note.trim()].filter(Boolean).join('\n\n').slice(0, 4000) } : {}) };
+    const set = { meeting: meetingOfSlot(slot), ...((['triage', 'new', 'lead', 'nurture'].includes(before) || !before) && !bookingKeepsStage(lead) ? { stage: 'booked', callStatus: 'booked' } : {}), ...(note.trim() ? { prepNotes: [String(lead.prepNotes || '').trim(), note.trim()].filter(Boolean).join('\n\n').slice(0, 4000) } : {}) };
     const ok = await onPatch(lead._id, { ...set, checkSlot: true });
     setBusy(false);
     if (ok) { toast.success(C.booked(lead.business)); onClose(); } else toast.error(C.bookFailed);

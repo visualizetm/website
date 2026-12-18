@@ -15,7 +15,7 @@ const dayKey = (d) => { const x = new Date(d); return `${x.getFullYear()}-${pad(
 export function callbacksDueIds(leads, now = Date.now()) {
   const today = dayKey(new Date(now));
   return (leads || [])
-    .filter(l => !l.deleted && normalizeStage(l) === 'lead' && l.callStatus === 'callback' && l.callbackAt)
+    .filter(l => !l.deleted && !(l.portal && l.portal.homeId) && normalizeStage(l) === 'lead' && l.callStatus === 'callback' && l.callbackAt) // a linked business is never dialled (portal fixes, M2)
     .map(l => ({ id: String(l._id), at: new Date(l.callbackAt).getTime() || 0 }))
     .filter(x => x.at && dayKey(new Date(x.at)) <= today)
     .sort((a, b) => a.at - b.at)
@@ -26,7 +26,7 @@ export const sameIds = (a, b) => Array.isArray(a) && Array.isArray(b) && a.lengt
 /** The system list, created on first sight, with its members recomputed. Returns the document. */
 export async function syncCallbacksDue(db, now = Date.now()) {
   const col = db.collection('lists');
-  const leads = await db.collection('call_leads').find({ deleted: { $ne: true }, callStatus: 'callback' }).project({ stage: 1, callStatus: 1, callbackAt: 1, deleted: 1 }).toArray();
+  const leads = await db.collection('call_leads').find({ deleted: { $ne: true }, callStatus: 'callback' }).project({ stage: 1, callStatus: 1, callbackAt: 1, deleted: 1, portal: 1 }).toArray();
   const leadIds = callbacksDueIds(leads, now);
   let doc = await col.findOne({ system: true, status: 'open' });
   if (!doc) {
@@ -79,7 +79,11 @@ export async function takeOffLists(db, ids, exceptListId = '') {
 }
 /** Put leads on one open hand list: the list gains them (unique, capped), every other open hand list loses them, each lead's listId points at it. */
 export async function putOnList(db, ids, list) {
-  const want = [...new Set(ids.map(String))];
+  /* A business linked under an account is never on a dial list (portal fixes, M2): it is dropped before it lands. */
+  const asked = [...new Set(ids.map(String))];
+  const askedOids = asked.map(oid).filter(Boolean);
+  const linked = askedOids.length ? new Set((await db.collection('call_leads').find({ _id: { $in: askedOids }, 'portal.homeId': { $exists: true, $nin: ['', null] } }).project({ _id: 1 }).toArray()).map(l => String(l._id))) : new Set();
+  const want = asked.filter(x => !linked.has(x));
   const next = withLeads(list.leadIds, want);
   const landed = want.filter(x => next.includes(x));
   await db.collection('lists').updateOne({ _id: list._id }, { $set: { leadIds: next, updatedAt: new Date() } });
