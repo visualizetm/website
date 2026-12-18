@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { PageShell, ScrollArea, Stack, Row, Card, Button, IconButton, Chip, Input, Textarea, Select, Toggle, Pill, Sheet, Icon, EmptyState, ErrorState, SkeletonBlock, SkeletonText, SegmentedControl, useToast, useConfirm, useMediaQuery } from '../ui';
 import { useTopBar } from '../shell/ShellContext';
 import { usePushRel } from '../shell/nav-history';
@@ -131,7 +131,7 @@ function StepsEdit({ b, onSet }) {
   );
 }
 
-function BlockSheet({ open, onClose, block, which, forms, formsState, businesses, onSet, onRemove, hidden = null, onFix }) {
+function BlockSheet({ open, onClose, block, which, forms, formsState, businesses, onSet, onRemove, hidden = null, onFix, inline = false }) {
   if (!block) return null;
   const b = block;
   const act = b.type === 'button' ? buttonActionOf(b.action) : null;
@@ -139,7 +139,7 @@ function BlockSheet({ open, onClose, block, which, forms, formsState, businesses
   const hasWords = b.type !== 'heading' && b.type !== 'divider' && b.type !== 'steps';
   const titlePh = b.type === 'card' ? CARD_LABEL[b.ref] || '' : b.type === 'form' ? (forms.find(f => f.id === b.ref)?.title || '') : '';
   return (
-    <Sheet open={open} onClose={onClose} title={blockRow(b).kind} footer={<Button full onClick={onClose}>{C.done}</Button>}>
+    <Wrap inline={inline} open={open} onClose={onClose} title={blockRow(b).kind}>
       <Stack gap={3} className="ptb-block-form">
         {hidden && <div className="ptb-hidden" role="status" data-hidden="true"><p className="ptb-hidden-t">{C.hiddenUntil(hidden.why)}</p>{hidden.fix && <Button variant="secondary" size="sm" onClick={() => onFix?.(hidden.fix)} data-fix={hidden.fix}>{FIX_LABEL[hidden.fix]}</Button>}</div>}
         {b.type === 'card' && <Select label={C.whichCard} value={b.ref} onChange={(e) => onSet({ ref: e.target.value })} options={cardOptions()} className="ptb-card-ref" />}
@@ -162,7 +162,41 @@ function BlockSheet({ open, onClose, block, which, forms, formsState, businesses
         )}
         <Button variant="ghost" icon="Trash01" onClick={onRemove} className="ptb-remove">{C.removeBlock}</Button>
       </Stack>
-    </Sheet>
+    </Wrap>
+  );
+}
+/** A block's editor: a sheet on a phone, the panel under its row in the middle pane on a computer (portal fixes, M4). */
+function Wrap({ inline, open, onClose, title, children }) {
+  if (!inline) return <Sheet open={open} onClose={onClose} title={title} footer={<Button full onClick={onClose}>{C.done}</Button>}>{children}</Sheet>;
+  return (
+    <div className="ptb-inline" role="region" aria-label={title} data-inline-editor="">
+      <Row gap={2} align="center" justify="between"><h3 className="ptb-h">{title}</h3><Button variant="secondary" size="sm" icon="Check" onClick={onClose} className="ptb-inline-done">{C.done}</Button></Row>
+      {children}
+    </div>
+  );
+}
+
+/* The live preview (portal fixes, M4): the client's app in a frame, Phone (390 by 844) or Computer (1280 by 800), scaled down to
+   fit the pane and never up, following the portal and the tab on screen. It is the read only preview, so nothing in it writes. */
+const DEVICES = { phone: { w: 390, h: 844 }, computer: { w: 1280, h: 800 } };
+function PreviewFrame({ src, title, rel, device, onDevice, empty }) {
+  const host = useRef(null);
+  const [scale, setScale] = useState(1);
+  const d = DEVICES[device] || DEVICES.phone;
+  useEffect(() => {
+    const el = host.current; if (!el || typeof ResizeObserver === 'undefined') return undefined;
+    const fit = () => { const r = el.getBoundingClientRect(); setScale(Math.min(1, r.width / d.w, r.height / d.h) || 1); };
+    fit(); const ro = new ResizeObserver(fit); ro.observe(el); return () => ro.disconnect();
+  }, [d.w, d.h]);
+  return (
+    <div className="ptb-pv">
+      <SegmentedControl label={C.previewSize} value={device} onChange={onDevice} size="sm" options={[{ id: 'phone', label: C.phone }, { id: 'computer', label: C.computer }]} className="ptb-pv-switch" />
+      <div className="ptb-pv-host" ref={host} data-device={device}>
+        {empty || <div className="ptb-pv-box" style={{ width: `${d.w * scale}px`, height: `${d.h * scale}px` }}>
+          <iframe src={src} title={title} className="ptb-frame ptb-pv-frame" data-preview={rel} data-device={device} style={{ width: `${d.w}px`, height: `${d.h}px`, transform: `scale(${scale})` }} />
+        </div>}
+      </div>
+    </div>
   );
 }
 
@@ -258,6 +292,7 @@ export default function AdminPortalBuilder({ leadId = '', leads = [], projects =
   const toast = useToast();
   const [confirm, confirmEl] = useConfirm();
   const split = useMediaQuery(SPLIT);
+  const [device, setDevice] = useState('phone'); // the preview's size: phone or computer
   const acct = useMemo(() => accountOf(leads, leadId), [leads, leadId]);
   const home = acct?.home || null;
   const [sel, setSel] = useState('');
@@ -437,17 +472,26 @@ export default function AdminPortalBuilder({ leadId = '', leads = [], projects =
     actions: ready && !split ? [{ id: 'preview', label: C.preview, icon: 'Eye', onClick: () => setSheet('preview'), disabled: !canPreview }] : undefined,
   });
 
-  const page = (inner) => (
+  const previewTitle = C.previewOf(which === 'main' ? C.main : biz?.look.short || '');
+  const previewEl = (
+    <PreviewFrame key={`${src}:${previewKey}`} src={src} title={previewTitle} rel={rel} device={device} onDevice={setDevice}
+      empty={canPreview ? null : <EmptyState icon="Eye" title={home?.portal?.token ? C.hiddenPreview : C.noLink} description={home?.portal?.token ? C.hiddenPreviewLine : C.noLinkLine} />} />
+  );
+  /* A computer (1100 and up): three panes, her app list and the tabs (300), the blocks with the editor under the selected row (440),
+     and the live preview. A phone or a narrow window: one column, the editor in a sheet, Preview in the top bar. */
+  const page = (inner, mid = null) => (
     <PageShell className="aa-main aa-main--wide ptb-page sb-host" data-portal-builder="">
-      <div className={`ptb-wrap${split ? ' is-split' : ''}`}>
-        <ScrollArea wide className="ptb-scroll"><div className="ptb-root" data-v-enter="">{inner}</div></ScrollArea>
-        {split && ready && (
-          <aside className="ptb-preview" aria-label={C.preview}>
-            {canPreview ? <iframe key={`${src}:${previewKey}`} src={src} title={C.previewOf(which === 'main' ? C.main : biz?.look.short || '')} className="ptb-frame" data-preview={rel} />
-              : <EmptyState icon="Eye" title={home?.portal?.token ? C.hiddenPreview : C.noLink} description={home?.portal?.token ? C.hiddenPreviewLine : C.noLinkLine} />}
-          </aside>
-        )}
-      </div>
+      {split && ready && mid ? (
+        <div className="ptb-wrap is-split" data-panes="3">
+          <ScrollArea bare className="ptb-pane ptb-pane--left"><div className="ptb-root" data-v-enter="">{inner}</div></ScrollArea>
+          <ScrollArea bare className="ptb-pane ptb-pane--mid"><div className="ptb-root" data-v-enter="">{mid}</div></ScrollArea>
+          <aside className="ptb-preview" aria-label={C.preview}>{previewEl}</aside>
+        </div>
+      ) : (
+        <div className="ptb-wrap">
+          <ScrollArea wide className="ptb-scroll"><div className="ptb-root" data-v-enter="">{inner}{mid}</div></ScrollArea>
+        </div>
+      )}
       {ready && <SaveChip status={status} />}
       {confirmEl}
       <style>{saveBarStyles}{pbStyles}</style>
@@ -461,7 +505,43 @@ export default function AdminPortalBuilder({ leadId = '', leads = [], projects =
   const rows = tab ? tab.blocks : [];
   const tplList = templatesFor(templates, which);
   const custom = draft.custom;
-  return page(
+  const blocksCard = (
+      <Card className="ptb-card ptb-blocks" aria-labelledby="ptb-blocks-h">
+        <h2 className="ptb-h" id="ptb-blocks-h">{C.blocksHead(tab?.name || '', rows.length)}</h2>
+        {rows.length === 0 ? <p className="ptb-muted ptb-empty">{COPY.empty['portalBuilder.blocks'].title}</p> : (
+          <ol className="ptb-rows">
+            {rows.map((b, i) => {
+              const r = blockRow(b, { liveCards, forms: forms.list, businesses: acct.businesses });
+              return (
+                <Fragment key={b.id}>
+                <li className={`ptb-row${split && sheet === 'block' && blockId === b.id ? ' is-on' : ''}`} data-block={b.id} data-type={b.type}>
+                  <span className="ptb-row-ic" aria-hidden="true"><Icon icon={r.icon} size="var(--v-icon-md)" /></span>
+                  <span className="ptb-row-t">
+                    <span className="ptb-row-name">{r.title}</span>
+                    <span className="ptb-muted">{r.kind}</span>
+                    {(r.needs || r.hidden) && <span className={`ptb-row-note${r.needs ? ' is-needs' : ''}`} data-hidden={r.hidden && !r.needs ? 'true' : undefined}>{r.needs || C.hiddenUntil(r.hidden.why)}</span>}
+                  </span>
+                  {!r.needs && r.hidden?.fix && <Button variant="secondary" size="sm" onClick={() => fixBlock(b, r.hidden.fix)} className="ptb-row-fix" data-fix={r.hidden.fix}>{FIX_LABEL[r.hidden.fix]}</Button>}
+                  <button type="button" className="ptb-row-open v-stretch" onClick={() => { setBlockId(b.id); setSheet('block'); }} aria-label={C.editBlock(r.title)} />
+                  <span className="ptb-row-moves">
+                    <IconButton icon="ChevronUp" label={C.moveUp(r.title)} title={C.up} disabled={i === 0} onClick={() => edit(l => moveBlock(l, tid, b.id, -1))} className="ptb-up" />
+                    <IconButton icon="ChevronDown" label={C.moveDown(r.title)} title={C.down} disabled={i === rows.length - 1} onClick={() => edit(l => moveBlock(l, tid, b.id, 1))} className="ptb-down" />
+                  </span>
+                </li>
+                {split && sheet === 'block' && blockId === b.id && block && (
+                  <li className="ptb-row-edit"><BlockSheet inline open onClose={close} block={block} which={which} forms={forms.list} formsState={forms.state} businesses={acct.businesses}
+                    hidden={blockHidden(block, { liveCards, forms: forms.list })} onFix={(fix) => (fix === 'form' ? document.querySelector('.ptb-form-ref select, select.ptb-form-ref')?.focus() : fixBlock(block, fix))}
+                    onSet={(set) => edit(l => updateBlock(l, tid, block.id, set))} onRemove={removeOne} /></li>
+                )}
+                </Fragment>
+              );
+            })}
+          </ol>
+        )}
+        <Button full icon="Plus" onClick={() => setSheet('add')} className="ptb-addblock">{C.addBlock}</Button>
+      </Card>
+  );
+  const leftPane = (
     <Stack gap={4}>
       <Card className="ptb-card ptb-portals" aria-labelledby="ptb-portals-h">
         <h2 className="ptb-h" id="ptb-portals-h">{C.portals(home.business || first)}</h2>
@@ -500,33 +580,6 @@ export default function AdminPortalBuilder({ leadId = '', leads = [], projects =
         {layout.tabs.length < 2 && <p className="ptb-muted">{C.oneTab}</p>}
       </Card>
 
-      <Card className="ptb-card ptb-blocks" aria-labelledby="ptb-blocks-h">
-        <h2 className="ptb-h" id="ptb-blocks-h">{C.blocksHead(tab?.name || '', rows.length)}</h2>
-        {rows.length === 0 ? <p className="ptb-muted ptb-empty">{COPY.empty['portalBuilder.blocks'].title}</p> : (
-          <ol className="ptb-rows">
-            {rows.map((b, i) => {
-              const r = blockRow(b, { liveCards, forms: forms.list, businesses: acct.businesses });
-              return (
-                <li key={b.id} className="ptb-row" data-block={b.id} data-type={b.type}>
-                  <span className="ptb-row-ic" aria-hidden="true"><Icon icon={r.icon} size="var(--v-icon-md)" /></span>
-                  <span className="ptb-row-t">
-                    <span className="ptb-row-name">{r.title}</span>
-                    <span className="ptb-muted">{r.kind}</span>
-                    {(r.needs || r.hidden) && <span className={`ptb-row-note${r.needs ? ' is-needs' : ''}`} data-hidden={r.hidden && !r.needs ? 'true' : undefined}>{r.needs || C.hiddenUntil(r.hidden.why)}</span>}
-                  </span>
-                  {!r.needs && r.hidden?.fix && <Button variant="secondary" size="sm" onClick={() => fixBlock(b, r.hidden.fix)} className="ptb-row-fix" data-fix={r.hidden.fix}>{FIX_LABEL[r.hidden.fix]}</Button>}
-                  <button type="button" className="ptb-row-open v-stretch" onClick={() => { setBlockId(b.id); setSheet('block'); }} aria-label={C.editBlock(r.title)} />
-                  <span className="ptb-row-moves">
-                    <IconButton icon="ChevronUp" label={C.moveUp(r.title)} title={C.up} disabled={i === 0} onClick={() => edit(l => moveBlock(l, tid, b.id, -1))} className="ptb-up" />
-                    <IconButton icon="ChevronDown" label={C.moveDown(r.title)} title={C.down} disabled={i === rows.length - 1} onClick={() => edit(l => moveBlock(l, tid, b.id, 1))} className="ptb-down" />
-                  </span>
-                </li>
-              );
-            })}
-          </ol>
-        )}
-        <Button full icon="Plus" onClick={() => setSheet('add')} className="ptb-addblock">{C.addBlock}</Button>
-      </Card>
 
       <div className="ptb-foot">
         <p className="ptb-saved" role="status">{status === 'saved' ? C.savedLine(first) : status === 'failed' ? C.failedLine : C.savingLine}</p>
@@ -538,7 +591,7 @@ export default function AdminPortalBuilder({ leadId = '', leads = [], projects =
 
       <DetailsSheet open={sheet === 'details'} onClose={close} which={which} biz={biz} draft={draft} setDraft={setDraft} home={home} onShown={setShown} onUnlink={unlink} />
       <TabSheet open={sheet === 'tab'} onClose={close} tab={tab} canDelete={layout.tabs.length > 1} onSet={(set) => edit(l => renameTab(l, tid, set))} onDelete={dropTab} />
-      <BlockSheet open={sheet === 'block' && !!block} onClose={close} block={block} which={which} forms={forms.list} formsState={forms.state} businesses={acct.businesses}
+      <BlockSheet open={!split && sheet === 'block' && !!block} onClose={close} block={block} which={which} forms={forms.list} formsState={forms.state} businesses={acct.businesses}
         hidden={block ? blockHidden(block, { liveCards, forms: forms.list }) : null} onFix={(fix) => (fix === 'form' ? document.querySelector('.ptb-form-ref select, select.ptb-form-ref')?.focus() : fixBlock(block, fix))}
         onSet={(set) => edit(l => updateBlock(l, tid, block.id, set))} onRemove={removeOne} />
       <AddBlockSheet open={sheet === 'add'} onClose={close} which={which} full={!canAddBlock(layout, tid)} templates={tplList} onAdd={addOne} onTemplate={applyTemplate} />
@@ -546,21 +599,39 @@ export default function AdminPortalBuilder({ leadId = '', leads = [], projects =
       <TemplateSheet open={sheet === 'template'} onClose={close} busy={busy === 'template'} onSave={saveTemplate} />
       {!split && (
         <Sheet open={sheet === 'preview'} onClose={close} title={C.preview} tall className="ptb-preview-sheet">
-          {canPreview ? <iframe key={`${src}:${previewKey}`} src={src} title={C.previewOf(which === 'main' ? C.main : biz?.look.short || '')} className="ptb-frame ptb-frame--sheet" data-preview={rel} /> : <EmptyState icon="Eye" title={C.noLink} description={C.noLinkLine} />}
+          {previewEl}
         </Sheet>
       )}
     </Stack>
   );
+  return split ? page(leftPane, <Stack gap={4}>{blocksCard}</Stack>) : page(<Stack gap={4}>{leftPane}{blocksCard}</Stack>);
 }
 
 const pbStyles = `
   .ptb-wrap { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
-  .ptb-wrap.is-split { display: grid; grid-template-columns: minmax(0, 1fr) 400px; grid-template-rows: minmax(0, 1fr); gap: var(--v-space-5); }
+  .ptb-wrap.is-split { display: grid; grid-template-columns: 300px minmax(0, 440px) minmax(280px, 1fr); grid-template-rows: minmax(0, 1fr); gap: var(--v-space-4); }
+  .ptb-pane { min-height: 0; }
+  .ptb-pane .ptb-root { grid-template-columns: minmax(0, 1fr); }
+  .ptb-pane .v-card { min-width: 0; }
+  .ptb-pane--left .ptb-prow { flex-wrap: wrap; }
+  .ptb-pane--left .ptb-prow-t { flex: 1 1 120px; }
+  .ptb-pane--mid .ptb-row { flex-wrap: wrap; }
+  .ptb-pane--mid .ptb-row-t { flex: 1 1 180px; }
+  .ptb-pane .ptb-root { padding-top: var(--v-space-4); }
+  .ptb-row.is-on { border-color: var(--v-red); }
+  .ptb-row-edit { list-style: none; }
+  .ptb-inline { display: grid; gap: var(--v-space-3); padding: var(--v-space-4); border-radius: var(--v-radius-md); background: var(--v-surface-1); border: 1px solid var(--v-border-strong); animation: v-enter var(--v-dur-enter) var(--v-ease-out) both; }
+  @media (prefers-reduced-motion: reduce) { .ptb-inline { animation: none; } }
+  .ptb-pv { display: flex; flex-direction: column; gap: var(--v-space-3); min-height: 0; min-width: 0; width: 100%; height: 100%; padding: var(--v-space-3); box-sizing: border-box; }
+  .ptb-pv-switch { align-self: center; }
+  .ptb-pv-host { flex: 1 1 auto; min-height: 0; min-width: 0; width: 100%; display: flex; align-items: flex-start; justify-content: center; overflow: hidden; }
+  .ptb-pv-box { position: relative; flex: 0 0 auto; overflow: hidden; border-radius: var(--v-radius-lg); border: 1px solid var(--v-border); background: var(--v-bg); }
+  .ptb-pv-frame { position: absolute; top: 0; left: 0; max-width: none; max-height: none; transform-origin: 0 0; border: 0; }
+  .ptb-preview-sheet .ptb-pv { height: 76dvh; padding: 0; }
   .ptb-root { display: grid; gap: var(--v-space-4); padding-bottom: var(--v-space-8); }
-  .ptb-preview { align-self: stretch; min-height: 0; margin: var(--v-space-4) 0; border: 1px solid var(--v-border); border-radius: var(--v-radius-lg); overflow: hidden; background: var(--v-bg); display: flex; }
+  .ptb-preview { align-self: stretch; min-height: 0; margin: var(--v-space-4) 0; border-radius: var(--v-radius-lg); overflow: hidden; background: var(--v-surface-1); display: flex; }
   .ptb-preview > * { flex: 1 1 auto; }
   .ptb-frame { width: 100%; height: 100%; border: 0; display: block; background: var(--v-bg); }
-  .ptb-frame--sheet { height: 70dvh; border-radius: var(--v-radius-md); border: 1px solid var(--v-border); }
   .ptb-card { display: grid; gap: var(--v-space-3); }
   .ptb-h { margin: 0; font-size: var(--v-text-md); line-height: var(--v-lh-md); font-weight: var(--v-weight-semibold); }
   .ptb-muted { margin: 0; color: var(--v-text-2); font-size: var(--v-text-sm); line-height: var(--v-lh-sm); }

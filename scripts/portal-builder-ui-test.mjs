@@ -32,6 +32,10 @@ const shot = async (p, name, width) => { if (SHOTS) await p.screenshot({ path: `
 const go = (p, path) => p.goto(BASE + path, { waitUntil: 'domcontentloaded', timeout: 15000 }).catch(() => {});
 const sheet = (p) => p.locator('.v-sheet').last();
 const closeSheet = async (p) => { await p.keyboard.press('Escape').catch(() => {}); await wait(p, 500); };
+/* Portal fixes, M4: on a computer wide enough for three panes a block's editor opens inline under its row (data-inline-editor,
+   closed by Done); on a phone it is a sheet. A sheet is portaled to the end of the body, so the last of the two is the open one. */
+const editor = (p) => p.locator('.v-sheet, [data-inline-editor]').last();
+const closeEditor = async (p) => { const done = p.locator('[data-inline-editor] .ptb-inline-done'); if (await done.count().catch(() => 0) && !(await p.locator('.v-sheet').count().catch(() => 0))) { await done.first().click().catch(() => {}); await wait(p, 500); } else await closeSheet(p); };
 const portalOps = (writes, op) => writes.filter(w => /\/api\/admin\/call-leads/.test(w.url) && w.body?.action === 'portal' && w.body?.op === op);
 const doorPosts = (writes, action) => writes.filter(w => /\/api\/portal/.test(w.url) && w.body?.action === action);
 
@@ -124,10 +128,10 @@ for (const width of [390, 1280]) {
   await shot(rp, 'add', width);
   ok(await click(sheet(rp).locator('.ptb-tile[data-add="heading"]')), 'a Heading tile');
   await wait(rp, 500);
-  const titleIn = sheet(rp).locator('.ptb-title input, input.ptb-title');
-  ok(await count(titleIn) === 1, 'the new heading opens its sheet with Title they see');
+  const titleIn = editor(rp).locator('.ptb-title input, input.ptb-title');
+  ok(await count(titleIn) === 1 && (phone ? await count(rp.locator('[data-inline-editor]')) === 0 : await count(rp.locator('.v-sheet')) === 0), `the new heading opens its editor with Title they see (${phone ? 'a sheet' : 'inline under its row'})`);
   await titleIn.first().fill('Your trucks').catch(() => {});
-  await closeSheet(rp);
+  await closeEditor(rp);
   ok(await count(rp.locator('.ptb-row[data-type="heading"]')) === 1 && /Your trucks/.test(await text(rp.locator('.ptb-row[data-type="heading"]'))), 'the row shows the heading and its title');
   await rp.waitForTimeout(2600);
   const saves = portalOps(R.writes, 'save');
@@ -150,9 +154,9 @@ for (const width of [390, 1280]) {
 
   /* Edit a block: the button's words and When they tap it. */
   await click(rp.locator('.ptb-row[data-block="b4"] .ptb-row-open')); await wait(rp, 500);
-  ok(/When they tap it/i.test(await text(sheet(rp))), 'a button block\'s sheet has When they tap it');
-  ok(await count(sheet(rp).getByRole('button', { name: /Remove this block/ })) === 1, 'and Remove this block');
-  await closeSheet(rp);
+  ok(/When they tap it/i.test(await text(editor(rp))), 'a button block\'s editor has When they tap it');
+  ok(await count(editor(rp).getByRole('button', { name: /Remove this block/ })) === 1, 'and Remove this block');
+  await closeEditor(rp);
 
   /* Hide Thomas Trucking: Business details, the switch, one shown op. */
   ok(await click(rp.locator('.ptb-details')), 'Business details');
@@ -225,8 +229,8 @@ for (const width of [390, 1280]) {
     ok(/Hidden from them until: there is a review link/.test(await text(row)), `the Leave a review row says why it is hidden (${(await text(row)).replace(/\s+/g, ' ')})`);
     ok(await count(row.locator('[data-fix="review"]')) === 1 && /Make the review link/.test(await text(row.locator('[data-fix="review"]'))), 'and offers the one fix, Make the review link');
     await row.locator('.ptb-row-open').click({ position: { x: 8, y: 8 }, timeout: 3000 }).catch(() => {}); await wait(rp, 500); // the row's own tap, beside the fix button
-    ok(/Hidden from them until: there is a review link/.test(await text(sheet(rp))) && await count(sheet(rp).locator('[data-fix="review"]')) === 1, 'the edit sheet says it too, with the same fix');
-    await closeSheet(rp);
+    ok(/Hidden from them until: there is a review link/.test(await text(editor(rp))) && await count(editor(rp).locator('[data-fix="review"]')) === 1, 'the editor says it too, with the same fix');
+    await closeEditor(rp);
     const P = await session(width); await go(P.page, '/admin/preview/portal/L40/b/L41'); await until(P.page, '.pa-root[data-preview="true"] .pa-stack[data-blocks]', 8000);
     const first = await entrance(P.page, '.pa-root[data-preview="true"] .pa-stack[data-blocks]');
     ok(first.n > 0 && first.moving === 0 && first.faded === 0, `Rob's preview renders settled with motion on, never mid entrance (${first.moving} moving, ${first.faded} faded of ${first.n})`);

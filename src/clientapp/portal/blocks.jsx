@@ -1,10 +1,11 @@
-import { useState } from 'react';
-import { Button, Card, Icon, IconButton, Avatar, ProgressBar, Pill, Stagger } from '../../ui';
+import { useEffect, useState } from 'react';
+import { Button, Card, Icon, IconButton, Avatar, ProgressBar, Pill, Stagger, Toggle, ConfirmDialog, useMediaQuery } from '../../ui';
+import { smsHref } from '../../lib/linkSend';
 import { safeHref } from '../../lib/safeUrl';
 import { COPY } from '../../shared/copy';
-import { helloOf, callTime } from '../../lib/portalApp';
+import { helloOf, callTime, splitColumns } from '../../lib/portalApp';
 import { TAB_ICON_GLYPH } from '../../shared/portalBlocks';
-import { usePortal, OverrideCtx, BizBadge } from './parts';
+import { usePortal, OverrideCtx, BizBadge, copyText } from './parts';
 import Home from './Home';
 import Project from './Project';
 import Money from './Money';
@@ -68,7 +69,11 @@ export default function Blocks({ blocks = [] }) {
   const firstButton = blocks.find(b => b.type === 'button')?.id;
   /* Preview fidelity (portal fixes, M2): Rob's read only preview renders settled, never mid entrance, and a block that draws nothing
      leaves no wrapper behind (.pa-stack's :empty rule), so the preview is exactly what they see. */
-  return <Stagger className="pa-stack" data-blocks="true" play={!readOnly}>{blocks.map(b => <Block key={b.id} b={b} primary={b.id === firstButton} />)}</Stagger>;
+  const wide = useMediaQuery('(min-width: 1024px)');
+  const list = (bs, col) => <Stagger className="pa-stack" data-blocks="true" data-col={col} play={!readOnly}>{bs.map(b => <Block key={b.id} b={b} primary={b.id === firstButton} />)}</Stagger>;
+  /* A computer: two columns, 8 and 4, each block in the column its type sets (splitColumns), Rob's order kept inside each. */
+  if (wide) { const { left, right } = splitColumns(blocks); if (left.length && right.length) return <div className="pa-cols">{list(left, 'left')}{list(right, 'right')}</div>; }
+  return list(blocks);
 }
 
 function Block({ b, primary }) {
@@ -135,11 +140,14 @@ function CardBlock({ b }) {
   return <OverrideCtx.Provider value={{ ref: b.ref, title: b.title, text: b.text }}><div className="pa-cardblock" data-block="card" data-ref={b.ref}><Screen only={[b.ref]} /></div></OverrideCtx.Provider>;
 }
 
-/** A form: its title, where she is (a pill and a bar), and one full width button into the form screen. */
+/** A form: its title, where she is (a pill and a bar), and one full width button into the form screen. A collect form is Collected
+ *  instead (portal fixes, M4): the count, how many came from her team, the newest rows, Add one yourself, and, while Rob lets her
+ *  manage it, the team link card. */
 function FormBlock({ b }) {
   const { data, go } = usePortal();
   const f = (data?.forms || []).find(x => x.id === b.ref);
   if (!f) return null;
+  if (f.collect && f.collected) return <CollectedBlock b={b} f={f} />;
   const [word, tone] = FORM_PILL[f.state] || FORM_PILL.new;
   const verb = f.state === 'sent' ? C.formView : f.state === 'progress' ? C.formKeep : C.formStart;
   const hid = `pa-f-${b.id}`;
@@ -150,6 +158,96 @@ function FormBlock({ b }) {
       <ProgressBar value={f.pct} label={C.formHow} />
       {f.due && f.state !== 'sent' && <p className="pa-line">{dueText(f.due)}</p>}
       <Button full variant={f.state === 'sent' ? 'secondary' : 'primary'} onClick={() => go(`/forms/${f.id}`)}>{verb}</Button>
+    </Card>
+  );
+}
+
+const initialsFromName = (n) => String(n || '').split(/[\s.]+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase() || '?';
+function CollectedBlock({ b, f }) {
+  const { go } = usePortal();
+  const c = f.collected;
+  const hid = `pa-c-${b.id}`;
+  return (
+    <>
+      <Card as="section" className="pa-sec pa-collected" aria-labelledby={hid} data-block="form" data-collect="true">
+        <div className="pa-sec-head"><h2 className="pa-sec-h" id={hid}>{b.title || f.title}</h2></div>
+        <div className="pa-collected-n"><span className="pa-cnum" data-count={c.count}>{c.count}</span><span className="pa-row-line">{c.team > 0 ? C.fromTeam(c.team) : C.collected}</span></div>
+        {c.rows.length ? (
+          <ul className="pa-list pa-quotes">
+            {c.rows.slice(0, 5).map(r => (
+              <li key={r.id} className="pa-quote">
+                <span className="pa-quote-i" aria-hidden="true">{initialsFromName(r.name || r.from)}</span>
+                <span className="pa-row-text"><span className="pa-quote-text">{r.quote || r.name}</span><span className="pa-row-line">{[r.name, r.from ? C.fromWho(r.from) : C.fromYou].filter(Boolean).join(', ')}</span></span>
+              </li>
+            ))}
+          </ul>
+        ) : <p className="pa-line">{C.collectedNone}</p>}
+        <Button full variant={f.share?.on ? 'secondary' : 'primary'} icon="Plus" onClick={() => go(`/forms/${f.id}`)}>{C.addYourself}</Button>
+      </Card>
+      {f.share && f.share.shareable !== false && <TeamLinkCard f={f} />}
+    </>
+  );
+}
+
+/** Let your team add some: the switch, the link, the PIN behind Show, Text it to my team (an sms: link, opened only by her tap),
+ *  Copy link and PIN, New PIN behind a confirm. Her writes are share_toggle, share_pin_new and share_view_pin. Rob's preview
+ *  draws the card with no write control. */
+function TeamLinkCard({ f }) {
+  const { post, toast, readOnly, data } = usePortal();
+  const [on, setOn] = useState(!!f.share.on);
+  const [link, setLink] = useState(f.share.link || '');
+  const [pin, setPin] = useState('');
+  const [show, setShow] = useState(false);
+  const [busy, setBusy] = useState('');
+  const [ask, setAsk] = useState(false);
+  const biz = data?.look?.short || data?.client?.business || '';
+  const needPin = f.share.pinRequired !== false; // Rob may turn the PIN off: the link alone then, and no PIN row
+  useEffect(() => {
+    if (readOnly || !on || !needPin) return undefined;
+    let live = true;
+    post({ action: 'share_view_pin', id: f.id }).then(r => { if (live && r.ok) setPin(String(r.data?.pin || '')); });
+    return () => { live = false; };
+  }, [readOnly, on, needPin, f.id, post]);
+  const toggle = async (next) => {
+    setBusy('toggle'); setOn(next);
+    const r = await post({ action: 'share_toggle', id: f.id, on: next });
+    setBusy('');
+    if (!r.ok) { setOn(!next); toast.error('That did not go through. Try again.'); return; }
+    setLink(r.data?.share?.link || link);
+    toast.undo(next ? C.shareOnDone : C.shareOff, async () => { const u = await post({ action: 'share_toggle', id: f.id, on: !next }); if (u.ok) setOn(!next); });
+  };
+  const newPin = async () => {
+    const r = await post({ action: 'share_pin_new', id: f.id });
+    if (!r.ok) { toast.error('That did not go through. Try again.'); return; }
+    setPin(String(r.data?.pin || '')); setShow(true); setAsk(false); toast.success(C.newPinDone);
+  };
+  const msg = needPin ? C.shareMsg(biz, f.title, link, pin) : C.shareMsgOpen(biz, f.title, link);
+  const ready = !needPin || !!pin;
+  const copy = async () => { const okd = await copyText(msg); if (okd) toast.success(C.copied); else toast.error('Copy did not work here. Hold the link to copy it.'); };
+  const hid = `pa-t-${f.id}`;
+  return (
+    <Card as="section" className="pa-sec pa-team" aria-labelledby={hid} data-block="team-link">
+      <div className="pa-sec-head"><h2 className="pa-sec-h" id={hid}>{C.shareTitle}</h2></div>
+      <Toggle checked={on} onChange={toggle} label={C.shareOn} description={C.shareLine} disabled={readOnly || busy === 'toggle'} />
+      {on && link && (
+        <>
+          <div className="pa-team-row"><span className="pa-team-k">{C.shareLink}</span><span className="pa-team-link" data-link="true">{link}</span></div>
+          {needPin && <div className="pa-team-row">
+            <span className="pa-team-k">{C.sharePin}</span>
+            <span className="pa-team-pin" aria-live="polite">{show && pin ? pin : <span aria-label={C.pinHidden}>••••</span>}</span>
+            {!readOnly && <Button variant="ghost" size="sm" icon={show ? 'EyeOff' : 'Eye'} onClick={() => setShow(v => !v)} aria-pressed={show} disabled={!pin}>{show ? C.pinHide : C.pinShow}</Button>}
+          </div>}
+          {!readOnly && (
+            <div className="pa-team-actions">
+              <Button full href={ready ? smsHref('', msg) : undefined} disabled={!ready} icon="MessageCircle01" data-action="text-team">{C.textTeam}</Button>
+              <Button full variant="secondary" icon="Copy01" onClick={copy} disabled={!ready} data-action="copy-team">{needPin ? C.copyBoth : C.copyLink}</Button>
+              {needPin && <Button full variant="ghost" icon="RefreshCw01" onClick={() => setAsk(true)} data-action="new-pin">{C.newPin}</Button>}
+            </div>
+          )}
+          {needPin && <p className="pa-line">{C.newPinLine}</p>}
+        </>
+      )}
+      <ConfirmDialog open={ask} onClose={() => setAsk(false)} onConfirm={newPin} title={C.newPinAsk} body={C.newPinBody} confirmLabel={C.newPin} icon="RefreshCw01" />
     </Card>
   );
 }

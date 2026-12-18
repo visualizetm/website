@@ -28,5 +28,9 @@ export const formsApi = {
   setRequest: (responseId, requestId, status, question) => apiFetch(`${URL_}?a=request`, { method: 'PATCH', body: { responseId, requestId, status, ...(question ? { question } : {}) } }),
   /** { form } Move to another business of the same account: a draft never sent with no answers (portal fixes, M2). */
   move: (id, leadId) => apiFetch(`${URL_}?a=move`, { method: 'PATCH', body: { id, leadId } }),
+  /** { form, share } Share by link (portal fixes): op on, off, pinRequired, manage (value a boolean), link or pin (each a new version). */
+  share: (id, op, value) => apiFetch(`${URL_}?a=share`, { method: 'PATCH', body: { id, op, ...(value !== undefined ? { value } : {}) } }),
+  /** { seen } every link answer on the form marked seen. */
+  seen: (id) => apiFetch(`${URL_}?a=seen`, { method: 'PATCH', body: { id } }),
   remove: (id) => apiFetch(URL_, { method: 'DELETE', body: { id } }),
 };

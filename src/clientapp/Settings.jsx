@@ -41,6 +41,7 @@ export default function Settings({ me, onSignedOut }) {
             <span className="ca-row-text"><span className="ca-row-title">{C.code}</span><span className="ca-row-line">{C.codeLine}</span></span>
           </Card>
           <Button variant="ghost" className="ca-signout" onClick={signOut} loading={busy}>{busy ? C.signingOut : C.signOut}</Button>
+          <p className="ca-made">{C.made}</p>
         </Stack>
       </Reveal>
     </main>

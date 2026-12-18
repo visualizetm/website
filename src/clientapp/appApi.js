@@ -14,6 +14,10 @@ export const appApi = {
   set: (token, code, again) => post('set', { token, code, again }),
   signIn: (body) => post('signin', body),
   signOut: () => post('signout'),
+  /* A form shared by link (portal fixes, M4): no session; the PIN goes in a POST body, never a URL. */
+  shareOpen: (token) => go(`/api/app/share_open?token=${encodeURIComponent(token)}`),
+  sharePin: (token, pin) => post('share_pin', { token, pin }),
+  shareSubmit: (token, senderName, answers) => post('share_submit', { token, senderName, answers }),
 };
 
 /* The phone or email a client signed in with is kept on this device so the next sign in asks only for the four digits.

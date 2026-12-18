@@ -20,5 +20,6 @@ export const appStyles = `
   .ca-row-text { display: flex; flex-direction: column; gap: var(--v-space-1); min-width: 0; }
   .ca-row-title { font-weight: var(--v-weight-semibold); }
   .ca-row-line { color: var(--v-text-2); font-size: var(--v-text-sm); line-height: var(--v-lh-sm); overflow-wrap: anywhere; }
-  .ca-signout { align-self: center; margin-top: var(--v-space-4); text-decoration: underline; text-underline-offset: 3px; }
+  .ca-signout { align-self: center; margin-top: var(--v-space-4); }
+  .ca-made { align-self: center; margin: var(--v-space-6) 0 0; text-align: center; font-size: var(--v-text-xs); line-height: var(--v-lh-xs); color: var(--v-text-2); }
 `;

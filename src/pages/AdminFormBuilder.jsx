@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { copyText } from '../components/ClientWorkspace';
 import { PageShell, ScrollArea, Stack, Row, Card, Button, Chip, Input, Textarea, Toggle, Pill, ListRow, Sheet, Icon, EmptyState, ErrorState, SkeletonBlock, SkeletonText, useToast, useMediaQuery, useConfirm } from '../ui';
 import { useTopBar, useShell } from '../shell/ShellContext';
 import { useSelection, usePushRel } from '../shell/nav-history';
@@ -21,6 +22,7 @@ import BuilderQuestions, { builderQuestionStyles } from '../components/forms/Bui
 import { MODE_LABEL, formStatusOf, firstNameFor } from '../components/forms/BuilderSection';
 import { formSendLink } from '../lib/formLink';
 import { canMoveForm } from '../lib/formMove';
+import { canShare, fromOf, isNew, newCountOf, answersPrompt } from '../lib/formShareView';
 import { COPY } from '../shared/copy';
 
 /* Custom forms, the builder (/clients/:id/forms/new(?template=) and /clients/:id/forms/:formId; docs/FORMS-CONTRACT.md).
@@ -35,7 +37,7 @@ import { COPY } from '../shared/copy';
  *              sheet (Drafts rule); either way through formsApi.markSent. Preview opens the client's view in a new tab.
  * A phone shows an overview of rows, one step per row (a history entry each, so Back is Back), the Send card under them; a
  * computer shows the cards side by side. Back saves first. */
-const STEPS = [{ id: 'about', label: 'Name and purpose' }, { id: 'questions', label: 'Questions' }, { id: 'options', label: 'Due date and options' }, { id: 'answers', label: 'Answers' }];
+const STEPS = [{ id: 'about', label: 'Name and purpose' }, { id: 'questions', label: 'Questions' }, { id: 'options', label: 'Due date and options' }, { id: 'share', label: 'Share by link' }, { id: 'answers', label: 'Answers' }];
 const VIA_BACK = { sms: 'text', share: 'share' };
 const bodyOf = (f) => ({ title: f?.title || '', intro: f?.intro || '', mode: f?.mode === 'collect' ? 'collect' : 'change', usesRound: f?.mode !== 'collect' && !!f?.usesRound, allowRepeat: !!f?.allowRepeat, dueAt: f?.dueAt || '', fields: Array.isArray(f?.fields) ? f.fields : [] });
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
@@ -112,11 +114,71 @@ function SendCard({ stored, draft, first, onSend, onPreview, previewHref }) {
   );
 }
 
-function AnswersCard({ form, fields, responses, onRequests }) {
+/* Share by link (portal fixes, M4; docs/FORMS-CONTRACT.md, "Shared by link"): a collect form with an "Okay to post" question can
+ * open at app.visualizeclients.com/f/:token for anyone with the link (and the PIN). Every change is one formsApi.share op; New link
+ * and New PIN each ask first, since the old one stops at once. The link goes out only from LinkSend's tap (onSent, which turns the
+ * form sent) or as an email draft through the Drafts rule; the email carries the link and never the PIN. */
+function ShareCard({ stored, draft, first, lead, onOp, onSent, onDraftEmail, busy }) {
+  const [shown, setShown] = useState(false);
+  const share = stored?.share || null;
+  const on = !!share?.on;
+  const ok = canShare({ ...stored, mode: draft.mode, fields: draft.fields });
+  const who = first || 'them';
+  const msg = on ? `${draft.title.trim() || 'A form'} for ${lead?.business || 'the business'}: ${share.link}${share.pinRequired && share.pin ? ` PIN ${share.pin}` : ''}` : '';
+  return (
+    <Card className="fb-card fb-share" data-step-card="share" data-forms="share-card">
+      <h2 className="fb-h">Share by link</h2>
+      {!ok && !on ? <p className="fb-hint" data-forms="share-why">{stored?.status === 'closed' ? 'A closed form cannot be shared.' : 'Add an "Okay to post" question first. A shared link needs one.'}</p> : (
+        <>
+          <Toggle label="Link on" description="Anyone with the link can add an answer. They never see the others." checked={on} disabled={!!busy} onChange={(v) => onOp(v ? 'on' : 'off')} className="fb-share-on" />
+          {on && (
+            <>
+              <Toggle label="PIN required" description="They type four digits before the form opens." checked={share.pinRequired !== false} disabled={!!busy} onChange={(v) => onOp('pinRequired', v)} className="fb-share-pinreq" />
+              <Toggle label={`Let ${who} manage it`} description={`${first || 'They'} can turn it on or off and ask for a new PIN from their app.`} checked={!!share.clientCanManage} disabled={!!busy} onChange={(v) => onOp('manage', v)} className="fb-share-manage" />
+              <div className="fb-share-row">
+                <p className="fb-label">Link</p>
+                <p className="fb-share-link" data-forms="share-link">{share.link}</p>
+              </div>
+              {share.pinRequired !== false && (
+                <div className="fb-share-row">
+                  <p className="fb-label">PIN</p>
+                  <Row gap={2} align="center">
+                    <span className="fb-share-pin" data-forms="share-pin" aria-live="polite">{shown ? share.pin : 'Hidden'}</span>
+                    <Button variant="ghost" size="md" icon={shown ? 'EyeOff' : 'Eye'} onClick={() => setShown(v => !v)} aria-pressed={shown} className="fb-pin-show">{shown ? 'Hide' : 'Show'}</Button>
+                  </Row>
+                </div>
+              )}
+              <LinkSend lead={lead} message={msg} url={share.link} title={draft.title || 'A form from Rob'} onSent={onSent} />
+              <div className="fb-email">
+                <Button variant="secondary" icon="Mail01" loading={busy === 'share-email'} onClick={onDraftEmail} className="fb-share-email">Draft an email</Button>
+                <p className="fb-hint">The email carries the link, never the PIN. Nothing goes until you tap Send now.</p>
+              </div>
+              <Row gap={2} wrap>
+                <Button variant="secondary" icon="RefreshCw01" loading={busy === 'link'} onClick={() => onOp('link')} className="fb-new-link">New link</Button>
+                {share.pinRequired !== false && <Button variant="secondary" icon="Key01" loading={busy === 'pin'} onClick={() => onOp('pin')} className="fb-new-pin">New PIN</Button>}
+              </Row>
+            </>
+          )}
+        </>
+      )}
+    </Card>
+  );
+}
+
+function AnswersCard({ form, fields, responses, onRequests, first, business, onSeen, seenBusy }) {
+  const toast = useToast();
   const reqs = responses.flatMap(r => r.requests || []);
+  const fresh = newCountOf(responses);
+  const prompt = form.mode === 'collect' ? answersPrompt({ ...form, fields }, responses, { business, first }) : '';
   return (
     <Card className="fb-card fb-answers" data-step-card="answers">
-      <h2 className="fb-h">Answers<span className="fb-h-n">{responses.length}</span></h2>
+      <h2 className="fb-h">Answers<span className="fb-h-n">{responses.length}</span>{fresh > 0 && <span className="fb-new-n" data-forms="new-count">{fresh} new</span>}</h2>
+      {(fresh > 0 || prompt) && (
+        <Row gap={2} wrap className="fb-ans-actions">
+          {fresh > 0 && <Button variant="secondary" size="md" icon="CheckDone01" loading={seenBusy} onClick={onSeen} className="fb-seen">Mark all seen</Button>}
+          {prompt && <Button variant="ghost" size="md" icon="Copy01" onClick={() => copyText(toast, prompt, 'The answers with consent')} className="fb-copy-prompt">Copy as prompt</Button>}
+        </Row>
+      )}
       {form.mode === 'change' && reqs.length > 0 && (
         <Row gap={2} align="center" wrap className="fb-req-line">
           <p className="fb-hint">{plural(reqs.length, 'change', 'changes')}, {reqs.filter(q => q.status !== 'done').length} open</p>
@@ -124,8 +186,12 @@ function AnswersCard({ form, fields, responses, onRequests }) {
         </Row>
       )}
       {responses.map(r => (
-        <section key={r.id || r._id} className="fb-resp" aria-label={`Sent ${fmtDateTime(r.submittedAt)}`}>
-          <p className="fb-resp-when">Sent {fmtDateTime(r.submittedAt)}{r.extraRound ? ', an extra round' : ''}</p>
+        <section key={r.id || r._id} className="fb-resp" aria-label={`Sent ${fmtDateTime(r.submittedAt)}${isNew(r) ? ', new' : ''}`} data-via={r.via === 'link' ? 'link' : 'client'}>
+          <Row gap={2} align="center" wrap className="fb-resp-top">
+            {form.mode === 'collect' && (() => { const f = fromOf(r, first); return <Pill tone={f.tone} label={`From ${f.label}`} size="sm" icon={false} className="fb-from" />; })()}
+            {isNew(r) && <span className="fb-dot" aria-label="New" title="New" data-forms="new-dot" />}
+            <p className="fb-resp-when">Sent {fmtDateTime(r.submittedAt)}{r.extraRound ? ', an extra round' : ''}</p>
+          </Row>
           {form.mode === 'change' && (r.requests || []).length > 0 ? (
             <ul className="fb-resp-list">{r.requests.map(q => <li key={q.id}><span className="lay-title">{q.page ? `${q.page}: ` : ''}{q.title}</span><span className="fb-hint">{REQUEST_STATUS_LABEL[q.status] || ''}</span></li>)}</ul>
           ) : (r.answers || []).map((g, gi) => (
@@ -322,6 +388,53 @@ export default function AdminFormBuilder({ formId = '', templateId = '', lead = 
     } finally { setBusy(''); }
   };
 
+  /* Share by link: one op per tap. Turning it on or off, the PIN rule and who manages it each carry Undo; a new link or PIN asks first. */
+  const shareOp = async (op, value) => {
+    if (op === 'link' && !(await confirm({ title: 'Make a new link?', body: 'The old link stops working right away. Anyone you sent it to needs the new one.', confirmLabel: 'New link' }))) return;
+    if (op === 'pin' && !(await confirm({ title: 'Make a new PIN?', body: 'The old PIN stops working right away. Anyone you sent it to needs the new one.', confirmLabel: 'New PIN' }))) return;
+    setBusy(op === 'link' || op === 'pin' ? op : 'share');
+    try {
+      const r = await formsApi.share(formId, op, value);
+      if (!r.ok || !r.data?.form) { toast.error(r.data?.error || 'That did not save. Try again.'); return; }
+      setStored(s => ({ ...(s || {}), ...r.data.form }));
+      const back = { on: ['off'], off: ['on'], pinRequired: ['pinRequired', !value], manage: ['manage', !value] }[op];
+      const said = { on: 'Link on.', off: 'Link off.', pinRequired: value ? 'PIN required.' : 'No PIN needed.', manage: value ? `${first || 'They'} can manage it.` : `Only you manage it.`, link: 'New link made.', pin: 'New PIN made.' }[op];
+      if (back) toast.undo(said, async () => { const u = await formsApi.share(formId, ...back); if (u.ok && u.data?.form) setStored(s => ({ ...(s || {}), ...u.data.form })); else toast.error('That did not undo. Try again.'); });
+      else toast.success(said);
+    } finally { setBusy(''); }
+  };
+  const draftShareEmail = async () => {
+    const link = stored?.share?.link; if (!link) return;
+    setBusy('share-email');
+    try {
+      const override = {
+        subject: `${draft.title.trim() || 'A form'} for your team, from Rob`,
+        preheader: 'A link your team can use.',
+        blocks: [
+          { type: 'heading', text: 'Hey {{firstName}}' },
+          { type: 'text', text: `Here is a link your team can use for ${draft.title.trim() || 'the form'}. Each person adds their own, and nobody sees the others.` },
+          { type: 'button', label: 'Open the link', url: link, style: 'primary' },
+          ...(stored.share.pinRequired !== false ? [{ type: 'text', text: 'I will text you the PIN to pass on.' }] : []),
+        ],
+      };
+      const r = await apiFetch('/api/admin/email/send', { method: 'POST', body: { templateId: 'custom', recordId: leadId, ...(lead?.email ? { to: [lead.email] } : {}), override, reason: `Team link: ${draft.title.trim() || 'Untitled form'}` } });
+      if (!r.ok) { toast.error(r.data?.error || 'The draft was not made. Try again.'); return; }
+      window.dispatchEvent(new CustomEvent('vz:drafts-changed'));
+      if (r.data?.logId && shell?.openSendSheet) shell.openSendSheet({ _id: r.data.logId }, { onChanged: (next) => { if (next?.status === 'sent') onSent('email'); } });
+      else toast.success('The email is in Drafts.');
+    } finally { setBusy(''); }
+  };
+  const markSeen = async () => {
+    setBusy('seen');
+    try {
+      const r = await formsApi.seen(formId);
+      if (!r.ok) { toast.error('That did not save. Try again.'); return; }
+      const at = new Date().toISOString();
+      setResponses(rs => rs.map(x => (x.via === 'link' && !x.seenAt ? { ...x, seenAt: at } : x)));
+      toast.success('All marked seen.');
+    } finally { setBusy(''); }
+  };
+
   const page = (inner) => (
     <PageShell className="aa-main aa-main--wide fb-page sb-host">
       <ScrollArea wide className="fb-scroll"><div data-forms="builder" className="fb-root">{inner}</div></ScrollArea>
@@ -353,13 +466,15 @@ export default function AdminFormBuilder({ formId = '', templateId = '', lead = 
   );
   const options = <OptionsCard draft={draft} onSet={set} />;
   const send = <SendCard stored={stored} draft={draft} first={first} onSend={async () => { await flush(); setSendOpen(true); }} onPreview={() => { flush(); }} previewHref={previewHref} />;
-  const answers = responses.length ? <AnswersCard form={{ ...stored, mode: draft.mode }} fields={fields.length ? fields : stored.fields || []} responses={responses} onRequests={() => push(`/clients/${encodeURIComponent(leadId)}/requests`)} /> : null;
-  const views = { about, questions, options, answers };
+  const answers = responses.length ? <AnswersCard form={{ ...stored, mode: draft.mode, title: draft.title }} fields={fields.length ? fields : stored.fields || []} responses={responses} first={first} business={lead.business} onSeen={markSeen} seenBusy={busy === 'seen'} onRequests={() => push(`/clients/${encodeURIComponent(leadId)}/requests`)} /> : null;
+  const shareCard = draft.mode === 'collect' ? <ShareCard stored={stored} draft={draft} first={first} lead={lead} onOp={shareOp} onSent={onSent} onDraftEmail={draftShareEmail} busy={['share', 'link', 'pin', 'share-email'].includes(busy) ? busy : ''} /> : null;
+  const views = { about, questions, options, answers, share: shareCard };
   const summaryOf = {
     about: MODE_LABEL[draft.mode],
     questions: fields.length ? `${plural(fields.length, 'question', 'questions')}${req ? `, ${req} required` : ''}` : 'No questions yet',
     options: [draft.dueAt ? `Due ${fmtDate(draft.dueAt)}` : 'No due date', draft.mode === 'change' && draft.usesRound ? 'a revision round' : '', draft.allowRepeat ? (draft.mode === 'change' ? 'more than one change' : 'more than one answer') : ''].filter(Boolean).join(', '),
-    answers: plural(responses.length, 'answer', 'answers'),
+    share: stored?.share?.on ? 'Link on' : 'Link off',
+    answers: `${plural(responses.length, 'answer', 'answers')}${newCountOf(responses) ? `, ${newCountOf(responses)} new` : ''}`,
   };
   const head = (Tag) => (
     <div className="fb-head">
@@ -374,14 +489,14 @@ export default function AdminFormBuilder({ formId = '', templateId = '', lead = 
         inStep && views[step] ? <div className="fb-body fb-step" data-step={step} data-v-enter>{views[step]}</div> : (
           <div className="fb-body fb-over" data-v-enter>
             {head(null) /* the top bar holds the title on a phone */}
-            <Stack gap={2}>{STEPS.filter(s => s.id !== 'answers' || answers).map(s => <ListRow key={s.id} title={s.label} subtitle={summaryOf[s.id]} onClick={() => openStep(s.id)} className="fb-step-row" data-step={s.id} />)}</Stack>
+            <Stack gap={2}>{STEPS.filter(s => (s.id !== 'answers' || answers) && (s.id !== 'share' || shareCard)).map(s => <ListRow key={s.id} title={s.label} subtitle={summaryOf[s.id]} onClick={() => openStep(s.id)} className="fb-step-row" data-step={s.id} />)}</Stack>
             {send}
           </div>
         )
       ) : (
         <div className="fb-body fb-cols" data-v-enter>
           <div className="fb-col">{head('h1')}{about}{questions}</div>
-          <div className="fb-col fb-side">{send}{options}{answers}</div>
+          <div className="fb-col fb-side">{send}{shareCard}{options}{answers}</div>
         </div>
       )}
       <SendSheet open={sendOpen} onClose={() => setSendOpen(false)} lead={lead} draft={draft} stored={stored} first={first} url={url} link={link} onSent={onSent} onDraftEmail={draftEmail} busy={busy} />
@@ -439,5 +554,12 @@ const fbStyles = `
   .fb-pair { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
   .fb-pair dt { font-size: var(--v-text-sm); line-height: var(--v-lh-sm); color: var(--v-text-2); }
   .fb-pair dd { margin: 0; color: var(--v-text); overflow-wrap: anywhere; display: flex; flex-wrap: wrap; gap: var(--v-space-2); }
+  .fb-new-n { font-size: var(--v-text-sm); font-weight: var(--v-weight-semibold); color: var(--v-status-new-text); }
+  .fb-ans-actions { align-items: center; }
+  .fb-resp-top { align-items: center; min-width: 0; }
+  .fb-dot { flex: 0 0 auto; width: 8px; height: 8px; border-radius: var(--v-radius-pill); background: var(--v-status-new-solid); }
+  .fb-share-row { display: flex; flex-direction: column; gap: var(--v-space-1); min-width: 0; }
+  .fb-share-link { margin: 0; padding: var(--v-space-2) var(--v-space-3); border-radius: var(--v-radius-md); background: var(--v-surface-2); font-size: var(--v-text-sm); line-height: var(--v-lh-sm); color: var(--v-text); overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+  .fb-share-pin { font-size: var(--v-text-xl); line-height: var(--v-lh-xl); font-weight: var(--v-weight-semibold); letter-spacing: 0.2em; font-variant-numeric: tabular-nums; color: var(--v-text); min-width: 5ch; }
   .fb-file { color: var(--v-text); text-decoration: underline; display: inline-flex; align-items: center; min-height: var(--v-tap); }
 `;

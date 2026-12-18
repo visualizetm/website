@@ -92,3 +92,39 @@ for new UI and existing patterns for shared parts, and no heal on a record that 
     the form in the builder's portal.
 31. **The app door's body cap went from 2 KB to 24 KB** for a shared form's answers; each answer keeps its own cap in
     formFields.js.
+
+## M4: screens and the app layout
+
+32. **The share page says "they", not "she":** "Sharon shared this with you. Enter the PIN they sent you." A team member may
+    have the link from anyone on her team, and the standing rule is they/them where pronouns are not stated.
+33. **Sharon's Text it to my team is a plain sms: link** (smsHref), not the admin's LinkSend: she is not Rob, nothing is stamped
+    on her side, and the link only opens Messages on her tap. Copy link and PIN is the second way.
+34. **Her card reads the PIN once when it mounts** (share_view_pin) and only while the link is on and a PIN is required; the
+    digits stay behind Show. With Rob's PIN required off, the card has no PIN row, no New PIN and copies the link alone.
+35. **The columns on a computer follow the block type, never a hand placement** (`blockColumn` in src/lib/portalApp.js): left
+    is headings, text, tasks, projects, invoices, Collected, Needs you and Businesses; right is the next call, payment due,
+    steps, buttons and files. No layout field was added, so no schema change and nothing for Rob to keep in order.
+36. **A portal on the default four tabs stays one column on a computer** (the cards were designed as one read); only a built
+    layout with blocks on both sides splits 8/4.
+37. **You moves into the sidebar on a computer** with Settings and Sign out, so the head does not carry the name twice.
+38. **A business portal's sidebar lists the account from the Main read** (the account endpoint with no biz), fetched only on a
+    computer with two or more businesses; a phone never makes the extra read.
+39. **The primary is the brand only when white text on it reaches 4.5:1** (`brandPrimary`, the WCAG luminance formula on the
+    normalised hex); anything paler, junk or a colour name falls back to Red Deep (--v-red-hover). Message Rob is always red.
+40. **The tab icon size is set through the token** (`--v-icon-md: 20px` under the portal's tab icon), since the kit's Icon puts
+    its size inline and a width rule cannot win; the admin's tab bar keeps 18.
+41. **The builder splits into three panes at 1100, not 1024:** 300 + 440 + a preview of 280 or more needs 1100 with the
+    sidebar; between 1024 and 1099 it stays one column with Preview in the top bar (the spec's phone shape), which fits.
+42. **The preview is a real iframe scaled to its pane** (390 x 844 for Phone, 1280 x 800 for Computer), so what Rob sees is the
+    client's own app at that width, not a narrow copy.
+43. **Rob's share email carries the link and never the PIN** ("I will text you the PIN to pass on."); only Text it carries
+    both, and only on his tap.
+44. **Copy as prompt holds consented answers only**, and a link answer names its sender as "from a shared link".
+45. **The share page's draft is in localStorage per token** (`vz_share_<token>`), cleared on a send; nothing about a
+    responder is kept on the server until the send.
+46. **The Steps block's bar rules are scoped to `.pa-steps-bar`.** M2 had written them on `.pa-step` alone, which turned
+    Project's Where we are rows into 8px bars and failed contrast there (the a11y audit caught it at M4).
+47. **portal-builder-ui-test now expects the block editor inline on a computer** (three panes at 1280) and a sheet on a phone;
+    it asserts the inline editor and that no sheet opened, so the check got stricter, not looser.
+48. **The share page's closed and failed states carry a visually hidden h1** with the same words as their title, so the page
+    has its one heading without a second visible title.

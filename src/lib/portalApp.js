@@ -98,3 +98,33 @@ export const roundLine = (rev) => { const used = Number(rev?.used); const max = 
 /** The contact card's ready links, checked again at the render: an sms: with digits, a mailto: with one address, else ''. */
 export const smsLink = (v) => (/^sms:\+?\d{3,20}$/.test(String(v || '')) ? String(v) : '');
 export const mailLink = (v) => (/^mailto:[^\s@/?#]+@[^\s@/?#]+\.[^\s@/?#]+$/.test(String(v || '')) ? String(v) : '');
+
+/* ── The app on a phone and a computer (portal fixes, M4; docs/PORTAL-DESIGN.md, "Sizes") ─────────────────────────────── */
+import { normalizeBrandColor, luminance } from '../shared/color.js';
+/** The business colour as the primary button, only when white text on it reaches 4.5:1; '' means the kit's own primary
+ *  (Visualize Red Deep, --v-red-hover). White's luminance is 1, so the ratio is 1.05 over the colour's luminance plus 0.05. */
+export function brandPrimary(color) {
+  const hex = normalizeBrandColor(color).hex;
+  if (!hex) return '';
+  return 1.05 / (luminance(hex) + 0.05) >= 4.5 ? hex : '';
+}
+/* On a computer a built portal reads in two columns, 8 and 4. The column is the block's type, never placed by hand: what she
+   reads and ticks on the left, what she taps or waits for on the right. Rob's order holds inside each column. */
+const RIGHT_CARDS = new Set(['meetings', 'book', 'pay', 'files', 'brand_kit', 'documents']);
+const RIGHT_TYPES = new Set(['steps', 'button']);
+/** 'right' or 'left' for one block. */
+export const blockColumn = (b) => (RIGHT_TYPES.has(b?.type) || (b?.type === 'card' && RIGHT_CARDS.has(b.ref)) ? 'right' : 'left');
+/** { left, right } in Rob's order. */
+export function splitColumns(blocks) {
+  const out = { left: [], right: [] };
+  (Array.isArray(blocks) ? blocks : []).forEach(b => out[blockColumn(b)].push(b));
+  return out;
+}
+/** The app's width band: 'phone' under 768, 'tablet' to 1023, 'computer' from 1024. */
+export const sizeOf = (w) => (w >= 1024 ? 'computer' : w >= 768 ? 'tablet' : 'phone');
+/** The offline line with the last read: "You're offline. Showing what was saved at 3:40 PM." */
+export function offlineLine(at, locale) {
+  const d = new Date(at || '');
+  if (Number.isNaN(d.getTime())) return "You're offline. Showing what was saved.";
+  return `You're offline. Showing what was saved at ${d.toLocaleTimeString(locale, { hour: 'numeric', minute: '2-digit' })}.`;
+}

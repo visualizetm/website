@@ -21,7 +21,10 @@ const req = (id, title, page, priority, status, extra = {}) => ({ id, title, pag
 
 export function formsStore() {
   const wc11 = mkForm('FM11a', 'L11', 'website-change', 'answered', { dueAt: iso(2), answeredAt: iso(-2) });
-  const tm11 = mkForm('FM11b', 'L11', 'testimonials', 'answered', { answeredAt: iso(-5) });
+  /* Portal fixes, M4: the Testimonials form is shared by link (the admin read carries the PIN, the way adminForm withPin does) and
+     two answers came in through it, one new and one Rob has seen. */
+  const tm11 = mkForm('FM11b', 'L11', 'testimonials', 'answered', { answeredAt: iso(-5),
+    share: { on: true, link: 'https://app.visualizeclients.com/f/shrTESTlegacyTestimon1', pinRequired: true, clientCanManage: true, createdAt: iso(-3), rotatedAt: '', pin: '4817' } });
   const bi11 = mkForm('FM11c', 'L11', 'brand-intake', 'draft');
   const wc12 = mkForm('FM12a', 'L12', 'website-change', 'sent', { dueAt: iso(1) });
   const tm12 = mkForm('FM12b', 'L12', 'testimonials', 'sent');
@@ -37,6 +40,10 @@ export function formsStore() {
     { _id: 'FR11b', id: 'FR11b', formId: 'FM11b', leadId: 'L11', formTitle: tm11.title, mode: 'collect', answers: [
       { [t(tm11, 'Name or initials to show')]: 'J.R.', [t(tm11, 'What changed for you?')]: 'The phone rings every day now.', [t(tm11, 'Which service?')]: 'Website', [t(tm11, 'Okay to post this on the website?')]: ['Yes, okay to post'], [t(tm11, 'Star rating')]: '5 stars' },
       { [t(tm11, 'Name or initials to show')]: 'Maria', [t(tm11, 'What changed for you?')]: 'People finally find us.', [t(tm11, 'Okay to post this on the website?')]: ['Yes, okay to post'] } ], draft: false, submittedAt: iso(-5), roundUsed: null, extraRound: false, requests: [] },
+    { _id: 'FR11s', id: 'FR11s', formId: 'FM11b', leadId: 'L11', formTitle: tm11.title, mode: 'collect', via: 'link', senderName: 'Dana', seenAt: '', consent: true, answers: [
+      { [t(tm11, 'Name or initials to show')]: 'Dana', [t(tm11, 'What changed for you?')]: 'They got my load there a day early.', [t(tm11, 'Okay to post this on the website?')]: ['Yes, okay to post'] }], draft: false, submittedAt: iso(-1), roundUsed: null, extraRound: false, requests: [] },
+    { _id: 'FR11t', id: 'FR11t', formId: 'FM11b', leadId: 'L11', formTitle: tm11.title, mode: 'collect', via: 'link', senderName: 'Marcus', seenAt: iso(-1), consent: false, answers: [
+      { [t(tm11, 'Name or initials to show')]: 'M.K.', [t(tm11, 'What changed for you?')]: 'Private note: only for Rob, not for the site.' }], draft: false, submittedAt: iso(-2), roundUsed: null, extraRound: false, requests: [] },
     { _id: 'FR12d', id: 'FR12d', formId: 'FM12a', leadId: 'L12', formTitle: wc12.title, mode: 'change', answers: [{ [fieldOf(wc12, 'page')]: 'Home page', [fieldOf(wc12, 'long')]: 'Bigger logo at the top' }], draft: true, submittedAt: '', roundUsed: null, requests: [], updatedAt: iso(-1) },
     { _id: 'FR12c', id: 'FR12c', formId: 'FM12c', leadId: 'L12', formTitle: df12.title, mode: 'change', answers: [], draft: false, submittedAt: iso(-3), roundUsed: 1, extraRound: false,
       requests: [req('q121', 'Try the logo in navy', '', 'normal', 'need_info', { question: 'Do you mean the dark navy from the van, or a lighter one?', askedAt: iso(-1) }), req('q122', 'Make the tagline shorter', '', 'normal', 'done')] },
@@ -85,6 +92,23 @@ export function formsAdminHandler(store, method, query = {}, body = {}, { empty 
     if (!body.templateId) Object.assign(f, { title: 'Untitled form', mode: 'collect', fields: [] });
     store.forms.unshift(f);
     return ok({ form: f });
+  }
+  /* Share by link (portal fixes, M3 and M4): the ops the route takes, the digits on a new PIN, the seen stamp on link answers. */
+  if (method === 'PATCH' && query.a === 'share') {
+    const f = store.forms.find(x => x.id === body.id); if (!f) return { status: 404, body: { error: 'not found' } };
+    const sh = { ...(f.share || { pinRequired: true, clientCanManage: false, createdAt: new Date().toISOString(), rotatedAt: '', pin: '2741', link: 'https://app.visualizeclients.com/f/shrTESTnewLinkToken0001' }) };
+    const op = String(body.op || '');
+    if (op === 'on') sh.on = true; else if (op === 'off') sh.on = false; else if (op === 'pinRequired') sh.pinRequired = !!body.value; else if (op === 'manage') sh.clientCanManage = !!body.value;
+    else if (op === 'link') { sh.link = 'https://app.visualizeclients.com/f/shrTESTrotatedLink00001'; sh.rotatedAt = new Date().toISOString(); }
+    else if (op === 'pin') { sh.pin = '6153'; sh.rotatedAt = new Date().toISOString(); }
+    else return { status: 400, body: { error: 'unknown share change' } };
+    f.share = sh;
+    return ok({ form: f, share: sh });
+  }
+  if (method === 'PATCH' && query.a === 'seen') {
+    let n = 0; const at = new Date().toISOString();
+    for (const r of store.responses) if (r.formId === body.id && r.via === 'link' && !r.seenAt) { r.seenAt = at; n++; }
+    return ok({ seen: n });
   }
   if (method === 'PATCH' && query.a === 'request') {
     const r = store.responses.find(x => x.id === body.responseId); const q = r?.requests.find(x => x.id === body.requestId);

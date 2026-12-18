@@ -170,8 +170,9 @@ export const portalStyles = `
   .pa-btext { margin: 0; color: var(--v-text-2); font-size: var(--v-text-sm); line-height: var(--v-lh-sm); }
   .pa-steps { display: flex; flex-direction: column; gap: var(--v-space-2); }
   .pa-steps-bar { display: flex; gap: var(--v-space-1); margin: 0; padding: 0; list-style: none; }
-  .pa-step { flex: 1 1 0; min-width: 0; height: 8px; border-radius: var(--v-radius-pill); background: var(--v-surface-3); }
-  .pa-step.is-done { background: var(--pa-brand, var(--v-status-booked-solid)); }
+  /* The Steps block's bar only: Project's Where we are list keeps its own .pa-step rows above. */
+  .pa-steps-bar .pa-step { display: block; flex: 1 1 0; min-width: 0; min-height: 0; height: 8px; border-radius: var(--v-radius-pill); background: var(--v-surface-3); }
+  .pa-steps-bar .pa-step.is-done { background: var(--pa-brand, var(--v-status-booked-solid)); }
   .pa-steps-of { margin: 0; font-size: var(--v-text-xs); line-height: var(--v-lh-xs); letter-spacing: 0; color: var(--v-text-2); font-weight: var(--v-weight-semibold); }
   .pa-steps-now { margin: 0; font-size: var(--v-text-sm); line-height: var(--v-lh-sm); font-weight: var(--v-weight-semibold); overflow-wrap: anywhere; }
   .pa-div { width: 100%; height: 1px; margin: var(--v-space-1) 0; border: 0; background: var(--v-border); }
@@ -217,17 +218,116 @@ export const portalStyles = `
   .pa-root[data-tabs='one'] .sh-tabs-glass { display: none; }
   .pa-root[data-tabs='one'] .sh-tabs-row { justify-content: flex-end; }
 
-  /* The pill and the Fab at every width: on a computer the pill sits centred under the column. Toasts at the top. */
+  /* Collected and the team link (portal fixes, M4): the count is the biggest thing on the card. */
+  .pa-collected-n { display: flex; align-items: baseline; gap: var(--v-space-3); }
+  .pa-cnum { font-family: var(--v-font-display); font-size: 34px; line-height: 38px; font-weight: var(--v-weight-bold); letter-spacing: var(--v-ls-3xl); font-variant-numeric: tabular-nums; }
+  .pa-quotes { display: grid; gap: var(--v-space-3); }
+  .pa-quote { display: flex; align-items: flex-start; gap: var(--v-space-3); min-width: 0; }
+  .pa-quote-i { flex: 0 0 auto; width: 32px; height: 32px; border-radius: var(--v-radius-pill); display: inline-flex; align-items: center; justify-content: center; background: var(--v-surface-3); font-size: var(--v-text-xs); font-weight: var(--v-weight-bold); }
+  .pa-quote-text { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: var(--v-text-sm); line-height: var(--v-lh-sm); overflow-wrap: anywhere; }
+  .pa-team-row { display: flex; align-items: center; gap: var(--v-space-3); min-height: 44px; min-width: 0; }
+  .pa-team-k { flex: 0 0 48px; color: var(--v-text-3); font-size: var(--v-text-xs); line-height: var(--v-lh-xs); }
+  .pa-team-link { flex: 1 1 auto; min-width: 0; font-size: var(--v-text-sm); line-height: var(--v-lh-sm); overflow-wrap: anywhere; user-select: all; }
+  .pa-team-pin { flex: 1 1 auto; font-size: var(--v-text-xl); line-height: var(--v-lh-xl); font-weight: var(--v-weight-bold); letter-spacing: 0.2em; font-variant-numeric: tabular-nums; }
+  .pa-team-actions { display: grid; gap: var(--v-space-2); }
+
+  /* ── The app on a phone, a tablet and a computer (portal fixes, M4; docs/PORTAL-DESIGN.md, "Sizes") ──────────────────────
+     Type 32/26/20/17/15/13/11 on the 4pt scale; cards 20, buttons 14, pills round; cards one step lighter than the ground, no
+     borders, no shadows (sheets and dialogs keep theirs). The business colour is --pa-brand on the root; the primary is
+     --pa-primary only when white reads on it at 4.5:1 (data-primary="brand"), else the kit's own (Visualize Red Deep).
+     Message Rob (.pa-msg) stays Visualize red. */
+  .pa-root .v-card { border-radius: 20px; border: 0; box-shadow: none; background: var(--v-surface-1); }
+  .pa-root .v-btn { border-radius: 14px; }
+  .pa-root .v-btn:focus-visible, .pa-root .pa-side-link:focus-visible { outline: 2px solid var(--v-border-focus); outline-offset: 2px; }
+  .pa-root[data-primary='brand'] .pa-col .v-btn--primary:not(.pa-msg) { background: var(--pa-primary); border-color: var(--pa-primary); color: var(--v-text-on-red); box-shadow: none; }
+  .pa-root[data-primary='brand'] .pa-col .v-btn--primary:not(.pa-msg):hover:not(:disabled) { background: var(--pa-primary); border-color: var(--pa-primary); filter: brightness(1.08); }
+  .pa-root[data-primary='brand'] .pa-col .v-btn--primary:not(.pa-msg):active:not(:disabled) { filter: brightness(0.92); }
+  .pa-root[data-brand] .pa-bizbar { background: var(--pa-brand); }
+  .pa-root[data-brand] .v-bar { --v-bar-c: var(--pa-brand); }
+  /* The current tab: filled, in the business colour when there is one. */
+  .pa-root[data-brand] .sh-tab.is-active { color: var(--v-text); }
+  .pa-root[data-brand] .sh-tab.is-active .sh-tab-icon { background: color-mix(in srgb, var(--pa-brand) 34%, transparent); }
+  .pa-root .sh-tab.is-active .sh-tab-icon svg { fill: currentColor; fill-opacity: 0.18; }
+  .pa-pull { display: flex; align-items: flex-end; justify-content: center; overflow: hidden; padding-bottom: var(--v-space-2); }
+  .pa-desk-top { display: none; }
+  .pa-cols { display: grid; gap: 14px; }
+  .pa-cols > .pa-stack { align-content: start; }
+  /* A business opened from Main pushes in from the right; Back returns. Off under Reduce motion. */
+  .pa-col--push { animation: pa-push var(--v-dur-base) var(--v-ease-out) both; }
+  @keyframes pa-push { from { opacity: 0; transform: translateX(24px); } to { opacity: 1; transform: none; } }
+  .pa-screen { animation: pa-rise 160ms var(--v-ease-out) both; }
+  @keyframes pa-rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  @media (prefers-reduced-motion: reduce) { .pa-col--push, .pa-screen { animation: none; } }
+  [data-v-motion='reduce'] .pa-col--push, [data-v-motion='reduce'] .pa-screen { animation: none; }
+  .pa-sheet.v-sheet--bottom { max-height: 88dvh; }
+
+  /* A phone (under 768): one column, 20px sides, 14px between cards; Main's top and a business's top at the spec's sizes. */
+  @media (max-width: 767px) {
+    .pa-col { padding-left: var(--v-space-5); padding-right: var(--v-space-5); }
+    .pa-stack, .pa-skel { gap: 14px; }
+    .pa-home-top .v-avatar { width: 40px; height: 40px; }
+    .pa-home-name { font-size: var(--v-text-xs); line-height: var(--v-lh-xs); }
+    .pa-hello--main { font-size: 32px; line-height: 38px; font-weight: var(--v-weight-bold); }
+    .pa-head .pa-status { font-size: var(--v-text-sm); line-height: var(--v-lh-sm); }
+    .pa-biz-name { font-family: var(--v-font-body); font-size: var(--v-text-md); line-height: var(--v-lh-md); letter-spacing: 0; }
+    .pa-biz-head .pa-row-line { font-size: var(--v-text-xs); line-height: var(--v-lh-xs); }
+  }
+  /* The pill: 64px tall, 22px over the safe area, up to four tabs, Message Rob's 64px round button beside it. */
+  .pa-root { --v-tabbar-h: 64px; }
   .pa-root .sh-tabs { display: block; }
-  .pa-root .sh-tabs-row { left: 50%; right: auto; width: min(calc(var(--pa-col) - 2 * var(--v-space-4)), calc(100% - 2 * var(--v-space-4))); transform: translateX(-50%); }
-  .pa-root .sh-tabs.is-hidden .sh-tabs-row { transform: translate(-50%, calc(100% + var(--v-inset-bottom) + var(--v-space-4))); }
+  .pa-root .sh-tabs-row { bottom: calc(var(--v-inset-bottom) + 22px); left: 50%; right: auto; width: min(calc(var(--pa-col) - 2 * var(--v-space-4)), calc(100% - 2 * var(--v-space-5))); transform: translateX(-50%); }
+  .pa-root .sh-tabs.is-hidden .sh-tabs-row { transform: translate(-50%, calc(100% + var(--v-inset-bottom) + var(--v-space-6))); }
+  .pa-root .sh-tab-icon { --v-icon-md: 20px; }
   .pa-root ~ .v-toasts, .pa-root .v-toasts, .v-toasts { top: calc(var(--v-inset-top) + var(--v-space-3)); bottom: auto; }
+
+  /* A tablet (768 to 1023): the content 560 and centred, the pill 480. */
   @media (min-width: 768px) {
+    .pa-root { --pa-col: 560px; }
     .pa-col { padding-top: var(--v-space-8); }
-    /* On a computer the pill sits over the column's red buttons as they pass under it: solid there, so its labels keep 4.5:1. */
+    .pa-root .sh-tabs-row { width: min(480px, calc(100% - 2 * var(--v-space-4))); }
+    /* On a wider screen the pill sits over the column's red buttons as they pass under it: solid there, so its labels keep 4.5:1. */
     .pa-root .sh-tabs-glass { background: var(--v-surface-1); -webkit-backdrop-filter: none; backdrop-filter: none; }
     .v-toasts { left: 50%; right: auto; transform: translateX(-50%); align-items: center; top: var(--v-space-6); }
   }
+
+  /* A computer (1024 and up): the 264px sidebar, no pill and no Fab, the 64px top bar, content up to 1040 with 32px sides in two
+     columns, 8 and 4. A sheet becomes a 520px dialog in the middle; Escape closes it and focus goes back to what opened it. */
+  .pa-side { display: none; }
+  @media (min-width: 1024px) {
+    .pa-root { display: grid; grid-template-columns: 264px minmax(0, 1fr); --pa-col: 1040px; --v-tabbar-now: 0px; }
+    .pa-root .sh-tabs { display: none; }
+    .pa-side { display: flex; flex-direction: column; gap: var(--v-space-5); position: sticky; top: 0; height: 100vh; height: 100dvh; box-sizing: border-box; padding: var(--v-space-6) var(--v-space-4); background: var(--v-surface-1); overflow-y: auto; }
+    .pa-side-me { display: flex; align-items: center; gap: var(--v-space-3); min-height: var(--v-tap); padding: 0 var(--v-space-2); }
+    .pa-side-name { min-width: 0; font-weight: var(--v-weight-semibold); font-size: var(--v-text-md); line-height: var(--v-lh-md); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .pa-side-nav { display: grid; gap: var(--v-space-1); align-content: start; flex: 1 1 auto; }
+    .pa-side-h { margin: var(--v-space-4) var(--v-space-2) var(--v-space-1); font-size: var(--v-text-xs); line-height: var(--v-lh-xs); font-weight: var(--v-weight-semibold); color: var(--v-text-2); }
+    .pa-side-list, .pa-side-tabs { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--v-space-1); }
+    .pa-side-tabs .pa-side-tabs, .pa-side-list .pa-side-tabs { padding-left: var(--v-space-6); margin-top: var(--v-space-1); }
+    .pa-side-link { position: relative; display: flex; align-items: center; gap: var(--v-space-3); width: 100%; min-height: var(--v-tap); padding: var(--v-space-2) var(--v-space-3); box-sizing: border-box;
+      border: 0; border-radius: 14px; background: transparent; color: var(--v-text-2); font: inherit; font-size: var(--v-text-sm); line-height: var(--v-lh-sm); text-align: left; cursor: pointer;
+      transition: background var(--v-dur-fast) var(--v-ease-out), color var(--v-dur-fast) var(--v-ease-out); }
+    .pa-side-link:hover { background: var(--v-surface-2); color: var(--v-text); }
+    .pa-side-link:active { transform: scale(0.98); }
+    .pa-side-link.is-open { color: var(--v-text); font-weight: var(--v-weight-semibold); }
+    .pa-side-link.is-on { background: var(--v-surface-2); color: var(--v-text); font-weight: var(--v-weight-semibold); }
+    .pa-side-link.is-on::before { content: ''; position: absolute; left: 0; top: var(--v-space-2); bottom: var(--v-space-2); width: 4px; border-radius: var(--v-radius-pill); background: var(--pa-brand, var(--v-red)); }
+    .pa-side-text { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .pa-side-foot { display: grid; gap: var(--v-space-1); }
+    .pa-side-foot .v-btn--ghost { justify-content: flex-start; }
+    .pa-col { width: 100%; max-width: var(--pa-col); padding: 0 var(--v-space-8) var(--v-space-8); }
+    .pa-root .pa-allbiz, .pa-root .pa-head > .pa-home-top, .pa-root .pa-you-btn { display: none; }
+    .pa-desk-top { display: flex; align-items: center; gap: var(--v-space-3); min-height: 64px; margin-bottom: var(--v-space-4); }
+    .pa-desk-title { flex: 1 1 auto; min-width: 0; margin: 0; font-family: var(--v-font-display); font-size: var(--v-text-3xl); line-height: var(--v-lh-3xl); letter-spacing: var(--v-ls-3xl); font-weight: var(--v-weight-bold); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .pa-root:not(.is-focused) .pa-top { display: none; }
+    .pa-root.is-focused .pa-col { padding-top: var(--v-space-6); }
+    .pa-cols { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); align-items: start; gap: var(--v-space-6); }
+    .pa-bizlist { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .v-sheet.pa-sheet.v-sheet--side { top: 50%; left: 50%; right: auto; bottom: auto; height: auto; max-height: min(88vh, 760px); width: 520px !important; transform: translate(-50%, -50%); border: 0; border-radius: 20px; animation: pa-dialog var(--v-dur-base) var(--v-ease-out) both; }
+    .v-sheet.pa-sheet.v-sheet--side.is-closing { animation: pa-dialog var(--v-dur-fast) var(--v-ease-out) reverse both; }
+    .v-sheet.pa-sheet.v-sheet--side .v-sheet-body { overflow-y: auto; }
+    @keyframes pa-dialog { from { opacity: 0; transform: translate(-50%, -48%); } to { opacity: 1; transform: translate(-50%, -50%); } }
+  }
+  @media (min-width: 1024px) and (prefers-reduced-motion: reduce) { .v-sheet.pa-sheet.v-sheet--side { animation: none; } }
   @media (prefers-reduced-motion: reduce) { .pa-root .sh-tabs-row { transition: none; } }
   [data-v-motion='reduce'] .pa-root .sh-tabs-row { transition: none; }
 `;

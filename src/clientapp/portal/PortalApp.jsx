@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { uiStyles, ToastProvider, useToast, Fab, IconButton, Button, ErrorState, Card, EmptyState, Reveal } from '../../ui';
+import { uiStyles, ToastProvider, useToast, Fab, IconButton, Button, ErrorState, Card, EmptyState, Reveal, Spinner, useMediaQuery } from '../../ui';
 import TabBar, { tabBarStyles } from '../../shell/TabBar';
 import { useEdgeBack, edgeBackStyles } from '../../shell/useEdgeBack';
 import { portalParentOf, portalChromeOf, portalTabOf } from '../../shell/backTree';
 import { useHead } from '../../marketing/useHead';
 import { COPY } from '../../shared/copy';
-import { PORTAL_TABS, cardsByTab } from '../../lib/portalApp';
-import { PortalCtx, ScreenSkeleton } from './parts';
+import { PORTAL_TABS, cardsByTab, brandPrimary, offlineLine } from '../../lib/portalApp';
+import { PortalCtx, ScreenSkeleton, usePullRefresh, PULL_COMMIT } from './parts';
+import Side from './Side';
 import { portalStyles } from './portal.styles';
 import Home from './Home';
 import Project from './Project';
@@ -37,6 +38,9 @@ import Blocks, { MainHead, BizHead, layoutTabs } from './blocks';
  * portal (`hasMain`), Back labelled All businesses; `root` is the app's own root, for the Main portal and the other businesses. */
 const C = COPY.clientApp.portal;
 const LAST = new Map(); // the last answer per door, in memory: a repeat visit paints at once and reads again
+const LAST_AT = new Map(); // when that answer was read, for the offline line
+/** The Main portal's door for a business read (?biz= dropped): the account's businesses for the sidebar. */
+const mainApiOf = (api) => api.replace(/([?&])biz=[^&]*&?/, '$1').replace(/[?&]$/, '');
 
 export default function PortalApp(props) {
   return <ToastProvider><Portal {...props} /></ToastProvider>;
@@ -74,7 +78,7 @@ function Portal({ api = '/api/portal', base = '', root = base, hasMain = false, 
         if (r.status === 401) { LAST.delete(api); if (onSignIn) onSignIn(); else setState('expired'); return; }
         if (r.status === 404) { LAST.delete(api); setState('expired'); return; }
         if (!r.ok) { if (!had) setState('failed'); return; }
-        const d = await r.json(); LAST.set(api, d); setData(d); setState('ready');
+        const d = await r.json(); LAST.set(api, d); LAST_AT.set(api, new Date().toISOString()); setData(d); setState('ready');
       })
       .catch(() => { if (live && !had) setState('failed'); });
     return () => { live = false; };
@@ -109,6 +113,25 @@ function Portal({ api = '/api/portal', base = '', root = base, hasMain = false, 
   const ctx = useMemo(() => ({ api, data, client: data?.client || {}, groups, byId: groups.byId, readOnly, go, goApp, back, post, reload, openSheet, toast, settingsPath, onSignedOut, ready: state === 'ready' && !!data }),
     [api, data, groups, readOnly, go, goApp, back, post, reload, openSheet, toast, settingsPath, onSignedOut, state]);
 
+  /* A computer (1024 and up): the sidebar replaces the pill and the Fab, and a business shows the account's other businesses.
+     A business read does not carry them, so the Main portal's read is used (the one already in memory, else one read). */
+  const wide = useMediaQuery('(min-width: 1024px)');
+  const mainApi = hasMain ? mainApiOf(api) : '';
+  const [acct, setAcct] = useState(() => (mainApi ? LAST.get(mainApi)?.account || null : null));
+  useEffect(() => {
+    if (!wide || !mainApi || acct) return undefined;
+    let live = true;
+    fetch(mainApi, { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).then(d => { if (live && d?.account) { LAST.set(mainApi, d); setAcct(d.account); } }).catch(() => {});
+    return () => { live = false; };
+  }, [wide, mainApi, acct]);
+  const account = data?.account || acct;
+  const bizId = (/\/b\/([A-Za-z0-9_-]{1,64})/.exec(base) || [])[1] || '';
+  /* The business colour drives the strip, the badge, the current tab and steps; the primary button only when white reads on it. */
+  const brand = look?.color || '';
+  const primary = brandPrimary(brand);
+  /* Pull to refresh on every Home (a tab root at its first tab), never in Rob's preview. */
+  const atHome = !focused && (layout ? lTab === layout.tabs[0] : tab === 'home');
+  const pull = usePullRefresh(atHome && !readOnly && state === 'ready', reload);
   const firstTab = !layout || lTab === layout.tabs[0];
   const title = layout ? (firstTab ? '' : lTab.name) : { project: 'Project', money: 'Money', files: 'Files' }[tab];
   /* Custom forms: /forms/:id is the form screen, focused, backing to Home (src/clientapp/forms/). */
@@ -126,28 +149,42 @@ function Portal({ api = '/api/portal', base = '', root = base, hasMain = false, 
   else if (tab === 'files') body = <Files />;
   else body = <Home />;
 
+  const deskTitle = focused ? '' : title || (layout ? (data?.account ? 'Home' : lTab?.name || 'Home') : 'Home');
+  const rootStyle = { ...(brand ? { '--pa-brand': brand } : {}), ...(primary ? { '--pa-primary': primary } : {}) };
   return (
     <PortalCtx.Provider value={ctx}>
       <div className={`lay-root pa-root${focused ? ' is-focused' : ''}`} data-v-type="crm" data-v-theme="dark" data-chrome={chrome} data-tab={rel === '/you' ? 'you' : tab} data-preview={readOnly ? 'true' : undefined}
-        data-portal={data?.account ? 'main' : look ? 'business' : undefined} data-tabs={tabs.length >= 2 ? undefined : 'one'}>
-        {look && <div className="pa-bizbar" style={look.color ? { '--pa-brand': look.color } : undefined} aria-hidden="true" />}
-        <div className="pa-col">
-          {hasMain && !focused && <Button variant="ghost" size="sm" icon="ChevronLeft" onClick={() => goApp('/')} className="pa-allbiz">{C.allBusinesses}</Button>}
+        data-portal={data?.account ? 'main' : look ? 'business' : undefined} data-tabs={tabs.length >= 2 ? undefined : 'one'} data-brand={brand ? 'true' : undefined} data-primary={primary ? 'brand' : 'kit'} style={rootStyle}>
+        {wide && (
+          <Side client={data?.client || {}} businesses={account?.businesses || []} current={bizId} atMain={!!data?.account && !focused} atYou={rel === '/you'} tabs={tabs.length >= 2 ? tabs : []} tab={focused ? '' : tab}
+            go={go} goApp={goApp} readOnly={readOnly} onMessage={() => openSheet('message')} settingsPath={settingsPath} onSignedOut={onSignedOut} />
+        )}
+        <div className={`pa-col${look && hasMain ? ' pa-col--push' : ''}`} key={base}>
+          {look && <div className="pa-bizbar" aria-hidden="true" />}
+          {pull > 0 && <div className="pa-pull" style={{ height: `${pull}px` }} role="status" aria-label={pull >= PULL_COMMIT * 0.5 + 16 ? 'Release to refresh' : 'Pull to refresh'}><Spinner size={20} aria-hidden="true" /></div>}
+          {hasMain && !focused && <Button variant="ghost" size="md" icon="ChevronLeft" onClick={() => goApp('/')} className="pa-allbiz">{C.allBusinesses}</Button>}
+          {!focused && (
+            <header className="pa-desk-top">
+              <h1 className="pa-desk-title">{deskTitle}</h1>
+              {!readOnly && <Button variant="secondary" icon="Calendar" onClick={() => openSheet('book')} className="pa-desk-book">Book a call</Button>}
+              {!readOnly && <Button icon="MessageCircle01" onClick={() => openSheet('message')} className="pa-msg pa-desk-msg">Message Rob</Button>}
+            </header>
+          )}
           {(focused || title) && (
             <header className="pa-top">
-              {focused ? <IconButton icon="ChevronLeft" label="Back" onClick={back} className="pa-back" /> : <span className="pa-top-end" aria-hidden="true" />}
+              {focused ? <IconButton icon="ChevronLeft" label="Back" title="Back" onClick={back} className="pa-back" /> : <span className="pa-top-end" aria-hidden="true" />}
               <h1 className="pa-top-title">{focused ? focusTitle : title}</h1>
               <span className="pa-top-end" aria-hidden="true" />
             </header>
           )}
           {readOnly && <aside className="pa-preview" aria-label="Preview"><p className="pa-preview-text">{C.preview}</p></aside>}
-          {!online && <p className="pa-offline" role="status">{C.offline}</p>}
+          {!online && <p className="pa-offline" role="status">{offlineLine(LAST_AT.get(api))}</p>}
           <main key={rel} className="pa-main" aria-label={focused ? focusTitle : title || 'Home'}>
             <Reveal className="pa-screen">{body}</Reveal>
           </main>
         </div>
-        <TabBar tabs={tabs.length >= 2 ? tabs : []} activeId={tab} counts={{}} countsLoading={false} onGo={(id) => go(tabs.find(t => t.id === id)?.path || '/')} hidden={focused}
-          fab={readOnly ? null : <Fab label="Message Rob" icon="MessageCircle01" className="pa-fab" onClick={() => openSheet('message')} />} />
+        <TabBar tabs={tabs.length >= 2 ? tabs : []} activeId={tab} counts={{}} countsLoading={false} onGo={(id) => go(tabs.find(t => t.id === id)?.path || '/')} hidden={focused || wide}
+          fab={readOnly ? null : <Fab label="Message Rob" icon="MessageCircle01" className="pa-fab pa-msg" onClick={() => openSheet('message')} />} />
         {!readOnly && <Sheets sheet={sheet} onClose={closeSheet} />}
         <style>{uiStyles + edgeBackStyles + tabBarStyles + portalStyles}</style>
       </div>

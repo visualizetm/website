@@ -7,8 +7,8 @@ A new session reads this first and resumes from the last finished milestone. Dec
 | Pre-work: the portal builder's carried checks (preship, scenes, 26b, 26d, the Home fit clock, Reduce motion proof) | done (forms-guard-proof GUARD_BUILT=1: 29 of 29) | 0df83aa |
 | M1 Meetings | done | 9257c61 |
 | M2 Linked businesses and the builder fixes | done | e02531b |
-| M3 Share data and door | done | see git log (Portal fixes M3) |
-| M4 Screens and the app layout | not started | |
+| M3 Share data and door | done | 11f2b92 |
+| M4 Screens and the app layout | done | see git log (Portal fixes M4) |
 | M5 Proof and docs | not started | |
 
 ## M1 (done)
@@ -34,3 +34,11 @@ A new session reads this first and resumes from the last finished milestone. Dec
 - api/_routes/forms.js: PATCH ?a=share, PATCH ?a=seen, every admin answer through adminForm (no pinEnc; the digits on GET ?id and the share op only), newCount on the list.
 - api/_routes/portal-public.js: share_toggle, share_pin_new, share_view_pin (Rob's Let them manage it, her own collect form). api/_lib/portalAccount.js blockData: collected and the share (no PIN) on a collect form. backup.js drops pinEnc.
 - scripts/form-share-test.mjs (72 checks) and scripts/form-share-guard-proof.mjs (28 of 28). Rerun green: forms-test 113, portal-test 327, client-app-test 91, security-test, routing-test 164, portal-blocks-test 154, client-app-guard-proof 18 of 18, forms-guard-proof (GUARD_BUILT=0) all, portal-builder-guard-proof 27 of 27, portal-guard-proof 159 of 159.
+
+## M4 (done)
+- The share page src/clientapp/share/ (SharePage.jsx, share.styles.js) at /f/:token on the app host: loading, closed, failed, full, PIN (one numeric input over four boxes), the form with Your name, Sent. Thank you., Add another, I'm done; the draft per token on the device.
+- Sharon's Collected (the count at 34, n from your team, the rows, Add one yourself) and Let your team add some (switch, link, PIN behind Show, Text it to my team, Copy link and PIN, New PIN behind a confirm) in src/clientapp/portal/blocks.jsx.
+- Rob's Share by link card, From pill, New dot, Mark all seen and Copy as prompt (consented only) in src/pages/AdminFormBuilder.jsx over src/lib/formShareView.js; formsApi.share and formsApi.seen.
+- The app layout: src/clientapp/portal/Side.jsx (264 sidebar at 1024 and up), the top bar, two columns by block type, the sheet as a 520 dialog, the brand primary with its fallback, pull to refresh, the push in from the right, the offline line, Made by Visualize.; portal.styles.js at phone, tablet and computer.
+- The builder's three panes at 1100 and up (her app list, the blocks with the editor inline, the preview with Phone and Computer).
+- Tests: scripts/form-share-ui-test.mjs (123 at 390 and 1280: Sharon, a team member, Rob), scripts/portal-desk-test.mjs (80: pure, the sidebar at 1024 and up, the primary fallback, the dialog, the builder). Audit screens added: mkt-portal-main-dialog, mkt-portal-collected, mkt-share-pin, -pin-wrong, -pin-locked, -form, -missing, -sent, -closed.

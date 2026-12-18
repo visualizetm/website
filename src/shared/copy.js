@@ -613,7 +613,7 @@ export const COPY = {
   /* The client app (src/clientapp): this copy speaks to the client, in Rob's own voice ("I", never "we"). */
   /* The portal builder (/clients/:id/portal): Rob's words. The client is "they" here, whoever they are. */
   portalBuilder: {
-    title: 'Portal', preview: 'Preview', previewOf: (n) => `Preview of ${n}`, main: 'Main portal', mainLine: 'What they see first, every business on it',
+    title: 'Portal', preview: 'Preview', previewOf: (n) => `Preview of ${n}`, previewSize: 'Preview size', phone: 'Phone', computer: 'Computer', main: 'Main portal', mainLine: 'What they see first, every business on it',
     portals: (n) => `${n}'s portals`, homeLine: 'Holds the code', linkedLine: 'On the same app', showing: 'Showing', hidden: 'Hidden',
     addBusiness: 'Add a business', editing: 'Editing', details: 'Business details', headerText: 'Header text', done: 'Done',
     greet: 'Greeting', intro: 'The line under it', introPh: 'Everything across your businesses, in one place.',
@@ -672,6 +672,15 @@ export const COPY = {
       payCard: 'Pay with card or Apple Pay', payOther: 'For Zelle, Cash App or Venmo, I mark it paid as soon as it lands.',
       tickedUndo: (t) => `Done: ${t}.`, untickedUndo: (t) => `Not done: ${t}.`,
       formStart: 'Start', formKeep: 'Keep going', formView: 'View what you sent', formHow: 'How far you are',
+      /* Collected and Let your team add some (portal fixes, M4): a collect form's answers and its share link, on her form block. */
+      collected: 'Collected', fromTeam: (n) => `${n} from your team`, fromYou: 'from you', fromWho: (who) => `from ${who}`, addYourself: 'Add one yourself',
+      collectedNone: 'Nothing yet. Add the first one yourself, or let your team add some.',
+      shareTitle: 'Let your team add some', shareOn: 'Team link on', shareLine: 'Anyone with the link and the PIN can add one. They never see the others.',
+      shareLink: 'Link', sharePin: 'PIN', pinShow: 'Show', pinHide: 'Hide', pinHidden: 'Hidden',
+      textTeam: 'Text it to my team', copyBoth: 'Copy link and PIN', newPin: 'New PIN', copied: 'Link and PIN copied.',
+      newPinLine: 'A new PIN stops the old one right away. Your own code never changes.', newPinDone: 'New PIN ready. Send it to your team.',
+      newPinAsk: 'Make a new PIN?', newPinBody: 'Anyone using the old one is stopped right away. Your own code never changes.',
+      shareOff: 'Team link off.', shareOnDone: 'Team link on.', shareMsg: (biz, title, link, pin) => `${title} for ${biz}: ${link} PIN ${pin}`, shareMsgOpen: (biz, title, link) => `${title} for ${biz}: ${link}`, copyLink: 'Copy the link',
       stepOf: (n, m) => `Step ${n} of ${m}`, stepsAria: (n, m, label) => `Step ${n} of ${m}: ${label}`,
       fileAsk: 'I have a file for you: ',
     },
@@ -706,6 +715,21 @@ export const COPY = {
       closed: { title: 'This form is closed.', lead: 'It may be answered already. Anything else I need shows on Home.', home: 'Back to Home' },
       elsewhere: { title: 'This form is not on this account.', lead: 'It may be for someone else. If it is yours, sign in with your own phone or email, or message me and I will send it again.', home: 'Back to Home', signOut: 'Not you? Sign out', signingOut: 'Signing out' },
     },
+    /* A form shared by link (portal fixes, M4): the page a client's team opens at /f/:token, no session. It speaks to someone
+       outside the account, so it names whoever shared it and never says "you" about the account. */
+    share: {
+      notOpen: "This link isn't open", notOpenLine: 'Ask whoever sent it for a new link.',
+      full: 'This form is full.', fullLine: 'Thank you. It has all the answers it can take.',
+      shared: (who) => `${who || 'Someone'} shared this with you.`, enterPin: 'Enter the PIN they sent you.',
+      pinLabel: 'PIN, four digits', pinWrong: (left) => `That PIN didn't match. ${left} ${left === 1 ? 'try' : 'tries'} left.`,
+      pinLocked: (m) => `Too many tries. Try again in ${m} minutes.`, checking: 'Checking',
+      yourName: 'Your name', yourNameHint: 'So they know who it came from.',
+      send: (who) => `Send to ${who || 'them'}`, sending: 'Sending',
+      sent: 'Sent. Thank you.', sentLine: (who) => `${who || 'They'} will see it in their app.`, another: 'Add another', done: "I'm done",
+      doneLine: 'All done. You can close this page.', draftKept: 'Your answers stay on this device until you send them.',
+      failed: 'That did not load.', failedLine: 'Check your signal and try again.', sendFailed: 'That did not send. Try again.',
+      expiredPin: 'That took a while, so the PIN needs entering again.',
+    },
     failed: { title: 'That did not load.', lead: 'Check your signal and try again. Nothing was changed.', retry: 'Try again' },
     offline: 'No connection. Check your signal and try again.',
     server: 'Something went wrong on my side. Try again in a minute.',
@@ -715,7 +739,7 @@ export const COPY = {
       install: 'Install', done: 'Done', later: 'Not now',
     },
     settings: {
-      title: 'Settings', back: 'Back', who: (name) => (name ? `Signed in as ${name}` : 'Signed in'),
+      title: 'Settings', back: 'Back', who: (name) => (name ? `Signed in as ${name}` : 'Signed in'), made: 'Made by Visualize.',
       pings: 'Pings', pingsIos: 'Add me to your Home Screen to get pings.', pingsOff: 'This browser cannot get pings. Open me in Safari or Chrome.',
       pingsLine: 'Turn them on from the bell in your planner or the Notifications card in your portal.',
       code: 'Your code', codeLine: 'Forgot it? Text me and I will reset it. You set a new one from the link I send.',

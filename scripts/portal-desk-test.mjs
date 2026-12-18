@@ -1,0 +1,184 @@
+/* The portal as an app on a phone, a tablet and a computer (portal fixes, M4; docs/PORTAL-DESIGN.md, "On a computer"):
+ *
+ *   pure      brandPrimary (white text on the brand colour at 4.5:1 or the kit's Red Deep), blockColumn and splitColumns (the
+ *             columns follow the block type, nothing placed by hand), sizeOf, offlineLine
+ *   sidebar   at 1024 and up the 264px sidebar replaces the tab bar and the Fab: Home only with two or more businesses, the
+ *             businesses with their badges, the open one's tabs nested with aria-current, Message Rob, Settings and Sign out;
+ *             under 1024 the glass tab bar and the 64px Message Rob, and no sidebar
+ *   primary   a business whose colour carries white text paints its primary buttons in it (data-primary="brand"); a pale one
+ *             falls back to the kit (data-primary="kit"); Message Rob stays red either way
+ *   dialog    a sheet on a computer is a centered dialog of 520, Escape closes it and focus goes back to the opener
+ *   builder   three panes at 1440 (her app list, the blocks with the editor inline, the preview with Phone and Computer), one
+ *             column on a phone with Preview in the top bar
+ *
+ *   AUDIT_BASE=http://127.0.0.1:4330 PW_CHROME=/opt/pw-browsers/chromium node scripts/portal-desk-test.mjs
+ *   DESK_SHOTS=<dir> saves the screens. */
+import { chromium } from 'playwright-core';
+import { mockRoutes, appSignIn, acctDb, PORTAL_ACCT_TOKEN } from './audit-fixtures.mjs';
+import { brandPrimary, blockColumn, splitColumns, sizeOf, offlineLine } from '../src/lib/portalApp.js';
+
+const BASE = process.env.AUDIT_BASE || 'http://127.0.0.1:4330';
+const EXE = process.env.PW_CHROME || '/opt/pw-browsers/chromium';
+const SHOTS = process.env.DESK_SHOTS || '';
+let passes = 0; let fails = 0;
+const ok = (c, m) => { if (c) { passes++; console.log(`  ok   ${m}`); } else { fails++; console.log(`  FAIL ${m}`); } };
+const wait = (p, ms = 500) => p.waitForTimeout(ms);
+const count = (loc) => loc.count().catch(() => 0);
+const text = (loc) => loc.first().innerText().catch(() => '');
+const click = (loc, t = 4000) => loc.first().click({ timeout: t }).then(() => true).catch(() => false);
+const go = (p, path) => p.goto(BASE + path, { waitUntil: 'domcontentloaded', timeout: 15000 }).catch(() => {});
+const shot = async (p, name, width) => { if (!SHOTS) return; await wait(p, 700); await p.screenshot({ path: `${SHOTS}/desk-${name}-${width}.png` }).catch(() => {}); };
+
+console.log('# pure');
+ok(brandPrimary('#047857') === '#047857', 'a deep green carries white text: the brand is the primary');
+ok(brandPrimary('#6d28d9') === '#6d28d9', 'a deep purple carries white text');
+ok(brandPrimary('#facc15') === '' && brandPrimary('#a3e635') === '' && brandPrimary('#ffffff') === '', 'yellow, lime and white fall back to the kit');
+ok(brandPrimary('') === '' && brandPrimary('javascript:alert(1)') === '' && brandPrimary('red') === '', 'no colour, junk and a name fall back');
+ok(brandPrimary('#e11d48') === '#e11d48' && brandPrimary('#0ea5e9') === '', 'the line is 4.5:1 (rose passes, sky does not)');
+ok(blockColumn({ type: 'steps' }) === 'right' && blockColumn({ type: 'button' }) === 'right' && blockColumn({ type: 'card', ref: 'meetings' }) === 'right' && blockColumn({ type: 'card', ref: 'files' }) === 'right', 'steps, buttons, the next call and files go right');
+ok(blockColumn({ type: 'heading' }) === 'left' && blockColumn({ type: 'tasks' }) === 'left' && blockColumn({ type: 'form' }) === 'left' && blockColumn({ type: 'card', ref: 'projects' }) === 'left', 'headings, tasks, forms and projects go left');
+const sc = splitColumns([{ id: 'a', type: 'heading' }, { id: 'b', type: 'steps' }, { id: 'c', type: 'tasks' }, { id: 'd', type: 'button' }]);
+ok(sc.left.map(b => b.id).join() === 'a,c' && sc.right.map(b => b.id).join() === 'b,d', 'splitColumns keeps the order inside each column');
+ok(sizeOf(390) === 'phone' && sizeOf(767) === 'phone' && sizeOf(768) === 'tablet' && sizeOf(1023) === 'tablet' && sizeOf(1024) === 'computer', 'sizeOf: under 768 a phone, to 1023 a tablet, 1024 and up a computer');
+ok(offlineLine('') === "You're offline. Showing what was saved." && /^You're offline\. Showing what was saved at \d{1,2}:\d{2}/.test(offlineLine('2026-12-17T20:40:00Z', 'en-US')), 'the offline line, with the last read when there is one');
+
+const browser = await chromium.launch({ executablePath: EXE, args: ['--no-sandbox'] });
+async function session(width, { client = PORTAL_ACCT_TOKEN, color } = {}) {
+  const ctx = await browser.newContext({ viewport: { width, height: width < 768 ? 844 : 900 }, hasTouch: width < 768, serviceWorkers: 'block', deviceScaleFactor: SHOTS ? 2 : 1 });
+  const page = await ctx.newPage();
+  page.setDefaultTimeout(4000);
+  await page.addInitScript(() => { try { localStorage.setItem('vz_theme', 'dark'); localStorage.setItem('vz_boot', '1'); localStorage.setItem('vz_app_a2hs', 'seen'); } catch { /* none */ } });
+  await mockRoutes(page);
+  const lead = acctDb().find(l => l._id === 'L41');
+  if (lead) lead.portal.look = { ...lead.portal.look, color: color || '#047857' };
+  if (client !== null) await appSignIn(page, client, BASE);
+  const errors = []; page.on('pageerror', (e) => errors.push(String(e)));
+  return { ctx, page, errors };
+}
+const overflowX = (p) => p.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1).catch(() => true);
+const box = (loc) => loc.first().boundingBox().catch(() => null);
+
+for (const width of [390, 768, 1023, 1024, 1440]) {
+  const desk = width >= 1024;
+  console.log(`\n# ${width}px`);
+  const { ctx, page: p, errors } = await session(width);
+  await go(p, '/app');
+  await p.locator('.pa-root').waitFor({ timeout: 8000 }).catch(() => {});
+  await wait(p, 900);
+  const side = p.locator('.pa-side');
+  if (desk) {
+    const sb = await box(side);
+    ok(await count(side) === 1 && sb && Math.round(sb.width) === 264, `the sidebar, 264 wide (${sb ? Math.round(sb.width) : 0}) [sidebar]`);
+    ok(await count(p.locator('.pa-root .sh-tabs:visible, .pa-root .pa-fab:visible')) === 0, 'no tab bar and no Fab [sidebar]');
+    const st = await text(side);
+    ok(/Sharon/.test(st) && /Home/.test(st) && /Businesses/.test(st) && /Legacy Therapy/.test(st) && /Thomas Trucking/.test(st), 'the name, Home (two businesses), Businesses with each one [sidebar]');
+    ok(await count(side.getByRole('button', { name: 'Message Rob' })) + await count(side.getByRole('link', { name: 'Message Rob' })) >= 1 && /Settings/.test(st) && /Sign out/.test(st), 'Message Rob, Settings and Sign out at the foot [sidebar]');
+    ok(await count(side.locator('[aria-current="page"]')) === 1, 'the current place carries aria-current [sidebar]');
+    const top = p.locator('.pa-desk-top');
+    const tb = await box(top);
+    ok(await count(top) === 1 && tb && Math.round(tb.height) === 64 && await count(top.getByRole('button', { name: 'Book a call' })) === 1 && await count(top.getByRole('button', { name: 'Message Rob' })) === 1, `the top bar, 64 tall, Book a call and Message Rob (${tb ? Math.round(tb.height) : 0}) [sidebar]`);
+    const fs = await top.locator('h1').first().evaluate(el => parseFloat(getComputedStyle(el).fontSize)).catch(() => 0);
+    ok(fs === 30, `the title at 30 (${fs}) [sidebar]`);
+    const col = await box(p.locator('.pa-col'));
+    ok(col && col.width <= 1040 + 1, `the content at most 1040 wide (${col ? Math.round(col.width) : 0}) [sidebar]`);
+    await shot(p, 'main', width);
+    await click(side.getByText('Thomas Trucking'));
+    await wait(p, 900);
+    ok(/\/app\/b\/L41/.test(p.url()) && await count(side.locator('.pa-side-tabs, [data-side-tabs]')) >= 1, 'a business opens with its tabs nested under it [sidebar]');
+    ok(await count(p.locator('.pa-cols')) === 1 && await count(p.locator('.pa-cols [data-col="right"] [data-block="steps"], .pa-cols [data-col="right"] .pa-steps')) >= 1, 'two columns, the steps on the right [sidebar]');
+    await shot(p, 'biz', width);
+  } else {
+    ok(await count(side) === 0, 'no sidebar under 1024 [sidebar]');
+    const fab = p.locator('.pa-root .pa-fab:visible');
+    const fb = await box(fab);
+    ok(await count(fab) === 1 && fb && Math.round(fb.height) === 64, `Message Rob, 64 tall (${fb ? Math.round(fb.height) : 0}) [sidebar]`);
+    ok(await count(p.locator('.pa-root .sh-tabs-glass:visible')) === 0, 'Main has one tab, so no tab bar pill [sidebar]');
+    await shot(p, 'main', width);
+    await go(p, '/app/b/L41');
+    await p.locator('.pa-root[data-portal="business"]').waitFor({ timeout: 8000 }).catch(() => {});
+    await wait(p, 900);
+    const pill = p.locator('.pa-root .sh-tabs-glass:visible');
+    const pb = await box(pill);
+    const fb2 = await box(p.locator('.pa-root .pa-fab:visible'));
+    ok(await count(pill) === 1 && pb && Math.round(pb.height) === 64, `a business with two tabs: the glass pill, 64 tall (${pb ? Math.round(pb.height) : 0}) [sidebar]`);
+    const gap = await p.evaluate(() => { const el = document.querySelector('.pa-root .sh-tabs-glass'); return el ? Math.round(window.innerHeight - el.getBoundingClientRect().bottom) : -1; }).catch(() => -1);
+    ok(gap === 22, `22 above the bottom edge plus the safe area (${gap}) [sidebar]`);
+    if (width >= 768) { const rb = await box(p.locator('.pa-root .sh-tabs-row')); ok(rb && rb.width <= 480 + 1, `the tab bar is 480 at most on a tablet (${rb ? Math.round(rb.width) : 0}) [sidebar]`); }
+    ok(await count(p.locator('.pa-root .sh-tabs [aria-current="page"]')) === 1, 'the current tab carries aria-current [sidebar]');
+    const lbl = await p.locator('.pa-root .sh-tab').first().evaluate(el => { const l = el.querySelector('.sh-tab-label, span:last-child'); const i = el.querySelector('svg'); return [l ? parseFloat(getComputedStyle(l).fontSize) : 0, i ? Math.round(i.getBoundingClientRect().width) : 0]; }).catch(() => [0, 0]);
+    ok(lbl[0] === 11 && lbl[1] === 20, `a 20px icon over an 11px label (${lbl.join(', ')}) [sidebar]`);
+    ok(fb2 && pb && Math.abs((fb2.y + fb2.height / 2) - (pb.y + pb.height / 2)) < 2, 'Message Rob sits beside the pill [sidebar]');
+    await shot(p, 'biz', width);
+  }
+  ok(!(await overflowX(p)) && errors.length === 0, `no sideways scroll and no page errors (${errors.join('; ').slice(0, 120)})`);
+  await ctx.close();
+}
+
+/* The primary: the brand when it carries white text, the kit when it does not; Message Rob stays red. */
+console.log('\n# primary');
+for (const [color, want] of [['#047857', 'brand'], ['#facc15', 'kit']]) {
+  const { ctx, page: p } = await session(1440, { color });
+  await go(p, '/app/b/L41');
+  await p.locator('.pa-root[data-portal="business"]').waitFor({ timeout: 8000 }).catch(() => {});
+  await wait(p, 700);
+  const dp = await p.locator('.pa-root').first().getAttribute('data-primary').catch(() => '');
+  ok(dp === want, `${color}: data-primary="${want}" (${dp}) [primary]`);
+  const bg = await p.locator('.pa-col .v-btn--primary:not(.pa-msg)').first().evaluate(el => getComputedStyle(el).backgroundColor).catch(() => '');
+  const msg = await p.locator('.pa-desk-top .pa-msg').first().evaluate(el => getComputedStyle(el).backgroundColor).catch(() => '');
+  const red = await p.evaluate(() => { const d = document.createElement('div'); d.style.background = 'var(--v-red-hover)'; document.querySelector('.pa-root').appendChild(d); const c = getComputedStyle(d).backgroundColor; d.remove(); return c; }).catch(() => '');
+  if (want === 'brand') ok(bg === 'rgb(4, 120, 87)', `the primary button is the brand green (${bg}) [primary]`);
+  else ok(bg === red, `the primary button falls back to Red Deep (${bg} vs ${red}) [primary]`);
+  ok(msg === red, `Message Rob stays red (${msg}) [primary]`);
+  await ctx.close();
+}
+
+/* A sheet on a computer: a centered dialog of 520, Escape closes it, focus goes back. */
+console.log('\n# dialog');
+{
+  const { ctx, page: p } = await session(1440);
+  await go(p, '/app');
+  await p.locator('.pa-desk-top').waitFor({ timeout: 8000 }).catch(() => {});
+  await wait(p, 700);
+  const opener = p.locator('.pa-desk-top').getByRole('button', { name: 'Message Rob' });
+  await click(opener); await wait(p, 600);
+  const sheet = p.locator('.v-sheet').first();
+  const b = await box(sheet);
+  ok(b && Math.round(b.width) === 520 && Math.abs(b.x + b.width / 2 - 720) < 2, `a centered dialog of 520 (${b ? Math.round(b.width) : 0}) [dialog]`);
+  const shadow = await sheet.evaluate(el => getComputedStyle(el).boxShadow).catch(() => 'none');
+  ok(shadow && shadow !== 'none', 'with a shadow (only sheets and dialogs carry one) [dialog]');
+  await shot(p, 'dialog', 1440);
+  await p.keyboard.press('Escape'); await wait(p, 600);
+  ok(await count(p.locator('.v-sheet')) === 0, 'Escape closes it [dialog]');
+  ok(await opener.evaluate(el => el === document.activeElement).catch(() => false), 'and focus goes back to Message Rob [dialog]');
+  await ctx.close();
+}
+
+/* The builder: three panes at 1440, one column on a phone with Preview in the top bar. */
+console.log('\n# builder');
+for (const width of [1440, 390]) {
+  const { ctx, page: p, errors } = await session(width, { client: null });
+  await go(p, '/admin/clients/L40/portal');
+  await wait(p, 2000);
+  const wrap = p.locator('.ptb-wrap');
+  if (width >= 1100) {
+    ok(await wrap.first().getAttribute('data-panes').catch(() => '') === '3', 'three panes at 1440 [builder]');
+    const panes = await p.evaluate(() => [...document.querySelectorAll('.ptb-wrap.is-split > *')].map(el => Math.round(el.getBoundingClientRect().width))).catch(() => []);
+    ok(panes.length === 3 && panes[0] === 300 && panes[1] <= 440 && panes[2] >= 280, `left 300, the blocks 440 at most, the preview the rest (${panes.join(', ')}) [builder]`);
+    ok(await count(p.locator('iframe.ptb-pv-frame')) === 1 && await count(p.getByRole('radio', { name: 'Phone' })) === 1 && await count(p.getByRole('radio', { name: 'Computer' })) === 1, 'the live preview with Phone and Computer [builder]');
+    await click(p.getByRole('radio', { name: 'Computer' })); await wait(p, 600);
+    const fw = await p.locator('iframe.ptb-pv-frame').first().evaluate(el => el.getAttribute('width') || el.style.width).catch(() => '');
+    ok(/1280/.test(fw), `Computer draws a 1280 wide portal, scaled (${fw}) [builder]`);
+    await click(p.locator('.ptb-row').filter({ hasText: /./ }).first().locator('.v-stretch, button').first()); await wait(p, 600);
+    ok(await count(p.locator('[data-inline-editor]')) <= 1 && await count(p.locator('.v-sheet')) === 0, 'a block opens its editor inline, not in a sheet [builder]');
+    await shot(p, 'builder', width);
+  } else {
+    ok(await wrap.first().getAttribute('data-panes').catch(() => '') !== '3', 'one column on a phone [builder]');
+    ok(await count(p.getByRole('button', { name: /^Preview/ })) >= 1, 'Preview in the top bar [builder]');
+  }
+  ok(!(await overflowX(p)) && errors.length === 0, `no sideways scroll and no page errors (${errors.join('; ').slice(0, 120)}) [builder]`);
+  await ctx.close();
+}
+
+await browser.close();
+console.log(`\n${passes} passed, ${fails} failed`);
+process.exit(fails ? 1 : 0);

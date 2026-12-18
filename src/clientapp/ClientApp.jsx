@@ -22,6 +22,7 @@ import { relOf, rememberNext, safeNext, takeNext } from './nextPath';
  *   /planner/:token   the same door for the planner's link
  *   /planner          the planner of the signed in client
  *   /settings         the panel's settings, Sign out at the bottom
+ *   /f/:token         a form shared by link (portal fixes): the client's team answers it with a PIN, no session and no sign in
  *   /t/:tab           a tab of a portal Rob built (portal builder)
  *   /b/:biz/...       one business on a Main portal (portal builder): its own portal app over /api/portal?biz=, the same
  *                     tabs, forms and You under its own base, and Back to All businesses
@@ -31,6 +32,7 @@ import { relOf, rememberNext, safeNext, takeNext } from './nextPath';
 const PortalApp = lazy(() => import('./portal/PortalApp'));
 const Planner = lazy(() => import('../pages/Planner'));
 const Settings = lazy(() => import('./Settings'));
+const SharePage = lazy(() => import('./share/SharePage'));
 const Boot = () => <LogoSpinner layout="page" className="client-boot" />;
 /* The portal and the planner sit in the page's one main landmark, as they did as standalone pages. */
 const InMain = ({ children }) => <main className="page-shell page-fade">{children}</main>;
@@ -119,6 +121,7 @@ export default function ClientApp() {
           {/* The portal builder: a built tab, and one business on a Main portal with everything under it. */}
           <Route path={appPath('/t/:tab')} element={tabRoute(portalApp)} />
           <Route path={appPath('/b/:biz/*')} element={tabRoute(!me?.portal ? <Navigate to={appPath('/planner')} replace /> : <BusinessApp signInAgain={signInAgain} signedOut={signedOut} />)} />
+          <Route path={`${APP_BASE}/f/:token`} element={<SharePage />} />
           <Route path={`${APP_BASE}/c/:token`} element={gate(<TokenDoor me={me} onSignedIn={signedIn} />)} />
           <Route path={`${APP_BASE}/planner/:token`} element={gate(<TokenDoor me={me} onSignedIn={signedIn} />)} />
           <Route path={`${APP_BASE}/planner`} element={gate(me?.signedIn ? <InMain><Planner api="/api/planner" onSignIn={signInAgain} back={me.portal ? appPath('/') : ''} settingsHref={appPath('/settings')} textRob={me.textRob || ''} /></InMain> : <Navigate to={appPath('/')} replace />)} />

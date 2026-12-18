@@ -26,6 +26,7 @@ import { availabilityFor, lackingOf } from '../api/_lib/email/send.js';
 import { invoicesOf } from '../api/_lib/invoices.js';
 import { isWeakCode, codeShape } from '../src/shared/clientCode.js';
 import { slidesOf } from '../src/shared/slides.js';
+import { formFromTemplate } from '../src/shared/formFields.js';
 import { dealOf } from '../api/_lib/deal.js';
 import { formsStore, formsAdminHandler, formsDoorHandler } from './audit-forms-fixtures.mjs';
 import { sanitizeLayout, sanitizeLook, sanitizeMain, sanitizeTemplates } from '../src/shared/portalBlocks.js';
@@ -764,6 +765,12 @@ export const APP_SET_TOKEN = 'appSETtoken0123456789abcdef';
 export const APP_LOCK_TOKEN = 'appLOCKtoken0123456789abcde';
 /* The portal builder: Sharon's account, a Main portal over two businesses (L40 Legacy Therapy, default tabs; L41 Thomas Trucking, a portal Rob built). */
 export const PORTAL_ACCT_TOKEN = 'prtlACCTtoken0123456789abcd';
+/* A form shared by link (portal fixes, M4): /app/f/SHARE_TOKEN asks for SHARE_PIN; SHARE_OPEN_TOKEN asks for no PIN; any other
+   token is the one "This link isn't open". Five wrong PINs on a page lock it (423, 15 minutes). */
+export const SHARE_TOKEN = 'shrTESTlegacyTestimon1';
+export const SHARE_OPEN_TOKEN = 'shrTESTnoPinRequired01';
+export const SHARE_PIN = '4817';
+export const SHARE_TEAM_PIN = '5290'; // what New PIN answers on Sharon's team card
 export const APP_TOKENS = [PORTAL_TOKEN, APP_PLANNER_TOKEN, APP_CLEAR_TOKEN, APP_CAROUSEL_TOKEN, PORTAL_ACCT_TOKEN];
 export const APP_CODE = '4831';
 export const APP_IDENTIFIER = 'damian@leadbusiness12.example';
@@ -925,6 +932,7 @@ export const ACCT_BIZ = {
         { id: 'b4', type: 'button', title: '', text: '', label: 'Pay the setup fee', action: 'pay', url: '', ref: '' },
         { id: 'b5', type: 'card', title: 'Our next call', text: 'Bring the trailer sizes.', label: '', action: '', url: '', ref: 'meetings' },
         { id: 'b6', type: 'projects', title: '', text: '', label: '', action: '', url: '', ref: '' },
+        { id: 'b11', type: 'form', title: 'What drivers say', text: '', label: '', action: '', url: '', ref: 'FM41t' }, // portal fixes, M4: Collected and the team link
       ] },
       { id: 'money', name: 'Money', icon: 'money', blocks: [
         { id: 'b7', type: 'card', title: '', text: '', label: '', action: '', url: '', ref: 'invoices' },
@@ -933,7 +941,11 @@ export const ACCT_BIZ = {
         { id: 'b10', type: 'button', title: '', text: '', label: 'Leave a review', action: 'review', url: '', ref: '' }, // portal fixes, M2: no review link yet, so it draws nothing on her side
       ] },
     ] },
-    forms: [{ id: 'FM41', title: 'Tell me about the trucks', state: 'progress', pct: 50, repeat: false, due: '2026-12-28' }],
+    forms: [{ id: 'FM41', title: 'Tell me about the trucks', state: 'progress', pct: 50, repeat: false, due: '2026-12-28' },
+      /* Portal fixes, M4: a testimonials form Rob shares by link and lets Sharon manage (the PIN only through share_view_pin). */
+      { id: 'FM41t', title: 'Testimonials', state: 'sent', pct: 100, repeat: true, due: '', collect: true,
+        collected: { count: 3, team: 2, rows: [{ id: 'FR41b', name: 'Dana', quote: 'Thomas Trucking got my load there a day early.', from: 'Dana', at: '2026-12-16T15:00:00.000Z' }, { id: 'FR41c', name: 'M.K.', quote: 'Always on time, always easy to reach.', from: 'Marcus', at: '2026-12-15T15:00:00.000Z' }, { id: 'FR41a', name: 'Sharon', quote: 'We run on time because the paperwork is done.', from: '', at: '2026-12-14T15:00:00.000Z' }] },
+        share: { on: true, link: `https://app.visualizeclients.com/f/${'shrTESTlegacyTestimon1'}`, pinRequired: true, shareable: true } }],
     tasks: { mine: [{ listId: 'tl1', itemId: 'ti1', project: '', text: 'Send me your DOT number', done: false, due: '2026-12-22', owner: '' }, { listId: 'tl1', itemId: 'ti4', project: '', text: 'Pick a trailer wrap colour', done: true, due: '', owner: '' }], rob: [{ id: 'ti2', text: 'Order the trailer wrap', state: 'progress' }, { id: 'ti5', text: 'Set up the logbook site', state: 'next' }, { id: 'ti6', text: 'Logo cleanup', state: 'done' }] },
     projects: [{ name: 'Trailer wrap', stage: 'Design', pct: 40, current: true }],
   },
@@ -1105,6 +1117,9 @@ export async function mockRoutes(page, opts = {}) {
   globalThis.__gcalMockState = opts.gcal || 'not-connected';
   const empty = new Set(opts.empty || []);
   const failing = new Set(opts.fail || []);
+  const shareState = {}; // the share door's PIN tries per token, per page
+  const shareTeam = { on: true, pin: SHARE_PIN, writes: [] }; // Sharon's team card writes, read back by form-share-ui-test
+  page.__shareTeam = shareTeam;
   const delay = opts.delay || 0;
   const session = opts.session === undefined ? true : opts.session;
   const formStore = formsStore(); // custom forms: one store per page (scripts/audit-forms-fixtures.mjs)
@@ -1287,10 +1302,31 @@ export async function mockRoutes(page, opts = {}) {
       if (!t || body.code !== APP_CODE) return r.fulfill({ status: 401, contentType: 'application/json', body: JSON.stringify({ error: 'did not match' }) });
       return done(t);
     }
+    if (a === 'share_open' || a === 'share_pin' || a === 'share_submit') {
+      const tk = m === 'GET' ? u.searchParams.get('token') || '' : String(body.token || '');
+      const notOpen = { status: 404, contentType: 'application/json', body: JSON.stringify({ error: "This link isn't open" }) };
+      if (![SHARE_TOKEN, SHARE_OPEN_TOKEN].includes(tk) || failing.has('share') && a === 'share_open') return r.fulfill(failing.has('share') && [SHARE_TOKEN, SHARE_OPEN_TOKEN].includes(tk) ? fail() : notOpen);
+      const st = shareState[tk] || (shareState[tk] = { wrong: 0, unlocked: tk === SHARE_OPEN_TOKEN });
+      const tmpl = formFromTemplate('testimonials');
+      const form = { ...tmpl, title: 'Testimonials', allowRepeat: false, fields: tmpl.fields.filter(f => f.type !== 'file') };
+      const view = () => ({ title: 'Testimonials', business: 'Thomas Trucking', look: ACCT_LOOKS.L41, sharedBy: 'Sharon', pin: !st.unlocked, full: false, form: st.unlocked ? form : null });
+      if (a === 'share_open') return r.fulfill(json(view()));
+      if (a === 'share_pin') {
+        if (st.wrong >= 5) return r.fulfill({ status: 423, contentType: 'application/json', body: JSON.stringify({ error: 'locked', minutes: 15 }) });
+        if (String(body.pin || '') !== SHARE_PIN) { st.wrong++; return r.fulfill(st.wrong >= 5 ? { status: 423, contentType: 'application/json', body: JSON.stringify({ error: 'locked', minutes: 15 }) } : { status: 401, contentType: 'application/json', body: JSON.stringify({ error: 'did not match', left: 5 - st.wrong }) }); }
+        st.wrong = 0; st.unlocked = true; return r.fulfill(json(view()));
+      }
+      if (!st.unlocked) return r.fulfill({ status: 401, contentType: 'application/json', body: JSON.stringify({ error: 'pin' }) });
+      const ans = body.answers || {};
+      const missing = [...(String(body.senderName || '').trim() ? [] : [{ group: 0, field: 'senderName', label: 'Your name' }]),
+        ...form.fields.filter(f => f.required && (Array.isArray(ans[f.id]) ? !ans[f.id].length : !String(ans[f.id] || '').trim())).map(f => ({ group: 0, field: f.id, label: f.label }))];
+      if (missing.length) return r.fulfill({ status: 400, contentType: 'application/json', body: JSON.stringify({ error: 'answer the questions marked required', missing }) });
+      return r.fulfill(json({ ok: true, line: 'Sent. Thank you.' }));
+    }
     return r.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ error: 'not found' }) });
   });
   /* Client portal: the public /api/portal door by the fixture token; the pin door answers the fixture PIN with an unlock and 401 otherwise. `?pin=1` on the page URL is the audit's way to the locked state. */
-  await page.route('**/api/portal**', async (r) => { const u = new URL(r.request().url()); const token = await appSession(r); if (!token) return r.fulfill(signInFirst()); const acct = token === PORTAL_ACCT_TOKEN; if (token !== PORTAL_TOKEN && !acct) return r.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ error: 'not found' }) }); if (r.request().method() === 'POST') { let body = {}; try { body = JSON.parse(r.request().postData() || '{}'); } catch { body = {}; } if (body.action === 'task_done') { if (!acct) return r.fulfill(json({ ok: true, done: !!body.done, doneAt: body.done ? new Date().toISOString() : '' })); const out = acctTick({ ...body, biz: u.searchParams.has('biz') ? u.searchParams.get('biz') : body.biz }); return r.fulfill({ ...json(out.body), status: out.status }); } if (String(body.action || '').startsWith('form_')) { if (failing.has('forms')) return r.fulfill(fail()); const out = formsDoorHandler(formStore, body, { empty: empty.has('forms') || /[?&]empty=1/.test(page.url()) }); return r.fulfill({ ...json(out.body), status: out.status }); } if (body.action === 'approve') return r.fulfill(json({ ok: true, item: { id: body.id, status: body.decision, note: body.note || '' } })); if (body.action === 'push_on' || body.action === 'push_off') return r.fulfill(json({ ok: true, on: body.action === 'push_on', devices: body.action === 'push_on' ? 1 : 0 })); if (body.action === 'site_change') return r.fulfill(json({ ok: true, recent: [{ id: 'sc3', text: String(body.text || '').slice(0, 80), at: new Date().toISOString(), image: !!body.image, done: false }], line: "Got it. I'll take a look and let you know when it's live." })); if (body.action === 'reorder') return r.fulfill(json({ ok: true, summary: 'order', subtotalText: '$40', line: "Got it. I'll send you a payment link." })); if (body.action === 'message') return r.fulfill(json({ ok: true })); if (body.action === 'review') return r.fulfill(json({ ok: true })); if (body.action === 'call_request') return PORTAL_TIMES().includes(body.start) ? r.fulfill(json({ ok: true, request: body.start })) : r.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ error: 'that time is not open' }) }); const pin = String(body.pin || ''); return pin === PORTAL_PIN ? r.fulfill(json({ unlock: '9999999999999.fixtureunlock' })) : r.fulfill({ status: 401, contentType: 'application/json', body: JSON.stringify({ error: 'That PIN is not it.' }) }); } if (u.searchParams.get('view') === 'times') return r.fulfill(json({ slots: PORTAL_TIMES() })); if (acct) { const out = acctRead(u.searchParams.get('biz') || ''); return out ? r.fulfill(json(out)) : r.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ error: 'not found' }) }); } const locked = page.url().includes('pin=1') && !u.searchParams.get('unlock'); return r.fulfill(json(locked ? PORTAL_PIN_RESOLVE : page.url().includes('paid=1') ? PORTAL_PAID_RESOLVE : (/[?&]empty=1/.test(page.url()) ? PORTAL_EMPTY_RESOLVE : PORTAL_RESOLVE))); });
+  await page.route('**/api/portal**', async (r) => { const u = new URL(r.request().url()); const token = await appSession(r); if (!token) return r.fulfill(signInFirst()); const acct = token === PORTAL_ACCT_TOKEN; if (token !== PORTAL_TOKEN && !acct) return r.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ error: 'not found' }) }); if (r.request().method() === 'POST') { let body = {}; try { body = JSON.parse(r.request().postData() || '{}'); } catch { body = {}; } if (body.action === 'task_done') { if (!acct) return r.fulfill(json({ ok: true, done: !!body.done, doneAt: body.done ? new Date().toISOString() : '' })); const out = acctTick({ ...body, biz: u.searchParams.has('biz') ? u.searchParams.get('biz') : body.biz }); return r.fulfill({ ...json(out.body), status: out.status }); } if (acct && String(body.action || '').startsWith('share_')) { const f = (ACCT_BIZ.L41.forms || []).find(x => x.id === body.id && x.share); if (!f) return r.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ error: 'not found' }) }); if (body.action === 'share_view_pin') return r.fulfill(json({ ok: true, pin: shareTeam.pin })); if (body.action === 'share_pin_new') { shareTeam.pin = SHARE_TEAM_PIN; shareTeam.writes.push('pin_new'); return r.fulfill(json({ ok: true, pin: shareTeam.pin })); } if (body.action === 'share_toggle') { shareTeam.on = body.on === true; shareTeam.writes.push(shareTeam.on ? 'on' : 'off'); return r.fulfill(json({ ok: true, share: { on: shareTeam.on, link: f.share.link, pinRequired: true, shareable: true } })); } return r.fulfill({ status: 400, contentType: 'application/json', body: JSON.stringify({ error: 'bad action' }) }); } if (String(body.action || '').startsWith('form_')) { if (failing.has('forms')) return r.fulfill(fail()); const out = formsDoorHandler(formStore, body, { empty: empty.has('forms') || /[?&]empty=1/.test(page.url()) }); return r.fulfill({ ...json(out.body), status: out.status }); } if (body.action === 'approve') return r.fulfill(json({ ok: true, item: { id: body.id, status: body.decision, note: body.note || '' } })); if (body.action === 'push_on' || body.action === 'push_off') return r.fulfill(json({ ok: true, on: body.action === 'push_on', devices: body.action === 'push_on' ? 1 : 0 })); if (body.action === 'site_change') return r.fulfill(json({ ok: true, recent: [{ id: 'sc3', text: String(body.text || '').slice(0, 80), at: new Date().toISOString(), image: !!body.image, done: false }], line: "Got it. I'll take a look and let you know when it's live." })); if (body.action === 'reorder') return r.fulfill(json({ ok: true, summary: 'order', subtotalText: '$40', line: "Got it. I'll send you a payment link." })); if (body.action === 'message') return r.fulfill(json({ ok: true })); if (body.action === 'review') return r.fulfill(json({ ok: true })); if (body.action === 'call_request') return PORTAL_TIMES().includes(body.start) ? r.fulfill(json({ ok: true, request: body.start })) : r.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ error: 'that time is not open' }) }); const pin = String(body.pin || ''); return pin === PORTAL_PIN ? r.fulfill(json({ unlock: '9999999999999.fixtureunlock' })) : r.fulfill({ status: 401, contentType: 'application/json', body: JSON.stringify({ error: 'That PIN is not it.' }) }); } if (u.searchParams.get('view') === 'times') return r.fulfill(json({ slots: PORTAL_TIMES() })); if (acct) { const out = acctRead(u.searchParams.get('biz') || ''); return out ? r.fulfill(json(out)) : r.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ error: 'not found' }) }); } const locked = page.url().includes('pin=1') && !u.searchParams.get('unlock'); return r.fulfill(json(locked ? PORTAL_PIN_RESOLVE : page.url().includes('paid=1') ? PORTAL_PAID_RESOLVE : (/[?&]empty=1/.test(page.url()) ? PORTAL_EMPTY_RESOLVE : PORTAL_RESOLVE))); });
   await page.route('**/api/review**', (r) => { const u = new URL(r.request().url()); const token = u.searchParams.get('token') || ''; if (token !== REVIEW_TOKEN) return r.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ error: 'not found' }) }); if (r.request().method() === 'POST') return r.fulfill(json({ ok: true })); return r.fulfill(json(REVIEW_RESOLVE)); });
   await page.route('**/api/admin/analytics**', (r) => { if (failing.has('analytics')) return r.fulfill(fail()); const range = new URL(r.request().url()).searchParams.get('range') || 'month'; return r.fulfill(json(empty.has('analytics') ? computeAnalytics([], [], { range }) : computeAnalytics(leads, projects, { range }))); });
   await page.route('**/api/admin/lists**', (r) => {

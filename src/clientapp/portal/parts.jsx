@@ -1,4 +1,4 @@
-import { createContext, useContext } from 'react';
+import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { Card, Icon, SkeletonBlock, SkeletonText, EmptyState } from '../../ui';
 import { safeHref } from '../../lib/safeUrl';
 import { normalizeBrandColor, luminance } from '../../shared/color';
@@ -74,3 +74,30 @@ export function ScreenSkeleton({ blocks = 3, hello = false }) {
 export const TabEmpty = ({ icon, title, line, action }) => <Card className="pa-sec"><EmptyState size="sm" icon={icon} title={title} description={line} action={action} /></Card>;
 
 export const copyText = async (text) => { try { await navigator.clipboard.writeText(text); return true; } catch { return false; } };
+
+/** Pull to refresh on a Home (portal fixes, M4): a touch that starts at the very top of the page and pulls down past 64px reloads;
+ *  less springs back. Only a vertical pull from scroll position 0 counts, so a list's own scroll and a sideways swipe are untouched.
+ *  Its visible equivalent is the reload the app does on every open. Returns how far the page is pulled, for the indicator. */
+export const PULL_COMMIT = 64;
+export function usePullRefresh(enabled, onRefresh) {
+  const [pull, setPull] = useState(0);
+  const live = useRef(onRefresh); live.current = onRefresh;
+  useEffect(() => {
+    if (!enabled) return undefined;
+    let g = null;
+    const start = (e) => { if (e.touches.length !== 1 || window.scrollY > 0) { g = null; return; } g = { x: e.touches[0].clientX, y: e.touches[0].clientY, dy: 0, on: false }; };
+    const move = (e) => {
+      if (!g) return;
+      const dx = e.touches[0].clientX - g.x; const dy = e.touches[0].clientY - g.y;
+      if (!g.on) { if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy)) { g = null; return; } if (dy < 8) return; g.on = true; }
+      g.dy = Math.max(0, Math.min(96, dy * 0.5)); setPull(g.dy);
+    };
+    const end = () => { if (g?.on && g.dy >= PULL_COMMIT * 0.5 + 16) live.current?.(); g = null; setPull(0); };
+    window.addEventListener('touchstart', start, { passive: true });
+    window.addEventListener('touchmove', move, { passive: true });
+    window.addEventListener('touchend', end);
+    window.addEventListener('touchcancel', end);
+    return () => { window.removeEventListener('touchstart', start); window.removeEventListener('touchmove', move); window.removeEventListener('touchend', end); window.removeEventListener('touchcancel', end); };
+  }, [enabled]);
+  return pull;
+}
