@@ -86,8 +86,9 @@ export function Board({ posts, client, ctx, onOpen, onMove, readOnly, phone, pic
       </Stack>
     );
   }
+  /* The wrap is the board's container: the columns give way by the room it has, never by the viewport. */
   return (
-    <div className="pb-board">
+    <div className="pb-board-wrap"><div className="pb-board">
       {groups.map(g => {
         const canDrop = dragFrom && dragAllowed(dragFrom.col, g.id);
         const allowed = () => !!fromRef.current && dragAllowed(fromRef.current.col, g.id);
@@ -108,7 +109,7 @@ export function Board({ posts, client, ctx, onOpen, onMove, readOnly, phone, pic
           </section>
         );
       })}
-    </div>
+    </div></div>
   );
 }
 
@@ -163,6 +164,10 @@ export const plannerBoardStyles = `
   @media (max-width: 359px) { .pb-seg.v-seg--full .v-seg-opt { font-size: var(--v-text-xs); padding: 0 var(--v-space-1); } }
   .pb-strip .v-stat { height: 100%; }
   .pb-board { display: grid; grid-template-columns: repeat(4, minmax(200px, 1fr)); gap: var(--v-space-2); align-items: start; overflow-x: auto; padding: 2px; margin: -2px; scrollbar-width: thin; min-width: 0; max-width: calc(100% + 4px); }
+  /* Four columns need 4 x 200 plus three gaps (824px) of the board's own container; with less (a computer of 1024 with the
+     sidebar open is 728) the board is two by two rather than a column past the edge. 768 and down draw the segment instead. */
+  .pb-board-wrap { container-type: inline-size; container-name: pb-board; min-width: 0; }
+  @container pb-board (width < 824px) { .pb-board { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   .pb-col { display: flex; flex-direction: column; gap: var(--v-space-2); min-width: 0; min-height: 120px; padding: var(--v-space-1); border-radius: var(--v-radius-md); border: 1px dashed transparent; transition: background var(--v-dur-fast) var(--v-ease-out), border-color var(--v-dur-fast) var(--v-ease-out); }
   .pb-col.can-drop { border-color: var(--v-border-strong); }
   .pb-col.is-over { background: var(--v-red-soft); border-color: var(--v-red); }

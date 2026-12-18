@@ -416,7 +416,8 @@ const dbStyles = `
   .db-panel-head { display: flex; align-items: center; gap: var(--v-space-2); padding: 0 var(--v-space-1); }
   .db-panel-scroll { padding: 2px; }
   .db-hint { display: flex; align-items: center; justify-content: center; min-height: 60vh; padding: var(--v-space-5); }
-  .db-hint-box { min-height: 240px; height: 240px; box-sizing: border-box; }
+  /* max-width: the skeleton is the hint's 452px only where the pane has it; at 1024 the pane beside the 380px queue is narrower. */
+  .db-hint-box { min-height: 240px; height: 240px; box-sizing: border-box; max-width: 100%; }
   /* Next up rows */
   .nu-group { font-size: var(--v-text-xs); line-height: var(--v-lh-xs); letter-spacing: var(--v-ls-xs); text-transform: uppercase; font-weight: var(--v-weight-bold); color: var(--v-text-3); }
   .nu-group--danger { color: var(--v-status-danger-text); }

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* Rob's month board for a client's planner (Planner v2, part 2) in a browser, at 390 and 1280, against the audit fixtures (L11):
+/* Rob's month board for a client's planner (Planner v2, part 2) in a browser, at 390 and 1280 (and the board's columns at 1024), against the audit fixtures (L11):
  *   the activity strip, the four columns on a computer and the column chips on a phone, the red lines, Send n for approval as one
  *   POST with Undo putting them back, a drag from Making to Waiting (a computer) that is the send, the card's menu, the calendar,
  *   the Ideas view stamping seen, the editor as a side sheet on a computer and its own path on a phone with Post, Reel, Ad, the
@@ -165,6 +165,25 @@ for (const width of [1280, 390]) {
   /* The client app: the preview is Rob's read only page on the admin host (/admin/preview/... here), never the client's own door or a token. */
   ok(S.opened.some(u => u === '/admin/preview/planner/L11') && !S.opened.some(u => /plnrTEST/.test(u)), `Preview as the client opens Rob's read only preview of their planner (${S.opened.join(', ')})`);
   ok(!S.writes.some(w => /planner/.test(w.url)), 'nothing here writes to the client\'s door');
+  ok(S.errors.length === 0, `no page errors (${S.errors.join('; ').slice(0, 120)})`);
+  await S.ctx.close();
+}
+
+/* The board gives way by its container's room, never past the edge: 1024 with the sidebar open leaves the board 728px, under the
+   824 four columns of 200 need, so it is two by two; 1280 keeps four in a row; every column inside the viewport and the board. */
+for (const [width, rows] of [[1024, 2], [1280, 1]]) {
+  console.log(`── ${width}px, the board's columns ──`);
+  const S = await session(width); const p = S.page;
+  await p.goto(`${BASE}/admin/clients/L11/planner`, { waitUntil: 'networkidle' });
+  await p.waitForSelector('.pb-card', { timeout: 8000 });
+  const m = await p.evaluate(() => {
+    const board = document.querySelector('.pb-board').getBoundingClientRect();
+    const cols = [...document.querySelectorAll('.pb-board > .pb-col')].map(c => c.getBoundingClientRect());
+    return { vw: document.documentElement.clientWidth, board: { l: board.left, r: board.right }, cols: cols.map(r => ({ l: Math.round(r.left), r: Math.round(r.right), t: Math.round(r.top) })) };
+  });
+  const tops = new Set(m.cols.map(c => c.t));
+  ok(m.cols.length === 4 && m.cols.every(c => c.r <= m.vw && c.l >= m.board.l - 1 && c.r <= m.board.r + 1), `every column inside the board and the screen (${m.cols.map(c => `${c.l}-${c.r}`).join(', ')}, vw ${m.vw})`);
+  ok(tops.size === rows, `${rows === 1 ? 'four columns in one row' : 'two by two'} at ${width} (${tops.size} row${tops.size === 1 ? '' : 's'})`);
   ok(S.errors.length === 0, `no page errors (${S.errors.join('; ').slice(0, 120)})`);
   await S.ctx.close();
 }
