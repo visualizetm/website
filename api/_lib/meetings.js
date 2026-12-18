@@ -14,6 +14,7 @@ import { readGcal, gcalConnected, insertEvent, moveEvent, deleteEvent, patchDesc
 import { zoneMeetingMs } from './zone.js';
 import { addTask } from './taskRules.js';
 import { safeUrl } from './url.js';
+import { nextMeetingFor } from './calendly.js';
 
 export const MEETING_MS = 30 * 60e3;
 export const GCAL_TASK_LIST = 'Meetings';
@@ -151,4 +152,39 @@ export async function inviteLead(db, lead, { now = Date.now() } = {}) {
   const meeting = { ...lead.meeting, gcal: { ...gcal, invitedAt: new Date(now).toISOString() } };
   await db.collection('call_leads').updateOne({ _id: lead._id }, { $set: { meeting, updatedAt: new Date() } });
   return { status: 200, body: { ok: true, invitedAt: meeting.gcal.invitedAt, to: email } };
+}
+
+/* ── The next meeting (portal fixes, M1): one rule for the meetings card, the Next call block and Needs you ─────────────── */
+export const MEETING_SHOW_AFTER_MS = 60 * 60e3; // a meeting stays on the card an hour past its start, then hides
+const httpsLink = (v) => { const u = safeUrl(v, 600) || ''; return /^https:\/\//i.test(u) ? u : ''; };
+/** The CRM's own meeting (what bookMeeting writes) as the card reads it, or null when there is none or it is over.
+ *  Date and time are New York wall clock (zone.js), never the process zone. The join link is the Meet link, else a location
+ *  that is an https link; a call with neither is a phone call, with no Join. It shows once booked, invited or not. */
+export function crmMeeting(lead, now = Date.now()) {
+  const m = lead?.meeting && typeof lead.meeting === 'object' ? lead.meeting : null;
+  const startMs = instantOf(m);
+  if (!Number.isFinite(startMs) || startMs < now - MEETING_SHOW_AFTER_MS || m.noShowAt) return null;
+  const join = httpsLink(m.gcal?.meetUrl) || httpsLink(m.location);
+  const phoneCall = !join && String(m.type || 'call') === 'call';
+  return { at: new Date(startMs).toISOString(), end: new Date(startMs + MEETING_MS).toISOString(), title: phoneCall ? 'Phone call' : 'Call with Rob', join, phoneCall, source: 'crm' };
+}
+/** The next meeting for one record: the CRM's own meeting when it is upcoming, else Calendly by email as before (cached);
+ *  when both exist, the sooner wins. The record's meeting and email are read here, so neither rides on any read's projection. */
+export async function nextMeetingOf(db, lead, { now = Date.now() } = {}) {
+  if (!lead?._id) return null;
+  let rec = null;
+  try { rec = await db.collection('call_leads').findOne({ _id: lead._id }, { projection: { meeting: 1, email: 1 } }); } catch { rec = null; }
+  const crm = crmMeeting(rec || lead, now);
+  const email = String(rec?.email || '').trim();
+  let cal = email ? await nextMeetingFor(db, lead._id, email) : null;
+  if (cal && !(Date.parse(cal.at) >= now - MEETING_SHOW_AFTER_MS)) cal = null;
+  if (cal) cal = { ...cal, phoneCall: false, source: 'calendly' };
+  if (crm && cal) return Date.parse(cal.at) < Date.parse(crm.at) ? cal : crm;
+  return crm || cal || null;
+}
+/** The soonest across an account's shown businesses, tagged with that business's badge and short name (the Main portal). */
+export function soonestMeeting(list) {
+  let best = null;
+  for (const x of list) if (x?.meeting && (!best || Date.parse(x.meeting.at) < Date.parse(best.meeting.at))) best = x;
+  return best ? { ...best.meeting, biz: best.biz, short: best.short, initials: best.initials, color: best.color } : null;
 }

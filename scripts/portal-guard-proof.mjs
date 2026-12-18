@@ -19,7 +19,9 @@ const ST = '_routes/settings.js';
 const CA = '_lib/calendly.js';
 const CS = '_lib/clientSession.js'; // the client app's session (client app job): the cookie that unlocks now
 const RP = '_routes/review-public.js'; // the review link's door: the app's review action runs its submitReview (portal revamp)
-const CD = '_lib/clientDevices.js'; // the device toggle, shared by the portal and the planner (Planner v2)
+const CD = '_lib/clientDevices.js';
+const MT = '_lib/meetings.js'; // the next meeting rule (portal fixes, M1)
+const PA = '_lib/portalAccount.js'; // the device toggle, shared by the portal and the planner (Planner v2)
 const CUTS = {
   mint: [[CL, "token: !mint ? had.token : randomBytes(18).toString('base64url'),", "token: !mint ? had.token : randomBytes(6).toString('base64url'),"]],
   'carry-forward': [
@@ -96,7 +98,7 @@ const CUTS = {
   'cal-cache': [[CA, "  if (doc && Number.isFinite(Number(doc.at)) && Date.now() - Number(doc.at) < MEETING_CACHE_MS) return doc.data || null;\n", ""]],
   'cal-ttl': [[CA, "export const MEETING_CACHE_MS = 15 * 60e3;", "export const MEETING_CACHE_MS = 15 * 60e9;"]],
   'cal-soonest': [[CA, "    const sorted = [...collection].sort((a, b) => String(a.start_time).localeCompare(String(b.start_time)));", "    const sorted = [...collection];"]],
-  'cal-past': [[PM, "      if (!m || !m.at || Date.parse(m.at) < Date.now() - 60 * 60e3) return null;", "      if (!m || !m.at) return null;"]],
+  'cal-past': [[PM, "      if (!m || !m.at || Date.parse(m.at) < Date.now() - 60 * 60e3) return null;", "      if (!m || !m.at) return null;"], [MT, "  if (cal && !(Date.parse(cal.at) >= now - MEETING_SHOW_AFTER_MS)) cal = null;", ""]],
   'approvals-pending': [[PM, "    resolve(client) { const items = approvalsOf(client); return items.some(a => a.status === 'pending') ? { items } : null; },", "    resolve(client) { const items = approvalsOf(client); return items.length ? { items } : null; },"]],
   'approvals-shape': [[CL, "status: ['pending', 'approved', 'changes'].includes(a?.status) ? a.status : 'pending', note: str(a?.note, 400),", "status: str(a?.status, 20) || 'pending', note: str(a?.note, 400),"]],
   'approvals-days': [[PM, "export const APPROVAL_DAYS = 7;", "export const APPROVAL_DAYS = 7000;"]],
@@ -186,6 +188,9 @@ const CUTS = {
   'app-review-rules': [[PP, "{ rating: b.rating, text: b.text, consent: b.consent,", "{ rating: b.rating, text: b.text, consent: b.consent === 'yes' ? true : b.consent,"], [RP, "  if (text.length < TEXT_MIN) return res.status(400)", "  if (text.length < 0) return res.status(400)"]],
   'app-review-store': [[PP, "  const name = String(full.askFor || '')", "  const name = String(b.name || full.askFor || '')"]],
   'app-review-limit': [[PP, "return submitReview(db, full, rtoken, {", "return submitReview(db, full, `${rtoken}${Math.random()}`, {"]],
+  'meet-crm': [[MT, "  const crm = crmMeeting(rec || lead, now);", "  const crm = null;"]],
+  'meet-main': [[PP, "meeting: soonestMeeting(per.map(x => x.meeting)) });", "meeting: undefined });"]],
+  'meet-needs': [[PA, "  if (meeting && on('meetings') && Date.parse(meeting.at) - now < NEEDS_CALL_MS)", "  if (false)"]],
   'profile-shape': [[ST, "  calendlyLink: safeUrl(d.calendlyLink, 400),", "  calendlyLink: String(d.calendlyLink || ''),"]],
 };
 
@@ -193,6 +198,7 @@ const base = await runPortal();
 const baseFails = base.filter(r => !r.ok);
 if (baseFails.length) { console.log('The real source must pass first:'); baseFails.forEach(r => console.log('  FAIL ' + r.msg)); process.exit(1); }
 const guards = [...new Set(base.map(r => r.guard).filter(Boolean))].filter(g => !g.startsWith('pb-')); // the portal builder's guards are proven by portal-builder-guard-proof.mjs
+if (process.env.GUARD_ONLY) guards.splice(0, guards.length, ...guards.filter(g => process.env.GUARD_ONLY.split(",").includes(g))); // GUARD_ONLY=a,b proves only those
 const missing = guards.filter(g => !CUTS[g]);
 if (missing.length) { console.log(`No cut defined for: ${missing.join(', ')}`); process.exit(1); }
 

@@ -480,12 +480,15 @@ export const PORTAL_MODULES = [
   },
   {
     id: 'meetings', title: 'Your next call', order: 80, sensitive: false, defaultState: 'auto',
-    auto: 'Shows the next call booked with me on Calendly under their email (looked up at most every fifteen minutes); nothing booked, nothing shown.',
-    fields: ['at', 'end', 'name', 'join'],
+    auto: 'Shows the next call booked with me: the meeting on their record once it is booked (invited or not), else Calendly under their email; the sooner wins, and it hides an hour after it starts.',
+    fields: ['at', 'end', 'name', 'join', 'phoneCall', 'biz', 'short', 'initials', 'color'],
     resolve(client, projects, settings, ctx = {}) {
       const m = ctx.meeting;
       if (!m || !m.at || Date.parse(m.at) < Date.now() - 60 * 60e3) return null;
-      return { at: str(m.at, 40), end: str(m.end, 40), name: str(m.title, 120) || 'Call with Rob', join: /^https:\/\//i.test(String(m.join || '')) ? str(m.join, 400) : '' };
+      const join = /^https:\/\//i.test(String(m.join || '')) ? str(m.join, 400) : '';
+      const out = { at: str(m.at, 40), end: str(m.end, 40), name: str(m.title, 120) || 'Call with Rob', join, phoneCall: !join && m.phoneCall === true };
+      if (m.biz) Object.assign(out, { biz: str(m.biz, 40), short: str(m.short, 40), initials: str(m.initials, 3), color: /^#[0-9a-f]{6}$/i.test(String(m.color || '')) ? m.color : '' });
+      return out;
     },
   },
   {

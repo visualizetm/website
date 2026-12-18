@@ -7,8 +7,8 @@ import { money } from '../_lib/pricing.js';
 import { zoneDayKey, zoneDateAt } from '../_lib/zone.js';
 import { addTask } from '../_lib/taskRules.js';
 import { sendPush } from '../_lib/notify.js';
-import { nextMeetingFor } from '../_lib/calendly.js';
-import { PORTAL_MODULE_IDS, portalCards, portalClient, unseenPayment, reorderPicks, REORDER_MAX_QTY, SITE_CHANGE_MAX, SITE_CHANGE_PLANS, SITE_CHANGES_KEPT, activeRetainer, clientProjects, isWebProject, siteChangesOf } from '../_lib/portalModules.js';
+import { nextMeetingOf, soonestMeeting } from '../_lib/meetings.js';
+import { PORTAL_MODULE_IDS, portalStateOf, portalCards, portalClient, unseenPayment, reorderPicks, REORDER_MAX_QTY, SITE_CHANGE_MAX, SITE_CHANGE_PLANS, SITE_CHANGES_KEPT, activeRetainer, clientProjects, isWebProject, siteChangesOf } from '../_lib/portalModules.js';
 import { safeUrl } from '../_lib/url.js';
 import { toggleClientPush } from '../_lib/clientDevices.js';
 import { sessionLead, signInFirst } from '../_lib/clientSession.js';
@@ -87,7 +87,7 @@ async function clientFor(db, req) {
 
 /** What GET answers for one client, exactly (client app job): the signed in client's read, and Rob's read only preview
  *  (api/_routes/client-app.js, preview: true), which stamps nothing: no view, no activity, no paid thanks moved. */
-export async function portalRead(db, lead, { preview = false, token = lead.portal?.token, look = false } = {}) {
+export async function portalRead(db, lead, { preview = false, token = lead.portal?.token, look = false, meeting: given } = {}) {
     const [profile, projects, posts, sets, orders] = await Promise.all([
       db.collection('settings').findOne({ _id: 'profile' }),
       db.collection('projects').find({ leadId: String(lead._id) }).project(PROJECT_PROJECTION).limit(50).toArray(),
@@ -97,8 +97,9 @@ export async function portalRead(db, lead, { preview = false, token = lead.porta
     ]);
     /* Prompt 3: what the token page cards read, beside the records: this client's posts and concept sets, today's key in the studio's
      * zone, and the next Calendly call under their email (read apart, so the record resolve sees never carries the email). */
-    const who = await db.collection('call_leads').findOne({ _id: lead._id }, { projection: { email: 1 } });
-    const meeting = await nextMeetingFor(db, lead._id, who?.email);
+    /* Portal fixes M1: the next meeting is one rule, nextMeetingOf (the CRM's own meeting, else Calendly by email, the sooner
+     * wins); the Main portal passes the soonest across its businesses instead. */
+    const meeting = given !== undefined ? given : await nextMeetingOf(db, lead);
     const ctx = { posts, sets, orders, todayKey: zoneDayKey(Date.now()), meeting, bookLive: true }; // bookLive: the app's Book a call sheet reads the open times through this door
     const key = rateKey('pview', lead.portal?.token ? lead.portal.token : `${token}:${String(lead._id)}`); // a linked business has no token of its own: the home's, with its id
     const st = preview ? { exceeded: true } : await rateState(db, key, { max: 1, windowMs: HOUR });
@@ -130,16 +131,18 @@ export async function portalAnswer(db, home, biz, { preview = false } = {}) {
   const profile = await db.collection('settings').findOne({ _id: 'profile' });
   const settings = { profile: profile || {}, meetingLink: meetingLink() };
   const per = await Promise.all(businesses.map(async (b) => {
-    const [projects, forms] = await Promise.all([
+    const [projects, forms, meeting] = await Promise.all([
       db.collection('projects').find({ leadId: String(b._id) }).project(PROJECT_PROJECTION).limit(50).toArray(),
       db.collection('forms').find({ leadId: String(b._id), status: 'sent', deleted: { $ne: true } }).project({ title: 1, status: 1, dueAt: 1 }).limit(20).toArray(),
+      portalStateOf(b, 'meetings') === 'off' ? null : nextMeetingOf(db, b),
     ]);
-    return { needs: needsOf(b, projects, settings, forms) };
+    const look = lookOf(b);
+    return { needs: needsOf(b, projects, settings, forms, Date.now(), meeting), meeting: meeting ? { meeting, biz: String(b._id), short: look.short, initials: look.initials, color: look.color } : null };
   }));
-  const read = await portalRead(db, home, { preview, token });
+  const read = await portalRead(db, home, { preview, token, meeting: soonestMeeting(per.map(x => x.meeting)) });
   const acc = await accountRead(db, home, businesses, per);
   /* contact feeds Message Rob, book and pay feed the Main portal's buttons (Book a call, Pay); the rest only when a card block shows them. */
-  const refs = new Set(['contact', 'book', 'pay', ...acc.main.layout.tabs.flatMap(t => t.blocks.filter(x => x.type === 'card').map(x => x.ref))]);
+  const refs = new Set(['contact', 'book', 'pay', 'meetings', ...acc.main.layout.tabs.flatMap(t => t.blocks.filter(x => x.type === 'card').map(x => x.ref))]);
   return { ...acc, client: read.client, cards: read.cards.filter(c => refs.has(c.id)), paid: read.paid };
 }
 /** The lead a preview reads: the same projection the door reads, by id, with a portal. */

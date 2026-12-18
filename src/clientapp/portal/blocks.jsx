@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Button, Card, Icon, IconButton, Avatar, ProgressBar, Pill, Stagger } from '../../ui';
 import { safeHref } from '../../lib/safeUrl';
 import { COPY } from '../../shared/copy';
-import { helloOf } from '../../lib/portalApp';
+import { helloOf, callTime } from '../../lib/portalApp';
 import { TAB_ICON_GLYPH } from '../../shared/portalBlocks';
 import { usePortal, OverrideCtx, BizBadge } from './parts';
 import Home from './Home';
@@ -213,6 +213,7 @@ function NeedsBlock({ b }) {
     if (n.kind === 'pay') return openSheet('pay', { invoice: { label: n.title, amountText: n.amountText, methods: n.methods, due: n.due } });
     if (n.kind === 'form') return goApp(`/b/${n.biz}/forms/${n.ref}`);
     if (n.kind === 'approval') return goApp(`/b/${n.biz}/project`);
+    if (n.kind === 'meeting' && safeHref(n.join)) { window.open(safeHref(n.join), '_blank', 'noopener,noreferrer'); return undefined; }
     return goApp(`/b/${n.biz}`);
   };
   if (!items.length) return (
@@ -223,7 +224,7 @@ function NeedsBlock({ b }) {
   );
   const [top, ...rest] = items;
   const writes = top.kind === 'task' || top.kind === 'pay';
-  const when = (n) => (n.pastDue ? 'Past due' : dueText(n.due));
+  const when = (n) => (n.kind === 'meeting' ? callTime(n.at) : n.pastDue ? 'Past due' : dueText(n.due));
   return (
     <Card as="section" className="pa-sec" aria-labelledby={hid} data-block="needs">
       <div className="pa-sec-head"><h2 className="pa-sec-h" id={hid}>{title}</h2><span className="pa-count" aria-label={`${items.length} waiting`}>{items.length}</span></div>

@@ -52,8 +52,9 @@ export async function shownBusinesses(db, home, projection) {
 /* What waits on her in one business: an approval to answer, the oldest open invoice, a task marked for her, a form not yet sent
  * back. Each with one verb, a due date when it has one, and the business's look so the Main portal can badge it. */
 const DAY = /^\d{4}-\d{2}-\d{2}/;
+export const NEEDS_CALL_MS = 24 * 60 * 60e3; // a call starting within a day is on Needs you
 const dueOf = (v) => (DAY.test(String(v || '')) ? String(v).slice(0, 10) : '');
-export function needsOf(lead, projects, settings, forms = [], now = Date.now()) {
+export function needsOf(lead, projects, settings, forms = [], now = Date.now(), meeting = null) {
   const look = lookOf(lead); const biz = String(lead._id);
   const tag = { biz, initials: look.initials, color: look.color, short: look.short };
   const out = [];
@@ -65,6 +66,8 @@ export function needsOf(lead, projects, settings, forms = [], now = Date.now()) 
     take(lead, '');
     for (const p of clientProjects(lead, projects).filter(p => p.stage !== 'delivered')) take(p, str(p.name, 80));
   }
+  /* Portal fixes M1: a call within the next day (nextMeetingOf, the one rule) is on her list too, Join when it has a link. */
+  if (meeting && on('meetings') && Date.parse(meeting.at) - now < NEEDS_CALL_MS) out.push({ ...tag, id: 'call', kind: 'meeting', title: meeting.phoneCall ? 'Phone call with Rob' : 'Call with Rob', verb: meeting.join ? 'Join' : 'See the call', due: String(meeting.at).slice(0, 10), pastDue: false, at: String(meeting.at), join: meeting.join || '', phoneCall: !!meeting.phoneCall });
   for (const f of forms) if (f && f.status === 'sent') out.push({ ...tag, id: `f-${String(f._id)}`, kind: 'form', title: str(f.title, 120), verb: 'Start', due: dueOf(f.dueAt), pastDue: !!(dueOf(f.dueAt) && Date.parse(f.dueAt) < now), ref: String(f._id) });
   return out;
 }

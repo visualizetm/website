@@ -164,6 +164,7 @@ export const portalStyles = `
     background: var(--v-surface-3); color: var(--v-text); font-weight: var(--v-weight-bold); font-size: var(--v-text-xs); letter-spacing: 0.02em; }
   .pa-badge.pa-mark--brand { background: var(--pa-brand); color: var(--v-text); }
   .pa-badge.pa-mark--brand.is-light { color: var(--v-text-inverse); }
+  .pa-meet-biz { margin: 0; display: flex; align-items: center; gap: var(--v-space-2); color: var(--v-text-2); font-size: var(--v-text-sm); line-height: var(--v-lh-sm); font-weight: var(--v-weight-semibold); }
   .pa-bh { margin: var(--v-space-2) 0 0; font-size: var(--v-text-lg); line-height: var(--v-lh-lg); font-weight: var(--v-weight-semibold); }
   .pa-btext { margin: 0; color: var(--v-text-2); font-size: var(--v-text-sm); line-height: var(--v-lh-sm); }
   .pa-div { width: 100%; height: 1px; margin: var(--v-space-1) 0; border: 0; background: var(--v-border); }

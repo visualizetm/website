@@ -419,7 +419,7 @@ export async function runPortal(apiSrc = path.join(repoRoot, 'api')) {
     rc = await pub('GET', { token: tC }); let meet = card(rc, 'meetings');
     ok(calCalls > 0 && meet && meet.at === later && meet.join === 'https://zoom.us/j/later' && meet.name === 'Studio meeting' && meet.end, `after fifteen minutes Calendly is asked again; the email matches whatever its case (${JSON.stringify(meet)})`, 'cal-ttl');
     const mk = Object.keys(meet || {}).sort().join(',');
-    ok(mk === 'at,end,id,join,name,sensitive,title', `the card is exactly { at, end, name, join } beside its title (${mk})`, 'card-fields');
+    ok(mk === 'at,end,id,join,name,phoneCall,sensitive,title', `the card is exactly { at, end, name, join, phoneCall } beside its title (${mk})`, 'card-fields');
     ok(!JSON.stringify(rc._json).includes('sharpless.example') && !JSON.stringify(rc._json).includes('scheduled_events'), 'no email and no Calendly uri leaves');
     _stores.settings = _stores.settings.filter(d => !String(d._id).startsWith('rate:pcal:'));
     invitees = { EVLATER: [{ email: 'owner@sharpless.example' }], EVSOON: [{ email: 'x@y.example' }, { email: 'owner@sharpless.example' }] };
@@ -730,7 +730,7 @@ export async function runPortal(apiSrc = path.join(repoRoot, 'api')) {
     ok(ta._status === 400 && ta2._status === 400 && act().length === 4, 'a tap must name a card the registry knows: nothing else is stored', 'activity-card');
     for (let i = 0; i < 60; i++) await pub('POST', { token: tA }, { action: 'tap', card: 'planner' });
     ok(act().length === 50 && act()[49].card === 'planner' && !act().some(e => e.t === 'view'), `the ring keeps the last fifty (${act().length})`, 'activity-cap');
-    ok(!JSON.stringify(act()).includes('sharpless') && !JSON.stringify(act()).includes('555'), 'no PII in the ring');
+    ok(!JSON.stringify(act().map(({ at, ...e }) => e)).includes('sharpless') && !JSON.stringify(act().map(({ at, ...e }) => e)).includes('555'), 'no PII in the ring (the stamps aside: a time can end in .555Z)');
     await admin({ id: LEAD, set: { portal: { modules: { book: 'on' }, activity: [{ t: 'tap', card: 'pay', at: '2020-01-01T00:00:00.000Z' }] } } });
     ok(act().length === 50 && !act().some(e => e.at === '2020-01-01T00:00:00.000Z'), 'a portal write from the CRM carries the ring forward and never writes it', 'activity-carry');
     seed(); await admin({ id: LEAD, set: { portal: {} } }); t3 = lead().portal.token;
@@ -998,6 +998,29 @@ export async function runPortal(apiSrc = path.join(repoRoot, 'api')) {
     ok(mainKeys.length === 0 && !JSON.stringify(main._json).includes(tH), `the Main portal carries no forbidden key and no token (${mainKeys.join(',') || 'none'})`, 'pb-account-read');
 
     /* one business's own read, and the 404s */
+    /* Portal fixes M1: the next call is one rule (nextMeetingOf). The trucking record's own booked call, no email, no Calendly,
+     * is on its card; the Main portal shows the soonest across her businesses, tagged; a call within a day is on Needs you. */
+    {
+      const nyAt = (ms) => { const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).formatToParts(new Date(ms)).map(x => [x.type, x.value])); return { date: `${p.year}-${p.month}-${p.day}`, time: `${p.hour === '24' ? '00' : p.hour}:${p.minute}` }; };
+      const soon = nyAt(Date.now() + 3 * 3600e3); const later = nyAt(Date.now() + 5 * 864e5);
+      L(TRUCK).meeting = { ...soon, type: 'call', location: '', gcal: { eventId: 'evtT', htmlLink: '', meetUrl: '', invitedAt: '' } };
+      lead().meeting = { ...later, type: 'call', location: '', gcal: { eventId: 'evtL', htmlLink: '', meetUrl: 'https://meet.google.com/aaa-bbbb-ccc', invitedAt: '' } };
+      const own = await pub('GET', { token: tH, biz: TRUCK });
+      const tm = card(own, 'meetings');
+      ok(tm && tm.phoneCall === true && tm.join === '' && Math.abs(Date.parse(tm.at) - (Date.now() + 3 * 3600e3)) < 61e3 && !('biz' in tm), `the trucking record's own booked call is its Next call: a phone call, no Join, no email needed (${JSON.stringify(tm)})`, 'meet-crm');
+      const m1 = await pub('GET', { token: tH });
+      const mm = card(m1, 'meetings');
+      ok(mm && mm.biz === TRUCK && mm.short === 'Thomas Trucking' && mm.initials === 'TT' && mm.phoneCall === true, `the Main portal shows the soonest call across her businesses, tagged with that business (${JSON.stringify(mm)})`, 'meet-main');
+      const call = (m1._json?.account?.needs || []).find(n => n.kind === 'meeting');
+      ok(call && call.biz === TRUCK && call.verb === 'See the call' && !call.join, `a call within a day is on Needs you, from the same rule (${JSON.stringify(call)})`, 'meet-needs');
+      const keysM = [...keysDeep(m1._json)].filter(k => FORBIDDEN_KEYS.includes(k));
+      ok(keysM.length === 0 && !JSON.stringify(m1._json).includes('evtT') && !JSON.stringify(m1._json).includes('"gcal"'), `the call carries no event id, no raw meeting and no forbidden key (${keysM.join(',') || 'none'})`, 'meet-main');
+      L(TRUCK).meeting = { ...nyAt(Date.now() - 2 * 3600e3), type: 'call', location: '' };
+      const m2 = await pub('GET', { token: tH });
+      const mm2 = card(m2, 'meetings');
+      ok(mm2 && mm2.biz === LEAD && mm2.join === 'https://meet.google.com/aaa-bbbb-ccc' && !(m2._json?.account?.needs || []).some(n => n.kind === 'meeting'), `two hours past its start the trucking call hides and Main shows the next one, Legacy's, with its Meet link (${JSON.stringify(mm2)})`, 'meet-main');
+      delete L(TRUCK).meeting; delete lead().meeting;
+    }
     const truck = await pub('GET', { token: tH, biz: TRUCK });
     ok(truck._status === 200 && truck._json?.look?.short === 'Thomas Trucking' && Array.isArray(truck._json?.cards) && truck._json.client.business === 'Thomas Trucking', `biz is that business's own read, with its look (${truck._status})`, 'pb-biz-read');
     const other = await pub('GET', { token: tH, biz: L2 });

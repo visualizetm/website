@@ -3,8 +3,20 @@ import { safeHref } from '../../lib/safeUrl';
 import { appPath } from '../../lib/adminPaths';
 import { COPY } from '../../shared/copy';
 import { nextUpFrom, projectBar, helloOf, statusLine, shortDate, callTime } from '../../lib/portalApp';
-import { usePortal, ClientMark, Section } from './parts';
+import { usePortal, ClientMark, Section, BizBadge } from './parts';
 import FormsHomeCard from '../forms/FormsHomeCard';
+import { buildIcs } from '../../lib/portalIcs';
+
+/** Add to calendar: the existing .ics builder, handed to the device as a file from her tap. */
+function saveIcs(meet) {
+  const text = buildIcs({ title: meet.phoneCall ? 'Phone call with Rob' : (meet.name || 'Call with Rob'), start: meet.at, end: meet.end, url: meet.join || '' });
+  if (!text) return;
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], { type: 'text/calendar' }));
+  a.download = 'call-with-rob.ics';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
 
 /* Home (portal revamp): the client mark, the hello and one status line; then Next up from you, Your project, Your next call,
  * the quick actions, the content planner and From Rob. A section with nothing to show does not render. */
@@ -77,11 +89,13 @@ export default function Home({ only = null }) {
 
       {show('meetings', 'book') && (meet || canBook) && (
         <Section id="call" title="Your next call" mod={['meetings', 'book']}>
+          {meet?.at && meet.biz && <p className="pa-meet-biz" data-biz={meet.biz}><BizBadge look={{ initials: meet.initials, color: meet.color }} size={24} /><span>{meet.short}</span></p>}
           {meet?.at && <p className="pa-big">{callTime(meet.at)}</p>}
-          {meet?.at && <p className="pa-line">{meet.name || 'Call with Rob'}. Shown in your time.</p>}
+          {meet?.at && <p className="pa-line" data-phone={meet.phoneCall ? 'true' : undefined}>{meet.phoneCall ? 'Phone call. I will call you.' : `${meet.name || 'Call with Rob'}.`} Shown in your time.</p>}
           {asked && <p className="pa-line" data-request="true">{C.requested(callTime(asked))}</p>}
           <div className="pa-actions">
-            {meet?.at && safeHref(meet.join) && <Button href={safeHref(meet.join)} target="_blank" rel="noreferrer" icon="Camera01">Join</Button>}
+            {meet?.at && !meet.phoneCall && safeHref(meet.join) && <Button href={safeHref(meet.join)} target="_blank" rel="noreferrer" icon="Camera01">Join</Button>}
+            {meet?.at && <Button variant="secondary" icon="Calendar" onClick={() => saveIcs(meet)} className="pa-ics">Add to calendar</Button>}
             {canBook && !asked && !readOnly && <Button variant={meet?.at ? 'secondary' : 'primary'} icon="Calendar" onClick={() => openSheet('book')}>Book a call</Button>}
           </div>
         </Section>
