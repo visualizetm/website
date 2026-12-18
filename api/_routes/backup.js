@@ -10,7 +10,7 @@ import { withoutCode } from '../_lib/clientSession.js';
 /* Stored secrets never ride in the backup (Calendar job, part A): the Calendar connection's settings document is left out whole,
  * the Gmail connection keeps its address and date but loses its encrypted refresh token, and any key below that holds a secret
  * is dropped wherever it sits. A restore asks Rob to Connect again, which is the point. */
-const SECRET_KEYS = new Set(['refreshToken', 'refresh_token', 'accessToken', 'access_token', 'passHash', 'passSalt', 'clientSecret', 'client_secret']);
+const SECRET_KEYS = new Set(['refreshToken', 'refresh_token', 'accessToken', 'access_token', 'passHash', 'passSalt', 'clientSecret', 'client_secret', 'pinEnc']); // pinEnc: a shared form's sealed PIN (portal fixes, M3)
 export function withoutSecrets(v) {
   if (Array.isArray(v)) return v.map(withoutSecrets);
   if (!v || typeof v !== 'object' || v instanceof Date || v._bsontype || typeof v.toHexString === 'function') return v;

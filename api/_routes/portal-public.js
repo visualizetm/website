@@ -19,6 +19,7 @@ import { reviewLeadFor, submitReview } from './review-public.js';
 import { formView, formsHome, saveDraft, submitForm, replyToRequest, portalChangeRow, idOf as formIdOf } from '../_lib/forms.js';
 import { accountLead, shownBusinesses, needsOf, accountRead, blockData, holdsClientItem, clientTick, CHECK } from '../_lib/portalAccount.js';
 import { layoutOf, lookOf } from '../_lib/portalBlocks.js';
+import { shareOp, shareView, shareable } from '../_lib/formShare.js';
 import { nextActionFor, resolveNextAction } from '../_lib/nextAction.js';
 
 /* The client portal's public endpoint (client portal, prompt 1), served by
@@ -181,6 +182,7 @@ export async function handler(req, res) {
   if (b.action === 'review') return review(db, lead, b, res);
   if (b.action === 'form_get' || b.action === 'form_save' || b.action === 'form_submit' || b.action === 'form_reply') return formAction(db, lead, token, b, res);
   if (b.action === 'task_done') return taskDone(db, lead, token, b, res);
+  if (b.action === 'share_toggle' || b.action === 'share_pin_new' || b.action === 'share_view_pin') return shareAction(db, lead, token, b, res);
   if (b.action !== 'pin') return res.status(400).json({ error: 'unknown action' });
   if (lead !== home) return notFound(res); // the old PIN is the home lead's alone
   if (!lead.portal?.pin) return res.status(200).json({ unlock: '' });
@@ -450,6 +452,25 @@ async function formAction(db, lead, token, b, res) {
   if (b.action === 'form_save') return res.status(200).json({ ok: true, ...(await saveDraft(db, who, form, groups)) });
   const r = await submitForm(db, who, form, groups);
   return r.ok ? res.status(200).json(r) : res.status(r.status).json({ error: r.error, missing: r.missing || [] });
+}
+
+/* Let your team add some (portal fixes, M3): { action: 'share_toggle', id, on } | { action: 'share_pin_new', id } |
+ * { action: 'share_view_pin', id }, on this business's own collect form, only while Rob lets them manage its link (clientCanManage);
+ * any other form is the one 404. The digits come back to her session only; pinEnc never leaves the server. Thirty an hour. */
+async function shareAction(db, lead, token, b, res) {
+  const hit = await limited(db, 'pshare', token, 30, HOUR, res, 'Give it a minute and try again.');
+  if (!hit) return undefined;
+  const _id = formIdOf(b.id);
+  const form = _id ? await db.collection('forms').findOne({ _id, leadId: String(lead._id), deleted: { $ne: true } }) : null;
+  if (!form || form.mode !== 'collect' || !form.share?.clientCanManage) return res.status(404).json({ error: 'not found' });
+  await hit();
+  if (b.action === 'share_view_pin') return res.status(200).json({ pin: shareView(form.share, { withPin: true }).pin });
+  const op = b.action === 'share_pin_new' ? 'pin' : b.on === true ? 'on' : 'off';
+  const r = shareOp(form, op, undefined, { who: 'client' });
+  if (!r.share) return res.status(r.status).json({ error: r.error });
+  await db.collection('forms').updateOne({ _id }, { $set: { share: r.share, updatedAt: new Date().toISOString() } });
+  const v = shareView(r.share, { withPin: op === 'pin' });
+  return res.status(200).json({ share: { on: v.on, link: v.link, pinRequired: v.pinRequired, shareable: shareable(form) }, ...(op === 'pin' ? { pin: v.pin } : {}) });
 }
 
 /* A tick on one of her tasks (portal builder): { action: 'task_done', biz, listId, itemId, done }. Only an item marked for her

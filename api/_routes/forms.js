@@ -1,6 +1,7 @@
 import { getDb } from '../_lib/mongo.js';
 import { sanitizeForm, formFromTemplate, formTemplateOf, FORM_TEMPLATES } from '../_lib/formFields.js';
 import { idOf, formView, setRequestStatus, firstNameOf, ensureFormIndexes } from '../_lib/forms.js';
+import { adminForm, shareOp, shareView } from '../_lib/formShare.js';
 
 /* Custom forms, Rob's side (custom forms job; docs/FORMS-CONTRACT.md). Admin only (route() guards it).
  *
@@ -15,6 +16,10 @@ import { idOf, formView, setRequestStatus, firstNameOf, ensureFormIndexes } from
  *   PATCH  ?a=request { responseId, requestId, status, question? }   { request } Rob's status change
  *   PATCH  ?a=move { id, leadId }       { form } Move to another business (portal fixes, M2): a draft never sent with no answers, between
  *                                        records of the same account only; writes the new leadId and nothing else of the form
+ *   PATCH  ?a=share { id, op, value? }  { form, share } Share by link (portal fixes, M3): op on, off, pinRequired, manage (Let them
+ *                                        manage it), link (a new link) or pin (a new PIN, typed or minted); the PIN's digits ride back
+ *                                        to Rob here and on GET ?id only, the sealed pinEnc never
+ *   PATCH  ?a=seen { id }               { seen } every link response on this form marked seen (Mark all seen)
  *   DELETE { id }                       soft delete
  *
  * Nothing here sends an email or a text. The only push is Need more info's, to the client, with no text. */
@@ -24,11 +29,11 @@ const isoNow = () => new Date().toISOString();
 
 async function counts(db, forms) {
   const ids = forms.map(f => String(f._id));
-  const rows = ids.length ? await db.collection('form_responses').find({ formId: { $in: ids }, draft: { $ne: true } }).project({ formId: 1, requests: 1 }).toArray() : [];
+  const rows = ids.length ? await db.collection('form_responses').find({ formId: { $in: ids }, draft: { $ne: true } }).project({ formId: 1, requests: 1, via: 1, seenAt: 1 }).toArray() : [];
   return forms.map(f => {
     const mine = rows.filter(r => r.formId === String(f._id));
     const reqs = mine.flatMap(r => r.requests || []);
-    return { ...f, id: String(f._id), answers: mine.length, requestsOpen: reqs.filter(q => q.status !== 'done').length, requestsNeedInfo: reqs.filter(q => q.status === 'need_info').length };
+    return { ...adminForm(f), answers: mine.length, newCount: mine.filter(r => r.via === 'link' && !r.seenAt).length, requestsOpen: reqs.filter(q => q.status !== 'done').length, requestsNeedInfo: reqs.filter(q => q.status === 'need_info').length };
   });
 }
 
@@ -61,7 +66,7 @@ export async function handler(req, res) {
         return res.status(200).json(await formView(db, lead, form, { preview: true }));
       }
       const responses = await db.collection('form_responses').find({ formId: String(form._id), draft: { $ne: true } }).sort({ submittedAt: -1 }).limit(200).toArray();
-      return res.status(200).json({ form: { ...form, id: String(form._id) }, responses: responses.map(r => ({ ...r, id: String(r._id) })) });
+      return res.status(200).json({ form: adminForm(form, { withPin: true }), responses: responses.map(r => ({ ...r, id: String(r._id) })) });
     }
     const l = idOf(q.leadId);
     const filter = { deleted: { $ne: true }, ...(l ? { leadId: String(l) } : {}) };
@@ -78,7 +83,7 @@ export async function handler(req, res) {
     const via = b.via === 'text' ? 'sms' : b.via; // LinkSend's Text it reports 'text'
     const set = { sentAt: at, sentVia: VIA.includes(via) ? via : 'share', updatedAt: at, ...(form.status === 'draft' || form.status === 'closed' ? { status: 'sent' } : {}) };
     await forms.updateOne({ _id }, { $set: set });
-    return res.status(200).json({ form: { ...form, ...set, id: String(_id) } });
+    return res.status(200).json({ form: adminForm({ ...form, ...set, _id }) });
   }
 
   if (req.method === 'POST') {
@@ -96,6 +101,23 @@ export async function handler(req, res) {
   if (req.method === 'PATCH' && q.a === 'request') {
     const r = await setRequestStatus(db, b.responseId, b.requestId, { status: b.status, question: b.question });
     return r.ok ? res.status(200).json({ request: r.request }) : res.status(r.status).json({ error: r.error });
+  }
+
+  if (req.method === 'PATCH' && q.a === 'share') {
+    const _id = idOf(b.id); if (!_id) return res.status(400).json({ error: 'bad id' });
+    const form = await forms.findOne({ _id, deleted: { $ne: true } });
+    if (!form) return res.status(404).json({ error: 'not found' });
+    const r = shareOp(form, String(b.op || ''), b.value, { who: 'rob' });
+    if (!r.share) return res.status(r.status).json({ error: r.error });
+    const set = { share: r.share, updatedAt: isoNow() };
+    await forms.updateOne({ _id }, { $set: set });
+    return res.status(200).json({ form: adminForm({ ...form, ...set, _id }, { withPin: true }), share: shareView(r.share, { withPin: true }) });
+  }
+
+  if (req.method === 'PATCH' && q.a === 'seen') {
+    const _id = idOf(b.id); if (!_id) return res.status(400).json({ error: 'bad id' });
+    const r = await db.collection('form_responses').updateMany({ formId: String(_id), via: 'link', seenAt: '' }, { $set: { seenAt: isoNow() } });
+    return res.status(200).json({ seen: r.modifiedCount || 0 });
   }
 
   if (req.method === 'PATCH' && q.a === 'move') {
@@ -118,7 +140,7 @@ export async function handler(req, res) {
     if (!home || homeOf(target) !== homeId || !listed(from) || !listed(target)) return res.status(409).json({ error: 'A form only moves between the businesses of one client.' });
     const set = { leadId: String(target._id), projectId: '', updatedAt: isoNow() };
     await forms.updateOne({ _id }, { $set: set });
-    return res.status(200).json({ form: { ...form, ...set, id: String(_id) } });
+    return res.status(200).json({ form: adminForm({ ...form, ...set, _id }) });
   }
 
   if (req.method === 'PATCH') {
@@ -128,7 +150,7 @@ export async function handler(req, res) {
     const set = { ...sanitizeForm(b.set || {}, form), updatedAt: isoNow() };
     if (b.set && STATUS.includes(b.set.status) && (b.set.status === 'closed' || (b.set.status === 'sent' && form.status === 'closed'))) set.status = b.set.status;
     await forms.updateOne({ _id }, { $set: set });
-    return res.status(200).json({ form: { ...form, ...set, id: String(_id) } });
+    return res.status(200).json({ form: adminForm({ ...form, ...set, _id }) });
   }
 
   if (req.method === 'DELETE') {

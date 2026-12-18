@@ -63,3 +63,32 @@ for new UI and existing patterns for shared parts, and no heal on a record that 
 21. **Preview fidelity in the kit:** Stagger gained `play` (false renders settled); the portal passes `play={!readOnly}`, so
     Rob's preview is never mid entrance whatever his motion setting, and `.pa-stack > .v-stagger-item:empty` takes the
     wrapper of a block that draws nothing out of the stack, so no empty gap shows.
+
+## M3: share data and door
+
+22. **Only a collect form with a consent question can be shared, never a change request form.** A change form makes tasks and
+    uses rounds for a client who is signed in; a stranger with a link must not. The consent question (a required Checkboxes
+    with one box) is the stricter privacy choice: words from people outside the account are only kept when they said yes.
+23. **"Your name" is the response's `senderName`, asked by the share page, not a question added to the template.** The live
+    Testimonials form stays exactly as it is, Sharon's own sends never ask it, and the door requires it (1 to 80 characters,
+    tags stripped).
+24. **The digits, never the seal:** Rob's admin read (GET ?id and the share op's answer) and Sharon's `share_view_pin` and
+    `share_pin_new` carry the four digits; `pinEnc` is in no response at all, and the backup drops it (`SECRET_KEYS`). The
+    forms list carries the share without the PIN.
+25. **A PIN is minted, never a weak one; Rob may type one, refused when weak.** Sharon only asks for a new one.
+26. **The lock is five wrong in fifteen minutes per link per address** (a rate document keyed on both, hashed), told as 423
+    with the minutes; the address limiter is twenty share_pin an hour (rate:appfpin), 120 share_open an hour, 60 sends an hour.
+    A right PIN clears that address's count.
+27. **vz_form is Path=/api/app**, so the browser sends it to the app door only; its hmac payload starts `form:`, so it can never
+    verify as vz_client, the admin's or the caller's. Off, a new link and a new PIN all shut every open cookie (off by the
+    on check at every send, the other two by the version).
+28. **A link response marks nothing on the form but `lastLinkAt`:** it does not send or answer the form, makes no Read task
+    (the New dot and Mark all seen are how Rob sees them), and only link responses carry `seenAt` and the New dot.
+29. **Sharon's push follows the planner's client rule:** her devices are the account's (the home lead's) and the client quiet
+    hours (9 PM to 8 AM New York) hold; one tag per form so a run of answers replaces one notice. No name and no answer text in
+    either push.
+30. **Sharon's three actions need Rob's Let them manage it** and her own collect form on that business; anything else is the
+    one 404. Her Collected and the share (link, no PIN) ride on the form block's read (`blockData`), the only place she sees
+    the form in the builder's portal.
+31. **The app door's body cap went from 2 KB to 24 KB** for a shared form's answers; each answer keeps its own cap in
+    formFields.js.

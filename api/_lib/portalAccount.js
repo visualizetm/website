@@ -15,6 +15,7 @@
  *
  * Nothing here sends: a client's tick pushes me, the same push a form submit makes, and nothing else. */
 import { leadKey } from './clientSession.js';
+import { shareView, collectedOf, shareable } from './formShare.js';
 import { safeUrl } from './url.js';
 import { ownUpload } from './forms.js';
 import { setTaskDone, normalizeChecklists } from './taskRules.js';
@@ -110,10 +111,17 @@ export async function blockData(db, lead, projects, layout) {
   if (types.has('form')) {
     const forms = await db.collection('forms').find({ leadId: String(lead._id), deleted: NOT_DELETED, status: { $in: ['sent', 'answered'] } }).limit(40).toArray();
     const drafts = new Set((await db.collection('form_responses').find({ leadId: String(lead._id), draft: true }).project({ formId: 1 }).toArray()).map(d => String(d.formId)));
+    /* Forms shared by link (portal fixes, M3): a collect form carries what it has Collected and, while Rob lets them manage it, the
+       share without its PIN (share_view_pin reads the digits). */
+    const collectIds = forms.filter(f => f.mode === 'collect').map(f => String(f._id));
+    const rows = collectIds.length ? await db.collection('form_responses').find({ formId: { $in: collectIds }, draft: { $ne: true } }).sort({ submittedAt: -1 }).limit(400).toArray() : [];
     out.forms = forms.map(f => {
       const answered = f.status === 'answered';
       const state = answered ? 'sent' : drafts.has(String(f._id)) ? 'progress' : 'new';
-      return { id: String(f._id), title: str(f.title, 120), state, pct: state === 'sent' ? 100 : state === 'progress' ? 50 : 0, repeat: !!(answered && f.allowRepeat), due: answered ? '' : dueOf(f.dueAt) };
+      const base = { id: String(f._id), title: str(f.title, 120), state, pct: state === 'sent' ? 100 : state === 'progress' ? 50 : 0, repeat: !!(answered && f.allowRepeat), due: answered ? '' : dueOf(f.dueAt) };
+      if (f.mode !== 'collect') return base;
+      const share = f.share?.clientCanManage ? shareView(f.share) : null;
+      return { ...base, collect: true, collected: collectedOf(f, rows), ...(share ? { share: { on: share.on, link: share.link, pinRequired: share.pinRequired, shareable: shareable(f) } } : {}) };
     });
   }
   if (types.has('tasks')) out.tasks = tasksOf(lead, projects);

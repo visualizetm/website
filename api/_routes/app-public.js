@@ -1,10 +1,11 @@
 import { getDb } from '../_lib/mongo.js';
 import { adminOrigin } from '../_lib/config.js';
 import { route, clientIp } from '../_lib/handler.js';
-import { rateKey, rateState, rateHit } from '../_lib/limit.js';
+import { rateKey, rateState, rateHit, rateClear } from '../_lib/limit.js';
 import { sendPush } from '../_lib/notify.js';
 import { codeShape, isWeakCode, identifierOf, phoneKey, emailKey } from '../_lib/clientCode.js';
 import { signClient, clientCookie, verifyClient, sessionLead, hashCode, codeMatches, SOFT_LOCK_AT, SOFT_LOCK_MS, HARD_LOCK_AT } from '../_lib/clientSession.js';
+import { shareTarget, shareOpenView, shareSubmit, pinMatches, signForm, formCookie, shareTokenStr, NOT_OPEN, PIN_WRONG_LOCK, PIN_LOCK_MS } from '../_lib/formShare.js';
 
 /* The client app's code door (client app job), served by route from the public function: vercel.json rewrites
  * /api/app/:action to /api/showcase?r=app&a=:action, the ride the portal and the concepts take.
@@ -24,7 +25,16 @@ import { signClient, clientCookie, verifyClient, sessionLead, hashCode, codeMatc
  *   POST /api/app/signout             clears the cookie on this device.
  *
  * Twenty tries an hour per IP on set and on signin (rate:appset, rate:appsign), so nobody sprays codes across phones.
- * No response carries any part of portal.code. */
+ * No response carries any part of portal.code.
+ *
+ * Forms shared by link (portal fixes, M3; api/_lib/formShare.js), no session:
+ *   GET  /api/app/share_open?token=x  { title, business, look, sharedBy, pin, full, form } for an open link; every other token
+ *                                    (unknown, rotated, off, closed, deleted) is the one 404 { error: "This link isn't open" }.
+ *   POST /api/app/share_pin { token, pin }   the PIN, decrypted and compared in constant time; five wrong on one link from one
+ *                                    address lock it there fifteen minutes (423); a right one sets vz_form (30 minutes, this form
+ *                                    and this share version only) and answers the form.
+ *   POST /api/app/share_submit { token, senderName, answers }   one response, with vz_form unless no PIN is asked.
+ * Twenty tries an hour per IP on share_open and share_pin (rate:appfopen, rate:appfpin), sixty sends an hour (rate:appfsub). */
 
 const HOUR = 60 * 60 * 1000;
 const TRIES_PER_HOUR = 20;
@@ -34,6 +44,7 @@ const PROJECTION = { business: 1, askFor: 1, phone: 1, email: 1, 'showcase.displ
 const LOOKUP_PROJECTION = { business: 1, askFor: 1, phone: 1, email: 1, showcase: 1, portal: 1, planner: 1 };
 const notFound = (res) => res.status(404).json({ error: 'not found' });
 const noMatch = (res) => res.status(401).json({ error: 'did not match' });
+const notOpen = (res) => res.status(404).json({ error: NOT_OPEN });
 const hasPortal = (lead) => !!tokenStr(lead?.portal?.token);
 const hasPlanner = (lead) => !!(lead?.planner?.enabled && tokenStr(lead?.planner?.token));
 const homeOf = (lead) => (hasPortal(lead) ? 'portal' : 'planner');
@@ -68,9 +79,9 @@ function signIn(res, lead, version) {
   res.setHeader('Set-Cookie', clientCookie(signClient(String(lead._id), version)));
   return res.status(200).json({ ok: true, home: homeOf(lead), portal: hasPortal(lead), planner: hasPlanner(lead) });
 }
-async function limited(db, req, res, scope) {
+async function limited(db, req, res, scope, max = TRIES_PER_HOUR) {
   const key = rateKey(scope, clientIp(req));
-  const st = await rateState(db, key, { max: TRIES_PER_HOUR, windowMs: HOUR });
+  const st = await rateState(db, key, { max, windowMs: HOUR });
   if (st.exceeded) { res.setHeader('Retry-After', String(st.retryAfter)); res.status(429).json({ error: 'That is a lot of tries. Give it an hour.' }); return true; }
   await rateHit(db, key, st.hits);
   return false;
@@ -92,6 +103,11 @@ export async function handler(req, res) {
       }
       return res.status(200).json({ signedIn: true, portal: hasPortal(lead), planner: hasPlanner(lead), home: homeOf(lead), firstName: firstNameOf(lead) });
     }
+    if (a === 'share_open') {
+      if (await limited(db, req, res, 'appfopen', 120)) return undefined;
+      const target = await shareTarget(db, req.query?.token);
+      return target ? res.status(200).json(await shareOpenView(db, req, target)) : notOpen(res);
+    }
     if (a === 'token') {
       const lead = await tokenLead(db, tokenStr(req.query?.token));
       if (!lead) return notFound(res);
@@ -109,6 +125,32 @@ export async function handler(req, res) {
   if (a === 'signout') {
     res.setHeader('Set-Cookie', clientCookie('', 0));
     return res.status(200).json({ ok: true });
+  }
+
+  if (a === 'share_pin') {
+    if (await limited(db, req, res, 'appfpin')) return undefined;
+    const target = await shareTarget(db, b.token);
+    if (!target) return notOpen(res);
+    /* The lock is per link and per address: five wrong in fifteen minutes and that address waits, whatever it types. */
+    const lockKey = rateKey('appfpinlock', `${shareTokenStr(b.token)}|${clientIp(req)}`);
+    const st = await rateState(db, lockKey, { max: PIN_WRONG_LOCK, windowMs: PIN_LOCK_MS });
+    if (st.exceeded) return res.status(423).json({ error: 'locked', minutes: Math.max(1, Math.ceil(st.retryAfter / 60)) });
+    if (!pinMatches(target.form.share.pinEnc, b.pin)) {
+      await rateHit(db, lockKey, st.hits);
+      const left = PIN_WRONG_LOCK - st.hits.length - 1;
+      return left > 0 ? res.status(401).json({ error: 'did not match', left }) : res.status(423).json({ error: 'locked', minutes: Math.round(PIN_LOCK_MS / 60000) });
+    }
+    await rateClear(db, lockKey);
+    res.setHeader('Set-Cookie', formCookie(signForm(String(target.form._id), target.form.share.version)));
+    return res.status(200).json({ ok: true, ...(await shareOpenView(db, req, target, { unlocked: true })) });
+  }
+
+  if (a === 'share_submit') {
+    if (await limited(db, req, res, 'appfsub', 60)) return undefined;
+    const target = await shareTarget(db, b.token);
+    if (!target) return notOpen(res);
+    const r = await shareSubmit(db, req, target, b);
+    return r.ok ? res.status(200).json(r) : res.status(r.status).json({ error: r.error, missing: r.missing || [] });
   }
 
   if (a === 'set') {
@@ -166,4 +208,5 @@ export async function handler(req, res) {
   return notFound(res);
 }
 
-export default route(handler, { methods: ['GET', 'POST'], admin: false, maxBody: 2 * 1024 });
+/* 24 KB: a shared form's answers (the caps in formFields.js hold each one); the code actions read four digits and a token. */
+export default route(handler, { methods: ['GET', 'POST'], admin: false, maxBody: 24 * 1024 });
