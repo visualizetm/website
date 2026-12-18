@@ -144,3 +144,6 @@ for new UI and existing patterns for shared parts, and no heal on a record that 
     computer's middle pane already did; nothing moves at 390 and up.
 53. **The New dot is `role="img"` with its label** (AdminFormBuilder.jsx): the full a11y audit flagged an aria-label on a bare
     span (aria-prohibited-attr) on Rob's answers at 1280; the dot keeps its title and its data-forms hook.
+54. **Regression 26d finds Message Rob by width** (`.pa-fab` on a phone, `.pa-side-msg` on a computer): the computer has no Fab
+    by the spec, so the check now asks for exactly one visible Message Rob of either kind and that it opens its sheet. It is
+    as strict as before at every width; it failed only because it still looked for the phone's control at 1280.
