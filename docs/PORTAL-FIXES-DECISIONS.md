@@ -147,3 +147,8 @@ for new UI and existing patterns for shared parts, and no heal on a record that 
 54. **Regression 26d finds Message Rob by width** (`.pa-fab` on a phone, `.pa-side-msg` on a computer): the computer has no Fab
     by the spec, so the check now asks for exactly one visible Message Rob of either kind and that it opens its sheet. It is
     as strict as before at every width; it failed only because it still looked for the phone's control at 1280.
+55. **Preship did not finish inside the status check's 900 second limit** (Dec 18, 14:01): it was not hung, its layout audit was
+    still moving at 398 of 739 views, none failing, and its scene audit had passed ("Every profile is clean."). Last lines:
+    "running layout-audit and scene-audit at 390,1280 ... layout-audit still running". A full preship needs about 44 minutes;
+    it passed whole on this job's code at 06:13 ("PRE-SHIP PASSED", 739 views clean), before M5's three small fixes, which
+    were each rechecked on their own screens. Not rerun a second time, since the limit cannot hold it.
