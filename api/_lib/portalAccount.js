@@ -55,21 +55,25 @@ export async function shownBusinesses(db, home, projection) {
 const DAY = /^\d{4}-\d{2}-\d{2}/;
 export const NEEDS_CALL_MS = 24 * 60 * 60e3; // a call starting within a day is on Needs you
 const dueOf = (v) => (DAY.test(String(v || '')) ? String(v).slice(0, 10) : '');
+/* Needs you speaks in actions (portal UX fixes): "Pay the $150 deposit" when the invoice is a deposit, else "Pay: <label>";
+ * a form's estimate (estimateMin, set in Rob's builder) puts the minutes on its button. */
+export const payNeedTitle = (label, amountText) => (/deposit/i.test(String(label || '')) && amountText ? `Pay the ${amountText} deposit` : `Pay: ${str(label, 120) || amountText || 'your invoice'}`);
+const estimateOf = (f) => { const n = Number(f?.estimateMin); return Number.isInteger(n) && n >= 1 && n <= 120 ? n : 0; };
 export function needsOf(lead, projects, settings, forms = [], now = Date.now(), meeting = null) {
   const look = lookOf(lead); const biz = String(lead._id);
   const tag = { biz, initials: look.initials, color: look.color, short: look.short };
   const out = [];
   const on = (id) => portalStateOf(lead, id) !== 'off';
-  if (on('approvals')) for (const a of (Array.isArray(lead.portal?.approvals) ? lead.portal.approvals : [])) if (a && a.status === 'pending' && str(a.label, 120)) out.push({ ...tag, id: `ap-${str(a.id, 40)}`, kind: 'approval', title: `Your OK on ${str(a.label, 120)}`, verb: 'Review', due: '', pastDue: false });
-  if (on('pay')) { let pay = null; try { pay = portalModuleOf('pay').resolve(lead, projects, settings); } catch { pay = null; } if (pay) out.push({ ...tag, id: 'pay', kind: 'pay', title: pay.label, verb: `Pay ${pay.amountText}`, due: pay.due || '', pastDue: !!pay.pastDue, amountText: pay.amountText, methods: Array.isArray(pay.methods) ? pay.methods : [] }); }
+  if (on('approvals')) for (const a of (Array.isArray(lead.portal?.approvals) ? lead.portal.approvals : [])) if (a && a.status === 'pending' && str(a.label, 120)) out.push({ ...tag, id: `ap-${str(a.id, 40)}`, kind: 'approval', title: `Approve: ${str(a.label, 120)}`, verb: 'Review', due: '', pastDue: false });
+  if (on('pay')) { let pay = null; try { pay = portalModuleOf('pay').resolve(lead, projects, settings); } catch { pay = null; } if (pay) out.push({ ...tag, id: 'pay', kind: 'pay', title: payNeedTitle(pay.label, pay.amountText), label: str(pay.label, 120), verb: `Pay ${pay.amountText}`, due: pay.due || '', pastDue: !!pay.pastDue, amountText: pay.amountText, methods: Array.isArray(pay.methods) ? pay.methods : [] }); }
   if (on('needs_you')) {
     const take = (record, owner) => (Array.isArray(record?.checklists) ? record.checklists : []).forEach(l => (Array.isArray(l?.items) ? l.items : []).forEach(it => { if (it && it.client && !it.done && str(it.text, 300)) out.push({ ...tag, id: `t-${str(it.id, 24)}`, kind: 'task', title: str(it.text, 140), verb: 'Done', due: dueOf(it.due), pastDue: !!(dueOf(it.due) && Date.parse(it.due) < now), owner, listId: str(l.id, 24), itemId: str(it.id, 24), project: record === lead ? '' : String(record._id) }); }));
     take(lead, '');
     for (const p of clientProjects(lead, projects).filter(p => p.stage !== 'delivered')) take(p, str(p.name, 80));
   }
   /* Portal fixes M1: a call within the next day (nextMeetingOf, the one rule) is on her list too, Join when it has a link. */
-  if (meeting && on('meetings') && Date.parse(meeting.at) - now < NEEDS_CALL_MS) out.push({ ...tag, id: 'call', kind: 'meeting', title: meeting.phoneCall ? 'Phone call with Rob' : 'Call with Rob', verb: meeting.join ? 'Join' : 'See the call', due: String(meeting.at).slice(0, 10), pastDue: false, at: String(meeting.at), join: meeting.join || '', phoneCall: !!meeting.phoneCall });
-  for (const f of forms) if (f && f.status === 'sent') out.push({ ...tag, id: `f-${String(f._id)}`, kind: 'form', title: str(f.title, 120), verb: 'Start', due: dueOf(f.dueAt), pastDue: !!(dueOf(f.dueAt) && Date.parse(f.dueAt) < now), ref: String(f._id) });
+  if (meeting && on('meetings') && Date.parse(meeting.at) - now < NEEDS_CALL_MS) out.push({ ...tag, id: 'call', kind: 'meeting', title: meeting.join ? 'Join the call' : 'Take my call', verb: meeting.join ? 'Join' : 'See the call', due: String(meeting.at).slice(0, 10), pastDue: false, at: String(meeting.at), join: meeting.join || '', phoneCall: !!meeting.phoneCall });
+  for (const f of forms) if (f && f.status === 'sent') out.push({ ...tag, id: `f-${String(f._id)}`, kind: 'form', title: `Fill in: ${str(f.title, 120)}`, verb: estimateOf(f) ? `Start · ${estimateOf(f)} min` : 'Start', estimateMin: estimateOf(f), due: dueOf(f.dueAt), pastDue: !!(dueOf(f.dueAt) && Date.parse(f.dueAt) < now), ref: String(f._id) });
   return out;
 }
 /** The pool, most urgent first: past due, then by due date, then anything with no date, each business's in its own order. */

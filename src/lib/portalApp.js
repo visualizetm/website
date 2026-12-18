@@ -35,9 +35,9 @@ export function cardsByTab(cards) {
 export function nextUpFrom(byId = {}) {
   const items = [];
   const appr = Array.isArray(byId.approvals?.items) ? byId.approvals.items.filter(a => a && a.status === 'pending') : [];
-  for (const a of appr) items.push({ key: `ap-${a.id}`, kind: 'approval', title: `Your OK on ${a.label}`, action: 'Review', id: a.id });
+  for (const a of appr) items.push({ key: `ap-${a.id}`, kind: 'approval', title: `Approve: ${a.label}`, action: 'Review', id: a.id });
   const pay = byId.pay;
-  if (pay && !pay.locked && pay.amountText) items.push({ key: 'pay', kind: 'pay', title: `${pay.label || 'Invoice'}: ${pay.amountText}`, action: 'Pay', pastDue: !!pay.pastDue });
+  if (pay && !pay.locked && pay.amountText) items.push({ key: 'pay', kind: 'pay', title: /deposit/i.test(String(pay.label || '')) ? `Pay the ${pay.amountText} deposit` : `Pay: ${pay.label || 'your invoice'}`, action: `Pay ${pay.amountText}`, pastDue: !!pay.pastDue });
   for (const t of Array.isArray(byId.needs_you?.items) ? byId.needs_you.items : []) if (t && t.text) items.push({ key: `t-${t.id || t.text}`, kind: 'task', title: t.text, owner: t.owner || '', action: t.url ? 'Open' : '', url: t.url || '' });
   return items;
 }
@@ -72,6 +72,58 @@ export const callTime = (iso, locale) => {
   const d = new Date(iso); if (Number.isNaN(d.getTime())) return '';
   return `${d.toLocaleDateString(locale, { weekday: 'short', month: 'short', day: 'numeric' })} at ${d.toLocaleTimeString(locale, { hour: 'numeric', minute: '2-digit' })}`;
 };
+
+/* ── The call card follows the clock (portal UX fixes) ─────────────────────────────────────────────────────────────────
+ * One pure rule for the next call card: what it says, which button is the primary, when Join opens. Rob's zone is New York;
+ * the device's own zone is used for the time, and its abbreviation is added only when it differs from New York. */
+export const JOIN_OPENS_MS = 10 * 60e3; // Join opens ten minutes before the start
+export const CALL_LIVE_MS = 60 * 60e3; // and stays the primary an hour past it (the server hides the card after that)
+export const CALL_SOON_MS = 7 * 864e5; // on a phone's Main, a call this close moves up under Needs you
+const ROB_ZONE = 'America/New_York';
+const deviceZone = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch { return ''; } };
+const zoneAbbr = (d, zone, locale) => { try { return new Intl.DateTimeFormat(locale || 'en-US', { timeZone: zone || undefined, timeZoneName: 'short' }).formatToParts(d).find(x => x.type === 'timeZoneName')?.value || ''; } catch { return ''; } };
+/** What kind of call a link is: Google Meet, Zoom, or a video call; no link is a phone call. */
+export function callKind(meet) {
+  if (!meet || meet.phoneCall || !meet.join) return { kind: 'phone', word: 'Phone call' };
+  let host = ''; try { host = new URL(meet.join).hostname.toLowerCase(); } catch { host = ''; }
+  if (host === 'meet.google.com') return { kind: 'meet', word: 'Google Meet' };
+  if (host === 'zoom.us' || host.endsWith('.zoom.us')) return { kind: 'zoom', word: 'Zoom' };
+  return { kind: 'video', word: 'Video call' };
+}
+/** callCardState(meeting, now, { zone, locale }): the card's whole state.
+ *  phase: 'none' (no call), 'early' (more than 10 minutes out), 'live' (10 minutes before to an hour after), 'over'.
+ *  primary: 'calendar' early (Join is drawn but disabled, "Opens 10 min before"), 'join' live with a link, null otherwise.
+ *  line: "Google Meet · 30 min" (the duration only when the end is known), or "Phone call · I'll call you" with no link.
+ *  when: "Wed, Dec 23 at 7:30 PM", plus the zone's abbreviation when the device is not on New York time.
+ *  book: Book a call shows only with no call; another: "Need another time? Message me" shows with one. */
+export function callCardState(meeting, now = Date.now(), { zone, locale } = {}) {
+  const at = Date.parse(meeting?.at);
+  if (!meeting || !Number.isFinite(at)) return { phase: 'none', primary: null, join: false, joinOpen: false, joinNote: '', line: '', when: '', book: true, another: false, soon: false, withinDay: false };
+  const k = callKind(meeting);
+  const end = Date.parse(meeting.end);
+  const mins = Number.isFinite(end) && end > at ? Math.round((end - at) / 60e3) : 0;
+  const line = k.kind === 'phone' ? 'Phone call · I\'ll call you' : `${k.word}${mins ? ` · ${mins} min` : ''}`;
+  const z = zone === undefined ? deviceZone() : zone;
+  const d = new Date(at);
+  const opts = z ? { timeZone: z } : {};
+  const base = `${d.toLocaleDateString(locale, { weekday: 'short', month: 'short', day: 'numeric', ...opts })} at ${d.toLocaleTimeString(locale, { hour: 'numeric', minute: '2-digit', ...opts })}`;
+  const when = z && z !== ROB_ZONE ? `${base} ${zoneAbbr(d, z, locale)}`.trim() : base;
+  const phase = now < at - JOIN_OPENS_MS ? 'early' : now <= at + CALL_LIVE_MS ? 'live' : 'over';
+  const join = k.kind !== 'phone';
+  const joinOpen = join && phase === 'live';
+  const primary = phase === 'early' ? 'calendar' : joinOpen ? 'join' : null;
+  return { phase, primary, join, joinOpen, joinNote: join && phase === 'early' ? 'Opens 10 min before' : '', line, when, kind: k.kind, book: false, another: phase !== 'over',
+    soon: at - now <= CALL_SOON_MS && phase !== 'over', withinDay: at - now <= 864e5 && phase !== 'over' };
+}
+
+/** A team link as the card shows it (portal UX fixes): never the raw URL, the host and the path's start, then the token's
+ *  last four after an ellipsis, "app.visualizeclients.com/f/…Xy12". The Copy button copies the whole link. */
+export function teamLinkText(link) {
+  let u; try { u = new URL(String(link || '')); } catch { return ''; }
+  const parts = u.pathname.split('/').filter(Boolean);
+  const tail = parts.pop() || '';
+  return `${u.host}/${parts.length ? `${parts.join('/')}/` : ''}…${tail.slice(-4)}`;
+}
 
 /** The hello: "Hi Damian", else the business, else "Hi". */
 export const helloOf = (client) => (client?.firstName ? `Hi ${client.firstName}` : client?.business ? `Hi ${client.business}` : 'Hi');

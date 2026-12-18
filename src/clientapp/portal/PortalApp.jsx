@@ -6,7 +6,7 @@ import { useEdgeBack, edgeBackStyles } from '../../shell/useEdgeBack';
 import { portalParentOf, portalChromeOf, portalTabOf } from '../../shell/backTree';
 import { useHead } from '../../marketing/useHead';
 import { COPY } from '../../shared/copy';
-import { PORTAL_TABS, cardsByTab, brandPrimary, offlineLine } from '../../lib/portalApp';
+import { PORTAL_TABS, cardsByTab, brandPrimary, offlineLine, helloOf } from '../../lib/portalApp';
 import { PortalCtx, ScreenSkeleton, usePullRefresh, PULL_COMMIT } from './parts';
 import Side from './Side';
 import { portalStyles } from './portal.styles';
@@ -149,7 +149,10 @@ function Portal({ api = '/api/portal', base = '', root = base, hasMain = false, 
   else if (tab === 'files') body = <Files />;
   else body = <Home />;
 
-  const deskTitle = focused ? '' : title || (layout ? (data?.account ? 'Home' : lTab?.name || 'Home') : 'Home');
+  /* The computer's top bar (portal UX fixes): Main's H1 is the greeting, with no Home title over it; a business page's H1 is the
+     business's short name with the tab's name as a 13px label above it. */
+  const deskLabel = !focused && look && !data?.account ? (title || lTab?.name || 'Home') : '';
+  const deskTitle = focused ? '' : data?.account && layout ? (data.account.greet || helloOf(data.client)) : look ? look.short : title || (layout ? lTab?.name || 'Home' : 'Home');
   const rootStyle = { ...(brand ? { '--pa-brand': brand } : {}), ...(primary ? { '--pa-primary': primary } : {}) };
   return (
     <PortalCtx.Provider value={ctx}>
@@ -165,9 +168,7 @@ function Portal({ api = '/api/portal', base = '', root = base, hasMain = false, 
           {hasMain && !focused && <Button variant="ghost" size="md" icon="ChevronLeft" onClick={() => goApp('/')} className="pa-allbiz">{C.allBusinesses}</Button>}
           {!focused && (
             <header className="pa-desk-top">
-              <h1 className="pa-desk-title">{deskTitle}</h1>
-              {!readOnly && <Button variant="secondary" icon="Calendar" onClick={() => openSheet('book')} className="pa-desk-book">Book a call</Button>}
-              {!readOnly && <Button icon="MessageCircle01" onClick={() => openSheet('message')} className="pa-msg pa-desk-msg">Message Rob</Button>}
+              <div className="pa-desk-head">{deskLabel && <p className="pa-desk-label" data-desk="label">{deskLabel}</p>}<h1 className="pa-desk-title">{deskTitle}</h1></div>
             </header>
           )}
           {(focused || title) && (

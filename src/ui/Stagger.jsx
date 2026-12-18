@@ -1,5 +1,5 @@
 import { Children, useEffect, useRef, useState } from 'react';
-import { durationMs } from './motion';
+import { durationMs, motionReduced } from './motion';
 /**
  * Stagger: sequential entrance for a list. The first `cap` children step in
  * --v-stagger apart; everything after arrives with the last stepped child, so
@@ -12,9 +12,18 @@ import { durationMs } from './motion';
  * @param {string} [props.className] applied to the wrapper (use Stack/Grid classes or your own)
  * @param {boolean} [props.play=true] false renders settled from the first frame (a read only preview shows what is there, never mid entrance)
  */
+/* Under Reduce motion (the OS setting or the in-app switch, mirrored on <html>) the entrance never starts, so no first frame
+   is sampled on the 0.01ms keyframe's faded start. Read on the first render, before .lay-root's tokens may be in the DOM. */
+const reducedAtMount = () => {
+  if (typeof window === 'undefined') return false;
+  try {
+    return motionReduced() || document.documentElement.getAttribute('data-v-motion') === 'reduce'
+      || !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  } catch { return false; }
+};
 export default function Stagger({ cap = 8, offset = 0, as: Tag = 'div', className = '', style, play = true, children, ...rest }) {
-  const [playing, setPlaying] = useState(play);
-  const played = useRef(!play);
+  const [playing, setPlaying] = useState(() => play && !reducedAtMount());
+  const played = useRef(!playing);
   useEffect(() => {
     if (played.current) return undefined;
     played.current = true;

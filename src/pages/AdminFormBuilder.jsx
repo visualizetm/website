@@ -39,7 +39,7 @@ import { COPY } from '../shared/copy';
  * computer shows the cards side by side. Back saves first. */
 const STEPS = [{ id: 'about', label: 'Name and purpose' }, { id: 'questions', label: 'Questions' }, { id: 'options', label: 'Due date and options' }, { id: 'share', label: 'Share by link' }, { id: 'answers', label: 'Answers' }];
 const VIA_BACK = { sms: 'text', share: 'share' };
-const bodyOf = (f) => ({ title: f?.title || '', intro: f?.intro || '', mode: f?.mode === 'collect' ? 'collect' : 'change', usesRound: f?.mode !== 'collect' && !!f?.usesRound, allowRepeat: !!f?.allowRepeat, dueAt: f?.dueAt || '', fields: Array.isArray(f?.fields) ? f.fields : [] });
+const bodyOf = (f) => ({ title: f?.title || '', intro: f?.intro || '', mode: f?.mode === 'collect' ? 'collect' : 'change', usesRound: f?.mode !== 'collect' && !!f?.usesRound, allowRepeat: !!f?.allowRepeat, dueAt: f?.dueAt || '', estimateMin: Number(f?.estimateMin) || 0, fields: Array.isArray(f?.fields) ? f.fields : [] });
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 /* Due dates are 5:00 PM New York on the day picked: tomorrow, or three days on. */
 const dueOn = (days, now = Date.now()) => new Date(nyAt(now, days, 17)).toISOString();
@@ -79,6 +79,9 @@ function AboutCard({ draft, first, business, onSet }) {
   );
 }
 
+/* How long a form takes (portal UX fixes): the client's Start button and the share page say it. */
+const EST_CHIPS = [0, 2, 5, 10, 15, 30];
+
 function OptionsCard({ draft, onSet }) {
   const day = nyDay(draft.dueAt);
   const on = !draft.dueAt ? 'none' : DUE_CHIPS.find(c => c.days && nyDay(dueOn(c.days)) === day)?.id || '';
@@ -91,6 +94,13 @@ function OptionsCard({ draft, onSet }) {
           {DUE_CHIPS.map(c => <Chip key={c.id} label={c.label} selected={on === c.id} onClick={() => onSet({ dueAt: c.days ? dueOn(c.days) : '' })} className={`fb-due-chip fb-due-${c.id}`} />)}
         </div>
         <p className="fb-hint fb-due-line">{draft.dueAt ? `Due ${nyDue(draft.dueAt)} New York. They get one reminder the day before.` : 'No due date. No reminder goes out.'}</p>
+      </div>
+      <div className="fb-due fb-est" role="group" aria-label="How long it takes">
+        <p className="fb-label" aria-hidden="true">Takes about</p>
+        <div className="fb-chips">
+          {EST_CHIPS.map(m => <Chip key={m} label={m ? `${m} min` : 'Not set'} selected={(Number(draft.estimateMin) || 0) === m} onClick={() => onSet({ estimateMin: m })} className="fb-est-chip" />)}
+        </div>
+        <p className="fb-hint fb-est-line">{draft.estimateMin ? `They see Start · ${draft.estimateMin} min, and a team member reads it takes about ${draft.estimateMin} minutes.` : 'No time shown. Their button says Start.'}</p>
       </div>
       {draft.mode === 'change' && <Toggle label="Counts as a revision round" description="Sending it uses one of the project's rounds." checked={!!draft.usesRound} onChange={(v) => onSet({ usesRound: v })} className="fb-round" />}
       <Toggle label={draft.mode === 'change' ? 'Let them add another change' : 'Let them add another answer'} description={draft.mode === 'change' ? 'Up to twenty, each its own request.' : 'Up to twenty sets of answers, like one per customer.'} checked={!!draft.allowRepeat} onChange={(v) => onSet({ allowRepeat: v })} className="fb-repeat" />

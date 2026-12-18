@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
-import { Card, Icon, SkeletonBlock, SkeletonText, EmptyState } from '../../ui';
+import { Avatar, Card, Icon, SkeletonBlock, SkeletonText, EmptyState } from '../../ui';
 import { safeHref } from '../../lib/safeUrl';
 import { normalizeBrandColor, luminance } from '../../shared/color';
 import { initialsOf } from '../../lib/portalApp';
@@ -11,10 +11,19 @@ export const usePortal = () => useContext(PortalCtx);
 /** A card block's own words (portal builder): { ref, title, text }. The module's main section (its `mod`) reads them in place of
  *  its own title, the words under its heading; a section with no `mod` keeps its own title. */
 export const OverrideCtx = createContext(null);
+/** One primary per screen (portal UX fixes): a card block draws its filled button only when its block owns the screen's primary
+ *  (OverrideCtx's `primary`, set by Blocks); a tab screen outside a layout keeps its own. */
+export const usePrimary = () => { const ov = useContext(OverrideCtx); return !ov || ov.primary !== false; };
+/** The business primary for a button group on a business's colour (Join on Main, Needs you's verb): the brand only when white
+ *  reads on it at 4.5:1 (brandPrimary), else nothing and the kit's own primary stands. */
+export const bpStyle = (primary) => (primary ? { '--pa-bp': primary } : undefined);
 /** A business's badge: its initials on its colour, the letters in ink or paper, whichever reads on it. */
 export function BizBadge({ look, size = 40 }) {
   const hex = normalizeBrandColor(look?.color).hex;
   const light = hex ? luminance(hex) > 0.18 : false;
+  const logo = safeHref(look?.logo);
+  /* A logo sits contained in the badge on the business colour (portal UX fixes); without one, the initials. */
+  if (logo) return <span className={`pa-badge pa-badge--logo img-fit img-fit--1x1 img-fit--contain${hex ? ' pa-mark--brand' : ''}`} style={{ '--pa-mark': `${size}px`, ...(hex ? { '--pa-brand': hex } : {}) }} aria-hidden="true"><img src={logo} alt="" width={size} height={size} loading="lazy" decoding="async" /></span>;
   return <span className={`pa-badge${hex ? ' pa-mark--brand' : ''}${light ? ' is-light' : ''}`} style={{ '--pa-mark': `${size}px`, ...(hex ? { '--pa-brand': hex } : {}) }} aria-hidden="true">{look?.initials || 'V'}</span>;
 }
 
@@ -100,4 +109,9 @@ export function usePullRefresh(enabled, onRefresh) {
     return () => { window.removeEventListener('touchstart', start); window.removeEventListener('touchmove', move); window.removeEventListener('touchend', end); window.removeEventListener('touchcancel', end); };
   }, [enabled]);
   return pull;
+}
+
+/** The phone header's avatar is the You button (portal UX fixes): one control, labelled You, no separate person icon. */
+export function YouButton({ client, go }) {
+  return <button type="button" className="pa-you-btn pa-you-av" aria-label="You" title="You" onClick={() => go('/you')}><Avatar name={client?.firstName || client?.business || 'You'} size="md" aria-hidden="true" /></button>;
 }

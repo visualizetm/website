@@ -123,8 +123,12 @@ const dueLine = (d) => { if (!d) return ''; const t = new Date(`${d}T12:00:00`);
  * then a row each for Zelle, Cash App and Venmo (Open when there is a link, Copy for the handle) and the line that I mark those
  * paid when they land. There is no "I paid" control. */
 function PaySheet({ open, onClose, invoice }) {
-  const { byId, toast } = usePortal();
+  const { byId, toast, data, client } = usePortal();
   const line = invoice || byId.pay || null;
+  /* Zelle (portal UX fixes): Copy amount, and the note that lets me match the payment to the business. */
+  const short = line?.short || data?.look?.short || client?.business || 'Your business';
+  const zelleNote = C.zelleNote(short, /deposit/i.test(String(line?.label || '')) ? 'deposit' : 'invoice');
+  const amountDigits = String(line?.amountText || '').replace(/[^0-9.]/g, '');
   const methods = Array.isArray(line?.methods) ? line.methods : [];
   const card = methods.find(m => m.id === 'card');
   const cardUrl = safeHref(card?.url);
@@ -148,6 +152,12 @@ function PaySheet({ open, onClose, invoice }) {
                       {url && <Button size="sm" variant="secondary" href={url} target="_blank" rel="noreferrer" aria-label={`Open ${m.name}`}>Open</Button>}
                       {h && <Button size="sm" variant="ghost" icon="Copy01" aria-label={`Copy ${m.name} ${h}`} title={`Copy ${h}`} onClick={async () => { if (await copyText(h)) toast.success(`Copied ${h}.`); else toast.info(h); }}>Copy</Button>}
                     </span>
+                    {m.id === 'zelle' && amountDigits && (
+                      <span className="pa-pay-extra" data-pay="zelle-extra">
+                        <span className="pa-row-line">{zelleNote}</span>
+                        <Button size="sm" variant="secondary" icon="Copy01" data-action="copy-amount" aria-label={`Copy amount, ${amount}`} onClick={async () => { if (await copyText(amountDigits)) toast.success(`Copied ${amount}.`); else toast.info(amount); }}>{C.copyAmount}</Button>
+                      </span>
+                    )}
                   </li>
                 );
               })}

@@ -1,7 +1,7 @@
 import { Button, ProgressBar } from '../../ui';
 import { COPY } from '../../shared/copy';
 import { RETAINERS, money } from '../../shared/pricing';
-import { usePortal, Section, TabEmpty } from './parts';
+import { usePortal, usePrimary, Section, TabEmpty } from './parts';
 
 /* Money (portal revamp): the summary (paid of total, a bar, one line, Pay when something is due), one row per invoice (Pay on an
  * unpaid one; no line carries a receipt link, so there is no Receipt button), the payment plan, and After launch: the active retainer, or the plans
@@ -11,6 +11,7 @@ const STATUS_WORD = { paid: 'Paid', 'past-due': 'Past due', sent: 'Due', due: 'D
 
 export default function Money({ only = null }) {
   const { byId, openSheet, readOnly } = usePortal();
+  const mayPrimary = usePrimary(); // one filled button per screen (portal UX fixes)
   const show = (...ids) => !only || ids.some(i => only.includes(i)); // a card block shows one module's section (portal builder)
   const inv = byId.invoices && !byId.invoices.locked ? byId.invoices : null;
   const pay = byId.pay && !byId.pay.locked ? byId.pay : null;
@@ -29,13 +30,13 @@ export default function Money({ only = null }) {
           <p className="pa-big">{inv.paidText} paid of {inv.totalText}</p>
           <ProgressBar value={Number(inv.pct) || 0} label={`${inv.paidText} paid of ${inv.totalText}`} />
           <p className="pa-line">{inv.line}</p>
-          {pay && !readOnly && <div className="pa-actions"><Button icon="CreditCard01" onClick={() => openSheet('pay')}>Pay {pay.amountText}</Button></div>}
+          {pay && !readOnly && <div className="pa-actions"><Button variant={mayPrimary ? 'primary' : 'secondary'} icon="CreditCard01" onClick={() => openSheet('pay')}>Pay {pay.amountText}</Button></div>}
         </Section>
       )}
       {show('pay') && (only || !inv) && pay && (
         <Section id="summary" title="Pay" mod="pay">
           <p className="pa-big">{pay.label}: {pay.amountText}</p>
-          {!readOnly && <div className="pa-actions"><Button icon="CreditCard01" onClick={() => openSheet('pay')}>Pay {pay.amountText}</Button></div>}
+          {!readOnly && <div className="pa-actions"><Button variant={mayPrimary ? 'primary' : 'secondary'} icon="CreditCard01" onClick={() => openSheet('pay')}>Pay {pay.amountText}</Button></div>}
         </Section>
       )}
       {show('invoices') && rows.length > 0 && (
@@ -43,11 +44,13 @@ export default function Money({ only = null }) {
           <ul className="pa-list">
             {rows.map(r => {
               const open = r.status !== 'paid';
+              /* A row's Pay is filled only when no Pay sits above it and it is the first open row. */
+              const rowPrimary = mayPrimary && !pay && r === rows.find(x => x.status !== 'paid' && Array.isArray(x.methods) && x.methods.length > 0);
               return (
                 <li key={r.id} className="pa-inv" data-status={r.status}>
                   <span className="pa-row-text"><span className="pa-row-title">{r.label}</span><span className="pa-row-line">{r.amountText}{r.due && open ? `, due ${r.due}` : ''}</span></span>
                   <span className={`pa-tag is-${r.status}`}>{STATUS_WORD[r.status] || 'Due'}</span>
-                  {open && !readOnly && Array.isArray(r.methods) && r.methods.length > 0 && <Button size="md" onClick={() => openSheet('pay', { invoice: r })} aria-label={`Pay ${r.label}, ${r.amountText}`}>Pay</Button>}
+                  {open && !readOnly && Array.isArray(r.methods) && r.methods.length > 0 && <Button size="md" variant={rowPrimary ? 'primary' : 'secondary'} onClick={() => openSheet('pay', { invoice: r })} aria-label={`Pay ${r.label}, ${r.amountText}`}>Pay</Button>}
                 </li>
               );
             })}

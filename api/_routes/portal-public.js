@@ -134,7 +134,7 @@ export async function portalAnswer(db, home, biz, { preview = false } = {}) {
   const per = await Promise.all(businesses.map(async (b) => {
     const [projects, forms, meeting] = await Promise.all([
       db.collection('projects').find({ leadId: String(b._id) }).project(PROJECT_PROJECTION).limit(50).toArray(),
-      db.collection('forms').find({ leadId: String(b._id), status: 'sent', deleted: { $ne: true } }).project({ title: 1, status: 1, dueAt: 1 }).limit(20).toArray(),
+      db.collection('forms').find({ leadId: String(b._id), status: 'sent', deleted: { $ne: true } }).project({ title: 1, status: 1, dueAt: 1, estimateMin: 1 }).limit(20).toArray(),
       portalStateOf(b, 'meetings') === 'off' ? null : nextMeetingOf(db, b),
     ]);
     const look = lookOf(b);

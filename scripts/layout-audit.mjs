@@ -14,6 +14,7 @@ import { chromium } from 'playwright-core';
 
 const EXE = process.env.PW_CHROME || '/opt/pw-browsers/chromium-1194/chrome-linux/chrome';
 const BASE = process.env.AUDIT_BASE || 'http://127.0.0.1:4330';
+const UX_SCREENS = new Set(['mkt-portal-main', 'mkt-portal-biz', 'mkt-portal-collected', 'mkt-portal-biz-money']);
 const WIDTHS = process.env.AUDIT_WIDTHS ? process.env.AUDIT_WIDTHS.split(',').map(Number) : [320, 390, 430, 768, 1280];
 const SHOTS = process.env.AUDIT_SHOTS || ''; // directory: save a screenshot per check
 const THEME = process.env.AUDIT_THEME || 'dark';   // dark | light (Prompt 14): the admin theme under test
@@ -390,6 +391,48 @@ for (const width of WIDTHS) {
     }
   };
 
+  /* Portal UX fixes, two checks on Main, a business Home, Collected and Payments:
+   * clearance (320, 390, 430): scrolled to the bottom, the last focusable thing in the column ends 16px or more above the top of
+   * the pill and of Message Rob; one primary (390 and a computer): at every scroll position, at most one filled primary button
+   * (.v-btn--primary, Message Rob aside) is half or more on screen. */
+  const portalUx = async (pg, w, id) => {
+    if ([320, 390, 430].includes(w)) {
+      const r = await pg.evaluate(async () => {
+        /* Scroll until the page stops growing (blocks reveal and load as they enter), then let every entrance finish. */
+        const wait = (ms) => new Promise(res => setTimeout(res, ms));
+        let lastY = -1;
+        for (let i = 0; i < 10; i++) { window.scrollTo(0, document.documentElement.scrollHeight); await wait(300); if (window.scrollY === lastY) break; lastY = window.scrollY; }
+        await Promise.race([Promise.all(document.getAnimations().map(a => a.finished.catch(() => {}))), wait(2000)]);
+        await wait(150);
+        const vis = (el) => { const b = el.getBoundingClientRect(); const cs = getComputedStyle(el); return b.width > 0 && b.height > 0 && cs.visibility !== 'hidden' && cs.display !== 'none'; };
+        const focusable = [...document.querySelectorAll('.pa-col a[href], .pa-col button, .pa-col input, .pa-col select, .pa-col textarea, .pa-col [tabindex]:not([tabindex="-1"])')].filter(el => !el.disabled && vis(el));
+        const last = focusable.sort((a, b) => a.getBoundingClientRect().bottom - b.getBoundingClientRect().bottom).pop();
+        const chrome = [...document.querySelectorAll('.pa-root .sh-tabs-row, .pa-root .pa-fab')].filter(vis).map(el => ({ cls: el.className, top: el.getBoundingClientRect().top }));
+        if (!last || !chrome.length) return { skip: true };
+        const top = Math.min(...chrome.map(c => c.top));
+        return { bottom: Math.round(last.getBoundingClientRect().bottom), top: Math.round(top), el: `${last.tagName.toLowerCase()}.${String(last.className).split(' ').slice(0, 2).join('.')} "${(last.textContent || '').trim().slice(0, 30)}"` };
+      }).catch(() => ({ skip: true }));
+      if (!r.skip && r.top - r.bottom < 16) { failures++; console.log(`  FAIL [${w}px] ${id}: clearance, the last control ${r.el} ends at ${r.bottom}, ${r.top - r.bottom}px above the pill and Message Rob (${r.top}), under 16`); }
+      else console.log(`  ok   [${w}px] ${id}: clearance${r.skip ? ' (nothing to measure)' : `, ${r.top - r.bottom}px above the pill`}`);
+    }
+    if (w === 390 || w >= 1024) {
+      const r = await pg.evaluate(async () => {
+        const vh = window.innerHeight; const max = document.documentElement.scrollHeight - vh; let worst = 0; let names = [];
+        for (let y = 0; ; y += Math.round(vh / 3)) {
+          window.scrollTo(0, Math.min(y, Math.max(0, max)));
+          await new Promise(res => setTimeout(res, 120));
+          const on = [...document.querySelectorAll('.pa-col .v-btn--primary:not(.pa-msg)')].filter(el => { const b = el.getBoundingClientRect(); if (!b.width || !b.height) return false; const seen = Math.min(b.bottom, vh) - Math.max(b.top, 0); return seen >= b.height / 2; });
+          if (on.length > worst) { worst = on.length; names = on.map(el => (el.textContent || '').trim().slice(0, 24)); }
+          if (y >= max) break;
+        }
+        window.scrollTo(0, 0);
+        return { worst, names };
+      }).catch(() => ({ worst: 0, names: [] }));
+      if (r.worst > 1) { failures++; console.log(`  FAIL [${w}px] ${id}: ${r.worst} filled primary buttons on screen at once (${r.names.join(', ')}), at most one`); }
+      else console.log(`  ok   [${w}px] ${id}: one primary (${r.worst ? r.names[0] : 'none'})`);
+    }
+  };
+
   // A layout check that also requires some text on the page (end to end proof).
   const _checkText = async (label, text) => {
     await check(label);
@@ -511,6 +554,20 @@ for (const width of WIDTHS) {
     await ctx.close(); continue;
   }
 
+  /* AUDIT_ONLY=portalux: only the four portal screens the UX checks cover, with the layout check and both UX checks. */
+  if (only === 'portalux') {
+    for (const sc of SCREENS.filter(x => UX_SCREENS.has(x.id))) {
+      await appSignIn(page, sc.client || '');
+      await goto(sc.path);
+      await page.waitForSelector('.pa-root', { timeout: 6000 }).catch(() => {});
+      await page.waitForTimeout(500);
+      if (sc.act) await sc.act(page, width).catch(() => {});
+      await check(`marketing: ${sc.screen.replace(' (marketing)', '')} (${sc.label})`);
+      await portalUx(page, width, sc.id);
+    }
+    await ctx.close(); continue;
+  }
+
   // Site Prompt 7, Part 5: the marketing site is dark only. A light pass
   // here would measure a theme the public host can no longer render, so it
   // is skipped rather than quietly passing against the wrong palette.
@@ -575,6 +632,7 @@ for (const width of WIDTHS) {
       await page.waitForTimeout(500);
       if (sc.act) await sc.act(page, width).catch(() => {});
       await check(`marketing: ${sc.screen.replace(' (marketing)', '')} (${sc.label})`);
+      if (UX_SCREENS.has(sc.id)) await portalUx(page, width, sc.id);
       await page.evaluate(() => localStorage.removeItem('vz_portal_a2hs')).catch(() => {});
     }
     // The client app (client app job): every state of app.visualizeclients.com, served here under /app, at every width.

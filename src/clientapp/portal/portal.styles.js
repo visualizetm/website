@@ -2,9 +2,11 @@
  * data-v-type="crm". Phone first; on a computer the same screens sit in one 480px column with the pill centred under it. */
 export const portalStyles = `
   .pa-root { min-height: 100vh; min-height: 100dvh; background: var(--v-ground); color: var(--v-text); font-family: var(--v-font-body);
-    --pa-col: 480px; --v-tabbar-now: calc(var(--v-tabbar-h) + var(--v-space-3)); }
+    --pa-col: 480px; --v-tabbar-now: calc(var(--v-tabbar-h) + var(--v-space-3));
+    /* Bottom clearance (portal UX fixes): the pill's height, its 22px lift, 16px of air and the home indicator, on every scroll area. */
+    --pa-clear: calc(var(--v-tabbar-h) + 22px + var(--v-space-4) + var(--v-inset-bottom)); }
   .pa-root.is-focused { --v-tabbar-now: 0px; }
-  .pa-col { max-width: var(--pa-col); margin: 0 auto; padding: calc(var(--v-inset-top) + var(--v-space-3)) var(--v-space-4) calc(var(--v-tabbar-now) + var(--v-inset-bottom) + var(--v-space-8)); box-sizing: border-box; }
+  .pa-col { max-width: var(--pa-col); margin: 0 auto; padding: calc(var(--v-inset-top) + var(--v-space-3)) var(--v-space-4) var(--pa-clear); box-sizing: border-box; }
   .pa-main { outline: none; }
   .pa-screen { display: block; }
   .pa-stack, .pa-skel { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--v-space-4); }
@@ -21,6 +23,11 @@ export const portalStyles = `
   .pa-home-top { display: flex; align-items: center; gap: var(--v-space-3); min-height: var(--v-tap); }
   .pa-home-name { flex: 1 1 auto; min-width: 0; font-weight: var(--v-weight-semibold); font-size: var(--v-text-md); line-height: var(--v-lh-md); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .pa-you-btn { flex: 0 0 auto; border-radius: var(--v-radius-pill); }
+  /* The avatar is the You button (portal UX fixes): a 44px round target around the 40px avatar, with a pressed state. */
+  .pa-you-av { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; border: 0; background: transparent; color: inherit; cursor: pointer; }
+  .pa-you-av:active { transform: scale(0.96); }
+  .pa-you-av:focus-visible { outline: 2px solid var(--v-border-focus); outline-offset: 2px; }
+  .pa-home-top .pa-you-av:last-child { margin-left: auto; }
   .pa-mark { flex: 0 0 auto; width: var(--pa-mark, 44px); height: var(--pa-mark, 44px); border-radius: var(--v-radius-md); display: inline-flex; align-items: center; justify-content: center; overflow: hidden;
     background: var(--v-surface-3); color: var(--v-text); font-weight: var(--v-weight-bold); font-size: var(--v-text-sm); }
   .pa-mark--brand { background: var(--pa-brand); color: var(--v-text); }
@@ -43,6 +50,9 @@ export const portalStyles = `
   .pa-num { font-variant-numeric: tabular-nums; }
   .pa-url { overflow-wrap: anywhere; color: var(--v-text); }
   .pa-actions { display: flex; flex-wrap: wrap; gap: var(--v-space-2); }
+  /* The call card (portal UX fixes): Join waits with its note under it until ten minutes before; Message me sits on its own line. */
+  .pa-join-wait { display: inline-flex; flex-direction: column; align-items: flex-start; gap: var(--v-space-1); }
+  .pa-actions .pa-another { flex-basis: 100%; justify-content: flex-start; padding-left: 0; padding-right: 0; }
   .pa-actions > * { min-height: var(--v-tap); }
   .pa-list { list-style: none; margin: 0; padding: 0; display: grid; }
   .pa-list > li + li { border-top: 1px solid var(--v-border); }
@@ -152,6 +162,11 @@ export const portalStyles = `
   .pa-pay { display: flex; align-items: center; gap: var(--v-space-3); padding: var(--v-space-3) 0; }
   .pa-pay-do { flex: 0 0 auto; display: inline-flex; gap: var(--v-space-1); }
   .pa-pay-do > * { min-height: var(--v-tap); }
+  .pa-pay { flex-wrap: wrap; }
+  .pa-pay > .pa-row-text { flex: 1 1 0; min-width: 0; }
+  .pa-pay-extra { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--v-space-2) var(--v-space-3); }
+  .pa-pay-extra > .pa-row-line { flex: 1 1 160px; min-width: 0; }
+  .pa-pay-extra > .v-btn { min-height: var(--v-tap); }
 
   /* The portal builder: the Main portal, a business portal and their blocks (src/clientapp/portal/blocks.jsx). */
   .pa-pre { white-space: pre-line; }
@@ -165,6 +180,8 @@ export const portalStyles = `
     background: var(--v-surface-3); color: var(--v-text); font-weight: var(--v-weight-bold); font-size: var(--v-text-xs); letter-spacing: 0.02em; }
   .pa-badge.pa-mark--brand { background: var(--pa-brand); color: var(--v-text); }
   .pa-badge.pa-mark--brand.is-light { color: var(--v-text-inverse); }
+  .pa-badge--logo { padding: var(--v-space-1); box-sizing: border-box; overflow: hidden; }
+  .pa-badge--logo img { width: 100%; height: 100%; object-fit: contain; }
   .pa-meet-biz { margin: 0; display: flex; align-items: center; gap: var(--v-space-2); color: var(--v-text-2); font-size: var(--v-text-sm); line-height: var(--v-lh-sm); font-weight: var(--v-weight-semibold); }
   .pa-bh { margin: var(--v-space-2) 0 0; font-size: var(--v-text-lg); line-height: var(--v-lh-lg); font-weight: var(--v-weight-semibold); }
   .pa-btext { margin: 0; color: var(--v-text-2); font-size: var(--v-text-sm); line-height: var(--v-lh-sm); }
@@ -173,8 +190,9 @@ export const portalStyles = `
   /* The Steps block's bar only: Project's Where we are list keeps its own .pa-step rows above. */
   .pa-steps-bar .pa-step { display: block; flex: 1 1 0; min-width: 0; min-height: 0; height: 8px; border-radius: var(--v-radius-pill); background: var(--v-surface-3); }
   .pa-steps-bar .pa-step.is-done { background: var(--pa-brand, var(--v-status-booked-solid)); }
-  .pa-steps-of { margin: 0; font-size: var(--v-text-xs); line-height: var(--v-lh-xs); letter-spacing: 0; color: var(--v-text-2); font-weight: var(--v-weight-semibold); }
-  .pa-steps-now { margin: 0; font-size: var(--v-text-sm); line-height: var(--v-lh-sm); font-weight: var(--v-weight-semibold); overflow-wrap: anywhere; }
+  /* Steps (portal UX fixes): the current step's name at 17/600, "Step n of m" at 13 under it. */
+  .pa-steps-now { margin: 0; font-size: var(--v-text-lg); line-height: var(--v-lh-lg); font-weight: var(--v-weight-semibold); overflow-wrap: anywhere; }
+  .pa-steps-of { margin: 0; font-size: var(--v-text-xs); line-height: var(--v-lh-xs); letter-spacing: 0; color: var(--v-text-2); }
   .pa-div { width: 100%; height: 1px; margin: var(--v-space-1) 0; border: 0; background: var(--v-border); }
   .pa-pic { margin: 0; display: grid; gap: var(--v-space-2); }
   .pa-pic img { display: block; width: 100%; height: auto; border-radius: var(--v-radius-md); background: var(--v-surface-2); }
@@ -191,7 +209,7 @@ export const portalStyles = `
   /* Businesses: one card each, the deciding pill in the same top right spot on every card. */
   .pa-bizs { display: grid; gap: var(--v-space-3); }
   .pa-bizlist { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--v-space-3); }
-  .v-card.pa-biz { position: relative; display: grid; grid-template-columns: auto 1fr; grid-template-areas: 'badge pill' 'text text'; align-items: start; gap: var(--v-space-3); padding: var(--v-space-4); min-height: 112px; }
+  .v-card.pa-biz { position: relative; display: grid; grid-template-columns: auto 1fr auto; grid-template-areas: 'badge pill pill' 'text text chev'; align-items: start; gap: var(--v-space-3); padding: var(--v-space-4); min-height: 112px; }
   .pa-biz .pa-badge { grid-area: badge; }
   .pa-biz .pa-row-text { grid-area: text; }
   .pa-biz-title { font-size: var(--v-text-md); line-height: var(--v-lh-md); font-weight: var(--v-weight-semibold); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
@@ -200,7 +218,8 @@ export const portalStyles = `
   .pa-bizpill.is-set { background: var(--v-status-booked-soft); color: var(--v-status-booked-text); }
   .pa-biz-btn { border: 0; background: transparent; cursor: pointer; border-radius: inherit; }
   .pa-biz:hover { border-color: var(--v-border-strong); }
-  .pa-biz:has(.pa-biz-btn:active) { transform: scale(0.98); }
+  .pa-biz:has(.pa-biz-btn:active) { transform: scale(0.98); background: var(--v-surface-2); }
+  .pa-biz-chev { grid-area: chev; align-self: center; color: var(--v-text-3); }
   /* Tasks: her 26px boxes, then what I am on with its pill. */
   .pa-stack > .v-stagger-item:empty { display: none; } /* an empty live block renders nothing, not a gap */
   .pa-task { display: flex; align-items: center; gap: var(--v-space-3); min-height: var(--v-tap); padding: var(--v-space-1) 0; }
@@ -226,8 +245,10 @@ export const portalStyles = `
   .pa-quote-i { flex: 0 0 auto; width: 32px; height: 32px; border-radius: var(--v-radius-pill); display: inline-flex; align-items: center; justify-content: center; background: var(--v-surface-3); font-size: var(--v-text-xs); font-weight: var(--v-weight-bold); }
   .pa-quote-text { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: var(--v-text-sm); line-height: var(--v-lh-sm); overflow-wrap: anywhere; }
   .pa-team-row { display: flex; align-items: center; gap: var(--v-space-3); min-height: 44px; min-width: 0; }
-  .pa-team-k { flex: 0 0 48px; color: var(--v-text-3); font-size: var(--v-text-xs); line-height: var(--v-lh-xs); }
-  .pa-team-link { flex: 1 1 auto; min-width: 0; font-size: var(--v-text-sm); line-height: var(--v-lh-sm); overflow-wrap: anywhere; user-select: all; }
+  .pa-team-k { flex: 0 0 auto; min-width: 48px; color: var(--v-text-3); font-size: var(--v-text-xs); line-height: var(--v-lh-xs); }
+  /* The team link is never shown raw (portal UX fixes): the host, the path's start and the token's last four, on one line. */
+  .pa-team-link { flex: 1 1 auto; min-width: 0; font-size: var(--v-text-sm); line-height: var(--v-lh-sm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pa-team-newpin { justify-self: start; }
   .pa-team-pin { flex: 1 1 auto; font-size: var(--v-text-xl); line-height: var(--v-lh-xl); font-weight: var(--v-weight-bold); letter-spacing: 0.2em; font-variant-numeric: tabular-nums; }
   .pa-team-actions { display: grid; gap: var(--v-space-2); }
 
@@ -242,6 +263,12 @@ export const portalStyles = `
   .pa-root[data-primary='brand'] .pa-col .v-btn--primary:not(.pa-msg) { background: var(--pa-primary); border-color: var(--pa-primary); color: var(--v-text-on-red); box-shadow: none; }
   .pa-root[data-primary='brand'] .pa-col .v-btn--primary:not(.pa-msg):hover:not(:disabled) { background: var(--pa-primary); border-color: var(--pa-primary); filter: brightness(1.08); }
   .pa-root[data-primary='brand'] .pa-col .v-btn--primary:not(.pa-msg):active:not(:disabled) { filter: brightness(0.92); }
+  /* A primary that belongs to one business (Join, Needs you's top item on Main) wears that business's primary, with the same
+     4.5:1 fallback (brandPrimary): .pa-bp carries --pa-bp only when it passes. */
+  .pa-root .pa-col .pa-bp[style*='--pa-bp'] .v-btn--primary:not(.pa-msg) { background: var(--pa-bp); border-color: var(--pa-bp); color: var(--v-text-on-red); box-shadow: none; }
+  .pa-root .pa-col .pa-bp[style*='--pa-bp'] .v-btn--primary:not(.pa-msg):hover:not(:disabled) { background: var(--pa-bp); border-color: var(--pa-bp); filter: brightness(1.08); }
+  .pa-root .pa-col .pa-bp[style*='--pa-bp'] .v-btn--primary:not(.pa-msg):active:not(:disabled) { filter: brightness(0.92); }
+  .pa-bp { display: contents; }
   .pa-root[data-brand] .pa-bizbar { background: var(--pa-brand); }
   .pa-root[data-brand] .v-bar { --v-bar-c: var(--pa-brand); }
   /* The current tab: filled, in the business colour when there is one. */
@@ -317,6 +344,10 @@ export const portalStyles = `
     .pa-col { width: 100%; max-width: var(--pa-col); padding: 0 var(--v-space-8) var(--v-space-8); }
     .pa-root .pa-allbiz, .pa-root .pa-head > .pa-home-top, .pa-root .pa-you-btn { display: none; }
     .pa-desk-top { display: flex; align-items: center; gap: var(--v-space-3); min-height: 64px; margin-bottom: var(--v-space-4); }
+    .pa-desk-head { flex: 1 1 auto; min-width: 0; display: grid; }
+    .pa-desk-label { margin: 0; color: var(--v-text-2); font-size: var(--v-text-xs); line-height: var(--v-lh-xs); font-weight: var(--v-weight-semibold); }
+    /* One H1 on a computer: the top bar's (the greeting on Main, the short name on a business), so the in page heads step aside. */
+    .pa-root .pa-head .pa-hello, .pa-root .pa-biz-head { display: none; }
     .pa-desk-title { flex: 1 1 auto; min-width: 0; margin: 0; font-family: var(--v-font-display); font-size: var(--v-text-3xl); line-height: var(--v-lh-3xl); letter-spacing: var(--v-ls-3xl); font-weight: var(--v-weight-bold); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .pa-root:not(.is-focused) .pa-top { display: none; }
     .pa-root.is-focused .pa-col { padding-top: var(--v-space-6); }

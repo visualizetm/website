@@ -62,6 +62,7 @@ export function sanitizeField(f, i = 0) {
   return out;
 }
 
+export const okEstimate = (v) => { const n = Number(v); return Number.isInteger(n) && n >= 1 && n <= 120 ? n : 0; };
 /** A form as the builder may write it. `prev` is the stored form: the mode decides what the switches may say. */
 export function sanitizeForm(input, prev = {}) {
   const b = input && typeof input === 'object' ? input : {};
@@ -79,6 +80,9 @@ export function sanitizeForm(input, prev = {}) {
     usesRound: mode === 'change' && !!(has('usesRound') ? b.usesRound : prev.usesRound),
     allowRepeat: !!(has('allowRepeat') ? b.allowRepeat : prev.allowRepeat),
     dueAt: okInstant(has('dueAt') ? b.dueAt : prev.dueAt),
+    /* About how long it takes, in whole minutes (portal UX fixes): 1 to 120, else 0 for none. It puts "Start · 5 min" on the
+       client's Needs you and "It takes about 5 minutes" on the share page. */
+    estimateMin: okEstimate(has('estimateMin') ? b.estimateMin : prev.estimateMin),
     fields,
   };
 }

@@ -848,9 +848,9 @@ export const ACCOUNT_RESOLVE = {
     greet: 'Hi Sharon', intro: 'Everything across your two businesses, in one place.',
     businesses: [{ id: 'L40', look: ACCT_LOOKS.L40, needsCount: 2 }, { id: 'L41', look: ACCT_LOOKS.L41, needsCount: 1 }],
     needs: [
-      { biz: 'L40', ...ACCT_LOOKS.L40, id: 'pay', kind: 'pay', title: 'Deposit for the supervision site', verb: 'Pay $150', due: '2026-12-20', pastDue: false, amountText: '$150', methods: ACCT_PAY },
+      { biz: 'L40', ...ACCT_LOOKS.L40, id: 'pay', kind: 'pay', title: 'Pay the $150 deposit', label: 'Deposit for the supervision site', verb: 'Pay $150', due: '2026-12-20', pastDue: false, amountText: '$150', methods: ACCT_PAY },
       { biz: 'L41', ...ACCT_LOOKS.L41, id: 't-ti1', kind: 'task', title: 'Send me your DOT number', verb: 'Done', due: '2026-12-22', pastDue: false, owner: '', listId: 'tl1', itemId: 'ti1', project: '' },
-      { biz: 'L40', ...ACCT_LOOKS.L40, id: 'ap-ap0', kind: 'approval', title: 'Your OK on the homepage', verb: 'Review', due: '', pastDue: false },
+      { biz: 'L40', ...ACCT_LOOKS.L40, id: 'ap-ap0', kind: 'approval', title: 'Approve: the homepage', verb: 'Review', due: '', pastDue: false },
     ],
   },
   main: { layout: { tabs: [{ id: 'main', name: 'Home', icon: 'home', blocks: [
@@ -1309,7 +1309,7 @@ export async function mockRoutes(page, opts = {}) {
       const st = shareState[tk] || (shareState[tk] = { wrong: 0, unlocked: tk === SHARE_OPEN_TOKEN });
       const tmpl = formFromTemplate('testimonials');
       const form = { ...tmpl, title: 'Testimonials', allowRepeat: false, fields: tmpl.fields.filter(f => f.type !== 'file') };
-      const view = () => ({ title: 'Testimonials', business: 'Thomas Trucking', look: ACCT_LOOKS.L41, sharedBy: 'Sharon', pin: !st.unlocked, full: false, form: st.unlocked ? form : null });
+      const view = () => ({ title: 'Testimonials', business: 'Thomas Trucking', look: ACCT_LOOKS.L41, sharedBy: 'Sharon', estimateMin: 5, pin: !st.unlocked, full: false, form: st.unlocked ? form : null });
       if (a === 'share_open') return r.fulfill(json(view()));
       if (a === 'share_pin') {
         if (st.wrong >= 5) return r.fulfill({ status: 423, contentType: 'application/json', body: JSON.stringify({ error: 'locked', minutes: 15 }) });

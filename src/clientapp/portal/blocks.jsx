@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
-import { Button, Card, Icon, IconButton, Avatar, ProgressBar, Pill, Stagger, Toggle, ConfirmDialog, useMediaQuery } from '../../ui';
+import { Button, Card, Icon, ProgressBar, Pill, Stagger, Toggle, ConfirmDialog, useMediaQuery } from '../../ui';
 import { smsHref } from '../../lib/linkSend';
 import { safeHref } from '../../lib/safeUrl';
 import { COPY } from '../../shared/copy';
-import { helloOf, callTime, splitColumns } from '../../lib/portalApp';
+import { helloOf, callTime, splitColumns, brandPrimary, callCardState, teamLinkText } from '../../lib/portalApp';
 import { TAB_ICON_GLYPH } from '../../shared/portalBlocks';
-import { usePortal, OverrideCtx, BizBadge, copyText } from './parts';
+import { usePortal, OverrideCtx, BizBadge, YouButton, copyText, bpStyle } from './parts';
 import Home from './Home';
 import Project from './Project';
 import Money from './Money';
@@ -40,9 +40,8 @@ export function MainHead() {
   return (
     <div className="pa-stack pa-head">
       <div className="pa-home-top">
-        <Avatar name={client.firstName || client.business || 'You'} size="md" />
+        <YouButton client={client} go={go} />
         <span className="pa-home-name">{client.firstName || client.business || 'Your portal'}</span>
-        <IconButton icon="User01" label="You" title="You" variant="secondary" onClick={() => go('/you')} className="pa-you-btn" />
       </div>
       <div className="pa-hello-block">
         <h1 className="pa-hello pa-hello--main">{acc.greet || helloOf(client)}</h1>
@@ -53,27 +52,63 @@ export function MainHead() {
 }
 /** A business portal's head: its badge, name and status. */
 export function BizHead({ look }) {
-  const { go } = usePortal();
+  const { go, client } = usePortal();
   return (
     <div className="pa-home-top pa-biz-head">
       <BizBadge look={look} size={44} />
       <span className="pa-row-text"><h1 className="pa-biz-name">{look.short}</h1>{look.status && <span className="pa-row-line">{look.status}</span>}</span>
-      <IconButton icon="User01" label="You" title="You" variant="secondary" onClick={() => go('/you')} className="pa-you-btn" />
+      <YouButton client={client} go={go} />
     </div>
   );
 }
 
 /* ── The blocks ──────────────────────────────────────────────────────────────────────────────────────────────────────────── */
-export default function Blocks({ blocks = [] }) {
-  const { readOnly } = usePortal();
-  const firstButton = blocks.find(b => b.type === 'button')?.id;
+/** Whether a block would draw a filled button right now, from what the door read (the same conditions the blocks draw by). */
+function wantsPrimary(b, { data, byId, readOnly }) {
+  if (b.type === 'needs') return (data?.account?.needs || []).length > 0;
+  if (b.type === 'form') {
+    const f = (data?.forms || []).find(x => x.id === b.ref);
+    if (!f) return false;
+    if (f.collect && f.collected) return !readOnly;
+    return f.state !== 'sent';
+  }
+  if (b.type === 'card') {
+    if (b.ref === 'meetings' || b.ref === 'book') return !!(byId.meetings?.at || (!readOnly && byId.book && (byId.book.live || safeHref(byId.book.url))));
+    if (b.ref === 'pay' || b.ref === 'invoices') return !readOnly && !!(byId.pay && !byId.pay.locked);
+    if (b.ref === 'planner') return !!byId.planner?.needYou;
+    return false;
+  }
+  if (b.type === 'button') return buttonDraws(b, { byId, readOnly });
+  return false;
+}
+/** A Book a call button on a tab that also has the call card: the card books (and shows Book a call only with no call booked). */
+const isBookButton = (b) => b.type === 'button' && (b.action === 'calendly' || b.action === 'request');
+
+export default function Blocks({ blocks: all = [] }) {
+  const { readOnly, data, byId } = usePortal();
+  /* Main's Book a call button goes when the call card on the same tab already covers it: a call booked (then the card offers
+     Message me for another time) or the card's own Book a call. Without either, Rob's button stays. */
+  const cardBooks = !!(byId.meetings?.at || (byId.book && (byId.book.live || safeHref(byId.book.url))));
+  const hasCall = cardBooks && all.some(b => b.type === 'card' && b.ref === 'meetings');
+  const blocks = hasCall ? all.filter(b => !isBookButton(b)) : all;
+  /* One primary per screen (portal UX fixes): the first block in Rob's order that would draw a filled button owns it; every other
+     block draws its buttons as secondary. Message Rob (the Fab, the sidebar) is chrome and stays red. */
   /* Preview fidelity (portal fixes, M2): Rob's read only preview renders settled, never mid entrance, and a block that draws nothing
      leaves no wrapper behind (.pa-stack's :empty rule), so the preview is exactly what they see. */
   const wide = useMediaQuery('(min-width: 1024px)');
-  const list = (bs, col) => <Stagger className="pa-stack" data-blocks="true" data-col={col} play={!readOnly}>{bs.map(b => <Block key={b.id} b={b} primary={b.id === firstButton} />)}</Stagger>;
+  /* The call follows the clock (portal UX fixes): on a phone's Main, a call within seven days moves up right under Needs you;
+     otherwise Rob's order holds. A computer keeps its columns. */
+  const soon = !wide && !!data?.account && callCardState(byId.meetings, Date.now()).soon;
+  const callIdx = soon ? blocks.findIndex(b => b.type === 'card' && b.ref === 'meetings') : -1;
+  const needsIdx = blocks.findIndex(b => b.type === 'needs');
+  const ordered = callIdx > -1 && needsIdx > -1 && callIdx !== needsIdx + 1
+    ? (() => { const rest = blocks.filter((_, i) => i !== callIdx); const at = rest.findIndex(b => b.type === 'needs'); return [...rest.slice(0, at + 1), blocks[callIdx], ...rest.slice(at + 1)]; })()
+    : blocks;
+  const owner = ordered.find(b => wantsPrimary(b, { data, byId, readOnly }))?.id || '';
+  const list = (bs, col) => <Stagger className="pa-stack" data-blocks="true" data-col={col} play={!readOnly}>{bs.map(b => <Block key={b.id} b={b} primary={b.id === owner} />)}</Stagger>;
   /* A computer: two columns, 8 and 4, each block in the column its type sets (splitColumns), Rob's order kept inside each. */
   if (wide) { const { left, right } = splitColumns(blocks); if (left.length && right.length) return <div className="pa-cols">{list(left, 'left')}{list(right, 'right')}</div>; }
-  return list(blocks);
+  return list(ordered);
 }
 
 function Block({ b, primary }) {
@@ -83,11 +118,11 @@ function Block({ b, primary }) {
   if (b.type === 'picture') { const src = safeHref(b.url); return src ? <figure className="pa-pic" data-block={b.type}><img src={src} alt={b.title || ''} loading="lazy" decoding="async" />{b.title && <figcaption className="pa-row-line">{b.title}</figcaption>}</figure> : null; }
   if (b.type === 'steps') return <StepsBlock b={b} />;
   if (b.type === 'button') return <ButtonBlock b={b} primary={primary} />;
-  if (b.type === 'card') return <CardBlock b={b} />;
-  if (b.type === 'form') return <FormBlock b={b} />;
+  if (b.type === 'card') return <CardBlock b={b} primary={primary} />;
+  if (b.type === 'form') return <FormBlock b={b} primary={primary} />;
   if (b.type === 'tasks') return <TasksBlock b={b} />;
   if (b.type === 'projects') return <ProjectsBlock b={b} />;
-  if (b.type === 'needs') return <NeedsBlock b={b} />;
+  if (b.type === 'needs') return <NeedsBlock b={b} primary={primary} />;
   if (b.type === 'businesses') return <BusinessesBlock b={b} />;
   return null;
 }
@@ -103,10 +138,27 @@ function StepsBlock({ b }) {
       <ol className="pa-steps-bar" aria-label={C.stepsAria(now + 1, steps.length, steps[now])}>
         {steps.map((st, i) => <li key={i} className={`pa-step${i <= now ? ' is-done' : ''}${i === now ? ' is-now' : ''}`} aria-current={i === now ? 'step' : undefined}><span className="v-sr-only">{st}</span></li>)}
       </ol>
-      <p className="pa-steps-of">{C.stepOf(now + 1, steps.length)}</p>
       <p className="pa-steps-now">{steps[now]}</p>
+      <p className="pa-steps-of">{C.stepOf(now + 1, steps.length)}</p>
     </Card>
   );
+}
+
+/** Whether a button block draws at all: ButtonBlock's own conditions, read by the primary owner. */
+function buttonDraws(b, { byId, readOnly }) {
+  const phone = b.ref || String(byId.contact?.sms || '').replace(/^sms:/, '');
+  switch (b.action) {
+    case 'calendly': return !!(safeHref(b.url) || safeHref(byId.book?.url) || (byId.book?.live && !readOnly));
+    case 'link': return !!safeHref(b.url);
+    case 'form': case 'business': return true;
+    case 'pay': return !!(byId.pay && !byId.pay.locked && !readOnly);
+    case 'message': case 'upload': return !readOnly;
+    case 'call': case 'text': return !!phone;
+    case 'request': return !!(byId.book?.live && !readOnly);
+    case 'review': return !!byId.review;
+    case 'approve': return !!byId.approvals;
+    default: return false;
+  }
 }
 
 /** One tap. Each action uses what the door already gave her; with nothing behind it the button does not draw. */
@@ -134,20 +186,20 @@ function ButtonBlock({ b, primary }) {
 }
 
 /** A module's own card, through the screen it lives on, showing only that module; Rob's title and words over its main section. */
-function CardBlock({ b }) {
+function CardBlock({ b, primary }) {
   const Screen = SCREEN[CARD_SCREEN[b.ref]];
   if (!Screen) return null;
-  return <OverrideCtx.Provider value={{ ref: b.ref, title: b.title, text: b.text }}><div className="pa-cardblock" data-block="card" data-ref={b.ref}><Screen only={[b.ref]} /></div></OverrideCtx.Provider>;
+  return <OverrideCtx.Provider value={{ ref: b.ref, title: b.title, text: b.text, primary }}><div className="pa-cardblock" data-block="card" data-ref={b.ref}><Screen only={[b.ref]} /></div></OverrideCtx.Provider>;
 }
 
 /** A form: its title, where she is (a pill and a bar), and one full width button into the form screen. A collect form is Collected
  *  instead (portal fixes, M4): the count, how many came from her team, the newest rows, Add one yourself, and, while Rob lets her
  *  manage it, the team link card. */
-function FormBlock({ b }) {
+function FormBlock({ b, primary }) {
   const { data, go } = usePortal();
   const f = (data?.forms || []).find(x => x.id === b.ref);
   if (!f) return null;
-  if (f.collect && f.collected) return <CollectedBlock b={b} f={f} />;
+  if (f.collect && f.collected) return <CollectedBlock b={b} f={f} primary={primary} />;
   const [word, tone] = FORM_PILL[f.state] || FORM_PILL.new;
   const verb = f.state === 'sent' ? C.formView : f.state === 'progress' ? C.formKeep : C.formStart;
   const hid = `pa-f-${b.id}`;
@@ -157,13 +209,13 @@ function FormBlock({ b }) {
       {b.text && <p className="pa-line pa-pre">{b.text}</p>}
       <ProgressBar value={f.pct} label={C.formHow} />
       {f.due && f.state !== 'sent' && <p className="pa-line">{dueText(f.due)}</p>}
-      <Button full variant={f.state === 'sent' ? 'secondary' : 'primary'} onClick={() => go(`/forms/${f.id}`)}>{verb}</Button>
+      <Button full variant={f.state === 'sent' || !primary ? 'secondary' : 'primary'} onClick={() => go(`/forms/${f.id}`)}>{verb}</Button>
     </Card>
   );
 }
 
 const initialsFromName = (n) => String(n || '').split(/[\s.]+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase() || '?';
-function CollectedBlock({ b, f }) {
+function CollectedBlock({ b, f, primary }) {
   const { go } = usePortal();
   const c = f.collected;
   const hid = `pa-c-${b.id}`;
@@ -182,9 +234,9 @@ function CollectedBlock({ b, f }) {
             ))}
           </ul>
         ) : <p className="pa-line">{C.collectedNone}</p>}
-        <Button full variant={f.share?.on ? 'secondary' : 'primary'} icon="Plus" onClick={() => go(`/forms/${f.id}`)}>{C.addYourself}</Button>
+        <Button full variant={f.share?.on || !primary ? 'secondary' : 'primary'} icon="Plus" onClick={() => go(`/forms/${f.id}`)}>{C.addYourself}</Button>
       </Card>
-      {f.share && f.share.shareable !== false && <TeamLinkCard f={f} />}
+      {f.share && f.share.shareable !== false && <TeamLinkCard f={f} primary={primary} />}
     </>
   );
 }
@@ -192,7 +244,7 @@ function CollectedBlock({ b, f }) {
 /** Let your team add some: the switch, the link, the PIN behind Show, Text it to my team (an sms: link, opened only by her tap),
  *  Copy link and PIN, New PIN behind a confirm. Her writes are share_toggle, share_pin_new and share_view_pin. Rob's preview
  *  draws the card with no write control. */
-function TeamLinkCard({ f }) {
+function TeamLinkCard({ f, primary }) {
   const { post, toast, readOnly, data } = usePortal();
   const [on, setOn] = useState(!!f.share.on);
   const [link, setLink] = useState(f.share.link || '');
@@ -224,6 +276,7 @@ function TeamLinkCard({ f }) {
   const msg = needPin ? C.shareMsg(biz, f.title, link, pin) : C.shareMsgOpen(biz, f.title, link);
   const ready = !needPin || !!pin;
   const copy = async () => { const okd = await copyText(msg); if (okd) toast.success(C.copied); else toast.error('Copy did not work here. Hold the link to copy it.'); };
+  const copyLinkOnly = async () => { const okd = await copyText(link); if (okd) toast.success(C.linkCopied); else toast.error('Copy did not work here. Try Text it to my team.'); };
   const hid = `pa-t-${f.id}`;
   return (
     <Card as="section" className="pa-sec pa-team" aria-labelledby={hid} data-block="team-link">
@@ -231,7 +284,8 @@ function TeamLinkCard({ f }) {
       <Toggle checked={on} onChange={toggle} label={C.shareOn} description={C.shareLine} disabled={readOnly || busy === 'toggle'} />
       {on && link && (
         <>
-          <div className="pa-team-row"><span className="pa-team-k">{C.shareLink}</span><span className="pa-team-link" data-link="true">{link}</span></div>
+          <div className="pa-team-row"><span className="pa-team-k">{C.shareLink}</span><span className="pa-team-link" data-link="true" title={teamLinkText(link)}>{teamLinkText(link)}</span>
+            {!readOnly && <Button variant="secondary" size="md" icon="Copy01" onClick={copyLinkOnly} data-action="copy-link" aria-label={`${C.copyOnly} the team link`}>{C.copyOnly}</Button>}</div>
           {needPin && <div className="pa-team-row">
             <span className="pa-team-k">{C.sharePin}</span>
             <span className="pa-team-pin" aria-live="polite">{show && pin ? pin : <span aria-label={C.pinHidden}>••••</span>}</span>
@@ -239,9 +293,9 @@ function TeamLinkCard({ f }) {
           </div>}
           {!readOnly && (
             <div className="pa-team-actions">
-              <Button full href={ready ? smsHref('', msg) : undefined} disabled={!ready} icon="MessageCircle01" data-action="text-team">{C.textTeam}</Button>
+              <Button full variant={primary ? 'primary' : 'secondary'} href={ready ? smsHref('', msg) : undefined} disabled={!ready} icon="MessageCircle01" data-action="text-team">{C.textTeam}</Button>
               <Button full variant="secondary" icon="Copy01" onClick={copy} disabled={!ready} data-action="copy-team">{needPin ? C.copyBoth : C.copyLink}</Button>
-              {needPin && <Button full variant="ghost" icon="RefreshCw01" onClick={() => setAsk(true)} data-action="new-pin">{C.newPin}</Button>}
+              {needPin && <Button variant="ghost" onClick={() => setAsk(true)} data-action="new-pin" className="pa-team-newpin">{C.newPin}</Button>}
             </div>
           )}
           {needPin && <p className="pa-line">{C.newPinLine}</p>}
@@ -315,7 +369,7 @@ function ProjectsBlock({ b }) {
 }
 
 /** Needs you: a red count, the most urgent with its business and one full width verb, the rest as rows; all caught up when none. */
-function NeedsBlock({ b }) {
+function NeedsBlock({ b, primary }) {
   const { data, goApp, openSheet, post, toast, readOnly } = usePortal();
   const [gone, setGone] = useState(() => new Set());
   const items = (data?.account?.needs || []).filter(n => !gone.has(`${n.biz}:${n.id}`));
@@ -329,7 +383,7 @@ function NeedsBlock({ b }) {
     toast.undo(C.tickedUndo(n.title), async () => { hide(n, false); await post({ action: 'task_done', biz: n.biz, listId: n.listId, itemId: n.itemId, done: false }); });
   };
   const open = (n) => {
-    if (n.kind === 'pay') return openSheet('pay', { invoice: { label: n.title, amountText: n.amountText, methods: n.methods, due: n.due } });
+    if (n.kind === 'pay') return openSheet('pay', { invoice: { label: n.label || n.title, amountText: n.amountText, methods: n.methods, due: n.due, short: n.short } });
     if (n.kind === 'form') return goApp(`/b/${n.biz}/forms/${n.ref}`);
     if (n.kind === 'approval') return goApp(`/b/${n.biz}/project`);
     if (n.kind === 'meeting' && safeHref(n.join)) { window.open(safeHref(n.join), '_blank', 'noopener,noreferrer'); return undefined; }
@@ -350,7 +404,7 @@ function NeedsBlock({ b }) {
       {b.text && <p className="pa-line pa-pre">{b.text}</p>}
       <div className="pa-need-top" data-kind={top.kind}>
         <div className="pa-need-head"><BizBadge look={{ initials: top.initials, color: top.color }} size={32} /><span className="pa-row-text"><span className="pa-need-title">{top.title}</span><span className={`pa-row-line${top.pastDue ? ' pa-warn' : ''}`}>{[top.short, when(top)].filter(Boolean).join(', ')}</span></span></div>
-        {!(readOnly && writes) && <Button full onClick={() => (top.kind === 'task' ? tick(top) : open(top))}>{top.verb}</Button>}
+        {!(readOnly && writes) && <div className="pa-bp" style={bpStyle(brandPrimary(top.color))}><Button full variant={primary ? 'primary' : 'secondary'} onClick={() => (top.kind === 'task' ? tick(top) : open(top))}>{top.verb}</Button></div>}
       </div>
       {rest.length > 0 && (
         <ul className="pa-list">
@@ -389,6 +443,7 @@ function BusinessesBlock({ b }) {
                 <BizBadge look={x.look} size={44} />
                 <span className="pa-row-text"><span className="pa-biz-title">{x.look.short}</span>{x.look.status && <span className="pa-row-line">{x.look.status}</span>}</span>
                 <span className={`pa-bizpill ${x.needsCount > 0 ? 'is-needs' : 'is-set'}`}>{pill}</span>
+                <Icon icon="ChevronRight" size="var(--v-icon-sm)" className="pa-biz-chev" />
               </Card>
             </li>
           );

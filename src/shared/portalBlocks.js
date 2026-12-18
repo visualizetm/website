@@ -216,7 +216,10 @@ export function shortNameOf(name) {
 export function lookOf(lead) {
   const l = sanitizeLook(lead?.portal?.look);
   const short = l.short || shortNameOf(portalBusiness(lead)) || 'Your business';
-  return { short, initials: l.initials || initialsFrom(short), color: l.color || portalBrandHex(lead) || '', status: l.status };
+  /* The badge's logo (portal UX fixes): the lead's brand.logoLink, an https link only (the write ran it through safeUrl; the
+     render runs safeHref again), else none and the initials show. */
+  const logo = /^https:\/\/[^\s"'<>]+$/i.test(String(lead?.brand?.logoLink || '')) ? String(lead.brand.logoLink).slice(0, 600) : '';
+  return { short, initials: l.initials || initialsFrom(short), color: l.color || portalBrandHex(lead) || '', status: l.status, ...(logo ? { logo } : {}) };
 }
 
 /** Rob's line for a block in his list: what it is, said plainly. */

@@ -55,13 +55,13 @@ function Share() {
   else if (state === 'closed') body = <><h1 className="v-sr-only">{C.notOpen}</h1><EmptyState icon="Link01" title={C.notOpen} description={C.notOpenLine} /></>;
   else if (state === 'failed') body = <><h1 className="v-sr-only">{C.failed}</h1><ErrorState title={C.failed} description={C.failedLine} onRetry={() => setGen(g => g + 1)} /></>;
   else if (state === 'full') body = <><Head view={view} /><EmptyState size="sm" icon="Check" title={C.full} description={C.fullLine} /></>;
-  else if (state === 'pin') body = <><Head view={view} line={C.enterPin} /><PinEntry token={token} onOpen={(d) => { setView(v => ({ ...v, ...d })); setState(d.full ? 'full' : 'form'); }} onClosed={() => setState('closed')} /></>;
+  else if (state === 'pin') body = <><Head view={view} line={C.pinFrom(view?.sharedBy)} /><PinEntry token={token} who={view?.sharedBy} onOpen={(d) => { setView(v => ({ ...v, ...d })); setState(d.full ? 'full' : 'form'); }} onClosed={() => setState('closed')} /></>;
   else if (state === 'form') body = <><Head view={view} /><ShareForm token={token} view={view} who={who} toast={toast} onSent={() => setState('sent')} onPin={() => { toast.info(C.expiredPin); setState('pin'); }} onClosed={() => setState('closed')} onFull={() => setState('full')} /></>;
   else if (state === 'sent') body = (
     <div className="sh-sent" role="status">
       <h1 className="sh-title">{C.sent}</h1>
       <p className="sh-line">{C.sentLine(who)}</p>
-      <div className="sh-actions"><Button full onClick={() => setState('form')}>{C.another}</Button><Button full variant="secondary" onClick={() => setState('done')}>{C.done}</Button></div>
+      <div className="sh-actions"><Button full onClick={() => setState('form')} data-action="another">{C.another}</Button><Button full variant="secondary" onClick={() => setState('done')} data-action="done">{C.done}</Button></div>
     </div>
   );
   else body = <div className="sh-sent" role="status"><h1 className="sh-title">{C.sent}</h1><p className="sh-line">{C.doneLine}</p></div>;
@@ -88,7 +88,10 @@ function ShareSkeleton() {
   );
 }
 
-/** The badge, the business, the form's title and who shared it. */
+/** What the form collects, in the sentence: its title lowercased ("testimonials"), keeping a word in capitals as it is (DOT). */
+const purposeOf = (title) => String(title || 'a few answers').trim().split(/\s+/).map(w => (/^[A-Z0-9]{2,}$/.test(w) ? w : w.toLowerCase())).join(' ');
+
+/** The badge, the business, the form's title, and who is collecting it and how long it takes. */
 function Head({ view, line = '' }) {
   if (!view) return null;
   return (
@@ -96,13 +99,14 @@ function Head({ view, line = '' }) {
       <BizBadge look={view.look} size={56} />
       <p className="sh-biz">{view.business}</p>
       <h1 className="sh-title">{view.title}</h1>
-      <p className="sh-line">{C.shared(view.sharedBy)}{line ? ` ${line}` : ''}</p>
+      <p className="sh-line" data-share="collecting">{C.collecting(view.sharedBy, view.look?.short || view.business, purposeOf(view.title), Number(view.estimateMin) || 0)}</p>
+      {line && <p className="sh-line" data-share="pin-line">{line}</p>}
     </header>
   );
 }
 
 /** Four boxes over one real input: numeric keypad, one time code autofill, the door's wrong and lock lines. */
-function PinEntry({ token, onOpen, onClosed }) {
+function PinEntry({ token, who, onOpen, onClosed }) {
   const [pin, setPin] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -135,6 +139,7 @@ function PinEntry({ token, onOpen, onClosed }) {
         {[0, 1, 2, 3].map(i => <span key={i} className={`sh-box${pin.length === i && !busy && !locked ? ' is-now' : ''}${pin[i] ? ' is-full' : ''}`} aria-hidden="true">{pin[i] ? '•' : ''}</span>)}
       </label>
       <p className="sh-pin-err" id="sh-pin-err" role="alert">{busy ? C.checking : error}</p>
+      <p className="sh-note" data-share="no-pin">{C.noPin(who)}</p>
     </div>
   );
 }

@@ -17,7 +17,7 @@
 import crypto from 'crypto';
 import { sessionSecret, adminOrigin } from './config.js';
 import { codeShape, isWeakCode } from './clientCode.js';
-import { sanitizeAnswers, FORM_CAPS } from './formFields.js';
+import { sanitizeAnswers, FORM_CAPS, okEstimate } from './formFields.js';
 import { idOf, formSenders, firstNameOf } from './forms.js';
 import { safeUrl } from './url.js';
 import { lookOf } from './portalBlocks.js';
@@ -173,8 +173,8 @@ export async function shareOpenView(db, req, target, { unlocked: justNow = false
   const full = (await linkCount(db, form)) >= LINK_RESPONSES;
   return {
     title: String(form.title || ''), business: String(look.short || lead.showcase?.displayName || lead.business || '').slice(0, 120), // the name Rob set in Business details, the badge's own
-    look: { short: look.short, initials: look.initials, color: look.color },
-    sharedBy: firstNameOf(home) || firstNameOf(lead) || '', pin: !open, full,
+    look: { short: look.short, initials: look.initials, color: look.color, ...(look.logo ? { logo: look.logo } : {}) },
+    sharedBy: firstNameOf(home) || firstNameOf(lead) || '', estimateMin: okEstimate(form.estimateMin), pin: !open, full,
     form: open && !full ? responderForm(form) : null,
   };
 }

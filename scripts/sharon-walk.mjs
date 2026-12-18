@@ -116,7 +116,11 @@ for (const width of [390, 1440]) {
   ok(/Legacy Therapy/.test(body) && /Thomas Trucking/.test(body), 'Main lists both businesses');
   const when = (/(?:Your next call|Next call)[\s\S]{0,80}?Thomas Trucking\s+([A-Z][a-z]{2}, [A-Z][a-z]{2} \d+ at \d+:\d{2}\s?[AP]M)/.exec(body) || [])[1] || '';
   ok(when === 'Wed, Dec 23 at 7:30 PM', `Main shows her next call, the trucking one, Wed, Dec 23 at 7:30 PM in New York (${when})`);
-  ok(await count(p.locator(`a[href="${MEET}"]`)) >= 1, 'with Join on the Meet link');
+  /* Portal UX fixes: the card follows the clock. Days out, Add to calendar leads the card and Join waits, disabled, with
+     "Opens 10 min before"; Google Meet · 30 min says what kind of call it is. On Main, Needs you comes first and owns the
+     screen's one filled primary (decision 6), so Add to calendar draws secondary there. */
+  const callCard = p.locator('[data-call-phase]').first();
+  ok(await callCard.getAttribute('data-call-phase').catch(() => '') === 'early' && await count(callCard.locator('[data-action="ics"]')) === 1 && await count(callCard.locator('.v-btn--primary')) === 0 && await callCard.locator('[data-action="join"]').first().isDisabled().catch(() => false) && /Opens 10 min before/.test(await text(callCard)) && /Google Meet · 30 min/.test(body) && await count(p.locator('.pa-col .v-btn--primary:not(.pa-msg)')) === 1, 'the call is days out: Add to calendar, Join waiting with Opens 10 min before, Google Meet · 30 min, and Needs you holds the one primary');
   if (desk) ok(await count(p.locator('.pa-side')) === 1 && /Thomas Trucking/.test(await text(p.locator('.pa-side'))), 'the sidebar with both businesses');
   await shot(p, 'main', width);
 
@@ -129,7 +133,7 @@ for (const width of [390, 1440]) {
   ok(await count(col) === 1 && /What drivers say/.test(await text(col)), 'Collected on her trucking business');
   const before = Number(await col.locator('.pa-cnum').first().getAttribute('data-count').catch(() => -1));
   const team = p.locator('[data-block="team-link"]');
-  ok(await count(team) === 1 && (await text(team.locator('[data-link="true"]'))).includes(TOKEN), 'Let your team add some, with the link');
+  ok(await count(team) === 1 && (await text(team.locator('[data-link="true"]'))).endsWith(TOKEN.slice(-4)) && !(await text(team.locator('[data-link="true"]'))).includes(TOKEN), 'Let your team add some, with the team link (middle truncated, never raw)');
   await shot(p, 'trucking', width);
   await team.scrollIntoViewIfNeeded().catch(() => {});
   await team.getByRole('button', { name: 'Show' }).click().catch(() => {});
@@ -143,7 +147,7 @@ for (const width of [390, 1440]) {
   const T = await session(width, '');
   await go(T.page, `/app/f/${TOKEN}`);
   await T.page.locator('#sh-pin-input').waitFor({ timeout: 10000 }).catch(() => {});
-  ok(/Sharon shared this with you\. Enter the PIN they sent you\./.test(await text(T.page.locator('.sh-root'))) && /Thomas Trucking/.test(await text(T.page.locator('.sh-root'))), 'the share page: Thomas Trucking, Sharon shared this with you');
+  ok(/Sharon at Thomas Trucking is collecting [^.]+\./.test(await text(T.page.locator('.sh-root'))) && /Enter the PIN Sharon sent you\./.test(await text(T.page.locator('.sh-root'))), 'the share page: Sharon at Thomas Trucking is collecting, Enter the PIN Sharon sent you');
   await shot(T.page, 'share-pin', width);
   await T.page.locator('#sh-pin-input').fill(PIN).catch(() => {});
   const send = T.page.getByRole('button', { name: /^Send to Sharon$/ });

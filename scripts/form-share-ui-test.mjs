@@ -69,7 +69,10 @@ for (const width of (process.env.SHARE_WIDTHS || '390,1280').split(',').map(Numb
     await team.scrollIntoViewIfNeeded().catch(() => {});
     await wait(p, 500);
     ok(await count(team.getByRole('switch')) === 1 && await team.getByRole('switch').first().isChecked().catch(() => false), 'the switch, on [Sharon]');
-    ok(new RegExp(SHARE_TOKEN).test(await text(team.locator('[data-link="true"]'))), 'the link [Sharon]');
+    /* Portal UX fixes: never the raw URL; Team link, the host and path's start, the token's last four, and Copy. */
+    const lt = await text(team.locator('[data-link="true"]'));
+    ok(/Team link/.test(await text(team)) && /\/f\/…/.test(lt) && lt.endsWith(SHARE_TOKEN.slice(-4)) && !lt.includes(SHARE_TOKEN) && !/^https?:/.test(lt) && await count(team.locator('[data-action="copy-link"]')) === 1, `Team link, middle truncated (${lt}), with Copy [Sharon]`);
+    ok(await count(team.locator('.v-btn--primary')) <= 1 && await count(team.locator('[data-action="copy-team"].v-btn--secondary')) === 1 && await count(team.locator('[data-action="new-pin"].v-btn--ghost')) === 1, 'one primary in the card at most: Copy link and PIN secondary, New PIN a text button [Sharon]');
     ok(!(await text(team.locator('.pa-team-pin'))).includes(SHARE_PIN), 'the PIN hidden until Show [Sharon]');
     ok(writes.filter(w => w.body?.action === 'share_view_pin').length === 1, `the PIN read once when the card mounts (share_view_pin, ${writes.filter(w => w.body?.action === 'share_view_pin').length}) [Sharon]`);
     await click(team.getByRole('button', { name: 'Show' }));
@@ -110,7 +113,7 @@ for (const width of (process.env.SHARE_WIDTHS || '390,1280').split(',').map(Numb
     await p.locator('#sh-pin-input').waitFor({ timeout: 8000 }).catch(() => {});
     const t = await text(root);
     ok(await count(root.locator('.pa-badge, [data-badge], .sh-head [aria-hidden="true"]')) >= 1 && /Thomas Trucking/.test(t) && /Testimonials/.test(t), 'the badge, the business and the title [team]');
-    ok(/Sharon shared this with you\. Enter the PIN they sent you\./.test(t), '"Sharon shared this with you. Enter the PIN they sent you." [team]');
+    ok(/Sharon at Thomas Trucking is collecting testimonials\. It takes about 5 minutes\./.test(t) && /Enter the PIN Sharon sent you\./.test(t) && /No PIN\? Ask Sharon for it\./.test(t), '"Sharon at Thomas Trucking is collecting testimonials. It takes about 5 minutes.", "Enter the PIN Sharon sent you." and "No PIN? Ask Sharon for it." [team]');
     const input = p.locator('#sh-pin-input');
     ok(await input.getAttribute('inputmode').catch(() => '') === 'numeric' && await count(root.locator('.sh-box')) === 4, 'four boxes over one numeric input [team]');
     ok(await count(p.locator('.sh-tabs, .pa-side, .v-fab')) === 0, 'no tab bar, no sidebar and no Message Rob on the share page [team]');
@@ -161,7 +164,7 @@ for (const width of (process.env.SHARE_WIDTHS || '390,1280').split(',').map(Numb
     await p.getByLabel('Your name').fill('Marcus'); await p.getByLabel(/Name or initials/).fill('M.K.'); await p.getByLabel(/What changed/).fill('Always easy to reach.'); await p.getByLabel(/Yes, okay to post/).check().catch(() => {});
     await click(send); await wait(p, 700);
     await click(p.getByRole('button', { name: "I'm done" })); await wait(p, 400);
-    ok(/All done\. You can close this page\./.test(await text(p.locator('.sh-root'))) && writes.filter(w => /share_submit/.test(w.url)).length === 2, 'a second answer, then I\'m done [team]');
+    ok(/You can close this page now\./.test(await text(p.locator('.sh-root'))) && writes.filter(w => /share_submit/.test(w.url)).length === 2, 'a second answer, then I\'m done [team]');
     await shot(p, 'done', width);
     ok(!(await overflowX(p)) && errors.length === 0, `no sideways scroll and no page errors (${errors.join('; ').slice(0, 120)}) [team]`);
     await ctx.close();

@@ -30,8 +30,8 @@ const byId = {
 };
 const next = L.nextUpFrom(byId);
 eq(next.map(n => n.kind), ['approval', 'pay', 'task'], 'one approval (the answered one is not), the invoice, one task (a blank task is not)');
-eq(next[0].title, 'Your OK on Logo', 'the approval names what waits');
-eq(next[1].title, 'Final payment: $250', 'the invoice reads label: amount');
+eq(next[0].title, 'Approve: Logo', 'the approval names what waits, as an action');
+eq([next[1].title, next[1].action], ['Pay: Final payment', 'Pay $250'], 'the invoice speaks in an action: Pay: <label>, and its button Pay $<amount>');
 ok(next[1].pastDue, 'past due rides along');
 eq(L.nextUpFrom({ pay: { locked: true, amountText: '$250' } }), [], 'a locked pay card (behind a PIN) is not shown as Next up');
 eq(L.nextUpFrom({}), [], 'nothing waiting, nothing in Next up');
@@ -101,6 +101,10 @@ console.log('6. From Rob: built on read from stamped fields, newest first, five 
   const h = portalModuleOf('home').resolve(client, projects);
   ok(Array.isArray(h.feed) && h.delivered === true, 'the home card resolves the feed, and delivered when no project is active');
 }
+
+console.log('9. The team link as the card shows it (portal UX fixes).');
+eq(L.teamLinkText('https://app.visualizeclients.com/f/shrTESTlegacyTestimon1'), 'app.visualizeclients.com/f/…mon1', 'never the raw URL: host, /f/, an ellipsis and the last four');
+eq([L.teamLinkText(''), L.teamLinkText('not a link')], ['', ''], 'no link, nothing');
 
 console.log(`\n${passes} passed, ${fails} failed`);
 process.exit(fails ? 1 : 0);

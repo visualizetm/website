@@ -1,9 +1,10 @@
-import { Button, IconButton, Card, Icon } from '../../ui';
+import { useEffect, useState } from 'react';
+import { Button, Card, Icon } from '../../ui';
 import { safeHref } from '../../lib/safeUrl';
 import { appPath } from '../../lib/adminPaths';
 import { COPY } from '../../shared/copy';
-import { nextUpFrom, projectBar, helloOf, statusLine, shortDate, callTime } from '../../lib/portalApp';
-import { usePortal, ClientMark, Section, BizBadge } from './parts';
+import { nextUpFrom, projectBar, helloOf, statusLine, shortDate, callTime, brandPrimary, callCardState } from '../../lib/portalApp';
+import { usePortal, usePrimary, ClientMark, Section, BizBadge, YouButton, bpStyle } from './parts';
 import FormsHomeCard from '../forms/FormsHomeCard';
 import { buildIcs } from '../../lib/portalIcs';
 
@@ -22,6 +23,13 @@ function saveIcs(meet) {
  * the quick actions, the content planner and From Rob. A section with nothing to show does not render. */
 const C = COPY.clientApp.portal;
 
+/** The card follows the clock: a fresh now every thirty seconds while a call is on the card. */
+function useNow(on) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => { if (!on) return undefined; const id = setInterval(() => setNow(Date.now()), 30e3); return () => clearInterval(id); }, [on]);
+  return now;
+}
+
 export default function Home({ only = null }) {
   const { client, byId, go, openSheet, readOnly } = usePortal();
   const show = (...ids) => !only || ids.some(i => only.includes(i)); // a card block shows one module's section (portal builder)
@@ -35,9 +43,19 @@ export default function Home({ only = null }) {
   const asked = book?.request || ''; // a time they asked for, waiting on Rob: the line instead of the button (the door takes one at a time)
   const reviewUrl = safeHref(byId.review?.url);
   const plannerUrl = byId.planner ? (byId.planner.url === '/planner' ? appPath('/planner') : safeHref(byId.planner.url)) : '';
-  const act = (it) => {
-    if (it.kind === 'approval') return <Button size="md" onClick={() => go('/project')} className="pa-next-btn">Review</Button>;
-    if (it.kind === 'pay') return readOnly ? null : <Button size="md" onClick={() => openSheet('pay')} className="pa-next-btn">Pay</Button>;
+  /* One filled button per screen (portal UX fixes): in Rob's order, the first thing that would draw one owns it, the rest are
+   * secondary; inside a layout the block that owns the screen's primary says so through usePrimary. */
+  const mayPrimary = usePrimary();
+  const nextOwns = mayPrimary && show('needs_you') && next.some((it, i) => i === 0 && (it.kind === 'approval' || (it.kind === 'pay' && !readOnly)));
+  const now = useNow(!!meet?.at);
+  const card = callCardState(meet?.at ? { ...meet, join: safeHref(meet.join) } : null, now);
+  const callOwns = mayPrimary && !nextOwns && show('meetings', 'book') && (card.primary === 'join' || card.primary === 'calendar' || (card.phase === 'none' && canBook && !asked && !readOnly));
+  const plannerOwns = mayPrimary && !nextOwns && !callOwns && show('planner') && !!byId.planner?.needYou;
+  const formsOwn = mayPrimary && full && !nextOwns && !callOwns && !plannerOwns;
+  const act = (it, i) => {
+    const v = nextOwns && i === 0 ? 'primary' : 'secondary';
+    if (it.kind === 'approval') return <Button size="md" variant={v} onClick={() => go('/project')} className="pa-next-btn">Review</Button>;
+    if (it.kind === 'pay') return readOnly ? null : <Button size="md" variant={v} onClick={() => openSheet('pay')} className="pa-next-btn">{it.action}</Button>;
     if (it.url && safeHref(it.url)) return <Button size="md" variant="secondary" href={safeHref(it.url)} target="_blank" rel="noreferrer" iconEnd="LinkExternal01" className="pa-next-btn">Open</Button>;
     return readOnly ? null : <Button size="md" variant="secondary" onClick={() => openSheet('message', { text: `About "${it.title}": ` })} className="pa-next-btn">Reply</Button>;
   };
@@ -47,22 +65,22 @@ export default function Home({ only = null }) {
       <div className="pa-home-top">
         <ClientMark client={client} />
         <span className="pa-home-name">{client.business || 'Your portal'}</span>
-        <IconButton icon="User01" label="You" variant="secondary" onClick={() => go('/you')} className="pa-you-btn" />
+        <YouButton client={client} go={go} />
       </div>
       <div className="pa-hello-block">
         <h1 className="pa-hello">{helloOf(client)}</h1>
         <p className="pa-status">{statusLine(byId, next)}</p>
       </div>
-      <FormsHomeCard />
+      <FormsHomeCard primary={formsOwn} />
       </>}
 
       {show('needs_you') && next.length > 0 ? (
         <Section id="next" title="Next up from you" count={next.length} mod="needs_you">
           <ul className="pa-list">
-            {next.map(it => (
+            {next.map((it, i) => (
               <li key={it.key} className="pa-next" data-kind={it.kind}>
                 <span className="pa-next-text"><span className="pa-next-title">{it.title}</span>{it.owner && <span className="pa-row-line">{it.owner}</span>}{it.pastDue && <span className="pa-row-line pa-warn">Past due</span>}</span>
-                {act(it)}
+                {act(it, i)}
               </li>
             ))}
           </ul>
@@ -90,14 +108,20 @@ export default function Home({ only = null }) {
       {show('meetings', 'book') && (meet || canBook) && (
         <Section id="call" title="Your next call" mod={['meetings', 'book']}>
           {meet?.at && meet.biz && <p className="pa-meet-biz" data-biz={meet.biz}><BizBadge look={{ initials: meet.initials, color: meet.color }} size={24} /><span>{meet.short}</span></p>}
-          {meet?.at && <p className="pa-big">{callTime(meet.at)}</p>}
-          {meet?.at && <p className="pa-line" data-phone={meet.phoneCall ? 'true' : undefined}>{meet.phoneCall ? 'Phone call. I will call you.' : `${meet.name || 'Call with Rob'}.`} Shown in your time.</p>}
+          {meet?.at && <p className="pa-big" data-call-when="true">{card.when}</p>}
+          {meet?.at && <p className="pa-line" data-phone={meet.phoneCall ? 'true' : undefined} data-call-line="true">{card.line}</p>}
           {asked && <p className="pa-line" data-request="true">{C.requested(callTime(asked))}</p>}
-          <div className="pa-actions">
-            {meet?.at && !meet.phoneCall && safeHref(meet.join) && <Button href={safeHref(meet.join)} target="_blank" rel="noreferrer" icon="Camera01">Join</Button>}
-            {meet?.at && <Button variant="secondary" icon="Calendar" onClick={() => saveIcs(meet)} className="pa-ics">Add to calendar</Button>}
-            {canBook && !asked && !readOnly && <Button variant={meet?.at ? 'secondary' : 'primary'} icon="Calendar" onClick={() => openSheet('book')}>Book a call</Button>}
-          </div>
+          {meet?.at ? (
+            <div className="pa-actions" data-call-phase={card.phase}>
+              {card.join && card.joinOpen && <span className="pa-bp" style={bpStyle(meet.color ? brandPrimary(meet.color) : '')}><Button variant={callOwns ? 'primary' : 'secondary'} href={card.joinOpen ? safeHref(meet.join) : undefined} target="_blank" rel="noreferrer" icon="Camera01" data-action="join">Join</Button></span>}
+              {card.phase === 'early' && <span className="pa-bp" style={bpStyle(meet.color ? brandPrimary(meet.color) : '')}><Button variant={callOwns ? 'primary' : 'secondary'} icon="Calendar" onClick={() => saveIcs(meet)} className="pa-ics" data-action="ics">Add to calendar</Button></span>}
+              {card.join && !card.joinOpen && card.phase === 'early' && <span className="pa-join-wait"><Button variant="secondary" icon="Camera01" disabled aria-describedby="pa-join-note" data-action="join">Join</Button><span className="pa-row-line" id="pa-join-note">{card.joinNote}</span></span>}
+              {card.phase === 'live' && card.join && <Button variant="secondary" icon="Calendar" onClick={() => saveIcs(meet)} className="pa-ics" data-action="ics">Add to calendar</Button>}
+              {card.another && !readOnly && <Button variant="ghost" onClick={() => openSheet('message', { text: C.anotherTimeText })} className="pa-another" data-action="another-time">{C.anotherTime}</Button>}
+            </div>
+          ) : canBook && !asked && !readOnly ? (
+            <div className="pa-actions"><Button variant={callOwns ? 'primary' : 'secondary'} icon="Calendar" onClick={() => openSheet('book')} data-action="book">Book a call</Button></div>
+          ) : null}
         </Section>
       )}
 
@@ -111,7 +135,7 @@ export default function Home({ only = null }) {
       {show('planner') && byId.planner && plannerUrl && (
         <Section id="planner" title="Content planner" count={Number(byId.planner.needYou) || 0} mod="planner">
           <p className="pa-line">{byId.planner.needYou ? `${byId.planner.needYou} post${byId.planner.needYou === 1 ? '' : 's'} waiting for your OK` : `${byId.planner.line}.`}</p>
-          <div className="pa-actions"><Button href={plannerUrl} variant={byId.planner.needYou ? 'primary' : 'secondary'} icon="Calendar">Open</Button></div>
+          <div className="pa-actions"><Button href={plannerUrl} variant={plannerOwns ? 'primary' : 'secondary'} icon="Calendar">Open</Button></div>
         </Section>
       )}
 

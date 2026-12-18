@@ -95,6 +95,8 @@ console.log('6. The look, the Main portal and the templates.');
 eq(B.sanitizeLook({ short: 'Legacy Therapy & Supervision Services LLC of the Tri State Area', initials: 'l.t.s.x', color: 'ABC', status: '<i>Busy</i>', x: 1 }), { short: 'Legacy Therapy & Supervision Services LL', initials: 'LTS', color: '#aabbcc', status: 'Busy' }, 'the look: 40, three letters upper case, a hex, tags stripped, nothing else');
 eq(B.sanitizeLook({ color: 'red' }).color, '', 'a colour that is not a hex is cleared');
 eq(B.lookOf({ business: 'Thomas Trucking', brand: { primary: '#123456' } }), { short: 'Thomas Trucking', initials: 'TT', color: '#123456', status: '' }, 'with no look set, the record\'s name, its initials and its brand colour');
+eq(B.lookOf({ business: 'Thomas Trucking', brand: { primary: '#123456', logoLink: 'https://res.cloudinary.com/x/image/upload/tt.png' } }).logo, 'https://res.cloudinary.com/x/image/upload/tt.png', 'the badge takes the brand logo link (portal UX fixes)');
+eq(['javascript:alert(1)', 'http://x.test/a.png', 'https://x.test/a b.png', ''].map(l => 'logo' in B.lookOf({ business: 'T', brand: { logoLink: l } })), [false, false, false, false], 'a logo link that is not plain https is no logo: the initials show');
 const main = B.sanitizeMain({ greet: 'G'.repeat(120), intro: 'I'.repeat(300), layout: { tabs: [{ blocks: [{ type: 'needs' }, { type: 'businesses' }, { type: 'nope' }] }] } }, { check });
 eq([main.greet.length, main.intro.length, main.layout.tabs[0].blocks.map(b => b.type)], [80, 200, ['needs', 'businesses']], 'the Main portal: greet 80, intro 200, needs and businesses kept');
 eq(B.sanitizeMain({}, { check }).layout, B.defaultMain().layout, 'no Main layout is the default: Needs you, Businesses, Next call, Book a call');

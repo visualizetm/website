@@ -216,8 +216,11 @@ for (const width of [390, 1280]) {
     const st = M.page.locator('[data-block="steps"]');
     ok(await count(st) === 1 && /Step 2 of 3/.test(await text(st)) && /Insurance/.test(await text(st.locator('.pa-steps-now'))), `the Steps block reads Step 2 of 3 and the step they are on (${(await text(st)).replace(/\s+/g, ' ')})`);
     ok(await count(st.locator('.pa-step')) === 3 && await count(st.locator('.pa-step.is-done')) === 2 && await count(st.locator('[aria-current="step"]')) === 1, 'three segments, two filled, one marked current');
-    const nowPx = await st.locator('.pa-steps-now').evaluate(e => parseFloat(getComputedStyle(e).fontSize)).catch(() => 0);
-    ok(nowPx === 15, `the current step reads at 15px (${nowPx})`);
+    /* Portal UX fixes: the current step's name at 17/600 first, "Step n of m" at 13 under it. */
+    const nowSt = await st.locator('.pa-steps-now').evaluate(e => { const c = getComputedStyle(e); return { px: parseFloat(c.fontSize), w: c.fontWeight }; }).catch(() => ({}));
+    const ofPx = await st.locator('.pa-steps-of').evaluate(e => parseFloat(getComputedStyle(e).fontSize)).catch(() => 0);
+    const nowFirst = await st.evaluate(el => { const a = el.querySelector('.pa-steps-now'); const b = el.querySelector('.pa-steps-of'); return !!(a && b && (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)); }).catch(() => false);
+    ok(nowSt.px === 17 && String(nowSt.w) === '600' && ofPx === 13 && nowFirst, `the current step reads at 17/600, Step n of m at 13 under it (${nowSt.px}/${nowSt.w}, ${ofPx})`);
     await go(M.page, '/app/b/L41/money'); await until(M.page, '[data-block="button"][data-action="message"]', 8000); await wait(M.page, 600);
     ok(await count(M.page.locator('[data-action="review"]')) === 0, 'Leave a review with no review link draws nothing on her side');
     const ghosts = await M.page.locator('.pa-stack > .v-stagger-item').evaluateAll(els => els.filter(e => !e.children.length && e.getBoundingClientRect().height + parseFloat(getComputedStyle(e).marginTop || '0') > 0 && getComputedStyle(e).display !== 'none').length).catch(() => -1);

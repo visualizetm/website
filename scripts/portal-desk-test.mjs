@@ -76,7 +76,8 @@ for (const width of [390, 768, 1023, 1024, 1440]) {
     ok(await count(side.locator('[aria-current="page"]')) === 1, 'the current place carries aria-current [sidebar]');
     const top = p.locator('.pa-desk-top');
     const tb = await box(top);
-    ok(await count(top) === 1 && tb && Math.round(tb.height) === 64 && await count(top.getByRole('button', { name: 'Book a call' })) === 1 && await count(top.getByRole('button', { name: 'Message Rob' })) === 1, `the top bar, 64 tall, Book a call and Message Rob (${tb ? Math.round(tb.height) : 0}) [sidebar]`);
+    /* Portal UX fixes: one primary per screen, so the top bar holds the title alone; Message Rob lives in the sidebar. */
+    ok(await count(top) === 1 && tb && Math.round(tb.height) === 64 && await count(top.locator('button, a')) === 0 && await count(p.locator('.pa-side .pa-msg')) === 1, `the top bar, 64 tall, the title alone, Message Rob in the sidebar (${tb ? Math.round(tb.height) : 0}) [sidebar]`);
     const fs = await top.locator('h1').first().evaluate(el => parseFloat(getComputedStyle(el).fontSize)).catch(() => 0);
     ok(fs === 30, `the title at 30 (${fs}) [sidebar]`);
     const col = await box(p.locator('.pa-col'));
@@ -124,7 +125,7 @@ for (const [color, want] of [['#047857', 'brand'], ['#facc15', 'kit']]) {
   const dp = await p.locator('.pa-root').first().getAttribute('data-primary').catch(() => '');
   ok(dp === want, `${color}: data-primary="${want}" (${dp}) [primary]`);
   const bg = await p.locator('.pa-col .v-btn--primary:not(.pa-msg)').first().evaluate(el => getComputedStyle(el).backgroundColor).catch(() => '');
-  const msg = await p.locator('.pa-desk-top .pa-msg').first().evaluate(el => getComputedStyle(el).backgroundColor).catch(() => '');
+  const msg = await p.locator('.pa-side .pa-msg').first().evaluate(el => getComputedStyle(el).backgroundColor).catch(() => '');
   const red = await p.evaluate(() => { const d = document.createElement('div'); d.style.background = 'var(--v-red-hover)'; document.querySelector('.pa-root').appendChild(d); const c = getComputedStyle(d).backgroundColor; d.remove(); return c; }).catch(() => '');
   if (want === 'brand') ok(bg === 'rgb(4, 120, 87)', `the primary button is the brand green (${bg}) [primary]`);
   else ok(bg === red, `the primary button falls back to Red Deep (${bg} vs ${red}) [primary]`);
@@ -137,9 +138,9 @@ console.log('\n# dialog');
 {
   const { ctx, page: p } = await session(1440);
   await go(p, '/app');
-  await p.locator('.pa-desk-top').waitFor({ timeout: 8000 }).catch(() => {});
+  await p.locator('.pa-side .pa-msg').waitFor({ timeout: 8000 }).catch(() => {});
   await wait(p, 700);
-  const opener = p.locator('.pa-desk-top').getByRole('button', { name: 'Message Rob' });
+  const opener = p.locator('.pa-side').getByRole('button', { name: 'Message Rob' });
   await click(opener); await wait(p, 600);
   const sheet = p.locator('.v-sheet').first();
   const b = await box(sheet);
