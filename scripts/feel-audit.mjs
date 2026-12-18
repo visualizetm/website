@@ -21,9 +21,11 @@
  *   AUDIT_ONLY=calendar node scripts/feel-audit.mjs          # one screen group
  *   AUDIT_OUT=/tmp/feel.json node scripts/feel-audit.mjs     # save the tables as JSON
  *   node scripts/feel-audit.mjs --boot                       # time to first shell paint, throttled
+ *   AUDIT_CLOCK=real node scripts/feel-audit.mjs             # the real clock (default: today at 15:00 UTC, scripts/audit-clock.mjs)
  *
  * Exits 1 when any expected check is missing, so it can gate a build.
  */
+import { CLOCK_LABEL, clockInit } from './audit-clock.mjs'; // first: the fixtures date everything from the pinned clock
 import { chromium } from 'playwright-core';
 import { writeFileSync } from 'node:fs';
 import { mockRoutes, appSignIn } from './audit-fixtures.mjs';
@@ -36,6 +38,7 @@ const MOTIONS = process.env.AUDIT_MOTION === 'both' ? ['normal', 'reduce'] : [pr
 const ONLY = process.env.AUDIT_ONLY || '';
 const OUT = process.env.AUDIT_OUT || '';
 const BOOT = process.argv.includes('--boot');
+console.log(`feel audit on ${CLOCK_LABEL}`);
 const BOXES = !!process.env.AUDIT_BOXES; // print the skeleton and loaded block lists per state, for tuning skeletons
 const FIT_PX = 4;
 const VIEW_H = 844;
@@ -226,7 +229,7 @@ async function bootTiming(browser) {
   const results = [];
   for (const hint of ['authed', 'fresh']) {
     for (const throttle of [true, false]) {
-      const ctx = await browser.newContext({ viewport: { width: 390, height: VIEW_H }, hasTouch: true, serviceWorkers: 'block' });
+      const ctx = await browser.newContext({ viewport: { width: 390, height: VIEW_H }, hasTouch: true, serviceWorkers: 'block' }); await ctx.addInitScript(clockInit);
       const page = await ctx.newPage();
       const cdp = await ctx.newCDPSession(page);
       await cdp.send('Network.enable');
@@ -270,6 +273,7 @@ if (BOOT) {
 const rows = [];
 for (const theme of THEMES) for (const motion of MOTIONS) for (const width of WIDTHS) {
   const ctx = await browser.newContext({ viewport: { width, height: VIEW_H }, hasTouch: width < 500, reducedMotion: motion === 'reduce' ? 'reduce' : 'no-preference', serviceWorkers: 'block' });
+  await ctx.addInitScript(clockInit);
   for (const s of SCREENS) {
     if (ONLY && !s.id.startsWith(ONLY)) continue;
     if (s.marketing && !s.feel) continue; // its own layout-audit.mjs walk covers it (see audit-screens.mjs); the client app's own screens (feel: true) are walked here too

@@ -35,11 +35,12 @@ const closeSheet = async (p) => { await p.keyboard.press('Escape').catch(() => {
 const portalOps = (writes, op) => writes.filter(w => /\/api\/admin\/call-leads/.test(w.url) && w.body?.action === 'portal' && w.body?.op === op);
 const doorPosts = (writes, action) => writes.filter(w => /\/api\/portal/.test(w.url) && w.body?.action === action);
 
-async function session(width, { client = '' } = {}) {
-  const ctx = await browser.newContext({ viewport: { width, height: width < 768 ? 844 : 900 }, hasTouch: width < 768, serviceWorkers: 'block', deviceScaleFactor: SHOTS ? 2 : 1 });
+async function session(width, { client = '', motion = 'no-preference', init = null } = {}) {
+  const ctx = await browser.newContext({ viewport: { width, height: width < 768 ? 844 : 900 }, hasTouch: width < 768, serviceWorkers: 'block', deviceScaleFactor: SHOTS ? 2 : 1, reducedMotion: motion });
   const page = await ctx.newPage();
   page.setDefaultTimeout(2500);
   await page.addInitScript(() => { try { localStorage.setItem('vz_theme', 'dark'); localStorage.setItem('vz_boot', '1'); } catch { /* none */ } });
+  if (init) await page.addInitScript(init);
   await mockRoutes(page);
   if (client) await appSignIn(page, client, BASE);
   const writes = [];
@@ -182,6 +183,28 @@ for (const width of [390, 1280]) {
   ok(await count(pp.getByRole('checkbox')) === 0 && await count(pp.locator('.pa-fab')) === 0, 'the business preview has no box to tick and no Message Rob');
   ok(P.writes.length === 0, `the previews posted nothing (${P.writes.length})`);
   await P.ctx.close();
+
+  /* Reduce motion: her blocks enter through the kit's Stagger, and under the OS setting (or Rob's in-app switch on his preview) the
+     entrance is 0ms (the kit's reduce rule leaves a 0.01ms animation, so moving means longer than 1ms), so every block is whole
+     on the first frame it is drawn. The same sample with motion on must see it playing,
+     so this check can fail. */
+  const entrance = (p, sel) => p.waitForSelector(sel, { timeout: 8000, state: 'attached' }).then(() => p.evaluate((sel) => {
+    const root = document.querySelector(sel); const stack = root?.closest('.v-stagger') || root;
+    const items = [...(stack?.querySelectorAll(':scope > .v-stagger-item') || [])].filter(e => e.childElementCount);
+    const cs = items.map(e => getComputedStyle(e));
+    return { n: items.length, moving: cs.filter(c => parseFloat(c.animationDuration) * 1000 > 1 && c.animationName !== 'none').length, faded: cs.filter(c => parseFloat(c.opacity) < 1).length };
+  }, sel)).catch(() => ({ n: 0, moving: -1, faded: -1 }));
+  for (const [path, name] of [['/app', 'Main'], ['/app/b/L41', 'the business portal']]) {
+    const M = await session(width, { client: PORTAL_ACCT_TOKEN }); await go(M.page, path); const on = await entrance(M.page, '.pa-stack[data-blocks]'); await M.ctx.close();
+    const Q = await session(width, { client: PORTAL_ACCT_TOKEN, motion: 'reduce' }); await go(Q.page, path); const off = await entrance(Q.page, '.pa-stack[data-blocks]'); await Q.ctx.close();
+    ok(on.n > 0 && on.moving > 0, `${name} with motion on: the blocks enter (${on.moving} of ${on.n} moving)`);
+    ok(off.n > 0 && off.moving === 0 && off.faded === 0, `${name} under Reduce motion: no entrance, every block whole on the first frame (${off.moving} moving, ${off.faded} faded of ${off.n})`);
+  }
+  {
+    const Q = await session(width, { init: () => { try { localStorage.setItem('vz_motion', 'reduce'); } catch { /* none */ } } });
+    await go(Q.page, '/admin/preview/portal/L40/b/L41'); const off = await entrance(Q.page, '.pa-root[data-preview="true"] .pa-stack[data-blocks]'); await Q.ctx.close();
+    ok(off.n > 0 && off.moving === 0 && off.faded === 0, `Rob's preview with his Reduce motion switch: no entrance (${off.moving} moving, ${off.faded} faded of ${off.n})`);
+  }
 
   ok(R.errors.length === 0 && S.errors.length === 0, `no page errors (${[...R.errors, ...S.errors].slice(0, 2).join(' | ')})`);
   await R.ctx.close(); await S.ctx.close();

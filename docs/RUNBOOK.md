@@ -366,7 +366,7 @@ node scripts/layout-audit.mjs                  # every route at 5 widths, mocked
 AUDIT_ONLY=settings AUDIT_WIDTHS=390,1280 AUDIT_SHOTS=./shots node scripts/layout-audit.mjs   # also clients, studio, design, dashboard
 AUDIT_THEME=light AUDIT_MOTION=reduce node scripts/layout-audit.mjs   # the other theme, motion off
 AUDIT_ONLY=a11y AUDIT_WIDTHS=390,1280 node scripts/layout-audit.mjs   # 200 percent zoom and text spacing on Next up, Leads, call room
-node scripts/feel-audit.mjs                    # skeleton, fit, entrance, empty, error, layout shift per screen
+node scripts/feel-audit.mjs                    # skeleton, fit, entrance, empty, error, layout shift per screen (on a pinned clock, today at 15:00 UTC: scripts/audit-clock.mjs; AUDIT_CLOCK=real for the real one)
 AUDIT_THEME=both AUDIT_MOTION=both AUDIT_OUT=/tmp/feel.json node scripts/feel-audit.mjs
 node scripts/feel-audit.mjs --boot             # time to first shell paint on a throttled network
 AUDIT_THEME=both node scripts/a11y-audit.mjs   # axe-core on every screen, both themes, 390 and 1280

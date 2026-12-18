@@ -114,3 +114,15 @@ patterns for shared parts.
     nothing leaves no gap.
 45. **`.pa-stack` has one `minmax(0, 1fr)` column**: at 320 a business on the default tabs under Main grew its implicit column
     to 362px and the layout audit flagged the overflow; a grid column that may shrink below its content fixes it.
+46. **The feel audit runs on a pinned clock** (scripts/audit-clock.mjs, imported before the fixtures; the same offset goes into
+    every page): today at 15:00 UTC, time still running, `AUDIT_CLOCK=HH:MM` to sweep and `AUDIT_CLOCK=real` for the old way.
+    The fixtures date everything from now, so between 19:00 and 21:00 UTC Home's Today held one more row and the loaded Next
+    up stood 92px taller than the skeleton, which in a fresh browser can only guess the counts. A sweep of fifteen hours found
+    the flip; at the pinned hour the fit is the same on every run. The fit rule itself (4px) is unchanged.
+47. **Regression 26b and 26d follow the current portal**: 26b counts the portal sheet's card rows against the module registry
+    (every card but the fixed home, 23 today) instead of a typed 22, so a new card cannot make it stale again; 26d checks the
+    portal revamp's empty Home (no Next up section, a status line that asks nothing, the hello, Message Rob opening its
+    sheet) instead of the old `data-empty-home` card, which the revamp removed.
+48. **Reduce motion is proved, not assumed**: portal-builder-ui-test samples her blocks on the first frame they exist, on Main
+    and a business portal, under the OS setting and under Rob's in-app switch on his preview (none moving, none faded), and
+    the same sample with motion on must see them moving, so the check can fail.
