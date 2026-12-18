@@ -189,7 +189,7 @@ function AnswersCard({ form, fields, responses, onRequests, first, business, onS
         <section key={r.id || r._id} className="fb-resp" aria-label={`Sent ${fmtDateTime(r.submittedAt)}${isNew(r) ? ', new' : ''}`} data-via={r.via === 'link' ? 'link' : 'client'}>
           <Row gap={2} align="center" wrap className="fb-resp-top">
             {form.mode === 'collect' && (() => { const f = fromOf(r, first); return <Pill tone={f.tone} label={`From ${f.label}`} size="sm" icon={false} className="fb-from" />; })()}
-            {isNew(r) && <span className="fb-dot" aria-label="New" title="New" data-forms="new-dot" />}
+            {isNew(r) && <span className="fb-dot" role="img" aria-label="New" title="New" data-forms="new-dot" />}
             <p className="fb-resp-when">Sent {fmtDateTime(r.submittedAt)}{r.extraRound ? ', an extra round' : ''}</p>
           </Row>
           {form.mode === 'change' && (r.requests || []).length > 0 ? (

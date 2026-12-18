@@ -44,7 +44,7 @@ async function session(width, { client } = {}) {
 }
 const overflowX = (p) => p.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1).catch(() => true);
 
-for (const width of [390, 1280]) {
+for (const width of (process.env.SHARE_WIDTHS || '390,1280').split(',').map(Number)) {
   const phone = width < 768;
   console.log(`\n# ${width}px`);
 

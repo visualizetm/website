@@ -473,6 +473,37 @@ One client, one app and one code, a portal per business. The product rules are d
 
 **Screens**: the client app's Main portal and business portals (src/clientapp/portal/blocks.jsx, PortalApp, ClientApp's /b/:biz); the builder at /clients/:id/portal (src/pages/AdminPortalBuilder.jsx over src/lib/portalBuilder.js; the swatches are `PORTAL_SWATCHES` in the token block); the preview at /preview/portal/:id/b/:biz. portal-blocks-test, portal-test (the pb- cases), security-test 4g, portal-builder-guard-proof and portal-builder-ui-test hold it.
 
+## Portal fixes (Sharon's setup and forms shared by link)
+
+The product rules are docs/PORTAL-DESIGN.md ("Phone, tablet and computer", "Collected and the share page", "The builder on a
+computer") and docs/FORMS-CONTRACT.md ("Shared by link"); the calls made are docs/PORTAL-FIXES-DECISIONS.md and the run is
+docs/PORTAL-FIXES-PROGRESS.md.
+
+**Meetings.** `nextMeetingOf` (api/_lib/meetings.js) is the one rule for a portal's next call: the CRM's own meeting (a gcal
+booked call read in New York, Join on the Meet link, else an https location, a phone call with no Join, shown until an hour
+past its start), else Calendly by email, the sooner winning; Main passes the soonest across its businesses with that
+business's badge, and a call within a day is on Needs you. A booking keeps a settled record's stage (`keepStage`).
+
+**Linked businesses.** Add a business takes the home's stage; the daily cron's `linkedHealSet` (api/_lib/pipeline.js) heals a
+linked record only (named in the drawer); analytics, Callbacks due, dial lists and the score leave linked records out; forms
+live on linked records too and a draft form can Move (`PATCH forms?a=move`) to another business of the same client.
+
+**Forms shared by link.** api/_lib/formShare.js holds the token, the sealed PIN, the `vz_form` cookie, `shareOp`, the door's
+`shareTarget`, `shareOpenView` and `shareSubmit`, and `collectedOf`. The admin route is api/_routes/forms.js (`?a=share`,
+`?a=seen`, every answer through `adminForm`); the public door is api/_routes/app-public.js (`share_open`, `share_pin`,
+`share_submit`, on the same function as the code door, so no new function); the client's three actions are on
+api/_routes/portal-public.js. The share page is src/clientapp/share/ (lazy, `/f/:token`); Rob's card is in
+src/pages/AdminFormBuilder.jsx over the pure src/lib/formShareView.js.
+
+**The app on a computer.** src/clientapp/portal/Side.jsx (the sidebar), PortalApp.jsx (the top bar, the brand primary, pull to
+refresh, the push, the offline line), blocks.jsx (`splitColumns`, Collected, Let your team add some), and the pure helpers
+`brandPrimary`, `blockColumn`, `splitColumns`, `sizeOf` and `offlineLine` in src/lib/portalApp.js. The builder's three panes
+are src/pages/AdminPortalBuilder.jsx (`PreviewFrame`, the inline BlockSheet).
+
+**Tests.** meetings-test, form-share-test and form-share-guard-proof (the handlers and their walls), form-share-ui-test (Sharon,
+a team member and Rob in a browser), portal-desk-test (the pure half, the sidebar at 1024 and up, the primary fallback, the
+dialog, the builder's panes), and sharon-walk (her account's shape on the real handlers in a browser).
+
 ## Collections and sanitize shapes
 
 - Quotes: the `quotes` collection and `settings.quotes { quoteCounter, quoteItems }` (see "Quotes"). `deal.quote` on a lead gained, additively, per line `kind`, `qty` and on a custom line `cost`, `supplierUrl`, `note`, and on the quote `quoteId`, `number`, `status`; its prices and totals keep cents. A lead's `source` may be `quote` (Someone new on a quote).

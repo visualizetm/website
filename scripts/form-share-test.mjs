@@ -118,7 +118,7 @@ await admin('PATCH', { a: 'share' }, { id: offForm.id, op: 'off' });
 one.push(`${(await app('share_open', 'GET', { query: { token: tokenOf(draftTok) } }))._status}:${JSON.stringify((await app('share_open', 'GET', { query: { token: tokenOf(draftTok) } }))._json)}`);
 ok(new Set(one).size === 1 && one[0] === `404:${JSON.stringify({ error: "This link isn't open" })}`, `an unknown, malformed, off or injected token gets the one answer (${[...new Set(one)].join(' | ')})`);
 r = asResponder(await app('share_open', 'GET', { query: { token: TOKEN1 } }));
-ok(r._status === 200 && r._json.pin === true && r._json.form === null && r._json.title === 'Testimonials' && r._json.business === 'Legacy Therapy' && r._json.look?.short === 'Legacy' && r._json.sharedBy === 'Sharon', 'an open link answers the look, the title and who shared it, and asks for the PIN before any question');
+ok(r._status === 200 && r._json.pin === true && r._json.form === null && r._json.title === 'Testimonials' && r._json.business === 'Legacy' && r._json.look?.short === 'Legacy' && r._json.sharedBy === 'Sharon', 'an open link answers the look, the title, the short name Rob set (decision 49) and who shared it, and asks for the PIN before any question');
 
 section('3b. share_pin: the lock and the cookie');
 const IP_A = '198.18.0.7';

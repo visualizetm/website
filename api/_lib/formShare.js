@@ -172,7 +172,7 @@ export async function shareOpenView(db, req, target, { unlocked: justNow = false
   const open = form.share.pinRequired === false || justNow || unlocked(req, form);
   const full = (await linkCount(db, form)) >= LINK_RESPONSES;
   return {
-    title: String(form.title || ''), business: String(lead.showcase?.displayName || lead.business || look.short).slice(0, 120),
+    title: String(form.title || ''), business: String(look.short || lead.showcase?.displayName || lead.business || '').slice(0, 120), // the name Rob set in Business details, the badge's own
     look: { short: look.short, initials: look.initials, color: look.color },
     sharedBy: firstNameOf(home) || firstNameOf(lead) || '', pin: !open, full,
     form: open && !full ? responderForm(form) : null,

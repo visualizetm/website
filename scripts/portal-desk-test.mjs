@@ -174,6 +174,7 @@ for (const width of [1440, 390]) {
   } else {
     ok(await wrap.first().getAttribute('data-panes').catch(() => '') !== '3', 'one column on a phone [builder]');
     ok(await count(p.getByRole('button', { name: /^Preview/ })) >= 1, 'Preview in the top bar [builder]');
+    await shot(p, 'builder', width);
   }
   ok(!(await overflowX(p)) && errors.length === 0, `no sideways scroll and no page errors (${errors.join('; ').slice(0, 120)}) [builder]`);
   await ctx.close();

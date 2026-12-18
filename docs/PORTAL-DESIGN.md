@@ -409,3 +409,59 @@ src/pages/AdminPortalBuilder.jsx over the pure src/lib/portalBuilder.js):
 lead's homeId must be the home's id and shown must be true, the id cast; anything else is the one 404). `task_done { biz,
 listId, itemId, done }` ticks only an item marked `client: true` on that lead or its projects, through the server's
 completePatch, and pushes Rob as a form send does. Nothing else in a checklist is writable from the app.
+
+## Phone, tablet and computer (portal fixes)
+
+The calls behind this section are docs/PORTAL-FIXES-DECISIONS.md. Type is 32/26/20/17/15/13/11; cards are radius 20, one step
+lighter than the ground, with no border and no shadow (shadows only on sheets and dialogs); buttons radius 14, pills 999.
+
+**The brand colour** drives the 4px strip, the badge, the active tab's fill, progress and the Steps bar, and the primary
+button, but the primary uses it only when white text on it reaches 4.5:1 (`brandPrimary` in src/lib/portalApp.js; the root's
+`data-primary` says `brand` or `kit`); anything paler falls back to Red Deep. Message Rob is always red.
+
+**A phone (under 768).** 20px sides and 14px between cards. Main's top is the avatar at 40, the name at 13, the greeting at
+32/700 and the intro at 15; a business's top is Back "All businesses" (44px), the badge, the short name at 17/700 and the
+status at 13. The tab bar is a 64px glass pill 22px over the safe area, a 20px icon over an 11px label, up to four tabs, the
+current one filled with aria-current, and the 64px Message Rob beside it; one tab draws no pill. Sheets rise to 88% at most
+with a grab handle, drag to close and the primary pinned. Pull to refresh on every Home; a business pushes in from the right;
+offline, the line "You're offline. Showing what was saved." with the time of the last read.
+
+**A tablet (768 to 1023).** The content 560 and centred, the tab bar 480.
+
+**A computer (1024 and up).** A 264px sidebar (src/clientapp/portal/Side.jsx): the avatar and name; Home (Main, with two or
+more businesses); Businesses with their badges, the open one's tabs nested under it and the current place on the brand bar
+with aria-current; at the foot Message Rob (primary), You, Settings and Sign out. No tab bar and no Fab. A 64px top bar with
+the title at 30/700, Book a call (neutral) and Message Rob (primary). The content is at most 1040 with 32px sides; a built
+layout splits 8/4 by block type (`blockColumn`, never placed by hand): left are headings, text, tasks, projects, invoices,
+Collected, Needs you and Businesses (business cards two across), right are the next call, payment due, steps, buttons and
+files; the default four tabs stay one column. Sheets become 520px centred dialogs; Escape closes them and focus returns to the
+opener. Every control has a hover and a focus ring. Settings ends with "Made by Visualize." and no link is underlined.
+
+**States, every size.** A skeleton shaped like each block, one line empty states, errors with Retry, and a 160ms fade and
+rise on entry, off under Reduce motion.
+
+## Collected and the share page (portal fixes)
+
+**Collected** is the form block on a collect form: the count at 34px (the biggest thing on the card), "n from your team"
+beside it, then rows of initials, the quote, the name and "from <sender>" or "from you", and Add one yourself. With Rob's Let
+them manage it on, **Let your team add some** follows: the switch, the link, the PIN behind Show (read once when the card
+mounts), Text it to my team (an sms: link with the link and the PIN, opened only by her tap), Copy link and PIN, and New PIN
+behind a confirm with "A new PIN stops the old one right away. Your own code never changes." With the PIN off there is no PIN
+row and the copy is the link alone.
+
+**The share page** (/f/:token, no session): the badge, the short name and the title, "<first name> shared this with you.
+Enter the PIN they sent you.", four boxes over one numeric input with the wrong and lock lines, then the form with a required
+Your name and "Send to <first name>", then "Sent. Thank you." with Add another and I'm done. One column on a phone, a 480
+card centred on a computer; no tab bar, no sidebar, no Message Rob. The draft stays on the device until it is sent.
+
+**Rob's Share by link** (the form builder, collect forms only): Link on, PIN required, Let <first name> manage it, the link,
+the PIN behind Show, the link buttons (Text it, Share, Draft an email through the Drafts rule, never the PIN in an email), New
+link and New PIN each behind a confirm. The answers carry a From pill (the client, or Link · <sender>), a New dot until Mark
+all seen, and Copy as prompt holds only answers with consent.
+
+## The builder on a computer (portal fixes)
+
+At 1100 and up the builder is three panes: her app list then the tabs (300), the blocks with the selected block's editor
+inline under its row (440 at most), and the live preview with a Phone or Computer switch (a real iframe of the client's app
+at 390 x 844 or 1280 x 800, scaled to its pane). Under 1100 it is one column, the editor in sheets and Preview in the top bar
+opening a full screen preview with the same switch.

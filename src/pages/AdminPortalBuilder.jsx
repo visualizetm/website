@@ -659,7 +659,8 @@ const pbStyles = `
   .ptb-row:hover { border-color: var(--v-border-strong); }
   .ptb-row:has(.ptb-row-open:active) { transform: scale(0.98); }
   .ptb-row-ic { flex: 0 0 auto; width: 36px; height: 36px; border-radius: var(--v-radius-sm); display: inline-flex; align-items: center; justify-content: center; background: var(--v-surface-3); color: var(--v-text-2); }
-  .ptb-row-t { flex: 1 1 auto; min-width: 0; display: grid; gap: 2px; }
+  .ptb-row-t { flex: 1 1 96px; min-width: 0; display: grid; gap: 2px; }
+  .ptb-row { flex-wrap: wrap; }
   .ptb-row-name { font-weight: var(--v-weight-semibold); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
   .ptb-row-note { font-size: var(--v-text-xs); line-height: var(--v-lh-xs); color: var(--v-text-2); }
   .ptb-row-note.is-needs { color: var(--v-status-callback-text); }

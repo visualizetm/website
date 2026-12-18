@@ -128,3 +128,19 @@ for new UI and existing patterns for shared parts, and no heal on a record that 
     it asserts the inline editor and that no sheet opened, so the check got stricter, not looser.
 48. **The share page's closed and failed states carry a visually hidden h1** with the same words as their title, so the page
     has its one heading without a second visible title.
+
+## M5: proof and docs
+
+49. **The share page names the business by the short name Rob set** (`lookOf`, the badge's own name, "Thomas Trucking"), not
+    the record's business field ("Sharon's trucking business"): the walk on Sharon's shape showed the long internal name on a
+    page her team reads. form-share-test asserts the short name.
+50. **The Sharon walk runs the real handlers in a browser** (scripts/sharon-walk.mjs over a copy of api/ and the fake
+    database), in New York time, since the app shows a call in the viewer's own zone: her Dec 23 19:30 call reads "Wed, Dec 23
+    at 7:30 PM" there and would read 12:30 AM in a UTC browser, which is right for a UTC viewer.
+51. **The share page's card has no edge** (`.sh-root .sh-card`, border 0 and no shadow), the spec's "no borders on cards":
+    the kit card's own edge won on specificity before. Only the share page's selector changed; the kit card is untouched.
+52. **A builder row wraps on a phone** (`.ptb-row` flex-wrap, the title's basis 96px): the full layout audit found a business's
+    rows 348 wide at 320 once M2's Fix button sat beside the moves. The row now wraps its buttons under the title, as the
+    computer's middle pane already did; nothing moves at 390 and up.
+53. **The New dot is `role="img"` with its label** (AdminFormBuilder.jsx): the full a11y audit flagged an aria-label on a bare
+    span (aria-prohibited-attr) on Rob's answers at 1280; the dot keeps its title and its data-forms hook.

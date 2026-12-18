@@ -4,7 +4,7 @@ export const shareStyles = `
   .sh-root { min-height: 100vh; min-height: 100dvh; background: var(--v-ground); color: var(--v-text); font-family: var(--v-font-body); }
   .sh-strip { position: sticky; top: 0; z-index: 2; height: 4px; background: var(--pa-brand, var(--v-red)); }
   .sh-main { box-sizing: border-box; padding: calc(env(safe-area-inset-top, 0px) + var(--v-space-6)) 20px calc(env(safe-area-inset-bottom, 0px) + var(--v-space-8)); }
-  .sh-card { padding: var(--v-space-5); border: 0; border-radius: 20px; background: var(--v-surface-1); }
+  .sh-root .sh-card { padding: var(--v-space-5); border: 0; border-radius: 20px; background: var(--v-surface-1); box-shadow: none; }
   .sh-screen { display: flex; flex-direction: column; gap: var(--v-space-5); }
   .sh-skel { display: flex; flex-direction: column; gap: var(--v-space-3); }
   .sh-head { display: flex; flex-direction: column; align-items: flex-start; gap: var(--v-space-2); }

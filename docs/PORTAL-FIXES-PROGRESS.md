@@ -8,8 +8,8 @@ A new session reads this first and resumes from the last finished milestone. Dec
 | M1 Meetings | done | 9257c61 |
 | M2 Linked businesses and the builder fixes | done | e02531b |
 | M3 Share data and door | done | 11f2b92 |
-| M4 Screens and the app layout | done | see git log (Portal fixes M4) |
-| M5 Proof and docs | not started | |
+| M4 Screens and the app layout | done | b99d545 |
+| M5 Proof and docs | done | see git log (Portal fixes M5) |
 
 ## M1 (done)
 - api/_lib/meetings.js: `crmMeeting`, `nextMeetingOf`, `soonestMeeting`, `MEETING_SHOW_AFTER_MS`.
@@ -42,3 +42,9 @@ A new session reads this first and resumes from the last finished milestone. Dec
 - The app layout: src/clientapp/portal/Side.jsx (264 sidebar at 1024 and up), the top bar, two columns by block type, the sheet as a 520 dialog, the brand primary with its fallback, pull to refresh, the push in from the right, the offline line, Made by Visualize.; portal.styles.js at phone, tablet and computer.
 - The builder's three panes at 1100 and up (her app list, the blocks with the editor inline, the preview with Phone and Computer).
 - Tests: scripts/form-share-ui-test.mjs (123 at 390 and 1280: Sharon, a team member, Rob), scripts/portal-desk-test.mjs (80: pure, the sidebar at 1024 and up, the primary fallback, the dialog, the builder). Audit screens added: mkt-portal-main-dialog, mkt-portal-collected, mkt-share-pin, -pin-wrong, -pin-locked, -form, -missing, -sent, -closed.
+
+## M5 (done)
+- scripts/sharon-walk.mjs (33 checks): Sharon's account shape (the home, the linked trucking business with its Dec 23 7:30 PM call and no email, a Steps layout, a shareable form made and sent through Rob's route) on the real handlers over the fake database, in a browser at 390 and 1440 in New York time: Main's next call with Join, the sidebar, the trucking Steps, Collected and the team card, a team member's send through the real PIN and cookie, Collected counting it, Rob's push with no text.
+- The share page names the business by its short name (decision 49); the share card loses the kit card's edge (decision 51).
+- Docs: FORMS-CONTRACT.md "Shared by link", PORTAL-DESIGN.md "Phone, tablet and computer", "Collected and the share page", "The builder on a computer", ARCHITECTURE.md "Portal fixes", CLAUDE.md's rule and script lines.
+- Screenshots in reports/portal-fixes-shots/ at 390 and 1440. The report is reports/PORTAL-FIXES-REPORT.md.

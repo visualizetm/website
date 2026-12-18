@@ -120,6 +120,45 @@ hello, `YourRequests.jsx` mounted at the top of the Project tab; `/preview/forms
 '/api/admin/forms?a=preview&id=...', readOnly: true }`; `previewPath('forms', formId)` builds its link; icons `ClipboardCheck`
 and `MessageQuestionCircle` are in the kit's registry. Audit fixtures: scripts/audit-forms-fixtures.mjs (clients L11 and L12).
 
+## Shared by link (portal fixes; api/_lib/formShare.js, docs/PORTAL-FIXES-DECISIONS.md)
+
+A collect form with an "Okay to post" question can be opened by anyone with its link, so a client's team can add testimonials
+without an account. A change form is never shared; neither is a closed form.
+
+**Data** (additive, `$set` only). `forms.share { on, token, version, pinRequired, pinEnc, clientCanManage, createdAt,
+rotatedAt }`: the token is 22 characters of base64url minted on the server and never a portal token; `pinEnc` is the four digit
+PIN sealed under SESSION_SECRET (AES-GCM), never stored as digits, never weak (the clientCode rule), never in any answer, the
+backup or a log; a new link or a new PIN bumps `version`, which shuts every open `vz_form` cookie. `forms.lastLinkAt` is the
+last link answer. `form_responses` gained `via: 'link'`, `senderName` (the required Your name), `consent` and `seenAt` (empty
+until Mark all seen). At most 200 link answers per form; no uploads through a link.
+
+**Rob's route** (behind route()): `formsApi.share(id, op, value)` is PATCH `?a=share { id, op, value }` with op `on`, `off`,
+`pinRequired`, `manage`, `link` or `pin` (a typed PIN is checked, else one is minted), answering `{ form, share }` where only
+Rob's own answers carry the digits (`shareView` withPin); the list carries the share without them. `formsApi.seen(id)` is PATCH
+`?a=seen { id }` stamping `seenAt` on the link answers. Turning the link on never marks the form sent: only LinkSend's onSent
+does (`?a=sent`), and Draft an email goes through the Drafts rule with the link and never the PIN.
+
+**The public door** (api/_routes/app-public.js on /api/app/:action, no session): `share_open` (GET `?token=`), `share_pin`
+(POST `{ token, pin }`) and `share_submit` (POST `{ token, senderName, answers }`). Every token that is not open (unknown,
+rotated, off, closed, deleted, not shareable, a business that is gone) is the one 404 `{ error: "This link isn't open" }`. Five
+wrong PINs lock that link for that address for fifteen minutes (423 with the minutes); the address limiter is twenty share_pin
+an hour, 120 share_open and 60 sends. A right PIN sets `vz_form` (Path=/api/app, HttpOnly, Secure, SameSite Lax, 30 minutes,
+signed over form, id, version and expiry), which opens nothing else. `share_open` answers the badge (`look`), the short name Rob
+set, the title, who shared it (the home's first name), whether a PIN is asked, `full`, and the questions only once nothing
+more is asked. A responder never reads another answer.
+
+**The client's three actions** on /api/portal (her session, only while Rob's Let them manage it is on, her own collect form on
+that business; anything else the one 404): `share_toggle { id, on }`, `share_pin_new { id }` and `share_view_pin { id }`. Her
+Collected (`collected { count, team, rows }`) and the share without the PIN ride on the form block's read.
+
+**Pushes.** Rob: "New testimonial for <business>" (or "New answer"), body "From a shared link. Open the form to read it.". The
+client: "New testimonial from your team", inside the client quiet hours rule. No name, no answer text and no token in either.
+
+**Paths.** The share page is `/f/:token` on the app host (src/clientapp/share/), no session, no tab bar, no sidebar. Hooks:
+`data-forms="share-card"`, `share-link`, `share-pin`, `new-count`, `new-dot` on Rob's builder; `data-collect="true"` and
+`data-block="team-link"` (`data-action="text-team"`, `copy-team`, `new-pin`) in the client's portal; `#sh-pin-input`,
+`.sh-box` and `.sh-root[data-state]` on the share page.
+
 ## Hooks for tests (every screen carries these; forms-ui-test reads them)
 
 | Hook | Where |
