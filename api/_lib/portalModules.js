@@ -14,6 +14,19 @@ export const PUBLIC_SITE = 'https://visualizestudio.org';
 export const PORTAL_URL_BASE = `${CLIENT_APP_BASE}/c/`;
 
 const STAGE_LABELS = { kickoff: 'Kickoff', design: 'Design', revisions: 'Revisions', build: 'Build', delivery: 'Delivery', delivered: 'Delivered' };
+/* Portal asks job: what happens in each stage, in my words, when I have not written my own line on the project (stageNotes). */
+export const STAGE_NOTES = {
+  kickoff: 'You and I agree on what I am making, and I gather what I need from you.',
+  design: 'I design the first version and show it to you.',
+  revisions: 'You tell me what to change and I make the changes.',
+  build: 'I build it out and get every page working.',
+  delivery: 'I hand everything over and make sure it all works for you.',
+  delivered: 'It is done and it is yours.',
+};
+/** One stage's line for the client: my own note on the project when I wrote one, else the plain default. */
+export const stageNoteOf = (p, id) => str(p?.stageNotes && typeof p.stageNotes === 'object' ? p.stageNotes[id] : '', 160) || STAGE_NOTES[id] || '';
+/** One stage's date, only from a stamp already on the project: the start for the first stage, the delivery for delivered. Never invented. */
+const stageAtOf = (p, id, i) => { const v = i === 0 ? p?.createdAt : id === 'delivered' ? p?.deliveredAt : ''; const t = Date.parse(v instanceof Date ? v.toISOString() : String(v || '')); return Number.isNaN(t) ? '' : new Date(t).toISOString(); };
 const str = (v, max) => String(v ?? '').trim().slice(0, max);
 const hexOf = (v) => { const raw = v && typeof v === 'object' ? v.hex : v; const m = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(String(raw ?? '').trim()); return m ? `#${(m[1].length === 3 ? m[1].split('').map(c => c + c).join('') : m[1]).toLowerCase()}` : ''; };
 /** The first brand colour on the record, as a hex or ''. The same reading as src/shared/color.js brandHexOf. */
@@ -353,7 +366,7 @@ export const PORTAL_MODULES = [
     resolve(client, projects) {
       const p = newestActiveProject(client, projects) || clientProjects(client, projects).filter(x => x.kind !== 'retainer').sort((a, b) => (Date.parse(b.deliveredAt || b.createdAt || '') || 0) - (Date.parse(a.deliveredAt || a.createdAt || '') || 0))[0];
       if (!p) return null;
-      const stages = (Array.isArray(p.stages) && p.stages.length ? p.stages : stagesFor(p.kind)).map(id => ({ id: str(id, 20), label: STAGE_LABELS[id] || str(id, 20) }));
+      const stages = (Array.isArray(p.stages) && p.stages.length ? p.stages : stagesFor(p.kind)).map((id, i) => ({ id: str(id, 20), label: STAGE_LABELS[id] || str(id, 20), line: stageNoteOf(p, id), at: stageAtOf(p, id, i) }));
       /* What you get (`included`, never the raw `deliverables`, a forbidden key): the project's deliverables as a checklist (the label and done, never the file link, which is the files card's
        * and waits for the last payment); Your website: the live address on a web project. */
       const included = (Array.isArray(p.deliverables) ? p.deliverables : []).filter(d => d && str(d.label, 120)).slice(0, 40).map(d => ({ label: str(d.label, 120), done: !!d.done }));
@@ -442,13 +455,15 @@ export const PORTAL_MODULES = [
   {
     id: 'review', title: 'How did I do?', order: 110, sensitive: false, defaultState: 'auto',
     auto: 'Shows once the newest project is delivered and the review link exists, until a review comes in.',
-    fields: ['url', 'line'],
-    resolve(client, projects) {
+    fields: ['url', 'line', 'google', 'delivered', 'site'],
+    resolve(client, projects, settings) {
       const p = newestProject(client, projects);
-      if (!p || !p.deliveredAt) return null;
+      if (!p || !(p.deliveredAt || p.stage === 'delivered')) return null;
       const url = reviewLink(client);
       if (!url || hasTestimonial(client)) return null;
-      return { url, line: 'A minute of your time, and it helps more than you know.' };
+      /* Portal asks job: the review ask leads her Home on delivery, and after she sends it offers my Google review link (https only). */
+      const g = String(settings?.profile?.googleReviewUrl || '').trim();
+      return { url, line: 'A minute of your time, and it helps more than you know.', google: /^https:\/\/[^\s]+$/i.test(g) ? g.slice(0, 400) : '', delivered: true, site: isWebProject(p) };
     },
   },
   {

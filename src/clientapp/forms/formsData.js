@@ -1,7 +1,8 @@
 /* Custom forms, the client app's side (custom forms job, subagent C; docs/FORMS-CONTRACT.md). The pieces the Home card, Your
  * requests and the form screen share: the one read of the door's `form_get {}` (the open forms and the requests), the Due pill's
  * words, and the plain helpers over a group of answers. Nothing here decides what a client may see: the door does. */
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useAutoSave, SAVE_CHIP_LABEL } from '../../lib/useAutoSave';
 import { usePortal } from '../portal/parts';
 
 /* The last answer per door, in memory: a tab change paints at once and only reads again when the portal reloaded or the
@@ -17,7 +18,8 @@ export function useFormsList() {
   const off = !ctx || ctx.readOnly;
   const [state, setState] = useState(() => (LIST.has(key) ? { status: 'ready', ...LIST.get(key).body } : { status: off ? 'off' : 'loading', forms: [], requests: [] }));
   const [gen, setGen] = useState(0);
-  const post = ctx?.post; const data = ctx?.data;
+  /* The door's own answer, not the view with her tasks merged in: the tasks arriving must not read the forms a second time. */
+  const post = ctx?.post; const data = ctx?.door ?? ctx?.data;
   useEffect(() => {
     if (off || !post) return undefined;
     const hit = LIST.get(key);
@@ -63,3 +65,89 @@ export const linkOf = (v) => { const s = String(v ?? '').trim(); if (!s) return 
 /** A failed write in plain words. */
 export const failLine = (r) => (r.status === 429 ? 'That is a lot for one day. Try again tomorrow, or text me.'
   : r.status === 0 ? 'You look offline. Try again when you have a signal.' : 'That did not go through. Try again.');
+
+/* Kept text (portal asks job, part 2): a save that failed keeps what she typed here, keyed by form id, and the next open of the
+ * same form (or ask) starts from it, the way docSave's pendingFor keeps a doc's text. Memory only: a reload starts from the door. */
+const KEPT = new Map();
+export const keptDraft = (id) => (KEPT.has(String(id)) ? KEPT.get(String(id)) : null);
+export const keepDraft = (id, groups) => { KEPT.set(String(id), groups); };
+export const dropDraft = (id) => { KEPT.delete(String(id)); };
+
+/** A form's (or an ask's) draft saving itself through the door's form_save, on the shared rule of src/lib/useAutoSave.js (about a
+ *  second and a half after the last change, retries at 2, 4, 8 and 15 seconds, one request at a time).
+ *    id, groups   the form and what she has typed, already cleaned (the payload form_save takes)
+ *    on           false in Rob's preview, on a sent form she is looking over, and before the form has loaded
+ *    post         the door's write
+ *    onRefused    a 400, 404 or 409: the door said no and retrying cannot change it (the screen decides what to say)
+ *    onLeft       a save made as the screen closed has landed (the Home list reads again)
+ *  Returns { status, shown, flush, base, settle }: base(groups) says what the door already holds (nothing saves until it differs),
+ *  flush() saves now and answers true when everything typed is stored ('signedout' when the session is gone: the door has
+ *  already sent the device to Sign in with this form as its next path; 'refused' when the door said no and onRefused has chosen
+ *  the screen), settle() marks the current text as handled (a send). */
+export function useDraftSave({ id, groups, on, post, onRefused, onLeft }) {
+  const key = JSON.stringify(groups);
+  const [saved, setSaved] = useState(null); // the key the door holds; null until base() says
+  const [saving, setSaving] = useState(false);
+  const [halted, setHalted] = useState(''); // a key the door refused: not sent again until she changes it
+  const [shown, setShown] = useState(false); // the chip stays quiet until the first change
+  const savedRef = useRef(null);
+  const inflight = useRef(null);
+  const halted_ = useRef(''); // the key the door refused, for the way out (state is gone by then)
+  const paused = useRef(false); // a send is going out: no save may land after it and make a draft of what was sent
+  const signedOut = useRef(false); // a 401 sent the device to Sign in: no save on the way out (it would 401 again and lose the form's next path)
+  const live = useRef({});
+  live.current = { id, groups, key, post, onRefused, onLeft, on };
+  const dirty = !!on && saved !== null && key !== saved && key !== halted;
+  useEffect(() => { if (dirty) setShown(true); }, [dirty]);
+
+  const save = useCallback(async () => {
+    while (inflight.current) { try { await inflight.current; } catch { /* the next one tries */ } }
+    const cur = live.current;
+    if (paused.current || cur.key === savedRef.current) return true;
+    const job = (async () => {
+      setSaving(true);
+      const r = await cur.post({ action: 'form_save', id: cur.id, groups: cur.groups });
+      setSaving(false);
+      if (r.ok) { savedRef.current = cur.key; setSaved(cur.key); if (live.current.key === cur.key) dropDraft(cur.id); forgetFormsList(); return true; } // Home's cached list holds the old answer
+      if (r.status === 401 || r.status === 403) { keepDraft(cur.id, cur.groups); signedOut.current = true; return 'signedout'; }
+      if (r.status === 400 || r.status === 404 || r.status === 409) {
+        if (r.status === 400) keepDraft(cur.id, cur.groups); else dropDraft(cur.id);
+        halted_.current = cur.key; setHalted(cur.key); live.current.onRefused?.(r); return 'refused';
+      }
+      keepDraft(cur.id, cur.groups);
+      return false;
+    })();
+    inflight.current = job;
+    try { return await job; } finally { if (inflight.current === job) inflight.current = null; }
+  }, []);
+
+  const auto = useAutoSave({ dirty, saving, save, watch: key });
+  const status = !shown ? 'idle' : on && saved !== null && key === halted && key !== saved ? 'failed' : auto;
+
+  const base = useCallback((g) => { const k = JSON.stringify(g); savedRef.current = k; setSaved(k); setHalted(''); }, []);
+  const settle = useCallback(() => { const k = live.current.key; savedRef.current = k; setSaved(k); dropDraft(live.current.id); }, []);
+  const flush = useCallback(async () => {
+    const cur = live.current;
+    if (!cur.on || savedRef.current === null || cur.key === savedRef.current) return true;
+    const r = await save();
+    return r === 'signedout' || r === 'refused' ? r : r === true;
+  }, [save]);
+
+  /* Leaving with text not yet stored (Back, the edge swipe): keep it here and save it on the way out. */
+  useEffect(() => () => {
+    const cur = live.current;
+    if (!cur.on || savedRef.current === null || cur.key === savedRef.current) return;
+    keepDraft(cur.id, cur.groups);
+    if (signedOut.current || paused.current || cur.key === halted_.current) return;
+    save().then((ok) => { if (ok === true) { forgetFormsList(); cur.onLeft?.(); } });
+  }, [save]);
+
+  /* A send: hold() stops the autosave and waits for a save already out, so nothing lands after form_submit; release() after
+     a send that failed lets it save again. */
+  const hold = useCallback(async () => { paused.current = true; while (inflight.current) { try { await inflight.current; } catch { /* done */ } } }, []);
+  const release = useCallback(() => { paused.current = false; }, []);
+  return { status, flush, base, settle, hold, release };
+}
+
+/** The chip's words: the editors' own (Saving..., Saved, Not saved, retrying); nothing before the first change. */
+export const chipWord = (status) => (status === 'idle' ? '' : SAVE_CHIP_LABEL[status] || '');

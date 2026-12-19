@@ -74,4 +74,26 @@ export const formStyles = `
   .fm-reply { display: grid; gap: var(--v-space-2); }
   .fm-reply-send { justify-self: start; min-height: var(--v-tap); }
   .fm-more { justify-self: start; min-height: var(--v-tap); }
+
+  /* Portal asks job: the save chip beside a title, section headings in a form, how far she is on Home, an ask's own card. */
+  .fm-title-row { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--v-space-1) var(--v-space-3); }
+  .fm-chip { flex: 0 0 auto; min-height: 1em; color: var(--v-text-2); font-size: var(--v-text-xs); line-height: var(--v-lh-xs); font-weight: var(--v-weight-semibold); }
+  .fm-chip.is-failed { color: var(--v-status-danger-text); }
+  .fm-sec-h { margin: var(--v-space-3) 0 0; font-size: var(--v-text-lg); line-height: var(--v-lh-lg); font-weight: var(--v-weight-semibold); color: var(--v-text); overflow-wrap: anywhere; }
+  .fm-sec-h:first-child { margin-top: 0; }
+  .fm-bar { margin-top: var(--v-space-1); }
+  .fm-bar .v-bar-pct { display: none; }
+  .fm-bar .v-bar-row { font-weight: var(--v-weight-regular); font-size: var(--v-text-xs); line-height: var(--v-lh-xs); }
+  .fm-ask-top { display: flex; align-items: center; justify-content: space-between; gap: var(--v-space-3); }
+  .fm-ask-q { margin: 0; font-size: var(--v-text-lg); line-height: var(--v-lh-lg); font-weight: var(--v-weight-semibold); color: var(--v-text); overflow-wrap: anywhere; }
+  .fm-ask .v-field-label { text-transform: none; letter-spacing: normal; font-size: var(--v-text-sm); line-height: var(--v-lh-sm); color: var(--v-text); }
+
+  /* Her tasks: what I am on, read only, a circle filled when done; the Add task sheet. */
+  .tk-rob { display: flex; align-items: center; gap: var(--v-space-3); min-height: var(--v-tap); padding: var(--v-space-1) 0; }
+  .tk-dot { flex: 0 0 auto; width: 18px; height: 18px; margin: 0 var(--v-space-1); border-radius: var(--v-radius-pill); border: 2px solid var(--v-border-strong); box-sizing: border-box; }
+  .tk-rob.is-done .tk-dot { background: var(--v-status-booked-solid); border-color: var(--v-status-booked-solid); }
+  .tk-rob.is-done .pa-row-title { color: var(--v-text-2); }
+  .tk-sheet { display: grid; gap: var(--v-space-4); }
+  .tk-sheet .v-field-label { text-transform: none; letter-spacing: normal; font-size: var(--v-text-sm); line-height: var(--v-lh-sm); color: var(--v-text); }
+  .tk-who { margin: 0; padding: 0; border: 0; min-width: 0; }
 `;

@@ -7,10 +7,11 @@ import { appApi } from '../appApi';
 import { usePortal } from '../portal/parts';
 import { portalStyles } from '../portal/portal.styles';
 import { Question, qid, missingLine } from './fields';
-import { dueOf, groupFilled, linkOf, failLine, forgetFormsList } from './formsData';
+import { dueOf, groupFilled, linkOf, failLine, forgetFormsList, keptDraft, dropDraft, useDraftSave, chipWord } from './formsData';
+import { formStyles } from './forms.styles';
 
 const FC = COPY.clientApp.form;
-import { formStyles } from './forms.styles';
+const A = COPY.clientApp.asks;
 
 /* Custom forms, the client's form screen at /forms/:id (custom forms job, subagent C; docs/FORMS-CONTRACT.md), and Rob's preview
  * at /preview/forms/:id (`api` and `readOnly`, outside the portal: it reads GET `api`, which answers exactly what the door's
@@ -18,7 +19,12 @@ import { formStyles } from './forms.styles';
  *
  *   the head      the title, the intro, the Due pill, and in change mode the round line the door wrote (never computed here)
  *   the groups    one card per "Change 1" / "Answer 1" when the form lets them add another (Remove, with Undo), at most twenty
- *   the foot      Send {n} changes to Rob (sendLabel) and Save and finish later (form_save, then Home)
+ *   the foot      Send {n} changes to Rob (sendLabel) and Done for now (saves first, then Home)
+ *
+ * The draft saves itself (portal asks job, part 2): form_save on the shared autosave rule (useDraftSave in formsData.js), the chip
+ * beside the title saying Saving..., Saved or Not saved, retrying. Back and Done for now save first; a save that failed keeps the
+ * text in memory and the next open of this form starts from it. A collect form she already sent (the door's `sent`) reopens with
+ * her answers, does not save itself (Rob's copy never changes under him mid typing), and sends through Send changes (resend).
  *
  * A saved draft opens as it was saved; with none, the answers Rob already has (`prefill`) fill the first group. A send checks
  * the required questions here with the schema's own sanitizeAnswers, then the door checks again: a 400's `missing` marks each
@@ -28,10 +34,16 @@ let seq = 0;
 const row = (a = {}) => ({ k: `g${++seq}`, a });
 const firstOf = (el) => el?.querySelector('input:not([type=hidden]):not([disabled]), textarea, button:not([disabled])');
 
-function initialRows(view) {
-  const draft = Array.isArray(view?.draft?.groups) ? view.draft.groups.filter(g => g && typeof g === 'object') : [];
+const groupsOf = (list) => (Array.isArray(list) ? list.filter(g => g && typeof g === 'object' && !Array.isArray(g)) : []);
+/** A collect form she already sent, one time only: it reopens on her answers and sends through Send changes. */
+const isResend = (view) => !!(view?.sent && view.form?.mode === 'collect' && !view.form.allowRepeat);
+
+function initialRows(view, kept) {
   const max = view?.form?.allowRepeat ? FORM_CAPS.groups : 1;
-  if (draft.length) return draft.slice(0, max).map(g => row({ ...g }));
+  const draft = groupsOf(view?.draft?.groups);
+  const sent = isResend(view) ? groupsOf(view.sent.groups) : [];
+  const start = !isResend(view) && groupsOf(kept).length ? groupsOf(kept) : draft.length ? draft : sent;
+  if (start.length) return start.slice(0, max).map(g => row({ ...g }));
   /* No draft: the answers Rob already has fill the first group, only where the form asks for them. */
   const ids = new Set((view?.form?.fields || []).map(f => f.id));
   const pre = Object.fromEntries(Object.entries(view?.prefill || {}).filter(([k, v]) => ids.has(k) && v !== undefined && v !== ''));
@@ -76,17 +88,41 @@ function FormBody({ load, readOnly, standalone, done }) {
   const [focusKey, setFocusKey] = useState('');
   const rootRef = useRef(null);
 
+  const form = view?.form;
+  const resend = isResend(view);
+  const groups = useMemo(() => (form ? rows.map(x => cleanGroup(form, x.a)) : []), [form, rows]);
+  const draftSave = useDraftSave({
+    id: form?.id || '', groups, on: status === 'ready' && !readOnly && !resend && !!done.home, post: done.post,
+    onRefused: (r) => {
+      if (r.status === 409 && r.data?.error === 'closed') { forgetFormsList(); setStatus('gone'); }
+      else if (r.status === 409) { forgetFormsList(); toast.info('You already answered this one. Thank you.'); done.home?.(); }
+      else if (r.status === 404) setStatus('elsewhere');
+      else toast.error(failLine(r));
+    },
+    onLeft: done.refresh,
+  });
+  const { base } = draftSave;
+
   useEffect(() => {
     let live = true;
     load().then((r) => {
       if (!live) return;
-      if (r.ok && r.data?.form) { setView(r.data); setRows(initialRows(r.data)); setErrors({}); setStatus('ready'); }
+      if (r.ok && r.data?.form) {
+        const f = r.data.form;
+        const kept = readOnly ? null : keptDraft(f.id);
+        const next = initialRows(r.data, kept);
+        /* What the door holds: its draft, or what opened (a prefill or her sent answers) so nothing saves until she types; kept text
+           that differs from the door's draft saves at once. */
+        const held = groupsOf(r.data.draft?.groups);
+        base(kept && !isResend(r.data) ? (held.length ? held.map(g => cleanGroup(f, g)) : null) : next.map(x => cleanGroup(f, x.a)));
+        setView(r.data); setRows(next); setErrors({}); setStatus('ready');
+      }
       else if (r.status === 404) setStatus(readOnly ? 'gone' : 'elsewhere');
       else if (r.status === 409) setStatus('gone');
       else if (r.status !== 401) setStatus('failed');
     });
     return () => { live = false; };
-  }, [load, gen, readOnly]);
+  }, [load, gen, readOnly, base]);
 
   /* A question the door said is missing, or a group just added: scroll to it and put the focus in it. */
   useEffect(() => {
@@ -101,7 +137,6 @@ function FormBody({ load, readOnly, standalone, done }) {
     return () => clearTimeout(t);
   }, [focusKey]);
 
-  const form = view?.form;
   const change = form?.mode === 'change';
   const repeat = !!form?.allowRepeat;
   const filled = rows.filter(r => groupFilled(r.a)).length;
@@ -148,25 +183,30 @@ function FormBody({ load, readOnly, standalone, done }) {
     const local = sanitizeAnswers(form, list.map(x => x.g), { strict: true, check });
     if (!local.ok) { markMissing(local.missing, indexOf); return; }
     setBusy('send');
-    const r = await done.post({ action: 'form_submit', id: form.id, groups: list.map(x => x.g) });
+    await draftSave.hold(); // no autosave may land after the send and turn what she sent back into a draft
+    const r = await done.post({ action: 'form_submit', id: form.id, groups: list.map(x => x.g), ...(resend ? { resend: true } : {}) });
     setBusy('');
-    if (r.ok) { forgetFormsList(); toast.success(r.data?.line || 'Sent. Thank you.'); done.home(); return; }
+    if (!r.ok) draftSave.release();
+    if (r.ok) { draftSave.settle(); dropDraft(form.id); forgetFormsList(); toast.success(r.data?.line || 'Sent. Thank you.'); done.home(); return; }
     if (r.status === 400 && Array.isArray(r.data?.missing) && r.data.missing.length) { markMissing(r.data.missing, indexOf); return; }
     if (r.status === 409 && r.data?.error === 'closed') { forgetFormsList(); setStatus('gone'); return; }
     if (r.status === 409) { forgetFormsList(); toast.info('You already answered this one. Thank you.'); done.home(); return; }
     if (r.status === 404) { setStatus('elsewhere'); return; }
     if (r.status !== 401) toast.error(failLine(r));
   };
-  const save = async () => {
+  /* Done for now: save first, then Home. A save that does not land keeps the text on this phone for the next open. */
+  const later = async () => {
     if (busy) return;
     setBusy('save');
-    const r = await done.post({ action: 'form_save', id: form.id, groups: rows.map(x => cleanGroup(form, x.a)) });
+    const ok = await draftSave.flush();
     setBusy('');
-    if (r.ok) { forgetFormsList(); toast.success('Saved. Finish it any time from Home.'); done.home(); return; }
-    if (r.status === 409 && r.data?.error === 'closed') { forgetFormsList(); setStatus('gone'); return; }
-    if (r.status === 409) { forgetFormsList(); toast.info('You already answered this one. Thank you.'); done.home(); return; }
-    if (r.status === 404) { setStatus('elsewhere'); return; }
-    if (r.status !== 401) toast.error(failLine(r));
+    /* A 401 has already sent the device to Sign in with this form kept as its next path: going Home now would lose it. */
+    if (ok === 'signedout') return;
+    /* The door said no (closed, not hers, already answered): onRefused has already chosen the screen and the words. */
+    if (ok === 'refused') return;
+    forgetFormsList();
+    if (ok) toast.success(A.doneSaved); else toast.info(A.doneKept);
+    done.home();
   };
 
   const Title = standalone ? 'h1' : 'h2';
@@ -190,7 +230,11 @@ function FormBody({ load, readOnly, standalone, done }) {
   else body = (
     <div className="pa-stack fm" ref={rootRef} data-forms="form" data-form-id={form.id} data-mode={form.mode}>
       <Card as="section" className="pa-sec fm-head" aria-labelledby="fm-title">
-        <Title className="fm-title" id="fm-title">{form.title}</Title>
+        <div className="fm-title-row">
+          <Title className="fm-title" id="fm-title">{form.title}</Title>
+          {!readOnly && !resend && <span className={`fm-chip is-${draftSave.status}`} data-forms="save-chip" data-save={draftSave.status} role="status" aria-live="polite">{chipWord(draftSave.status)}</span>}
+        </div>
+        {resend && !readOnly && <p className="pa-line" data-forms="sent-line">{A.sentLine}</p>}
         {form.intro && <p className="pa-line">{form.intro}</p>}
         {(due || (change && view.round?.line)) && (
           <div className="fm-meta">
@@ -208,7 +252,7 @@ function FormBody({ load, readOnly, standalone, done }) {
             {repeat && rows.length > 1 && !readOnly && <Button variant="ghost" icon="Trash01" className="fm-remove" onClick={() => remove(gi)} aria-describedby={`fm-g-${gi}-h`}>Remove</Button>}
           </div>
           {(form.fields || []).map(f => (
-            <Question key={f.id} f={f} gi={gi} value={r.a[f.id]} onChange={(v) => setAnswer(r.k, gi, f.id, v)} error={errors[`${gi}:${f.id}`]} pages={view.pages || []} readOnly={readOnly} toast={toast} />
+            <Question key={f.id} f={f} gi={gi} value={r.a[f.id]} onChange={(v) => setAnswer(r.k, gi, f.id, v)} error={errors[`${gi}:${f.id}`]} pages={view.pages || []} readOnly={readOnly} toast={toast} headingLevel={standalone ? 'h3' : 'h4'} />
           ))}
         </Card>
       ))}
@@ -220,8 +264,10 @@ function FormBody({ load, readOnly, standalone, done }) {
 
       {!readOnly && (
         <div className="fm-foot">
-          <Button full size="lg" icon="Send01" loading={busy === 'send'} disabled={!!busy && busy !== 'send'} onClick={send}>{sendLabel(form, n)}</Button>
-          <Button full variant="secondary" loading={busy === 'save'} disabled={!!busy && busy !== 'save'} onClick={save}>Save and finish later</Button>
+          <Button full size="lg" icon="Send01" loading={busy === 'send'} disabled={!!busy && busy !== 'send'} onClick={send}>{resend ? A.sendChanges : sendLabel(form, n)}</Button>
+          {resend
+            ? <Button full variant="secondary" disabled={!!busy} onClick={() => done.home()}>{A.doneForNow}</Button>
+            : <Button full variant="secondary" loading={busy === 'save'} disabled={!!busy && busy !== 'save'} onClick={later}>{A.doneForNow}</Button>}
           {repeat && filled > 1 && <p className="fm-note" aria-live="polite">{filled} {word}s ready.</p>}
         </div>
       )}
@@ -234,7 +280,7 @@ function FormBody({ load, readOnly, standalone, done }) {
 function PortalForm({ id, portal, readOnly }) {
   const { post, go, reload, onSignedOut } = portal;
   const load = useCallback(() => post({ action: 'form_get', id }), [post, id]);
-  const done = useMemo(() => ({ post, home: () => { reload(); go('/', { replace: true }); }, signOut: onSignedOut || null }), [post, go, reload, onSignedOut]);
+  const done = useMemo(() => ({ post, home: () => { reload(); go('/', { replace: true }); }, refresh: reload, signOut: onSignedOut || null }), [post, go, reload, onSignedOut]);
   return (
     <>
       <FormBody load={load} readOnly={readOnly} done={done} standalone={false} />

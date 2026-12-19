@@ -7,7 +7,7 @@
  * formSenders, carries no answer text, and a push failure never undoes a write. */
 import { ObjectId } from 'mongodb';
 import { addTask, setTaskDone, normalizeChecklists } from './taskRules.js';
-import { sanitizeAnswers, requestsFromAnswers, requestTaskText, requestPatch, requestReply, clientRequest, REQUESTS_LIST, roundLine, prefillFor } from './formFields.js';
+import { sanitizeAnswers, requestsFromAnswers, requestTaskText, requestPatch, requestReply, clientRequest, REQUESTS_LIST, roundLine, prefillFor, answeredCount } from './formFields.js';
 import { safeUrl } from './url.js';
 import { zoneDayKey, zoneDateAt } from './zone.js';
 import { EXTRA_ROUND, extraRoundFee } from './pricing.js';
@@ -33,7 +33,11 @@ export const ownUpload = (u) => { const v = safeUrl(u, 600); const cloud = cloud
 export const ANSWER_CHECK = { url: (v) => safeUrl(v, 600), file: ownUpload };
 
 /** What a client may read of a form. */
-export const clientForm = (f) => ({ id: String(f._id), title: f.title, intro: f.intro || '', mode: f.mode, usesRound: !!f.usesRound, allowRepeat: !!f.allowRepeat, dueAt: f.dueAt || '', fields: Array.isArray(f.fields) ? f.fields : [], status: f.status });
+export const clientForm = (f) => ({ id: String(f._id), title: f.title, intro: f.intro || '', mode: f.mode, kind: f.kind === 'ask' ? 'ask' : '', usesRound: !!f.usesRound, allowRepeat: !!f.allowRepeat, dueAt: f.dueAt || '', fields: Array.isArray(f.fields) ? f.fields : [], status: f.status });
+/* Portal asks job: a collect form she sent shows on her Home as Look over your answers for two weeks after. */
+export const SENT_SHOWN_MS = 14 * 24 * 60 * 60 * 1000;
+/** Her newest sent answers on one form, or null. */
+const sentRow = (db, form, lead) => db.collection('form_responses').find({ formId: String(form._id), leadId: String(lead._id), draft: { $ne: true }, via: { $ne: 'link' } }).sort({ submittedAt: -1 }).limit(1).toArray().then(r => r[0] || null);
 
 /** The pages a change can name: the web project's deliverables, else the site link's pages, else none (free text). */
 export function pagesFor(lead, projects, named = []) {
@@ -75,22 +79,37 @@ const projectsOf = (db, lead) => db.collection('projects').find({ leadId: String
 export async function formView(db, lead, form, { preview = false } = {}) {
   const projects = await projectsOf(db, lead);
   const draft = preview ? null : await db.collection('form_responses').findOne({ formId: String(form._id), leadId: String(lead._id), draft: true });
+  /* Portal asks job: a collect form she sent opens on what she sent (Send changes), unless a draft is waiting. */
+  const sent = !preview && form.mode === 'collect' && form.status === 'answered' && !form.allowRepeat ? await sentRow(db, form, lead) : null;
   return {
     form: clientForm(form), draft: draft ? { groups: draft.answers || [], savedAt: draft.updatedAt || '' } : null,
+    sent: sent ? { groups: sent.answers || [], submittedAt: sent.editedAt || sent.submittedAt || '', responseId: String(sent._id) } : null,
     prefill: prefillFor(form, factsOf(lead)), pages: pagesFor(lead, projects, await namedPages(db, lead)), round: roundFor(projects, lead, form),
     client: { firstName: firstNameOf(lead), business: business(lead) },
   };
 }
 
-/** The open forms and every request for this client, for the Home card and Your requests. */
-export async function formsHome(db, lead) {
+/** The open forms and every request for this client, for the Home card and Your requests. Portal asks job: each row also says
+ *  whether it is an ask (with its question, its field and her saved answer, asks first), how far along it is and its state; a
+ *  collect form she sent in the last two weeks stays as Look over your answers; an answered ask leaves. */
+export async function formsHome(db, lead, now = Date.now()) {
   const forms = await db.collection('forms').find({ leadId: String(lead._id), deleted: { $ne: true }, status: { $in: ['sent', 'answered'] } }).sort({ sentAt: -1 }).limit(20).toArray();
-  const drafts = await db.collection('form_responses').find({ leadId: String(lead._id), draft: true }).project({ formId: 1 }).toArray();
-  const drafted = new Set(drafts.map(d => String(d.formId)));
-  const open = forms.filter(f => f.status === 'sent' || (f.allowRepeat && f.status === 'answered'));
+  const drafts = await db.collection('form_responses').find({ leadId: String(lead._id), draft: true }).project({ formId: 1, answers: 1 }).toArray();
+  const draftOf = new Map(drafts.map(d => [String(d.formId), d]));
   const rows = await db.collection('form_responses').find({ leadId: String(lead._id), draft: { $ne: true } }).sort({ submittedAt: -1 }).limit(100).toArray();
+  const sentOf = new Map(); for (const r of rows) if (r.via !== 'link' && !sentOf.has(String(r.formId))) sentOf.set(String(r.formId), r);
+  const recentSent = (f) => f.mode === 'collect' && f.kind !== 'ask' && !f.allowRepeat && f.status === 'answered' && now - (Date.parse(f.answeredAt || '') || 0) < SENT_SHOWN_MS;
+  const open = forms.filter(f => (f.kind === 'ask' ? f.status === 'sent' : f.status === 'sent' || (f.allowRepeat && f.status === 'answered') || recentSent(f)));
+  const ordered = [...open.filter(f => f.kind === 'ask'), ...open.filter(f => f.kind !== 'ask')];
+  const rowOf = (f) => {
+    const d = draftOf.get(String(f._id)); const sentNow = recentSent(f);
+    const groups = d ? d.answers : sentNow ? sentOf.get(String(f._id))?.answers : [];
+    const ask = f.kind === 'ask'; const field = ask && Array.isArray(f.fields) ? f.fields[0] : null;
+    const answer = ask && field && Array.isArray(groups) && typeof groups[0]?.[field.id] === 'string' ? groups[0][field.id] : '';
+    return { ...answeredCount(f, groups || []), kind: ask ? 'ask' : '', question: field ? String(field.label || '') : '', fieldId: field ? String(field.id) : '', answer, state: sentNow ? 'sent' : d ? 'progress' : 'new' };
+  };
   return {
-    forms: open.map(f => ({ id: String(f._id), title: f.title, intro: f.intro || '', mode: f.mode, dueAt: f.status === 'answered' ? '' : (f.dueAt || ''), status: f.status, hasDraft: drafted.has(String(f._id)) })),
+    forms: ordered.map(f => ({ id: String(f._id), title: f.title, intro: f.intro || '', mode: f.mode, dueAt: f.status === 'answered' ? '' : (f.dueAt || ''), status: f.status, hasDraft: draftOf.has(String(f._id)), ...rowOf(f) })),
     requests: rows.flatMap(r => (Array.isArray(r.requests) ? r.requests : []).map(q => ({ ...clientRequest(q), responseId: String(r._id), formTitle: r.formTitle || '' }))),
   };
 }
@@ -108,10 +127,20 @@ export async function saveDraft(db, lead, form, groups, now = Date.now()) {
 
 /** A send: { ok, status, error, missing, requests, line }. Change mode writes the requests and their tasks in one lead write,
  *  and the round on the project in one project write; collect mode writes one Read answers task and nothing else. */
-export async function submitForm(db, lead, form, groups, now = Date.now()) {
+export async function submitForm(db, lead, form, groups, now = Date.now(), { resend = false } = {}) {
   const a = sanitizeAnswers(form, groups, { strict: true, check: ANSWER_CHECK });
   if (!a.ok) return { ok: false, status: 400, error: 'answer the questions marked required', missing: a.missing };
   const at = new Date(now).toISOString();
+  /* Portal asks job, Send changes: her changes land on the response she sent, $set only, no second Read answers task; one push to
+     me with no answer text. The door allows it only on a collect form that is answered and not repeatable. */
+  if (resend) {
+    const had = await sentRow(db, form, lead);
+    if (had) {
+      await db.collection('form_responses').updateOne({ _id: had._id }, { $set: { answers: a.groups, editedAt: at, updatedAt: at } });
+      try { await formSenders.rob(db, { title: `${business(lead)} changed their answers`.slice(0, 120), body: 'Open the record to read them.', url: `${adminOrigin()}/clients/${encodeURIComponent(String(lead._id))}/responses`, category: 'client' }); } catch { /* the answers are stored */ }
+      return { ok: true, responseId: String(had._id), requests: [], extraRound: false, line: 'Thanks. I have your changes.' };
+    }
+  }
   const leadId = String(lead._id);
   const fresh = await db.collection('call_leads').findOne({ _id: lead._id }, { projection: { checklists: 1, business: 1, askFor: 1 } });
   let lists = normalizeChecklists(fresh?.checklists || lead.checklists || []);

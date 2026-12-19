@@ -37,6 +37,8 @@ function sanitize(b) {
     custom: b.custom && typeof b.custom === 'object' ? { name: str(b.custom.name, 160), total: num(b.custom.total) } : b.custom === null ? null : undefined,
     stage: b.stage !== undefined ? (PROJECT_STAGE_IDS.includes(b.stage) ? b.stage : 'kickoff') : undefined,
     stages: Array.isArray(b.stages) ? b.stages.filter(s => PROJECT_STAGE_IDS.includes(s)).slice(0, 8) : undefined,
+    /* Portal asks job: my one line per stage for the client's progress panel, plain text, 160 each; an empty line drops it. */
+    stageNotes: b.stageNotes && typeof b.stageNotes === 'object' && !Array.isArray(b.stageNotes) ? Object.fromEntries(PROJECT_STAGE_IDS.filter(id => typeof b.stageNotes[id] === 'string').map(id => [id, b.stageNotes[id].replace(/<\/?[a-z!][^>]*>/gi, '').replace(/\s+/g, ' ').trim().slice(0, 160)]).filter(([, v]) => v)) : undefined,
     total: b.total !== undefined ? num(b.total) : undefined,
     // CRM revamp, step 5: invoices[] (api/_lib/invoices.js). An old schedule[] write lands here too, mapped (paid stays paid, the rest sent).
     invoices: Array.isArray(b.invoices) ? sanitizeInvoices(b.invoices) : Array.isArray(b.schedule) ? b.schedule.slice(0, 120).map(legacyToInvoice) : undefined,

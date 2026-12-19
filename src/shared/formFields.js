@@ -24,7 +24,7 @@ export const FORM_CAPS = {
   short: 300, long: 2000, link: 600, files: 6, page: 120, groups: 20, requestTitle: 80, question: 600, answer: 1000,
 };
 
-/* The ten question types: what each holds and how a screen names it. */
+/* The ten question types and the section heading: what each holds and how a screen names it. */
 export const FIELD_TYPES = [
   { id: 'short', label: 'Short answer', icon: 'Type01' },
   { id: 'long', label: 'Long answer', icon: 'AlignLeft' },
@@ -36,8 +36,14 @@ export const FIELD_TYPES = [
   { id: 'page', label: 'Page picker', icon: 'Browser' },
   { id: 'color', label: 'Color', icon: 'Palette' },
   { id: 'priority', label: 'Priority', icon: 'AlertTriangle' },
+  /* Portal asks job: a section title over the questions after it. It holds no answer and is never required. */
+  { id: 'heading', label: 'Section heading', icon: 'Heading01' },
 ];
 export const FIELD_TYPE_IDS = FIELD_TYPES.map(t => t.id);
+/** The ten types that take an answer (every type but the heading). */
+export const QUESTION_TYPE_IDS = FIELD_TYPE_IDS.filter(id => id !== 'heading');
+/** The one kind a form may carry: an ask (one question Rob asks inside her app). Anything else is no kind. */
+export const FORM_KINDS = ['ask'];
 export const fieldTypeOf = (id) => FIELD_TYPES.find(t => t.id === id) || null;
 
 const str = (v, max) => String(v ?? '').replace(/<\/?[a-z!][^>]*>/gi, '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').trim().slice(0, max);
@@ -52,7 +58,7 @@ const okInstant = (v) => { const s = String(v ?? '').trim(); if (!s) return ''; 
 export function sanitizeField(f, i = 0) {
   if (!f || typeof f !== 'object' || !FIELD_TYPE_IDS.includes(f.type)) return null;
   const label = oneLine(f.label, FORM_CAPS.label) || `Question ${i + 1}`;
-  const out = { id: idOf(f.id) || `q${i + 1}${uid().slice(0, 4)}`, type: f.type, label, hint: oneLine(f.hint, FORM_CAPS.hint), required: !!f.required };
+  const out = { id: idOf(f.id) || `q${i + 1}${uid().slice(0, 4)}`, type: f.type, label, hint: oneLine(f.hint, FORM_CAPS.hint), required: f.type !== 'heading' && !!f.required };
   if (f.type === 'choice' || f.type === 'checks') {
     const opts = (Array.isArray(f.options) ? f.options : []).map(o => oneLine(o, FORM_CAPS.option)).filter(Boolean);
     out.options = [...new Set(opts)].slice(0, FORM_CAPS.options);
@@ -73,7 +79,9 @@ export function sanitizeForm(input, prev = {}) {
   const fields = (Array.isArray(raw) ? raw : []).slice(0, FORM_CAPS.fields).map((f, i) => sanitizeField(f, i)).filter(Boolean).map(f => {
     let id = f.id; while (seen.has(id)) id = `${f.id.slice(0, 18)}${uid().slice(0, 4)}`; seen.add(id); return { ...f, id };
   });
+  const kind = FORM_KINDS.includes(has('kind') ? b.kind : prev.kind) ? (has('kind') ? b.kind : prev.kind) : '';
   return {
+    ...(kind ? { kind } : {}),
     title: oneLine(has('title') ? b.title : prev.title, FORM_CAPS.title) || 'Untitled form',
     intro: oneLine(has('intro') ? b.intro : prev.intro, FORM_CAPS.intro),
     mode,
@@ -129,6 +137,15 @@ export function sanitizeAnswers(form, groups, { strict = false, check = null } =
   return { ok: !strict || !missing.length, groups: out, missing };
 }
 
+/** How far along an answer set is: { answered, total }. total counts the questions that take an answer (no heading);
+ *  answered counts those with a non-empty answer in any group. The client's Home card and Rob's Responses page read it. */
+export function answeredCount(form, groups) {
+  const qs = (Array.isArray(form?.fields) ? form.fields : []).filter(f => f && f.type !== 'heading');
+  const list = (Array.isArray(groups) ? groups : []).filter(g => g && typeof g === 'object');
+  const filled = (v) => (Array.isArray(v) ? v.length > 0 : typeof v === 'string' ? v.trim() !== '' : v !== undefined && v !== null && v !== '');
+  return { answered: qs.filter(f => list.some(g => filled(g[f.id]))).length, total: qs.length };
+}
+
 /** The text a request is made of, from one group: the first long answer, else the first short one. */
 const firstOf = (form, g, type) => (form.fields || []).filter(f => f.type === type).map(f => g[f.id]).find(v => typeof v === 'string' && v);
 /** Change mode: one request per group. Collect mode: none, ever. */
@@ -172,7 +189,7 @@ export function requestReply(req, text, now = Date.now()) {
 /** What the client may read of a request: no task id, no internal stamp. */
 export const clientRequest = (r) => ({ id: r.id, title: r.title, page: r.page, priority: r.priority, text: r.text, files: r.files || [], status: r.status, question: r.status === 'need_info' ? r.question : '', answer: r.answer || '', createdAt: r.createdAt, updatedAt: r.updatedAt });
 
-/* The seven templates. Each is a form before sanitizeForm (it fills ids). */
+/* The eight templates. Each is a form before sanitizeForm (it fills ids). */
 const q = (type, label, extra = {}) => ({ type, label, required: false, hint: '', ...extra });
 export const FORM_TEMPLATES = [
   { id: 'website-change', title: 'Website change request', mode: 'change', usesRound: true, allowRepeat: true, intro: 'Tell me what to change on your site, one change at a time.', fields: [
@@ -190,6 +207,16 @@ export const FORM_TEMPLATES = [
   { id: 'testimonials', title: 'Testimonials', mode: 'collect', usesRound: false, allowRepeat: true, intro: 'A few words from your customers, in their words.', fields: [
     q('short', 'Name or initials to show', { required: true }), q('long', 'What changed for you?', { required: true }), q('short', 'Which service?'),
     q('checks', 'Okay to post this on the website?', { required: true, options: ['Yes, okay to post'] }), q('choice', 'Star rating', { options: ['5 stars', '4 stars', '3 stars', '2 stars', '1 star'] }) ] },
+  /* Portal asks job: the trucking business questions, four sections of three or four, every question optional. */
+  { id: 'business-questions-trucking', title: 'Business questions', mode: 'collect', usesRound: false, allowRepeat: false, intro: 'A few questions about your business, so the site says it right. Skip any you are not sure of.', fields: [
+    q('heading', 'The business'),
+    q('short', 'Business name, exactly as it should show on the site', { hint: 'Spelled and capitalized the way you want it.', prefill: 'business' }), q('short', 'How long have you been running?', { hint: 'Since 2015, or 8 years.' }), q('short', 'USDOT and MC numbers (if you want them shown)', { hint: 'USDOT 1234567, MC 123456' }), q('short', 'Where do you run?', { hint: 'Local, regional, or the states you cover.' }),
+    q('heading', 'What you haul'),
+    q('long', 'What do you haul?', { hint: 'Dry van, flatbed, reefer, equipment, and anything you will not take.' }), q('short', 'How many trucks and trailers?', { hint: '3 trucks, 5 trailers' }),
+    q('heading', 'Customers'),
+    q('long', 'Who hires you?', { hint: 'Brokers, shippers, local businesses, and the kind of loads they send.' }), q('short', 'Phone and email for the site', { hint: 'The ones customers should use.', prefill: 'contact' }), q('short', 'Hours or dispatch times', { hint: 'Mon to Fri, 6 AM to 6 PM', prefill: 'hours' }),
+    q('heading', 'The website'),
+    q('short', 'Should customers be able to ask for a quote on the site?', { hint: 'Yes or no, and what you need to know to quote.' }), q('long', 'Are you hiring drivers? What do they need?', { hint: 'CDL class, years of experience, home time.' }), q('long', 'Any websites you like the look of?', { hint: 'Paste a link or two, and what you like about them.' }) ] },
 ];
 export const formTemplateOf = (id) => FORM_TEMPLATES.find(t => t.id === id) || null;
 /** A new form from a template (or blank): sanitized, with fresh ids. */

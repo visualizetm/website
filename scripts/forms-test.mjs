@@ -2,7 +2,7 @@
 /* Custom forms (custom forms job; docs/FORMS-CONTRACT.md) against the real handlers, and the schema module's pure half.
  *   1. the schema      the mirror byte for byte, sanitizeForm (caps, types, the mode's switches), sanitizeAnswers (the field
  *                      whitelist, required, the Testimonials consent, links through safeUrl, uploads on the studio's cloud only,
- *                      repeat groups), requestsFromAnswers (collect makes none), the seven templates, the round line, prefill
+ *                      repeat groups), requestsFromAnswers (collect makes none), the eight templates, the round line, prefill
  *   2. Rob's route     admin only, a form from a template, PATCH through sanitizeForm, sent only through ?a=sent, the list and
  *                      its counts, the preview, the soft delete, the requests list
  *   3. the door        a session or 401 (a token alone too), another client's form and a draft 404, form_get home, a draft
@@ -12,6 +12,14 @@
  *   4. the sync        Done finishes the task, a ticked task finishes the request (the lead PATCH), Need more info pushes the
  *                      client with no text, the reply, the portal's Ask for a change as a one change row
  *   5. the reminder    the day before at 9:00 New York, once per form, never twice
+ *   6. portal asks     (docs/PORTAL-ASKS-DECISIONS.md, C1, C2, C7) answeredCount and the heading type, the trucking template
+ *                      (four headings, twelve optional questions in the spec's order), autosave (form_save twice keeps one
+ *                      draft with the latest answers), the pfsave limiter at 240 an hour, Send changes (resend: true updates the
+ *                      same response with editedAt, a plain second send stays 409, a change form refuses it), an ask (POST
+ *                      ?a=ask: the whitelist, the caps, the cast lead, the push with no text of the question), the Home list
+ *                      (asks first, answered and total, an answered ask leaves), the Responses read (GET ?a=responses: the cast
+ *                      lead, exactly the C7 keys, drafts as progress, a waiting ask, a linked business, never another client)
+ *                      and PATCH ?a=seen on one response
  *   node scripts/forms-test.mjs        (FORMS_ROOT=<copy> reads the code from a copy, for scripts/forms-guard-proof.mjs) */
 import fs from 'fs';
 import path from 'path';
@@ -51,7 +59,7 @@ const CLOUD = 'https://res.cloudinary.com/vzcloud/image/upload/v1/shot.png';
 /* 1. the schema */
 section('1. the schema module');
 ok(fs.readFileSync(path.join(ROOT, 'src/shared/formFields.js'), 'utf8') === fs.readFileSync(path.join(ROOT, 'api/_lib/formFields.js'), 'utf8'), 'api/_lib/formFields.js mirrors src/shared/formFields.js byte for byte');
-ok(F.FIELD_TYPE_IDS.length === 10 && ['short', 'long', 'choice', 'checks', 'date', 'link', 'file', 'page', 'color', 'priority'].every(t => F.FIELD_TYPE_IDS.includes(t)), 'ten field types');
+ok(Array.isArray(F.QUESTION_TYPE_IDS) && F.QUESTION_TYPE_IDS.length === 10 && ['short', 'long', 'choice', 'checks', 'date', 'link', 'file', 'page', 'color', 'priority'].every(t => F.QUESTION_TYPE_IDS.includes(t)) && F.FIELD_TYPE_IDS.length === 11 && F.FIELD_TYPE_IDS.includes('heading') && !F.QUESTION_TYPE_IDS.includes('heading'), 'ten question types plus the section heading (portal asks, decision 5)');
 const many = F.sanitizeForm({ title: 'x'.repeat(500), mode: 'collect', usesRound: true, fields: Array.from({ length: 40 }, (_, i) => ({ id: 'a', type: i % 2 ? 'short' : 'nope', label: 'L'.repeat(400) })) });
 ok(many.title.length === F.FORM_CAPS.title, 'a title is capped');
 ok(many.usesRound === false, 'a collect form never counts as a round');
@@ -59,7 +67,7 @@ ok(many.fields.length <= F.FORM_CAPS.fields && many.fields.every(f => f.type ===
 ok(new Set(many.fields.map(f => f.id)).size === many.fields.length, 'question ids are made unique');
 ok(many.fields.every(f => f.label.length <= F.FORM_CAPS.label), 'a label is capped');
 ok(F.sanitizeForm({ mode: 'bogus' }).mode === 'change', 'an unknown mode falls back');
-ok(F.FORM_TEMPLATES.length === 7, 'seven templates');
+ok(F.FORM_TEMPLATES.length === 8, 'eight templates (portal asks added Business questions for trucking)');
 const modes = Object.fromEntries(F.FORM_TEMPLATES.map(t => [t.id, `${t.mode}:${!!t.usesRound}:${!!t.allowRepeat}`]));
 ok(modes['website-change'] === 'change:true:true' && modes['brand-intake'] === 'collect:false:false' && modes['content-request'] === 'change:false:true' && modes['design-feedback'] === 'change:true:true' && modes['print-order'] === 'collect:false:false' && modes['files-needed'] === 'collect:false:false' && modes.testimonials === 'collect:false:true', 'each template has its mode, round and repeat');
 const T = F.formFromTemplate('testimonials');
@@ -131,7 +139,7 @@ ok(r._status === 200 && r._json.forms.length === 1 && r._json.forms[0].answers =
 r = await admin('GET', { a: 'preview', id: formId });
 ok(r._status === 200 && r._json.form.id === formId && r._json.draft === null && r._json.round?.line === 'This uses round 2 of 2.' && r._json.pages.includes('Contact page'), 'the preview: the client view with the round line and the project pages');
 const tplCount = (await admin('GET', { a: 'templates' }))._json.templates.length;
-ok(tplCount === 7, 'the templates list');
+ok(tplCount === 8, 'the templates list');
 
 /* 3. the door */
 section('3. the door');
@@ -306,6 +314,228 @@ section('Move to another business (portal fixes, M2)');
   ok(r._status === 409, 'a form with any answer, even a draft, stays');
   r = await admin('PATCH', { a: 'move' }, { id: fid, leadId: K }, false);
   ok(r._status === 401 || r._status === 403, 'admin only');
+}
+
+/* 6. portal asks (docs/PORTAL-ASKS-DECISIONS.md: C1 the schema, C2 the door, C7 Rob's side). Written from the spec and the
+ * contracts: an ask is a collect form of one long question, marked sent at once; forms save themselves (pfsave, 240 an hour);
+ * Send changes updates the same response; the Responses read lists every answer of the account and nothing else. */
+section('6. portal asks: autosave, the trucking template, Send changes, asks, Responses');
+{
+  const sleep = (ms) => new Promise(res => setTimeout(res, ms));
+  /* the pure half: the heading holds no answer, answeredCount counts only non-empty answers to real questions */
+  const TT = F.FORM_TEMPLATES.find(t => t.id === 'business-questions-trucking');
+  ok(!!TT && TT.title === 'Business questions' && TT.mode === 'collect' && !TT.usesRound && !TT.allowRepeat, 'the template business-questions-trucking: Business questions, collect, no round, no repeat');
+  const SPEC = [
+    ['The business', ['Business name, exactly as it should show on the site', 'How long have you been running?', 'USDOT and MC numbers (if you want them shown)', 'Where do you run?']],
+    ['What you haul', ['What do you haul?', 'How many trucks and trailers?']],
+    ['Customers', ['Who hires you?', 'Phone and email for the site', 'Hours or dispatch times']],
+    ['The website', ['Should customers be able to ask for a quote on the site?', 'Are you hiring drivers? What do they need?', 'Any websites you like the look of?']],
+  ];
+  const want = SPEC.flatMap(([h, qs]) => [`heading:${h}`, ...qs.map(q => `q:${q}`)]);
+  const got = (TT?.fields || []).map(f => (f.type === 'heading' ? `heading:${f.label}` : `q:${f.label}`));
+  ok(JSON.stringify(got) === JSON.stringify(want), `four headings, each before its group, and twelve questions in the spec's order and words (${got.length} fields)`);
+  ok((TT?.fields || []).every(f => !f.required), 'every question in it is optional');
+  const LONG = ['What do you haul?', 'Who hires you?', 'Are you hiring drivers? What do they need?', 'Any websites you like the look of?'];
+  ok(LONG.every(l => (TT?.fields || []).find(f => f.label === l)?.type === 'long'), 'the four long answers are long text');
+  const TF = F.formFromTemplate('business-questions-trucking');
+  const tq = TF.fields.filter(f => f.type !== 'heading'); const th = TF.fields.filter(f => f.type === 'heading');
+  ok(TF.fields.length === 16 && tq.length === 12 && th.length === 4, 'the template survives sanitizeForm whole: sixteen fields, twelve of them questions');
+  ok(JSON.stringify(F.answeredCount(TF, [{}])) === JSON.stringify({ answered: 0, total: 12 }), 'answeredCount: nothing answered is 0 of 12 (the headings are not counted)');
+  ok(JSON.stringify(F.answeredCount(TF, [{ [tq[0].id]: 'Thomas Trucking', [tq[1].id]: '   ', [tq[2].id]: '', [th[0].id]: 'x' }])) === JSON.stringify({ answered: 1, total: 12 }), 'answeredCount counts only non-empty answers, never a blank one or a heading');
+  const hs = F.sanitizeAnswers(TF, [{ [th[0].id]: 'should not keep', [tq[0].id]: 'Thomas Trucking' }], { check: L.ANSWER_CHECK });
+  ok(!(th[0].id in (hs.groups[0] || {})) && hs.groups[0]?.[tq[0].id] === 'Thomas Trucking', 'a section heading holds no answer: one sent for it is dropped');
+  ok(F.sanitizeForm({ mode: 'collect', fields: [{ type: 'heading', label: 'Part one', required: true }] }).fields[0]?.required === false, 'a heading is never required');
+  ok(F.sanitizeForm({ kind: 'ask', mode: 'collect', fields: [] }).kind === 'ask' && !('kind' in F.sanitizeForm({ kind: 'survey', mode: 'collect', fields: [] })), "sanitizeForm keeps kind only when it is 'ask'");
+
+  /* the account: Sharon's home lead with a linked trucking business, another client, and a client for the limiter */
+  _reset(); rob().length = 0; client().length = 0;
+  const H = 'c1c1c1c1c1c1c1c1c1c1c1c1', K = 'c2c2c2c2c2c2c2c2c2c2c2c2', X = 'c3c3c3c3c3c3c3c3c3c3c3c3', Q = 'c4c4c4c4c4c4c4c4c4c4c4c4';
+  const HOME = { _id: H, business: 'Legacy Therapy', askFor: 'Sharon Hill', stage: 'client', portal: { token: 'ptokHHHHHHHHHHHHHHHHHHHHHH', modules: {}, businesses: [H, K] }, checklists: [] };
+  const TRUCK = { _id: K, business: 'Thomas Trucking', askFor: 'Sharon Hill', stage: 'client', portal: { homeId: H, shown: true }, checklists: [] };
+  const ELSE = { _id: X, business: 'Other Co', askFor: 'Pat Doe', stage: 'client', portal: { token: 'ptokXXXXXXXXXXXXXXXXXXXXXX', modules: {} }, checklists: [] };
+  const LIM = { _id: Q, business: 'Limit Co', askFor: 'Lee', stage: 'client', portal: { token: 'ptokQQQQQQQQQQQQQQQQQQQQQQ', modules: {} }, checklists: [] };
+  _stores.call_leads = [structuredClone(HOME), structuredClone(TRUCK), structuredClone(ELSE), structuredClone(LIM)];
+  _stores.projects = [];
+  const cH = await signIn(HOME.portal.token); const cX = await signIn(ELSE.portal.token); const cQ = await signIn(LIM.portal.token);
+  const formRow = (id) => _stores.forms.find(f => String(f._id) === String(id));
+  const rowsOf = (id) => (_stores.form_responses || []).filter(x => x.formId === String(id));
+
+  /* autosave: form_save twice keeps one draft row with the latest answers */
+  const tr = (await admin('POST', {}, { leadId: H, templateId: 'business-questions-trucking' }))._json.form;
+  ok(!!tr && tr.mode === 'collect' && tr.fields.length === 16, 'Rob makes Business questions from the template');
+  await admin('POST', { a: 'sent' }, { id: tr.id, via: 'sms' });
+  const tQ = tr.fields.filter(f => f.type !== 'heading').map(f => f.id);
+  let r = await door({ action: 'form_save', id: tr.id, groups: [{ [tQ[0]]: 'Thomas Trucking LLC' }] }, cH);
+  ok(r._status === 200, 'an autosave is a form_save');
+  r = await door({ action: 'form_save', id: tr.id, groups: [{ [tQ[0]]: 'Thomas Trucking LLC', [tQ[1]]: 'Since 2015' }] }, cH);
+  ok(r._status === 200 && rowsOf(tr.id).filter(x => x.draft).length === 1 && rowsOf(tr.id).length === 1, 'two autosaves keep one draft row');
+  ok(rowsOf(tr.id)[0]?.answers?.[0]?.[tQ[1]] === 'Since 2015' && rowsOf(tr.id)[0]?.answers?.[0]?.[tQ[0]] === 'Thomas Trucking LLC', 'the draft holds the latest answers');
+  r = await door({ action: 'form_get', id: tr.id }, cH);
+  ok(r._status === 200 && r._json.draft?.groups?.[0]?.[tQ[1]] === 'Since 2015' && r._json.sent === null, 'form_get opens on the draft, and sent is null before a send');
+  let home = (await door({ action: 'form_get' }, cH))._json;
+  let trRow = (home?.forms || []).find(f => f.id === String(tr.id));
+  ok(trRow && trRow.kind === '' && trRow.question === '' && trRow.fieldId === '' && trRow.answered === 2 && trRow.total === 12 && trRow.state === 'progress', `the Home row: 2 of 12 answered, in progress, not an ask (${JSON.stringify(trRow && { kind: trRow.kind, answered: trRow.answered, total: trRow.total, state: trRow.state })})`);
+
+  /* the limiter: pfsave is 240 an hour per client; the 240th save is fine, the 241st is 429 */
+  const lf = (await admin('POST', {}, { leadId: Q, templateId: 'business-questions-trucking' }))._json.form;
+  await admin('POST', { a: 'sent' }, { id: lf.id, via: 'sms' });
+  const lq = lf.fields.find(f => f.type !== 'heading').id;
+  let okSaves = 0; let at240 = null;
+  for (let i = 1; i <= 240; i++) { const x = await door({ action: 'form_save', id: lf.id, groups: [{ [lq]: `typing ${i}` }] }, cQ); if (x._status === 200) okSaves++; if (i === 240) at240 = x; }
+  ok(okSaves === 240 && at240?._status === 200, `240 autosaves in an hour all save, the 240th too (${okSaves} saved)`);
+  r = await door({ action: 'form_save', id: lf.id, groups: [{ [lq]: 'typing 241' }] }, cQ);
+  ok(r._status === 429 && !!(r._headers['Retry-After']), 'the 241st save in the hour is 429 with Retry-After');
+  ok(rowsOf(lf.id).filter(x => x.draft).length === 1 && rowsOf(lf.id)[0].answers[0][lq] === 'typing 240', 'still one draft, holding the last save that got in');
+  ok((await door({ action: 'form_save', id: lf.id, groups: [{ [lq]: 'x' }] }, cH))._status === 404, "another client's form takes no save from her (the session decides)");
+
+  /* Send changes: a plain second send stays 409; resend: true updates the same response with editedAt */
+  const readTasks = () => (_stores.call_leads.find(l => l._id === H).checklists || []).flatMap(l => l.items || []).filter(t => /^Read /.test(String(t.text || ''))).length;
+  rob().length = 0;
+  r = await door({ action: 'form_submit', id: tr.id, groups: [{ [tQ[0]]: 'Thomas Trucking LLC', [tQ[1]]: 'Since 2015', [tQ[3]]: 'Ohio and Indiana' }] }, cH);
+  ok(r._status === 200 && rowsOf(tr.id).filter(x => !x.draft).length === 1 && !rowsOf(tr.id).some(x => x.draft), 'the first send keeps one response row');
+  const firstResp = rowsOf(tr.id).find(x => !x.draft); const readBefore = readTasks(); const robBefore = rob().length;
+  home = (await door({ action: 'form_get' }, cH))._json; trRow = (home?.forms || []).find(f => f.id === String(tr.id));
+  ok(trRow && trRow.state === 'sent' && trRow.answered === 3 && trRow.total === 12, `a collect form she sent reads sent on Home, counted over the sent answers (${trRow?.state} ${trRow?.answered})`);
+  r = await door({ action: 'form_get', id: tr.id }, cH);
+  ok(r._status === 200 && r._json.sent && r._json.sent.groups?.[0]?.[tQ[3]] === 'Ohio and Indiana' && r._json.sent.responseId === String(firstResp._id) && !!r._json.sent.submittedAt, 'form_get carries her sent answers to reopen the form on');
+  r = await door({ action: 'form_submit', id: tr.id, groups: [{ [tQ[0]]: 'Thomas Trucking LLC' }] }, cH);
+  ok(r._status === 409 && rowsOf(tr.id).length === 1, 'a plain second send of a one time form is still 409 (FORMS-CONTRACT)');
+  const CHANGED = 'Ohio, Indiana and Michigan';
+  r = await door({ action: 'form_submit', id: tr.id, resend: true, groups: [{ [tQ[0]]: 'Thomas Trucking LLC', [tQ[1]]: 'Since 2015', [tQ[3]]: CHANGED }] }, cH);
+  const after = rowsOf(tr.id).filter(x => !x.draft);
+  ok(r._status === 200 && r._json.line === 'Thanks. I have your changes.' && r._json.responseId === String(firstResp._id), `Send changes answers ok on the same response (${r._status} ${r._json?.line})`);
+  ok(after.length === 1 && rowsOf(tr.id).length === 1 && after[0].answers?.[0]?.[tQ[3]] === CHANGED && !!after[0].editedAt, 'Send changes updates the same response in place: one row, the new answers, editedAt stamped');
+  ok(readTasks() === readBefore, 'Send changes writes no second Read answers task');
+  ok(rob().length === robBefore + 1 && rob().at(-1).title === 'Legacy Therapy changed their answers' && !JSON.stringify(rob().at(-1)).includes('Michigan'), "Rob gets one push, <business> changed their answers, with no answer text");
+  const wc = (await admin('POST', {}, { leadId: H, templateId: 'website-change' }))._json.form;
+  await admin('POST', { a: 'sent' }, { id: wc.id, via: 'sms' });
+  const wcPage = wc.fields.find(f => f.type === 'page').id; const wcText = wc.fields.find(f => f.type === 'long').id;
+  r = await door({ action: 'form_submit', id: wc.id, groups: [{ [wcPage]: 'Home page', [wcText]: 'Bigger logo' }] }, cH);
+  ok(r._status === 200, 'a change form takes its send');
+  const wcFirst = JSON.stringify(rowsOf(wc.id)[0]?.answers);
+  r = await door({ action: 'form_submit', id: wc.id, resend: true, groups: [{ [wcPage]: 'Home page', [wcText]: 'Smaller logo' }] }, cH);
+  ok(!rowsOf(wc.id).some(x => x.editedAt) && JSON.stringify(rowsOf(wc.id)[0]?.answers) === wcFirst, `a change form never resends in place: its sent row is not edited (decision 3) (${r._status})`);
+  await admin('PATCH', {}, { id: wc.id, set: { allowRepeat: false } });
+  const wcRows = rowsOf(wc.id).length;
+  r = await door({ action: 'form_submit', id: wc.id, resend: true, groups: [{ [wcPage]: 'Home page', [wcText]: 'Smaller logo again' }] }, cH);
+  ok(formRow(wc.id).allowRepeat === false && r._status === 409 && !rowsOf(wc.id).some(x => x.editedAt) && rowsOf(wc.id).length === wcRows, `a one time change form refuses resend: 409, nothing edited, no new row (${r._status})`);
+
+  /* an ask: POST ?a=ask { leadId, question } */
+  const QTEXT = 'Can you send me the exact wording for your dispatch hours, and should the after hours number show on the contact page too?';
+  client().length = 0;
+  r = await admin('POST', { a: 'ask' }, { leadId: H, question: QTEXT }, false);
+  ok(r._status === 401, 'an ask is admin only');
+  r = await admin('POST', { a: 'ask' }, { leadId: H, question: QTEXT });
+  const ask1 = r._json?.form; const ask1Row = ask1 ? formRow(ask1.id) : null;
+  ok(r._status === 200 && ask1 && ask1.kind === 'ask' && ask1.mode === 'collect', `Ask them makes a form of kind ask, mode collect (${r._status})`);
+  ok(ask1Row && ask1Row.fields.length === 1 && ask1Row.fields[0].type === 'long' && ask1Row.fields[0].id === 'a1' && ask1Row.fields[0].label === QTEXT && !ask1Row.fields[0].required, 'one long question, id a1, the whole question as its label, not required');
+  ok(ask1Row && ask1Row.title === QTEXT.slice(0, 80).trim() && ask1Row.title.length <= 80 && QTEXT.startsWith(ask1Row.title) && !ask1Row.usesRound && !ask1Row.allowRepeat, 'the title is the question cut to 80; no round, no repeat');
+  ok(ask1Row && ask1Row.status === 'sent' && ask1Row.sentVia === 'app' && !!ask1Row.sentAt && ask1Row.leadId === H, 'stored sent at once, sentVia app, on her lead');
+  const askPush = client().at(-1);
+  ok(client().length === 1 && askPush.leadId === H && askPush.title === 'Rob asked you something' && askPush.body === 'Open the app to answer it.', `one push to her: Rob asked you something (${client().length} ${askPush?.title})`);
+  const askJson = JSON.stringify(client());
+  const qWords = QTEXT.split(/\s+/).filter(w => w.length >= 6);
+  ok(!askJson.includes(QTEXT.slice(0, 20)) && !askJson.includes('dispatch') && !qWords.some(w => askJson.includes(w)), 'the push holds no part of the question');
+  ok(askPush && String(askPush.url || '').includes(String(ask1?.id)) && !String(askPush.url || '').includes(HOME.portal.token), "the push opens the ask's form path, with no token in it");
+  r = await admin('POST', { a: 'ask' }, { leadId: H, question: '' });
+  ok(r._status === 400, 'an empty question is 400');
+  r = await admin('POST', { a: 'ask' }, { leadId: H, question: '    \n  ' });
+  ok(r._status === 400, 'a question of whitespace only is 400');
+  r = await admin('POST', { a: 'ask' }, { leadId: H, question: 'x'.repeat(601) });
+  ok(r._status === 400, 'a question over 600 characters is 400');
+  const before600 = (_stores.forms || []).length;
+  r = await admin('POST', { a: 'ask' }, { leadId: X, question: 'y'.repeat(600) });
+  ok(r._status === 200 && (_stores.forms || []).length === before600 + 1 && r._json.form.title.length === 80, 'a question of exactly 600 characters is fine');
+  r = await admin('POST', { a: 'ask' }, { leadId: { $gt: '' }, question: 'Hi?' });
+  ok(r._status === 400, 'an operator object as leadId is 400');
+  r = await admin('POST', { a: 'ask' }, { leadId: 'ffffffffffffffffffffffff', question: 'Hi?' });
+  ok(r._status === 404, 'a lead that is not there is 404');
+  r = await admin('POST', { a: 'ask' }, { leadId: H, question: '<b>Which</b> <script>x</script>trucks do you run?' });
+  const askTags = r._json?.form ? formRow(r._json.form.id) : null;
+  ok(r._status === 200 && askTags && !/[<>]/.test(askTags.title) && !/[<>]/.test(askTags.fields[0].label), 'the question is plain text: tags are stripped');
+  await sleep(5);
+  const QTEXT2 = 'Do you want your MC number on the site?';
+  const ask2 = (await admin('POST', { a: 'ask' }, { leadId: H, question: QTEXT2 }))._json.form;
+
+  /* the Home list: asks first, newest first, then the forms */
+  home = (await door({ action: 'form_get' }, cH))._json;
+  const kinds = (home?.forms || []).map(f => f.kind || '');
+  const firstForm = kinds.indexOf('');
+  ok(firstForm > 0 && kinds.slice(0, firstForm).every(k => k === 'ask') && kinds.slice(firstForm).every(k => k !== 'ask'), `the asks come first in the Home list (${kinds.join(',')})`);
+  const askRows = (home?.forms || []).filter(f => f.kind === 'ask');
+  ok(askRows[0]?.id === String(ask2.id) && askRows.some(f => f.id === String(ask1.id)), 'newest ask first');
+  const a1 = askRows.find(f => f.id === String(ask1.id));
+  ok(a1 && a1.question === QTEXT && a1.fieldId === 'a1' && a1.answer === '' && a1.answered === 0 && a1.total === 1 && a1.state === 'new', `an ask row carries kind, the whole question, its field id, answered and total (${JSON.stringify(a1 && { q: a1.question === QTEXT, fieldId: a1.fieldId, answered: a1.answered, total: a1.total, state: a1.state })})`);
+  r = await door({ action: 'form_save', id: ask1.id, groups: [{ a1: 'Mon to Fri, 6 AM' }] }, cH);
+  home = (await door({ action: 'form_get' }, cH))._json;
+  const a1b = (home?.forms || []).find(f => f.id === String(ask1.id));
+  ok(r._status === 200 && a1b && a1b.answer === 'Mon to Fri, 6 AM' && a1b.answered === 1 && a1b.state === 'progress', 'the ask card autosaves: its draft answer comes back on the Home list');
+  rob().length = 0;
+  const ANS = 'Mon to Fri, 6 AM to 6 PM, and yes show the after hours line';
+  r = await door({ action: 'form_submit', id: ask1.id, groups: [{ a1: ANS }] }, cH);
+  ok(r._status === 200, 'Send to Rob answers the ask (form_submit)');
+  ok(!rob().some(p => JSON.stringify(p).includes('after hours line')), "Rob's push carries no answer text");
+  home = (await door({ action: 'form_get' }, cH))._json;
+  ok(!(home?.forms || []).some(f => f.id === String(ask1.id)) && (home?.forms || []).some(f => f.id === String(ask2.id)), 'an answered ask leaves her Home list; the open one stays');
+
+  /* the Responses read: GET ?a=responses&lead=<id> */
+  const tm = (await admin('POST', {}, { leadId: K, templateId: 'testimonials' }))._json.form;
+  await admin('POST', { a: 'sent' }, { id: tm.id, via: 'sms' });
+  const tmName = tm.fields.find(f => f.label === 'Name or initials to show').id; const tmWhat = tm.fields.find(f => f.label === 'What changed for you?').id;
+  r = await door({ action: 'form_save', biz: K, id: tm.id, groups: [{ [tmName]: 'J.R.' }] }, cH);
+  ok(r._status === 200 && rowsOf(tm.id).filter(x => x.draft && x.leadId === K).length === 1, "a draft on the linked business's own form");
+  const TEAM_ID = 'd0d0d0d0d0d0d0d0d0d0d0d0';
+  _stores.form_responses.push({ _id: TEAM_ID, formId: String(tm.id), leadId: K, formTitle: tm.title, mode: 'collect', via: 'link', senderName: 'Dana Ruiz', answers: [{ [tmName]: 'Dana', [tmWhat]: 'Loads on time' }], consent: true, draft: false, submittedAt: '2026-12-18T15:00:00.000Z', roundUsed: null, requests: [], seenAt: '', createdAt: '2026-12-18T15:00:00.000Z', updatedAt: '2026-12-18T15:00:00.000Z' });
+  const xf = (await admin('POST', {}, { leadId: X, templateId: 'testimonials' }))._json.form;
+  await admin('POST', { a: 'sent' }, { id: xf.id, via: 'sms' });
+  const xName = xf.fields.find(f => f.label === 'Name or initials to show').id; const xWhat = xf.fields.find(f => f.label === 'What changed for you?').id; const xOk = xf.fields.find(f => f.type === 'checks').id;
+  r = await door({ action: 'form_submit', id: xf.id, groups: [{ [xName]: 'P.D.', [xWhat]: 'OTHER CLIENT SECRET ANSWER', [xOk]: ['Yes, okay to post'] }] }, cX);
+  ok(r._status === 200, "another client's answer is on file");
+  for (const bad of [{ $gt: '' }, { $ne: null }, 'a b<c>', '../x', '']) {
+    const rb = await admin('GET', { a: 'responses', lead: bad });
+    ok(rb._status === 400, `the responses read casts the lead: ${JSON.stringify(bad)} is 400 (${rb._status})`);
+  }
+  ok((await admin('GET', { a: 'responses', lead: H }, undefined, false))._status === 401, 'the responses read is admin only');
+  r = await admin('GET', { a: 'responses', lead: H });
+  const rows = r._json?.rows || [];
+  ok(r._status === 200 && Array.isArray(rows) && Array.isArray(r._json.forms) && Array.isArray(r._json.businesses), `the responses read answers { rows, forms, businesses } (${r._status})`);
+  const KEYS = ['answered', 'answers', 'at', 'bizId', 'business', 'formId', 'id', 'kind', 'mode', 'responseId', 'seenAt', 'status', 'title', 'total', 'who', 'whoName'].join(',');
+  const badKeys = rows.filter(x => Object.keys(x).sort().join(',') !== KEYS).map(x => Object.keys(x).sort().join(','));
+  ok(rows.length > 0 && !badKeys.length, `every row carries exactly the C7 keys (${badKeys[0] || 'all match'})`);
+  ok(rows.every(x => (x.answers || []).every(a => Object.keys(a).sort().join(',') === 'fieldId,group,label,type,value')), 'every answer carries exactly fieldId, label, type, group and value');
+  const raw = JSON.stringify(r._json);
+  ok(!raw.includes('pinEnc') && !raw.includes('taskId') && !raw.includes('leadId') && !raw.includes(HOME.portal.token), 'nothing internal: no pinEnc, no task id, no leadId, no token');
+  ok(!raw.includes('OTHER CLIENT SECRET') && !rows.some(x => x.formId === String(xf.id)) && !rows.some(x => x.bizId === X), "another client's response is not in it");
+  const sorted = rows.map(x => x.at); ok(sorted.every((v, i) => i === 0 || String(sorted[i - 1]) >= String(v)), 'rows newest first');
+  const trR = rows.find(x => x.formId === String(tr.id));
+  ok(trR && trR.kind === 'form' && trR.mode === 'collect' && trR.status === 'sent' && trR.who === 'client' && trR.whoName === 'Sharon' && trR.bizId === H && trR.business === 'Legacy Therapy' && trR.answered === 3 && trR.total === 12 && trR.responseId === String(firstResp._id) && trR.seenAt === '', `the sent trucking answers: Sent, from Sharon, 3 of 12 (${JSON.stringify(trR && { status: trR.status, who: trR.who, whoName: trR.whoName, answered: trR.answered })})`);
+  ok(trR && trR.answers.every(a => a.type !== 'heading' && String(a.value).trim() !== '') && trR.answers.map(a => a.fieldId).join(',') === [tQ[0], tQ[1], tQ[3]].join(',') && trR.answers.find(a => a.fieldId === tQ[3])?.value === CHANGED, 'answers in field order, headings and empty answers left out, the changed answer read');
+  const draftR = rows.find(x => x.formId === String(tm.id) && x.status === 'progress');
+  ok(draftR && draftR.bizId === K && draftR.business === 'Thomas Trucking' && draftR.answered === 1 && draftR.total === 5 && draftR.who === 'client', `a linked business's draft reads In progress with its answered count (${JSON.stringify(draftR && { bizId: draftR.bizId, answered: draftR.answered, total: draftR.total })})`);
+  const teamR = rows.find(x => x.responseId === TEAM_ID);
+  ok(teamR && teamR.who === 'team' && teamR.whoName === 'Dana Ruiz' && teamR.status === 'sent' && teamR.bizId === K && teamR.seenAt === '', 'a team response through the share link: who team, the sender named');
+  const waitR = rows.find(x => x.formId === String(ask2.id));
+  ok(waitR && waitR.id === `ask-${ask2.id}` && waitR.kind === 'ask' && waitR.status === 'waiting' && waitR.answered === 0 && waitR.total === 1 && waitR.at === formRow(ask2.id).sentAt, `an ask with no answer reads Waiting on them, at its sentAt (${JSON.stringify(waitR && { id: waitR.id, status: waitR.status })})`);
+  const ansR = rows.find(x => x.formId === String(ask1.id));
+  ok(ansR && ansR.kind === 'ask' && ansR.status === 'sent' && ansR.answers[0]?.value === ANS && ansR.title === QTEXT.slice(0, 80).trim(), 'an answered ask reads Sent with her answer');
+  ok(r._json.businesses.map(b => b.id).sort().join(',') === [H, K].sort().join(',') && r._json.businesses.find(b => b.id === K)?.name === 'Thomas Trucking', 'businesses: the home and its linked business, named');
+  ok(r._json.forms.some(f => f.id === String(tr.id) && f.kind !== 'ask') && r._json.forms.some(f => f.id === String(ask1.id) && f.kind === 'ask') && !r._json.forms.some(f => f.id === String(xf.id)), "forms: the account's own, each with its kind");
+  r = await admin('GET', { a: 'responses', lead: K });
+  ok(r._status === 200 && (r._json.rows || []).some(x => x.formId === String(tr.id)), 'read from the linked business, the whole account comes back');
+
+  /* PATCH ?a=seen { responseId }: that one row, nothing else */
+  const draftRow = rowsOf(tm.id).find(x => x.draft);
+  r = await admin('PATCH', { a: 'seen' }, { responseId: String(firstResp._id) });
+  const seenNow = (id) => (_stores.form_responses.find(x => String(x._id) === String(id)) || {}).seenAt || '';
+  ok(r._status === 200 && !!seenNow(firstResp._id), 'PATCH ?a=seen stamps seenAt on that response');
+  ok(seenNow(TEAM_ID) === '' && seenNow(draftRow._id) === '' && !_stores.form_responses.filter(x => String(x._id) !== String(firstResp._id)).some(x => x.seenAt), 'and on no other row');
+  await admin('PATCH', { a: 'seen' }, { responseId: String(draftRow._id) });
+  ok(seenNow(draftRow._id) === '', 'a draft is never marked seen');
+  r = await admin('PATCH', { a: 'seen' }, { responseId: { $ne: '' } });
+  ok(r._status === 400 && !_stores.form_responses.filter(x => String(x._id) !== String(firstResp._id)).some(x => x.seenAt), 'an operator as responseId is 400 and marks nothing');
+  r = await admin('GET', { a: 'responses', lead: H });
+  ok((r._json.rows || []).find(x => x.responseId === String(firstResp._id))?.seenAt && (r._json.rows || []).find(x => x.responseId === TEAM_ID)?.seenAt === '', 'the read shows it seen and the team row still New');
+  ok((await admin('PATCH', { a: 'seen' }, { responseId: TEAM_ID }, false))._status === 401 && seenNow(TEAM_ID) === '', 'seen is admin only');
 }
 
 fs.rmSync(tmp, { recursive: true, force: true });

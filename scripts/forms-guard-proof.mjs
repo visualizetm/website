@@ -7,6 +7,8 @@
  * The forms link fix adds cuts that run scripts/forms-link-lib-test.mjs (the next path allowlist and the Send sheet's link)
  * on the copy, and BUILT cuts: the copy is built and served on PROOF_PORT (4394) and scripts/forms-link-test.mjs must fail
  * on the named check (slow, a build each; GUARD_BUILT=0 skips them).
+ * Portal asks adds five cuts (the ask's push text, the Responses read's cast and account, Send changes in place, the
+ * autosave limiter), each of which must fail its own named check (flag), not merely some check.
  *   node scripts/forms-guard-proof.mjs                  every cut
  *   GUARD_ONLY=no-task,consent node scripts/forms-guard-proof.mjs */
 import fs from 'fs';
@@ -112,6 +114,18 @@ const CUTS = {
     '  if (codeIsSet(acct)) return { url: plain, setup: false, noApp: false };', '  return { url: plain, setup: false, noApp: false };']] },
   'send-token-with-code': { what: 'the setup link (with its token) sent to a client who has a code', test: 'forms-link-lib-test.mjs', edits: [['src/lib/formLink.js',
     '  if (codeIsSet(acct)) return { url: plain, setup: false, noApp: false };\n', '']] },
+  /* n. portal asks (docs/PORTAL-ASKS-DECISIONS.md): each cut must fail its own named check in forms-test (flag). */
+  'ask-push-text': { what: "the ask's push carrying the question", flag: /holds no part of the question/, edits: [[ROUTE,
+    "body: 'Open the app to answer it.', url: askUrl", 'body: question, url: askUrl']] },
+  'responses-cast': { what: 'the Responses read taking the lead from the query uncast', flag: /the responses read casts the lead/, edits: [[ROUTE,
+    "const l = typeof q.lead === 'string' ? idOf(q.lead) : null;", 'const l = q.lead;']] },
+  'responses-account': { what: "the Responses read listing forms past the client's account", flag: /another client's response is not in it/, edits: [[ROUTE,
+    'const list = await forms.find({ leadId: { $in: ids }, deleted: { $ne: true } })', 'const list = await forms.find({ deleted: { $ne: true } })'], [ROUTE,
+    "find({ formId: { $in: [...byForm.keys()] }, leadId: { $in: ids } })", 'find({ formId: { $in: [...byForm.keys()] } })']] },
+  'resend-new-row': { what: 'Send changes adding a second response instead of updating hers', flag: /updates the same response in place/, edits: [[LIB,
+    '  if (resend) {\n    const had = await sentRow(db, form, lead);', '  if (false) {\n    const had = await sentRow(db, form, lead);']] },
+  'pfsave-rate': { what: 'the autosave limiter back at 60 an hour', flag: /240 autosaves in an hour all save/, edits: [[DOOR,
+    "form_save: [240, HOUR, 'Give it a minute and try again.']", "form_save: [60, HOUR, 'Give it a minute and try again.']"]] },
 };
 /* The forms link fix's screens: each old behaviour built and served, forms-link-test must fail on the named check. */
 const BUILT = {
@@ -146,6 +160,8 @@ for (const id of ids) {
   const test = CUTS[id].test || 'forms-test.mjs';
   const r = spawnSync(process.execPath, [path.join(repoRoot, 'scripts', test)], { env: { ...process.env, FORMS_ROOT: root }, encoding: 'utf8', timeout: 300000 });
   const failed = (r.stdout || '').split('\n').filter(l => /^\s*FAIL /.test(l)).map(l => l.trim().slice(5, 120));
+  /* A cut with a flag must fail that named check, not just any check (portal asks). */
+  if (CUTS[id].flag && !failed.some(l => CUTS[id].flag.test(l))) { bad++; console.log(`FAIL ${id} (${what}): ${test.replace('.mjs', '')} did not fail the named check (${failed[0] || 'nothing failed'})`); fs.rmSync(root, { recursive: true, force: true }); continue; }
   if (r.status !== 0) console.log(`ok   ${id} (${what}): ${test.replace('.mjs', '')} fails (${failed.length} check${failed.length === 1 ? '' : 's'}${failed[0] ? `, first: ${failed[0]}` : `, it threw: ${String(r.stderr || '').split('\n').find(Boolean) || 'no output'}`})`);
   else { bad++; console.log(`FAIL ${id} (${what}): ${test.replace('.mjs', '')} still passes with the fault put back`); }
   fs.rmSync(root, { recursive: true, force: true });

@@ -118,7 +118,9 @@ export function sanitizeBlock(raw, { kind = 'business', check = {} } = {}) {
     const n = Math.trunc(Number(b.current));
     return { ...out, text: '', steps, current: Number.isFinite(n) ? Math.min(Math.max(n, 0), steps.length - 1) : 0 };
   }
-  if (type !== 'button') return out; // tasks, projects, needs, businesses: a title and words over them, nothing else
+  /* Portal asks job: "Show my tasks to them" is on unless Rob turns it off, stored inverted and only when true. */
+  if (type === 'tasks') return b.hideRob === true ? { ...out, hideRob: true } : out;
+  if (type !== 'button') return out; // projects, needs, businesses: a title and words over them, nothing else
   const act = buttonActionOf(b.action);
   if (!act) return null;
   const btn = { ...out, action: act.id, label: line(b.label, LAYOUT_CAPS.label) || act.word };

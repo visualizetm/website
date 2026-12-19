@@ -123,8 +123,11 @@ for (const width of [390, 1280]) {
     const S = await session(width, { client: PORTAL_TOKEN }); const p = S.page;
     await go(p, '/app/forms/FM12b');
     await formShown(p, 'FM12b');
+    /* Portal asks: forms save themselves, so a save only goes out once something changed; type one answer, then the session
+       ends and Done for now (which replaced Save and finish later) saves first and meets the 401. */
+    await p.locator('[data-forms="form"] textarea, [data-forms="form"] input[type="text"]').first().fill('A line typed before the session ended').catch(() => {});
     await S.ctx.clearCookies();
-    await button(p, /^Save and finish later/).first().click().catch(() => {});
+    await button(p, /^Done for now/).first().click().catch(() => {});
     await p.locator('input[name="password"]').first().waitFor({ timeout: 6000 }).catch(() => {});
     ok(relOf(p) === '/', `a 401 mid form sends the device to Sign in (${relOf(p)})`);
     await signInByCode(p);

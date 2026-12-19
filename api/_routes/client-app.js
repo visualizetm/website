@@ -1,6 +1,6 @@
 import { getDb } from '../_lib/mongo.js';
 import { leadKey, codeStatus } from '../_lib/clientSession.js';
-import { portalAnswer, portalLeadById } from './portal-public.js';
+import { portalAnswer, portalLeadById, portalTasks } from './portal-public.js';
 import { plannerRead, plannerLeadById, plannerMonth } from '../planner.js';
 
 /* The CRM's side of the client app (client app job), behind route() and the admin cookie.
@@ -22,8 +22,14 @@ export async function handler(req, res) {
   if (req.method === 'GET') {
     const id = idStr(req.query?.id);
     const view = String(req.query?.view || '');
-    if (!id || (view !== 'portal' && view !== 'planner')) return res.status(400).json({ error: 'view and id required' });
+    if (!id || (view !== 'portal' && view !== 'planner' && view !== 'tasks')) return res.status(400).json({ error: 'view and id required' });
     res.setHeader('Cache-Control', 'no-store');
+    if (view === 'tasks') {
+      /* Portal asks job: her Tasks screen in Rob's preview, read the same way as her door's ?view=tasks; read only, stamps nothing. */
+      const lead = await portalLeadById(db, leadKey(id));
+      const t = lead ? await portalTasks(db, lead, req.query?.biz === undefined ? undefined : String(req.query.biz)) : null;
+      return t ? res.status(200).json(t) : res.status(404).json({ error: 'not found' });
+    }
     if (view === 'portal') {
       const lead = await portalLeadById(db, leadKey(id));
       if (!lead) return res.status(404).json({ error: 'not found' });

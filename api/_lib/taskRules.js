@@ -25,6 +25,8 @@ export function normalizeChecklists(lists) {
       /* Task to Google (Calendar job): gcal is Rob's switch in the composer; the event id and what Google is still owed are the
          server's (api/_lib/taskGcal.js carries them forward by task id and never takes them from a request). */
       gcal: !!it?.gcal, gcalEventId: str(it?.gcalEventId, 200).replace(/[^A-Za-z0-9_-]/g, ''), gcalPending: ['create', 'move', 'cancel'].includes(it?.gcalPending) ? it.gcalPending : '',
+      /* Portal asks job: a task the client added from her app (task_add) says so; written only when it is 'client'. */
+      ...(it?.addedBy === 'client' ? { addedBy: 'client' } : {}),
     })),
   }));
 }

@@ -5,8 +5,8 @@ import { safeHref } from '../../lib/safeUrl';
 import { cloudinaryEnabled, uploadToCloudinary, validateUploadFile, ACCEPT_ATTR } from '../../lib/cloudinary';
 import { linkOf } from './formsData';
 
-/* Custom forms, one question as the client answers it (custom forms job, subagent C). Each of the ten types drawn plainly with
- * the kit: short and long text, multiple choice as large options, checkboxes, a date, a link, photos (the uploadToCloudinary
+/* Custom forms, one question as the client answers it (custom forms job, subagent C). Each of the ten question types drawn plainly
+ * with the kit (and the section heading, a title with no control): short and long text, multiple choice as large options, checkboxes, a date, a link, photos (the uploadToCloudinary
  * path the portal's other uploads use, thumbnails, Remove, at most six), the page picker as chips (free text when Rob listed no
  * pages), a color with its hex, and priority as chips. `readOnly` (Rob's preview) draws the same question with every control
  * off and no upload. The wrapper carries the id the send scrolls to when the door says the question is missing. */
@@ -70,8 +70,10 @@ function Photos({ value, onChange, readOnly, toast, labelId }) {
 }
 
 /** One question. `value` is its answer in this group, `onChange(next)` sets it (undefined clears it). */
-export function Question({ f, gi, value, onChange, error, pages = [], readOnly = false, toast }) {
+export function Question({ f, gi, value, onChange, error, pages = [], readOnly = false, toast, headingLevel = 'h3' }) {
   const id = qid(gi, f.id);
+  /* A section heading (portal asks job) holds no answer: a title over the questions after it, no control. */
+  if (f.type === 'heading') { const H = headingLevel; return <H className="fm-sec-h" id={id} data-field={f.id} data-heading="true">{f.label}</H>; }
   const labelId = `${id}-l`; const hintId = `${id}-h`; const errId = `${id}-e`;
   const desc = [f.hint && !error ? hintId : '', error ? errId : ''].filter(Boolean).join(' ') || undefined;
   const common = { id: `${id}-c`, label: f.label, hint: error ? undefined : f.hint || undefined, error: error || undefined, required: f.required, disabled: readOnly };

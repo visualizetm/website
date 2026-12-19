@@ -5,7 +5,7 @@ import { rateKey, rateState, rateHit, rateClear } from '../_lib/limit.js';
 import { sessionSecret, meetingLink, adminOrigin } from '../_lib/config.js';
 import { money } from '../_lib/pricing.js';
 import { zoneDayKey, zoneDateAt } from '../_lib/zone.js';
-import { addTask } from '../_lib/taskRules.js';
+import { addTask, normalizeChecklists } from '../_lib/taskRules.js';
 import { sendPush } from '../_lib/notify.js';
 import { nextMeetingOf, soonestMeeting } from '../_lib/meetings.js';
 import { PORTAL_MODULE_IDS, portalStateOf, portalCards, portalClient, unseenPayment, reorderPicks, REORDER_MAX_QTY, SITE_CHANGE_MAX, SITE_CHANGE_PLANS, SITE_CHANGES_KEPT, activeRetainer, clientProjects, isWebProject, siteChangesOf } from '../_lib/portalModules.js';
@@ -16,8 +16,8 @@ import { openTimes, slotBusyNow } from '../_lib/openTimes.js';
 import { teamDoc } from '../_lib/team.js';
 import { whenLine } from '../_lib/booking.js';
 import { reviewLeadFor, submitReview } from './review-public.js';
-import { formView, formsHome, saveDraft, submitForm, replyToRequest, portalChangeRow, idOf as formIdOf } from '../_lib/forms.js';
-import { accountLead, shownBusinesses, needsOf, accountRead, blockData, holdsClientItem, clientTick, CHECK } from '../_lib/portalAccount.js';
+import { formView, formsHome, saveDraft, submitForm, replyToRequest, portalChangeRow, firstNameOf, idOf as formIdOf } from '../_lib/forms.js';
+import { accountLead, shownBusinesses, needsOf, accountRead, blockData, holdsClientItem, clientTick, CHECK, tasksOf, hidesRob } from '../_lib/portalAccount.js';
 import { layoutOf, lookOf } from '../_lib/portalBlocks.js';
 import { shareOp, shareView, shareable } from '../_lib/formShare.js';
 import { nextActionFor, resolveNextAction } from '../_lib/nextAction.js';
@@ -72,7 +72,7 @@ const PROJECTION = { business: 1, askFor: 1, 'showcase.displayName': 1, 'showcas
 const POST_PROJECTION = { leadId: 1, date: 1, kind: 1, status: 1, deleted: 1, archived: 1 };
 const ORDER_PROJECTION = { leadId: 1, status: 1, items: 1 };
 const SET_PROJECTION = { leadId: 1, title: 1, round: 1, status: 1, archived: 1, deleted: 1, token: 1, approvedDirectionId: 1, updatedAt: 1, directions: 1 };
-const PROJECT_PROJECTION = { leadId: 1, name: 1, kind: 1, packageId: 1, stage: 1, stages: 1, archived: 1, createdAt: 1, invoices: 1, schedule: 1, plan: 1, deliveredAt: 1, revisions: 1, deliverables: 1, links: 1, checklists: 1 };
+const PROJECT_PROJECTION = { leadId: 1, name: 1, kind: 1, packageId: 1, stage: 1, stages: 1, archived: 1, createdAt: 1, invoices: 1, schedule: 1, plan: 1, deliveredAt: 1, revisions: 1, deliverables: 1, links: 1, checklists: 1, stageNotes: 1 };
 /* The PIN hash, the same salt and digest as api/_routes/call-leads.js hashPin. */
 const hashPin = (pin) => createHash('sha256').update(`${sessionSecret()}:${pin}`).digest('base64url');
 const hmac = (v) => createHmac('sha256', sessionSecret()).update(String(v)).digest('base64url');
@@ -146,6 +146,15 @@ export async function portalAnswer(db, home, biz, { preview = false } = {}) {
   const refs = new Set(['contact', 'book', 'pay', 'meetings', ...acc.main.layout.tabs.flatMap(t => t.blocks.filter(x => x.type === 'card').map(x => x.ref))]);
   return { ...acc, client: read.client, cards: read.cards.filter(c => refs.has(c.id)), paid: read.paid };
 }
+/** Her Tasks screen's read (portal asks job): { tasks } for one business (accountLead, else null: the 404), the layout's "Show my
+ *  tasks to them" applied. The client's door and Rob's preview read it the same way; it stamps nothing. The GET answer itself
+ *  keeps its exact keys. */
+export async function portalTasks(db, home, biz) {
+  const lead = await accountLead(db, home, biz, PROJECTION);
+  if (!lead) return null;
+  const projects = await db.collection('projects').find({ leadId: String(lead._id) }).project(PROJECT_PROJECTION).limit(50).toArray();
+  return { tasks: tasksOf(lead, projects, { showRob: !hidesRob(layoutOf(lead, { check: CHECK })) }) };
+}
 /** The lead a preview reads: the same projection the door reads, by id, with a portal. */
 export async function portalLeadById(db, id) {
   const lead = await db.collection('call_leads').findOne({ _id: id, deleted: { $ne: true } }, { projection: PROJECTION });
@@ -166,6 +175,7 @@ export async function handler(req, res) {
 
   if (req.method === 'GET') {
     if (req.query?.view === 'times') return times(db, token, res);
+    if (req.query?.view === 'tasks') { const t = await portalTasks(db, home, biz); return t ? res.status(200).json(t) : notFound(res); }
     const answer = await portalAnswer(db, home, biz);
     return answer ? res.status(200).json(answer) : notFound(res);
   }
@@ -182,6 +192,7 @@ export async function handler(req, res) {
   if (b.action === 'review') return review(db, lead, b, res);
   if (b.action === 'form_get' || b.action === 'form_save' || b.action === 'form_submit' || b.action === 'form_reply') return formAction(db, lead, token, b, res);
   if (b.action === 'task_done') return taskDone(db, lead, token, b, res);
+  if (b.action === 'task_add') return taskAdd(db, lead, token, b, res);
   if (b.action === 'share_toggle' || b.action === 'share_pin_new' || b.action === 'share_view_pin') return shareAction(db, lead, token, b, res);
   if (b.action !== 'pin') return res.status(400).json({ error: 'unknown action' });
   if (lead !== home) return notFound(res); // the old PIN is the home lead's alone
@@ -418,7 +429,8 @@ async function review(db, lead, b, res) {
  * The lead is the session's (clientFor above), never a token or an id in the body; a form must be this client's, sent (or
  * answered and repeatable) and not deleted, or it is the same 404, except the client's own closed form, which is 409. Each action has its own limiter; the answers go through
  * sanitizeAnswers alone (api/_lib/forms.js); a push failure never undoes a write. */
-const FORM_LIMITS = { form_get: [120, HOUR, 'Give it a minute and try again.'], form_save: [60, HOUR, 'Give it a minute and try again.'], form_submit: [20, DAY_MS, 'That is a lot of forms for one day. Message me and I will sort it.'], form_reply: [30, DAY_MS, 'That is a lot of replies for one day. Message me and I will sort it.'] };
+/* Portal asks job: form_save is the autosave now (a second and a half after she stops typing), so 240 an hour; the screen still debounces. */
+const FORM_LIMITS = { form_get: [120, HOUR, 'Give it a minute and try again.'], form_save: [240, HOUR, 'Give it a minute and try again.'], form_submit: [20, DAY_MS, 'That is a lot of forms for one day. Message me and I will sort it.'], form_reply: [30, DAY_MS, 'That is a lot of replies for one day. Message me and I will sort it.'] };
 const FACTS_PROJECTION = { business: 1, askFor: 1, brand: 1, hours: 1, phone: 1, email: 1, address: 1, 'links.website': 1, 'showcase.website.url': 1, 'portal.hours': 1 };
 /* A form this client may open, or 'closed' for one of the client's own that Rob has closed (the forms link fix: the screen then says closed
  * and only that; another client's form, a draft, a deleted form and an id that does not exist are all the one null, the 404). */
@@ -447,10 +459,13 @@ async function formAction(db, lead, token, b, res) {
   const facts = await db.collection('call_leads').findOne({ _id: lead._id }, { projection: FACTS_PROJECTION });
   const who = { ...lead, ...(facts || {}), _id: lead._id };
   if (b.action === 'form_get') return res.status(200).json(await formView(db, who, form));
-  if (form.status === 'answered' && !form.allowRepeat) return res.status(409).json({ error: 'I already have your answers. Message me to change one.' });
   const groups = Array.isArray(b.groups) ? b.groups : [];
+  /* Portal asks job, Send changes: a collect form she already sent takes her changes on the same response, only when the screen
+     says so (resend: true). A plain second send stays the 409 (docs/FORMS-CONTRACT.md); a change form never resends. */
+  const resend = b.action === 'form_submit' && b.resend === true && form.mode === 'collect' && form.status === 'answered' && !form.allowRepeat;
+  if (form.status === 'answered' && !form.allowRepeat && !resend) return res.status(409).json({ error: 'I already have your answers. Message me to change one.' });
   if (b.action === 'form_save') return res.status(200).json({ ok: true, ...(await saveDraft(db, who, form, groups)) });
-  const r = await submitForm(db, who, form, groups);
+  const r = await submitForm(db, who, form, groups, Date.now(), { resend });
   return r.ok ? res.status(200).json(r) : res.status(r.status).json({ error: r.error, missing: r.missing || [] });
 }
 
@@ -502,4 +517,37 @@ async function taskDone(db, lead, token, b, res) {
   const item = lists.flatMap(l => l.items).find(it => it.id === itemId);
   if (b.done) await pushRob(db, lead, `${businessOf(lead)} ticked a task`, String(item?.text || '').slice(0, 160));
   return res.status(200).json({ ok: true, done: !!item?.done, doneAt: item?.doneAt || '' });
+}
+
+/* Add a task from her app (portal asks job): { action: 'task_add', biz, title, who: 'me' | 'rob' }. The lead is the business
+ * accountLead resolved for her session (the handler above), never an id in the body. The task lands in one list on that lead,
+ * "From <first name>" with the stable id fromclient, made once, through the task rule's addTask. Hers is client: true, so she
+ * can tick it; one for me is shared, never hers to tick, and pushes me once with no task text. Thirty a day per client. */
+const TASK_ADD_RATE = 30;
+export const FROM_CLIENT_LIST = 'fromclient';
+export const TASK_TITLE_MAX = 120;
+async function taskAdd(db, lead, token, b, res) {
+  const title = typeof b.title === 'string' ? plainText(b.title).replace(/\s+/g, ' ').trim() : '';
+  if (!title) return res.status(400).json({ error: 'Say what needs doing.' });
+  if (title.length > TASK_TITLE_MAX) return res.status(400).json({ error: `Keep it to ${TASK_TITLE_MAX} characters.` });
+  const who = b.who === 'me' || b.who === 'rob' ? b.who : '';
+  if (!who) return res.status(400).json({ error: 'Pick who is doing it.' });
+  const hit = await limited(db, 'ptaskadd', token, TASK_ADD_RATE, DAY_MS, res, 'That is a lot of tasks for one day. Message me and I will sort it.');
+  if (!hit) return undefined;
+  const col = db.collection('call_leads');
+  const full = await col.findOne({ _id: lead._id }, { projection: { checklists: 1, business: 1, askFor: 1, contactName: 1 } });
+  const first = firstNameOf(full || lead);
+  let lists = normalizeChecklists(full?.checklists || []);
+  if (!lists.some(l => l.id === FROM_CLIENT_LIST)) {
+    if (lists.length >= 10) return res.status(409).json({ error: 'That list is full.' });
+    lists = [...lists, { id: FROM_CLIENT_LIST, name: `From ${first || 'them'}`.slice(0, 80), templateId: '', items: [] }];
+  }
+  if ((lists.find(l => l.id === FROM_CLIENT_LIST)?.items || []).length >= 50) return res.status(409).json({ error: 'That list is full.' });
+  await hit();
+  const itemId = `ct${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
+  const task = { id: itemId, text: title, client: who === 'me', share: who === 'rob', addedBy: 'client', due: who === 'rob' ? todayFive() : '', source: 'manual' };
+  lists = addTask(lists, FROM_CLIENT_LIST, task);
+  await col.updateOne({ _id: lead._id }, { $set: { checklists: lists, updatedAt: new Date() } });
+  if (who === 'rob') await pushRob(db, lead, `${first || businessOf(lead)} added a task for you`, 'Open their tasks to see it.');
+  return res.status(200).json({ ok: true, task: { listId: FROM_CLIENT_LIST, itemId, text: title, who, done: false }, line: who === 'me' ? 'Added. It is on your list.' : 'Added. I will see it on my list.' });
 }

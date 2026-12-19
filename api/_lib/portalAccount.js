@@ -79,18 +79,21 @@ export function needsOf(lead, projects, settings, forms = [], now = Date.now(), 
 /** The pool, most urgent first: past due, then by due date, then anything with no date, each business's in its own order. */
 export const sortNeeds = (items) => items.map((x, i) => ({ x, i })).sort((a, b) => (Number(b.x.pastDue) - Number(a.x.pastDue)) || (a.x.due || '9999').localeCompare(b.x.due || '9999') || a.i - b.i).map(r => r.x);
 
-/* Her tasks and mine, for a Tasks block: hers are the items marked for her (she can tick them, by list and item id); mine are
- * the items I shared, read only, Up next, In progress (pinned) or Done. Only this lead and its open projects. */
-export function tasksOf(lead, projects) {
+/* Her tasks and mine, for a Tasks block and her Tasks screen: hers are the items marked for her (she can tick them, by list and
+ * item id); mine are the items I shared (and the ones she added for me, which are shared), read only, Up next, In progress
+ * (pinned) or Done. Only this lead and its open projects. showRob false ("Show my tasks to them" off) leaves mine out; a task I
+ * did not share never shows. */
+export function tasksOf(lead, projects, { showRob = true } = {}) {
   const mine = []; const rob = [];
   const take = (record, owner, project) => (Array.isArray(record?.checklists) ? record.checklists : []).forEach(l => (Array.isArray(l?.items) ? l.items : []).forEach(it => {
     if (!it || !str(it.text, 300)) return;
-    if (it.client) mine.push({ listId: str(l.id, 24), itemId: str(it.id, 24), project, text: str(it.text, 200), done: !!it.done, due: dueOf(it.due), owner });
-    else if (it.share) rob.push({ id: str(it.id, 24), text: str(it.text, 200), state: it.done ? 'done' : it.pinned ? 'progress' : 'next' });
+    const addedBy = it.addedBy === 'client' ? 'client' : '';
+    if (it.client) mine.push({ listId: str(l.id, 24), itemId: str(it.id, 24), project, text: str(it.text, 200), done: !!it.done, due: dueOf(it.due), owner, addedBy });
+    else if (it.share && showRob) rob.push({ id: str(it.id, 24), text: str(it.text, 200), state: it.done ? 'done' : it.pinned ? 'progress' : 'next', addedBy });
   }));
   take(lead, '', '');
   for (const p of clientProjects(lead, projects).filter(p => p.stage !== 'delivered')) take(p, str(p.name, 80), String(p._id));
-  return { mine: mine.slice(0, 50), rob: rob.slice(0, 30) };
+  return { mine: mine.slice(0, 50), rob: rob.slice(0, 30), showRob: !!showRob };
 }
 /** Each project and where it stands, for a Projects block: the name, the stage, how far along. Never an amount. */
 export function projectsOf(lead, projects) {
@@ -107,6 +110,9 @@ export function projectsOf(lead, projects) {
 export const holdsClientItem = (record, listId, itemId) => (Array.isArray(record?.checklists) ? record.checklists : []).some(l => l && String(l.id) === listId && (Array.isArray(l.items) ? l.items : []).some(it => it && String(it.id) === itemId && it.client === true));
 /** Her tick: done and doneAt on that one item of that one list, through the task rule's own setTaskDone; nothing else moves. */
 export const clientTick = (lists, listId, itemId, done, now = Date.now()) => normalizeChecklists(lists).map(l => (l.id === listId ? setTaskDone([l], itemId, done, now)[0] : l));
+
+/** Whether a layout turns "Show my tasks to them" off: a tasks block with hideRob. */
+export const hidesRob = (layout) => (Array.isArray(layout?.tabs) ? layout.tabs : []).some(t => (Array.isArray(t?.blocks) ? t.blocks : []).some(b => b && b.type === 'tasks' && b.hideRob === true));
 
 /** What a custom layout's live blocks read, beside the cards: forms with their state, the tasks, the projects. Only the kinds it uses. */
 export async function blockData(db, lead, projects, layout) {
@@ -128,7 +134,7 @@ export async function blockData(db, lead, projects, layout) {
       return { ...base, collect: true, collected: collectedOf(f, rows), ...(share ? { share: { on: share.on, link: share.link, pinRequired: share.pinRequired, shareable: shareable(f) } } : {}) };
     });
   }
-  if (types.has('tasks')) out.tasks = tasksOf(lead, projects);
+  if (types.has('tasks')) out.tasks = tasksOf(lead, projects, { showRob: !hidesRob(layout) });
   if (types.has('projects')) out.projects = projectsOf(lead, projects);
   return out;
 }
