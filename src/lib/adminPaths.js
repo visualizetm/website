@@ -28,4 +28,4 @@ export const isAppPath = (pathname) => { const p = String(pathname || ''); retur
  * (/admin/preview/... on localhost), its own small page, opened in a new tab from the CRM. */
 export const previewPath = (view, id) => `${IS_ADMIN_HOST ? '' : '/admin'}/preview/${view}/${encodeURIComponent(String(id || ''))}`;
 /* The portal builder: a business on the account (/b/:id), a built tab (/t/:id) and a form are preview paths too. */
-export const isPreviewPath = (pathname) => /^(\/admin)?\/preview\/(?:portal\/[A-Za-z0-9_-]{1,64}(?:\/b\/[A-Za-z0-9_-]{1,64})?(?:\/(?:project|money|files|you|t\/[A-Za-z0-9_-]{1,32}|forms\/[A-Za-z0-9_-]{1,64}))?|(?:planner|forms)\/[A-Za-z0-9_-]{1,64})\/?$/.test(String(pathname || ''));
+export const isPreviewPath = (pathname) => /^(\/admin)?\/preview\/(?:portal\/[A-Za-z0-9_-]{1,64}(?:\/b\/[A-Za-z0-9_-]{1,64})?(?:\/(?:project|money|files|you|tasks|t\/[A-Za-z0-9_-]{1,32}|forms\/[A-Za-z0-9_-]{1,64}))?|(?:planner|forms)\/[A-Za-z0-9_-]{1,64})\/?$/.test(String(pathname || ''));

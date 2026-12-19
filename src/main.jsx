@@ -97,8 +97,10 @@ function Maintenance() {
 
 // Admin data starts downloading with the entry, not after the shell chunk (Prompt 15): the session
 // check always, the five lists and settings when this device was signed in last time (vz_boot).
-/* The Call Room (/room) is not the admin: its page never asks an admin endpoint for anything, so nothing is warmed for it. */
-if ((IS_ADMIN_HOST || (IS_DEV_HOST && window.location.pathname.startsWith('/admin'))) && !isRoomPath(window.location.pathname)) {
+/* The Call Room (/room) is not the admin: its page never asks an admin endpoint for anything, so nothing is warmed for it.
+ * Nor is Rob's preview of a client's app (preview exact job): it reads only what her app reads, and the admin lists' GETs tidy
+ * as they read (submissions, settings), which a preview must never cause. */
+if ((IS_ADMIN_HOST || (IS_DEV_HOST && window.location.pathname.startsWith('/admin'))) && !isRoomPath(window.location.pathname) && !/\/preview\/(portal|planner|forms)\//.test(window.location.pathname)) {
   let hinted = false; try { hinted = localStorage.getItem('vz_boot') === '1'; } catch { /* private mode */ }
   warm(['/api/admin/session', ...(hinted ? ['/api/admin/call-leads', '/api/admin/submissions', '/api/admin/projects', '/api/admin/orders', '/api/admin/concept-sets', '/api/admin/settings'] : [])]);
 }

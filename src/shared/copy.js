@@ -777,7 +777,12 @@ export const COPY = {
       fileAsk: 'I have a file for you: ',
     },
     /* Rob's read only preview on the admin host (this line speaks to Rob). */
-    preview: { note: 'Preview as the client. Nothing here changes anything.', writeCard: 'They answer this from their panel. The buttons are hidden in this preview.', signIn: 'Sign in to the CRM to see the preview.' },
+    preview: { note: 'Preview as the client. Nothing here changes anything.', writeCard: 'They answer this from their panel. The buttons are hidden in this preview.', signIn: 'Sign in to the CRM to see the preview.',
+      /* Preview exact job: the frame page's bar (Rob's words) and the toast a write control shows in the preview. */
+      device: 'Device', devices: { phone: 'Phone 390', tablet: 'Tablet 768', computer: 'Computer 1440' }, portal: 'Portal', mainPortal: 'Main', tab: 'Tab', reload: 'Reload',
+      build: 'Build', readAt: (t) => `Read at ${t}`, shownAt: (n) => `Shown at ${n}%`, frameTitle: (n) => `${n}'s app as they see it`, frameLabel: 'Preview',
+      toast: (first, verb) => `Preview: ${first || 'They'} would ${verb} here. Nothing was sent or saved.`,
+      verbs: { pay: 'pay', send: 'send this', book: 'book this time', task: 'add this task', tick: 'tick this task', signOut: 'sign out', change: 'change this' } },
     /* The CRM's line about a client's code, on their portal section (Rob's words). */
     crm: {
       set: (when) => `Code: set ${when}`, notSet: 'Code: not set yet', locked: 'Locked, 10 wrong tries', soft: (m) => `Locked for ${m} more ${m === 1 ? 'minute' : 'minutes'} after 5 wrong tries`,
