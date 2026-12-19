@@ -410,6 +410,29 @@ for (const portal of PORTALS) {
     summary.push(line); console.log(line);
   }
 }
+/* Preview frame fix: the frame page fails loudly. The bare page posts preview-ready, so a good load never shows the line; a bare
+   page that never answers (what a header that blocks framing looks like from inside) shows it within eight seconds, with a link
+   to the same ?bare=1 URL. */
+{
+  const tag = 'frame ready line';
+  const dev = DEVICES.find(d => d.id === 'computer') || DEVICES[0];
+  const good = await session(dev, { her: false });
+  await go(good.page, `/admin/preview/portal/${HOME}`);
+  await good.page.locator('[data-preview-iframe]').first().waitFor({ timeout: 15000 }).catch(() => {});
+  await good.page.waitForTimeout(9500);
+  ok(await count(good.page.locator('[data-preview-iframe]')) === 1 && await count(good.page.locator('[data-preview-stuck]')) === 0, `${tag}: a load that posts preview-ready shows no fallback line after nine and a half seconds`);
+  await good.ctx.close();
+  const dead = await session(dev, { her: false });
+  await dead.page.route(/\/admin\/preview\/portal\/.*[?&]bare=1/, (r) => r.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html><title>blocked</title>' }));
+  await go(dead.page, `/admin/preview/portal/${HOME}`);
+  const src = await dead.page.locator('[data-preview-iframe]').first().getAttribute('src', { timeout: 15000 }).catch(() => '');
+  const early = await count(dead.page.locator('[data-preview-stuck]'));
+  await dead.page.locator('[data-preview-stuck]').first().waitFor({ timeout: 10000 }).catch(() => {});
+  const line = await text(dead.page.locator('[data-preview-stuck]'));
+  const href = await dead.page.locator('[data-preview-stuck] a').first().getAttribute('href').catch(() => '');
+  ok(early === 0 && line.trim() === 'The preview could not load. Open it in a new tab' && !!src && href === src && /[?&]bare=1$/.test(href), `${tag}: a bare page that never answers shows "${line.trim()}" linking ${href} (the iframe's ${src}; shown at once ${early})`);
+  await dead.ctx.close();
+}
 finish();
 
 function finish() {

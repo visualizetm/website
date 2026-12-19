@@ -21,6 +21,7 @@ const FORM_TAB = 'Form';
 const FAILED_TITLE = 'The preview did not load';
 const FAILED_LINE = 'Check the connection and try again.';
 const OPEN_CRM = 'Open the CRM';
+const READY_MS = 8000; // how long a load may take before the stage says the preview could not load
 
 export const DEVICES = { phone: { w: 390, h: 844 }, tablet: { w: 768, h: 1024 }, computer: { w: 1440, h: 900 } };
 const DEVICE_IDS = Object.keys(DEVICES);
@@ -130,6 +131,11 @@ export default function PreviewFrame({ id, prefix = '', pathBiz = '', pathTab = 
 
   /* Her app moved inside the iframe: the controls follow, the iframe is left where she is. */
   const frame = useRef(null);
+  /* Fail loudly (preview frame fix): the bare page posts { type: 'preview-ready' } once her app is up. If no ready message
+   * arrives within eight seconds of a load (a header that blocks framing, a crash) the stage says so with the bare URL to
+   * open in a new tab, never a blank box. */
+  const readyTimer = useRef(0);
+  const [stuck, setStuck] = useState(false);
   const follow = useCallback((pathname) => {
     const parts = pathParts(pathname, home);
     if (!parts) return;
@@ -139,6 +145,7 @@ export default function PreviewFrame({ id, prefix = '', pathBiz = '', pathTab = 
     const onMsg = (e) => {
       if (e.origin !== window.location.origin || !frame.current || e.source !== frame.current.contentWindow) return;
       if (e.data && e.data.type === 'vz-preview-path' && typeof e.data.path === 'string') follow(e.data.path);
+      if (e.data && e.data.type === 'preview-ready') { clearTimeout(readyTimer.current); setStuck(false); }
     };
     window.addEventListener('message', onMsg);
     return () => window.removeEventListener('message', onMsg);
@@ -147,6 +154,14 @@ export default function PreviewFrame({ id, prefix = '', pathBiz = '', pathTab = 
 
   /* The iframe loads what Rob picked; it is fixed per load (nav), so her own navigation never reloads it. */
   const src = useMemo(() => `${home}${biz ? `/b/${encodeURIComponent(biz)}` : ''}${tab === '/' ? '' : tab}?bare=1`, [nav, gen]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const framed = main.state === 'ready' || main.state === 'missing'; // the states that draw the iframe
+  useEffect(() => {
+    setStuck(false);
+    if (!framed) return undefined;
+    readyTimer.current = setTimeout(() => setStuck(true), READY_MS);
+    return () => clearTimeout(readyTimer.current);
+  }, [framed, nav]);
 
   /* Width only: the device's width against the room the stage has, never scaled up. */
   const fit = useRef(null);
@@ -216,6 +231,9 @@ export default function PreviewFrame({ id, prefix = '', pathBiz = '', pathTab = 
         </div>
       </header>
       <main className="pvf-stage" aria-label={P.frameTitle(name)}>
+        {stuck && framed ? (
+          <p className="pvf-stuck" role="alert" data-preview-stuck="">{P.stuck} <a href={src} target="_blank" rel="noopener noreferrer">{P.openTab}</a></p>
+        ) : null}
         <div className="pvf-fit" ref={fit}>{stage}</div>
       </main>
       <style>{uiStyles + frameStyles}</style>
@@ -239,6 +257,8 @@ const frameStyles = `
   .pvf-tag { margin: 0; font-size: var(--v-text-xs); color: var(--v-text-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
   .pvf-code { font-family: inherit; font-weight: var(--v-weight-semibold); color: var(--v-text); padding: 0 var(--v-space-1); border-radius: var(--v-radius-sm); background: var(--v-surface-2); }
   .pvf-stage { display: block; padding: var(--v-space-4) var(--v-space-3) var(--v-space-8); min-width: 0; }
+  .pvf-stuck { margin: 0 auto var(--v-space-3); max-width: 40rem; text-align: center; font-size: var(--v-text-md); color: var(--v-text); }
+  .pvf-stuck a { color: var(--v-text); text-decoration: underline; display: inline-flex; align-items: center; min-height: 44px; }
   .pvf-fit { width: 100%; min-width: 0; display: flex; justify-content: center; }
   .pvf-box { position: relative; flex: 0 0 auto; overflow: hidden; border: 1px solid var(--v-border-strong); border-radius: var(--v-radius-lg); background: var(--v-ground); box-shadow: var(--v-shadow-1); }
   .pvf-iframe { position: absolute; top: 0; left: 0; display: block; max-width: none; max-height: none; border: 0; background: var(--v-ground); transform-origin: 0 0; }

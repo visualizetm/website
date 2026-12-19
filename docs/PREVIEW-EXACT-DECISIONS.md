@@ -78,3 +78,16 @@ asks and forms on Main) reach custom layouts. Started 11:36 UTC, Dec 19, 2026. C
     the toast and sends or copies nothing. Show is enabled and shows the dots.
 12. The frame's bar scrolls with the page (no sticky header): the layout audit counted a sticky opaque bar over the page at 390
     as an overlay problem on both preview screens. Fixed in the layout, not the audit.
+13. Preview frame fix: production blocked its own frame. vercel.json's catch-all sent X-Frame-Options DENY and frame-ancestors
+    'none' on every response, the ?bare=1 page included, and `vite preview` applies no vercel.json header, so no local test saw it.
+    The Vercel docs do not say which of two matching header rules wins for one key, so the rules are made exclusive instead of
+    ordered: X-Frame-Options left the no-condition catch-all; it is DENY on every path of every host but the admin's (`missing`
+    host), DENY on the admin host's catch-all, whose source is now `/((?!preview/|admin/preview/).*)`, and SAMEORIGIN only on two
+    admin-host rules, `/preview/(.*)` and `/admin/preview/(.*)`, whose CSP is the admin CSP with frame-ancestors 'self' and no
+    other change (the build's sha256 pin is a replace over the whole file, so it moves the preview rule's hash too). The preview on
+    any other host keeps DENY and 'none'. scripts/headers-test.mjs (76 checks, in preship) resolves the rules as the platform
+    reads them and also asserts no header is set by two rules on one request; scripts/headers-guard-proof.mjs puts 4 faults back.
+14. The frame fails loudly: the bare page posts { type: 'preview-ready' } to the parent once, same origin only; the frame checks
+    event.origin and the source window. No ready message within eight seconds of a load (a blocked header, a crash) and the stage
+    shows one line, "The preview could not load. Open it in a new tab", the link being the iframe's own ?bare=1 URL. The parity
+    test holds both: a good load shows no line after nine and a half seconds, a bare page that never answers shows it.

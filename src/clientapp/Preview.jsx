@@ -29,6 +29,11 @@ function BarePortal({ pathname, ...props }) {
     if (!inFrame()) return;
     try { window.parent.postMessage({ type: 'vz-preview-path', path: pathname }, window.location.origin); } catch { /* the frame follows on load instead */ }
   }, [pathname]);
+  /* Preview frame fix: once, on mount, tell the frame page the app is up, so its eight second fallback stays away. */
+  useEffect(() => {
+    if (!inFrame()) return;
+    try { window.parent.postMessage({ type: 'preview-ready' }, window.location.origin); } catch { /* the frame shows its fallback */ }
+  }, []);
   return <PortalApp {...props} />;
 }
 
