@@ -37,3 +37,9 @@ Read docs/PORTAL-ASKS-DECISIONS.md first (the contracts). Newest entry last.
   at 390 (decision 27); Responses feel 16 states ok in both themes and motions; responses-ui 78, home-nextup, next-action,
   lint, hex 78, a11y on Responses and Home clean. Regression 25a and 25c identical on 942b95d and main (decision 28).
   Both feel audits restarted detached on the final build (dark, light; motion both; 40 minutes each).
+- 04:39 Feel audit, two detached runs on 5d67d39's build (AUDIT_MOTION=both, 40 minutes each, side by side): dark and
+  light each stopped at the limit (exit 124) at 232 rows, all of 390 normal (225) and the first 7 of 1280 normal;
+  reduce motion not reached. 33 gaps in each, the same list in both themes, every one also on main 942b95d (checked
+  state by state: main's run and AUDIT_ONLY reruns of docs-client, drafts, planner-sheet, room-lead, compose,
+  notifications-page). Gone since the first run: back-dashboard cls, both Responses states, Collected cls, Call Room's
+  list fit. The 390 layout audit is clean again on the final build.
