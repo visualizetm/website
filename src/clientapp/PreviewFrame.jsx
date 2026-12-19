@@ -226,7 +226,7 @@ export default function PreviewFrame({ id, prefix = '', pathBiz = '', pathTab = 
 const frameStyles = `
   html, body { background: var(--v-ground); }
   .pvf-root { min-height: 100vh; min-height: 100dvh; width: 100%; max-width: 100%; overflow-x: clip; background: var(--v-ground); color: var(--v-text); font-family: var(--v-font-body); }
-  .pvf-bar { position: sticky; top: 0; z-index: 20; display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--v-space-3) var(--v-space-4); padding: var(--v-space-3); background: var(--v-bar); border-bottom: 1px solid var(--v-border); }
+  .pvf-bar { position: relative; display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--v-space-3) var(--v-space-4); padding: var(--v-space-3); background: var(--v-bar); border-bottom: 1px solid var(--v-border); }
   .pvf-title { display: flex; flex-direction: column; justify-content: center; gap: var(--v-space-1); min-height: var(--v-tap); margin: 0; font-size: var(--v-text-md); font-weight: var(--v-weight-bold); line-height: 1.2; color: var(--v-text); }
   .pvf-name { font-size: var(--v-text-sm); font-weight: var(--v-weight-medium); color: var(--v-text-2); overflow-wrap: anywhere; }
   .pvf-controls { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--v-space-3); min-width: 0; max-width: 100%; }

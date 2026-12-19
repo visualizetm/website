@@ -76,3 +76,5 @@ asks and forms on Main) reach custom layouts. Started 11:36 UTC, Dec 19, 2026. C
     `.pa-steps`'s 8px won on the admin host, by the order the style sheets landed. Her Steps card is 4px tighter than before.
 11. The team link card in the preview draws Text it to my team as her sms: link and Copy as her button, both enabled; a tap shows
     the toast and sends or copies nothing. Show is enabled and shows the dots.
+12. The frame's bar scrolls with the page (no sticky header): the layout audit counted a sticky opaque bar over the page at 390
+    as an overlay problem on both preview screens. Fixed in the layout, not the audit.

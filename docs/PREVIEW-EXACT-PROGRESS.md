@@ -22,3 +22,6 @@
 - 12:39 preview-parity-guard-proof: baseline passing, all 4 cuts caught. On the final build: parity 9 of 9 (388 checks),
   client-app-ui-test 136, portal-builder-ui-test 140, portal-desk-test 163, sharon-walk 75. Preship rerun with PW_CHROME (the
   first run could not find the browser).
+- 13:02 Preship (with PW_CHROME) hit its 28 minute timeout inside layout-audit; before that it found the frame's sticky bar as
+  an overlay at 390 on the two preview screens. The bar no longer sticks; AUDIT_ONLY=marketing at 390 and 1280: both screens ok.
+- 13:12 Over the 90 minute budget: the full preship, its gesture, chrome, empty and docs audits, were not rerun to the end.
