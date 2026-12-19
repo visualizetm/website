@@ -25,3 +25,9 @@
 - 13:02 Preship (with PW_CHROME) hit its 28 minute timeout inside layout-audit; before that it found the frame's sticky bar as
   an overlay at 390 on the two preview screens. The bar no longer sticks; AUDIT_ONLY=marketing at 390 and 1280: both screens ok.
 - 13:12 Over the 90 minute budget: the full preship, its gesture, chrome, empty and docs audits, were not rerun to the end.
+- 13:22 Preview frame fix pushed (5b127b1); production headers confirmed with curl (preview SAMEORIGIN and 'self', / DENY and 'none').
+- 13:41 Preship rerun, PARTIAL and stopped: each check detached with its own 10 minute limit, one at a time. layout-audit at 320
+  ran twice before this: 262 views, no failures, then cut at 10 minutes (exit 124), and a second try at 13:28 reached 256 views,
+  no failures, before its 10 minute cut. The next try and the other widths (390, 430, 768, 1280), gesture-test, chrome-audit,
+  empty-audit, docs-editor-audit and docs-flow-audit did not run: the queue was stopped for the inline forms job, whose milestone
+  5 runs the full gate on its final code. No result here stands for those checks.
