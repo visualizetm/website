@@ -17,7 +17,7 @@
  * modules, so nobody sees a change until Rob edits. Reset to default is an unset of portal.layout and nothing else. */
 import { PORTAL_MODULES, portalStateOf, portalBusiness, portalBrandHex } from './portalModules.js';
 
-export const LAYOUT_CAPS = { tabs: 4, blocks: 30, tabName: 20, title: 80, text: 400, label: 40, url: 600, ref: 64, greet: 80, intro: 200, short: 40, initials: 3, status: 80, templates: 20, templateName: 60, steps: 8, stepsMin: 2, step: 40 };
+export const LAYOUT_CAPS = { tabs: 4, blocks: 30, tabName: 20, title: 80, text: 400, label: 40, url: 600, ref: 64, greet: 80, intro: 200, short: 40, initials: 3, status: 80, templates: 20, templateName: 60, steps: 8, stepsMin: 2, step: 40, stepLine: 160 };
 export const TAB_ICONS = ['home', 'tasks', 'money', 'files', 'calls', 'project', 'star'];
 /** The Untitled UI glyph each tab icon draws. */
 export const TAB_ICON_GLYPH = { home: 'Home02', tasks: 'CheckSquare', money: 'CurrencyDollar', files: 'Folder', calls: 'PhoneCall01', project: 'Briefcase01', star: 'Star01' };
@@ -113,10 +113,13 @@ export function sanitizeBlock(raw, { kind = 'business', check = {} } = {}) {
   if (type === 'form') { const ref = refOf(b.ref); return ref ? { ...out, ref } : null; }
   /* Steps (portal fixes, M2): two to eight labels of forty characters and the step they are on (0 based, kept inside the list). */
   if (type === 'steps') {
-    const steps = (Array.isArray(b.steps) ? b.steps : []).map(x => line(x, LAYOUT_CAPS.step)).filter(Boolean).slice(0, LAYOUT_CAPS.steps);
+    /* Preview exact job: an optional line per step (lines, aligned to steps, LAYOUT_CAPS.stepLine each), kept only when one is set. */
+    const rawLines = Array.isArray(b.lines) ? b.lines : [];
+    const pairs = (Array.isArray(b.steps) ? b.steps : []).map((x, i) => [line(x, LAYOUT_CAPS.step), line(rawLines[i], LAYOUT_CAPS.stepLine)]).filter(pr => pr[0]).slice(0, LAYOUT_CAPS.steps);
+    const steps = pairs.map(pr => pr[0]); const lines = pairs.map(pr => pr[1]);
     if (steps.length < LAYOUT_CAPS.stepsMin) return null;
     const n = Math.trunc(Number(b.current));
-    return { ...out, text: '', steps, current: Number.isFinite(n) ? Math.min(Math.max(n, 0), steps.length - 1) : 0 };
+    return { ...out, text: '', steps, ...(lines.some(Boolean) ? { lines } : {}), current: Number.isFinite(n) ? Math.min(Math.max(n, 0), steps.length - 1) : 0 };
   }
   /* Portal asks job: "Show my tasks to them" is on unless Rob turns it off, stored inverted and only when true. */
   if (type === 'tasks') return b.hideRob === true ? { ...out, hideRob: true } : out;

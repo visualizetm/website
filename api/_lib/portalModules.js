@@ -28,6 +28,8 @@ export const stageNoteOf = (p, id) => str(p?.stageNotes && typeof p.stageNotes =
 /** One stage's date, only from a stamp already on the project: the start for the first stage, the delivery for delivered. Never invented. */
 const stageAtOf = (p, id, i) => { const v = i === 0 ? p?.createdAt : id === 'delivered' ? p?.deliveredAt : ''; const t = Date.parse(v instanceof Date ? v.toISOString() : String(v || '')); return Number.isNaN(t) ? '' : new Date(t).toISOString(); };
 const str = (v, max) => String(v ?? '').trim().slice(0, max);
+/** A project's stages for her, each { id, label, line, at }: the Project tab's card and a projects block read the same list. */
+export const projectStagesOf = (p) => (Array.isArray(p?.stages) && p.stages.length ? p.stages : stagesFor(p?.kind)).map((id, i) => ({ id: str(id, 20), label: STAGE_LABELS[id] || str(id, 20), line: stageNoteOf(p, id), at: stageAtOf(p, id, i) }));
 const hexOf = (v) => { const raw = v && typeof v === 'object' ? v.hex : v; const m = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(String(raw ?? '').trim()); return m ? `#${(m[1].length === 3 ? m[1].split('').map(c => c + c).join('') : m[1]).toLowerCase()}` : ''; };
 /** The first brand colour on the record, as a hex or ''. The same reading as src/shared/color.js brandHexOf. */
 export const portalBrandHex = (client) => { const b = client?.brand || {}; for (const c of [b.primary, ...(Array.isArray(b.colors) ? b.colors : [])]) { const h = hexOf(c); if (h) return h; } return ''; };
@@ -366,7 +368,7 @@ export const PORTAL_MODULES = [
     resolve(client, projects) {
       const p = newestActiveProject(client, projects) || clientProjects(client, projects).filter(x => x.kind !== 'retainer').sort((a, b) => (Date.parse(b.deliveredAt || b.createdAt || '') || 0) - (Date.parse(a.deliveredAt || a.createdAt || '') || 0))[0];
       if (!p) return null;
-      const stages = (Array.isArray(p.stages) && p.stages.length ? p.stages : stagesFor(p.kind)).map((id, i) => ({ id: str(id, 20), label: STAGE_LABELS[id] || str(id, 20), line: stageNoteOf(p, id), at: stageAtOf(p, id, i) }));
+      const stages = projectStagesOf(p);
       /* What you get (`included`, never the raw `deliverables`, a forbidden key): the project's deliverables as a checklist (the label and done, never the file link, which is the files card's
        * and waits for the last payment); Your website: the live address on a web project. */
       const included = (Array.isArray(p.deliverables) ? p.deliverables : []).filter(d => d && str(d.label, 120)).slice(0, 40).map(d => ({ label: str(d.label, 120), done: !!d.done }));

@@ -16,7 +16,7 @@ import { COPY } from '../shared/copy';
 import {
   accountOf, linkable, businessDraft, mainDraft, saveBody, draftKey, canAddTab, addTab, renameTab, deleteTab, canAddBlock, newBlock, addBlock,
   updateBlock, removeBlock, moveBlock, setAction, blockRow, blockGroups, actionOptions, cardOptions, lookFields, swatchesFor, templatesFor,
-  fromTemplate, asTemplate, previewRel, stepsSet, blockHidden,
+  fromTemplate, asTemplate, previewRel, stepsSet, stepAdd, stepRemove, stepLineSet, stepLinesOf, blockHidden,
 } from '../lib/portalBuilder';
 
 /* The portal builder (/clients/:id/portal, a sub screen of the record; docs/PORTAL-DESIGN.md, "The builder"). Rob builds every
@@ -28,6 +28,9 @@ import {
  * tab on screen after each save); a phone opens it from Preview in the top bar. */
 const C = COPY.portalBuilder;
 const FIX_LABEL = { review: C.fixReview, files: C.fixFiles, form: C.fixForm, call: C.fixCall };
+/* Preview exact job: a Steps block's line per step (Rob's words; the lead may move these into COPY.portalBuilder). */
+const STEP_LINE_MAX = LAYOUT_CAPS.stepLine || 160;
+const STEP_LINE = { label: 'What happens in this step', hint: (n) => `Optional. They see it when they tap this step. ${n} of ${STEP_LINE_MAX}` };
 const CALL = '/api/admin/call-leads';
 const SPLIT = '(min-width: 1100px)';
 
@@ -112,20 +115,25 @@ function TabSheet({ open, onClose, tab, canDelete, onSet, onDelete }) {
   );
 }
 
-/* The Steps block (portal fixes, M2): each label on its own line, two to eight, and the step they are on. */
+/* The Steps block (portal fixes, M2): each label on its own line, two to eight, and the step they are on. Under each label, one
+   optional line (preview exact job): what happens in that step, which they read when they tap it; it moves with its step. */
 function StepsEdit({ b, onSet }) {
   const steps = Array.isArray(b.steps) ? b.steps : [];
+  const lines = stepLinesOf(b);
   const set = (p) => onSet(stepsSet(b, p));
   return (
     <fieldset className="ptb-steps" data-edit="steps">
       <legend className="v-field-label">{C.stepsLabel}</legend>
       {steps.map((st, i) => (
-        <Row key={i} gap={2} className="ptb-step-row">
-          <Input label={C.stepN(i + 1)} value={st} maxLength={LAYOUT_CAPS.step} onChange={(e) => set({ steps: steps.map((x, j) => (j === i ? e.target.value : x)) })} className="ptb-step-in" />
-          {steps.length > 2 && <IconButton icon="Trash01" label={C.stepRemove(i + 1)} title={C.stepRemove(i + 1)} variant="ghost" onClick={() => set({ steps: steps.filter((_, j) => j !== i), current: b.current > i ? b.current - 1 : b.current })} />}
-        </Row>
+        <div key={i} className="ptb-step">
+          <Row gap={2} className="ptb-step-row">
+            <Input label={C.stepN(i + 1)} value={st} maxLength={LAYOUT_CAPS.step} onChange={(e) => set({ steps: steps.map((x, j) => (j === i ? e.target.value : x)) })} className="ptb-step-in" />
+            {steps.length > 2 && <IconButton icon="Trash01" label={C.stepRemove(i + 1)} title={C.stepRemove(i + 1)} variant="ghost" onClick={() => onSet(stepRemove(b, i))} />}
+          </Row>
+          <Textarea label={STEP_LINE.label} rows={2} value={lines[i] || ''} maxLength={STEP_LINE_MAX} hint={STEP_LINE.hint((lines[i] || '').length)} onChange={(e) => onSet(stepLineSet(b, i, e.target.value))} className="ptb-step-line" data-edit="step-line" />
+        </div>
       ))}
-      {steps.length < LAYOUT_CAPS.steps && <Button variant="ghost" icon="Plus" onClick={() => set({ steps: [...steps, `Step ${steps.length + 1}`] })} className="ptb-step-add">{C.stepAdd}</Button>}
+      {steps.length < LAYOUT_CAPS.steps && <Button variant="ghost" icon="Plus" onClick={() => onSet(stepAdd(b))} className="ptb-step-add">{C.stepAdd}</Button>}
       <Select label={C.stepNow} value={String(b.current || 0)} onChange={(e) => set({ current: Number(e.target.value) })} options={steps.map((st, i) => ({ id: String(i), label: `${i + 1}. ${st || C.stepN(i + 1)}` }))} className="ptb-step-now" />
     </fieldset>
   );
@@ -670,6 +678,8 @@ const pbStyles = `
   .ptb-hidden { display: flex; flex-wrap: wrap; align-items: center; gap: var(--v-space-2); padding: var(--v-space-3); border-radius: var(--v-radius-md); background: var(--v-surface-2); }
   .ptb-hidden-t { margin: 0; flex: 1 1 180px; font-size: var(--v-text-sm); line-height: var(--v-lh-sm); color: var(--v-text-2); }
   .ptb-steps { display: flex; flex-direction: column; gap: var(--v-space-2); margin: 0; padding: 0; border: 0; min-width: 0; }
+  .ptb-step { display: grid; gap: var(--v-space-2); }
+  .ptb-step + .ptb-step { padding-top: var(--v-space-2); border-top: 1px solid var(--v-border); }
   .ptb-step-row { align-items: flex-end; }
   .ptb-step-row > :first-child { flex: 1 1 auto; min-width: 0; }
   .ptb-row-moves { position: relative; z-index: 2; flex: 0 0 auto; display: flex; gap: var(--v-space-1); }

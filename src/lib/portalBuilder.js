@@ -196,9 +196,30 @@ export function previewRel(acct, which, layout, tabId, custom = false) {
   return acct.hasMain ? `/b/${encodeURIComponent(which)}${tabPart}` : tabPart;
 }
 
-/* The Steps block's edits (portal fixes, M2): labels kept to two to eight, the current step kept inside them. */
-export function stepsSet(b, { steps, current } = {}) {
+/* The Steps block's edits (portal fixes, M2): labels kept to two to eight, the current step kept inside them. A block with lines
+   (preview exact job, contract 7: one line per step, at most 160 characters) keeps them aligned to the steps; a block without
+   any gets none, so an old block's edit is exactly what it was. */
+const STEP_LINE = LAYOUT_CAPS.stepLine || 160;
+/** The block's lines, one per step ('' where Rob wrote none). */
+export const stepLinesOf = (b) => (Array.isArray(b?.steps) ? b.steps : []).map((_, i) => (Array.isArray(b?.lines) ? String(b.lines[i] ?? '') : ''));
+export function stepsSet(b, { steps, current, lines } = {}) {
   const list = (Array.isArray(steps) ? steps : Array.isArray(b?.steps) ? b.steps : []).map(x => String(x ?? '').slice(0, 40)).slice(0, 8);
   const n = Math.trunc(Number(current ?? b?.current ?? 0));
-  return { steps: list, current: Math.min(Math.max(Number.isFinite(n) ? n : 0, 0), Math.max(list.length - 1, 0)) };
+  const out = { steps: list, current: Math.min(Math.max(Number.isFinite(n) ? n : 0, 0), Math.max(list.length - 1, 0)) };
+  const src = Array.isArray(lines) ? lines : Array.isArray(b?.lines) ? b.lines : null;
+  if (src) out.lines = list.map((_, i) => String(src[i] ?? '').slice(0, STEP_LINE));
+  return out;
 }
+/** Add a step at the end: its label, and an empty line beside it when the block has lines. */
+export function stepAdd(b) {
+  const steps = Array.isArray(b?.steps) ? b.steps : [];
+  return stepsSet(b, { steps: [...steps, `Step ${steps.length + 1}`], lines: Array.isArray(b?.lines) ? [...stepLinesOf(b), ''] : undefined });
+}
+/** Take step i out: its line goes with it, and the current step stays on the same label where it can. */
+export function stepRemove(b, i) {
+  const steps = Array.isArray(b?.steps) ? b.steps : [];
+  const cur = Number(b?.current) || 0;
+  return stepsSet(b, { steps: steps.filter((_, j) => j !== i), current: cur > i ? cur - 1 : cur, lines: Array.isArray(b?.lines) ? stepLinesOf(b).filter((_, j) => j !== i) : undefined });
+}
+/** Write step i's line. */
+export const stepLineSet = (b, i, v) => stepsSet(b, { lines: stepLinesOf(b).map((x, j) => (j === i ? String(v ?? '') : x)) });

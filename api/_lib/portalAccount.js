@@ -20,7 +20,8 @@ import { safeUrl } from './url.js';
 import { ownUpload } from './forms.js';
 import { setTaskDone, normalizeChecklists } from './taskRules.js';
 import { sanitizeLayout, sanitizeLook, sanitizeMain, sanitizeTemplates, defaultMain, lookOf, layoutOf } from './portalBlocks.js';
-import { portalModuleOf, portalStateOf, clientProjects, codeIsSet, stagesFor, newestActiveProject } from './portalModules.js';
+import { portalModuleOf, portalStateOf, clientProjects, codeIsSet, stagesFor, newestActiveProject, projectStagesOf } from './portalModules.js';
+import { answeredCount } from './formFields.js';
 
 export const CHECK = { url: (v) => safeUrl(v, 600), file: ownUpload };
 export const MAX_BUSINESSES = 6;
@@ -59,7 +60,7 @@ const dueOf = (v) => (DAY.test(String(v || '')) ? String(v).slice(0, 10) : '');
  * a form's estimate (estimateMin, set in Rob's builder) puts the minutes on its button. */
 export const payNeedTitle = (label, amountText) => (/deposit/i.test(String(label || '')) && amountText ? `Pay the ${amountText} deposit` : `Pay: ${str(label, 120) || amountText || 'your invoice'}`);
 const estimateOf = (f) => { const n = Number(f?.estimateMin); return Number.isInteger(n) && n >= 1 && n <= 120 ? n : 0; };
-export function needsOf(lead, projects, settings, forms = [], now = Date.now(), meeting = null) {
+export function needsOf(lead, projects, settings, forms = [], now = Date.now(), meeting = null, drafts = []) {
   const look = lookOf(lead); const biz = String(lead._id);
   const tag = { biz, initials: look.initials, color: look.color, short: look.short };
   const out = [];
@@ -73,7 +74,9 @@ export function needsOf(lead, projects, settings, forms = [], now = Date.now(), 
   }
   /* Portal fixes M1: a call within the next day (nextMeetingOf, the one rule) is on her list too, Join when it has a link. */
   if (meeting && on('meetings') && Date.parse(meeting.at) - now < NEEDS_CALL_MS) out.push({ ...tag, id: 'call', kind: 'meeting', title: meeting.join ? 'Join the call' : 'Take my call', verb: meeting.join ? 'Join' : 'See the call', due: String(meeting.at).slice(0, 10), pastDue: false, at: String(meeting.at), join: meeting.join || '', phoneCall: !!meeting.phoneCall });
-  for (const f of forms) if (f && f.status === 'sent') out.push({ ...tag, id: `f-${String(f._id)}`, kind: 'form', title: `Fill in: ${str(f.title, 120)}`, verb: estimateOf(f) ? `Start · ${estimateOf(f)} min` : 'Start', estimateMin: estimateOf(f), due: dueOf(f.dueAt), pastDue: !!(dueOf(f.dueAt) && Date.parse(f.dueAt) < now), ref: String(f._id) });
+  /* Preview exact job: an ask is on her list by its question's form, and each says how far she is ("n of m answered", her draft). */
+  const draftOf = new Map((Array.isArray(drafts) ? drafts : []).map(d => [String(d.formId), d.answers]));
+  for (const f of forms) if (f && f.status === 'sent') out.push({ ...tag, id: `f-${String(f._id)}`, kind: 'form', title: `Fill in: ${str(f.title, 120)}`, verb: estimateOf(f) ? `Start · ${estimateOf(f)} min` : 'Start', estimateMin: estimateOf(f), due: dueOf(f.dueAt), pastDue: !!(dueOf(f.dueAt) && Date.parse(f.dueAt) < now), ref: String(f._id), ask: f.kind === 'ask', ...answeredCount(f, draftOf.get(String(f._id)) || []) });
   return out;
 }
 /** The pool, most urgent first: past due, then by due date, then anything with no date, each business's in its own order. */
@@ -102,7 +105,8 @@ export function projectsOf(lead, projects) {
     const stages = Array.isArray(p.stages) && p.stages.length ? p.stages : stagesFor(p.kind);
     const at = Math.max(0, stages.indexOf(p.stage)); const last = stages.length - 1;
     const done = p.stage === 'delivered' || !!p.deliveredAt;
-    return { name: str(p.name, 80) || 'Your project', stage: done ? 'Delivered' : `${String(p.stage || 'kickoff')[0].toUpperCase()}${String(p.stage || 'kickoff').slice(1)}`, pct: done ? 100 : last > 0 ? Math.round((at / last) * 100) : 0, current: !!now && String(now._id) === String(p._id) };
+    /* Preview exact job: the same stages the Project tab draws (projectStagesOf), so a projects block taps through them too. */
+    return { name: str(p.name, 80) || 'Your project', stage: done ? 'Delivered' : `${String(p.stage || 'kickoff')[0].toUpperCase()}${String(p.stage || 'kickoff').slice(1)}`, pct: done ? 100 : last > 0 ? Math.round((at / last) * 100) : 0, current: !!now && String(now._id) === String(p._id), stageId: str(p.stage, 20), stages: projectStagesOf(p) };
   });
 }
 
@@ -146,6 +150,7 @@ export async function accountRead(db, home, businesses, perBusiness) {
   return {
     account: {
       greet: main.greet, intro: main.intro,
+      ...(perBusiness.find(x => x.review)?.review ? { review: perBusiness.find(x => x.review).review } : {}),
       businesses: businesses.map((b, i) => ({ id: String(b._id), look: lookOf(b), needsCount: perBusiness[i].needs.length })),
       needs: needs.slice(0, 40).map(({ listId, itemId, project, ...n }) => ({ ...n, ...(n.kind === 'task' ? { listId, itemId, project } : {}) })),
     },

@@ -179,6 +179,11 @@ console.log('\nM2. Portal fixes: the Steps block, the short name, unready blocks
   eq(one({ id: 's5', type: 'steps', steps: ['A', 'B'], current: -4 })?.current, 0, 'Steps: a negative current is the first');
   ok(!('<b>' + '').includes('x') && one({ id: 's6', type: 'steps', steps: ['<b>One</b>', 'Two'] })?.steps[0] === 'One', 'Steps: no markup in a label');
   ok(S.blockKindLine({ type: 'steps', steps: ['A', 'B', 'C'], current: 1 }) === 'Steps: 2 of 3', 'Steps: Rob\'s row says where they are');
+  /* Preview exact job: an optional line per step, aligned to the steps, 160 each, kept only when one is set. */
+  const sl = one({ id: 's7', type: 'steps', steps: ['Paperwork', ' ', 'Insurance', 'Trucks'], lines: ['Sign the lease', 'dropped with its blank step', 'y'.repeat(300), '<i>Pick</i> them'], current: 1 });
+  eq(sl && { steps: sl.steps, lines: sl.lines.map(x => x.length), last: sl.lines[2] }, { steps: ['Paperwork', 'Insurance', 'Trucks'], lines: [14, 160, 9], last: 'Pick them' }, 'Steps lines: aligned when a blank step drops, cut at 160, no markup');
+  ok(!('lines' in (one({ id: 's8', type: 'steps', steps: ['A', 'B'], lines: ['', ' '] }) || {})), 'Steps lines: none set is no lines key');
+  ok(S.LAYOUT_CAPS.stepLine === 160, 'Steps lines: the cap is 160');
   eq(PB.newBlock('steps').steps.length, 3, 'a new Steps block starts with three labels');
   eq(PB.stepsSet({ steps: ['A', 'B', 'C'], current: 2 }, { steps: ['A', 'B'] }), { steps: ['A', 'B'], current: 1 }, 'removing a step keeps current inside the list');
   eq(S.shortNameOf('Parker Trucking, LLC'), 'Parker Trucking', 'short name: , LLC goes');

@@ -13,15 +13,19 @@ const P = COPY.clientApp.progress;
 
 /* Where we are (portal asks, part 5): the kit's bar fills with the motion tokens (still under Reduce motion), and each stage is a
  * button that opens one panel under the list with Rob's line for that stage and its own stamped date (stagePanel); a stage with no
- * stamp shows no date, never an invented one. */
-function Progress({ p, bar }) {
+ * stamp shows no date, never an invented one. StageProgress is the list and the panel alone, drawn from a plain project
+ * { name, line?, stages, stage } (stage the stage id), so a projects block on a layout draws exactly what this tab draws
+ * (preview exact job). `head` false leaves out the name line and the bar when the row above already shows them. */
+export function StageProgress({ p, head = true }) {
   const [open, setOpen] = useState('');
   const panelId = useId();
+  const bar = projectBar(p);
+  if (!bar) return null;
   const panel = open ? stagePanel(p, open) : null;
   return (
-    <Section id="where" title="Where we are" mod="progress">
-      <p className="pa-line">{p.name}{p.line ? `: ${p.line}` : ''}</p>
-      <ProgressBar value={bar.pct} label={P.now(bar.now)} className="pa-prog-bar" />
+    <>
+      {head && <p className="pa-line">{p.name}{p.line ? `: ${p.line}` : ''}</p>}
+      {head && <ProgressBar value={bar.pct} label={P.now(bar.now)} className="pa-prog-bar" />}
       <ol className="pa-prog" aria-label={P.stages}>
         {bar.segments.map(s => (
           <li key={s.id}>
@@ -44,18 +48,27 @@ function Progress({ p, bar }) {
           </>
         )}
       </div>
+    </>
+  );
+}
+
+function Progress({ p }) {
+  return (
+    <Section id="where" title="Where we are" mod="progress">
+      <StageProgress p={p} />
     </Section>
   );
 }
 
 function Approval({ a }) {
-  const { post, toast, reload, openSheet, readOnly } = usePortal();
+  const { post, toast, reload, openSheet } = usePortal();
   const [side, setSide] = useState('front');
   const [asking, setAsking] = useState(false);
   const front = safeHref(a.url); const back = safeHref(a.back);
   const shown = side === 'back' && back ? back : front;
   const approve = async () => {
     const r = await post({ action: 'approve', id: a.id, decision: 'approved' });
+    if (r.preview) return true; // Rob's preview: post showed its own toast and sent nothing; the dialog closes, nothing moves
     if (r.ok) { toast.success(`Approved. I'll take it from here.`); reload(); return true; }
     toast.error(r.status === 429 ? 'That is a lot of answers. Give it an hour.' : r.status === 409 ? 'That one is already answered.' : 'That did not go through. Try again.');
     return false;
@@ -67,19 +80,17 @@ function Approval({ a }) {
         <figure className="pa-art img-fit img-fit--16x10 img-fit--contain"><img src={shown} width="800" height="500" alt={`${a.label}${back ? `, ${side}` : ''}`} loading="lazy" decoding="async" /></figure>
       ) : front ? <RowLink href={front} icon="Image01" title="Open the artwork" line="Opens in a new tab" trailing={<Icon icon="LinkExternal01" size="var(--v-icon-sm)" />} /> : null}
       {back && isImageUrl(back) && <SegmentedControl label={`${a.label}: which side`} value={side} onChange={setSide} options={[{ id: 'front', label: 'Front' }, { id: 'back', label: 'Back' }]} full />}
-      {!readOnly && (
-        <div className="pa-actions">
-          <Button icon="Check" onClick={() => setAsking(true)}>Approve</Button>
-          <Button variant="secondary" onClick={() => openSheet('change', { area: `ap:${a.id}` })}>Ask for a change</Button>
-        </div>
-      )}
+      <div className="pa-actions">
+        <Button icon="Check" onClick={() => setAsking(true)}>Approve</Button>
+        <Button variant="secondary" onClick={() => openSheet('change', { area: `ap:${a.id}` })}>Ask for a change</Button>
+      </div>
       <ConfirmDialog open={asking} onClose={() => setAsking(false)} onConfirm={async () => { const ok = await approve(); if (ok) setAsking(false); }} title={`Approve ${a.label}?`} body="This one is final: once it goes, I start on it." confirmLabel="Yes, approve it" cancelLabel="Not yet" />
     </li>
   );
 }
 
 export default function Project({ only = null }) {
-  const { byId, openSheet, readOnly } = usePortal();
+  const { byId, openSheet } = usePortal();
   const show = (...ids) => !only || ids.some(i => only.includes(i)); // a card block shows one module's section (portal builder)
   const items = Array.isArray(byId.approvals?.items) ? byId.approvals.items : [];
   const pending = items.filter(a => a.status === 'pending');
@@ -98,7 +109,7 @@ export default function Project({ only = null }) {
           <ul className="pa-list pa-appr-list">{pending.map(a => <Approval key={a.id} a={a} />)}</ul>
         </Section>
       )}
-      {show('progress') && bar && <Progress p={p} bar={bar} />}
+      {show('progress') && bar && <Progress p={p} />}
       {show('revisions') && rev && Number(rev.max) > 0 && (
         <Section id="rev" title="Revisions" mod="revisions">
           <p className="pa-big">{rev.used} of {rev.max} rounds used</p>
@@ -117,7 +128,7 @@ export default function Project({ only = null }) {
           <p className="pa-line pa-url">{site.replace(/^https?:\/\//, '').replace(/\/$/, '')}</p>
           <div className="pa-actions">
             <Button href={site} target="_blank" rel="noreferrer" iconEnd="LinkExternal01">Visit site</Button>
-            {!readOnly && <Button variant="secondary" onClick={() => openSheet('change', { area: 'website' })}>Request a change</Button>}
+            <Button variant="secondary" onClick={() => openSheet('change', { area: 'website' })}>Request a change</Button>
           </div>
           {recent.length > 0 && <ul className="pa-list">{recent.map(r => <li key={r.id} className="pa-row pa-row--static"><span className="pa-row-text"><span className="pa-row-title">{r.text}</span><span className="pa-row-line">{shortDate(r.at)}{r.image ? ', with a picture' : ''}</span></span><span className={`pa-tag${r.done ? ' is-done' : ''}`}>{r.done ? 'Done' : 'Open'}</span></li>)}</ul>}
         </Section>
