@@ -9,6 +9,8 @@ import DocRow from '../docs/DocRow';
 import { COPY } from '../../shared/copy';
 import { completePatch, taskDueLabel, isOverdue } from '../../lib/taskWrite';
 import { safeHref } from '../../lib/safeUrl';
+import { onPortalCount } from '../../lib/portalTasks';
+import { usePushRel } from '../../shell/nav-history';
 
 /* The workspace (client page workspace redesign, section 2): four cards,
  * one per thing Rob does for a client. Each shows a status line, a tiny
@@ -146,6 +148,10 @@ export default function WorkspaceCards({ rec }) {
   const sc = showcaseStatus(lead);
   const pl = plannerStatus(shell?.posts || [], lead);
   const tk = tasksStatus(lead, 2);
+  const pushRel = usePushRel();
+  /* Portal tasks (inline forms job): a client with a portal has one way into the page that picks what shows on it. */
+  const hasPortal = !readOnly && !!(lead?.portal?.token || lead?.portal?.homeId);
+  const portalCount = hasPortal ? onPortalCount(lead, shell?.projects || []) : 0;
   const cc = conceptsStatus(shell?.sets || [], lead._id);
   const ctx = { projects: shell?.projects || [], sets: shell?.sets || [] };
   const now = Date.now();
@@ -189,6 +195,12 @@ export default function WorkspaceCards({ rec }) {
                 onChange={() => patch(completePatch(lead, t.id, true, ctx, now))}
                 label={<span className="rc-ws-task-text"><span className="rc-ws-task-title">{t.text}</span>{taskDueLabel(t, now) && <span className="rc-ws-task-due">{taskDueLabel(t, now)}</span>}</span>} />
             ))}
+          </div>
+        )}
+        {hasPortal && (
+          <div className="v-above">
+            <Button variant="ghost" size="md" icon="Monitor01" onClick={() => pushRel(`/clients/${encodeURIComponent(lead._id)}/portal-tasks`, { selectedId: lead._id })}
+              className="rc-ws-portal-tasks" data-row="portal-tasks">{COPY.portalTasks.cardRow(portalCount)}</Button>
           </div>
         )}
       </CardShell>

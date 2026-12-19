@@ -123,6 +123,9 @@ export default function PreviewFrame({ id, prefix = '', pathBiz = '', pathTab = 
     return [...list, { id: tab, label: tab.startsWith('/forms/') ? FORM_TAB : tab.startsWith('/t/') ? tab.slice(3) : tab }];
   }, [layout, tab]);
   const name = data?.client?.firstName || data?.client?.business || 'Client';
+  /* Portal tasks (inline forms job): on her Tasks screen, or a tab holding a tasks block, the bar links to the CRM page that picks what shows there. */
+  const tasksHere = tab === '/tasks' || (() => { const ts = Array.isArray(layout?.tabs) ? layout.tabs : []; const t = tab === '/' ? ts[0] : ts.find(x => `/t/${x.id}` === tab); return !!t && (Array.isArray(t.blocks) ? t.blocks : []).some(b => b && b.type === 'tasks'); })();
+  const tasksHref = `${ADMIN_HOME === '/' ? '' : ADMIN_HOME}/clients/${encodeURIComponent(id)}/portal-tasks${biz ? `?biz=${encodeURIComponent(biz)}` : ''}`;
 
   const onDevice = useCallback((v) => setPick(p => ({ ...p, device: cleanDevice(v) })), []);
   const onPortal = useCallback((e) => { const v = e.target.value; setPick(p => ({ ...p, biz: v === MAIN ? '' : cleanBiz(v), tab: '/' })); setNav(n => n + 1); }, []);
@@ -223,6 +226,7 @@ export default function PreviewFrame({ id, prefix = '', pathBiz = '', pathTab = 
             <Select label={P.tab} value={tab} onChange={onTab} options={tabs} className="pvf-field pvf-field--select" data-control="tab" />
           )}
           <Button variant="secondary" icon="RefreshCw01" onClick={reload} className="pvf-reload" data-control="reload">{P.reload}</Button>
+          {tasksHere && !loading && <Button variant="ghost" icon="CheckDone01" href={tasksHref} className="pvf-tasks" data-control="portal-tasks">{COPY.portalTasks.changeWhat}</Button>}
         </div>
         <div className="pvf-meta">
           <p className="pvf-tag" data-build="">{P.build} <code className="pvf-code">{BUILD}</code></p>

@@ -64,6 +64,8 @@ eq(parentOf('/clients/L11/responses', '?view=new'), '/clients/L11', 'with a view
 eq(parentOf('/clients/L11/forms/F1'), '/clients/L11', 'a form in the builder backs to the client');
 eq(parentOf('/clients/L11/requests'), '/clients/L11', 'the client\'s requests back to the client');
 eq(parentOf('/clients/L11/portal'), '/clients/L11', 'the portal builder backs to the client');
+eq(parentOf('/clients/L40/portal-tasks'), '/clients/L40', 'Portal tasks backs to the client (inline forms job)');
+eq(parentOf('/clients/L40/portal-tasks', '?biz=L41'), '/clients/L40', 'Portal tasks scoped to a business still backs to the client');
 eq(parentOf('/requests'), '/', 'every client\'s requests back to Home');
 eq(formsRedirect('/clients/L11/forms'), '/clients/L11', 'a client\'s forms list is the record (its Forms section)');
 eq(formsRedirect('/clients/L11/forms/F1'), null, 'a form in the builder is not redirected');

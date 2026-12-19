@@ -62,6 +62,7 @@ const loaders = {
   requests: () => import('../components/forms/RequestsScreen'),
   responses: () => import('./AdminResponses'),
   portalBuilder: () => import('./AdminPortalBuilder'),
+  portalTasks: () => import('./AdminPortalTasks'),
   pipeline: () => import('./AdminPipeline'),
   tasksAll: () => import('./AdminTasksHome'),
   overview: () => import('./AdminOverview'),
@@ -96,6 +97,7 @@ const AdminFormBuilder = lazy(loaders.formBuilder);
 const RequestsScreen = lazy(loaders.requests);
 const AdminResponses = lazy(loaders.responses);
 const AdminPortalBuilder = lazy(loaders.portalBuilder);
+const AdminPortalTasks = lazy(loaders.portalTasks);
 const AdminPipeline = lazy(loaders.pipeline);
 const AdminTasksHome = lazy(loaders.tasksAll);
 const AdminOverview = lazy(loaders.overview);
@@ -515,6 +517,7 @@ export default function AdminApp() {
     if (/^\/clients\/[^/]+\/docs$/.test(p)) return 'clientDocs';
     if (/^\/clients\/[^/]+\/forms\/[^/]+$/.test(p)) return 'formBuilder';
     if (/^\/clients\/[^/]+\/portal$/.test(p)) return 'portalBuilder';
+    if (/^\/clients\/[^/]+\/portal-tasks$/.test(p)) return 'portalTasks';
     if (/^\/clients\/[^/]+\/requests$/.test(p) || p === '/requests') return 'requests';
     if (/^\/clients\/[^/]+\/responses$/.test(p)) return 'responses';
     if (p === '/docs') return 'docs';
@@ -571,6 +574,8 @@ export default function AdminApp() {
   const responsesLeadId = decodeURIComponent((relPath.match(/^\/clients\/([^/]+)\/responses$/) || [])[1] || '');
   // The portal builder: /clients/:id/portal, every portal on the client's account.
   const portalBuilderId = decodeURIComponent((relPath.match(/^\/clients\/([^/]+)\/portal$/) || [])[1] || '');
+  // Portal tasks (inline forms job): /clients/:id/portal-tasks, which of Rob's tasks show on the client's portal; ?biz= scopes it to one business.
+  const portalTasksId = decodeURIComponent((relPath.match(/^\/clients\/([^/]+)\/portal-tasks$/) || [])[1] || '');
   // /clients/:id/projects/new and /projects/new (nothing computer only): the new project page; /lists/:id/fill: fill from filters.
   const projectNewLeadId = (relPath.match(/^\/clients\/([^/]+)\/projects\/new$/) || [])[1] || '';
   const listFillId = (relPath.match(/^\/lists\/([^/]+)\/fill$/) || [])[1] || '';
@@ -1009,6 +1014,11 @@ export default function AdminApp() {
           lead={V.leads.find(l => String(l._id) === formLeadId) || null} projects={V.projects} loading={callLeadsLoading || forceLoading}
           home={(() => { const fl = V.leads.find(l => String(l._id) === formLeadId); const h = fl?.portal?.homeId; return h ? V.leads.find(l => String(l._id) === String(h)) || null : null; })()}
           moveTo={moveTargets(V.leads, formLeadId)} onPatchLead={patchCallLead} onBack={navBack ? navBack.back : null} />
+      )}
+      {section === 'portalTasks' && (
+        <AdminPortalTasks key={portalTasksId} leadId={portalTasksId} leads={V.leads} projects={V.projects} sets={V.sets} loading={callLeadsLoading || forceLoading}
+          error={!!errors.leads} onRetry={loadCallLeads} onPatchLead={patchCallLead} onPatchProject={patchProject} initialBiz={new URLSearchParams(location.search).get('biz') || ''}
+          onBack={navBack ? navBack.back : null} />
       )}
       {section === 'portalBuilder' && (
         <AdminPortalBuilder key={portalBuilderId} leadId={portalBuilderId} leads={V.leads} projects={V.projects} posts={V.posts} sets={V.sets} loading={callLeadsLoading || forceLoading}

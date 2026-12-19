@@ -1,9 +1,11 @@
-import { Stack, Row, Button, Checkbox, ProgressBar, Pill } from '../../ui';
+import { Stack, Row, Button, Checkbox, ProgressBar, Pill, ListRow } from '../../ui';
 import { COPY } from '../../shared/copy';
 import { taskCounts, taskNextUp, openTasks } from '../../shared/taskRules';
 import { completePatch, taskDueLabel, isOverdue } from '../../lib/taskWrite';
 import EmptyLine from './EmptyLine';
 import { clientFromLabel } from '../../lib/responses';
+import { onPortalCount } from '../../lib/portalTasks';
+import { usePushRel } from '../../shell/nav-history';
 
 /* Tasks (planner dashboard and task system, milestone 5): how far the
  * client's work is, the next three open tasks to tick off here, and the one
@@ -16,6 +18,7 @@ const byDue = (a, b) => (a.due ? 0 : 1) - (b.due ? 0 : 1) || String(a.due).local
 
 export default function TasksSection({ rec }) {
   const { lead, patch, readOnly, shell } = rec;
+  const pushRel = usePushRel();
   const c = taskCounts(lead);
   const E = COPY.empty['tasks.first'];
   const openAll = () => shell?.openTasks?.(lead);
@@ -37,6 +40,11 @@ export default function TasksSection({ rec }) {
               label={<span className="rc-task-text"><span>{t.text}</span>{t.addedBy === 'client' && <Pill tone="new" label={from} size="sm" icon={false} className="rc-task-from" data-task-from="client" />}{taskDueLabel(t, now) && <span className="rc-task-due">{taskDueLabel(t, now)}</span>}</span>} />
           ))}
         </Stack>
+      )}
+      {/* Portal tasks (inline forms job): a client with a portal has one row into the page that picks what shows on it. */}
+      {!readOnly && (lead?.portal?.token || lead?.portal?.homeId) && (
+        <ListRow flat title={COPY.portalTasks.recordRow(onPortalCount(lead, shell?.projects || []))} onClick={() => pushRel(`/clients/${encodeURIComponent(lead._id)}/portal-tasks`, { selectedId: lead._id })}
+          className="rc-tasks-portal" data-row="portal-tasks" />
       )}
       {shell?.openTasks && <Row gap={2}><Button variant="secondary" size="md" icon="CheckDone01" onClick={openAll} className="rc-tasks-open">Open tasks</Button></Row>}
     </Stack>
