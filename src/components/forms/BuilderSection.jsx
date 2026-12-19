@@ -3,7 +3,10 @@ import { ListRow, IconTile, Pill, Button, ErrorState, Sheet } from '../../ui';
 import { usePushRel } from '../../shell/nav-history';
 import EmptyLine from '../record/EmptyLine';
 import RequestOpenCard from './RequestOpenCard';
+import AskField from './AskField';
 import { formsApi } from '../../lib/formsApi';
+import { responsesApi } from '../../lib/responsesApi';
+import { COPY } from '../../shared/copy';
 import { FORM_TEMPLATES } from '../../shared/formFields';
 import { portalFirstName } from '../../shared/portalModules';
 import { fmtDate } from '../../shared/dates';
@@ -12,7 +15,9 @@ import { fmtDate } from '../../shared/dates';
  * Open requests card (RequestOpenCard.jsx) sits on top; under it the client's forms, newest edit first, one row each with one
  * status pill, and the row opens the form in the builder (/clients/:id/forms/:formId). New form opens a sheet of the seven
  * templates and a blank one; a pick goes to /clients/:id/forms/new(?template=), where the builder makes the draft.
- * Every read and write is src/lib/formsApi.js; nothing here sends. */
+ * Portal asks (docs/PORTAL-ASKS-DECISIONS.md): the Ask field sits at the top (one question, Ask them), and the Responses row
+ * ("Responses n", n new) opens /clients/:id/responses, every answer of the client's account in one list.
+ * Every read and write is src/lib/formsApi.js or src/lib/responsesApi.js; nothing here sends. */
 
 export const MODE_LABEL = { change: 'Changes to the work', collect: 'Information I need' };
 export const MODE_SHORT = { change: 'Changes', collect: 'Information' };
@@ -72,6 +77,15 @@ export default function FormsSection({ rec }) {
   const push = usePushRel();
   const [state, setState] = useState({ forms: null, error: false });
   const [picking, setPicking] = useState(false);
+  /* The Responses row's count: one read of the account's rows; a failed read leaves the row without a number. */
+  const [resp, setResp] = useState(null);
+  const loadResp = useCallback(async () => {
+    const r = await responsesApi.list(leadId);
+    const rows = r.ok && Array.isArray(r.data?.rows) ? r.data.rows : null;
+    setResp(rows ? { total: rows.length, fresh: rows.filter(x => x?.status === 'sent' && !x.seenAt).length } : null);
+  }, [leadId]);
+  useEffect(() => { loadResp(); }, [loadResp, lead.updatedAt]);
+  const openResponses = () => push(`/clients/${encodeURIComponent(leadId)}/responses`);
   const load = useCallback(async () => {
     setState(s => ({ ...s, error: false }));
     const r = await formsApi.list(leadId);
@@ -110,7 +124,11 @@ export default function FormsSection({ rec }) {
   );
   return (
     <div className="fm-section" data-forms="section">
+      {!readOnly && <AskField leadId={leadId} onAsked={() => { loadResp(); load(); }} className="fm-ask" />}
       <RequestOpenCard lead={lead} />
+      <ListRow data-forms="responses-row" className="fm-responses" leading={<IconTile icon="Inbox01" tone="neutral" size="sm" glow={false} />}
+        title={resp ? COPY.responses.row(resp.total) : COPY.responses.title} subtitle={resp && resp.fresh ? COPY.responses.rowNew(resp.fresh) : COPY.responses.rowLine}
+        onClick={openResponses} aria-label={resp ? COPY.responses.rowLabel(resp.total, resp.fresh) : COPY.responses.title} />
       {body}
       <NewFormSheet open={picking} onClose={() => setPicking(false)} onPick={pick} />
       <style>{fmSectionStyles}</style>

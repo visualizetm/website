@@ -60,6 +60,7 @@ const loaders = {
   docs: () => import('./AdminDocs'),
   formBuilder: () => import('./AdminFormBuilder'),
   requests: () => import('../components/forms/RequestsScreen'),
+  responses: () => import('./AdminResponses'),
   portalBuilder: () => import('./AdminPortalBuilder'),
   pipeline: () => import('./AdminPipeline'),
   tasksAll: () => import('./AdminTasksHome'),
@@ -93,6 +94,7 @@ const AdminDoc = lazy(loaders.docEditor);
 const AdminDocs = lazy(loaders.docs);
 const AdminFormBuilder = lazy(loaders.formBuilder);
 const RequestsScreen = lazy(loaders.requests);
+const AdminResponses = lazy(loaders.responses);
 const AdminPortalBuilder = lazy(loaders.portalBuilder);
 const AdminPipeline = lazy(loaders.pipeline);
 const AdminTasksHome = lazy(loaders.tasksAll);
@@ -514,6 +516,7 @@ export default function AdminApp() {
     if (/^\/clients\/[^/]+\/forms\/[^/]+$/.test(p)) return 'formBuilder';
     if (/^\/clients\/[^/]+\/portal$/.test(p)) return 'portalBuilder';
     if (/^\/clients\/[^/]+\/requests$/.test(p) || p === '/requests') return 'requests';
+    if (/^\/clients\/[^/]+\/responses$/.test(p)) return 'responses';
     if (p === '/docs') return 'docs';
     if (p.startsWith('/clients')) return 'clients';
     if (p.startsWith('/concepts')) return 'concepts';
@@ -564,6 +567,8 @@ export default function AdminApp() {
   // Custom forms: /clients/:id/forms/new and /clients/:id/forms/:formId (the builder); /clients/:id/requests and /requests.
   const [, formLeadId = '', formId = ''] = relPath.match(/^\/clients\/([^/]+)\/forms\/([^/]+)$/) || [];
   const requestsLeadId = (relPath.match(/^\/clients\/([^/]+)\/requests$/) || [])[1] || '';
+  // Portal asks job: /clients/:id/responses, every answer on the client's account (src/pages/AdminResponses.jsx).
+  const responsesLeadId = decodeURIComponent((relPath.match(/^\/clients\/([^/]+)\/responses$/) || [])[1] || '');
   // The portal builder: /clients/:id/portal, every portal on the client's account.
   const portalBuilderId = decodeURIComponent((relPath.match(/^\/clients\/([^/]+)\/portal$/) || [])[1] || '');
   // /clients/:id/projects/new and /projects/new (nothing computer only): the new project page; /lists/:id/fill: fill from filters.
@@ -1012,6 +1017,10 @@ export default function AdminApp() {
       {section === 'requests' && (
         <RequestsScreen lead={requestsLeadId ? (V.leads.find(l => String(l._id) === requestsLeadId) || null) : null} forClient={!!requestsLeadId}
           leads={V.leads} loading={callLeadsLoading || forceLoading} onPatchLead={patchCallLead} onBack={navBack ? navBack.back : null} />
+      )}
+      {section === 'responses' && (
+        <AdminResponses key={responsesLeadId} leadId={responsesLeadId} lead={V.leads.find(l => String(l._id) === responsesLeadId) || null} leads={V.leads}
+          loading={callLeadsLoading || forceLoading} onBack={navBack ? navBack.back : null} />
       )}
       {section === 'clientDocs' && <AdminDocs forClient lead={V.leads.find(l => String(l._id) === clientDocsId) || null} leads={V.leads} docsApi={docsApi} loading={callLeadsLoading || forceLoading} onBack={navBack ? navBack.back : null} />}
       {section === 'docEditor' && (

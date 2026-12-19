@@ -59,6 +59,8 @@ eq(parentOf('/clients/L11/tasks', '?project=P11'), '/clients/L11', 'one project\
 eq(parentOf('/clients/L11/docs'), '/clients/L11', 'the client\'s docs back to the client');
 /* Custom forms: the builder and one client's requests back to the record; every client's requests is a section under Home. */
 eq(parentOf('/clients/L11/forms/new'), '/clients/L11', 'a new form backs to the client');
+eq(parentOf('/clients/L11/responses'), '/clients/L11', 'the Responses page backs to the client (portal asks)');
+eq(parentOf('/clients/L11/responses', '?view=new'), '/clients/L11', 'with a view in the query, still the client');
 eq(parentOf('/clients/L11/forms/F1'), '/clients/L11', 'a form in the builder backs to the client');
 eq(parentOf('/clients/L11/requests'), '/clients/L11', 'the client\'s requests back to the client');
 eq(parentOf('/clients/L11/portal'), '/clients/L11', 'the portal builder backs to the client');
