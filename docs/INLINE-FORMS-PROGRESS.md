@@ -20,3 +20,7 @@
   CLAUDE.md (20ea457). Gate on a frozen build of 5063c04 (docs only since): layout-audit 320 timed out twice at 10 minutes
   with no failure (261 and 260 views clean), marked hung. 15:57 the queue reordered to fit the time limit: the five short
   audits first, then one try per remaining width, then retries while time remains.
+- 16:50 Gate done on the final build. gesture-test 21 steps, chrome-audit 210 states, empty-audit 25 screens, docs-editor-audit
+  72 checks, docs-flow-audit 93 checks: all 0 failures. layout-audit timed out at 10 minutes at every width with no failure:
+  320 (261, then 260 views on its retry, hung), 390 (265), 430 (263), 768 (266), 1280 (265); no retry for the last
+  four, the time limit ran out. The preview on 4330 stopped by pid; nothing left running.
