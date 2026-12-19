@@ -43,8 +43,15 @@ export function useFormsList() {
   return { ...state, retry, refresh };
 }
 
-/** Drop the cached list (after a send, a save or a reply) so the next screen reads the door again. */
-export const forgetFormsList = () => LIST.clear();
+/* One form's own read (form_get { id }) for the form drawn on her page (InlineForm.jsx, inline forms job), on the same half minute:
+   a tab change paints it again without a read, and any save or send clears it with the list, so a read after typing is always
+   fresh. Never in Rob's preview, which always reads fresh. */
+const VIEWS = new Map();
+export const cachedView = (api, id) => { const hit = VIEWS.get(`${api}|${id}`); return hit && Date.now() - hit.at < FRESH_MS ? hit.data : null; };
+export const keepView = (api, id, data) => { VIEWS.set(`${api}|${id}`, { data, at: Date.now() }); };
+
+/** Drop the cached list and the cached forms (after a send, a save or a reply) so the next screen reads the door again. */
+export const forgetFormsList = () => { LIST.clear(); VIEWS.clear(); };
 
 const dayOf = (ms) => { const d = new Date(ms); return Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5); };
 /** The Due pill: { label, tone } or null. Past due, Due today, Due tomorrow, Due Fri within the week, else Due Dec 22. */

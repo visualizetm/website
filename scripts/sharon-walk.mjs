@@ -13,6 +13,12 @@
  *                  through the real door), Add task for Rob through the sheet (task_add, Rob's push with no task text, the
  *                  task under What Rob is on), an ask Rob sent autosaved as she types (Saving, then Saved) and still there
  *                  when she comes back after Done for now, and the review ask on Home once the website project is delivered
+ *   inline forms   (docs/INLINE-FORMS-DECISIONS.md) a draft Business questions placed on the trucking Home (never sent, no push):
+ *                  Main's Needs you counts it and a tap opens it in view; the tips (role note, 13px, the X at 44px hides one on
+ *                  this device, kept after a reload, no request); the form inline in four sections, three answers saved by
+ *                  themselves, 3 of 12 after she leaves and comes back, Send to Rob then Send changes; Legacy Home as Rob built
+ *                  it with Testimonials inline (Add yours with the consent, Collected counting hers, the team card); Rob's
+ *                  preview of both Homes draws the same blocks in the same order, takes typing and saves nothing
  *
  *   AUDIT_BASE=http://127.0.0.1:4330 PW_CHROME=/opt/pw-browsers/chromium node scripts/sharon-walk.mjs
  *   WALK_SHOTS=reports/portal-fixes-shots saves the screens at 390 and 1440. */
@@ -89,6 +95,34 @@ const truckAsk = (await admin('POST', { a: 'ask' }, { leadId: TRUCK, question: T
 ok(!!askForm?.id && askForm.kind === 'ask', 'Rob asks her one thing through his own route (POST ?a=ask)');
 const leadOf = (id) => _stores.call_leads.find(l => String(l._id) === id);
 const itemsOf = (id) => (leadOf(id).checklists || []).flatMap(l => l.items || []);
+/* Inline forms job, placed forms (her account's real shape): the trucking Home holds a form block on Business questions, a draft
+   Rob never sent (the twelve questions in four sections from the business-questions-trucking template, made through his own
+   route); placing it is what opens it to her. Each width gets a fresh copy in the same block (w5), so the walk at 1440 starts
+   from nothing answered too, and the copy it replaces is no longer placed. Legacy Therapy's Home holds Testimonials, a collect
+   form Rob shared by link and lets her manage, never sent either; that layout is put on her Legacy lead only for the inline step
+   below (her classic Legacy Home, with the review ask and the Your tasks row, is walked first) and taken off again after it. */
+const BQ_BLOCK = 'w5';
+const pushCount = () => (globalThis.__pushes || []).length;
+async function placeBq() {
+  const f = (await admin('POST', {}, { leadId: TRUCK, templateId: 'business-questions-trucking' }))._json?.form;
+  const tab = leadOf(TRUCK).portal.layout.tabs[0];
+  const blocks = tab.blocks.filter(b => b.id !== BQ_BLOCK);
+  blocks.splice(blocks.findIndex(b => b.id === 'w3'), 0, { id: BQ_BLOCK, type: 'form', title: '', text: '', label: '', action: '', url: '', ref: String(f?.id) });
+  tab.blocks = blocks;
+  return f;
+}
+const legTesti = (await admin('POST', {}, { leadId: HOME, templateId: 'testimonials' }))._json?.form;
+const legOn = await admin('PATCH', { a: 'share' }, { id: legTesti?.id, op: 'on' });
+await admin('PATCH', { a: 'share' }, { id: legTesti?.id, op: 'manage', value: true });
+ok(!!legTesti?.id && legTesti.title === 'Testimonials' && /\/f\//.test(legOn._json?.share?.link || ''), 'Legacy Therapy has Testimonials, shared by link through Rob\'s route and never sent');
+const LEG_LAYOUT = () => ({ tabs: [{ id: 'home', name: 'Home', icon: 'home', blocks: [
+  { id: 'l1', type: 'text', title: '', text: 'Your supervision site, and what I need from you.', label: '', action: '', url: '', ref: '' },
+  { id: 'l2', type: 'form', title: '', text: '', label: '', action: '', url: '', ref: String(legTesti?.id) },
+] }] });
+const formDoc = (id) => (_stores.forms || []).find(x => String(x._id) === String(id));
+const responsesOf = (id) => (_stores.form_responses || []).filter(x => x.formId === String(id));
+/* The top level blocks of a page, in order (a block inside a card block is part of it). */
+const blockOrder = (pg) => pg.locator('.pa-root [data-block]').evaluateAll(els => els.filter(e => !e.parentElement?.closest('[data-block]')).map(e => [e.getAttribute('data-block'), e.getAttribute('data-ref'), e.getAttribute('data-entry') ? 'entry' : '', e.getAttribute('data-collect') ? 'collect' : ''].filter(Boolean).join(':')));
 const sharonCookie = await signIn(_stores.call_leads[0].portal.token);
 ok(/^vz_client=/.test(sharonCookie), 'Sharon signs in with her code (a test code set here, never a real one)');
 
@@ -136,6 +170,10 @@ const count = (loc) => loc.count().catch(() => 0);
 for (const width of [390, 1440]) {
   const desk = width >= 1024;
   console.log(`\n# ${width}px`);
+  const pushesBefore = pushCount();
+  const bq = await placeBq();
+  ok(!!bq?.id && formDoc(bq.id)?.status === 'draft' && !formDoc(bq.id)?.sentAt && (bq.fields || []).filter(f => f.type !== 'heading').length === 12 && (bq.fields || []).filter(f => f.type === 'heading').length === 4 && pushCount() === pushesBefore,
+    'Rob places a draft Business questions (12 questions, 4 headings) on the trucking Home: still a draft, no sentAt, no push');
   const { ctx, page: p, errors } = await session(width, sharonCookie);
   await go(p, '/app');
   await p.locator('.pa-root[data-portal="main"]').waitFor({ timeout: 10000 }).catch(() => {});
@@ -165,6 +203,24 @@ for (const width of [390, 1440]) {
     ok(await count(R.page.locator('[data-call-phase="early"] [data-action="ics"]')) === 1 && /Opens 10 min before/.test(rb), "and the same card: Add to calendar, Join waiting with Opens 10 min before");
     ok(rposts.length === 0 && R.errors.length === 0, `the preview posted nothing and threw nothing (${[...rposts, ...R.errors].join(' | ').slice(0, 160)})`);
     await R.ctx.close();
+  }
+  /* Inline forms job: the Business questions placed on the trucking Home shows in Main's Needs you with how far she is, and a
+     tap opens the trucking Home with the form scrolled into view (its title takes the focus). */
+  {
+    const needs = p.locator('[data-block="needs"]');
+    const top = needs.locator('.pa-need-top').filter({ hasText: 'Business questions' });
+    const row = needs.locator('button.pa-row').filter({ hasText: 'Business questions' });
+    const needText = await count(top) ? await text(top) : await text(row);
+    ok(/Business questions/.test(needText) && /0 of 12 answered/.test(needText), `Main's Needs you lists the placed Business questions, 0 of 12 answered (${needText.replace(/\s+/g, ' ').slice(0, 90)})`);
+    if (await count(top)) await top.getByRole('button').first().click().catch(() => {}); else await row.first().click().catch(() => {});
+    const inl = p.locator(`[data-block="form"][data-inline="true"][data-form-id="${bq?.id}"]`);
+    await inl.waitFor({ timeout: 10000 }).catch(() => {});
+    await p.waitForTimeout(1200);
+    const box = await inl.first().boundingBox().catch(() => null);
+    const vh = await p.evaluate(() => window.innerHeight);
+    const focused = await p.evaluate(() => document.activeElement?.id || '');
+    ok(new URL(p.url()).pathname.startsWith(`/app/b/${TRUCK}`) && !!box && box.y >= -2 && box.y < vh * 0.6, `a tap opens the trucking Home with the form scrolled into view (${new URL(p.url()).pathname}, top at ${box ? Math.round(box.y) : 'none'} of ${vh})`);
+    ok(/-h$/.test(focused) && (await text(inl.locator(`#${focused}`))) === 'Business questions', `and its title takes the focus (${focused})`);
   }
 
   await go(p, `/app/b/${TRUCK}`);
@@ -216,6 +272,122 @@ for (const width of [390, 1440]) {
   await p.waitForTimeout(900);
   const after = Number(await p.locator('[data-collect="true"] .pa-cnum').first().getAttribute('data-count').catch(() => -1));
   ok(after === before + 1 && /from Driver/.test(await text(p.locator('[data-collect="true"]'))), `Collected counts the new one, from the sender (${before} to ${after})`);
+
+  /* Tips (inline forms job): one short line above a block, in Rob's I, role note, with an X labelled Hide this tip. */
+  {
+    const S = { welcome: 'This is your app for working with me.', form: 'Answer what you can. It saves as you type', steps: 'Tap a step to see what happens there.', call: 'Join opens 10 minutes before.', team: 'Text this link and PIN to your team.' };
+    const tips = p.locator('.pa-root .pa-tip[role="note"]');
+    const seen = await tips.evaluateAll(els => els.map(e => `${e.getAttribute('data-tip-id')}=${e.getAttribute('data-tip')}`)).catch(() => []);
+    const want = ['welcome=welcome', 'w0=steps', 'w2=call', `${BQ_BLOCK}=form`, `team-${testi.id}=team`];
+    ok(want.every(w => seen.includes(w)), `the trucking Home shows its tips: welcome, steps, call, form, team (${seen.join(', ')})`);
+    const words = {};
+    for (const [k, id] of [['welcome', 'welcome'], ['steps', 'w0'], ['call', 'w2'], ['form', BQ_BLOCK], ['team', `team-${testi.id}`]]) words[k] = await text(p.locator(`.pa-tip[data-tip-id="${id}"]`));
+    ok(Object.entries(S).every(([k, w]) => words[k].startsWith(w)), 'each in Rob\'s words, the stock line for its kind');
+    const formTip = p.locator(`.pa-tip[data-tip-id="${BQ_BLOCK}"]`);
+    const x = formTip.getByRole('button', { name: 'Hide this tip' });
+    const xb = await x.first().boundingBox().catch(() => null);
+    const fs13 = await formTip.locator('.pa-tip-t').first().evaluate(e => getComputedStyle(e).fontSize).catch(() => '');
+    ok(await count(x) === 1 && xb && xb.width >= 44 && xb.height >= 44 && fs13 === '13px', `its X is labelled Hide this tip at 44px or more (${xb ? `${Math.round(xb.width)}x${Math.round(xb.height)}` : 'none'}), the line 13px (${fs13})`);
+    const nextBlock = await formTip.evaluate(e => { const n = e.nextElementSibling; return n ? `${n.getAttribute('data-block')}:${n.getAttribute('data-form-id') || ''}` : ''; }).catch(() => '');
+    ok(nextBlock === `form:${bq?.id}`, `the form tip sits right above the Business questions (${nextBlock})`);
+    const tipReqs = []; const onTipReq = (q) => { if (/\/api\//.test(q.url())) tipReqs.push(`${q.method()} ${new URL(q.url()).pathname}`); };
+    p.on('request', onTipReq);
+    await x.first().click().catch(() => {});
+    await p.waitForTimeout(600);
+    p.off('request', onTipReq);
+    const key = await p.evaluate((id) => Object.keys(localStorage).find(k => k.startsWith('vz-tip:') && k.endsWith(`:${id}`) && !k.includes('preview:') && localStorage.getItem(k) === '1') || '', BQ_BLOCK);
+    ok(await count(formTip) === 0 && !!key && tipReqs.length === 0, `her X hides that tip: one key on this device (${key}), no request to the server (${tipReqs.join(' | ') || 'none'})`);
+    await p.reload({ waitUntil: 'domcontentloaded' }).catch(() => {});
+    await p.locator(`[data-block="form"][data-inline="true"][data-form-id="${bq?.id}"]`).waitFor({ timeout: 10000 }).catch(() => {});
+    await p.waitForTimeout(800);
+    ok(await count(p.locator(`.pa-tip[data-tip-id="${BQ_BLOCK}"]`)) === 0 && await count(p.locator('.pa-tip[data-tip-id="welcome"]')) === 1 && await count(p.locator('.pa-tip[data-tip-id="w2"]')) === 1, 'after a reload it stays hidden, and the other tips still show');
+    await shot(p, 'tips', width);
+  }
+
+  /* The Business questions answered right on the page (inline forms job): four sections, the first with a question unanswered
+     open, one open at a time; three answers save by themselves, she leaves and comes back to 3 of 12, then sends. */
+  {
+    const inl = p.locator(`[data-block="form"][data-inline="true"][data-form-id="${bq?.id}"]`);
+    const rowsSec = inl.locator('button[data-forms="section"]');
+    const secTitles = await rowsSec.locator('.fm-sec-title').allInnerTexts().catch(() => []);
+    ok(await count(inl) === 1 && /Business questions/.test(await text(inl.locator('h2'))) && await inl.first().getAttribute('data-sections').catch(() => '') === '4' && secTitles.join('|') === 'The business|What you haul|Customers|The website',
+      `the trucking Home draws the Business questions inline: four sections (${secTitles.join(', ')})`);
+    const exp = async () => rowsSec.evaluateAll(els => els.map(e => e.getAttribute('aria-expanded')));
+    ok((await exp()).join(',') === 'true,false,false,false' && /^\d+ of 12 answered$/.test(await text(inl.locator('[data-forms="answered"]'))) && /^0 of 4$|^1 of 4$/.test(await text(rowsSec.nth(0).locator('.fm-sec-n'))),
+      `the first section starts open, the rest closed, with n of 12 answered on top (${await text(inl.locator('[data-forms="answered"]'))})`);
+    const sb = await rowsSec.first().boundingBox().catch(() => null);
+    ok(sb && sb.height >= 44 && await rowsSec.first().getAttribute('aria-controls').catch(() => '') !== '', `each section is a 44px button row with aria-controls (${sb ? Math.round(sb.height) : 'none'})`);
+    if (width >= 1024) {
+      const qw = await inl.locator('.fm-sec-body:not([hidden]) input, .fm-sec-body:not([hidden]) textarea').first().boundingBox().catch(() => null);
+      const inMain = await inl.first().evaluate(e => e.closest('[data-col]')?.getAttribute('data-col') || '').catch(() => '');
+      ok(inMain === 'left' && qw && qw.width <= 640, `on a computer the form takes the main column, its questions one column 640px at most (${inMain}, ${qw ? Math.round(qw.width) : 'none'}px)`);
+    }
+    const A1 = `Thomas Trucking LLC ${width}`; const A2 = 'Since 2014'; const A3 = '4 trucks, 6 trailers';
+    await inl.getByLabel(/^Business name, exactly/).first().fill(A1).catch(() => {});
+    await inl.getByLabel(/^How long have you been running/).first().fill(A2).catch(() => {});
+    await rowsSec.nth(1).click().catch(() => {});
+    await p.waitForTimeout(300);
+    ok((await exp()).join(',') === 'false,true,false,false', 'tapping What you haul opens it and closes The business: one open at a time');
+    await inl.getByLabel(/^How many trucks and trailers/).first().fill(A3).catch(() => {});
+    const chip = inl.locator('[data-forms="save-chip"]');
+    await p.waitForTimeout(2800);
+    const draft = responsesOf(bq?.id).find(x => x.draft);
+    const dv = Object.values(draft?.answers?.[0] || {});
+    ok(/Saved/.test(await text(chip)) && dv.includes(A1) && dv.includes(A2) && dv.includes(A3) && dv.length === 3, `she types and it saves by itself: Saved, the draft holds her three answers (${await text(chip)}, ${dv.length})`);
+    ok(/^3 of 12 answered$/.test(await text(inl.locator('[data-forms="answered"]'))), `the top says 3 of 12 answered (${await text(inl.locator('[data-forms="answered"]'))})`);
+    await shot(p, 'inline-form', width);
+    /* She leaves for Main, which counts it too, and comes back. */
+    await go(p, '/app');
+    await p.locator('[data-block="needs"]').waitFor({ timeout: 10000 }).catch(() => {});
+    await p.waitForTimeout(900);
+    const needLine = await text(p.locator('[data-block="needs"]'));
+    ok(/Business questions[\s\S]{0,80}3 of 12 answered/.test(needLine), 'Main\'s Needs you now says 3 of 12 answered');
+    await go(p, `/app/b/${TRUCK}`);
+    await inl.waitFor({ timeout: 10000 }).catch(() => {});
+    await p.waitForTimeout(1000);
+    ok(/^3 of 12 answered$/.test(await text(inl.locator('[data-forms="answered"]'))) && (await exp()).join(',') === 'true,false,false,false' && await text(rowsSec.nth(0).locator('.fm-sec-n')) === '2 of 4' && await text(rowsSec.nth(1).locator('.fm-sec-n')) === '1 of 2',
+      `she comes back to 3 of 12, The business open (2 of 4), What you haul 1 of 2 (${await text(inl.locator('[data-forms="answered"]'))})`);
+    ok(await inl.getByLabel(/^Business name, exactly/).first().inputValue().catch(() => '') === A1 && await inl.getByLabel(/^How long have you been running/).first().inputValue().catch(() => '') === A2, 'her answers are in their boxes');
+    const open = inl.locator('[data-forms="open-full"]');
+    ok(await count(open) === 1 && /Open full screen/.test(await text(open)), 'a quiet Open full screen under the form');
+
+    /* Rob's preview of the trucking Home: the same blocks in the same order, the form inline with her answers, nothing saved. */
+    {
+      const herOrder = await blockOrder(p);
+      const R = await session(width, '');
+      await R.page.route('**/api/admin/**', serveAdmin);
+      const rposts = []; R.page.on('request', (q) => { if (!['GET', 'HEAD'].includes(q.method()) && /\/api\//.test(q.url())) rposts.push(`${q.method()} ${new URL(q.url()).pathname}`); });
+      const storeBefore = JSON.stringify(_stores.form_responses);
+      await go(R.page, `/admin/preview/portal/${HOME}/b/${TRUCK}?bare=1`);
+      const rin = R.page.locator(`[data-block="form"][data-inline="true"][data-form-id="${bq?.id}"]`);
+      await rin.waitFor({ timeout: 10000 }).catch(() => {});
+      await R.page.waitForTimeout(1200);
+      const pvOrder = await blockOrder(R.page);
+      ok(pvOrder.join(',') === herOrder.join(',') && pvOrder.length > 3, `Rob's preview shows the same blocks in the same order (${pvOrder.join(',')})`);
+      ok(await rin.first().getAttribute('data-sections').catch(() => '') === '4' && /^3 of 12 answered$/.test(await text(rin.locator('[data-forms="answered"]'))) && await count(R.page.locator(`.pa-tip[data-tip-id="${BQ_BLOCK}"]`)) === 1,
+        `and the Business questions inline with her 3 of 12, its tip there (Rob's hides are his own) (${await text(rin.locator('[data-forms="answered"]'))})`);
+      const rbox = rin.locator('.fm-sec-body:not([hidden]) input[type="text"], .fm-sec-body:not([hidden]) input:not([type]), .fm-sec-body:not([hidden]) textarea').nth(2);
+      await rbox.fill('Rob typing in the preview').catch(() => {});
+      const typed = await rbox.inputValue().catch(() => '');
+      await rin.locator('[data-forms="send"]').first().click().catch(() => {});
+      await R.page.waitForTimeout(800);
+      ok(typed === 'Rob typing in the preview' && /Preview: Sharon would [^.]+ here\. Nothing was sent or saved\./.test(await text(R.page.locator('body'))), 'in the preview the fields take typing and Send shows the preview toast');
+      await R.page.waitForTimeout(2200);
+      ok(rposts.length === 0 && JSON.stringify(_stores.form_responses) === storeBefore && R.errors.length === 0, `and nothing saved: no write left the preview, the store unchanged (${[...rposts, ...R.errors].join(' | ').slice(0, 160)})`);
+      await shot(R.page, 'preview-inline', width);
+      await R.ctx.close();
+    }
+
+    const sendBtn = inl.locator('[data-forms="send"]');
+    ok(/^Send to Rob$/.test((await text(sendBtn)).trim()), `the foot says Send to Rob (${(await text(sendBtn)).trim()})`);
+    await sendBtn.first().click().catch(() => {});
+    await p.waitForTimeout(1500);
+    const sent = responsesOf(bq?.id).find(x => !x.draft);
+    const sv = Object.values(sent?.answers?.[0] || {});
+    ok(!!sent && sv.includes(A1) && sv.includes(A3) && !responsesOf(bq?.id).some(x => x.draft), 'Send to Rob sends her answers through the real door (form_submit), the draft gone');
+    ok(/^Send changes$/.test((await text(inl.locator('[data-forms="send"]'))).trim()), `the foot now says Send changes (${(await text(inl.locator('[data-forms="send"]'))).trim()})`);
+    ok(!JSON.stringify(globalThis.__pushes || []).includes('Thomas Trucking LLC'), 'no push carries her answers');
+  }
   /* Portal asks, on Legacy Therapy: her tasks, a tick, a task for Rob, the ask autosaving, the review ask. */
   await go(p, `/app/b/${HOME}`);
   await p.locator('.pa-root').first().waitFor({ timeout: 10000 }).catch(() => {});
@@ -275,6 +447,49 @@ for (const width of [390, 1440]) {
   await p.waitForTimeout(600);
   ok(await p.locator('textarea').first().inputValue().catch(() => '') === ANSWER, 'she comes back and her answer is there');
   await shot(p, 'ask-back', width);
+
+  /* Legacy Home as Rob built it: Testimonials inline (inline forms job). Her own entry first, Add yours with the consent box and
+     Send to Rob, then Collected, then the team link card; she adds hers and Collected counts it. */
+  leadOf(HOME).portal.layout = LEG_LAYOUT();
+  {
+    await go(p, `/app/b/${HOME}`);
+    const entry = p.locator(`[data-block="form"][data-inline="true"][data-entry="true"][data-form-id="${legTesti?.id}"]`);
+    await entry.waitFor({ timeout: 10000 }).catch(() => {});
+    await p.waitForTimeout(1000);
+    const order = await blockOrder(p);
+    const iE = order.indexOf('form:entry'); const iC = order.indexOf('form:collect'); const iT = order.indexOf('team-link');
+    ok(iE > -1 && iC === iE + 1 && iT === iC + 1, `Legacy Home draws Testimonials inline: Add yours, then Collected, then the team link card (${order.join(',')})`);
+    ok((await text(entry.locator('h2'))).trim() === 'Add yours' && await count(entry.getByRole('checkbox', { name: /Yes, okay to post/ })) === 1 && /^Send to Rob$/.test((await text(entry.locator('[data-forms="send"]'))).trim()),
+      'Add yours, with the consent box and Send to Rob');
+    ok(await count(p.locator(`.pa-tip[data-tip-id="team-${legTesti?.id}"]`)) === 1 && await count(p.locator('.pa-tip[data-tip-id="l2"]')) === 1, 'its tips show: the form line above it and the team line above the team card');
+    const col = p.locator('[data-collect="true"]');
+    const n0 = Number(await col.locator('.pa-cnum').first().getAttribute('data-count').catch(() => -1));
+    const QUOTE = `Sharon's own words on the supervision site (${width})`;
+    await entry.getByLabel(/^Name or initials to show/).first().fill(`ST ${width}`).catch(() => {});
+    await entry.getByLabel(/^What changed for you/).first().fill(QUOTE).catch(() => {});
+    await entry.getByRole('checkbox', { name: /Yes, okay to post/ }).first().check().catch(() => {});
+    await shot(p, 'legacy-add-yours', width);
+    await entry.locator('[data-forms="send"]').first().click().catch(() => {});
+    await p.waitForTimeout(1600);
+    const n1 = Number(await col.locator('.pa-cnum').first().getAttribute('data-count').catch(() => -1));
+    const mine = responsesOf(legTesti?.id).filter(x => !x.draft && JSON.stringify(x.answers || []).includes(QUOTE));
+    ok(n1 === n0 + 1 && (await text(col)).includes(QUOTE) && /from you/.test(await text(col)) && mine.length === 1, `she adds hers with the consent and Collected counts it, from you (${n0} to ${n1})`);
+    ok(await entry.getByLabel(/^What changed for you/).first().inputValue().catch(() => 'x') === '' && formDoc(legTesti?.id)?.status !== 'sent' && !formDoc(legTesti?.id)?.sentAt, 'Add yours starts again empty for the next one, and the form was never marked sent');
+    await shot(p, 'legacy-collected', width);
+    /* Rob's preview of the Legacy Home: the same blocks, Add yours with the consent box. */
+    const herOrder = await blockOrder(p);
+    const R = await session(width, '');
+    await R.page.route('**/api/admin/**', serveAdmin);
+    const rposts = []; R.page.on('request', (q) => { if (!['GET', 'HEAD'].includes(q.method()) && /\/api\//.test(q.url())) rposts.push(`${q.method()} ${new URL(q.url()).pathname}`); });
+    await go(R.page, `/admin/preview/portal/${HOME}/b/${HOME}?bare=1`);
+    await R.page.locator('[data-entry="true"]').waitFor({ timeout: 10000 }).catch(() => {});
+    await R.page.waitForTimeout(1200);
+    const pvOrder = await blockOrder(R.page);
+    ok(pvOrder.join(',') === herOrder.join(',') && (await text(R.page.locator('[data-entry="true"] h2'))).trim() === 'Add yours' && await count(R.page.getByRole('checkbox', { name: /Yes, okay to post/ })) === 1 && rposts.length === 0 && R.errors.length === 0,
+      `Rob's preview of Legacy Home shows the same blocks (${pvOrder.join(',')}), Add yours with the consent box, and posts nothing`);
+    await R.ctx.close();
+  }
+  delete leadOf(HOME).portal.layout;
   ok(errors.length === 0 && !(await p.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)), `no page errors and no sideways scroll (${errors.join('; ').slice(0, 120)})`);
   await ctx.close();
 }
@@ -282,6 +497,11 @@ const pushes = globalThis.__pushes || [];
 ok(pushes.some(m => /New testimonial for /.test(m.title || '')) && pushes.every(m => !/Loads went out|Driver/.test(JSON.stringify(m))), `Rob's push says a testimonial came in, with no name and no answer text (${pushes.length} pushes)`);
 ok(!JSON.stringify(pushes).includes(TOKEN) && !JSON.stringify(pushes).includes('ptokWALK'), 'no push carries a share or portal token');
 ok(!JSON.stringify(pushes).includes('Dispatch answers') && !JSON.stringify(pushes).includes('What hours does dispatch'), 'no push carries the ask or her answer (portal asks)');
+{
+  /* Her answers ride in no push; the form's name shows only in Rob's own "answered" push after she sent it, never one to her. */
+  const leak = pushes.filter(m => /Thomas Trucking LLC|Since 2014|4 trucks, 6 trailers|Sharon's own words/.test(JSON.stringify(m)) || (/Business questions/.test(JSON.stringify(m)) && !(m.to === 'rob' && /answered Business questions$/.test(m.title || ''))));
+  ok(!leak.length && pushes.filter(m => /answered Business questions$/.test(m.title || '')).length === 2, `no push carries her answers, and Business questions shows only in Rob's answered push, one per send (${JSON.stringify(leak).slice(0, 200)})`);
+}
 
 await browser.close();
 fs.rmSync(tmp, { recursive: true, force: true });

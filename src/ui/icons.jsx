@@ -126,6 +126,7 @@ import Home02 from '@untitled-ui/icons-react/build/esm/Home02';
 import FilterLines from '@untitled-ui/icons-react/build/esm/FilterLines';
 import DotsVertical from '@untitled-ui/icons-react/build/esm/DotsVertical';
 import ArrowLeft from '@untitled-ui/icons-react/build/esm/ArrowLeft';
+import InfoCircle from '@untitled-ui/icons-react/build/esm/InfoCircle';
 
 export const ICONS = {
   /* tasks (planner dashboard and task system) */
@@ -161,6 +162,8 @@ export const ICONS = {
   ClipboardCheck, MessageQuestionCircle,
   /* Less Clutter: the Home tab, the Filter button, the page's more menu, Back */
   Home02, FilterLines, DotsVertical, ArrowLeft,
+  /* the inline forms job: a tip's small info mark in the client app */
+  InfoCircle,
 };
 
 /** Resolve an icon prop: a semantics name string, a component, or nothing. */

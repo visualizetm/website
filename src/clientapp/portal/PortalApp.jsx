@@ -11,6 +11,7 @@ import { PortalCtx, ScreenSkeleton, usePullRefresh, PULL_COMMIT } from './parts'
 import Side from './Side';
 import { portalStyles } from './portal.styles';
 import Home, { LayoutAsks } from './Home';
+import { WelcomeTip, tipStyles } from './Tip';
 import Project from './Project';
 import Money from './Money';
 import Files from './Files';
@@ -174,11 +175,11 @@ function Portal({ api = '/api/portal', base = '', root = base, hasMain = false, 
   else if (rel === '/you') body = <You />;
   else if (formRoute) body = <FormScreen id={formRoute} />;
   else if (rel === '/tasks' && !data.account) body = <Tasks />;
-  else if (layout) body = <>{firstTab && (data.account ? <MainHead /> : look ? <BizHead look={look} /> : null)}{firstTab && !data.account && <LayoutAsks />}<Blocks key={lTab.id} blocks={lTab.blocks} /></>;
+  else if (layout) body = <>{firstTab && <WelcomeTip />}{firstTab && (data.account ? <MainHead /> : look ? <BizHead look={look} /> : null)}{firstTab && !data.account && <LayoutAsks />}<Blocks key={lTab.id} blocks={lTab.blocks} /></>;
   else if (tab === 'project') body = <Project />;
   else if (tab === 'money') body = <Money />;
   else if (tab === 'files') body = <Files />;
-  else body = <Home />;
+  else body = <><WelcomeTip /><Home /></>; // the welcome tip (inline forms job) tops Home until she hides it
 
   /* The computer's top bar (portal UX fixes): Main's H1 is the greeting, with no Home title over it; a business page's H1 is the
      business's short name with the tab's name as a 13px label above it. */
@@ -217,7 +218,7 @@ function Portal({ api = '/api/portal', base = '', root = base, hasMain = false, 
         <TabBar tabs={tabs.length >= 2 ? tabs : []} activeId={tab} counts={{}} countsLoading={false} onGo={(id) => go(tabs.find(t => t.id === id)?.path || '/')} hidden={focused || wide}
           fab={<Fab label="Message Rob" icon="MessageCircle01" className="pa-fab pa-msg" onClick={() => openSheet('message')} />} />
         <Sheets sheet={sheet} onClose={closeSheet} />
-        <style>{uiStyles + edgeBackStyles + tabBarStyles + portalStyles}</style>
+        <style>{uiStyles + edgeBackStyles + tabBarStyles + portalStyles + tipStyles}</style>
       </div>
     </PortalCtx.Provider>
   );

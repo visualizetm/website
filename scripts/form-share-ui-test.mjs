@@ -1,7 +1,7 @@
 /* Forms shared by link (portal fixes, M4; docs/PORTAL-FIXES-DECISIONS.md) in a browser at 390 and 1280, three people against the
  * audit mocks:
  *
- *   Sharon       her business portal (/app/b/L41): Collected (the count, n from your team, the rows, Add one yourself) and Let your
+ *   Sharon       her business portal (/app/b/L41): Add yours (inline, before Collected), Collected (the count, n from your team, the rows) and Let your
  *                team add some (the switch, the link, the PIN behind Show, Text it to my team as an sms: link, Copy link and PIN,
  *                New PIN behind a confirm); her only writes are share_toggle, share_pin_new and share_view_pin
  *   a team member  the share page (/app/f/:token) with no session: the badge, the title, who shared it, the four PIN boxes, a wrong
@@ -63,7 +63,14 @@ for (const width of (process.env.SHARE_WIDTHS || '390,1280').split(',').map(Numb
     const rows = col.locator('.pa-quote');
     ok(await count(rows) === 3 && /from Dana/.test(await text(rows.nth(0))) && /from you/.test(await text(rows.nth(2))), `the rows: initials, the quote, the name, from the sender or from you (${await count(rows)}) [Sharon]`);
     ok(await count(rows.nth(0).locator('.pa-quote-i')) === 1 && (await text(rows.nth(0).locator('.pa-quote-i'))) === 'D', 'each row leads with initials [Sharon]');
-    ok(await count(col.getByRole('button', { name: 'Add one yourself' })) === 1, 'Add one yourself [Sharon]');
+    /* Inline forms job (spec section 2): her own entry is the inline form, titled Add yours, drawn before Collected with the consent
+       box and Send to Rob; the old Add one yourself button is gone. */
+    const yours = p.locator('[data-inline="true"][data-entry="true"][data-form-id="FM41t"]');
+    await yours.waitFor({ timeout: 8000 }).catch(() => {});
+    const yoursFirst = await p.evaluate(() => { const a = document.querySelector('[data-inline="true"][data-entry="true"][data-form-id="FM41t"]'); const c = document.querySelector('[data-collect="true"]'); return !!(a && c && (a.compareDocumentPosition(c) & Node.DOCUMENT_POSITION_FOLLOWING)); });
+    ok(await count(yours) === 1 && /Add yours/.test(await text(yours.locator('h2').first())) && yoursFirst, 'Add yours: her own entry, inline, before Collected [Sharon]');
+    ok(await count(yours.getByRole('checkbox')) >= 1 && await count(yours.getByRole('button', { name: /^Send to Rob/ })) === 1, 'Add yours carries the consent box and Send to Rob [Sharon]');
+    ok(await count(p.getByRole('button', { name: 'Add one yourself' })) === 0, 'no Add one yourself button: Add yours replaced it [Sharon]');
     const team = p.locator('[data-block="team-link"]');
     ok(await count(team) === 1 && /Let your team add some/.test(await text(team)), 'Let your team add some, since Rob lets her manage it [Sharon]');
     await team.scrollIntoViewIfNeeded().catch(() => {});
@@ -99,7 +106,9 @@ for (const width of (process.env.SHARE_WIDTHS || '390,1280').split(',').map(Numb
     ok(await count(undo) >= 1, 'with Undo in the toast [Sharon]');
     await click(undo); await wait(p, 600);
     ok(writes.filter(w => w.body?.action === 'share_toggle' && w.body.on === true).length === 1, 'Undo turns it back on [Sharon]');
-    const shareWrites = writes.filter(w => /\/api\/portal/.test(w.url)).map(w => w.body?.action);
+    /* form_get is the inline Add yours form reading its fields (a read the door takes as a POST); it writes nothing, and she typed
+       nothing, so no form_save or form_submit may appear. */
+    const shareWrites = writes.filter(w => /\/api\/portal/.test(w.url)).map(w => w.body?.action).filter(a => a !== 'form_get');
     ok(shareWrites.every(a => ['share_view_pin', 'share_pin_new', 'share_toggle'].includes(a)), `her only writes are share_toggle, share_pin_new and share_view_pin (${[...new Set(shareWrites)].join(', ')}) [Sharon]`);
     ok(!(await overflowX(p)) && errors.length === 0, `no sideways scroll and no page errors (${errors.join('; ').slice(0, 120)}) [Sharon]`);
     await ctx.close();

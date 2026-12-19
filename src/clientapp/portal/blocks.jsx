@@ -1,10 +1,10 @@
-import { useEffect, useId, useState } from 'react';
+import { Fragment, useEffect, useId, useState } from 'react';
 import { Button, Card, Icon, ProgressBar, Pill, Stagger, Toggle, ConfirmDialog, useMediaQuery } from '../../ui';
 import { smsHref } from '../../lib/linkSend';
 import { safeHref } from '../../lib/safeUrl';
 import { COPY } from '../../shared/copy';
 import { helloOf, callTime, splitColumns, brandPrimary, callCardState, teamLinkText } from '../../lib/portalApp';
-import { TAB_ICON_GLYPH } from '../../shared/portalBlocks';
+import { TAB_ICON_GLYPH, tipKeyOf } from '../../shared/portalBlocks';
 import { usePortal, OverrideCtx, BizBadge, YouButton, copyText, bpStyle } from './parts';
 import { MyTasks } from './Tasks';
 import Home from './Home';
@@ -13,6 +13,8 @@ import ReviewAsk from './ReviewAsk';
 import Money from './Money';
 import Files from './Files';
 import You from './You';
+import Tip from './Tip';
+import InlineForm, { wantForm } from '../forms/InlineForm';
 
 /* A portal Rob built from blocks (portal builder job, docs/PORTAL-DESIGN.md "The builder"): the Main portal (every business at
  * a glance) and a business portal drawn from a layout. Blocks only draw what the door read; nothing here decides what she may
@@ -30,7 +32,6 @@ const SCREEN = { home: Home, project: Project, money: Money, files: Files, you: 
 const CARD_SCREEN = { needs_you: 'home', meetings: 'home', book: 'home', planner: 'home', progress: 'project', approvals: 'project', revisions: 'project', concepts: 'project', site_changes: 'project', pay: 'money', invoices: 'money', plan: 'money', retainer: 'money', files: 'files', brand_kit: 'files', documents: 'files', review: 'you', referral: 'you', reorder: 'you', notifications: 'you', their_reviews: 'you', showcase: 'you' };
 const dueText = (d) => { if (!d) return ''; const t = new Date(`${d}T12:00:00`); return Number.isNaN(t.getTime()) ? '' : `due ${t.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`; };
 const STATE_PILL = { next: ['Up next', 'neutral'], progress: ['In progress', 'progress'], done: ['Done', 'booked'] };
-const FORM_PILL = { new: ['Not started', 'neutral'], progress: ['In progress', 'progress'], sent: ['Sent', 'booked'] };
 /* Preview exact job: the words these blocks add (client copy, Rob as I). The Steps block's state for a tapped step, and how much
    of a form or an ask she has answered on Main's Needs you (nothing when the form has no questions to count). */
 const STEP_STATE = { done: 'Done', now: 'Happening now', next: 'Coming up' };
@@ -83,7 +84,7 @@ function wantsPrimary(b, { data, byId }) {
   if (b.type === 'form') {
     const f = (data?.forms || []).find(x => x.id === b.ref);
     if (!f) return false;
-    if (f.collect && f.collected) return true;
+    if (isCollected(f)) return true;
     return f.state !== 'sent';
   }
   if (b.type === 'card') {
@@ -119,10 +120,21 @@ export default function Blocks({ blocks: all = [] }) {
     ? (() => { const rest = blocks.filter((_, i) => i !== callIdx); const at = rest.findIndex(b => b.type === 'needs'); return [...rest.slice(0, at + 1), blocks[callIdx], ...rest.slice(at + 1)]; })()
     : blocks;
   const owner = ordered.find(b => wantsPrimary(b, { data, byId }))?.id || '';
-  const list = (bs, col) => <Stagger className="pa-stack" data-blocks="true" data-col={col} play={!readOnly}>{bs.map(b => <Block key={b.id} b={b} primary={b.id === owner} />)}</Stagger>;
+  /* Tips (inline forms job): each block's line sits in the block's own stagger item, above it, so the two arrive and go together. */
+  const list = (bs, col) => <Stagger className="pa-stack" data-blocks="true" data-col={col} play={!readOnly}>{bs.map(b => { const tip = blockTip(b, { data, byId }); return <Fragment key={b.id}>{tip && <Tip id={b.id} kind={tip.kind} text={tip.text} />}<Block b={b} primary={b.id === owner} /></Fragment>; })}</Stagger>;
   /* A computer: two columns, 8 and 4, each block in the column its type sets (splitColumns), Rob's order kept inside each. */
   if (wide) { const { left, right } = splitColumns(blocks); if (left.length && right.length) return <div className="pa-cols">{list(left, 'left')}{list(right, 'right')}</div>; }
   return list(ordered);
+}
+
+/** A block's tip (inline forms job): Rob's own words or its stock kind, or null. A live card or a form with nothing to draw gets
+ *  none, so a tip never stands alone (the stylesheet hides one whose block still draws nothing). */
+function blockTip(b, { data, byId }) {
+  if (b.type === 'card' && !byId?.[b.ref]) return null;
+  const f = b.type === 'form' ? (data?.forms || []).find(x => x.id === b.ref) : null;
+  if (b.type === 'form' && !f) return null;
+  const kind = tipKeyOf(b, { ask: f?.kind === 'ask' });
+  return kind || b.tip ? { kind, text: b.tip || '' } : null;
 }
 
 function Block({ b, primary }) {
@@ -230,35 +242,26 @@ function CardBlock({ b, primary }) {
   return <OverrideCtx.Provider value={{ ref: b.ref, title: b.title, text: b.text, primary }}><div className="pa-cardblock" data-block="card" data-ref={b.ref}><Screen only={[b.ref]} /></div></OverrideCtx.Provider>;
 }
 
-/** A form: its title, where she is (a pill and a bar), and one full width button into the form screen. A collect form is Collected
- *  instead (portal fixes, M4): the count, how many came from her team, the newest rows, Add one yourself, and, while Rob lets her
- *  manage it, the team link card. */
+/** A form (inline forms job): drawn and answered right here (InlineForm, the form screen's own fields and autosave), with a quiet
+ *  Open full screen. A collect form that gathers more than one entry is Collected (portal fixes, M4): her own entry first, titled
+ *  Add yours, then the count, how many came from her team and the newest rows, then, while Rob lets her manage it, the team link
+ *  card. */
+const isCollected = (f) => !!(f?.collect && f.collected && (f.share || f.collected.team > 0 || f.repeat));
 function FormBlock({ b, primary }) {
-  const { data, go } = usePortal();
+  const { data } = usePortal();
   const f = (data?.forms || []).find(x => x.id === b.ref);
   if (!f) return null;
-  if (f.collect && f.collected) return <CollectedBlock b={b} f={f} primary={primary} />;
-  const [word, tone] = FORM_PILL[f.state] || FORM_PILL.new;
-  const verb = f.state === 'sent' ? C.formView : f.state === 'progress' ? C.formKeep : C.formStart;
-  const hid = `pa-f-${b.id}`;
-  return (
-    <Card as="section" className="pa-sec" aria-labelledby={hid} data-block="form">
-      <div className="pa-sec-head"><h2 className="pa-sec-h" id={hid}>{b.title || f.title}</h2><Pill tone={tone}>{word}</Pill></div>
-      {b.text && <p className="pa-line pa-pre">{b.text}</p>}
-      <ProgressBar value={f.pct} label={C.formHow} />
-      {f.due && f.state !== 'sent' && <p className="pa-line">{dueText(f.due)}</p>}
-      <Button full variant={f.state === 'sent' || !primary ? 'secondary' : 'primary'} onClick={() => go(`/forms/${f.id}`)}>{verb}</Button>
-    </Card>
-  );
+  if (isCollected(f)) return <CollectedBlock b={b} f={f} primary={primary} />;
+  return <InlineForm b={b} f={f} primary={primary && f.state !== 'sent'} />;
 }
 
 const initialsFromName = (n) => String(n || '').split(/[\s.]+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase() || '?';
 function CollectedBlock({ b, f, primary }) {
-  const { go } = usePortal();
   const c = f.collected;
   const hid = `pa-c-${b.id}`;
   return (
     <>
+      <InlineForm b={b} f={f} entry primary={primary && !f.share?.on} />
       <Card as="section" className="pa-sec pa-collected" aria-labelledby={hid} data-block="form" data-collect="true">
         <div className="pa-sec-head"><h2 className="pa-sec-h" id={hid}>{b.title || f.title}</h2></div>
         <div className="pa-collected-n"><span className="pa-cnum" data-count={c.count}>{c.count}</span><span className="pa-row-line">{c.team > 0 ? C.fromTeam(c.team) : C.collected}</span></div>
@@ -272,7 +275,6 @@ function CollectedBlock({ b, f, primary }) {
             ))}
           </ul>
         ) : <p className="pa-line">{C.collectedNone}</p>}
-        <Button full variant={f.share?.on || !primary ? 'secondary' : 'primary'} icon="Plus" onClick={() => go(`/forms/${f.id}`)}>{C.addYourself}</Button>
       </Card>
       {f.share && f.share.shareable !== false && <TeamLinkCard f={f} primary={primary} />}
     </>
@@ -323,6 +325,8 @@ function TeamLinkCard({ f, primary }) {
   const copyLinkOnly = async () => { const okd = await copyText(link); if (okd) toast.success(C.linkCopied); else toast.error('Copy did not work here. Try Text it to my team.'); };
   const hid = `pa-t-${f.id}`;
   return (
+    <>
+    <Tip id={`team-${f.id}`} kind="team" />
     <Card as="section" className="pa-sec pa-team" aria-labelledby={hid} data-block="team-link">
       <div className="pa-sec-head"><h2 className="pa-sec-h" id={hid}>{C.shareTitle}</h2></div>
       <Toggle checked={on} onChange={toggle} label={C.shareOn} description={C.shareLine} disabled={busy === 'toggle'} />
@@ -345,11 +349,12 @@ function TeamLinkCard({ f, primary }) {
       )}
       <ConfirmDialog open={ask} onClose={() => setAsk(false)} onConfirm={newPin} title={C.newPinAsk} body={C.newPinBody} confirmLabel={C.newPin} icon="RefreshCw01" />
     </Card>
+    </>
   );
 }
 
-/** Her tasks to tick (26px boxes, task_done, Undo) and what I am on, read only. */
-function TasksBlock({ b }) {
+/** Her tasks to tick (26px boxes, task_done, Undo) and what I am on, read only. Exported for the CRM's Portal tasks page, which draws it read only as its live mini preview. */
+export function TasksBlock({ b }) {
   const { data, openSheet } = usePortal();
   const [leftNow, setLeftNow] = useState(null); // MyTasks' count, ticks included
   const mine = data?.tasks?.mine || [];
@@ -438,6 +443,8 @@ function NeedsBlock({ b, primary }) {
   };
   const open = (n) => {
     if (n.kind === 'pay') return openSheet('pay', { invoice: { label: n.label || n.title, amountText: n.amountText, methods: n.methods, due: n.due, short: n.short } });
+    /* A form placed on that business's page (inline forms job): its Home (or the tab that holds it), the form scrolled into view. */
+    if (n.kind === 'form' && n.blockId) { wantForm(n.ref, n.blockId); return goApp(`/b/${n.biz}${/^[A-Za-z0-9_-]{1,32}$/.test(String(n.tabId || '')) ? `/t/${n.tabId}` : ''}`); }
     if (n.kind === 'form') return goApp(`/b/${n.biz}/forms/${n.ref}`);
     if (n.kind === 'approval') return goApp(`/b/${n.biz}/project`);
     if (n.kind === 'meeting' && safeHref(n.join)) { window.open(safeHref(n.join), '_blank', 'noopener,noreferrer'); return undefined; }

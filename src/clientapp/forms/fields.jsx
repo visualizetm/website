@@ -70,9 +70,11 @@ function Photos({ value, onChange, readOnly, inert, toast, labelId }) {
   );
 }
 
-/** One question. `value` is its answer in this group, `onChange(next)` sets it (undefined clears it). */
-export function Question({ f, gi, value, onChange, error, pages = [], readOnly = false, inert = null, toast, headingLevel = 'h3' }) {
-  const id = qid(gi, f.id);
+/** One question. `value` is its answer in this group, `onChange(next)` sets it (undefined clears it). The form screen and the
+ *  form drawn on her portal page (InlineForm.jsx) both draw every question through this one component. */
+export function Question({ f, gi, value, onChange, error, pages = [], readOnly = false, inert = null, toast, headingLevel = 'h3', scope = '' }) {
+  /* scope (inline forms job): a prefix for the ids when the form is drawn on a page beside others, so no two share one. */
+  const id = qid(scope ? `${scope}-${gi}` : gi, f.id);
   /* A section heading (portal asks job) holds no answer: a title over the questions after it, no control. */
   if (f.type === 'heading') { const H = headingLevel; return <H className="fm-sec-h" id={id} data-field={f.id} data-heading="true">{f.label}</H>; }
   const labelId = `${id}-l`; const hintId = `${id}-h`; const errId = `${id}-e`;

@@ -59,6 +59,17 @@ export function formsStore() {
   return { forms, responses };
 }
 
+/* Inline forms job: the form door for Sharon's account fixture (PORTAL_ACCT_TOKEN, ACCT_BIZ in audit-fixtures.mjs), its own store so
+ * no count on L11 or L12 moves. Her trucking business (L41) draws its two form blocks inline, so the door must answer them the
+ * way it answers the account's portal read: FM41 (the trucking questions, half done, a draft saved) and FM41t (Testimonials,
+ * shared by link, answered and repeatable). Answered through formsDoorHandler with leadId set to the business (?biz=). */
+export function acctFormsStore() {
+  const fm41 = mkForm('FM41', 'L41', 'business-questions-trucking', 'sent', { title: 'Tell me about the trucks', dueAt: '2026-12-28T17:00:00.000Z' });
+  const fm41t = mkForm('FM41t', 'L41', 'testimonials', 'answered', { answeredAt: iso(-5) });
+  const draft = Object.fromEntries(fm41.fields.filter(x => x.type !== 'heading').slice(0, 6).map((x, i) => [x.id, ['Thomas Trucking', 'Sharon Thomas', '6 AM to 6 PM', 'Flatbed loads up and down the East Coast', 'Small builders and farms', 'Twelve trucks'][i]]));
+  return { forms: [fm41, fm41t], responses: [{ _id: 'FR41d', id: 'FR41d', formId: 'FM41', leadId: 'L41', formTitle: fm41.title, mode: 'collect', answers: [draft], draft: true, submittedAt: '', roundUsed: null, requests: [], updatedAt: iso(-0.5) }] };
+}
+
 const LEADS = { L11: { business: 'Lead Business 11', firstName: 'Damian' }, L12: { business: 'Lead Business 12', firstName: 'Damian' } };
 const counts = (store, f) => { const mine = store.responses.filter(r => r.formId === f.id && !r.draft); const reqs = mine.flatMap(r => r.requests); return { ...f, answers: mine.length, requestsOpen: reqs.filter(q => q.status !== 'done').length, requestsNeedInfo: reqs.filter(q => q.status === 'need_info').length }; };
 /* The Responses page's row, the way api/_routes/forms.js responseRow builds it. */

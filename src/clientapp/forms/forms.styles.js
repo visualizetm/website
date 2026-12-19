@@ -88,6 +88,34 @@ export const formStyles = `
   .fm-ask-q { margin: 0; font-size: var(--v-text-lg); line-height: var(--v-lh-lg); font-weight: var(--v-weight-semibold); color: var(--v-text); overflow-wrap: anywhere; }
   .fm-ask .v-field-label { text-transform: none; letter-spacing: normal; font-size: var(--v-text-sm); line-height: var(--v-lh-sm); color: var(--v-text); }
 
+  /* Inline forms job: a form drawn and answered on her portal page. The questions keep to one column 640px wide on a computer;
+     a section is a 44px button row (its title, "2 of 4", the chevron) over its questions, one open at a time. Nothing moves but
+     colour, and that through --v-dur, which Reduce motion sets to zero. */
+  .fm-inline { scroll-margin-top: var(--v-space-6); }
+  .fm-inline-in { display: grid; gap: var(--v-space-3); min-width: 0; }
+  .fm-inline-h:focus { outline: none; }
+  .fm-inline-h:focus-visible { outline: 2px solid var(--v-border-focus); outline-offset: 2px; border-radius: var(--v-radius-sm); }
+  .fm-count { margin: 0; color: var(--v-text-2); font-size: var(--v-text-sm); line-height: var(--v-lh-sm); font-variant-numeric: tabular-nums; }
+  .fm-qs { display: grid; gap: var(--v-space-4); width: 100%; max-width: 640px; min-width: 0; }
+  .fm-igroup { display: grid; gap: var(--v-space-4); min-width: 0; scroll-margin-top: var(--v-space-6); }
+  .fm-igroup + .fm-igroup { padding-top: var(--v-space-4); border-top: 1px solid var(--v-border); }
+  .fm-igroup-h { margin: 0; flex: 1 1 auto; font-size: var(--v-text-sm); line-height: var(--v-lh-sm); font-weight: var(--v-weight-semibold); color: var(--v-text); }
+  .fm-secs { display: grid; gap: var(--v-space-2); min-width: 0; }
+  .fm-sec { border: 1px solid var(--v-border); border-radius: var(--v-radius-md); background: var(--v-surface-2); min-width: 0; }
+  .fm-sec-row { display: flex; align-items: center; gap: var(--v-space-3); width: 100%; min-height: var(--v-tap); padding: var(--v-space-2) var(--v-space-3);
+    box-sizing: border-box; border: 0; background: none; color: var(--v-text); font: inherit; text-align: left; cursor: pointer; border-radius: var(--v-radius-md);
+    transition: background var(--v-dur-fast) var(--v-ease-out); }
+  .fm-sec-row:hover { background: var(--v-surface-3); }
+  .fm-sec-row:focus-visible { outline: 2px solid var(--v-border-focus); outline-offset: 2px; }
+  .fm-sec-title { flex: 1 1 auto; min-width: 0; font-size: var(--v-text-md); line-height: var(--v-lh-md); font-weight: var(--v-weight-semibold); overflow-wrap: anywhere; }
+  .fm-sec-n { flex: 0 0 auto; color: var(--v-text-2); font-size: var(--v-text-sm); line-height: var(--v-lh-sm); font-variant-numeric: tabular-nums; }
+  .fm-sec-row.has-error .fm-sec-n { color: var(--v-status-danger-text); }
+  .fm-sec-chev { flex: 0 0 auto; color: var(--v-text-2); }
+  .fm-sec-body { display: grid; gap: var(--v-space-4); padding: var(--v-space-1) var(--v-space-3) var(--v-space-4); min-width: 0; }
+  .fm-sec-body[hidden] { display: none; }
+  .fm-inline-foot { max-width: 640px; }
+  .fm-full { justify-self: center; min-height: var(--v-tap); color: var(--v-text-2); }
+
   /* Her tasks: what I am on, read only, a circle filled when done; the Add task sheet. */
   .tk-rob { display: flex; align-items: center; gap: var(--v-space-3); min-height: var(--v-tap); padding: var(--v-space-1) 0; }
   .tk-dot { flex: 0 0 auto; width: 18px; height: 18px; margin: 0 var(--v-space-1); border-radius: var(--v-radius-pill); border: 2px solid var(--v-border-strong); box-sizing: border-box; }

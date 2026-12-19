@@ -3,6 +3,7 @@ import { Card, Button, Pill, Textarea } from '../../ui';
 import { COPY } from '../../shared/copy';
 import { FORM_CAPS } from '../../shared/formFields';
 import { usePortal } from './parts';
+import Tip from './Tip';
 import { forgetFormsList, keptDraft, dropDraft, useDraftSave, chipWord, failLine } from '../forms/formsData';
 import { formStyles } from '../forms/forms.styles';
 
@@ -54,7 +55,10 @@ export default function AskCard({ f, primary = false }) {
   };
 
   const hid = `fm-ask-${f.id}`;
+  /* Inline forms job: the ask's tip sits above it (hidden by her X, or off with Show tips). */
   return (
+    <>
+    <Tip id={`ask-${f.id}`} kind="ask" />
     <Card as="section" className="pa-sec fm-ask" data-forms="ask" data-form-id={f.id} data-state={sent ? 'sent' : 'open'} aria-labelledby={hid}>
       <div className="fm-ask-top">
         <Pill tone="danger" size="sm" label={A.pill} />
@@ -73,5 +77,6 @@ export default function AskCard({ f, primary = false }) {
       )}
       <style>{formStyles}</style>
     </Card>
+    </>
   );
 }
