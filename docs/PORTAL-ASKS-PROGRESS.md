@@ -29,3 +29,6 @@ Read docs/PORTAL-ASKS-DECISIONS.md first (the contracts). Newest entry last.
   scene clean; a11y dark 0 and light 0 (one 0px contrast node on Docs under load, clean twice alone); site-regression 18;
   pipeline 146; regression 2 pre-existing (decision 24). The feel audit found the Responses skeleton off (decision 22),
   fixed. M3 and M4 do not build alone (decision 23).
+- 03:28 Responses skeleton fixed (d541920). portal-guard-proof 159 of 159. preship (390, 1280) red only on caller-test's 3
+  Calendly checks. The full feel audit hit its 40 minute limit under load at 234 rows a theme; against main's run the one
+  new gap is back-dashboard's CLS (decision 25, open). Screens in reports/portal-asks-shots/ (82).

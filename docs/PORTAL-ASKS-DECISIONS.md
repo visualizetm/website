@@ -231,3 +231,8 @@ Data hooks (the UI tests read these, nothing else):
     the branch was already pushed, so history was not rewritten.
 24. (Pre-existing red, regression.mjs) 25a and 25c expect Home and the sidebar without the Requests row that Custom forms
     M1 (0bf2dd2) added; nav.js on main 942b95d has it and the script there expects the same old list. Left as found.
+25. (Open, found by the feel audit) back-dashboard at 390 (Home, open the third row's record, Back) measures CLS 0.118 on
+    this branch and 0.035 on main 942b95d, every run; main's build with this branch's audit and fixtures gives 0.035, so
+    the shift comes from this job's code, most likely the record's Forms section (the Ask field and the Responses row
+    whose count arrives after a second read). Repro: `AUDIT_ONLY=back-dashboard AUDIT_WIDTHS=390 node
+    scripts/feel-audit.mjs`. Not fixed in this run.
