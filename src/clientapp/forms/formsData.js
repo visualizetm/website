@@ -4,37 +4,40 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAutoSave, SAVE_CHIP_LABEL } from '../../lib/useAutoSave';
 import { usePortal } from '../portal/parts';
+import { previewPartUrl, previewGet } from '../previewApi';
 
 /* The last answer per door, in memory: a tab change paints at once and only reads again when the portal reloaded or the
  * answer is older than half a minute (form_get is 120 an hour, and every tab change remounts the screen). */
 const LIST = new Map();
 const FRESH_MS = 30000;
 
-/** The door's `form_get {}`: { status: 'loading' | 'ready' | 'failed' | 'off', forms, requests, retry, refresh }. 'off' is
- *  Rob's read only portal preview, where the door's POST is never made. */
+/** The door's `form_get {}`: { status: 'loading' | 'ready' | 'failed', forms, requests, retry, refresh }. In Rob's preview
+ *  (readOnly) the same answer comes from the admin read (`part=forms`, docs/PREVIEW-EXACT-DECISIONS.md), always fresh: no LIST
+ *  cache there, and no POST. */
 export function useFormsList() {
   const ctx = usePortal();
   const key = ctx?.api || '';
-  const off = !ctx || ctx.readOnly;
-  const [state, setState] = useState(() => (LIST.has(key) ? { status: 'ready', ...LIST.get(key).body } : { status: off ? 'off' : 'loading', forms: [], requests: [] }));
+  const preview = !!ctx?.readOnly;
+  const [state, setState] = useState(() => (!preview && LIST.has(key) ? { status: 'ready', ...LIST.get(key).body } : { status: 'loading', forms: [], requests: [] }));
   const [gen, setGen] = useState(0);
   /* The door's own answer, not the view with her tasks merged in: the tasks arriving must not read the forms a second time. */
   const post = ctx?.post; const data = ctx?.door ?? ctx?.data;
   useEffect(() => {
-    if (off || !post) return undefined;
-    const hit = LIST.get(key);
+    if (!post) return undefined;
+    const hit = preview ? null : LIST.get(key);
     if (hit && !gen && hit.data === data && Date.now() - hit.at < FRESH_MS) return undefined;
     let live = true;
-    post({ action: 'form_get' }).then((r) => {
+    const read = preview ? previewGet(previewPartUrl(key, 'forms')) : post({ action: 'form_get' });
+    read.then((r) => {
       if (!live) return;
       if (r.ok) {
         const body = { forms: Array.isArray(r.data?.forms) ? r.data.forms : [], requests: Array.isArray(r.data?.requests) ? r.data.requests : [] };
-        LIST.set(key, { body, at: Date.now(), data });
+        if (!preview) LIST.set(key, { body, at: Date.now(), data });
         setState({ status: 'ready', ...body });
       } else if (r.status !== 401) setState(s => (s.status === 'ready' ? s : { status: 'failed', forms: [], requests: [] }));
     });
     return () => { live = false; };
-  }, [key, off, post, data, gen]);
+  }, [key, preview, post, data, gen]);
   const retry = useCallback(() => { setState(s => ({ ...s, status: 'loading' })); setGen(g => g + 1); }, []);
   const refresh = useCallback(() => setGen(g => g + 1), []);
   return { ...state, retry, refresh };
@@ -76,7 +79,8 @@ export const dropDraft = (id) => { KEPT.delete(String(id)); };
 /** A form's (or an ask's) draft saving itself through the door's form_save, on the shared rule of src/lib/useAutoSave.js (about a
  *  second and a half after the last change, retries at 2, 4, 8 and 15 seconds, one request at a time).
  *    id, groups   the form and what she has typed, already cleaned (the payload form_save takes)
- *    on           false in Rob's preview, on a sent form she is looking over, and before the form has loaded
+ *    on           false in Rob's preview (typing saves nothing there), on a sent form she is looking over, and before the form
+ *                 has loaded
  *    post         the door's write
  *    onRefused    a 400, 404 or 409: the door said no and retrying cannot change it (the screen decides what to say)
  *    onLeft       a save made as the screen closed has landed (the Home list reads again)

@@ -25,6 +25,7 @@ function useReply(q) {
     setBusy(true); setError('');
     const r = await post({ action: 'form_reply', responseId: q.responseId, requestId: q.id, text: t.slice(0, FORM_CAPS.answer) });
     setBusy(false);
+    if (r.preview) return; // Rob's preview: the post showed its toast, nothing was sent
     if (r.ok) { forgetFormsList(); toast.success(r.data?.line || 'Thanks. I will pick it up from here.'); setText(''); onDone(); return; }
     if (r.status === 400) { toast.info('That one is not waiting on you any more.'); onDone(); return; }
     if (r.status !== 401) toast.error(failLine(r));

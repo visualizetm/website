@@ -13,7 +13,7 @@ const C = COPY.clientApp.portal;
 const KIND = { doc: 'Doc', pdf: 'PDF', sheet: 'Sheet', drive: 'Drive', link: 'Link' };
 
 export default function Files({ only = null }) {
-  const { byId, client, openSheet, toast, readOnly } = usePortal();
+  const { byId, client, openSheet, toast } = usePortal();
   const show = (...ids) => !only || ids.some(i => only.includes(i)); // a card block shows one module's section (portal builder)
   const files = byId.files && !byId.files.locked ? byId.files : null;
   const kit = byId.brand_kit; const docs = Array.isArray(byId.documents?.items) ? byId.documents.items : [];
@@ -34,7 +34,7 @@ export default function Files({ only = null }) {
       {show('files') && files && !unlocked && (
         <Section id="locked" title={C.locked}>
           <p className="pa-line">{files.line}</p>
-          {pay && !readOnly && <div className="pa-actions"><Button icon="CreditCard01" onClick={() => openSheet('pay')}>Pay {pay.amountText}</Button></div>}
+          {pay && <div className="pa-actions"><Button icon="CreditCard01" onClick={() => openSheet('pay')}>Pay {pay.amountText}</Button></div>}
         </Section>
       )}
       {show('files') && files && (

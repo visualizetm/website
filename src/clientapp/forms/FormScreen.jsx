@@ -4,6 +4,7 @@ import { FORM_CAPS, sanitizeAnswers, sendLabel } from '../../shared/formFields';
 import { safeHref } from '../../lib/safeUrl';
 import { COPY } from '../../shared/copy';
 import { appApi } from '../appApi';
+import { previewPartUrl, previewGet } from '../previewApi';
 import { usePortal } from '../portal/parts';
 import { portalStyles } from '../portal/portal.styles';
 import { Question, qid, missingLine } from './fields';
@@ -16,6 +17,10 @@ const A = COPY.clientApp.asks;
 /* Custom forms, the client's form screen at /forms/:id (custom forms job, subagent C; docs/FORMS-CONTRACT.md), and Rob's preview
  * at /preview/forms/:id (`api` and `readOnly`, outside the portal: it reads GET `api`, which answers exactly what the door's
  * form_get { id } answers, and draws the same form with no write control and one line saying so).
+ *
+ * Rob's preview of her whole app (`preview`, docs/PREVIEW-EXACT-DECISIONS.md) is not that page: inside the portal the form is
+ * read from the admin read (`part=form`, the same 404 and 409) and drawn with every control exactly as for her. Typing works and
+ * saves nothing (the autosave is off, no kept text); Send goes through the portal's post, which only shows the preview toast.
  *
  *   the head      the title, the intro, the Due pill, and in change mode the round line the door wrote (never computed here)
  *   the groups    one card per "Change 1" / "Answer 1" when the form lets them add another (Remove, with Undo), at most twenty
@@ -74,7 +79,7 @@ function FormSkeleton() {
   );
 }
 
-function FormBody({ load, readOnly, standalone, done }) {
+function FormBody({ load, readOnly, preview = false, standalone, done }) {
   const toast = useToast();
   /* gone is the client's own closed form (the door's 409); elsewhere is a form this account cannot open (the one 404: another
      client's, a draft, or none), told as not on this account with a way to sign out, never as closed. */
@@ -92,7 +97,7 @@ function FormBody({ load, readOnly, standalone, done }) {
   const resend = isResend(view);
   const groups = useMemo(() => (form ? rows.map(x => cleanGroup(form, x.a)) : []), [form, rows]);
   const draftSave = useDraftSave({
-    id: form?.id || '', groups, on: status === 'ready' && !readOnly && !resend && !!done.home, post: done.post,
+    id: form?.id || '', groups, on: status === 'ready' && !readOnly && !preview && !resend && !!done.home, post: done.post,
     onRefused: (r) => {
       if (r.status === 409 && r.data?.error === 'closed') { forgetFormsList(); setStatus('gone'); }
       else if (r.status === 409) { forgetFormsList(); toast.info('You already answered this one. Thank you.'); done.home?.(); }
@@ -109,7 +114,7 @@ function FormBody({ load, readOnly, standalone, done }) {
       if (!live) return;
       if (r.ok && r.data?.form) {
         const f = r.data.form;
-        const kept = readOnly ? null : keptDraft(f.id);
+        const kept = readOnly || preview ? null : keptDraft(f.id);
         const next = initialRows(r.data, kept);
         /* What the door holds: its draft, or what opened (a prefill or her sent answers) so nothing saves until she types; kept text
            that differs from the door's draft saves at once. */
@@ -122,7 +127,7 @@ function FormBody({ load, readOnly, standalone, done }) {
       else if (r.status !== 401) setStatus('failed');
     });
     return () => { live = false; };
-  }, [load, gen, readOnly, base]);
+  }, [load, gen, readOnly, preview, base]);
 
   /* A question the door said is missing, or a group just added: scroll to it and put the focus in it. */
   useEffect(() => {
@@ -187,6 +192,7 @@ function FormBody({ load, readOnly, standalone, done }) {
     const r = await done.post({ action: 'form_submit', id: form.id, groups: list.map(x => x.g), ...(resend ? { resend: true } : {}) });
     setBusy('');
     if (!r.ok) draftSave.release();
+    if (r.preview) return; // Rob's preview: the post showed its toast, nothing was sent
     if (r.ok) { draftSave.settle(); dropDraft(form.id); forgetFormsList(); toast.success(r.data?.line || 'Sent. Thank you.'); done.home(); return; }
     if (r.status === 400 && Array.isArray(r.data?.missing) && r.data.missing.length) { markMissing(r.data.missing, indexOf); return; }
     if (r.status === 409 && r.data?.error === 'closed') { forgetFormsList(); setStatus('gone'); return; }
@@ -197,6 +203,8 @@ function FormBody({ load, readOnly, standalone, done }) {
   /* Done for now: save first, then Home. A save that does not land keeps the text on this phone for the next open. */
   const later = async () => {
     if (busy) return;
+    /* Rob's preview: nothing saves, so the toast says so instead of Saved, then Home as for her. */
+    if (preview) { done.inert?.('send'); done.home(); return; }
     setBusy('save');
     const ok = await draftSave.flush();
     setBusy('');
@@ -217,7 +225,7 @@ function FormBody({ load, readOnly, standalone, done }) {
   /* The kit's EmptyState takes { label, onClick }: the closed card used to pass a Button element, which drew an empty button. */
   else if (status === 'gone') body = <Card className="pa-sec" data-forms="closed"><EmptyState size="sm" icon="ClipboardCheck" title={FC.closed.title} description={FC.closed.lead} action={done.home && !readOnly ? { label: FC.closed.home, onClick: done.home } : null} /></Card>;
   else if (status === 'elsewhere') {
-    const signOut = async () => { if (leaving) return; setLeaving(true); await appApi.signOut(); done.signOut(); };
+    const signOut = async () => { if (leaving) return; if (preview) { done.inert?.('signOut'); return; } setLeaving(true); await appApi.signOut(); done.signOut(); };
     const live = done.home && !readOnly;
     body = (
       <Card className="pa-sec" data-forms="wrong-account">
@@ -252,7 +260,7 @@ function FormBody({ load, readOnly, standalone, done }) {
             {repeat && rows.length > 1 && !readOnly && <Button variant="ghost" icon="Trash01" className="fm-remove" onClick={() => remove(gi)} aria-describedby={`fm-g-${gi}-h`}>Remove</Button>}
           </div>
           {(form.fields || []).map(f => (
-            <Question key={f.id} f={f} gi={gi} value={r.a[f.id]} onChange={(v) => setAnswer(r.k, gi, f.id, v)} error={errors[`${gi}:${f.id}`]} pages={view.pages || []} readOnly={readOnly} toast={toast} headingLevel={standalone ? 'h3' : 'h4'} />
+            <Question key={f.id} f={f} gi={gi} value={r.a[f.id]} onChange={(v) => setAnswer(r.k, gi, f.id, v)} error={errors[`${gi}:${f.id}`]} pages={view.pages || []} readOnly={readOnly} inert={preview ? done.inert : null} toast={toast} headingLevel={standalone ? 'h3' : 'h4'} />
           ))}
         </Card>
       ))}
@@ -276,14 +284,15 @@ function FormBody({ load, readOnly, standalone, done }) {
   return body;
 }
 
-/** In the portal: the door's form_get { id }, and its writes. */
-function PortalForm({ id, portal, readOnly }) {
-  const { post, go, reload, onSignedOut } = portal;
-  const load = useCallback(() => post({ action: 'form_get', id }), [post, id]);
-  const done = useMemo(() => ({ post, home: () => { reload(); go('/', { replace: true }); }, refresh: reload, signOut: onSignedOut || null }), [post, go, reload, onSignedOut]);
+/** In the portal: the door's form_get { id }, and its writes. In Rob's preview the form comes from the admin read (`part=form`),
+ *  always fresh, and every write goes through the portal's post (the preview toast, nothing sent). */
+function PortalForm({ id, portal }) {
+  const { api, post, go, reload, onSignedOut, readOnly: preview, inert } = portal;
+  const load = useCallback(() => (preview ? previewGet(previewPartUrl(api, 'form', { form: id })) : post({ action: 'form_get', id })), [preview, api, post, id]);
+  const done = useMemo(() => ({ post, home: () => { reload(); go('/', { replace: true }); }, refresh: reload, signOut: onSignedOut || null, inert: preview ? inert : null }), [post, go, reload, onSignedOut, preview, inert]);
   return (
     <>
-      <FormBody load={load} readOnly={readOnly} done={done} standalone={false} />
+      <FormBody load={load} preview={!!preview} done={done} standalone={false} />
       <style>{formStyles}</style>
     </>
   );
@@ -316,5 +325,5 @@ export default function FormScreen({ id = '', api = '', readOnly = false }) {
   const portal = usePortal();
   if (api && (!portal || readOnly)) return <ToastProvider><PreviewForm api={api} /></ToastProvider>;
   if (!portal) return null;
-  return <PortalForm id={id} portal={portal} readOnly={readOnly || portal.readOnly} />;
+  return <PortalForm id={id} portal={portal} />;
 }

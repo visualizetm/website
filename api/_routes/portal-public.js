@@ -8,7 +8,7 @@ import { zoneDayKey, zoneDateAt } from '../_lib/zone.js';
 import { addTask, normalizeChecklists } from '../_lib/taskRules.js';
 import { sendPush } from '../_lib/notify.js';
 import { nextMeetingOf, soonestMeeting } from '../_lib/meetings.js';
-import { PORTAL_MODULE_IDS, portalStateOf, portalCards, portalClient, unseenPayment, reorderPicks, REORDER_MAX_QTY, SITE_CHANGE_MAX, SITE_CHANGE_PLANS, SITE_CHANGES_KEPT, activeRetainer, clientProjects, isWebProject, siteChangesOf } from '../_lib/portalModules.js';
+import { PORTAL_MODULE_IDS, portalStateOf, portalModuleOf, portalCards, portalClient, unseenPayment, reorderPicks, REORDER_MAX_QTY, SITE_CHANGE_MAX, SITE_CHANGE_PLANS, SITE_CHANGES_KEPT, activeRetainer, clientProjects, isWebProject, siteChangesOf } from '../_lib/portalModules.js';
 import { safeUrl } from '../_lib/url.js';
 import { toggleClientPush } from '../_lib/clientDevices.js';
 import { sessionLead, signInFirst } from '../_lib/clientSession.js';
@@ -134,11 +134,16 @@ export async function portalAnswer(db, home, biz, { preview = false } = {}) {
   const per = await Promise.all(businesses.map(async (b) => {
     const [projects, forms, meeting] = await Promise.all([
       db.collection('projects').find({ leadId: String(b._id) }).project(PROJECT_PROJECTION).limit(50).toArray(),
-      db.collection('forms').find({ leadId: String(b._id), status: 'sent', deleted: { $ne: true } }).project({ title: 1, status: 1, dueAt: 1, estimateMin: 1 }).limit(20).toArray(),
+      db.collection('forms').find({ leadId: String(b._id), status: 'sent', deleted: { $ne: true } }).project({ title: 1, status: 1, dueAt: 1, estimateMin: 1, kind: 1, fields: 1 }).limit(20).toArray(),
       portalStateOf(b, 'meetings') === 'off' ? null : nextMeetingOf(db, b),
     ]);
     const look = lookOf(b);
-    return { needs: needsOf(b, projects, settings, forms, Date.now(), meeting), meeting: meeting ? { meeting, biz: String(b._id), short: look.short, initials: look.initials, color: look.color } : null };
+    /* Preview exact job: Main's Needs you says how far she is on each ask and form (her drafts, answeredCount), and the first
+       delivered business's review card leads Main (the review module's own resolve, its switch respected). */
+    const drafts = forms.length ? await db.collection('form_responses').find({ leadId: String(b._id), draft: true, formId: { $in: forms.map(f => String(f._id)) } }).project({ formId: 1, answers: 1 }).toArray() : [];
+    let review = null;
+    if (portalStateOf(b, 'review') !== 'off') { try { review = portalModuleOf('review').resolve(b, projects, settings); } catch { review = null; } }
+    return { needs: needsOf(b, projects, settings, forms, Date.now(), meeting, drafts), review: review ? { ...review, biz: String(b._id), short: look.short, initials: look.initials, color: look.color } : null, meeting: meeting ? { meeting, biz: String(b._id), short: look.short, initials: look.initials, color: look.color } : null };
   }));
   const read = await portalRead(db, home, { preview, token, meeting: soonestMeeting(per.map(x => x.meeting)) });
   const acc = await accountRead(db, home, businesses, per);
@@ -154,6 +159,23 @@ export async function portalTasks(db, home, biz) {
   if (!lead) return null;
   const projects = await db.collection('projects').find({ leadId: String(lead._id) }).project(PROJECT_PROJECTION).limit(50).toArray();
   return { tasks: tasksOf(lead, projects, { showRob: !hidesRob(layoutOf(lead, { check: CHECK })) }) };
+}
+/* Preview exact job: the parts of her app Rob's preview reads through the admin route (api/_routes/client-app.js), each the same
+ * function her door answers with, for the business accountLead resolves, stamping nothing and passing no limiter (admin only).
+ *   forms  her form_get {}  (formsHome)
+ *   form   her form_get { id }  (formView), the same 404 and 409 through formOf
+ *   times  her ?view=times  ({ slots }) */
+export async function portalPreviewPart(db, home, biz, part, formId) {
+  if (part === 'times') { const open = await openTimes(db, await teamDoc(db), Date.now()); return { status: 200, body: { slots: open.slots.slice(0, 80) } }; }
+  const lead = await accountLead(db, home, biz, PROJECTION);
+  if (!lead) return { status: 404, body: { error: 'not found' } };
+  if (part === 'forms') return { status: 200, body: await formsHome(db, lead) };
+  if (part !== 'form') return { status: 400, body: { error: 'unknown part' } };
+  const form = await formOf(db, lead, formId);
+  if (!form) return { status: 404, body: { error: 'not found' } };
+  if (form === 'closed') return { status: 409, body: { error: 'closed' } };
+  const facts = await db.collection('call_leads').findOne({ _id: lead._id }, { projection: FACTS_PROJECTION });
+  return { status: 200, body: await formView(db, { ...lead, ...(facts || {}), _id: lead._id }, form) };
 }
 /** The lead a preview reads: the same projection the door reads, by id, with a portal. */
 export async function portalLeadById(db, id) {

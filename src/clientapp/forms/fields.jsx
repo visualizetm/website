@@ -8,8 +8,9 @@ import { linkOf } from './formsData';
 /* Custom forms, one question as the client answers it (custom forms job, subagent C). Each of the ten question types drawn plainly
  * with the kit (and the section heading, a title with no control): short and long text, multiple choice as large options, checkboxes, a date, a link, photos (the uploadToCloudinary
  * path the portal's other uploads use, thumbnails, Remove, at most six), the page picker as chips (free text when Rob listed no
- * pages), a color with its hex, and priority as chips. `readOnly` (Rob's preview) draws the same question with every control
- * off and no upload. The wrapper carries the id the send scrolls to when the door says the question is missing. */
+ * pages), a color with its hex, and priority as chips. `readOnly` (Rob's form preview page, /preview/forms/:id) draws the same
+ * question with every control off and no upload. `inert` (Rob's preview of her whole app) draws every control as for her and
+ * answers a photo upload with its toast: nothing uploads there. The wrapper carries the id the send scrolls to when the door says the question is missing. */
 
 export const qid = (gi, fid) => `fm-q-${gi}-${fid}`;
 const MISSING = 'Answer this one to send.';
@@ -24,7 +25,7 @@ function Legend({ f, id }) {
   );
 }
 
-function Photos({ value, onChange, readOnly, toast, labelId }) {
+function Photos({ value, onChange, readOnly, inert, toast, labelId }) {
   const list = (Array.isArray(value) ? value : []).filter(u => safeHref(u));
   const [busy, setBusy] = useState(false);
   const fileRef = useRef(null);
@@ -59,7 +60,7 @@ function Photos({ value, onChange, readOnly, toast, labelId }) {
       {readOnly ? (!list.length && <p className="fm-q-hint">No photo yet.</p>) : cloudinaryEnabled ? (
         room > 0 ? (
           <div className="fm-file-add">
-            <Button variant="secondary" icon="Camera01" loading={busy} onClick={() => fileRef.current?.click()}>{list.length ? 'Add another photo' : 'Add a photo'}</Button>
+            <Button variant="secondary" icon="Camera01" loading={busy} onClick={() => (inert ? inert('send') : fileRef.current?.click())}>{list.length ? 'Add another photo' : 'Add a photo'}</Button>
             <span className="fm-q-hint">{list.length} of {FORM_CAPS.files}</span>
             <input ref={fileRef} type="file" accept={ACCEPT_ATTR} multiple hidden onChange={(e) => { pick(e.target.files); e.target.value = ''; }} />
           </div>
@@ -70,7 +71,7 @@ function Photos({ value, onChange, readOnly, toast, labelId }) {
 }
 
 /** One question. `value` is its answer in this group, `onChange(next)` sets it (undefined clears it). */
-export function Question({ f, gi, value, onChange, error, pages = [], readOnly = false, toast, headingLevel = 'h3' }) {
+export function Question({ f, gi, value, onChange, error, pages = [], readOnly = false, inert = null, toast, headingLevel = 'h3' }) {
   const id = qid(gi, f.id);
   /* A section heading (portal asks job) holds no answer: a title over the questions after it, no control. */
   if (f.type === 'heading') { const H = headingLevel; return <H className="fm-sec-h" id={id} data-field={f.id} data-heading="true">{f.label}</H>; }
@@ -133,7 +134,7 @@ export function Question({ f, gi, value, onChange, error, pages = [], readOnly =
       </div>
     );
   } else if (f.type === 'file') {
-    body = <Photos value={value} onChange={onChange} readOnly={readOnly} toast={toast} labelId={labelId} />;
+    body = <Photos value={value} onChange={onChange} readOnly={readOnly} inert={inert} toast={toast} labelId={labelId} />;
   }
   return (
     <fieldset className={`fm-q fm-q--set${error ? ' has-error' : ''}`} id={id} data-field={f.id} aria-describedby={desc}>

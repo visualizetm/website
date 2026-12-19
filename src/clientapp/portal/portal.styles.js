@@ -208,11 +208,21 @@ export const portalStyles = `
   .pa-meet-biz { margin: 0; display: flex; align-items: center; gap: var(--v-space-2); color: var(--v-text-2); font-size: var(--v-text-sm); line-height: var(--v-lh-sm); font-weight: var(--v-weight-semibold); }
   .pa-bh { margin: var(--v-space-2) 0 0; font-size: var(--v-text-lg); line-height: var(--v-lh-lg); font-weight: var(--v-weight-semibold); }
   .pa-btext { margin: 0; color: var(--v-text-2); font-size: var(--v-text-sm); line-height: var(--v-lh-sm); }
-  .pa-steps { display: flex; flex-direction: column; gap: var(--v-space-2); }
+  .pa-steps, .pa-sec.pa-steps { display: flex; flex-direction: column; gap: var(--v-space-2); } /* .pa-sec.pa-steps: the same gap whatever order the sheets land in (preview exact job, the admin host and her app) */
   .pa-steps-bar { display: flex; gap: var(--v-space-1); margin: 0; padding: 0; list-style: none; }
   /* The Steps block's bar only: Project's Where we are list keeps its own .pa-step rows above. */
-  .pa-steps-bar .pa-step { display: block; flex: 1 1 0; min-width: 0; min-height: 0; height: 8px; border-radius: var(--v-radius-pill); background: var(--v-surface-3); }
-  .pa-steps-bar .pa-step.is-done { background: var(--pa-brand, var(--v-status-booked-solid)); }
+  /* Each segment is a 44px button (preview exact job) drawing the 8px bar across its middle; with more steps than fit at 44px wide
+     the bar wraps to a second row rather than shrink a target. The open one carries a ring; the panel under the bar is Where we
+     are's own (.pa-prog-panel, still under Reduce motion). */
+  .pa-steps-bar { flex-wrap: wrap; }
+  .pa-steps-bar .pa-step { display: flex; flex: 1 1 0; min-width: var(--v-tap); min-height: 0; height: auto; background: none; }
+  .pa-step-hit { display: flex; align-items: center; width: 100%; min-height: var(--v-tap); padding: 0; border: 0; border-radius: var(--v-radius-sm); background: transparent; cursor: pointer; }
+  .pa-step-hit:focus-visible { outline: 2px solid var(--v-border-focus); outline-offset: 2px; }
+  .pa-step-seg { display: block; width: 100%; height: 8px; border-radius: var(--v-radius-pill); background: var(--v-surface-3); transition: box-shadow var(--v-dur-fast) var(--v-ease-out); }
+  .pa-steps-bar .pa-step.is-done .pa-step-seg { background: var(--pa-brand, var(--v-status-booked-solid)); }
+  .pa-steps-bar .pa-step.is-open .pa-step-seg { box-shadow: 0 0 0 2px var(--v-text-2); }
+  .pa-projone { display: grid; gap: var(--v-space-3); }
+  .pa-projone[hidden] { display: none; }
   /* Steps (portal UX fixes): the current step's name at 17/600, "Step n of m" at 13 under it. */
   .pa-steps-now { margin: 0; font-size: var(--v-text-lg); line-height: var(--v-lh-lg); font-weight: var(--v-weight-semibold); overflow-wrap: anywhere; }
   .pa-steps-of { margin: 0; font-size: var(--v-text-xs); line-height: var(--v-lh-xs); letter-spacing: 0; color: var(--v-text-2); }

@@ -9,7 +9,8 @@ import { BizBadge } from './parts';
 /* The portal on a computer (portal fixes, M4; docs/PORTAL-DESIGN.md, "Sizes"): a 264px sidebar replaces the tab bar and the Fab
  * from 1024px up. The avatar and the name; Home (the Main portal, only with two or more businesses); Businesses with their
  * badges, the open one's tabs nested under it and the current place highlighted with the business colour bar; at the bottom
- * Message Rob (the primary, Visualize red), You (the head's person button on a phone), Settings and Sign out. Rob's preview draws it with no write control.
+ * Message Rob (the primary, Visualize red), You (the head's person button on a phone), Settings and Sign out. Rob's preview
+ * (`inert`, docs/PREVIEW-EXACT-DECISIONS.md) draws every one of them as for her: Settings and Sign out there show the preview toast.
  *
  * It collapses (portal asks, part 5): the button at the top folds it to a 72px rail of icons, each with its title and aria-label.
  * In the rail a business's nested tabs step aside and the open business keeps the highlight; Message Rob is an icon button. The
@@ -18,7 +19,7 @@ import { BizBadge } from './parts';
 const T = COPY.clientApp.side;
 const store = () => { try { return window.localStorage; } catch { return null; } };
 
-export default function Side({ client, businesses = [], current = '', atMain = false, atYou = false, tabs = [], tab = '', go, goApp, readOnly, onMessage, settingsPath, onSignedOut }) {
+export default function Side({ client, businesses = [], current = '', atMain = false, atYou = false, tabs = [], tab = '', go, goApp, inert = null, onMessage, settingsPath, onSignedOut }) {
   const navigate = useNavigate();
   const [busy, setBusy] = useState(false);
   const [state, setState] = useState(() => readSide(store()));
@@ -27,7 +28,8 @@ export default function Side({ client, businesses = [], current = '', atMain = f
   /* In the rail every link names itself: the words are hidden, so the title and the aria-label carry them (the kit's tooltip would be
      clipped by the 72px column, so the rail's icon buttons use the title instead). */
   const named = (label) => (rail ? { 'aria-label': label, title: label } : {});
-  const signOut = async () => { setBusy(true); await appApi.signOut(); setBusy(false); onSignedOut?.(); };
+  const signOut = async () => { if (inert) { inert('signOut'); return; } setBusy(true); await appApi.signOut(); setBusy(false); onSignedOut?.(); };
+  const settings = () => (inert ? inert('change') : navigate(settingsPath));
   const multi = businesses.length >= 2;
   const nested = tabs.length >= 2 ? tabs : [];
   /* A business's tabs nest under it when open; in the rail they hide and the business itself carries the current place. */
@@ -83,14 +85,14 @@ export default function Side({ client, businesses = [], current = '', atMain = f
         ) : tabList}
       </nav>
       <div className="pa-side-foot">
-        {!readOnly && (rail
+        {(rail
           ? <IconButton icon="MessageCircle01" label={T.message} title={T.message} tooltip={false} variant="primary" onClick={onMessage} className="pa-msg pa-side-msg" />
           : <Button icon="MessageCircle01" onClick={onMessage} className="pa-msg pa-side-msg">{T.message}</Button>)}
         <button type="button" className={`pa-side-link${atYou ? ' is-on' : ''}`} aria-current={atYou ? 'page' : undefined} onClick={() => go('/you')} {...named(T.you)}><Icon icon="User01" size={20} aria-hidden="true" /><span className="pa-side-text">{T.you}</span></button>
-        {!readOnly && settingsPath && (rail
-          ? <IconButton icon="Settings01" label={T.settings} title={T.settings} tooltip={false} onClick={() => navigate(settingsPath)} className="pa-side-settings" />
-          : <Button variant="ghost" icon="Settings01" onClick={() => navigate(settingsPath)} className="pa-side-settings">{T.settings}</Button>)}
-        {!readOnly && onSignedOut && (rail
+        {(inert || settingsPath) && (rail
+          ? <IconButton icon="Settings01" label={T.settings} title={T.settings} tooltip={false} onClick={settings} className="pa-side-settings" />
+          : <Button variant="ghost" icon="Settings01" onClick={settings} className="pa-side-settings">{T.settings}</Button>)}
+        {(inert || onSignedOut) && (rail
           ? <IconButton icon="LogOut01" label={busy ? T.signingOut : T.signOut} title={T.signOut} tooltip={false} onClick={signOut} disabled={busy} className="pa-side-out" />
           : <Button variant="ghost" icon="LogOut01" onClick={signOut} loading={busy} className="pa-side-out">{busy ? T.signingOut : T.signOut}</Button>)}
       </div>

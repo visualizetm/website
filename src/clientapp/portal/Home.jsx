@@ -77,7 +77,7 @@ function useNow(on) {
 }
 
 export default function Home({ only = null }) {
-  const { client, byId, data, go, openSheet, readOnly } = usePortal();
+  const { client, byId, data, go, openSheet } = usePortal();
   const show = (...ids) => !only || ids.some(i => only.includes(i)); // a card block shows one module's section (portal builder)
   const full = !only;
   const next = nextUpFrom(byId);
@@ -92,18 +92,18 @@ export default function Home({ only = null }) {
   /* One filled button per screen (portal UX fixes): in Rob's order, the first thing that would draw one owns it, the rest are
    * secondary; inside a layout the block that owns the screen's primary says so through usePrimary. */
   const mayPrimary = usePrimary();
-  const nextOwns = mayPrimary && show('needs_you') && next.some((it, i) => i === 0 && (it.kind === 'approval' || (it.kind === 'pay' && !readOnly)));
+  const nextOwns = mayPrimary && show('needs_you') && next.some((it, i) => i === 0 && (it.kind === 'approval' || it.kind === 'pay'));
   const now = useNow(!!meet?.at);
   const card = callCardState(meet?.at ? { ...meet, join: safeHref(meet.join) } : null, now);
-  const callOwns = mayPrimary && !nextOwns && show('meetings', 'book') && (card.primary === 'join' || card.primary === 'calendar' || (card.phase === 'none' && canBook && !asked && !readOnly));
+  const callOwns = mayPrimary && !nextOwns && show('meetings', 'book') && (card.primary === 'join' || card.primary === 'calendar' || (card.phase === 'none' && canBook && !asked));
   const plannerOwns = mayPrimary && !nextOwns && !callOwns && show('planner') && !!byId.planner?.needYou;
   const formsOwn = mayPrimary && full && !nextOwns && !callOwns && !plannerOwns;
   const act = (it, i) => {
     const v = nextOwns && i === 0 ? 'primary' : 'secondary';
     if (it.kind === 'approval') return <Button size="md" variant={v} onClick={() => go('/project')} className="pa-next-btn">Review</Button>;
-    if (it.kind === 'pay') return readOnly ? null : <Button size="md" variant={v} onClick={() => openSheet('pay')} className="pa-next-btn">{it.action}</Button>;
+    if (it.kind === 'pay') return <Button size="md" variant={v} onClick={() => openSheet('pay')} className="pa-next-btn">{it.action}</Button>;
     if (it.url && safeHref(it.url)) return <Button size="md" variant="secondary" href={safeHref(it.url)} target="_blank" rel="noreferrer" iconEnd="LinkExternal01" className="pa-next-btn">Open</Button>;
-    return readOnly ? null : <Button size="md" variant="secondary" onClick={() => openSheet('message', { text: `About "${it.title}": ` })} className="pa-next-btn">Reply</Button>;
+    return <Button size="md" variant="secondary" onClick={() => openSheet('message', { text: `About "${it.title}": ` })} className="pa-next-btn">Reply</Button>;
   };
   return (
     <div className="pa-stack">
@@ -166,15 +166,15 @@ export default function Home({ only = null }) {
               {card.phase === 'early' && <span className="pa-bp" style={bpStyle(meet.color ? brandPrimary(meet.color) : '')}><Button variant={callOwns ? 'primary' : 'secondary'} icon="Calendar" onClick={() => saveIcs(meet)} className="pa-ics" data-action="ics">Add to calendar</Button></span>}
               {card.join && !card.joinOpen && card.phase === 'early' && <span className="pa-join-wait"><Button variant="secondary" icon="Camera01" disabled aria-describedby="pa-join-note" data-action="join">Join</Button><span className="pa-row-line" id="pa-join-note">{card.joinNote}</span></span>}
               {card.phase === 'live' && card.join && <Button variant="secondary" icon="Calendar" onClick={() => saveIcs(meet)} className="pa-ics" data-action="ics">Add to calendar</Button>}
-              {card.another && !readOnly && <Button variant="ghost" onClick={() => openSheet('message', { text: C.anotherTimeText })} className="pa-another" data-action="another-time">{C.anotherTime}</Button>}
+              {card.another && <Button variant="ghost" onClick={() => openSheet('message', { text: C.anotherTimeText })} className="pa-another" data-action="another-time">{C.anotherTime}</Button>}
             </div>
-          ) : canBook && !asked && !readOnly ? (
+          ) : canBook && !asked ? (
             <div className="pa-actions"><Button variant={callOwns ? 'primary' : 'secondary'} icon="Calendar" onClick={() => openSheet('book')} data-action="book">Book a call</Button></div>
           ) : null}
         </Section>
       )}
 
-      {full && !readOnly && (
+      {full && (
         <div className="pa-quick" role="group" aria-label="Quick actions">
           {byId.pay && !byId.pay.locked && <Card className="pa-quick-i" onClick={() => openSheet('pay')} aria-label={`Pay ${byId.pay.amountText}`}><Icon icon="CreditCard01" size="var(--v-icon-md)" /><span>Pay</span></Card>}
           <Card className="pa-quick-i" onClick={() => openSheet('change')} aria-label="Ask for a change"><Icon icon="Pencil01" size="var(--v-icon-md)" /><span>Ask for a change</span></Card>

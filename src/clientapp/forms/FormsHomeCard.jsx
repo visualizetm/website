@@ -8,8 +8,9 @@ import { formStyles } from './forms.styles';
  * per open form (the door's form_get {}): its title, one line of its intro, the Due pill when it has a due date, how far she is
  * (portal asks job: a bar and "5 of 12 answered", the door's own count of non empty answers) and one button by where she is:
  * Start, Keep going, or Look over your answers on a collect form she sent. Asks are not here: Home draws each as its own card
- * (AskCard). Nothing renders while it loads or when no form is open; a failed read is one line with Try again. Rob's read only
- * portal preview never posts, so the card is not drawn there. FormsCard draws over Home's own read, so Home reads once. */
+ * (AskCard). Nothing renders while it loads or when no form is open; a failed read is one line with Try again. Rob's preview
+ * draws it exactly as for her, over the admin read of her forms (useFormsList). FormsCard draws over Home's own read, so Home
+ * reads once. */
 const P = COPY.clientApp.portal;
 const A = COPY.clientApp.asks;
 

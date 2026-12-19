@@ -1,6 +1,6 @@
 import { getDb } from '../_lib/mongo.js';
 import { leadKey, codeStatus } from '../_lib/clientSession.js';
-import { portalAnswer, portalLeadById, portalTasks } from './portal-public.js';
+import { portalAnswer, portalLeadById, portalTasks, portalPreviewPart } from './portal-public.js';
 import { plannerRead, plannerLeadById, plannerMonth } from '../planner.js';
 
 /* The CRM's side of the client app (client app job), behind route() and the admin cookie.
@@ -12,6 +12,8 @@ import { plannerRead, plannerLeadById, plannerMonth } from '../planner.js';
  *   GET  /api/admin/client-app?view=portal&id=x[&biz=y] Rob's read only preview: exactly what the client's /api/portal answers,
  *   GET  /api/admin/client-app?view=planner&id=x&month=YYYY-MM   and /api/planner, for that client, read the same way and
  *        stamping nothing (no view, no activity, no lastViewedAt, no paid thanks moved). No client cookie is ever made for Rob.
+ *   GET  /api/admin/client-app?view=portal&part=forms|form|times&id=x[&biz=y][&form=f] the rest of her app's reads, the same way
+ *        (preview exact job: formsHome, formView, open times; no limiter, no stamp).
  *        A client with no portal (or the planner off) is the door's own 404. */
 const idStr = (v) => (/^[A-Za-z0-9_-]{1,64}$/.test(String(v ?? '')) ? String(v) : '');
 
@@ -33,6 +35,14 @@ export async function handler(req, res) {
     if (view === 'portal') {
       const lead = await portalLeadById(db, leadKey(id));
       if (!lead) return res.status(404).json({ error: 'not found' });
+      /* Preview exact job: the rest of what her app reads, each the door's own function, read only, stamping nothing:
+         part=forms (her form_get {}), part=form&form=<id> (her form_get { id }), part=times (her ?view=times). */
+      const part = String(req.query?.part || '');
+      if (part) {
+        if (part !== 'forms' && part !== 'form' && part !== 'times') return res.status(400).json({ error: 'unknown part' });
+        const r = await portalPreviewPart(db, lead, req.query?.biz === undefined ? undefined : String(req.query.biz), part, idStr(req.query?.form));
+        return res.status(r.status).json(r.body);
+      }
       /* The portal builder: ?biz= previews one business on the account, the same accountLead rule as her door. */
       const answer = await portalAnswer(db, lead, req.query?.biz === undefined ? undefined : String(req.query.biz), { preview: true });
       return answer ? res.status(200).json(answer) : res.status(404).json({ error: 'not found' });

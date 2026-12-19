@@ -4,6 +4,7 @@ import { safeHref } from '../../lib/safeUrl';
 import { COPY } from '../../shared/copy';
 import { changeAreas, roundLine, callTime, smsLink, mailLink } from '../../lib/portalApp';
 import { usePortal, copyText } from './parts';
+import { previewPartUrl, previewGet } from '../previewApi';
 import { formStyles } from '../forms/forms.styles';
 
 /* The portal's four sheets (portal revamp): the kit's Sheet (drag to close, Escape, focus kept), never a back stack entry.
@@ -14,8 +15,10 @@ import { formStyles } from '../forms/forms.styles';
  *                    it never books: I confirm it, and Google emails the invite. No times, the Calendly link.
  *   Pay              the amount, one primary card button (Stripe, Apple Pay), then Zelle, Cash App and Venmo, each with Copy.
  *                    There is no "I paid" control: I mark those paid when they land.
- *   Add a task       (portal asks job) what needs doing and who is doing it, Me or Rob, to the door's `task_add`; never in Rob's
- *                    preview (openSheet does nothing there). */
+ *   Add a task       (portal asks job) what needs doing and who is doing it, Me or Rob, to the door's `task_add`.
+ * Rob's preview (docs/PREVIEW-EXACT-DECISIONS.md) opens every sheet as for her: the open times come from the admin read
+ * (`part=times`), each send goes through the portal's post (the preview toast, nothing sent, the sheet stays as typed), and a pay
+ * link (the card, Cash App, Venmo) shows the pay toast instead of opening. */
 const C = COPY.clientApp.portal;
 const T = COPY.clientApp.tasks;
 const TASK_MAX = 120;
@@ -33,6 +36,7 @@ function MessageSheet({ open, onClose, prefill = '' }) {
   const send = async () => {
     const t = text.trim(); if (!t) return;
     setBusy(true); const r = await post({ action: 'message', text: t.slice(0, MESSAGE_MAX) }); setBusy(false);
+    if (r.preview) return;
     if (r.ok) { toast.success("Sent. I'll get back to you."); onClose(); reload(); } else toast.error(failLine(r));
   };
   return (
@@ -65,6 +69,7 @@ function ChangeSheet({ open, onClose, area: start = '' }) {
       : a.via === 'site_change' ? { action: 'site_change', text: t, image: '' }
       : { action: 'message', text: a.kind === 'website' ? `Website change: ${t}`.slice(0, MESSAGE_MAX) : t };
     setBusy(true); const r = await post(body); setBusy(false);
+    if (r.preview) return;
     if (r.ok) { toast.success("Got it. I'll start on your changes."); onClose(); reload(); } else toast.error(failLine(r));
   };
   return (
@@ -80,7 +85,7 @@ function ChangeSheet({ open, onClose, area: start = '' }) {
 }
 
 function BookSheet({ open, onClose }) {
-  const { api, post, toast, reload, byId } = usePortal();
+  const { api, post, toast, reload, byId, readOnly } = usePortal();
   const [state, setState] = useState('loading'); // loading | ready | failed
   const [slots, setSlots] = useState([]);
   const [pick, setPick] = useState('');
@@ -90,15 +95,17 @@ function BookSheet({ open, onClose }) {
   useEffect(() => {
     if (!open) return undefined;
     let live = true; setState('loading'); setPick('');
-    fetch(`${api}${api.includes('?') ? '&' : '?'}view=times`, { cache: 'no-store' })
-      .then(r => (r.ok ? r.json() : Promise.reject(r.status)))
+    (readOnly
+      ? previewGet(previewPartUrl(api, 'times')).then(r => (r.ok ? r.data : Promise.reject(r.status)))
+      : fetch(`${api}${api.includes('?') ? '&' : '?'}view=times`, { cache: 'no-store' }).then(r => (r.ok ? r.json() : Promise.reject(r.status))))
       .then(d => { if (!live) return; setSlots((Array.isArray(d?.slots) ? d.slots : []).filter(s => typeof s === 'string' && !Number.isNaN(Date.parse(s))).slice(0, 24)); setState('ready'); })
       .catch(() => { if (live) setState('failed'); });
     return () => { live = false; };
-  }, [open, api, gen]);
+  }, [open, api, gen, readOnly]);
   const ask = async () => {
     if (!pick) return;
     setBusy(true); const r = await post({ action: 'call_request', start: pick }); setBusy(false);
+    if (r.preview) return;
     if (r.ok) { toast.success(C.requested(callTime(pick))); onClose(); reload(); return; }
     if (r.status === 409 && !r.data?.pending) { toast.info('That time just went. Pick another.'); setGen(g => g + 1); return; }
     toast.error(failLine(r));
@@ -132,6 +139,7 @@ function TaskSheet({ open, onClose }) {
     const t = title.replace(/\s+/g, ' ').trim().slice(0, TASK_MAX);
     if (!t || busy) return;
     setBusy(true); const r = await post({ action: 'task_add', title: t, who }); setBusy(false);
+    if (r.preview) return;
     if (r.ok) { toast.success(r.data?.line || T.added); onClose(); reload(); return; }
     if (r.status === 400) { setErr(r.data?.error ? failLine(r) : T.badTitle); return; }
     if (r.status !== 401) toast.error(failLine(r));
@@ -169,7 +177,9 @@ const dueLine = (d) => { if (!d) return ''; const t = new Date(`${d}T12:00:00`);
  * then a row each for Zelle, Cash App and Venmo (Open when there is a link, Copy for the handle) and the line that I mark those
  * paid when they land. There is no "I paid" control. */
 function PaySheet({ open, onClose, invoice }) {
-  const { byId, toast, data, client } = usePortal();
+  const { byId, toast, data, client, inert } = usePortal();
+  /* Rob's preview: a pay link is a write, so it shows the pay toast and never opens (a middle click included). */
+  const payLink = inert ? { onClick: (e) => { e.preventDefault(); inert('pay'); }, onAuxClick: (e) => e.preventDefault() } : {};
   const line = invoice || byId.pay || null;
   /* Zelle (portal UX fixes): Copy amount, and the note that lets me match the payment to the business. */
   const short = line?.short || data?.look?.short || client?.business || 'Your business';
@@ -186,7 +196,7 @@ function PaySheet({ open, onClose, invoice }) {
       {line?.label && <p className="pa-line">{[line.label, dueLine(line.due)].filter(Boolean).join('. ')}</p>}
       {!methods.length ? <EmptyState size="sm" icon="CreditCard01" title="No way to pay here yet." description="Message me and I'll send you a link." />
         : <>
-          {cardUrl && <Button full href={cardUrl} target="_blank" rel="noreferrer" icon="CreditCard01" data-pay="card">{C.payCard}</Button>}
+          {cardUrl && <Button full href={cardUrl} target="_blank" rel="noreferrer" icon="CreditCard01" data-pay="card" {...payLink}>{C.payCard}</Button>}
           {others.length > 0 && (
             <ul className="pa-list" aria-label="Other ways to pay">
               {others.map(m => {
@@ -195,7 +205,7 @@ function PaySheet({ open, onClose, invoice }) {
                   <li key={m.id} className="pa-pay" data-pay={m.id}>
                     <span className="pa-row-text"><span className="pa-row-title">{m.name}</span><span className="pa-row-line">{h || m.line}</span></span>
                     <span className="pa-pay-do">
-                      {url && <Button size="sm" variant="secondary" href={url} target="_blank" rel="noreferrer" aria-label={`Open ${m.name}`}>Open</Button>}
+                      {url && <Button size="sm" variant="secondary" href={url} target="_blank" rel="noreferrer" aria-label={`Open ${m.name}`} {...payLink}>Open</Button>}
                       {h && <Button size="sm" variant="ghost" icon="Copy01" aria-label={`Copy ${m.name} ${h}`} title={`Copy ${h}`} onClick={async () => { if (await copyText(h)) toast.success(`Copied ${h}.`); else toast.info(h); }}>Copy</Button>}
                     </span>
                     {m.id === 'zelle' && amountDigits && (

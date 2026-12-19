@@ -10,7 +10,7 @@ const C = COPY.clientApp.portal;
 const STATUS_WORD = { paid: 'Paid', 'past-due': 'Past due', sent: 'Due', due: 'Due', draft: 'Not sent' };
 
 export default function Money({ only = null }) {
-  const { byId, openSheet, readOnly } = usePortal();
+  const { byId, openSheet } = usePortal();
   const mayPrimary = usePrimary(); // one filled button per screen (portal UX fixes)
   const show = (...ids) => !only || ids.some(i => only.includes(i)); // a card block shows one module's section (portal builder)
   const inv = byId.invoices && !byId.invoices.locked ? byId.invoices : null;
@@ -30,13 +30,13 @@ export default function Money({ only = null }) {
           <p className="pa-big">{inv.paidText} paid of {inv.totalText}</p>
           <ProgressBar value={Number(inv.pct) || 0} label={`${inv.paidText} paid of ${inv.totalText}`} />
           <p className="pa-line">{inv.line}</p>
-          {pay && !readOnly && <div className="pa-actions"><Button variant={mayPrimary ? 'primary' : 'secondary'} icon="CreditCard01" onClick={() => openSheet('pay')}>Pay {pay.amountText}</Button></div>}
+          {pay && <div className="pa-actions"><Button variant={mayPrimary ? 'primary' : 'secondary'} icon="CreditCard01" onClick={() => openSheet('pay')}>Pay {pay.amountText}</Button></div>}
         </Section>
       )}
       {show('pay') && (only || !inv) && pay && (
         <Section id="summary" title="Pay" mod="pay">
           <p className="pa-big">{pay.label}: {pay.amountText}</p>
-          {!readOnly && <div className="pa-actions"><Button variant={mayPrimary ? 'primary' : 'secondary'} icon="CreditCard01" onClick={() => openSheet('pay')}>Pay {pay.amountText}</Button></div>}
+          <div className="pa-actions"><Button variant={mayPrimary ? 'primary' : 'secondary'} icon="CreditCard01" onClick={() => openSheet('pay')}>Pay {pay.amountText}</Button></div>
         </Section>
       )}
       {show('invoices') && rows.length > 0 && (
@@ -50,7 +50,7 @@ export default function Money({ only = null }) {
                 <li key={r.id} className="pa-inv" data-status={r.status}>
                   <span className="pa-row-text"><span className="pa-row-title">{r.label}</span><span className="pa-row-line">{r.amountText}{r.due && open ? `, due ${r.due}` : ''}</span></span>
                   <span className={`pa-tag is-${r.status}`}>{STATUS_WORD[r.status] || 'Due'}</span>
-                  {open && !readOnly && Array.isArray(r.methods) && r.methods.length > 0 && <Button size="md" variant={rowPrimary ? 'primary' : 'secondary'} onClick={() => openSheet('pay', { invoice: r })} aria-label={`Pay ${r.label}, ${r.amountText}`}>Pay</Button>}
+                  {open && Array.isArray(r.methods) && r.methods.length > 0 && <Button size="md" variant={rowPrimary ? 'primary' : 'secondary'} onClick={() => openSheet('pay', { invoice: r })} aria-label={`Pay ${r.label}, ${r.amountText}`}>Pay</Button>}
                 </li>
               );
             })}
@@ -77,7 +77,7 @@ export default function Money({ only = null }) {
             {plans.map(r => (
               <li key={r.id} className="pa-plan" data-plan={r.id}>
                 <span className="pa-row-text"><span className="pa-row-title">{r.label}: {money(r.price)} a month</span><span className="pa-row-line">{r.included.join(', ')}</span></span>
-                {!readOnly && <Button size="md" variant="secondary" onClick={() => openSheet('message', { text: C.askAbout(r.label) })}>Ask about this</Button>}
+                <Button size="md" variant="secondary" onClick={() => openSheet('message', { text: C.askAbout(r.label) })}>Ask about this</Button>
               </li>
             ))}
           </ul>

@@ -366,6 +366,17 @@ console.log('\n11. links, pushes and Rob\'s previews (milestone 5)');
   const anon = await viaAdmin({ view: 'portal', id: LEAD }, '');
   const asClient = await viaAdmin({ view: 'portal', id: LEAD }, ck);
   ok(anon._status === 401 && asClient._status === 401, "a preview needs the admin's cookie: none, or a client's, is 401", 'preview-admin');
+  /* Preview exact job: the rest of her app's reads, each exactly her door's answer, stamping nothing and passing no limiter. */
+  const ownForms = keep(await call(portalDoor, 'POST', { cookie: ck, body: { action: 'form_get' } }));
+  const ownTimes = keep(await call(portalDoor, 'GET', { cookie: ck, query: { view: 'times' } }));
+  const rateBefore = JSON.stringify(_stores.settings.filter(d => /^rate:(pfget|ptimes):/.test(String(d._id))));
+  const pf = await viaAdmin({ view: 'portal', part: 'forms', id: LEAD });
+  ok(pf._status === 200 && JSON.stringify(pf._json) === JSON.stringify(ownForms._json), "the preview's forms read is exactly her form_get {}", 'preview-forms');
+  const pt = await viaAdmin({ view: 'portal', part: 'times', id: LEAD });
+  ok(pt._status === 200 && JSON.stringify(pt._json) === JSON.stringify(ownTimes._json), "the preview's open times are exactly her ?view=times", 'preview-times');
+  ok((await viaAdmin({ view: 'portal', part: 'form', form: 'nope', id: LEAD }))._status === 404 && (await viaAdmin({ view: 'portal', part: 'other', id: LEAD }))._status === 400, "a form that is not hers is the door's 404; an unknown part is a 400", 'preview-form-404');
+  ok(JSON.stringify(_stores.settings.filter(d => /^rate:(pfget|ptimes):/.test(String(d._id)))) === rateBefore && JSON.stringify({ v: L().portal.views, a: L().portal.activity, last: L().portal.lastViewedAt, paid: L().portal.lastPaidSeenAt, pl: L().planner.lastViewedAt }) === stamp, 'the preview parts stamp nothing and touch no limiter', 'preview-parts-no-stamp');
+  ok((await viaAdmin({ view: 'portal', part: 'forms', id: LEAD }, ''))._status === 401, "the preview parts need the admin's cookie", 'preview-parts-admin');
   ok((await viaAdmin({ view: 'portal', id: PLAN }))._status === 404 && (await viaAdmin({ view: 'planner', id: TWIN_A }))._status === 404 && (await viaAdmin({ view: 'other', id: LEAD }))._status === 400, "a client with no portal, or no planner, is the door's own 404; an unknown view is a 400");
 }
 
