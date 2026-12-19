@@ -11,3 +11,14 @@
 - 11:58 Agents A (frame), B (inert) and C (blocks, Main, builder step lines) done; lint clean on all of src/clientapp.
 - 12:07 Side build: sharon-walk 75 of 75 after Main's review ask went secondary; client-app-ui-test 136 and portal-desk-test
   163 after the iframe's max-width fix; portal-builder-ui-test 140. Waiting on D's parity test and guard proof.
+- 12:12 Agent D's parity test found four gaps: the admin warm-up writing on preview pages, no /tasks preview route, the team
+  card's link drawn as a button, and the Steps card's gap set by sheet order. All four fixed (decisions 8 to 11).
+- 12:20 preview-parity-test 9 of 9 portal x device, 388 checks, 0 writes, pixels at most 0.10% apart.
+- 12:24 M1 to M4 committed (38a140e, b27e4f8, ee5b218, 1921ea3) and pushed to main. The milestones are split by file, so M2
+  carries portal-public.js whole (its Main half belongs to M3); each was not built on its own.
+- 12:27 Gate: lint clean, build clean, portal-test 379 of 379, forms-test 195 of 195, portal-asks-guard-proof 6 of 6 caught,
+  security-test 1317 passed and 3 failed (the three Calendly checks that fail on main before this job). Preship and the parity
+  guard proof running.
+- 12:39 preview-parity-guard-proof: baseline passing, all 4 cuts caught. On the final build: parity 9 of 9 (388 checks),
+  client-app-ui-test 136, portal-builder-ui-test 140, portal-desk-test 163, sharon-walk 75. Preship rerun with PW_CHROME (the
+  first run could not find the browser).
