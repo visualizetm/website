@@ -12,7 +12,8 @@
  *
  *   AUDIT_BASE=http://127.0.0.1:4330 PW_CHROME=/opt/pw-browsers/chromium node scripts/client-app-ui-test.mjs */
 import { chromium } from 'playwright-core';
-import { mockRoutes, appSignIn, PORTAL_TOKEN, APP_PLANNER_TOKEN, APP_SET_TOKEN, APP_LOCK_TOKEN, APP_CODE, APP_IDENTIFIER } from './audit-fixtures.mjs';
+import { mockRoutes, appSignIn, PORTAL_TOKEN, APP_PLANNER_TOKEN, APP_SET_TOKEN, APP_LOCK_TOKEN, APP_CODE, APP_IDENTIFIER, PORTAL_TIMES, PORTAL_TASKS } from './audit-fixtures.mjs';
+import { formsStore, formsDoorHandler } from './audit-forms-fixtures.mjs';
 
 const BASE = process.env.AUDIT_BASE || 'http://127.0.0.1:4330';
 const EXE = process.env.PW_CHROME || '/opt/pw-browsers/chromium';
@@ -32,6 +33,24 @@ async function fresh(width, opts = {}) {
   return { ctx, page, posts };
 }
 const go = (page, p) => page.goto(BASE + p, { waitUntil: 'domcontentloaded', timeout: 15000 }).catch(() => {});
+/* Preview exact job (docs/PREVIEW-EXACT-DECISIONS.md): Rob's preview reads the parts of her app (her forms list, a form, the open
+   times, her tasks) from the admin route (part=forms|form|times, view=tasks), not her door. The fixtures answer the portal read;
+   these answer the parts the way her door's mock does, so the preview draws what she sees. */
+async function previewParts(page) {
+  const store = formsStore();
+  await page.route('**/api/admin/client-app**', (r) => {
+    if (r.request().method() !== 'GET') return r.fallback();
+    const u = new URL(r.request().url()); const q = (k) => u.searchParams.get(k) || '';
+    const reply = (status, body) => r.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
+    if (q('view') === 'portal' && q('part') === 'forms') { const out = formsDoorHandler(store, { action: 'form_get' }); return reply(out.status, out.body); }
+    if (q('view') === 'portal' && q('part') === 'form') { const out = formsDoorHandler(store, { action: 'form_get', id: q('form') }); return reply(out.status, out.body); }
+    if (q('view') === 'portal' && q('part') === 'times') return reply(200, { slots: PORTAL_TIMES() });
+    if (q('view') === 'tasks' && q('id') === 'L12') return reply(200, { tasks: PORTAL_TASKS });
+    return r.fallback();
+  });
+}
+/** The preview's toast for a write: "Preview: <First> would <verb> here. Nothing was sent or saved." on screen within a few seconds. */
+const previewToast = (page, first, verb) => page.getByText(`Preview: ${first} would ${verb} here. Nothing was sent or saved.`).first().waitFor({ timeout: 4000 }).then(() => true).catch(() => false);
 const until = (page, sel, t = 6000) => page.waitForSelector(sel, { timeout: t }).then(() => true).catch(() => false);
 const ls = (page, k) => page.evaluate((k) => localStorage.getItem(k), k).catch(() => null);
 
@@ -203,16 +222,44 @@ for (const width of [390, 1280]) {
     await ctx.close();
   }
 
-  /* Rob's read only previews on the admin host: the same screens, no write control, nothing posted. */
+  /* Rob's preview on the admin host (preview exact job, docs/PREVIEW-EXACT-DECISIONS.md): his link opens the frame page around her
+   * app, and her app (the bare route, ?bare=1, what the frame's iframe loads) is drawn exactly as for her: every control there,
+   * each write a toast naming her, its sheet opening as for her, and nothing leaving the page. The planner keeps its own page. */
   {
     const { ctx, page, posts } = await fresh(width);
+    await previewParts(page);
+    const writes = [];
+    page.on('request', (r) => { if (['POST', 'PATCH', 'PUT', 'DELETE'].includes(r.method())) writes.push(`${r.method()} ${new URL(r.url()).pathname}`); });
     await go(page, '/admin/preview/portal/L12');
-    ok(await until(page, '.pa-root[data-preview="true"] .pa-hello') && /Preview as the client/.test(await page.locator('.pa-preview').innerText()), "the portal preview draws the client's Home under the preview line");
-    ok(await page.locator('.pa-fab').count() === 0 && await page.locator('.pa-quick').count() === 0, 'the portal preview has no Message Rob and no quick actions');
-    await go(page, '/admin/preview/portal/L12/project');
-    ok(await until(page, '[data-section="ok"]') && await page.getByRole('button', { name: 'Approve' }).count() === 0 && await page.getByRole('button', { name: 'Ask for a change' }).count() === 0, 'the preview\'s Project shows the approval with no Approve and no Ask for a change');
-    await go(page, '/admin/preview/portal/L12/you');
-    ok(await until(page, '.pa-root[data-tab="you"]') && await page.locator('.pa-push').count() + await page.getByRole('button', { name: 'Send my review' }).count() + await page.locator('[data-section="settings"]').count() + await page.getByRole('button', { name: 'Sign out' }).count() === 0, 'the preview\'s You has no switch, no Send my review, no Settings and no Sign out');
+    ok(await until(page, '[data-preview-frame] [data-preview-bar]', 8000) && await until(page, '[data-preview-frame] [data-preview-iframe]', 8000), 'the preview link opens the frame page: the bar, and her app in an iframe');
+    const fr = await page.locator('[data-preview-iframe]').first().evaluate(e => ({ w: e.offsetWidth, h: e.offsetHeight, shown: e.getBoundingClientRect().width, title: e.getAttribute('title') || '', src: e.getAttribute('src') || '', device: e.getAttribute('data-device') || '' })).catch(() => ({}));
+    ok(fr.device === 'phone' && fr.w === 390 && fr.h === 844, `an old link with no device opens Phone: the iframe is exactly 390 by 844 (${fr.device} ${fr.w}x${fr.h})`);
+    ok(/'s app as they see it$/.test(fr.title) && /\/preview\/portal\/L12\?bare=1$/.test(fr.src), `the iframe is titled for her and loads the bare route (${fr.title} | ${fr.src})`);
+    ok(/^Build \S+/.test((await page.locator('[data-build]').first().innerText().catch(() => '')).trim()), 'the bar names the build');
+    const shownAt = (await page.locator('[data-shown-at]').first().innerText().catch(() => '')).trim();
+    ok(fr.shown < 389 ? /^Shown at \d{1,3}%$/.test(shownAt) : await page.locator('[data-shown-at]').count() === 0, `the bar says Shown at n% only when the window scales the phone down (${Math.round(fr.shown || 0)}px shown, "${shownAt}")`);
+    ok(await page.frameLocator('[data-preview-iframe]').locator('.pa-root[data-preview="true"] .pa-hello').first().waitFor({ timeout: 8000 }).then(() => true).catch(() => false), "the iframe draws the client's Home");
+    await go(page, '/admin/preview/portal/L12?bare=1');
+    ok(await until(page, '.pa-root[data-preview="true"] .pa-hello') && await page.locator('[data-preview-frame], [data-preview-bar]').count() === 0, "the bare route draws only the client's app, no bar around it");
+    const msg = page.getByRole('button', { name: 'Message Rob' });
+    ok(await msg.count() >= 1 && await page.locator('.pa-quick').count() === 1, 'the preview draws Message Rob and the quick actions, as the client sees them');
+    await msg.first().click().catch(() => {});
+    ok(await until(page, '.pa-sheet textarea', 4000), 'Message Rob opens its sheet in the preview');
+    await page.locator('.pa-sheet textarea').first().fill('Is the menu page next?').catch(() => {});
+    await page.locator('.pa-sheet').getByRole('button', { name: 'Send', exact: true }).first().click({ timeout: 3000 }).catch(() => {});
+    ok(await previewToast(page, 'Damian', 'send this'), 'Send shows the toast: Preview: Damian would send this here. Nothing was sent or saved.');
+    await go(page, '/admin/preview/portal/L12/project?bare=1');
+    ok(await until(page, '[data-section="ok"]') && await page.getByRole('button', { name: 'Approve' }).count() >= 1 && await page.getByRole('button', { name: 'Ask for a change' }).count() >= 1, "the preview's Project shows the approval with Approve and Ask for a change, as the client sees it");
+    await page.getByRole('button', { name: 'Approve' }).first().click().catch(() => {});
+    await page.getByRole('button', { name: 'Yes, approve it' }).first().click({ timeout: 3000 }).catch(() => {});
+    ok(await previewToast(page, 'Damian', 'send this'), 'Approve, then Yes, approve it, shows the preview toast and approves nothing');
+    ok(await page.getByRole('button', { name: 'Approve' }).count() >= 1, 'the approval is still waiting after the toast (its state put back)');
+    await go(page, '/admin/preview/portal/L12/you?bare=1');
+    ok(await until(page, '.pa-root[data-tab="you"]') && await page.locator('.pa-push').count() === 1 && await page.getByRole('button', { name: 'Send my review' }).count() === 1 && await page.locator('[data-section="settings"]').count() === 1 && await page.getByRole('button', { name: 'Sign out' }).count() >= 1, "the preview's You draws the switch, Send my review, Settings and Sign out, as the client sees them");
+    await page.getByRole('button', { name: 'Sign out' }).first().click().catch(() => {});
+    await page.waitForTimeout(600);
+    ok(/\/admin\/preview\/portal\/L12/.test(new URL(page.url()).pathname) && await page.locator('.pa-root[data-tab="you"]').count() === 1, 'Sign out in the preview signs no one out and stays on the preview');
+    ok(writes.length === 0, `no POST, PATCH or DELETE left the portal preview (${writes.join(' | ')})`);
     await go(page, '/admin/preview/planner/L11');
     ok(await until(page, '.pl-review-now') && await page.locator('.pl-gear').count() === 0 && await page.locator('.pl-fab').count() === 0, 'the planner preview draws Home, with no gear and no +');
     await page.locator('.pl-review-now').click().catch(() => {});

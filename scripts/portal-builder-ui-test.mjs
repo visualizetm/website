@@ -9,12 +9,15 @@
  *   Sharon  /app: the Main portal with both cards, Needs you's Pay $150 opening the pay sheet (the amount, card or Apple Pay,
  *           Zelle, Cash App, Venmo, the mark it paid line, no I paid); Thomas Trucking's Tasks block ticking Send me your DOT
  *           number through task_done, then Rob's record showing it done; once Rob hides it, Main is gone and its card with it.
- *   Preview /admin/preview/portal/L40 and its /b/L41: the same screens, no Message Rob, no tick, no Pay, nothing posted.
+ *   Preview /admin/preview/portal/L40 and its /b/L41 (the bare route, ?bare=1, docs/PREVIEW-EXACT-DECISIONS.md): the same screens
+ *           with every control she has, Message Rob, Pay $150 opening its sheet and Pay with card, the box to tick, each write the
+ *           toast "Preview: Sharon would ... here. Nothing was sent or saved.", the box put back, nothing posted.
  *   AUDIT_BASE=http://127.0.0.1:4330 PW_CHROME=/opt/pw-browsers/chromium node scripts/portal-builder-ui-test.mjs
  *   PB_SHOTS=<dir> also saves the screens at deviceScaleFactor 2. */
 import fs from 'fs';
 import { chromium } from 'playwright-core';
-import { mockRoutes, appSignIn, PORTAL_ACCT_TOKEN, acctDb } from './audit-fixtures.mjs';
+import { mockRoutes, appSignIn, PORTAL_ACCT_TOKEN, acctDb, acctRead, PORTAL_TIMES } from './audit-fixtures.mjs';
+import { formsStore, formsDoorHandler } from './audit-forms-fixtures.mjs';
 
 const EXE = process.env.PW_CHROME || '/opt/pw-browsers/chromium';
 const BASE = process.env.AUDIT_BASE || 'http://127.0.0.1:4330';
@@ -39,6 +42,23 @@ const closeEditor = async (p) => { const done = p.locator('[data-inline-editor] 
 const portalOps = (writes, op) => writes.filter(w => /\/api\/admin\/call-leads/.test(w.url) && w.body?.action === 'portal' && w.body?.op === op);
 const doorPosts = (writes, action) => writes.filter(w => /\/api\/portal/.test(w.url) && w.body?.action === action);
 
+/* Preview exact job: Rob's preview reads the parts of her app (her forms list, a form, the open times, her tasks) from the admin
+   route (part=forms|form|times, view=tasks), not her door; these answer them the way her door's mock does, over the same fixture. */
+async function previewParts(page) {
+  const store = formsStore();
+  await page.route('**/api/admin/client-app**', (r) => {
+    if (r.request().method() !== 'GET') return r.fallback();
+    const u = new URL(r.request().url()); const q = (k) => u.searchParams.get(k) || '';
+    const reply = (status, body) => r.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
+    if (q('view') === 'portal' && q('part') === 'forms') { const out = formsDoorHandler(store, { action: 'form_get' }); return reply(out.status, out.body); }
+    if (q('view') === 'portal' && q('part') === 'form') { const out = formsDoorHandler(store, { action: 'form_get', id: q('form') }); return reply(out.status, out.body); }
+    if (q('view') === 'portal' && q('part') === 'times') return reply(200, { slots: PORTAL_TIMES() });
+    if (q('view') === 'tasks' && q('id') === 'L40') { const t = (acctRead(q('biz')) || {}).tasks; return reply(200, { tasks: t ? { showRob: true, ...t } : { mine: [], rob: [], showRob: true } }); }
+    return r.fallback();
+  });
+}
+const previewToast = (p, verb) => p.getByText(`Preview: Sharon would ${verb} here. Nothing was sent or saved.`).first().waitFor({ timeout: 4000 }).then(() => true).catch(() => false);
+
 async function session(width, { client = '', motion = 'no-preference', init = null } = {}) {
   const ctx = await browser.newContext({ viewport: { width, height: width < 768 ? 844 : 900 }, hasTouch: width < 768, serviceWorkers: 'block', deviceScaleFactor: SHOTS ? 2 : 1, reducedMotion: motion });
   const page = await ctx.newPage();
@@ -46,6 +66,7 @@ async function session(width, { client = '', motion = 'no-preference', init = nu
   await page.addInitScript(() => { try { localStorage.setItem('vz_theme', 'dark'); localStorage.setItem('vz_boot', '1'); } catch { /* none */ } });
   if (init) await page.addInitScript(init);
   await mockRoutes(page);
+  await previewParts(page);
   if (client) await appSignIn(page, client, BASE);
   const writes = [];
   page.on('request', (r) => { if (!['GET', 'HEAD'].includes(r.method()) && /\/api\//.test(r.url())) { let b = {}; try { b = JSON.parse(r.postData() || '{}'); } catch { b = {}; } writes.push({ url: r.url(), method: r.method(), body: b }); } });
@@ -177,15 +198,30 @@ for (const width of [390, 1280]) {
   const res = await sp.evaluate(() => fetch('/api/portal?biz=L41', { credentials: 'include' }).then(r => r.status).catch(() => 0));
   ok(res === 404, `the hidden business is the one 404 at her door (${res})`);
 
-  /* Rob's preview: read only. Show it again first so the business preview has something to draw. */
+  /* Rob's preview (preview exact job): her app as she sees it, bare (?bare=1, what the frame's iframe loads). Every control is
+     drawn; a write is the toast naming her and goes nowhere. Show the business again first so its preview has something to draw. */
   await click(rp.locator('.ptb-details')); await wait(rp, 400); await click(sheet(rp).locator('.ptb-shown')); await wait(rp, 600); await closeSheet(rp);
   const P = await session(width); const pp = P.page;
-  await go(pp, '/admin/preview/portal/L40'); await until(pp, '.pa-root[data-preview="true"]', 8000); await wait(pp, 800);
+  await go(pp, '/admin/preview/portal/L40?bare=1'); await until(pp, '.pa-root[data-preview="true"]', 8000); await wait(pp, 800);
   ok(await count(pp.locator('[data-block="businesses"]')) === 1, 'the preview draws Main');
-  ok(await count(pp.getByRole('button', { name: 'Pay $150' })) === 0 && await count(pp.locator('.pa-fab')) === 0, 'Main\'s preview has no Pay and no Message Rob');
-  await go(pp, '/admin/preview/portal/L40/b/L41'); await until(pp, '[data-block="tasks"]', 8000); await wait(pp, 600);
-  ok(await count(pp.getByRole('checkbox')) === 0 && await count(pp.locator('.pa-fab')) === 0, 'the business preview has no box to tick and no Message Rob');
-  ok(P.writes.length === 0, `the previews posted nothing (${P.writes.length})`);
+  ok(await count(pp.getByRole('button', { name: 'Pay $150' })) === 1 && await count(pp.getByRole('button', { name: 'Message Rob' })) >= 1, 'Main\'s preview draws Pay $150 and Message Rob, as she sees them');
+  await click(pp.getByRole('button', { name: 'Pay $150' })); await wait(pp, 600);
+  ok(await until(pp, '.pa-paysheet', 3000) && /\$150/.test(await text(pp.locator('.pa-paysheet [data-amount]'))), 'Pay $150 opens the pay sheet in the preview, with the amount');
+  const payFrom = pp.url();
+  const popup = pp.context().waitForEvent('page', { timeout: 1500 }).then(() => true).catch(() => false);
+  await click(pp.locator('.pa-paysheet [data-pay="card"]'));
+  ok(await previewToast(pp, 'pay'), 'Pay with card is a write in the preview: "Preview: Sharon would pay here. Nothing was sent or saved."');
+  ok(!(await popup) && pp.url() === payFrom, 'and no payment page opens');
+  await closeSheet(pp);
+  await go(pp, '/admin/preview/portal/L40/b/L41?bare=1'); await until(pp, '[data-block="tasks"]', 8000); await wait(pp, 600);
+  const pbox = pp.getByRole('checkbox', { name: 'Send me your DOT number' });
+  ok(await count(pbox) === 1 && await count(pp.getByRole('button', { name: 'Message Rob' })) >= 1, 'the business preview draws her box to tick and Message Rob');
+  const was = await pbox.first().getAttribute('aria-checked').catch(() => '');
+  await click(pbox);
+  ok(await previewToast(pp, 'tick this task'), 'a tick in the preview: "Preview: Sharon would tick this task here. Nothing was sent or saved."');
+  await wait(pp, 1200);
+  ok(await pbox.first().getAttribute('aria-checked').catch(() => '') === was, `the box is put back (${was})`);
+  ok(P.writes.length === 0, `the previews posted nothing (${P.writes.map(w => `${w.method} ${new URL(w.url).pathname}`).join(' | ') || 0})`);
   await P.ctx.close();
 
   /* Reduce motion: her blocks enter through the kit's Stagger, and under the OS setting (or Rob's in-app switch on his preview) the
@@ -206,7 +242,7 @@ for (const width of [390, 1280]) {
   }
   {
     const Q = await session(width, { init: () => { try { localStorage.setItem('vz_motion', 'reduce'); } catch { /* none */ } } });
-    await go(Q.page, '/admin/preview/portal/L40/b/L41'); const off = await entrance(Q.page, '.pa-root[data-preview="true"] .pa-stack[data-blocks]'); await Q.ctx.close();
+    await go(Q.page, '/admin/preview/portal/L40/b/L41?bare=1'); const off = await entrance(Q.page, '.pa-root[data-preview="true"] .pa-stack[data-blocks]'); await Q.ctx.close();
     ok(off.n > 0 && off.moving === 0 && off.faded === 0, `Rob's preview with his Reduce motion switch: no entrance (${off.moving} moving, ${off.faded} faded of ${off.n})`);
   }
 
@@ -234,7 +270,7 @@ for (const width of [390, 1280]) {
     await row.locator('.ptb-row-open').click({ position: { x: 8, y: 8 }, timeout: 3000 }).catch(() => {}); await wait(rp, 500); // the row's own tap, beside the fix button
     ok(/Hidden from them until: there is a review link/.test(await text(editor(rp))) && await count(editor(rp).locator('[data-fix="review"]')) === 1, 'the editor says it too, with the same fix');
     await closeEditor(rp);
-    const P = await session(width); await go(P.page, '/admin/preview/portal/L40/b/L41'); await until(P.page, '.pa-root[data-preview="true"] .pa-stack[data-blocks]', 8000);
+    const P = await session(width); await go(P.page, '/admin/preview/portal/L40/b/L41?bare=1'); await until(P.page, '.pa-root[data-preview="true"] .pa-stack[data-blocks]', 8000);
     const first = await entrance(P.page, '.pa-root[data-preview="true"] .pa-stack[data-blocks]');
     ok(first.n > 0 && first.moving === 0 && first.faded === 0, `Rob's preview renders settled with motion on, never mid entrance (${first.moving} moving, ${first.faded} faded of ${first.n})`);
     ok(await count(P.page.locator('[data-block="steps"]')) === 1, 'the preview shows the Steps block she sees');

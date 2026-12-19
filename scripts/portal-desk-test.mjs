@@ -10,6 +10,9 @@
  *   dialog    a sheet on a computer is a centered dialog of 520, Escape closes it and focus goes back to the opener
  *   side      (portal asks) at 1440 the toggle folds the sidebar to a 72px rail whose every button has an aria-label, the main
  *             column grows, a reload keeps the rail (vz-portal-side), the toggle's label and aria-expanded flip
+ *   frame     (preview exact job, docs/PREVIEW-EXACT-DECISIONS.md) Rob's preview frame page at every width: the iframe is exactly
+ *             the device asked for (Phone 390 x 844, Tablet 768 x 1024, Computer 1440 x 900; an old link with no device is Phone),
+ *             scaled down with a transform only when the window is narrower, and then the bar says "Shown at n%"; no sideways scroll
  *   builder   three panes at 1440 (her app list, the blocks with the editor inline, the preview with Phone and Computer), one
  *             column on a phone with Preview in the top bar
  *
@@ -194,6 +197,31 @@ console.log('\n# dialog');
   await p.keyboard.press('Escape'); await wait(p, 600);
   ok(await count(p.locator('.v-sheet')) === 0, 'Escape closes it [dialog]');
   ok(await opener.evaluate(el => el === document.activeElement).catch(() => false), 'and focus goes back to Message Rob [dialog]');
+  await ctx.close();
+}
+
+/* Rob's preview frame page (preview exact job): the device's exact size, scaled only when the window is narrower, said in the bar. */
+console.log('\n# frame');
+const DEVICES = { phone: [390, 844], tablet: [768, 1024], computer: [1440, 900] };
+for (const width of [390, 768, 1023, 1024, 1440]) {
+  const { ctx, page: p, errors } = await session(width, { client: null });
+  for (const device of ['', 'phone', 'tablet', 'computer']) {
+    const [dw, dh] = DEVICES[device || 'phone'];
+    await go(p, `/admin/preview/portal/L40${device ? `?device=${device}` : ''}`);
+    await p.locator('[data-preview-frame] [data-preview-iframe]').first().waitFor({ timeout: 8000 }).catch(() => {});
+    await wait(p, 500);
+    const f = await p.locator('[data-preview-iframe]').first().evaluate(el => ({ w: el.offsetWidth, h: el.offsetHeight, shown: el.getBoundingClientRect().width, device: el.getAttribute('data-device') || '', src: el.getAttribute('src') || '' })).catch(() => ({}));
+    const name = `${device || 'no device (an old link)'} at ${width}`;
+    ok(f.device === (device || 'phone') && f.w === dw && f.h === dh && /[?&]bare=1/.test(f.src), `${name}: the iframe is exactly ${dw} x ${dh} and loads the bare route (${f.device} ${f.w}x${f.h}) [frame]`);
+    const shownAt = (await text(p.locator('[data-shown-at]'))).trim();
+    const pct = Math.round(((f.shown || 0) / dw) * 100);
+    if ((f.shown || 0) < dw - 1) ok(/^Shown at \d{1,3}%$/.test(shownAt) && Math.abs(Number((/(\d+)%/.exec(shownAt) || [])[1]) - pct) <= 1, `${name}: scaled to ${pct}% with a transform, and the bar says so ("${shownAt}") [frame]`);
+    else ok(await count(p.locator('[data-shown-at]')) === 0, `${name}: shown at full size, no Shown at line [frame]`);
+    ok(!(await overflowX(p)), `${name}: no sideways scroll on the frame page [frame]`);
+  }
+  ok(/^Build \S+/.test((await text(p.locator('[data-build]'))).trim()), `the bar names the build at ${width} [frame]`);
+  ok(errors.length === 0, `no page errors on the frame page at ${width} (${errors.join('; ').slice(0, 120)}) [frame]`);
+  await shot(p, 'frame', width);
   await ctx.close();
 }
 

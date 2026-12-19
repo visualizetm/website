@@ -5,7 +5,8 @@
  *   the account    Legacy Therapy (a client, the home, holds the code) and "Sharon's trucking business" linked with
  *                  portal.homeId and shown true; the trucking meeting is { date 2026-12-23, time 19:30, type call, gcal.meetUrl }
  *                  with no email on the record
- *   Main           her next call (the trucking call, 7:30 PM, with Join) and, on a computer, the sidebar
+ *   Main           her next call (the trucking call, 7:30 PM, with Join) and, on a computer, the sidebar; Rob's preview of it
+ *                  (preview exact job: the bare route, ?bare=1, reading his admin route on the same handlers) says the same call
  *   trucking Home  the Steps bar, Collected and Let your team add some (a testimonials form Rob shared and lets her manage)
  *   a team member  the share page: the PIN, a send, Sent. Thank you., I'm done; then Collected counts one more
  *   portal asks    (docs/PORTAL-ASKS-DECISIONS.md) on Legacy Therapy: her Tasks screen, a tick on her own task (task_done
@@ -107,6 +108,14 @@ const serve = (ctx) => async (r) => {
   for (const c of sc) { const m = /^([^=]+)=([^;]*)/.exec(c); const p = /Path=([^;]+)/.exec(c); const gone = /Max-Age=0/.test(c); if (m) await ctx.addCookies([{ name: m[1], value: gone ? '' : m[2], domain: '127.0.0.1', path: p ? p[1].trim() : '/', expires: gone ? 1 : -1 }]).catch(() => {}); }
   return r.fulfill({ status: res._status, contentType: 'application/json', body: res._json !== null ? JSON.stringify(res._json) : String(res._body || '') });
 };
+/* Rob's admin route (his preview's reads), on the real handlers behind his cookie. */
+const serveAdmin = async (r) => {
+  const u = new URL(r.request().url()); const name = u.pathname.replace(/^\/api\/admin\/?/, '').split('/')[0] || '';
+  let body; try { body = JSON.parse(r.request().postData() || 'null') ?? undefined; } catch { body = undefined; }
+  const res = fakeRes();
+  await adminIndex({ method: r.request().method(), query: { ...Object.fromEntries(u.searchParams.entries()), r: name }, body, headers: { cookie: adminCookie }, url: `/api/admin/index?r=${name}`, socket: {} }, res);
+  return r.fulfill({ status: res._status, contentType: 'application/json', body: res._json !== null ? JSON.stringify(res._json) : String(res._body || '') });
+};
 const browser = await chromium.launch({ executablePath: EXE, args: ['--no-sandbox'] });
 async function session(width, cookie) {
   const ctx = await browser.newContext({ viewport: { width, height: width < 768 ? 844 : 900 }, hasTouch: width < 768, serviceWorkers: 'block', deviceScaleFactor: SHOTS ? 2 : 1, timezoneId: 'America/New_York', locale: 'en-US' });
@@ -142,6 +151,21 @@ for (const width of [390, 1440]) {
   ok(await callCard.getAttribute('data-call-phase').catch(() => '') === 'early' && await count(callCard.locator('[data-action="ics"]')) === 1 && await count(callCard.locator('.v-btn--primary')) === 0 && await callCard.locator('[data-action="join"]').first().isDisabled().catch(() => false) && /Opens 10 min before/.test(await text(callCard)) && /Google Meet · 30 min/.test(body) && await count(p.locator('.pa-col .v-btn--primary:not(.pa-msg)')) === 1, 'the call is days out: Add to calendar, Join waiting with Opens 10 min before, Google Meet · 30 min, and Needs you holds the one primary');
   if (desk) ok(await count(p.locator('.pa-side')) === 1 && /Thomas Trucking/.test(await text(p.locator('.pa-side'))), 'the sidebar with both businesses');
   await shot(p, 'main', width);
+  {
+    /* Rob's preview of her Main: the same next call, the same Add to calendar, and nothing posted. */
+    const R = await session(width, '');
+    await R.page.route('**/api/admin/**', serveAdmin);
+    const rposts = []; R.page.on('request', (q) => { if (!['GET', 'HEAD'].includes(q.method()) && /\/api\//.test(q.url())) rposts.push(`${q.method()} ${new URL(q.url()).pathname}`); });
+    await go(R.page, `/admin/preview/portal/${HOME}?bare=1`);
+    await R.page.locator('.pa-root[data-portal="main"]').waitFor({ timeout: 10000 }).catch(() => {});
+    await R.page.waitForTimeout(1200);
+    const rb = await text(R.page.locator('.pa-root'));
+    const rwhen = (/(?:Your next call|Next call)[\s\S]{0,80}?Thomas Trucking\s+([A-Z][a-z]{2}, [A-Z][a-z]{2} \d+ at \d+:\d{2}\s?[AP]M)/.exec(rb) || [])[1] || '';
+    ok(rwhen === when && rwhen === 'Wed, Dec 23 at 7:30 PM', `Rob's preview of her Main says the same next call (${rwhen})`);
+    ok(await count(R.page.locator('[data-call-phase="early"] [data-action="ics"]')) === 1 && /Opens 10 min before/.test(rb), "and the same card: Add to calendar, Join waiting with Opens 10 min before");
+    ok(rposts.length === 0 && R.errors.length === 0, `the preview posted nothing and threw nothing (${[...rposts, ...R.errors].join(' | ').slice(0, 160)})`);
+    await R.ctx.close();
+  }
 
   await go(p, `/app/b/${TRUCK}`);
   await p.locator('.pa-root[data-portal="business"]').waitFor({ timeout: 10000 }).catch(() => {});
