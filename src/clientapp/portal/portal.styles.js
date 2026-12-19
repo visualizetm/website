@@ -104,14 +104,37 @@ export const portalStyles = `
   .pa-stack > .v-stagger-item:empty { display: none; }
   .pa-steps { list-style: none; margin: 0; padding: 0; display: grid; }
   .pa-step { display: grid; grid-template-columns: 20px 1fr auto; align-items: center; gap: var(--v-space-3); min-height: var(--v-tap); }
-  .pa-step-dot { width: 12px; height: 12px; border-radius: var(--v-radius-pill); background: var(--v-surface-3); justify-self: center; }
-  .pa-step.is-done .pa-step-dot { background: var(--v-text); }
-  .pa-step.is-now .pa-step-dot { background: var(--v-red); box-shadow: 0 0 0 4px var(--v-red-soft); }
-  .pa-step-label { font-size: var(--v-text-sm); line-height: var(--v-lh-sm); }
-  .pa-step.is-next .pa-step-label { color: var(--v-text-2); }
-  .pa-step.is-now .pa-step-label { font-weight: var(--v-weight-semibold); }
-  .pa-step-state { font-size: var(--v-text-xs); line-height: var(--v-lh-xs); color: var(--v-text-2); }
-  .pa-step.is-now .pa-step-state { color: var(--v-red-highlight); font-weight: var(--v-weight-semibold); }
+  /* Where we are (portal asks, part 5): the kit's bar fills with --v-dur-slow and --v-ease-in-out (zero under Reduce motion), then one
+     button per stage, a dot for its state (done green, now red, coming up grey) and the panel under the list for the one tapped. */
+  .pa-prog { list-style: none; margin: 0; padding: 0; display: grid; }
+  .pa-prog-stage { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto 20px; align-items: center; gap: var(--v-space-3); width: 100%; min-height: var(--v-tap);
+    padding: 0 var(--v-space-2); box-sizing: border-box; border: 0; border-radius: var(--v-radius-md); background: transparent; color: var(--v-text); font: inherit; text-align: left; cursor: pointer;
+    transition: background var(--v-dur-fast) var(--v-ease-out); }
+  .pa-prog-stage:hover, .pa-prog-stage.is-open { background: var(--v-surface-2); }
+  .pa-prog-stage:focus-visible { outline: 2px solid var(--v-border-focus); outline-offset: 2px; }
+  .pa-prog-dot { width: 12px; height: 12px; border-radius: var(--v-radius-pill); background: var(--v-status-neutral-solid); justify-self: center; }
+  .pa-prog-stage.is-done .pa-prog-dot { background: var(--v-status-booked-solid); }
+  .pa-prog-stage.is-now .pa-prog-dot { background: var(--v-red); box-shadow: 0 0 0 4px var(--v-red-soft); }
+  .pa-prog-label { min-width: 0; font-size: var(--v-text-sm); line-height: var(--v-lh-sm); overflow-wrap: anywhere; }
+  .pa-prog-stage.is-next .pa-prog-label { color: var(--v-text-2); }
+  .pa-prog-stage.is-now .pa-prog-label { font-weight: var(--v-weight-semibold); }
+  .pa-prog-state { font-size: var(--v-text-xs); line-height: var(--v-lh-xs); color: var(--v-text-2); white-space: nowrap; }
+  .pa-prog-stage.is-now .pa-prog-state { color: var(--v-red-highlight); font-weight: var(--v-weight-semibold); }
+  .pa-prog-chev { color: var(--v-text-3); justify-self: center; }
+  .pa-prog-panel { display: grid; gap: var(--v-space-1); padding: var(--v-space-3) var(--v-space-4); border-radius: var(--v-radius-md); background: var(--v-surface-2);
+    animation: pa-rise var(--v-dur-base) var(--v-ease-out) both; }
+  .pa-prog-panel[hidden] { display: none; }
+  .pa-prog-panel-h { margin: 0; font-size: var(--v-text-sm); line-height: var(--v-lh-sm); font-weight: var(--v-weight-semibold); }
+  .pa-prog-panel-state { color: var(--v-text-2); font-weight: var(--v-weight-regular); }
+  /* The review ask (portal asks, part 5): five real radios drawn as 44px stars, the words, the consent, Send review. */
+  .pa-rask-h { margin: 0; font-size: var(--v-text-lg); line-height: var(--v-lh-lg); font-weight: var(--v-weight-semibold); }
+  .pa-rask-stars { display: flex; gap: var(--v-space-1); margin: 0; padding: 0; border: 0; min-width: 0; }
+  .pa-rask-stars legend { width: 100%; padding: 0; margin: 0 0 var(--v-space-2); }
+  .pa-rask-star { position: relative; width: var(--v-tap); height: var(--v-tap); display: inline-flex; align-items: center; justify-content: center; border-radius: var(--v-radius-md); color: var(--v-text-3); cursor: pointer; }
+  .pa-rask-star input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+  .pa-rask-star.is-on { color: var(--v-red-highlight); }
+  .pa-rask-star.is-on svg { fill: currentColor; }
+  .pa-rask-star:has(input:focus-visible) { outline: 2px solid var(--v-border-focus); outline-offset: 2px; }
   .pa-checks { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--v-space-2); }
   .pa-check { display: flex; align-items: center; gap: var(--v-space-3); min-height: 32px; font-size: var(--v-text-sm); line-height: var(--v-lh-sm); }
   .pa-check-box { flex: 0 0 auto; width: 20px; height: 20px; border-radius: var(--v-radius-sm); border: 1px solid var(--v-border-strong); display: inline-flex; align-items: center; justify-content: center; color: var(--v-text-inverse); }
@@ -224,7 +247,7 @@ export const portalStyles = `
   .pa-stack > .v-stagger-item:empty { display: none; } /* an empty live block renders nothing, not a gap */
   .pa-task { display: flex; align-items: center; gap: var(--v-space-3); min-height: var(--v-tap); padding: var(--v-space-1) 0; }
   .pa-task-box { flex: 0 0 auto; position: relative; width: 26px; height: 26px; padding: 0; border-radius: var(--v-radius-sm); border: 2px solid var(--v-border-strong); background: transparent; color: var(--v-text-inverse); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
-  .pa-task-hit { flex: 0 0 auto; width: var(--v-tap); height: var(--v-tap); margin: calc((26px - var(--v-tap)) / 2); padding: 0; border: 0; background: transparent; display: grid; place-items: center; cursor: pointer; border-radius: var(--v-radius-sm); }
+  .pa-task-hit { flex: 0 0 auto; width: calc(var(--v-tap) + var(--v-space-1)); height: calc(var(--v-tap) + var(--v-space-1)); margin: calc((26px - var(--v-tap) - var(--v-space-1)) / 2); padding: 0; border: 0; background: transparent; display: grid; place-items: center; cursor: pointer; border-radius: var(--v-radius-sm); }
   .pa-task-hit:focus-visible { outline: none; }
   .pa-task-hit:focus-visible .pa-task-box { outline: 2px solid var(--v-border-focus); outline-offset: 2px; }
   .pa-task-hit:active .pa-task-box { transform: scale(0.98); }
@@ -284,8 +307,8 @@ export const portalStyles = `
   @keyframes pa-push { from { opacity: 0; transform: translateX(24px); } to { opacity: 1; transform: none; } }
   .pa-screen { animation: pa-rise 160ms var(--v-ease-out) both; }
   @keyframes pa-rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
-  @media (prefers-reduced-motion: reduce) { .pa-col--push, .pa-screen { animation: none; } }
-  [data-v-motion='reduce'] .pa-col--push, [data-v-motion='reduce'] .pa-screen { animation: none; }
+  @media (prefers-reduced-motion: reduce) { .pa-col--push, .pa-screen, .pa-prog-panel { animation: none; } }
+  [data-v-motion='reduce'] .pa-col--push, [data-v-motion='reduce'] .pa-screen, [data-v-motion='reduce'] .pa-prog-panel { animation: none; }
   .pa-sheet.v-sheet--bottom { max-height: 88dvh; }
 
   /* A phone (under 768): one column, 20px sides, 14px between cards; Main's top and a business's top at the spec's sizes. */
@@ -321,9 +344,25 @@ export const portalStyles = `
      columns, 8 and 4. A sheet becomes a 520px dialog in the middle; Escape closes it and focus goes back to what opened it. */
   .pa-side { display: none; }
   @media (min-width: 1024px) {
-    .pa-root { display: grid; grid-template-columns: 264px minmax(0, 1fr); --pa-col: 1040px; --v-tabbar-now: 0px; }
+    /* The sidebar's column is its own width (auto), so the content takes what the rail frees as the width animates. */
+    .pa-root { display: grid; grid-template-columns: auto minmax(0, 1fr); --pa-col: 1040px; --v-tabbar-now: 0px; }
     .pa-root .sh-tabs { display: none; }
-    .pa-side { display: flex; flex-direction: column; gap: var(--v-space-5); position: sticky; top: 0; height: 100vh; height: 100dvh; box-sizing: border-box; padding: var(--v-space-6) var(--v-space-4); background: var(--v-surface-1); overflow-y: auto; }
+    .pa-side { display: flex; flex-direction: column; gap: var(--v-space-5); position: sticky; top: 0; width: 264px; height: 100vh; height: 100dvh; box-sizing: border-box; padding: var(--v-space-6) var(--v-space-4); background: var(--v-surface-1); overflow-x: hidden; overflow-y: auto;
+      transition: width var(--v-dur-base) var(--v-ease-out), padding var(--v-dur-base) var(--v-ease-out); }
+    .pa-side-top { display: flex; align-items: center; gap: var(--v-space-2); min-width: 0; }
+    .pa-side-top .pa-side-me { flex: 1 1 auto; min-width: 0; }
+    /* The rail (portal asks, part 5): 72px of icons, each a 48px target with its title and aria-label; the words, the Businesses
+       heading and a business's nested tabs step aside, the open business keeps its highlight. */
+    .pa-side[data-side-state='rail'] { width: 72px; padding-left: var(--v-space-3); padding-right: var(--v-space-3); }
+    /* The column takes what the rail frees (264 less 72): its cap grows by the same 192px, so the content is wider, not only re-centred. */
+    .pa-root:has(> .pa-side[data-side-state='rail']) { --pa-col: 1232px; }
+    .pa-side[data-side-state='rail'] .pa-side-top { flex-direction: column; }
+    .pa-side[data-side-state='rail'] .pa-side-me { padding: 0; justify-content: center; }
+    .pa-side[data-side-state='rail'] .pa-side-name, .pa-side[data-side-state='rail'] .pa-side-text, .pa-side[data-side-state='rail'] .pa-side-h { display: none; }
+    .pa-side[data-side-state='rail'] .pa-side-link { justify-content: center; padding-left: 0; padding-right: 0; }
+    .pa-side[data-side-state='rail'] .pa-side-list .pa-count { position: absolute; top: 0; right: 0; min-width: 18px; height: 18px; line-height: 18px; padding: 0 var(--v-space-1); }
+    .pa-side[data-side-state='rail'] .pa-side-foot { justify-items: center; }
+    .pa-side[data-side-state='rail'] .pa-side-foot .pa-side-link { width: var(--v-tap); }
     .pa-side-me { display: flex; align-items: center; gap: var(--v-space-3); min-height: var(--v-tap); padding: 0 var(--v-space-2); }
     .pa-side-name { min-width: 0; font-weight: var(--v-weight-semibold); font-size: var(--v-text-md); line-height: var(--v-lh-md); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .pa-side-nav { display: grid; gap: var(--v-space-1); align-content: start; flex: 1 1 auto; }

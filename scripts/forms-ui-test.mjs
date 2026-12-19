@@ -7,10 +7,13 @@
  *           {first name} showing the link buttons, with nothing posted to ?a=sent until one is used; one client's Requests (Open,
  *           All, Done), a row's sheet, Need more info asking for the question (Ask {first name}); Copy as prompt putting markdown
  *           with the business and a request title and no task id on the clipboard; every client's Requests at /requests.
- *   Client  Home's "Rob needs a few things" with Fill it in and Finish the form; the form screen restoring its draft, Add another
+ *   Client  Home's "Rob needs a few things" with Start and Keep going; the form screen restoring its draft, Add another
  *           change, "Send 2 changes to Rob" posting form_submit; Testimonials refusing a send without the consent box; the
  *           Project tab's Your requests with "Rob asked:" and a reply posting form_reply; Rob's preview with no Save, Send or
  *           reply control.
+ *   Asks    (portal asks, [asks]) the form saves itself: one form_save after about a second and a half, the chip reads Saving then
+ *           Saved, Done for now goes Home and her words are there when she comes back; the ask card on Home (the Rob needs
+ *           pill, the question, a textarea, Send to Rob) saves itself and sends with form_submit; a row reads 5 of 12 answered.
  * Each check names its hook; a missing hook is a FAIL line, never a crash, so the walk runs to the end and prints its counts.
  *   AUDIT_BASE=http://127.0.0.1:4330 PW_CHROME=/opt/pw-browsers/chromium node scripts/forms-ui-test.mjs
  *   FORMS_SHOTS=<dir> also saves every step at deviceScaleFactor 2. */
@@ -97,7 +100,7 @@ for (const width of [390, 1280]) {
     const sheet = p.locator('[data-forms="type-sheet"]');
     const sheetText = await text(sheet);
     const types = FIELD_TYPES.filter(t => sheetText.includes(t.label)).length;
-    ok(await count(sheet) === 1 && types === 10, `Add a question opens the type sheet (data-forms="type-sheet") with the ten types (${types}) [A]`);
+    ok(await count(sheet) === 1 && types === 11 && sheetText.includes('Section heading'), `Add a question opens the type sheet (data-forms="type-sheet") with the ten question types and Section heading (${types} of 11; portal asks, decision 5) [A]`);
     await shot(p, 'type-sheet', width);
     if (await count(sheet)) { await p.keyboard.press('Escape'); await wait(p, 400); }
     /* On a phone the Send card is on the overview: Back out of the Questions step first. */
@@ -198,7 +201,7 @@ for (const width of [390, 1280]) {
     const card = p.locator('[data-forms="home-card"]');
     const cardText = await text(card);
     ok(await count(card) === 1 && /Rob needs a few things/.test(cardText), 'Home shows "Rob needs a few things" (data-forms="home-card") [C]');
-    ok(await count(control(card, /^Fill it in/)) >= 1 && await count(control(card, /^Finish the form/)) >= 1, 'with Fill it in, and Finish the form for the one with a draft [C]');
+    ok(await count(control(card, /^Start/)) >= 1 && await count(control(card, /^Keep going/)) >= 1, 'with Start, and Keep going for the one with a draft (portal asks renamed Fill it in and Finish the form) [C]');
     await shot(p, 'home-card', width);
 
     await go(p, '/app/forms/FM12a'); await until(p, '[data-forms="form"]', 8000); await wait(p, 700);
@@ -269,6 +272,83 @@ for (const width of [390, 1280]) {
     ok(rep.length === 1 && rep[0].body?.requestId === 'q121' && /navy/.test(rep[0].body?.text || '') && !('token' in (rep[0].body || {})), `a reply posts form_reply once, by ids, no token (${JSON.stringify(rep.map(w => w.body)).slice(0, 120)}) [C]`);
     await shot(p, 'reply', width);
     ok(S.errors.length === 0, `no page errors on the Project tab (${S.errors.join('; ').slice(0, 120)})`);
+    await S.ctx.close();
+  }
+
+  /* Portal asks (docs/PORTAL-ASKS-DECISIONS.md, C9): the form saves itself. Typing posts one form_save after the shared debounce
+     (about a second and a half, src/lib/useAutoSave.js), the chip says Saving then Saved, Done for now leaves, and the words are
+     there when she comes back. The door's form_save is held back 600 ms here so Saving can be seen. */
+  {
+    const S = await session(width, { client: PORTAL_TOKEN }); const p = S.page;
+    await p.route('**/api/portal**', async (r) => { let b = {}; try { b = JSON.parse(r.request().postData() || '{}'); } catch { b = {}; } if (r.request().method() === 'POST' && b.action === 'form_save') await new Promise(res => setTimeout(res, 600)); return r.fallback(); });
+    await go(p, '/app/forms/FM12b'); await until(p, '[data-forms="form"]', 8000); await wait(p, 700);
+    const form = p.locator('[data-forms="form"]');
+    const chip = p.locator('[data-forms="save-chip"]');
+    ok(await count(chip) === 1 && await chip.first().getAttribute('aria-live').catch(() => '') === 'polite', 'the save chip by the title (data-forms="save-chip"), a polite live region [asks]');
+    ok(await count(control(p, /^Done for now$/)) === 1 && await count(control(p, /^Send to Rob$/)) === 1, 'the foot holds Done for now and Send to Rob [asks]');
+    ok(await count(p.getByRole('button', { name: /Save and finish later/ })) === 0, 'no Save and finish later button: it saves itself [asks]');
+    S.writes.length = 0;
+    const TYPED = `The phone rings every day now (${width})`;
+    await form.locator('textarea').first().fill(TYPED).catch(() => {});
+    const seen = new Set(); const t0 = Date.now(); let firstSaveAt = 0;
+    while (Date.now() - t0 < 4000) {
+      seen.add((await chip.first().innerText({ timeout: 300 }).catch(() => '')).trim());
+      if (!firstSaveAt && doorPosts(S.writes, 'form_save').length) firstSaveAt = Date.now() - t0;
+      await wait(p, 60);
+    }
+    const saves = doorPosts(S.writes, 'form_save');
+    ok(saves.length === 1 && saves[0].body?.id === 'FM12b' && JSON.stringify(saves[0].body?.groups || []).includes('rings every day'), `one form_save for the typing, with her words (${saves.length}) [asks]`);
+    ok(firstSaveAt >= 1100 && firstSaveAt <= 2600, `after the debounce, about a second and a half (${firstSaveAt} ms) [asks]`);
+    const texts = [...seen].filter(Boolean);
+    ok(texts.some(x => /^Saving/.test(x)) && /^Saved/.test((await text(chip)).trim()) && texts.findIndex(x => /^Saving/.test(x)) < texts.findIndex(x => /^Saved/.test(x)), `the chip reads Saving, then Saved (${texts.join(' > ')}) [asks]`);
+    await shot(p, 'autosave', width);
+    await click(control(p, /^Done for now$/)); await wait(p, 900);
+    ok(!/\/forms\//.test(new URL(p.url()).pathname), `Done for now goes Home (${new URL(p.url()).pathname}) [asks]`);
+    await go(p, '/app/forms/FM12b'); await until(p, '[data-forms="form"]', 8000); await wait(p, 700);
+    const back = await p.locator('[data-forms="form"] textarea').first().inputValue().catch(() => '');
+    ok(back === TYPED, `she comes back and her words are there (${back.slice(0, 40)}) [asks]`);
+    ok(S.errors.length === 0, `no page errors on the autosaving form (${S.errors.join('; ').slice(0, 120)})`);
+    await S.ctx.close();
+  }
+
+  /* Portal asks: the ask card on Home (an ask row as the door's Home list answers it, C2), autosaving as she types and sent with
+     Send to Rob; a form's row with its answered line and Keep going. The list is answered here, every other action falls back. */
+  {
+    const S = await session(width, { client: PORTAL_TOKEN }); const p = S.page;
+    const Q = 'Do you want your MC number on the site?';
+    const list = { forms: [
+      { id: 'FMASK1', title: Q, intro: '', mode: 'collect', dueAt: '', status: 'sent', hasDraft: false, kind: 'ask', question: Q, fieldId: 'a1', answer: '', answered: 0, total: 1, state: 'new' },
+      { id: 'FMTRK1', title: 'Business questions', intro: 'A few questions about your business.', mode: 'collect', dueAt: '', status: 'sent', hasDraft: true, kind: '', question: '', fieldId: '', answer: '', answered: 5, total: 12, state: 'progress' },
+    ], requests: [] };
+    await p.route('**/api/portal**', async (r) => {
+      let b = {}; try { b = JSON.parse(r.request().postData() || '{}'); } catch { b = {}; }
+      const json = (o) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(o) });
+      if (r.request().method() === 'POST' && b.action === 'form_get' && !b.id) return json(list);
+      if (r.request().method() === 'POST' && b.id === 'FMASK1' && b.action === 'form_save') return json({ ok: true });
+      if (r.request().method() === 'POST' && b.id === 'FMASK1' && b.action === 'form_submit') { list.forms = list.forms.filter(f => f.id !== 'FMASK1'); return json({ ok: true, responseId: 'R1', requests: [], extraRound: false, line: 'Thanks. I have it.' }); }
+      return r.fallback();
+    });
+    await go(p, '/app'); await until(p, '[data-forms="ask"]', 8000); await wait(p, 700);
+    const ask = p.locator('[data-forms="ask"][data-form-id="FMASK1"]');
+    ok(await count(ask) === 1 && (await text(ask)).includes(Q) && /Rob needs/.test(await text(ask)), 'the ask card on Home: the Rob needs pill and the question [asks]');
+    ok(await count(ask.locator('textarea')) === 1 && await count(control(ask, /^Send to Rob$/)) === 1, 'with a textarea and Send to Rob [asks]');
+    const row = p.locator('[data-forms="home-row"]').filter({ hasText: 'Business questions' });
+    ok(await count(row) === 1 && /5 of 12 answered/.test(await text(row)) && await count(control(row, /^Keep going$/)) === 1, 'a form row reads 5 of 12 answered with Keep going [asks]');
+    const kinds = await p.locator('[data-forms="ask"], [data-forms="home-row"]').evaluateAll(els => els.map(e => e.getAttribute('data-forms')));
+    ok(kinds[0] === 'ask', `the ask comes first (${kinds.join(',')}) [asks]`);
+    await shot(p, 'ask-card', width);
+    S.writes.length = 0;
+    const ANS = `Yes, show MC 123456 (${width})`;
+    await ask.locator('textarea').first().fill(ANS).catch(() => {});
+    await wait(p, 900);
+    ok(doorPosts(S.writes, 'form_save').length === 0, 'nothing saved before the debounce [asks]');
+    await wait(p, 1700);
+    const saves = doorPosts(S.writes, 'form_save').filter(w => w.body?.id === 'FMASK1');
+    ok(saves.length === 1 && saves[0].body?.groups?.[0]?.a1 === ANS, `the ask's answer saves itself, once, under its field id (${saves.length}) [asks]`);
+    await click(control(ask, /^Send to Rob$/)); await wait(p, 900);
+    const sub = doorPosts(S.writes, 'form_submit').filter(w => w.body?.id === 'FMASK1');
+    ok(sub.length === 1 && sub[0].body?.groups?.[0]?.a1 === ANS, 'Send to Rob posts form_submit with her answer [asks]');
+    ok(S.errors.length === 0, `no page errors on the ask card (${S.errors.join('; ').slice(0, 120)})`);
     await S.ctx.close();
   }
 

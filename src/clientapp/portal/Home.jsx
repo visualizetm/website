@@ -4,8 +4,12 @@ import { safeHref } from '../../lib/safeUrl';
 import { appPath } from '../../lib/adminPaths';
 import { COPY } from '../../shared/copy';
 import { nextUpFrom, projectBar, helloOf, statusLine, shortDate, callTime, brandPrimary, callCardState } from '../../lib/portalApp';
-import { usePortal, usePrimary, ClientMark, Section, BizBadge, YouButton, bpStyle } from './parts';
-import FormsHomeCard from '../forms/FormsHomeCard';
+import { usePortal, usePrimary, ClientMark, Section, BizBadge, YouButton, RowLink, bpStyle } from './parts';
+import { FormsCard } from '../forms/FormsHomeCard';
+import { useFormsList } from '../forms/formsData';
+import AskCard from './AskCard';
+import ReviewAsk from './ReviewAsk';
+import { useTasksRead } from './Tasks';
 import { buildIcs } from '../../lib/portalIcs';
 
 /** Add to calendar: the existing .ics builder, handed to the device as a file from her tap. */
@@ -20,8 +24,50 @@ function saveIcs(meet) {
 }
 
 /* Home (portal revamp): the client mark, the hello and one status line; then Next up from you, Your project, Your next call,
- * the quick actions, the content planner and From Rob. A section with nothing to show does not render. */
+ * the quick actions, the content planner and From Rob. A section with nothing to show does not render.
+ * Portal asks job: the review ask leads when her project is delivered (ReviewAsk, which decides for itself), then each ask Rob
+ * sent as its own card (AskCard), then the forms card with how far she is, and a Your tasks row into /tasks. */
 const C = COPY.clientApp.portal;
+const T = COPY.clientApp.tasks;
+
+/** Your tasks: one row into /tasks with how many are left, once the door's tasks read answered (never on the Main portal). */
+function TasksRow({ go }) {
+  const { status, tasks } = useTasksRead();
+  if (status !== 'ready' || !tasks) return null;
+  const left = tasks.mine.filter(t => !t.done).length;
+  return (
+    <Card as="section" className="pa-sec pa-tasks-card" aria-label={T.rowTitle}>
+      <RowLink onClick={() => go('/tasks')} icon="CheckDone01" title={T.rowTitle} line={T.rowLine(left, tasks.mine.length)} external={false}
+        trailing={<Icon icon="ChevronRight" size="var(--v-icon-sm)" className="pa-chev" />} data-portal="tasks-row" />
+    </Card>
+  );
+}
+
+/** Home's one read of the forms list: each open ask first, as its own card, then the forms card. */
+function HomeForms({ primary }) {
+  const list = useFormsList();
+  const asks = list.status === 'ready' ? list.forms.filter(f => f.kind === 'ask') : [];
+  return (
+    <>
+      {asks.map((f, i) => <AskCard key={f.id} f={f} primary={primary && i === 0} />)}
+      <FormsCard primary={primary && !asks.length} list={list} />
+    </>
+  );
+}
+
+/** A business with a layout Rob built (portal asks job, reviewer E): its first tab still leads with the review ask on delivery
+ *  and each open ask, the same cards as Home; the layout's own form blocks keep the forms. */
+export function LayoutAsks() {
+  const { byId } = usePortal();
+  const list = useFormsList();
+  const asks = list.status === 'ready' ? list.forms.filter(f => f.kind === 'ask') : [];
+  return (
+    <>
+      {byId?.review && <ReviewAsk card={byId.review} />}
+      {asks.map(f => <AskCard key={f.id} f={f} />)}
+    </>
+  );
+}
 
 /** The card follows the clock: a fresh now every thirty seconds while a call is on the card. */
 function useNow(on) {
@@ -31,7 +77,7 @@ function useNow(on) {
 }
 
 export default function Home({ only = null }) {
-  const { client, byId, go, openSheet, readOnly } = usePortal();
+  const { client, byId, data, go, openSheet, readOnly } = usePortal();
   const show = (...ids) => !only || ids.some(i => only.includes(i)); // a card block shows one module's section (portal builder)
   const full = !only;
   const next = nextUpFrom(byId);
@@ -71,7 +117,8 @@ export default function Home({ only = null }) {
         <h1 className="pa-hello">{helloOf(client)}</h1>
         <p className="pa-status">{statusLine(byId, next)}</p>
       </div>
-      <FormsHomeCard primary={formsOwn} />
+      {byId.review && <ReviewAsk card={byId.review} />}
+      <HomeForms primary={formsOwn} />
       </>}
 
       {show('needs_you') && next.length > 0 ? (
@@ -94,6 +141,8 @@ export default function Home({ only = null }) {
           </div>
         </Section>
       ) : null}
+
+      {full && !data?.account && <TasksRow go={go} />}
 
       {full && bar && (
         <Card as="section" className="pa-sec pa-proj" aria-labelledby="pa-proj-h">
