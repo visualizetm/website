@@ -34,7 +34,7 @@ const statusOf = (n, counts, billy) => {
   return { text: String(c), late: false };
 };
 
-export default function AdminHome({ leads = [], projects = [], sets = [], loading = false, error = false, onRetry, onPatchLead, onPatchProject }) {
+export default function AdminHome({ leads = [], projects = [], sets = [], loading = false, projectsLoading = false, error = false, onRetry, onPatchLead, onPatchProject }) {
   const shell = useShell();
   const pushRel = usePushRel();
   const phone = useMediaQuery('(max-width: 767px)');
@@ -65,7 +65,7 @@ export default function AdminHome({ leads = [], projects = [], sets = [], loadin
         <p className="hm-line" aria-live="polite">{dateLine}{k ? ` · ${money(k.income.value)} in this month · ${money(k.outstanding.value)} owed` : ''}</p>
         <button type="button" className="hm-search" onClick={() => shell?.openCommand?.()}><Icon icon="SearchMd" size="var(--v-icon-md)" /><span>Search clients, leads, docs, tasks</span></button>
         <CronAlarm actionLabel="Open Notifications" onOpen={() => pushRel('/settings/notifications')} />
-        <NextUpHome brief={phone} leads={leads} projects={projects} sets={sets} loading={loading} error={error} onRetry={onRetry} onPatchLead={onPatchLead} onPatchProject={onPatchProject} />
+        <NextUpHome brief={phone} leads={leads} projects={projects} sets={sets} loading={loading} projectsLoading={projectsLoading} error={error} onRetry={onRetry} onPatchLead={onPatchLead} onPatchProject={onPatchProject} />
         {/* A computer (Less Clutter): the page is a two way grid, Today's Next up wide on the left and a column of small cards on the
             right (Money, Deals in play, Drafts); Billy today, Recent and the list run under both. On a phone each card is a row of the list. */}
         {!phone && (

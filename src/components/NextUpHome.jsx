@@ -97,12 +97,14 @@ function Skeleton({ counts }) {
    Overdue are one tap away on the Today tab. Every law below holds for the rows it does show (the one rule per row, the ghosts, Tomorrow
    at 9:00 New York, Log outcome for a call). */
 export const BRIEF_ROWS = 3;
-export default function NextUpHome({ leads = [], projects = [], sets = [], loading = false, error = false, onRetry, onPatchLead, onPatchProject, brief = false }) {
+export default function NextUpHome({ leads = [], projects = [], sets = [], loading = false, projectsLoading = false, error = false, onRetry, onPatchLead, onPatchProject, brief = false }) {
   const shell = useShell();
   const toast = useToast();
   /* No delay before the skeleton: the block is the tallest thing above the numbers, and a region that is empty for the first moments and then
-     appears pushes everything under it down (the feel audit's layout shift). The skeleton holds the place from the first paint. */
-  const showSkel = loading && !leads.length;
+     appears pushes everything under it down (the feel audit's layout shift). The skeleton holds the place from the first paint.
+     Today reads the projects too (a project's task is a row), so it waits for their first answer: drawn on the leads alone, Today
+     came up one row short for a frame and then grew (back-dashboard's CLS, docs/PORTAL-ASKS-DECISIONS.md decision 26). */
+  const showSkel = (loading && !leads.length) || projectsLoading;
   const compact = useMediaQuery('(max-width: 380px)');
   const phone = useMediaQuery('(max-width: 767px)');
   const now = Date.now();
@@ -133,10 +135,10 @@ export default function NextUpHome({ leads = [], projects = [], sets = [], loadi
     if (!ok) toast.error(COPY.error.save);
     return ok;
   };
-  useEffect(() => { // the last known counts, for the next skeleton
-    if (loading) return;
+  useEffect(() => { // the last known counts, for the next skeleton; not before the projects answer, or a count from the leads alone shrinks it
+    if (loading || projectsLoading) return;
     writeLS(NU_KEY, JSON.stringify({ t: q.today.length, o: Math.min(OVERDUE_CAP, q.overdue.length), l: q.later.length }));
-  }, [loading, q]);
+  }, [loading, projectsLoading, q]);
 
   const openRecord = (item, intent) => { if (item.lead) shell.openRecord(item.lead, intent); };
   const openStep = (item, plan) => { if (plan.open === 'concepts' && shell.openConcepts) shell.openConcepts(item.lead); else openRecord(item, plan.open || undefined); };

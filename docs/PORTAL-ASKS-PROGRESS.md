@@ -32,3 +32,8 @@ Read docs/PORTAL-ASKS-DECISIONS.md first (the contracts). Newest entry last.
 - 03:28 Responses skeleton fixed (d541920). portal-guard-proof 159 of 159. preship (390, 1280) red only on caller-test's 3
   Calendly checks. The full feel audit hit its 40 minute limit under load at 234 rows a theme; against main's run the one
   new gap is back-dashboard's CLS (decision 25, open). Screens in reports/portal-asks-shots/ (82).
+- 03:31 Follow up started: the two open bugs, the feel audit, regression 25a and 25c.
+- 04:05 back-dashboard CLS fixed at its cause, Home's Next up (decision 26): 0.035 in 30 of 30. The Responses detail fits
+  at 390 (decision 27); Responses feel 16 states ok in both themes and motions; responses-ui 78, home-nextup, next-action,
+  lint, hex 78, a11y on Responses and Home clean. Regression 25a and 25c identical on 942b95d and main (decision 28).
+  Both feel audits restarted detached on the final build (dark, light; motion both; 40 minutes each).

@@ -924,7 +924,7 @@ export default function AdminApp() {
       {/* Section content: one boundary and one Suspense per screen, keyed so a new screen starts clean. */}
       <ErrorBoundary key={section} label={`the ${activeNav.label} screen`} reload>
       <Suspense fallback={<LogoSpinner tone="auto" layout="panel" />}>
-      {section === 'dashboard' && <AdminHome leads={V.leads} projects={V.projects} sets={V.sets} loading={callLeadsLoading || forceLoading} error={errors.leads} onRetry={loadCallLeads} onPatchLead={patchCallLead} onPatchProject={patchProject} />}
+      {section === 'dashboard' && <AdminHome leads={V.leads} projects={V.projects} sets={V.sets} loading={callLeadsLoading || forceLoading} projectsLoading={projectsLoading} error={errors.leads} onRetry={loadCallLeads} onPatchLead={patchCallLead} onPatchProject={patchProject} />}
       {section === 'analytics' && <AdminAnalytics forceLoading={forceLoading} leads={V.leads} />}
       {section === 'notifications' && <AdminNotifications loading={callLeadsLoading || forceLoading} />}
       {section === 'tasksAll' && (

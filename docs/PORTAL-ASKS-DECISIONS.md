@@ -236,3 +236,20 @@ Data hooks (the UI tests read these, nothing else):
     the shift comes from this job's code, most likely the record's Forms section (the Ask field and the Responses row
     whose count arrives after a second read). Repro: `AUDIT_ONLY=back-dashboard AUDIT_WIDTHS=390 node
     scripts/feel-audit.mjs`. Not fixed in this run.
+
+## Follow up (Dec 19, 03:31 UTC)
+
+26. (Decision 25, the cause) The shift was not the record's Forms section: the record opened from Home is lead L1. A
+    frame probe (every layout shift's sources and Home sampled each frame) showed Home's Next up drawing Today one row
+    short for one frame ("2 of 2", then "3 of 3"): Today reads the projects too, Home's `loading` covered the leads only,
+    and the leads answered a frame before the projects. A second path did the same through the skeleton, whose row count
+    is the last saved count, saved as soon as the leads landed. Both happen on main 942b95d as well (1 run in 10 there).
+    Fix: AdminApp passes `projectsLoading` (it only goes true to false, once) to AdminHome and NextUpHome; Next up keeps
+    its skeleton and does not save its counts until the projects have answered. back-dashboard at 390: 0.035 in 30 of
+    30 probe runs and in the feel audit (was 0.118 in about 1 run of 8).
+27. (Decision 22, the Responses detail at 390) On a phone the detail now sits in the same Card the computer's pane draws,
+    so the sub screen opens where the list's first block stood (fit ok, no audit entry changed). Answers wrap
+    (`overflow-wrap: anywhere`, `pre-wrap`), Copy as prompt and Download CSV are 44px kit buttons in a wrapping row.
+28. (Regression 25a and 25c) Run on a 942b95d worktree build and on main's code: both fail the same two steps with the
+    same lists (Home and the sidebar carry the Requests row from Custom forms M1, 0bf2dd2). Not new; the steps are left
+    as they are.

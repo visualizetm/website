@@ -228,7 +228,9 @@ export default function AdminResponses({ lead = null, leadId: routeId = '', load
       <ScrollArea wide className="rs-scroll">
         <div className="rs-body" data-responses="page">
           {phoneDetail ? (
-            <div data-v-enter="" className="rs-phone-detail"><ResponseDetail row={current} heading={false} onCopy={onCopy} onCsv={onCsv} csvCount={shown.length} /></div>
+            /* A phone: the detail is its own sub screen, in the same card the computer's pane draws, so it opens where the list's first
+               block stood; answers wrap inside it and the two buttons wrap under each other before anything scrolls sideways. */
+            <div data-v-enter="" className="rs-phone-detail"><Card padding={4}><ResponseDetail row={current} heading={false} onCopy={onCopy} onCsv={onCsv} csvCount={shown.length} /></Card></div>
           ) : (
             <>
               {leadId && (lead || loading) && <AskField leadId={leadId} onAsked={load} className="rs-ask" />}
