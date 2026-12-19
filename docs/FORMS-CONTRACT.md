@@ -159,6 +159,29 @@ client: "New testimonial from your team", inside the client quiet hours rule. No
 `data-block="team-link"` (`data-action="text-team"`, `copy-team`, `new-pin`) in the client's portal; `#sh-pin-input`,
 `.sh-box` and `.sh-root[data-state]` on the share page.
 
+## Asks, autosave, Send changes and Responses (portal asks job; docs/PORTAL-ASKS-DECISIONS.md)
+
+- **An ask** is a form with `kind: 'ask'`: collect mode, one long question (`a1`), the title the question cut to 80.
+  Rob makes it with `POST /api/admin/forms?a=ask { leadId, question }` (1 to 600 characters); it is stored sent at once
+  (`sentVia: 'app'`, it shows inside her own app and no link goes anywhere) and pushes her once, "Rob asked you
+  something", with no text of the question. Her Home shows each open ask first, inline, with a textarea that saves
+  itself; Send to Rob is `form_submit`; an answered ask leaves her Home.
+- **Autosave**: the form screen and the ask card save through `form_save` a second and a half after she stops typing
+  (useAutoSave: retries at 2, 4, 8 and 15 seconds), with the Saving, Saved and "Not saved, retrying" chip. Back and Done
+  for now save first. A save that fails keeps her text in memory for the next open. `pfsave` is 240 an hour.
+- **Send changes**: a collect form she sent (not repeatable) reopens on her sent answers (`form_get`'s `sent`) and does
+  not autosave; Send changes is `form_submit { resend: true }`, which updates that same response (`editedAt`) and pushes
+  Rob once with no text. A plain second send is still 409, and a change form never resends.
+- **The section heading** is the eleventh field type (`heading`): no answer, never required, a title over the questions
+  after it. `QUESTION_TYPE_IDS` is the ten that take an answer; `answeredCount(form, groups)` counts those.
+- **The Home list** (`form_get` with no id) rows add `kind`, `question`, `fieldId`, `answer`, `answered`, `total` and
+  `state` (new, progress, or sent for a collect form she sent in the last two weeks, Look over your answers).
+- **Responses**: `GET /api/admin/forms?a=responses&lead=<id>` (the id cast; anything else 400) reads every form on the
+  account (the home and the businesses it lists that point back at it), drafts as In progress, team link answers, and
+  every ask not touched yet as Waiting on them; each row through `responseRow`'s whitelist (contract C7).
+  `PATCH ?a=seen { responseId }` marks one row seen. The page is /clients/:id/responses (src/pages/AdminResponses.jsx).
+- The template `business-questions-trucking` (Business questions): four headed sections, twelve optional questions.
+
 ## Hooks for tests (every screen carries these; forms-ui-test reads them)
 
 | Hook | Where |

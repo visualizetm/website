@@ -440,6 +440,23 @@ opener. Every control has a hover and a focus ring. Settings ends with "Made by 
 **States, every size.** A skeleton shaped like each block, one line empty states, errors with Retry, and a 160ms fade and
 rise on entry, off under Reduce motion.
 
+## Asks, tasks, progress and the side menu (portal asks job)
+
+- **Home leads with what is asked of her**: the review ask when her project is delivered and she has not reviewed
+  (five stars, In your words, the consent, Send review through the existing `review` action; after it, Paste it on
+  Google when my Google review link is set), then each open ask inline (the "Rob needs" pill, the question, a textarea
+  that saves itself, Send to Rob), then the forms with their bar ("5 of 12 answered") and Start, Keep going or Look over
+  your answers, then the rest of Needs you. The review card stays on You as well.
+- **Your tasks** (/tasks, a focused sub screen of Home): her tasks as real checkboxes (26px box, 44px target, Undo) and
+  "What Rob is on", read only, a filled circle when done. Add opens the Add task sheet: what needs doing, who is doing it
+  (Me or Rob, a radio group), one help line, Add task. She ticks the ones she made for herself; never mine.
+- **Progress you can tap**: every stage is a button (done green, now red, coming up grey); tapping one opens the panel
+  under the bar with its line and, only when a stamp holds one, its date. The bar's fill moves on the motion tokens and
+  stands still under Reduce motion.
+- **The side menu** on a computer (1024 and up) collapses to a 72px rail of labelled icons with a button at its top
+  ("Close the menu", "Open the menu"); the open business stays lit, Message Rob is an icon, and the choice survives a
+  reload.
+
 ## Collected and the share page (portal fixes)
 
 **Collected** is the form block on a collect form: the count at 34px (the biggest thing on the card), "n from your team"

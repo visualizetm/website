@@ -459,6 +459,25 @@ Rob sends a client a form; what comes back is either a list of changes (each one
 
 **Screens**: the record's Forms section (src/components/forms/BuilderSection.jsx) with the Open requests card; the builder at /clients/:id/forms/new and /clients/:id/forms/:formId (src/pages/AdminFormBuilder.jsx; /clients/:id/forms itself is the record, `formsRedirect` in backTree.js); Requests at /clients/:id/requests and /requests (src/components/forms/RequestsScreen.jsx, Copy as prompt in src/lib/formPrompt.js); Rob's preview at /preview/forms/:id; the client's Home card, the form screen at /forms/:id and Your requests in the Project tab (src/clientapp/forms/). forms-test, forms-ui-test and forms-guard-proof hold it.
 
+## Portal asks (portal asks job)
+
+The client asks, tasks and progress layer on the portal, and Rob's Responses page. Contracts in
+docs/PORTAL-ASKS-DECISIONS.md; the form side in docs/FORMS-CONTRACT.md ("Asks, autosave, Send changes and Responses").
+
+- Asks are forms with `kind: 'ask'` (api/_routes/forms.js `?a=ask`), shown first on her Home (src/clientapp/portal/AskCard.jsx).
+- Forms save themselves (src/clientapp/forms/FormScreen.jsx over src/lib/useAutoSave.js); `pfsave` 240 an hour.
+- Tasks: `task_add` on the door (api/_routes/portal-public.js): plain title 1 to 120, who me or rob, `ptaskadd` 30 a day,
+  the business's own lead through accountLead, the list `fromclient` named "From <first name>", made once through addTask;
+  hers `client: true`, one for Rob `share: true` with `addedBy: 'client'` (kept by normalizeChecklists, mirrored) and a push
+  with no text. Her Tasks screen (/tasks, src/clientapp/portal/Tasks.jsx) reads `?view=tasks` (her door) or `view=tasks`
+  (Rob's preview, api/_routes/client-app.js): `tasksOf` with the tasks block's `hideRob` ("Show my tasks to them") applied.
+  The GET answer keeps its exact keys.
+- The progress card's stages carry `line` (the project's `stageNotes`, set from the record's Project section, else
+  `STAGE_NOTES`) and `at` (only `createdAt` for the first stage and `deliveredAt` for delivered). The review card carries
+  `google` (settings.profile.googleReviewUrl, https) and leads her Home on delivery (src/clientapp/portal/ReviewAsk.jsx).
+- The portal's sidebar collapses to a 72px rail on a computer, kept in localStorage `vz-portal-side` (src/lib/portalApp.js).
+- Responses: /clients/:id/responses (src/pages/AdminResponses.jsx over src/lib/responses.js), from the record's Forms section.
+
 ## Portal builder (portal builder job)
 
 One client, one app and one code, a portal per business. The product rules are docs/PORTAL-DESIGN.md, "The builder"; the calls made along the way docs/PORTAL-BUILDER-DECISIONS.md; progress docs/PORTAL-BUILDER-PROGRESS.md.
