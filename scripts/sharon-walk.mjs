@@ -8,6 +8,10 @@
  *   Main           her next call (the trucking call, 7:30 PM, with Join) and, on a computer, the sidebar
  *   trucking Home  the Steps bar, Collected and Let your team add some (a testimonials form Rob shared and lets her manage)
  *   a team member  the share page: the PIN, a send, Sent. Thank you., I'm done; then Collected counts one more
+ *   portal asks    (docs/PORTAL-ASKS-DECISIONS.md) on Legacy Therapy: her Tasks screen, a tick on her own task (task_done
+ *                  through the real door), Add task for Rob through the sheet (task_add, Rob's push with no task text, the
+ *                  task under What Rob is on), an ask Rob sent autosaved as she types (Saving, then Saved) and still there
+ *                  when she comes back after Done for now, and the review ask on Home once the website project is delivered
  *
  *   AUDIT_BASE=http://127.0.0.1:4330 PW_CHROME=/opt/pw-browsers/chromium node scripts/sharon-walk.mjs
  *   WALK_SHOTS=reports/portal-fixes-shots saves the screens at 390 and 1440. */
@@ -69,6 +73,21 @@ _stores.call_leads[1].portal.layout = { tabs: [
   ] },
   { id: 'money', name: 'Money', icon: 'money', blocks: [{ id: 'w4', type: 'card', title: '', text: '', label: '', action: '', url: '', ref: 'invoices' }] },
 ] };
+/* Portal asks: two tasks Rob marked for her (one ticked at each width), a delivered website project with a review link for
+   the review ask, and an ask Rob sent through his own route. */
+_stores.call_leads[0].checklists = [{ id: 'wl', name: 'Getting started', items: [
+  { id: 'wt390', text: 'Upload your DOT card', client: true }, { id: 'wt1440', text: 'Send the insurance card', client: true },
+  { id: 'wr1', text: 'Set up the supervision page', share: true }] }];
+_stores.call_leads[0].reviews = { visualize: { token: 'rvwWALKlegacyaaaaaaaaaaa' } };
+_stores.projects.push({ _id: 'walkp1', leadId: HOME, name: 'Supervision site', kind: 'website', stage: 'delivered', createdAt: '2026-09-02T12:00:00.000Z', deliveredAt: '2026-12-12T17:00:00.000Z', invoices: [] });
+const ASK_Q = 'What hours does dispatch answer the phone?';
+const askForm = (await admin('POST', { a: 'ask' }, { leadId: HOME, question: ASK_Q }))._json?.form;
+/* Reviewer E: an ask on a business whose portal is a layout Rob built still leads that business's first tab. */
+const TRUCK_Q = 'How many trucks run on a normal week?';
+const truckAsk = (await admin('POST', { a: 'ask' }, { leadId: TRUCK, question: TRUCK_Q }))._json?.form;
+ok(!!askForm?.id && askForm.kind === 'ask', 'Rob asks her one thing through his own route (POST ?a=ask)');
+const leadOf = (id) => _stores.call_leads.find(l => String(l._id) === id);
+const itemsOf = (id) => (leadOf(id).checklists || []).flatMap(l => l.items || []);
 const sharonCookie = await signIn(_stores.call_leads[0].portal.token);
 ok(/^vz_client=/.test(sharonCookie), 'Sharon signs in with her code (a test code set here, never a real one)');
 
@@ -131,6 +150,8 @@ for (const width of [390, 1440]) {
   ok(await count(steps) === 3 && /Step 2 of 3/.test(await text(p.locator('.pa-root'))) && /Insurance/.test(await text(p.locator('.pa-steps-now'))), 'trucking Home: the Steps bar, Step 2 of 3, Insurance');
   const col = p.locator('[data-collect="true"]');
   ok(await count(col) === 1 && /What drivers say/.test(await text(col)), 'Collected on her trucking business');
+  const truckAskCard = p.locator(`[data-forms="ask"][data-form-id="${truckAsk?.id}"]`);
+  ok(!!truckAsk?.id && await count(truckAskCard) === 1 && (await text(truckAskCard)).includes(TRUCK_Q), 'an ask Rob sent the trucking business leads its first tab, though its portal is a layout he built');
   const before = Number(await col.locator('.pa-cnum').first().getAttribute('data-count').catch(() => -1));
   const team = p.locator('[data-block="team-link"]');
   ok(await count(team) === 1 && (await text(team.locator('[data-link="true"]'))).endsWith(TOKEN.slice(-4)) && !(await text(team.locator('[data-link="true"]'))).includes(TOKEN), 'Let your team add some, with the team link (middle truncated, never raw)');
@@ -171,12 +192,72 @@ for (const width of [390, 1440]) {
   await p.waitForTimeout(900);
   const after = Number(await p.locator('[data-collect="true"] .pa-cnum').first().getAttribute('data-count').catch(() => -1));
   ok(after === before + 1 && /from Driver/.test(await text(p.locator('[data-collect="true"]'))), `Collected counts the new one, from the sender (${before} to ${after})`);
+  /* Portal asks, on Legacy Therapy: her tasks, a tick, a task for Rob, the ask autosaving, the review ask. */
+  await go(p, `/app/b/${HOME}`);
+  await p.locator('.pa-root').first().waitFor({ timeout: 10000 }).catch(() => {});
+  await p.waitForTimeout(1200);
+  const review = p.locator('[data-portal="review-ask"]');
+  ok(await count(review) === 1 && /Your site is live/.test(await text(review)) && /How did I do\?/.test(await text(review)) && await count(review.getByRole('radio')) === 5, 'the review ask leads her Home once the site is delivered: Your site is live, How did I do?, five stars');
+  ok(await count(review.getByRole('button', { name: 'Send review' })) === 1 && !/Mark project done/.test(await text(p.locator('.pa-root'))), 'Send review on it, and no Mark project done anywhere');
+  await shot(p, 'review-ask', width);
+  const tasksRow = p.locator('[data-portal="tasks-row"]');
+  ok(await count(tasksRow) === 1, 'Home has the Your tasks row');
+  await tasksRow.first().click().catch(() => {});
+  await p.locator('[data-portal="tasks"]').waitFor({ timeout: 8000 }).catch(() => {});
+  const tasksScreen = p.locator('[data-portal="tasks"]');
+  ok(await count(tasksScreen) === 1, 'the row opens her Tasks screen');
+  const mineText = width < 768 ? 'Upload your DOT card' : 'Send the insurance card';
+  const box = tasksScreen.getByRole('checkbox', { name: new RegExp(mineText) });
+  ok(await count(box) === 1 && await box.first().getAttribute('aria-checked').catch(() => '') === 'false', `her task ${mineText} is a real checkbox, not ticked`);
+  const bb = await box.first().boundingBox().catch(() => null);
+  ok(bb && bb.width >= 44 && bb.height >= 44, `its target is 44px or more (${bb ? `${Math.round(bb.width)}x${Math.round(bb.height)}` : 'none'})`);
+  await box.first().click().catch(() => {});
+  await p.waitForTimeout(900);
+  ok(await box.first().getAttribute('aria-checked').catch(() => '') === 'true' && itemsOf(HOME).find(t => t.id === `wt${width}`)?.done === true, 'a tick goes through task_done and the box reads ticked');
+  const robList = p.locator('[data-portal="rob-tasks"]');
+  ok(/Set up the supervision page/.test(await text(robList)) && await count(robList.getByRole('checkbox')) === 0, 'What Rob is on lists his shared task, read only (no checkbox)');
+  await shot(p, 'tasks', width);
+  await tasksScreen.getByRole('button', { name: /^Add/ }).first().click().catch(() => {});
+  const sheet = p.locator('[data-sheet="task-add"]');
+  await sheet.waitFor({ timeout: 5000 }).catch(() => {});
+  ok(await count(sheet) === 1 && await count(sheet.getByRole('radio')) === 2 && await count(sheet.getByRole('radiogroup')) === 1, 'Add opens the sheet: what needs doing, and who (Me or Rob) as a radio group');
+  const ROB_TASK = `Add the fleet photo to the about page ${width}`;
+  await sheet.locator('textarea, input[type="text"]').first().fill(ROB_TASK).catch(() => {});
+  await sheet.getByRole('radio', { name: /Rob/ }).first().check({ force: true }).catch(() => sheet.getByRole('radio', { name: /Rob/ }).first().click().catch(() => {}));
+  await shot(p, 'task-add', width);
+  await sheet.getByRole('button', { name: 'Add task' }).first().click().catch(() => {});
+  await p.waitForTimeout(1000);
+  const added = itemsOf(HOME).find(t => t.text === ROB_TASK);
+  ok(added && added.share === true && !added.client && added.addedBy === 'client', 'Add task for Rob lands on her From list, shared and not hers to tick (task_add through the real door)');
+  ok(/Add the fleet photo/.test(await text(p.locator('[data-portal="rob-tasks"]'))), 'and shows under What Rob is on');
+  ok((globalThis.__pushes || []).some(m => m.title === 'Sharon added a task for you') && !(globalThis.__pushes || []).some(m => JSON.stringify(m).includes('fleet photo')), 'Rob gets Sharon added a task for you, with no task text');
+  /* the ask: typed, saved by itself, still there after Done for now */
+  await go(p, `/app/forms/${askForm?.id}`);
+  const field = p.locator('textarea').first();
+  await field.waitFor({ timeout: 10000 }).catch(() => {});
+  const ANSWER = `Dispatch answers 5 AM to 7 PM (${width})`;
+  await field.fill(ANSWER).catch(() => {});
+  const chip = p.locator('[data-forms="save-chip"]');
+  await p.waitForTimeout(300);
+  ok(await count(chip) === 1 && await chip.first().getAttribute('aria-live').catch(() => '') === 'polite', 'the save chip is there, a polite live region');
+  await p.waitForTimeout(2600);
+  const draft = () => (_stores.form_responses || []).find(x => x.draft && x.formId === String(askForm?.id));
+  ok(/Saved/.test(await text(chip)) && draft()?.answers?.[0]?.a1 === ANSWER, `she typed and it saved by itself: Saved, the draft holds her words (${await text(chip)})`);
+  await p.getByRole('button', { name: 'Done for now' }).first().click().catch(() => {});
+  await p.waitForTimeout(900);
+  ok(!/\/forms\//.test(new URL(p.url()).pathname), 'Done for now leaves the form');
+  await go(p, `/app/forms/${askForm?.id}`);
+  await p.locator('textarea').first().waitFor({ timeout: 10000 }).catch(() => {});
+  await p.waitForTimeout(600);
+  ok(await p.locator('textarea').first().inputValue().catch(() => '') === ANSWER, 'she comes back and her answer is there');
+  await shot(p, 'ask-back', width);
   ok(errors.length === 0 && !(await p.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)), `no page errors and no sideways scroll (${errors.join('; ').slice(0, 120)})`);
   await ctx.close();
 }
 const pushes = globalThis.__pushes || [];
 ok(pushes.some(m => /New testimonial for /.test(m.title || '')) && pushes.every(m => !/Loads went out|Driver/.test(JSON.stringify(m))), `Rob's push says a testimonial came in, with no name and no answer text (${pushes.length} pushes)`);
 ok(!JSON.stringify(pushes).includes(TOKEN) && !JSON.stringify(pushes).includes('ptokWALK'), 'no push carries a share or portal token');
+ok(!JSON.stringify(pushes).includes('Dispatch answers') && !JSON.stringify(pushes).includes('What hours does dispatch'), 'no push carries the ask or her answer (portal asks)');
 
 await browser.close();
 fs.rmSync(tmp, { recursive: true, force: true });

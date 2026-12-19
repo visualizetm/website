@@ -8,6 +8,8 @@
  *   primary   a business whose colour carries white text paints its primary buttons in it (data-primary="brand"); a pale one
  *             falls back to the kit (data-primary="kit"); Message Rob stays red either way
  *   dialog    a sheet on a computer is a centered dialog of 520, Escape closes it and focus goes back to the opener
+ *   side      (portal asks) at 1440 the toggle folds the sidebar to a 72px rail whose every button has an aria-label, the main
+ *             column grows, a reload keeps the rail (vz-portal-side), the toggle's label and aria-expanded flip
  *   builder   three panes at 1440 (her app list, the blocks with the editor inline, the preview with Phone and Computer), one
  *             column on a phone with Preview in the top bar
  *
@@ -130,6 +132,47 @@ for (const [color, want] of [['#047857', 'brand'], ['#facc15', 'kit']]) {
   if (want === 'brand') ok(bg === 'rgb(4, 120, 87)', `the primary button is the brand green (${bg}) [primary]`);
   else ok(bg === red, `the primary button falls back to Red Deep (${bg} vs ${red}) [primary]`);
   ok(msg === red, `Message Rob stays red (${msg}) [primary]`);
+  await ctx.close();
+}
+
+/* The side menu collapses (portal asks, part 5; docs/PORTAL-ASKS-DECISIONS.md C8 and C9): at 1440 the toggle folds the 264px
+   sidebar to a 72px rail of labelled icons, the main column takes the room, the choice survives a reload under vz-portal-side,
+   and the toggle's label and aria-expanded flip. */
+console.log('\n# side menu');
+{
+  const { ctx, page: p, errors } = await session(1440);
+  await go(p, '/app/b/L41');
+  await p.locator('.pa-side').waitFor({ timeout: 8000 }).catch(() => {});
+  await wait(p, 900);
+  const side = p.locator('.pa-side');
+  const toggle = p.locator('[data-side="toggle"]');
+  const mainW = async () => Math.round((await box(p.locator('.pa-main')))?.width || 0);
+  ok(await side.first().getAttribute('data-side-state').catch(() => '') === 'open' && Math.round((await box(side))?.width || 0) === 264, 'the sidebar starts open at 264 [side]');
+  ok(await count(toggle) === 1 && await toggle.first().getAttribute('aria-label').catch(() => '') === 'Close the menu' && await toggle.first().getAttribute('aria-expanded').catch(() => '') === 'true', 'the toggle at its top: Close the menu, aria-expanded true [side]');
+  const tb = await box(toggle);
+  ok(tb && tb.width >= 44 && tb.height >= 44, `the toggle is a 44px target (${tb ? `${Math.round(tb.width)}x${Math.round(tb.height)}` : 'none'}) [side]`);
+  const openMain = await mainW();
+  await click(toggle); await wait(p, 900);
+  const rb = await box(side);
+  ok(await side.first().getAttribute('data-side-state').catch(() => '') === 'rail' && rb && Math.round(rb.width) === 72, `one tap folds it to a 72px rail (${rb ? Math.round(rb.width) : 0}) [side]`);
+  ok(await toggle.first().getAttribute('aria-label').catch(() => '') === 'Open the menu' && await toggle.first().getAttribute('aria-expanded').catch(() => '') === 'false', 'the toggle now reads Open the menu, aria-expanded false [side]');
+  const railButtons = side.locator('button:visible, a:visible');
+  const labels = await railButtons.evaluateAll(els => els.map(el => (el.getAttribute('aria-label') || '').trim()));
+  ok(labels.length >= 3 && labels.every(Boolean), `every rail button carries an aria-label (${labels.length} buttons, ${labels.filter(l => !l).length} without) [side]`);
+  ok(await count(side.getByRole('button', { name: 'Message Rob' })) + await count(side.getByRole('link', { name: 'Message Rob' })) >= 1, 'Message Rob is an icon button on the rail [side]');
+  const railMain = await mainW();
+  ok(railMain >= openMain + 150, `the main column takes the freed width (${openMain} to ${railMain}) [side]`);
+  ok(await p.evaluate(() => { try { return localStorage.getItem('vz-portal-side'); } catch { return ''; } }) === 'rail', 'the choice is kept under vz-portal-side [side]');
+  await shot(p, 'side-rail', 1440);
+  await p.reload({ waitUntil: 'domcontentloaded' }).catch(() => {});
+  await p.locator('.pa-side').waitFor({ timeout: 8000 }).catch(() => {});
+  await wait(p, 900);
+  ok(await p.locator('.pa-side').first().getAttribute('data-side-state').catch(() => '') === 'rail' && Math.round((await box(p.locator('.pa-side')))?.width || 0) === 72, 'a reload comes back on the rail [side]');
+  await click(p.locator('[data-side="toggle"]')); await wait(p, 900);
+  ok(await p.locator('.pa-side').first().getAttribute('data-side-state').catch(() => '') === 'open' && Math.round((await box(p.locator('.pa-side')))?.width || 0) === 264 && await p.locator('[data-side="toggle"]').first().getAttribute('aria-label').catch(() => '') === 'Close the menu', 'and opens again to 264 with Close the menu [side]');
+  const tbar = await box(p.locator('.pa-desk-top'));
+  ok(tbar && Math.round(tbar.height) === 64, `the top bar still 64 tall (${tbar ? Math.round(tbar.height) : 'none'}) [side]`);
+  ok(!(await overflowX(p)) && errors.length === 0, `no sideways scroll and no page errors (${errors.join('; ').slice(0, 120)}) [side]`);
   await ctx.close();
 }
 

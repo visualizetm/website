@@ -1,5 +1,7 @@
+import { useState } from 'react';
 import Plus from '@untitled-ui/icons-react/build/esm/Plus';
-import { Row, Stack, Card, Button, Pill, Menu, Checkbox } from '../../ui';
+import { Row, Stack, Card, Button, Pill, Menu, Checkbox, Sheet, Input } from '../../ui';
+import { STAGE_NOTES } from '../../shared/portalModules';
 import { PROJECT_KINDS, PROJECT_STAGES, projectStageOf } from '../../shared/semantics';
 import { money } from '../../shared/format';
 import { fmtDate, fmtDateTime } from '../../shared/dates';
@@ -46,6 +48,7 @@ export default function ProjectSection({ rec }) {
         </Row>
         <span className="rc-muted">Started {fmtDate(p.createdAt) || 'today'}</span>
         <Stepper project={p} />
+        {!readOnly && <StageLines p={p} stages={stages} cw={cw} />}
         <Row gap={2} justify="between" align="center" wrap className="rc-rounds">
           <span className="cw-rev-label">Rounds {used} of {max}{extra ? `, ${extra} extra` : ''}</span>
           {!readOnly && (revisionsExhausted(p)
@@ -75,5 +78,36 @@ export default function ProjectSection({ rec }) {
         )}
       </Card>
     </div>
+  );
+}
+
+/* Portal asks job: the one line the client reads under each stage of their progress bar (stageNotes on the project, 160 each).
+ * Empty keeps the plain default, shown as the placeholder. One sheet, one save through the project's own patch. */
+function StageLines({ p, stages, cw }) {
+  const C = COPY.stageLines;
+  const [open, setOpen] = useState(false);
+  const [draft, setDraft] = useState({});
+  const [busy, setBusy] = useState(false);
+  const start = () => { setDraft({ ...(p.stageNotes || {}) }); setOpen(true); };
+  const save = async () => {
+    setBusy(true);
+    const ok = await cw.pp(p, { stageNotes: Object.fromEntries(stages.map(s => [s, String(draft[s] || '').trim()])) });
+    setBusy(false);
+    if (ok) setOpen(false);
+  };
+  const set = Object.keys(p.stageNotes || {}).length;
+  return (
+    <>
+      <Row gap={2} align="center" justify="between" className="rc-stage-lines">
+        <span className="rc-muted">{set ? C.someSet(set) : C.noneSet}</span>
+        <Button variant="ghost" size="md" icon="Pencil01" onClick={start} className="cw-stage-lines" data-edit="stage-lines">{C.open}</Button>
+      </Row>
+      <Sheet open={open} onClose={() => setOpen(false)} title={C.title} footer={<Button full onClick={save} disabled={busy}>{busy ? C.saving : C.save}</Button>}>
+        <Stack gap={3}>
+          <p className="rc-muted">{C.intro}</p>
+          {stages.map(s => <Input key={s} label={projectStageOf(s).label} value={draft[s] || ''} maxLength={160} placeholder={STAGE_NOTES[s] || ''} onChange={(e) => setDraft(d => ({ ...d, [s]: e.target.value }))} />)}
+        </Stack>
+      </Sheet>
+    </>
   );
 }

@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /* The portal app's pure half (portal revamp): src/lib/portalApp.js. Every module lands on one tab by the decision rule and none
  * is dropped; Next up holds what waits on the client and nothing else; the project bar; the change sheet's areas and its
- * round line; the contact links checked again; the small labels.
+ * round line; the contact links checked again; the small labels; and (portal asks) the stage panel's line and date from that
+ * stage alone (never another stage's date, never today) and the side menu's kept choice (readSide and writeSide).
  *   node scripts/portal-app-test.mjs */
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -105,6 +106,42 @@ console.log('6. From Rob: built on read from stamped fields, newest first, five 
 console.log('9. The team link as the card shows it (portal UX fixes).');
 eq(L.teamLinkText('https://app.visualizeclients.com/f/shrTESTlegacyTestimon1'), 'app.visualizeclients.com/f/…mon1', 'never the raw URL: host, /f/, an ellipsis and the last four');
 eq([L.teamLinkText(''), L.teamLinkText('not a link')], ['', ''], 'no link, nothing');
+
+console.log('10. Progress you can tap and the side menu (portal asks, docs/PORTAL-ASKS-DECISIONS.md C3 and C9).');
+{
+  const prog = { stage: 'build', stages: [
+    { id: 'kickoff', label: 'Kickoff', line: 'We agree on the plan.', at: '2026-11-01T00:00:00.000Z' },
+    { id: 'design', label: 'Design', line: '  I draw the first look.  ' },
+    { id: 'build', label: 'Build', line: 'I build the pages.', at: '' },
+    { id: 'delivered', label: 'Delivered', at: 'not a date' },
+  ] };
+  const bar = L.projectBar(prog);
+  eq(bar.segments.map(s => Object.keys(s).sort().join(',')), Array(4).fill('at,id,label,line,state'), 'every segment carries line and at beside id, label and state');
+  eq(bar.segments.map(s => s.line), ['We agree on the plan.', 'I draw the first look.', 'I build the pages.', ''], "each segment's line is its own stage's, '' when it has none");
+  eq(bar.segments.map(s => s.at), ['2026-11-01T00:00:00.000Z', '', '', ''], "each segment's at is its own stamp; none, or not a date, is ''");
+  eq(bar.segments.map(s => s.state), ['done', 'done', 'now', 'next'], 'the states still read done, now, next');
+  eq(L.stagePanel(prog, 'kickoff'), { id: 'kickoff', label: 'Kickoff', state: 'done', text: 'We agree on the plan.', at: '2026-11-01T00:00:00.000Z' }, 'stagePanel: the tapped stage, its text and its own date');
+  const now = L.stagePanel(prog, 'build');
+  eq([now.text, now.at, now.state], ['I build the pages.', '', 'now'], "a stage with no stamp has at '': never another stage's date");
+  const today = new Date().toISOString().slice(0, 10);
+  ok(['design', 'build', 'delivered'].every(id => { const p = L.stagePanel(prog, id); return p.at === '' && !String(p.at).includes(today) && p.at !== prog.stages[0].at; }), 'never today, never the kickoff date borrowed');
+  eq(L.stagePanel(prog, 'delivered').at, '', 'a stamp that is not a date is not shown');
+  eq([L.stagePanel(prog, 'nope'), L.stagePanel(prog, ''), L.stagePanel(null, 'kickoff'), L.stagePanel({ stages: [] }, 'kickoff')], [null, null, null, null], 'an unknown stage, or no stages, is null');
+  ok(!('note' in (L.stagePanel(prog, 'kickoff') || {})) && bar.segments.every(s => !('note' in s)), 'no note key anywhere (a card payload never carries one, decision 12)');
+  eq(L.SIDE_KEY, 'vz-portal-side', 'the side menu keeps its choice under vz-portal-side');
+  const mem = () => { const m = new Map(); return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), m }; };
+  const st = mem();
+  eq(L.readSide(st), 'open', 'nothing kept reads open');
+  L.writeSide(st, 'rail'); eq([L.readSide(st), st.m.get('vz-portal-side')], ['rail', 'rail'], 'rail is kept and read back');
+  L.writeSide(st, 'open'); eq(L.readSide(st), 'open', 'and open');
+  L.writeSide(st, 'sideways'); eq(L.readSide(st), 'open', 'anything else is written as open');
+  st.m.set('vz-portal-side', 'junk'); eq(L.readSide(st), 'open', 'a junk value reads open');
+  const throwing = { getItem() { throw new Error('blocked'); }, setItem() { throw new Error('blocked'); } };
+  eq(L.readSide(throwing), 'open', 'a storage that throws reads open');
+  let threw = false; try { L.writeSide(throwing, 'rail'); L.writeSide(null, 'rail'); L.writeSide(undefined, 'open'); } catch { threw = true; }
+  ok(!threw, 'writeSide never throws, whatever the storage');
+  eq([L.readSide(null), L.readSide(undefined)], ['open', 'open'], 'no storage at all reads open');
+}
 
 console.log(`\n${passes} passed, ${fails} failed`);
 process.exit(fails ? 1 : 0);

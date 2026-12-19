@@ -50,10 +50,31 @@ export function projectBar(progress) {
   const last = stages.length - 1;
   const pct = last <= 0 ? 100 : Math.round((at / last) * 100);
   return {
-    segments: stages.map((s, i) => ({ id: s.id, label: s.label || s.id, state: i < at ? 'done' : i === at ? 'now' : 'next' })),
+    segments: stages.map((s, i) => ({ id: s.id, label: s.label || s.id, state: i < at ? 'done' : i === at ? 'now' : 'next', line: lineOf(s.line), at: stampOf(s.at) })),
     now: stages[at]?.label || '', at, pct,
   };
 }
+/* A stage's line and its date come from the card as the door sent them: the line is Rob's plain text for that stage (the card's
+   `line`; a card payload never carries a `note`), the date a stamp already on the project (createdAt for the first stage,
+   deliveredAt for delivered). Anything that is not a real date is '' and never replaced. */
+const lineOf = (v) => (typeof v === 'string' ? v.trim() : '');
+const stampOf = (v) => (typeof v === 'string' && v && !Number.isNaN(Date.parse(v)) ? v : '');
+
+/** The panel under the bar for one tapped stage: { id, label, state, text, at }, or null for a stage the bar does not have.
+ *  text is that stage's own line; at is that stage's own stamp only, never another stage's date and never today. */
+export function stagePanel(progress, stageId) {
+  const bar = projectBar(progress);
+  const s = bar && bar.segments.find(x => x.id === stageId);
+  return s ? { id: s.id, label: s.label, state: s.state, text: s.line, at: s.at } : null;
+}
+
+/* The side menu on a computer (portal asks, part 5): open (264px) or a 72px rail, kept on this device under one key. A storage
+   that throws (private mode, blocked) reads open and writes nothing. */
+export const SIDE_KEY = 'vz-portal-side';
+/** 'rail' or 'open' (the default, and the answer on any error). */
+export function readSide(storage) { try { return storage && storage.getItem(SIDE_KEY) === 'rail' ? 'rail' : 'open'; } catch { return 'open'; } }
+/** Keeps the choice; never throws. */
+export function writeSide(storage, v) { try { if (storage) storage.setItem(SIDE_KEY, v === 'rail' ? 'rail' : 'open'); } catch { /* the choice lasts this visit only */ } }
 
 /** The deliverables count line: "3 of 6 done". */
 export const doneLine = (items) => { const list = Array.isArray(items) ? items : []; return `${list.filter(d => d && d.done).length} of ${list.length} done`; };

@@ -1,15 +1,52 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { Button, ConfirmDialog, SegmentedControl, ProgressBar, Icon } from '../../ui';
 import { safeHref } from '../../lib/safeUrl';
 import { COPY } from '../../shared/copy';
-import { projectBar, doneLine, isImageUrl, shortDate } from '../../lib/portalApp';
+import { projectBar, stagePanel, doneLine, isImageUrl, shortDate } from '../../lib/portalApp';
 import { usePortal, Section, RowLink, TabEmpty } from './parts';
 import YourRequests from '../forms/YourRequests';
 
 /* Project (portal revamp): Needs your OK (the real artwork, Front and Back when there are two, Approve and Ask for a change,
  * both through the door's approve action), Where we are, Revisions, What you get, Your website, and the concepts. */
 const C = COPY.clientApp.portal;
-const STATE_WORD = { done: 'Done', now: 'You are here', next: 'Up next' };
+const P = COPY.clientApp.progress;
+
+/* Where we are (portal asks, part 5): the kit's bar fills with the motion tokens (still under Reduce motion), and each stage is a
+ * button that opens one panel under the list with Rob's line for that stage and its own stamped date (stagePanel); a stage with no
+ * stamp shows no date, never an invented one. */
+function Progress({ p, bar }) {
+  const [open, setOpen] = useState('');
+  const panelId = useId();
+  const panel = open ? stagePanel(p, open) : null;
+  return (
+    <Section id="where" title="Where we are" mod="progress">
+      <p className="pa-line">{p.name}{p.line ? `: ${p.line}` : ''}</p>
+      <ProgressBar value={bar.pct} label={P.now(bar.now)} className="pa-prog-bar" />
+      <ol className="pa-prog" aria-label={P.stages}>
+        {bar.segments.map(s => (
+          <li key={s.id}>
+            <button type="button" data-stage={s.id} className={`pa-prog-stage is-${s.state}${open === s.id ? ' is-open' : ''}`} aria-expanded={open === s.id} aria-controls={panelId}
+              aria-current={s.state === 'now' ? 'step' : undefined} onClick={() => setOpen(o => (o === s.id ? '' : s.id))}>
+              <span className="pa-prog-dot" aria-hidden="true" />
+              <span className="pa-prog-label">{s.label}</span>
+              <span className="pa-prog-state">{P.state[s.state]}</span>
+              <Icon icon={open === s.id ? 'ChevronUp' : 'ChevronDown'} size="var(--v-icon-sm)" className="pa-prog-chev" aria-hidden="true" />
+            </button>
+          </li>
+        ))}
+      </ol>
+      <div id={panelId} className="pa-prog-panel" data-portal={panel ? 'stage-panel' : undefined} role="region" aria-label={panel ? panel.label : P.stages} hidden={!panel}>
+        {panel && (
+          <>
+            <p className="pa-prog-panel-h">{panel.label}<span className="pa-prog-panel-state"> {P.state[panel.state]}</span></p>
+            {panel.text && <p className="pa-line pa-pre">{panel.text}</p>}
+            {panel.at && shortDate(panel.at) && <p className="pa-row-line"><time dateTime={panel.at}>{P.on(shortDate(panel.at))}</time></p>}
+          </>
+        )}
+      </div>
+    </Section>
+  );
+}
 
 function Approval({ a }) {
   const { post, toast, reload, openSheet, readOnly } = usePortal();
@@ -61,14 +98,7 @@ export default function Project({ only = null }) {
           <ul className="pa-list pa-appr-list">{pending.map(a => <Approval key={a.id} a={a} />)}</ul>
         </Section>
       )}
-      {show('progress') && bar && (
-        <Section id="where" title="Where we are" mod="progress">
-          <p className="pa-line">{p.name}{p.line ? `: ${p.line}` : ''}</p>
-          <ol className="pa-steps">
-            {bar.segments.map(s => <li key={s.id} className={`pa-step is-${s.state}`} aria-current={s.state === 'now' ? 'step' : undefined}><span className="pa-step-dot" aria-hidden="true" /><span className="pa-step-label">{s.label}</span><span className="pa-step-state">{STATE_WORD[s.state]}</span></li>)}
-          </ol>
-        </Section>
-      )}
+      {show('progress') && bar && <Progress p={p} bar={bar} />}
       {show('revisions') && rev && Number(rev.max) > 0 && (
         <Section id="rev" title="Revisions" mod="revisions">
           <p className="pa-big">{rev.used} of {rev.max} rounds used</p>
