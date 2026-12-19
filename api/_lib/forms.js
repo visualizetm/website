@@ -15,6 +15,8 @@ import { newestActiveProject, revisionsUsed, revisionsMax, isWebProject } from '
 import { sendPush, sendClientPush } from './notify.js';
 import { adminOrigin } from './config.js';
 import { CLIENT_APP_BASE } from './portalModules.js';
+import { accountLead, shownBusinesses } from './portalAccount.js';
+import { layoutOf, sanitizeMain } from './portalBlocks.js';
 
 /* Swappable so a test can watch every push; nothing else sends from here. */
 export const formSenders = { rob: sendPush, client: sendClientPush };
@@ -31,6 +33,55 @@ const today5 = () => new Date(zoneDateAt(zoneDayKey(Date.now()), 17, 0)).toISOSt
 const cloudName = () => String(process.env.VITE_CLOUDINARY_CLOUD_NAME || '').trim();
 export const ownUpload = (u) => { const v = safeUrl(u, 600); const cloud = cloudName(); if (!/^https:\/\/res\.cloudinary\.com\//i.test(v)) return ''; if (cloud && !v.startsWith(`https://res.cloudinary.com/${cloud}/`)) return ''; return v; };
 export const ANSWER_CHECK = { url: (v) => safeUrl(v, 600), file: ownUpload };
+
+/* Placed forms (inline forms job, docs/FORMS-CONTRACT.md "Placed in her app"): a form a block on her portal refers to is open to
+ * her, the same as a sent one. Placing is not sending: no sentAt, no status change, no push, no email; the form stays a draft in
+ * the database and only what she reads says sent. The layouts read are the account's shown businesses' (the home's own, a linked
+ * lead's only while its homeId is the home and shown is true, accountLead's rule) and, with two or more shown, the Main
+ * portal's; the form must be one of those businesses' own. A form block or a form button is a reference. */
+const PLACE_PROJECTION = { _id: 1, portal: 1 };
+const formRefs = (layout) => (Array.isArray(layout?.tabs) ? layout.tabs : []).flatMap(t => (Array.isArray(t?.blocks) ? t.blocks : []).filter(b => b && b.ref && (b.type === 'form' || (b.type === 'button' && b.action === 'form'))).map(b => String(b.ref)));
+/** The form ids the account's shown layouts place, for this lead; empty when the lead is not a shown business of its account. */
+export async function placedFormIds(db, lead) {
+  const out = new Set();
+  if (!lead?._id) return out;
+  const L = db.collection('call_leads');
+  const me = lead.portal !== undefined ? lead : await L.findOne({ _id: lead._id, deleted: { $ne: true } }, { projection: PLACE_PROJECTION });
+  if (!me) return out;
+  const homeId = String(me.portal?.homeId || '');
+  const home = homeId && homeId !== String(me._id) ? await L.findOne({ _id: idOf(homeId), deleted: { $ne: true } }, { projection: PLACE_PROJECTION }) : me;
+  if (!home || !(await accountLead(db, home, String(me._id), PLACE_PROJECTION))) return out;
+  const shown = await shownBusinesses(db, home, PLACE_PROJECTION);
+  for (const b of shown) { const lay = layoutOf(b); if (lay.custom) formRefs(lay).forEach(id => out.add(id)); }
+  if (shown.length >= 2) formRefs(sanitizeMain(home.portal?.main).layout).forEach(id => out.add(id));
+  return out;
+}
+/** The one rule for what form a client may open (every form read and write on her door, her Home's lists, Main's Needs you, and
+ *  Rob's placed flag): this lead's own form, not deleted and not closed, that went out (sent or answered) or is placed in her
+ *  app. `placed` is placedFormIds(db, lead) when a caller already has it (a list), else it is read here. */
+export async function formOpenToClient(db, lead, form, placed = null) {
+  if (!form || !lead?._id || form.deleted === true || String(form.leadId) !== String(lead._id)) return false;
+  if (form.status === 'sent' || form.status === 'answered') return true;
+  if (form.status === 'closed') return false;
+  return (placed || await placedFormIds(db, lead)).has(String(form._id));
+}
+/** What she reads of an open form's status: a placed draft is waiting on her, so it reads sent. */
+export const asClientForm = (f) => (f && f.status !== 'sent' && f.status !== 'answered' && f.status !== 'closed' ? { ...f, status: 'sent', placed: true } : f);
+/** This lead's open forms, newest sent first then the placed drafts, each through formOpenToClient and read as she sees it. */
+export async function openFormsOf(db, lead, { answered = true, projection = null, limit = 20 } = {}) {
+  const col = db.collection('forms');
+  const proj = projection ? { ...projection, leadId: 1, status: 1, deleted: 1 } : null;
+  const find = (filter, n) => { const c = col.find(filter); return (proj ? c.project(proj) : c).sort({ sentAt: -1 }).limit(n).toArray(); };
+  const placed = await placedFormIds(db, lead);
+  const ids = [...placed].map(idOf).filter(Boolean);
+  const [went, drafts] = await Promise.all([
+    find({ leadId: String(lead._id), deleted: { $ne: true }, status: { $in: answered ? ['sent', 'answered'] : ['sent'] } }, limit),
+    ids.length ? find({ _id: { $in: ids }, leadId: String(lead._id), deleted: { $ne: true }, status: { $nin: ['sent', 'answered', 'closed'] } }, limit) : [],
+  ]);
+  const out = [];
+  for (const f of [...went, ...drafts]) if (await formOpenToClient(db, lead, f, placed)) out.push(asClientForm(f));
+  return out;
+}
 
 /** What a client may read of a form. */
 export const clientForm = (f) => ({ id: String(f._id), title: f.title, intro: f.intro || '', mode: f.mode, kind: f.kind === 'ask' ? 'ask' : '', usesRound: !!f.usesRound, allowRepeat: !!f.allowRepeat, dueAt: f.dueAt || '', fields: Array.isArray(f.fields) ? f.fields : [], status: f.status });
@@ -82,7 +133,7 @@ export async function formView(db, lead, form, { preview = false } = {}) {
   /* Portal asks job: a collect form she sent opens on what she sent (Send changes), unless a draft is waiting. */
   const sent = !preview && form.mode === 'collect' && form.status === 'answered' && !form.allowRepeat ? await sentRow(db, form, lead) : null;
   return {
-    form: clientForm(form), draft: draft ? { groups: draft.answers || [], savedAt: draft.updatedAt || '' } : null,
+    form: clientForm(asClientForm(form)), draft: draft ? { groups: draft.answers || [], savedAt: draft.updatedAt || '' } : null,
     sent: sent ? { groups: sent.answers || [], submittedAt: sent.editedAt || sent.submittedAt || '', responseId: String(sent._id) } : null,
     prefill: prefillFor(form, factsOf(lead)), pages: pagesFor(lead, projects, await namedPages(db, lead)), round: roundFor(projects, lead, form),
     client: { firstName: firstNameOf(lead), business: business(lead) },
@@ -93,7 +144,8 @@ export async function formView(db, lead, form, { preview = false } = {}) {
  *  whether it is an ask (with its question, its field and her saved answer, asks first), how far along it is and its state; a
  *  collect form she sent in the last two weeks stays as Look over your answers; an answered ask leaves. */
 export async function formsHome(db, lead, now = Date.now()) {
-  const forms = await db.collection('forms').find({ leadId: String(lead._id), deleted: { $ne: true }, status: { $in: ['sent', 'answered'] } }).sort({ sentAt: -1 }).limit(20).toArray();
+  /* Inline forms job: the open forms are formOpenToClient's (a draft placed in her app reads sent), never a status filter here. */
+  const forms = await openFormsOf(db, lead);
   const drafts = await db.collection('form_responses').find({ leadId: String(lead._id), draft: true }).project({ formId: 1, answers: 1 }).toArray();
   const draftOf = new Map(drafts.map(d => [String(d.formId), d]));
   const rows = await db.collection('form_responses').find({ leadId: String(lead._id), draft: { $ne: true } }).sort({ submittedAt: -1 }).limit(100).toArray();

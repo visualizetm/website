@@ -9,6 +9,9 @@
  * on the named check (slow, a build each; GUARD_BUILT=0 skips them).
  * Portal asks adds five cuts (the ask's push text, the Responses read's cast and account, Send changes in place, the
  * autosave limiter), each of which must fail its own named check (flag), not merely some check.
+ * The inline forms job adds five more, each on its own named check: the layout check out of formOpenToClient both ways (a
+ * placed form stops opening; any draft opens), placedFormIds without accountLead, Rob's layout save pushing, and Let them know
+ * carrying the form's title.
  *   node scripts/forms-guard-proof.mjs                  every cut
  *   GUARD_ONLY=no-task,consent node scripts/forms-guard-proof.mjs */
 import fs from 'fs';
@@ -126,6 +129,18 @@ const CUTS = {
     '  if (resend) {\n    const had = await sentRow(db, form, lead);', '  if (false) {\n    const had = await sentRow(db, form, lead);']] },
   'pfsave-rate': { what: 'the autosave limiter back at 60 an hour', flag: /240 autosaves in an hour all save/, edits: [[DOOR,
     "form_save: [240, HOUR, 'Give it a minute and try again.']", "form_save: [60, HOUR, 'Give it a minute and try again.']"]] },
+  /* o. placed forms (inline forms job, docs/INLINE-FORMS-DECISIONS.md): each cut must fail its own named check in forms-test. */
+  'placed-no-layout': { what: 'the layout check removed from formOpenToClient, so a placed form stops opening', flag: /a placed form is open to her/, edits: [[LIB,
+    '  return (placed || await placedFormIds(db, lead)).has(String(form._id));', '  return false;']] },
+  'placed-any-draft': { what: 'the layout check removed the other way, so any draft opens', flag: /before it is placed, a draft is the one 404/, edits: [[LIB,
+    '  return (placed || await placedFormIds(db, lead)).has(String(form._id));', '  return true;']] },
+  'placed-no-account': { what: 'placedFormIds reading the layouts without accountLead, so a hidden business counts as placed', flag: /hidden business's form, even named on the home's layout, is not placed|Let them know on a hidden business/, edits: [[LIB,
+    '  if (!home || !(await accountLead(db, home, String(me._id), PLACE_PROJECTION))) return out;', '  if (!home) return out;']] },
+  'placing-pushes': { what: "Rob's layout save pushing the client", flag: /placing pushes nothing/, edits: [['api/_lib/portalAccount.js',
+    '    await col.updateOne({ _id: lead._id }, { $set: { ...set, updatedAt: now } });',
+    "    await col.updateOne({ _id: lead._id }, { $set: { ...set, updatedAt: now } });\n    if (set['portal.layout']) { try { await (await import('./notify.js')).sendClientPush(db, String(lead._id), { title: 'Rob added a form to your app', body: 'Open the app to fill it in.' }); } catch { /* the cut */ } }"]] },
+  'notify-text': { what: "Let them know carrying the form's title", flag: /Let them know carries no text of the form/, edits: [[ROUTE,
+    "body: 'Open the app to fill it in.', url, tag:", 'body: form.title, url, tag:']] },
 };
 /* The forms link fix's screens: each old behaviour built and served, forms-link-test must fail on the named check. */
 const BUILT = {

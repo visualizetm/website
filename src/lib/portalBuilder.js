@@ -3,7 +3,7 @@
  * edit here is a plain function from one layout to the next, so nothing is written that sanitizeLayout would not keep, and
  * portal-blocks-test walks each one. The account is read off the records the CRM already holds: the home lead (the one with the
  * code) and the businesses linked under it (portal.homeId), never a second list. */
-import { LAYOUT_CAPS, TAB_ICONS, BLOCK_TYPES, BUTTON_ACTIONS, CARD_REFS, CARD_LABEL, buttonActionOf, blockTypeOf, defaultMain, layoutOf, lookOf, sanitizeLook, initialsFrom, hexColor, blockKindLine } from '../shared/portalBlocks.js';
+import { LAYOUT_CAPS, TAB_ICONS, BLOCK_TYPES, BUTTON_ACTIONS, CARD_REFS, CARD_LABEL, buttonActionOf, blockTypeOf, defaultMain, layoutOf, lookOf, sanitizeLook, initialsFrom, hexColor, blockKindLine, tipKeyOf } from '../shared/portalBlocks.js';
 import { codeIsSet, portalBrandHex } from '../shared/portalModules.js';
 import { PORTAL_SWATCHES } from '../ui/tokens.js';
 
@@ -44,10 +44,10 @@ export function linkable(leads, home) {
 /** A business's draft: its layout (today's tabs when Rob has not saved one) and its stored look. */
 export const businessDraft = (lead) => { const l = layoutOf(lead); return { layout: { tabs: clone(l.tabs) }, look: sanitizeLook(lead?.portal?.look), custom: !!l.custom }; };
 /** The Main portal's draft: the greeting, the line under it and its layout (the default until Rob saves one). */
-export const mainDraft = (home) => { const m = home?.portal?.main || {}; const d = defaultMain(); return { greet: String(m.greet || ''), intro: String(m.intro || ''), layout: clone(m.layout?.tabs?.length ? m.layout : d.layout), custom: !!m.layout?.tabs?.length }; };
+export const mainDraft = (home) => { const m = home?.portal?.main || {}; const d = defaultMain(); return { greet: String(m.greet || ''), intro: String(m.intro || ''), layout: clone(m.layout?.tabs?.length ? m.layout : d.layout), custom: !!m.layout?.tabs?.length, ...(m.tipsOn === false ? { tipsOn: false } : {}) }; };
 /** What a save sends for a draft: the ops body for call-leads (op save). */
 export const saveBody = (id, which, d) => (which === 'main'
-  ? { action: 'portal', op: 'save', id, main: { greet: d.greet, intro: d.intro, layout: d.layout } }
+  ? { action: 'portal', op: 'save', id, main: { greet: d.greet, intro: d.intro, layout: d.layout, ...(d.tipsOn === false ? { tipsOn: false } : {}) } }
   : { action: 'portal', op: 'save', id, layout: d.layout, look: d.look });
 /** The part of a draft a save compares (custom is the server's word, not Rob's edit). */
 export const draftKey = (d) => JSON.stringify(d ? { ...d, custom: undefined } : null);
@@ -124,7 +124,7 @@ export function blockHidden(b, { liveCards = null, forms = [] } = {}) {
   if (b.type === 'form' || (b.type === 'button' && b.action === 'form')) {
     const f = forms.find(x => x.id === b.ref);
     if (!b.ref || !f) return { why: 'a form is picked', fix: 'form' };
-    if (f.status && f.status === 'draft') return { why: 'the form goes out to them', fix: '' };
+    /* Inline forms job: a draft is no longer hidden; placing it here opens it in their app (formOpenToClient on the server). */
     return null;
   }
   if (b.type === 'button') {
@@ -170,6 +170,23 @@ export function lookFields(lead, look) {
   return { short: look.short, initials: look.initials, color: look.color, status: look.status, placeholder: { short: shown.short, initials: initialsFrom(look.short || shown.short), status: 'Getting started' }, badge: { ...shown } };
 }
 export const swatchesFor = (lead) => { const own = hexColor(portalBrandHex(lead) || ''); return own && !SWATCHES.includes(own) ? [...SWATCHES, own] : SWATCHES; };
+
+/* ---- Tips (inline forms job) ---- */
+
+/** Whether Show tips is on for a draft: the Main portal's own flag, a business's on its look. Stored only as false. */
+export const tipsOnOf = (which, d) => (which === 'main' ? d?.tipsOn !== false : d?.look?.tipsOn !== false);
+/** The draft with Show tips switched: off writes tipsOn false, on takes the key away (on is the default). */
+export function setTipsOn(which, d, on) {
+  if (which === 'main') { const { tipsOn: _drop, ...rest } = d; return on ? rest : { ...rest, tipsOn: false }; }
+  const { tipsOn: _gone, ...look } = d.look || {};
+  return { ...d, look: on ? look : { ...look, tipsOn: false } };
+}
+/** Whether any block on the portal has Rob's own tip (Reset tips has something to do). */
+export const hasOwnTips = (layout) => (layout?.tabs || []).some(t => (t.blocks || []).some(b => !!b.tip));
+/** Reset tips: every block's own tip taken away, each back to its stock tip. */
+export const resetTips = (layout) => ({ ...layout, tabs: (layout?.tabs || []).map(t => ({ ...t, blocks: (t.blocks || []).map(b => { const { tip: _t, ...rest } = b; return rest; }) })) });
+/** The stock tip key a block shows when Rob wrote none ('' none): an ask form reads the ask's tip. */
+export const stockTipKey = (b, forms = []) => tipKeyOf(b, { ask: b?.type === 'form' && forms.some(f => f.id === b.ref && f.kind === 'ask') });
 
 /* ---- Templates ---- */
 

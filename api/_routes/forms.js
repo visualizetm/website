@@ -1,6 +1,6 @@
 import { getDb } from '../_lib/mongo.js';
 import { sanitizeForm, formFromTemplate, formTemplateOf, FORM_TEMPLATES, answeredCount, FORM_CAPS } from '../_lib/formFields.js';
-import { idOf, formView, setRequestStatus, firstNameOf, ensureFormIndexes, formSenders } from '../_lib/forms.js';
+import { idOf, formView, setRequestStatus, firstNameOf, ensureFormIndexes, formSenders, placedFormIds, formOpenToClient } from '../_lib/forms.js';
 import { CLIENT_APP_BASE } from '../_lib/portalModules.js';
 import { adminForm, shareOp, shareView } from '../_lib/formShare.js';
 
@@ -27,8 +27,12 @@ import { adminForm, shareOp, shareView } from '../_lib/formShare.js';
  *   GET    ?a=responses&lead=<id>       { rows, forms, businesses } every response on the account (drafts and team ones included)
  *                                        and every ask still waiting, newest first, each row through responseRow's whitelist
  *   PATCH  ?a=seen { responseId }       { seen } that one response marked seen
+ *   PATCH  ?a=notify { id }             { ok, delivered } Let them know (inline forms job): one push to the client that a form is in
+ *                                        their app, no text of it; only for a form placed in her app and open to her; stamps nothing
  *
- * Nothing here sends an email or a text. The pushes are Need more info's and an ask's, to the client, with no text. */
+ * Placed (inline forms job): a form a block on her portal refers to is open to her (formOpenToClient); the lists and GET ?id carry
+ * `placed` (open to her through a block, not sent) so the CRM reads In their app. Placing never marks a form sent.
+ * Nothing here sends an email or a text. The pushes are Need more info's, an ask's and Let them know's, to the client, with no text. */
 const STATUS = ['draft', 'sent', 'answered', 'closed'];
 const VIA = ['sms', 'share', 'email', 'copy'];
 const plain = (v, max) => String(v ?? '').replace(/<\/?[a-z!][^>]*>/gi, '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').replace(/\s+/g, ' ').trim().slice(0, max + 1);
@@ -71,13 +75,28 @@ export function responseRow({ form, response, lead }) {
 }
 const isoNow = () => new Date().toISOString();
 
+/** Rob's placed flag per form: a form not sent that is open to her because a block on her portal refers to it. One placed read per
+ *  lead on the list (at most twenty leads; a list of every client's forms beyond that reads false). */
+async function placedFlags(db, forms) {
+  const out = new Map();
+  const leadIds = [...new Set(forms.filter(f => f.status !== 'sent' && f.status !== 'answered' && f.status !== 'closed').map(f => String(f.leadId)))].slice(0, 20);
+  for (const id of leadIds) {
+    const _id = idOf(id); if (!_id) continue;
+    const lead = await db.collection('call_leads').findOne({ _id, deleted: { $ne: true } }, { projection: { _id: 1, portal: 1 } });
+    if (!lead) continue;
+    const placed = await placedFormIds(db, lead);
+    for (const f of forms) if (String(f.leadId) === id && f.status !== 'sent' && f.status !== 'answered' && await formOpenToClient(db, lead, f, placed)) out.set(String(f._id), true);
+  }
+  return out;
+}
 async function counts(db, forms) {
+  const placed = await placedFlags(db, forms);
   const ids = forms.map(f => String(f._id));
   const rows = ids.length ? await db.collection('form_responses').find({ formId: { $in: ids }, draft: { $ne: true } }).project({ formId: 1, requests: 1, via: 1, seenAt: 1 }).toArray() : [];
   return forms.map(f => {
     const mine = rows.filter(r => r.formId === String(f._id));
     const reqs = mine.flatMap(r => r.requests || []);
-    return { ...adminForm(f), answers: mine.length, newCount: mine.filter(r => r.via === 'link' && !r.seenAt).length, requestsOpen: reqs.filter(q => q.status !== 'done').length, requestsNeedInfo: reqs.filter(q => q.status === 'need_info').length };
+    return { ...adminForm(f), placed: placed.has(String(f._id)), answers: mine.length, newCount: mine.filter(r => r.via === 'link' && !r.seenAt).length, requestsOpen: reqs.filter(q => q.status !== 'done').length, requestsNeedInfo: reqs.filter(q => q.status === 'need_info').length };
   });
 }
 
@@ -127,7 +146,8 @@ export async function handler(req, res) {
         return res.status(200).json(await formView(db, lead, form, { preview: true }));
       }
       const responses = await db.collection('form_responses').find({ formId: String(form._id), draft: { $ne: true } }).sort({ submittedAt: -1 }).limit(200).toArray();
-      return res.status(200).json({ form: adminForm(form, { withPin: true }), responses: responses.map(r => ({ ...r, id: String(r._id) })) });
+      const placed = await placedFlags(db, [form]);
+      return res.status(200).json({ form: { ...adminForm(form, { withPin: true }), placed: placed.has(String(form._id)) }, responses: responses.map(r => ({ ...r, id: String(r._id) })) });
     }
     const l = idOf(q.leadId);
     const filter = { deleted: { $ne: true }, ...(l ? { leadId: String(l) } : {}) };
@@ -201,6 +221,22 @@ export async function handler(req, res) {
     const _id = idOf(b.id); if (!_id) return res.status(400).json({ error: 'bad id' });
     const r = await db.collection('form_responses').updateMany({ formId: String(_id), via: 'link', seenAt: '' }, { $set: { seenAt: isoNow() } });
     return res.status(200).json({ seen: r.modifiedCount || 0 });
+  }
+
+  /* Let them know (inline forms job): the one push placing a form can make, and only when Rob taps it behind the builder's confirm.
+     The form must be placed in her app (a block on her portal refers to it) and open to her; nothing is stamped, so it is never
+     marked sent. No text of the form rides along. */
+  if (req.method === 'PATCH' && q.a === 'notify') {
+    const _id = idOf(b.id); if (!_id) return res.status(400).json({ error: 'bad id' });
+    const form = await forms.findOne({ _id, deleted: { $ne: true } });
+    const lead = form && idOf(form.leadId) ? await db.collection('call_leads').findOne({ _id: idOf(form.leadId), deleted: { $ne: true } }, { projection: { _id: 1, portal: 1 } }) : null;
+    if (!form || !lead) return res.status(404).json({ error: 'not found' });
+    const placed = await placedFormIds(db, lead);
+    if (!placed.has(String(form._id)) || !(await formOpenToClient(db, lead, form, placed))) return res.status(409).json({ error: 'Put this form on their portal first.' });
+    const url = lead.portal?.homeId ? `${CLIENT_APP_BASE}/b/${encodeURIComponent(String(lead._id))}` : `${CLIENT_APP_BASE}/`;
+    let sent = null;
+    try { sent = await formSenders.client(db, String(lead._id), { title: 'Rob added a form to your app', body: 'Open the app to fill it in.', url, tag: `form-${String(form._id)}` }); } catch { sent = null; }
+    return res.status(200).json({ ok: true, delivered: Number(sent?.delivered) || 0 });
   }
 
   if (req.method === 'PATCH' && q.a === 'move') {

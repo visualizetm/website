@@ -13,6 +13,7 @@ const PP = '_routes/portal-public.js';
 const CL = '_routes/call-leads.js';
 const AP = '_routes/app-public.js';
 const CA = '_routes/client-app.js';
+const FL = '_lib/forms.js';
 const CUTS = {
   'pb-link-write': [[PA, "{ $set: { 'portal.homeId': String(lead._id), 'portal.shown': true, updatedAt: now } }", "{ $set: { updatedAt: now } }"]],
   'pb-link-code': [[PA, 'if (codeIsSet(target)) return', 'if (false && codeIsSet(target)) return']],
@@ -30,7 +31,12 @@ const CUTS = {
   'pb-carry-builder': [[CL, ".filter(k => had[k] !== undefined).map(k => [k, had[k]])),", ".filter(k => false).map(k => [k, had[k]])),"]],
   'pb-account-read': [[PP, 'if (businesses.length < 2) return portalRead(db, home, { preview, token });', 'if (businesses.length < 99) return portalRead(db, home, { preview, token });']],
   'pb-needs-sort': [[PA, 'export const sortNeeds = (items) => items.map(', 'export const sortNeeds = (items) => items; export const _unsorted = (items) => items.map(']],
-  'pb-needs-own': [[PP, "db.collection('forms').find({ leadId: String(b._id), status: 'sent'", "db.collection('forms').find({ status: 'sent'"]],
+  /* Inline forms job: Main's per business forms come through openFormsOf (api/_lib/forms.js), whose query and formOpenToClient both
+     hold a form to its own lead; the fault drops both. */
+  'pb-needs-own': [
+    [FL, "find({ leadId: String(lead._id), deleted: { $ne: true }, status: { $in: answered ? ['sent', 'answered'] : ['sent'] } }, limit)", "find({ deleted: { $ne: true }, status: { $in: answered ? ['sent', 'answered'] : ['sent'] } }, limit)"],
+    [FL, " || String(form.leadId) !== String(lead._id)) return false;", ") return false;"],
+  ],
   'pb-biz-read': [[PP, 'if (look || lay.custom) extra.look = lookOf(lead);', '']],
   'pb-biz-other': [[PA, "if (!lead || lead.portal?.homeId !== String(home._id) || lead.portal?.shown !== true) return null;", "if (!lead || lead.portal?.shown !== true) return null;"]],
   'pb-biz-hidden': [[PA, "if (!lead || lead.portal?.homeId !== String(home._id) || lead.portal?.shown !== true) return null;", "if (!lead || lead.portal?.homeId !== String(home._id)) return null;"]],

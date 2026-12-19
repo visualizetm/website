@@ -12,11 +12,13 @@ import { formsApi } from '../lib/formsApi';
 import { useAutoSave } from '../lib/useAutoSave';
 import { SaveChip, saveBarStyles } from '../components/SaveBar';
 import ImageField from '../components/ImageField';
+import PickTasksLink from '../components/PickTasksLink';
 import { COPY } from '../shared/copy';
 import {
   accountOf, linkable, businessDraft, mainDraft, saveBody, draftKey, canAddTab, addTab, renameTab, deleteTab, canAddBlock, newBlock, addBlock,
   updateBlock, removeBlock, moveBlock, setAction, blockRow, blockGroups, actionOptions, cardOptions, lookFields, swatchesFor, templatesFor,
   fromTemplate, asTemplate, previewRel, stepsSet, stepAdd, stepRemove, stepLineSet, stepLinesOf, blockHidden,
+  tipsOnOf, setTipsOn, hasOwnTips, resetTips, stockTipKey,
 } from '../lib/portalBuilder';
 
 /* The portal builder (/clients/:id/portal, a sub screen of the record; docs/PORTAL-DESIGN.md, "The builder"). Rob builds every
@@ -27,6 +29,7 @@ import {
  * A computer shows the client's app beside the builder (the read only preview, /preview/portal/:id, following the portal and the
  * tab on screen after each save); a phone opens it from Preview in the top bar. */
 const C = COPY.portalBuilder;
+const TIPS = COPY.clientApp.tips; // the stock tips her app shows (inline forms job), the Tip field's placeholder
 const FIX_LABEL = { review: C.fixReview, files: C.fixFiles, form: C.fixForm, call: C.fixCall };
 /* Preview exact job: a Steps block's line per step (Rob's words; the lead may move these into COPY.portalBuilder). */
 const STEP_LINE_MAX = LAYOUT_CAPS.stepLine || 160;
@@ -52,13 +55,24 @@ function BuilderSkeleton() {
 
 /* ---- Sheets ---- */
 
-function DetailsSheet({ open, onClose, which, biz, draft, setDraft, onShown, onUnlink, home }) {
+/** Show tips and Reset tips (inline forms job): the portal's switch, and every block's own tip back to the standard one. */
+function TipsControls({ on, onTips, canReset, onReset }) {
+  return (
+    <>
+      <Toggle label={C.tipsOn} description={on ? C.tipsOnLine : C.tipsOffLine} checked={on} onChange={onTips} className="ptb-tips" data-edit="tips-on" />
+      <Button variant="ghost" icon="RefreshCw01" onClick={onReset} disabled={!canReset} className="ptb-reset-tips" data-edit="reset-tips">{C.resetTips}</Button>
+    </>
+  );
+}
+
+function DetailsSheet({ open, onClose, which, biz, draft, setDraft, onShown, onUnlink, home, tips }) {
   if (which === 'main') {
     return (
       <Sheet open={open} onClose={onClose} title={C.headerText} footer={<Button full onClick={onClose}>{C.done}</Button>}>
         <Stack gap={3}>
           <Input label={C.greet} value={draft.greet} maxLength={LAYOUT_CAPS.greet} placeholder={`Hi ${portalFirstName(home) || 'there'}`} onChange={(e) => setDraft(d => ({ ...d, greet: e.target.value }))} className="ptb-greet" />
           <Textarea label={C.intro} rows={2} value={draft.intro} maxLength={LAYOUT_CAPS.intro} placeholder={C.introPh} onChange={(e) => setDraft(d => ({ ...d, intro: e.target.value }))} className="ptb-intro" />
+          {tips && <TipsControls {...tips} />}
         </Stack>
       </Sheet>
     );
@@ -86,6 +100,7 @@ function DetailsSheet({ open, onClose, which, biz, draft, setDraft, onShown, onU
             ))}
           </div>
         </div>
+        {tips && <TipsControls {...tips} />}
         {!biz.home && <Button variant="ghost" icon="Trash01" onClick={onUnlink} className="ptb-unlink">{C.unlink}</Button>}
       </Stack>
     </Sheet>
@@ -139,13 +154,38 @@ function StepsEdit({ b, onSet }) {
   );
 }
 
-function BlockSheet({ open, onClose, block, which, forms, formsState, businesses, onSet, onRemove, hidden = null, onFix, inline = false }) {
+/* Inline forms job (docs/FORMS-CONTRACT.md, "Placed in her app"): a form block's form is open to them in their app as soon as the
+ * layout saves; placing sends nothing. Let them know is the one push, and only after its confirm (formsApi.notify). */
+function PlacedFormLine({ formId }) {
+  const P = COPY.placedForm;
+  const toast = useToast();
+  const [confirm, confirmEl] = useConfirm();
+  const [busy, setBusy] = useState(false);
+  const tell = async () => {
+    if (busy || !(await confirm({ title: P.confirmTitle, body: P.confirmBody, confirmLabel: P.confirmYes }))) return;
+    setBusy(true);
+    const r = await formsApi.notify(formId);
+    setBusy(false);
+    if (!r.ok) { toast.error(r.data?.error || P.failed); return; }
+    toast.success(r.data?.delivered ? P.sent : P.noDevice);
+  };
+  return (
+    <Stack gap={2} align="start" className="ptb-placed" data-placed="line">
+      <p className="ptb-muted">{P.line}</p>
+      <Button variant="secondary" icon="Bell01" onClick={tell} loading={busy} data-placed="notify">{P.notify}</Button>
+      {confirmEl}
+    </Stack>
+  );
+}
+
+function BlockSheet({ open, onClose, block, which, forms, formsState, businesses, onSet, onRemove, hidden = null, onFix, inline = false, taskBiz = '' }) {
   if (!block) return null;
   const b = block;
   const act = b.type === 'button' ? buttonActionOf(b.action) : null;
   const hasTitle = b.type !== 'text' && b.type !== 'divider';
   const hasWords = b.type !== 'heading' && b.type !== 'divider' && b.type !== 'steps';
   const titlePh = b.type === 'card' ? CARD_LABEL[b.ref] || '' : b.type === 'form' ? (forms.find(f => f.id === b.ref)?.title || '') : '';
+  const stock = TIPS[stockTipKey(b, forms)] || '';
   return (
     <Wrap inline={inline} open={open} onClose={onClose} title={blockRow(b).kind}>
       <Stack gap={3} className="ptb-block-form">
@@ -154,11 +194,14 @@ function BlockSheet({ open, onClose, block, which, forms, formsState, businesses
         {b.type === 'form' && (formsState === 'error' ? <ErrorState title={C.formsError} description={C.tryAgain} />
           : forms.length ? <Select label={C.whichForm} value={b.ref} onChange={(e) => onSet({ ref: e.target.value })} options={[{ id: '', label: C.pickForm }, ...forms.map(f => ({ id: f.id, label: f.title || 'Untitled form' }))]} className="ptb-form-ref" />
             : <p className="ptb-muted">{formsState === 'loading' ? C.formsLoading : C.noForms}</p>)}
+        {b.type === 'form' && !hidden && b.ref && forms.some(f => f.id === b.ref) && <PlacedFormLine formId={b.ref} />}
         {b.type === 'steps' && <StepsEdit b={b} onSet={onSet} />}
         {b.type === 'tasks' && <Toggle label={C.showRobTasks} description={b.hideRob ? C.showRobOff : C.showRobOn} checked={!b.hideRob} onChange={(on) => onSet({ hideRob: !on })} className="ptb-show-rob" data-edit="show-rob" />}
+        {b.type === 'tasks' && <PickTasksLink biz={taskBiz} />}
         {b.type === 'picture' && <div className="v-field"><span className="v-field-label">{C.picture}</span><ImageField value={b.url} label={C.picture} placeholder="https://res.cloudinary.com/..." onSave={(v) => onSet({ url: v })} /></div>}
         {hasTitle && <Input label={C.titleSees} value={b.title} maxLength={LAYOUT_CAPS.title} placeholder={titlePh} hint={b.type === 'card' || b.type === 'form' ? C.titleKeep : undefined} onChange={(e) => onSet({ title: e.target.value })} className="ptb-title" />}
         {hasWords && <Textarea label={C.wordsUnder} rows={3} value={b.text} maxLength={LAYOUT_CAPS.text} onChange={(e) => onSet({ text: e.target.value })} className="ptb-text" />}
+        {b.type !== 'divider' && <Input label={C.tipField} value={b.tip || ''} maxLength={LAYOUT_CAPS.tip} placeholder={stock || C.tipNone} hint={C.tipHint(String(b.tip || '').length, LAYOUT_CAPS.tip)} onChange={(e) => onSet({ tip: e.target.value })} className="ptb-tip" data-edit="tip" />}
         {b.type === 'button' && (
           <>
             <Input label={C.buttonWords} value={b.label} maxLength={LAYOUT_CAPS.label} placeholder={act?.word || ''} onChange={(e) => onSet({ label: e.target.value })} className="ptb-label-in" />
@@ -308,6 +351,8 @@ export default function AdminPortalBuilder({ leadId = '', leads = [], projects =
   const which = sel === 'main' ? 'main' : 'business';
   const biz = acct?.businesses.find(b => b.id === sel) || null;
   const selLead = which === 'main' ? home : biz?.lead || null;
+  /* Pick tasks (inline forms job): the Portal tasks page opens on this business when the account shows two or more. */
+  const taskBiz = which === 'business' && biz?.shown && (acct?.businesses || []).filter(b => b.shown).length > 1 ? String(biz.id) : '';
   /* The portal on screen: the Main portal first when there is one, else the business the record is (or the home). */
   useEffect(() => {
     if (!acct) return;
@@ -359,7 +404,7 @@ export default function AdminPortalBuilder({ leadId = '', leads = [], projects =
     if (!formsLead) return undefined;
     let on = true;
     setForms({ list: [], state: 'loading' });
-    formsApi.list(formsLead).then(r => { if (on) setForms(r.ok ? { list: (r.data?.forms || []).filter(f => f.status !== 'closed').map(f => ({ id: String(f.id || f._id), title: f.title, status: f.status || 'draft' })), state: 'ready' } : { list: [], state: 'error' }); });
+    formsApi.list(formsLead).then(r => { if (on) setForms(r.ok ? { list: (r.data?.forms || []).filter(f => f.status !== 'closed').map(f => ({ id: String(f.id || f._id), title: f.title, status: f.status || 'draft', kind: f.kind === 'ask' ? 'ask' : '' })), state: 'ready' } : { list: [], state: 'error' }); });
     return () => { on = false; };
   }, [formsLead]);
   /* My saved portals. */
@@ -375,6 +420,12 @@ export default function AdminPortalBuilder({ leadId = '', leads = [], projects =
   const tab = layout.tabs.find(t => t.id === tabId) || layout.tabs[0] || null;
   const tid = tab?.id || '';
   const edit = (fn) => setDraft(d => ({ ...d, layout: fn(d.layout) }));
+  /* Tips (inline forms job): the switch and Reset tips are edits to the draft like any other, so the autosave writes them. */
+  const tipsProps = draft ? {
+    on: tipsOnOf(which, draft), canReset: hasOwnTips(draft.layout),
+    onTips: (on) => setDraft(d => setTipsOn(which, d, on)),
+    onReset: () => { const before = draft.layout; edit(l => resetTips(l)); toast.undo(C.resetTipsDone, () => edit(() => before), { seconds: 6 }); },
+  } : null;
   const block = tab?.blocks.find(b => b.id === blockId) || null;
   const liveCards = useMemo(() => (selLead && which === 'business' ? portalCardsNow(selLead, { projects: projects.filter(p => String(p.leadId) === String(selLead._id)), posts, sets }).filter(Boolean).map(c => c.id) : null), [selLead, which, projects, posts, sets]);
   /* Unready blocks (portal fixes, M2): the one fix for what keeps a block off their side. A form opens the block's own sheet on its
@@ -538,7 +589,7 @@ export default function AdminPortalBuilder({ leadId = '', leads = [], projects =
                   </span>
                 </li>
                 {split && sheet === 'block' && blockId === b.id && block && (
-                  <li className="ptb-row-edit"><BlockSheet inline open onClose={close} block={block} which={which} forms={forms.list} formsState={forms.state} businesses={acct.businesses}
+                  <li className="ptb-row-edit"><BlockSheet inline open onClose={close} block={block} which={which} forms={forms.list} formsState={forms.state} businesses={acct.businesses} taskBiz={taskBiz}
                     hidden={blockHidden(block, { liveCards, forms: forms.list })} onFix={(fix) => (fix === 'form' ? document.querySelector('.ptb-form-ref select, select.ptb-form-ref')?.focus() : fixBlock(block, fix))}
                     onSet={(set) => edit(l => updateBlock(l, tid, block.id, set))} onRemove={removeOne} /></li>
                 )}
@@ -598,9 +649,9 @@ export default function AdminPortalBuilder({ leadId = '', leads = [], projects =
         </Row>
       </div>
 
-      <DetailsSheet open={sheet === 'details'} onClose={close} which={which} biz={biz} draft={draft} setDraft={setDraft} home={home} onShown={setShown} onUnlink={unlink} />
+      <DetailsSheet open={sheet === 'details'} onClose={close} which={which} biz={biz} draft={draft} setDraft={setDraft} home={home} onShown={setShown} onUnlink={unlink} tips={tipsProps} />
       <TabSheet open={sheet === 'tab'} onClose={close} tab={tab} canDelete={layout.tabs.length > 1} onSet={(set) => edit(l => renameTab(l, tid, set))} onDelete={dropTab} />
-      <BlockSheet open={!split && sheet === 'block' && !!block} onClose={close} block={block} which={which} forms={forms.list} formsState={forms.state} businesses={acct.businesses}
+      <BlockSheet open={!split && sheet === 'block' && !!block} onClose={close} block={block} which={which} forms={forms.list} formsState={forms.state} businesses={acct.businesses} taskBiz={taskBiz}
         hidden={block ? blockHidden(block, { liveCards, forms: forms.list }) : null} onFix={(fix) => (fix === 'form' ? document.querySelector('.ptb-form-ref select, select.ptb-form-ref')?.focus() : fixBlock(block, fix))}
         onSet={(set) => edit(l => updateBlock(l, tid, block.id, set))} onRemove={removeOne} />
       <AddBlockSheet open={sheet === 'add'} onClose={close} which={which} full={!canAddBlock(layout, tid)} templates={tplList} onAdd={addOne} onTemplate={applyTemplate} />

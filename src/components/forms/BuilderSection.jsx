@@ -21,9 +21,11 @@ import { fmtDate } from '../../shared/dates';
 
 export const MODE_LABEL = { change: 'Changes to the work', collect: 'Information I need' };
 export const MODE_SHORT = { change: 'Changes', collect: 'Information' };
-/** The one pill a form carries: Not sent, Waiting, Answered (a change form), Answers only (an information form), Closed. */
+/** The one pill a form carries: Not sent, In their app (a draft a block on their portal places, open to them though never sent;
+ *  the forms route's `placed`), Waiting, Answered (a change form), Answers only (an information form), Closed. */
 export function formStatusOf(form) {
   const s = form?.status;
+  if (s === 'draft' && form?.placed === true) return { id: 'placed', label: 'In their app', tone: 'callback' };
   if (s === 'sent') return { id: 'sent', label: 'Waiting', tone: 'callback' };
   if (s === 'answered') return form.mode === 'collect' ? { id: 'answers', label: 'Answers only', tone: 'progress' } : { id: 'answered', label: 'Answered', tone: 'booked' };
   if (s === 'closed') return { id: 'closed', label: 'Closed', tone: 'neutral' };

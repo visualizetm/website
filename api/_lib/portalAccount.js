@@ -17,13 +17,14 @@
 import { leadKey } from './clientSession.js';
 import { shareView, collectedOf, shareable } from './formShare.js';
 import { safeUrl } from './url.js';
-import { ownUpload } from './forms.js';
+import { ownUpload, openFormsOf } from './forms.js';
 import { setTaskDone, normalizeChecklists } from './taskRules.js';
 import { sanitizeLayout, sanitizeLook, sanitizeMain, sanitizeTemplates, defaultMain, lookOf, layoutOf } from './portalBlocks.js';
 import { portalModuleOf, portalStateOf, clientProjects, codeIsSet, stagesFor, newestActiveProject, projectStagesOf } from './portalModules.js';
 import { answeredCount } from './formFields.js';
 
-export const CHECK = { url: (v) => safeUrl(v, 600), file: ownUpload };
+/* file is read at call time: forms.js imports this file too (placedFormIds), so nothing here may touch its exports while modules load. */
+export const CHECK = { url: (v) => safeUrl(v, 600), file: (v) => ownUpload(v) };
 export const MAX_BUSINESSES = 6;
 const idStr = (v) => (/^[A-Za-z0-9_-]{1,64}$/.test(String(v ?? '')) ? String(v) : '');
 const str = (v, n) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
@@ -51,6 +52,17 @@ export async function shownBusinesses(db, home, projection) {
   return [home, ...ids.slice(1).map(id => linked.find(l => String(l._id) === id)).filter(Boolean)];
 }
 
+/** Where each form sits on this lead's own saved layout: form id to the first { blockId, tabId } (a form block before a form button). */
+export function placedAt(lead) {
+  const lay = layoutOf(lead, { check: CHECK });
+  const out = new Map();
+  if (!lay.custom) return out;
+  for (const pass of ['form', 'button']) for (const t of lay.tabs) for (const b of t.blocks) {
+    if (!b?.ref || b.type !== pass || (pass === 'button' && b.action !== 'form') || out.has(String(b.ref))) continue;
+    out.set(String(b.ref), { blockId: String(b.id || ''), tabId: String(t.id || '') });
+  }
+  return out;
+}
 /* What waits on her in one business: an approval to answer, the oldest open invoice, a task marked for her, a form not yet sent
  * back. Each with one verb, a due date when it has one, and the business's look so the Main portal can badge it. */
 const DAY = /^\d{4}-\d{2}-\d{2}/;
@@ -76,7 +88,11 @@ export function needsOf(lead, projects, settings, forms = [], now = Date.now(), 
   if (meeting && on('meetings') && Date.parse(meeting.at) - now < NEEDS_CALL_MS) out.push({ ...tag, id: 'call', kind: 'meeting', title: meeting.join ? 'Join the call' : 'Take my call', verb: meeting.join ? 'Join' : 'See the call', due: String(meeting.at).slice(0, 10), pastDue: false, at: String(meeting.at), join: meeting.join || '', phoneCall: !!meeting.phoneCall });
   /* Preview exact job: an ask is on her list by its question's form, and each says how far she is ("n of m answered", her draft). */
   const draftOf = new Map((Array.isArray(drafts) ? drafts : []).map(d => [String(d.formId), d.answers]));
-  for (const f of forms) if (f && f.status === 'sent') out.push({ ...tag, id: `f-${String(f._id)}`, kind: 'form', title: `Fill in: ${str(f.title, 120)}`, verb: estimateOf(f) ? `Start · ${estimateOf(f)} min` : 'Start', estimateMin: estimateOf(f), due: dueOf(f.dueAt), pastDue: !!(dueOf(f.dueAt) && Date.parse(f.dueAt) < now), ref: String(f._id), ask: f.kind === 'ask', ...answeredCount(f, draftOf.get(String(f._id)) || []) });
+  /* Inline forms job: the forms come in through openFormsOf (a placed draft reads sent), and each says where it sits on this
+     business's own portal (blockId, tabId: the first form block or form button that refers to it, else '') so a tap on Main opens
+     that business with the form in view. */
+  const where = placedAt(lead);
+  for (const f of forms) if (f && f.status === 'sent') out.push({ ...tag, id: `f-${String(f._id)}`, kind: 'form', title: `Fill in: ${str(f.title, 120)}`, verb: estimateOf(f) ? `Start · ${estimateOf(f)} min` : 'Start', estimateMin: estimateOf(f), due: dueOf(f.dueAt), pastDue: !!(dueOf(f.dueAt) && Date.parse(f.dueAt) < now), ref: String(f._id), ask: f.kind === 'ask', blockId: where.get(String(f._id))?.blockId || '', tabId: where.get(String(f._id))?.tabId || '', ...answeredCount(f, draftOf.get(String(f._id)) || []) });
   return out;
 }
 /** The pool, most urgent first: past due, then by due date, then anything with no date, each business's in its own order. */
@@ -123,7 +139,8 @@ export async function blockData(db, lead, projects, layout) {
   const types = new Set(layout.tabs.flatMap(t => t.blocks.map(b => (b.type === 'button' && b.action === 'form' ? 'form' : b.type))));
   const out = {};
   if (types.has('form')) {
-    const forms = await db.collection('forms').find({ leadId: String(lead._id), deleted: NOT_DELETED, status: { $in: ['sent', 'answered'] } }).limit(40).toArray();
+    /* Inline forms job: a form placed in her app is open to her (formOpenToClient, through openFormsOf), so FormBlock draws it. */
+    const forms = await openFormsOf(db, lead, { limit: 40 });
     const drafts = new Set((await db.collection('form_responses').find({ leadId: String(lead._id), draft: true }).project({ formId: 1 }).toArray()).map(d => String(d.formId)));
     /* Forms shared by link (portal fixes, M3): a collect form carries what it has Collected and, while Rob lets them manage it, the
        share without its PIN (share_view_pin reads the digits). */
@@ -132,7 +149,7 @@ export async function blockData(db, lead, projects, layout) {
     out.forms = forms.map(f => {
       const answered = f.status === 'answered';
       const state = answered ? 'sent' : drafts.has(String(f._id)) ? 'progress' : 'new';
-      const base = { id: String(f._id), title: str(f.title, 120), state, pct: state === 'sent' ? 100 : state === 'progress' ? 50 : 0, repeat: !!(answered && f.allowRepeat), due: answered ? '' : dueOf(f.dueAt) };
+      const base = { id: String(f._id), title: str(f.title, 120), state, pct: state === 'sent' ? 100 : state === 'progress' ? 50 : 0, repeat: !!(answered && f.allowRepeat), due: answered ? '' : dueOf(f.dueAt), ...(f.kind === 'ask' ? { kind: 'ask' } : {}) }; // kind: an ask placed in a form block reads the ask's tip (blockTip), as the builder says
       if (f.mode !== 'collect') return base;
       const share = f.share?.clientCanManage ? shareView(f.share) : null;
       return { ...base, collect: true, collected: collectedOf(f, rows), ...(share ? { share: { on: share.on, link: share.link, pinRequired: share.pinRequired, shareable: shareable(f) } } : {}) };
@@ -154,7 +171,7 @@ export async function accountRead(db, home, businesses, perBusiness) {
       businesses: businesses.map((b, i) => ({ id: String(b._id), look: lookOf(b), needsCount: perBusiness[i].needs.length })),
       needs: needs.slice(0, 40).map(({ listId, itemId, project, ...n }) => ({ ...n, ...(n.kind === 'task' ? { listId, itemId, project } : {}) })),
     },
-    main: { layout: main.layout },
+    main: { layout: main.layout, ...(main.tipsOn === false ? { tipsOn: false } : {}) }, // inline forms job: Show tips off on Main
   };
 }
 

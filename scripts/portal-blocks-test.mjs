@@ -197,7 +197,7 @@ console.log('\nM2. Portal fixes: the Steps block, the short name, unready blocks
   eq(PB.blockHidden({ type: 'card', ref: 'files' }, { liveCards: ['pay'] })?.fix, 'files', 'a Files card with no folder: fix Add a Drive folder');
   eq(PB.blockHidden({ type: 'card', ref: 'meetings' }, { liveCards: live })?.fix, 'call', 'a Next call card with no call: fix Book a call');
   eq(PB.blockHidden({ type: 'form', ref: '' }, { forms: [] })?.fix, 'form', 'a form block with no form: fix Pick a form');
-  eq(PB.blockHidden({ type: 'form', ref: 'f1' }, { forms: [{ id: 'f1', status: 'draft' }] })?.why, 'the form goes out to them', 'a form still in draft: hidden until it goes out');
+  ok(PB.blockHidden({ type: 'form', ref: 'f1' }, { forms: [{ id: 'f1', status: 'draft' }] }) === null, 'a draft form placed on the portal is not hidden: placing opens it in their app (inline forms job)');
   ok(PB.blockHidden({ type: 'form', ref: 'f1' }, { forms: [{ id: 'f1', status: 'sent' }] }) === null && PB.blockHidden({ type: 'card', ref: 'pay' }, { liveCards: live }) === null && PB.blockHidden({ type: 'heading', title: 'x' }, {}) === null, 'a block that draws says nothing');
   ok(PB.blockHidden({ type: 'card', ref: 'files' }, { liveCards: null }) === null, 'the Main portal (no live cards known) is not second guessed');
   ok(PB.blockRow({ type: 'button', action: 'review', label: 'Leave a review' }, { liveCards: live }).hidden?.fix === 'review', 'the row carries the hint');
@@ -207,6 +207,37 @@ console.log('\nM2. Portal fixes: the Steps block, the short name, unready blocks
   eq(FM.moveTargets(leads, 'K').map(x => x.id), ['H'], 'Move: from a linked business, back to the home');
   eq(FM.moveTargets(leads, 'O'), [], 'Move: a client with no account has nowhere to move to');
   ok(FM.canMoveForm({ status: 'draft', sentAt: '' }, 0) && !FM.canMoveForm({ status: 'draft', sentAt: '2026-12-01' }, 0) && !FM.canMoveForm({ status: 'sent' }, 0) && !FM.canMoveForm({ status: 'draft' }, 1), 'Move: only a draft never sent with no answers');
+}
+
+console.log('9. Tips (inline forms job): a block\'s own tip, Show tips, the stock kinds, Reset tips.');
+{
+  eq(one({ type: 'tasks', tip: '  Tick <b>these</b>   off  ' })?.tip, 'Tick these off', 'a tip is one line: tags stripped, spaces folded');
+  eq(one({ type: 'tasks', tip: 'x'.repeat(200) })?.tip.length, 140, 'a tip is at most 140 characters');
+  ok(!('tip' in one({ type: 'tasks', tip: '   ' })) && !('tip' in one({ type: 'heading', title: 'Hi' })), 'an empty tip is not stored: the block reads the stock tip');
+  eq(Object.keys(one({ type: 'heading', title: 'Hi', tip: 'Read this' })), ['id', 'type', 'title', 'text', 'label', 'action', 'url', 'ref', 'tip'], 'a tip rides on the one shape, only when Rob wrote one');
+  eq(one({ type: 'card', ref: 'pay', tip: 'Pay here' })?.tip, 'Pay here', 'a live card keeps its tip');
+  eq(B.sanitizeLook({ short: 'A', tipsOn: false }).tipsOn, false, 'Show tips off is kept on the look');
+  ok(!('tipsOn' in B.sanitizeLook({ short: 'A', tipsOn: true })) && !('tipsOn' in B.sanitizeLook({ tipsOn: 'no' })), 'Show tips on (the default) and anything not false store nothing');
+  eq(B.lookOf({ business: 'T', portal: { look: { tipsOn: false } } }).tipsOn, false, 'her read of the look carries Show tips off');
+  ok(!('tipsOn' in B.lookOf({ business: 'T' })), 'and nothing when tips are on');
+  eq(B.sanitizeMain({ tipsOn: false }, { check }).tipsOn, false, 'the Main portal keeps Show tips off');
+  ok(!('tipsOn' in B.sanitizeMain({ tipsOn: true }, { check })), 'and stores nothing when on');
+  const kinds = [{ type: 'form', ref: 'f' }, { type: 'tasks' }, { type: 'steps' }, { type: 'projects' }, { type: 'card', ref: 'meetings' }, { type: 'card', ref: 'book' }, { type: 'card', ref: 'pay' }, { type: 'card', ref: 'invoices' }, { type: 'card', ref: 'files' }, { type: 'card', ref: 'progress' }, { type: 'card', ref: 'review' }, { type: 'heading', title: 'x' }, { type: 'needs' }];
+  eq(kinds.map(b => B.tipKeyOf(b)), ['form', 'tasks', 'steps', 'steps', 'call', 'call', 'pay', 'pay', 'files', 'steps', '', '', ''], 'the stock tip for each kind of block, none where the table has none');
+  eq(B.tipKeyOf({ type: 'form', ref: 'f' }, { ask: true }), 'ask', 'a form that is an ask reads the ask\'s tip');
+  const CP = await load('src/shared/copy.js');
+  ok(B.TIP_KEYS.every(k => typeof CP.COPY.clientApp.tips[k] === 'string' && CP.COPY.clientApp.tips[k].length > 0), 'every stock tip has its words');
+  ok(Object.values(CP.COPY.clientApp.tips).every(t => !/\bwe\b|\bour\b|\u2014/i.test(t)), 'the tips are in Rob\'s I, never we, and carry no em dash');
+  const PB2 = await load('src/lib/portalBuilder.js');
+  const d = { layout: { tabs: [{ id: 'h', blocks: [{ id: 'a', type: 'tasks', tip: 'Mine' }, { id: 'b', type: 'steps' }] }] }, look: { short: 'A' } };
+  ok(PB2.tipsOnOf('business', d) && !PB2.tipsOnOf('business', PB2.setTipsOn('business', d, false)), 'Show tips: on by default, off on the look');
+  eq(PB2.setTipsOn('business', PB2.setTipsOn('business', d, false), true).look, { short: 'A' }, 'turning it back on takes the key away');
+  eq(PB2.saveBody('H', 'main', PB2.setTipsOn('main', { greet: '', intro: '', layout: d.layout }, false)).main.tipsOn, false, 'the Main portal\'s save carries Show tips off');
+  ok(!('tipsOn' in PB2.saveBody('H', 'main', { greet: '', intro: '', layout: d.layout }).main), 'and nothing when on');
+  ok(PB2.hasOwnTips(d.layout) && !PB2.hasOwnTips(PB2.resetTips(d.layout)), 'Reset tips takes every block\'s own tip away');
+  eq(PB2.resetTips(d.layout).tabs[0].blocks.map(b => b.id), ['a', 'b'], 'and nothing else');
+  eq(PB2.stockTipKey({ type: 'form', ref: 'q' }, [{ id: 'q', kind: 'ask' }]), 'ask', 'the builder\'s placeholder for an ask is the ask\'s tip');
+  eq(PB2.mainDraft({ portal: { main: { tipsOn: false } } }).tipsOn, false, 'the Main draft reads Show tips off');
 }
 
 console.log(`\n${passes} passed, ${fails} failed`);

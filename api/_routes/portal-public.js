@@ -16,7 +16,7 @@ import { openTimes, slotBusyNow } from '../_lib/openTimes.js';
 import { teamDoc } from '../_lib/team.js';
 import { whenLine } from '../_lib/booking.js';
 import { reviewLeadFor, submitReview } from './review-public.js';
-import { formView, formsHome, saveDraft, submitForm, replyToRequest, portalChangeRow, firstNameOf, idOf as formIdOf } from '../_lib/forms.js';
+import { formView, formsHome, saveDraft, submitForm, replyToRequest, portalChangeRow, firstNameOf, idOf as formIdOf, formOpenToClient, openFormsOf } from '../_lib/forms.js';
 import { accountLead, shownBusinesses, needsOf, accountRead, blockData, holdsClientItem, clientTick, CHECK, tasksOf, hidesRob } from '../_lib/portalAccount.js';
 import { layoutOf, lookOf } from '../_lib/portalBlocks.js';
 import { shareOp, shareView, shareable } from '../_lib/formShare.js';
@@ -118,6 +118,7 @@ export async function portalRead(db, lead, { preview = false, token = lead.porta
     const lay = layoutOf(lead, { check: CHECK });
     const extra = lay.custom ? { layout: { tabs: lay.tabs }, ...(await blockData(db, lead, projects, lay)) } : {};
     if (look || lay.custom) extra.look = lookOf(lead); // a custom layout draws the business header, so it carries the look
+    else if (lead.portal?.look?.tipsOn === false) extra.tipsOn = false; // inline forms job: Show tips off reaches today's four tabs too
     return { client: portalClient(lead), cards: portalCards(lead, projects, settings, { unlocked, ctx }), pinned: !!lead.portal?.pin, unlocked, paid: !!paidAt, ...extra };
 }
 /** What GET answers, the client's door and Rob's preview alike: no biz on an account of two or more shown businesses is the Main
@@ -134,7 +135,7 @@ export async function portalAnswer(db, home, biz, { preview = false } = {}) {
   const per = await Promise.all(businesses.map(async (b) => {
     const [projects, forms, meeting] = await Promise.all([
       db.collection('projects').find({ leadId: String(b._id) }).project(PROJECT_PROJECTION).limit(50).toArray(),
-      db.collection('forms').find({ leadId: String(b._id), status: 'sent', deleted: { $ne: true } }).project({ title: 1, status: 1, dueAt: 1, estimateMin: 1, kind: 1, fields: 1 }).limit(20).toArray(),
+      openFormsOf(db, b, { answered: false, projection: { title: 1, status: 1, dueAt: 1, estimateMin: 1, kind: 1, fields: 1 } }), // inline forms job: a placed draft is on Needs you too
       portalStateOf(b, 'meetings') === 'off' ? null : nextMeetingOf(db, b),
     ]);
     const look = lookOf(b);
@@ -448,20 +449,21 @@ async function review(db, lead, b, res) {
 }
 
 /* Custom forms (custom forms job; docs/FORMS-CONTRACT.md): { action: 'form_get' | 'form_save' | 'form_submit' | 'form_reply' }.
- * The lead is the session's (clientFor above), never a token or an id in the body; a form must be this client's, sent (or
- * answered and repeatable) and not deleted, or it is the same 404, except the client's own closed form, which is 409. Each action has its own limiter; the answers go through
+ * The lead is the session's (clientFor above), never a token or an id in the body; a form must be this client's, open to her
+ * (formOpenToClient: sent, answered, or placed in her app) and not deleted, or it is the same 404, except the client's own closed form, which is 409. Each action has its own limiter; the answers go through
  * sanitizeAnswers alone (api/_lib/forms.js); a push failure never undoes a write. */
 /* Portal asks job: form_save is the autosave now (a second and a half after she stops typing), so 240 an hour; the screen still debounces. */
 const FORM_LIMITS = { form_get: [120, HOUR, 'Give it a minute and try again.'], form_save: [240, HOUR, 'Give it a minute and try again.'], form_submit: [20, DAY_MS, 'That is a lot of forms for one day. Message me and I will sort it.'], form_reply: [30, DAY_MS, 'That is a lot of replies for one day. Message me and I will sort it.'] };
 const FACTS_PROJECTION = { business: 1, askFor: 1, brand: 1, hours: 1, phone: 1, email: 1, address: 1, 'links.website': 1, 'showcase.website.url': 1, 'portal.hours': 1 };
 /* A form this client may open, or 'closed' for one of the client's own that Rob has closed (the forms link fix: the screen then says closed
- * and only that; another client's form, a draft, a deleted form and an id that does not exist are all the one null, the 404). */
+ * and only that; another client's form, a draft not placed in her app, a deleted form and an id that does not exist are all the one
+ * null, the 404). Open is formOpenToClient and nothing else (inline forms job: a draft a block on her portal refers to is open). */
 async function formOf(db, lead, id) {
   const _id = formIdOf(id);
   if (!_id) return null;
   const f = await db.collection('forms').findOne({ _id, leadId: String(lead._id), deleted: { $ne: true } });
   if (f && f.status === 'closed') return 'closed';
-  return f && (f.status === 'sent' || f.status === 'answered') ? f : null;
+  return (await formOpenToClient(db, lead, f)) ? f : null;
 }
 async function formAction(db, lead, token, b, res) {
   const [max, windowMs, error] = FORM_LIMITS[b.action];

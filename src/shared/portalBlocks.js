@@ -13,11 +13,15 @@
  * button action, a link that is not safe and a picture off the studio's cloud are dropped, never stored. The one thing this file
  * cannot know (whether a link or an upload is safe) is handed in by the caller as `check: { url, file }`.
  *
+ * Tips (inline forms job, docs/INLINE-FORMS-DECISIONS.md): any block may carry `tip`, Rob's own line above it (140 characters at
+ * most), kept only when he wrote one; none means the stock tip for that kind of block (tipKeyOf, the words in COPY.clientApp.tips).
+ * Show tips is `tipsOn` on a business's look and on the Main portal, stored only as false (off), so on is the default.
+ *
  * A lead with no portal.layout draws defaultLayout(lead): today's four tabs (Home, Project, Money, Files) as card blocks from its
  * modules, so nobody sees a change until Rob edits. Reset to default is an unset of portal.layout and nothing else. */
 import { PORTAL_MODULES, portalStateOf, portalBusiness, portalBrandHex } from './portalModules.js';
 
-export const LAYOUT_CAPS = { tabs: 4, blocks: 30, tabName: 20, title: 80, text: 400, label: 40, url: 600, ref: 64, greet: 80, intro: 200, short: 40, initials: 3, status: 80, templates: 20, templateName: 60, steps: 8, stepsMin: 2, step: 40, stepLine: 160 };
+export const LAYOUT_CAPS = { tabs: 4, blocks: 30, tabName: 20, title: 80, text: 400, label: 40, url: 600, ref: 64, greet: 80, intro: 200, short: 40, initials: 3, status: 80, templates: 20, templateName: 60, steps: 8, stepsMin: 2, step: 40, stepLine: 160, tip: 140 };
 export const TAB_ICONS = ['home', 'tasks', 'money', 'files', 'calls', 'project', 'star'];
 /** The Untitled UI glyph each tab icon draws. */
 export const TAB_ICON_GLYPH = { home: 'Home02', tasks: 'CheckSquare', money: 'CurrencyDollar', files: 'Folder', calls: 'PhoneCall01', project: 'Briefcase01', star: 'Star01' };
@@ -102,7 +106,8 @@ export function sanitizeBlock(raw, { kind = 'business', check = {} } = {}) {
   const type = BLOCK_TYPE_IDS.includes(b.type) ? b.type : '';
   if (!type) return null;
   if (MAIN_ONLY.includes(type) && kind !== 'main') return null;
-  const out = { ...blank, id: idOf(b.id), type, title: line(b.title, LAYOUT_CAPS.title), text: para(b.text, LAYOUT_CAPS.text) };
+  const tip = line(b.tip, LAYOUT_CAPS.tip);
+  const out = { ...blank, id: idOf(b.id), type, title: line(b.title, LAYOUT_CAPS.title), text: para(b.text, LAYOUT_CAPS.text), ...(tip ? { tip } : {}) };
   const url = (v) => (typeof check.url === 'function' ? String(check.url(String(v ?? '').trim().slice(0, LAYOUT_CAPS.url)) || '') : '');
   const file = (v) => (typeof check.file === 'function' ? String(check.file(String(v ?? '').trim().slice(0, LAYOUT_CAPS.url)) || '') : '');
   if (type === 'heading') return out.title ? { ...out, text: '' } : null;
@@ -156,13 +161,13 @@ export function sanitizeLayout(raw, { kind = 'business', check = {} } = {}) {
 /** A business's look: the short name, the badge's letters, its colour and the status line she reads. */
 export function sanitizeLook(raw) {
   const l = raw && typeof raw === 'object' ? raw : {};
-  return { short: line(l.short, LAYOUT_CAPS.short), initials: String(l.initials ?? '').replace(/[^A-Za-z0-9]/g, '').toUpperCase().slice(0, LAYOUT_CAPS.initials), color: hexColor(l.color), status: line(l.status, LAYOUT_CAPS.status) };
+  return { short: line(l.short, LAYOUT_CAPS.short), initials: String(l.initials ?? '').replace(/[^A-Za-z0-9]/g, '').toUpperCase().slice(0, LAYOUT_CAPS.initials), color: hexColor(l.color), status: line(l.status, LAYOUT_CAPS.status), ...(l.tipsOn === false ? { tipsOn: false } : {}) };
 }
 
 /** The Main portal: the greeting, the line under it and its own layout (needs and businesses allowed). */
 export function sanitizeMain(raw, { check = {} } = {}) {
   const m = raw && typeof raw === 'object' ? raw : {};
-  return { greet: line(m.greet, LAYOUT_CAPS.greet), intro: line(m.intro, LAYOUT_CAPS.intro), layout: sanitizeLayout(m.layout, { kind: 'main', check }) || defaultMain().layout };
+  return { greet: line(m.greet, LAYOUT_CAPS.greet), intro: line(m.intro, LAYOUT_CAPS.intro), layout: sanitizeLayout(m.layout, { kind: 'main', check }) || defaultMain().layout, ...(m.tipsOn === false ? { tipsOn: false } : {}) };
 }
 
 /** Saved portals Rob reuses: copied onto a portal, never linked. */
@@ -224,7 +229,20 @@ export function lookOf(lead) {
   /* The badge's logo (portal UX fixes): the lead's brand.logoLink, an https link only (the write ran it through safeUrl; the
      render runs safeHref again), else none and the initials show. */
   const logo = /^https:\/\/[^\s"'<>]+$/i.test(String(lead?.brand?.logoLink || '')) ? String(lead.brand.logoLink).slice(0, 600) : '';
-  return { short, initials: l.initials || initialsFrom(short), color: l.color || portalBrandHex(lead) || '', status: l.status, ...(logo ? { logo } : {}) };
+  return { short, initials: l.initials || initialsFrom(short), color: l.color || portalBrandHex(lead) || '', status: l.status, ...(logo ? { logo } : {}), ...(l.tipsOn === false ? { tipsOn: false } : {}) };
+}
+
+/* Tips (inline forms job): which stock tip a block draws when Rob wrote none, or '' for none. A form that is an ask (kind 'ask',
+   when the caller knows it) reads the ask's tip; the Testimonials team card's tip ('team') is drawn by that card itself. */
+const CARD_TIP = { meetings: 'call', book: 'call', pay: 'pay', invoices: 'pay', plan: 'pay', files: 'files', progress: 'steps' };
+export const TIP_KEYS = ['welcome', 'form', 'team', 'ask', 'tasks', 'steps', 'call', 'pay', 'files'];
+export function tipKeyOf(b, { ask = false } = {}) {
+  if (!b) return '';
+  if (b.type === 'form') return ask ? 'ask' : 'form';
+  if (b.type === 'tasks') return 'tasks';
+  if (b.type === 'steps' || b.type === 'projects') return 'steps';
+  if (b.type === 'card') return CARD_TIP[b.ref] || '';
+  return '';
 }
 
 /** Rob's line for a block in his list: what it is, said plainly. */

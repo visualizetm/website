@@ -622,11 +622,26 @@ export const COPY = {
     save: 'Save lines',
     saving: 'Saving...',
   },
+  /* Inline forms job: a form block in the portal builder (Rob's side). Placing a form opens it in their app; the push is his tap. */
+  placedForm: {
+    line: 'They can answer this in their app now.',
+    notify: 'Let them know',
+    confirmTitle: 'Let them know?',
+    confirmBody: 'They get one notification that a form is in their app. It names no question.',
+    confirmYes: 'Send it',
+    sent: 'Sent. They got a notification.',
+    noDevice: 'Sent, but they have no device with notifications on yet.',
+    failed: 'That did not go. Try again.',
+  },
   portalBuilder: {
     /* Portal asks job: the tasks block's switch. */
     showRobTasks: 'Show my tasks to them',
     showRobOn: 'They see the tasks you share, read only.',
     showRobOff: 'Your tasks stay off their app.',
+    /* Inline forms job: tips, the line above a block in their app. */
+    tipsOn: 'Show tips', tipsOnLine: 'A short line above a block that tells them what to do.', tipsOffLine: 'No tips in their app.',
+    tipField: 'Tip', tipHint: (n, max) => `Leave it empty for the standard tip. ${n} of ${max}`, tipNone: 'No tip unless you write one',
+    resetTips: 'Reset tips', resetTipsDone: 'Every tip is back to the standard one.',
     title: 'Portal', preview: 'Preview', previewOf: (n) => `Preview of ${n}`, previewSize: 'Preview size', phone: 'Phone', computer: 'Computer', main: 'Main portal', mainLine: 'What they see first, every business on it',
     portals: (n) => `${n}'s portals`, homeLine: 'Holds the code', linkedLine: 'On the same app', showing: 'Showing', hidden: 'Hidden',
     addBusiness: 'Add a business', editing: 'Editing', details: 'Business details', headerText: 'Header text', done: 'Done',
@@ -673,8 +688,71 @@ export const COPY = {
     error: { title: 'Responses did not load', description: 'Nothing was lost. Try again.' },
     noClient: { title: 'This client is not here', description: 'It may have been deleted. Go back to the record.', action: 'Back' },
   },
+  /* Portal tasks (inline forms job, section 4): /clients/:id/portal-tasks, Rob's words; the client is named by first name, else they. */
+  portalTasks: {
+    title: 'Portal tasks',
+    meta: (first, n, theirs, yours) => `${first || 'They'} ${first ? 'sees' : 'see'} ${n}: ${theirs} theirs, ${yours} yours`,
+    seeTheirs: 'See what they see', add: 'New portal task',
+    searchPlaceholder: 'Search tasks', searchLabel: 'Search portal tasks',
+    pillTheirs: (first) => first || 'Theirs', pillMine: 'Mine', from: (first) => `From ${first || 'them'}`,
+    switchLabel: (text) => `Show on their portal: ${text}`,
+    tickLabel: (text, done) => `${done ? 'Mark not done' : 'Mark done'}: ${text}`,
+    theirsToTick: 'Theirs to tick, in their app',
+    menuLabel: (text) => `${text} actions`,
+    menu: { theirs: 'Make it theirs', mine: 'Make it mine', open: 'Open in Tasks', hide: 'Hide from portal' },
+    who: { title: "Who's doing it?", them: (first) => first || 'Them', themLine: 'They tick it off in their app.', me: 'Me (they see it read only)', meLine: 'It shows under what you are working on.' },
+    toast: {
+      theirs: (first) => `On their portal, for ${first || 'them'} to do.`, mine: 'On their portal, as yours.', off: 'Off their portal.',
+      done: 'Done.', undone: 'Not done again.', failed: 'That did not save. Try again.',
+    },
+    composer: {
+      title: 'New portal task', what: 'What needs doing', whatPlaceholder: 'Send me your logo files', who: 'Who', biz: 'Business', due: 'Due date (optional)',
+      add: 'Add to portal', added: 'Added to their portal.', needText: 'Say what needs doing.',
+      lists: 'This record has ten checklists, the most it holds. Delete one on the Tasks page first.',
+      full: 'The Portal checklist holds fifty tasks. Finish or delete some on the Tasks page first.',
+    },
+    empty: {
+      on: { title: (first) => `Nothing on ${first ? `${first}'s` : 'their'} portal yet`, description: 'Turn on a task below or tap + to add one.', action: 'Show a task', actionNew: 'New portal task' },
+      off: { title: 'Every open task is on the portal', description: '' },
+      from: { title: (first) => `Nothing from ${first || 'them'} yet`, description: 'What they add in their app shows here.' },
+    },
+    hideRob: 'Your tasks are hidden on this portal. Turn them back on in the builder.',
+    preview: (first) => `What ${first || 'they'} ${first ? 'sees' : 'see'}`,
+    previewLine: 'Their Tasks block, as it stands now.',
+    recordRow: (n) => `On their portal ${n}`,
+    cardRow: (n) => `On portal ${n}`,
+    pickTasks: 'Pick tasks',
+    changeWhat: 'Change what they see',
+    notFound: { title: 'This client is not here', description: 'They may have been deleted. Go back to the record.', action: 'Back' },
+    error: { title: 'Tasks did not load', description: 'Nothing was lost. Try again.' },
+  },
   clientApp: {
     /* The portal as an app (portal revamp): the client's screens, in Rob's first person, never "we". */
+    /* Inline forms job: the tips, one short line above a block (Rob can write his own per block; these are the stock ones). */
+    tips: {
+      hide: 'Hide this tip',
+      welcome: 'This is your app for working with me. Everything I need from you shows up here first.',
+      form: 'Answer what you can. It saves as you type, so come back anytime. Tap Send to Rob when you\'re done.',
+      team: 'Text this link and PIN to your team. They can only add a testimonial, nothing else.',
+      ask: 'I need this from you. Type your answer and tap Send to Rob.',
+      tasks: 'Tick a box when you finish it. Tap Add to give yourself a reminder or give me a task.',
+      steps: 'Tap a step to see what happens there.',
+      call: 'Join opens 10 minutes before. Need another time? Message me.',
+      pay: 'Tap Pay to pay by card, Apple Pay, Zelle, Cash App or Venmo.',
+      files: 'Your files show up here once your project is paid in full.',
+    },
+    /* Inline forms job: a form drawn and answered right on her portal page (src/clientapp/forms/InlineForm.jsx). */
+    inlineForm: {
+      answered: (a, t) => `${a} of ${t} answered`,
+      section: (a, t) => `${a} of ${t}`,
+      firstSection: 'To start',
+      openFull: 'Open full screen',
+      addYours: 'Add yours',
+      sentDone: 'Sent. I have your answers. Message me if you want to change one.',
+      failed: 'I could not load this form.',
+      failedLine: 'Check your connection and try again.',
+      loading: 'Loading the form',
+    },
     asks: {
       pill: 'Rob needs',
       answerLabel: 'Your answer',

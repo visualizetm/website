@@ -20,6 +20,11 @@
  *                      (asks first, answered and total, an answered ask leaves), the Responses read (GET ?a=responses: the cast
  *                      lead, exactly the C7 keys, drafts as progress, a waiting ask, a linked business, never another client)
  *                      and PATCH ?a=seen on one response
+ *   7. placed forms    (inline forms job) a draft a form block on her portal refers to is open to her (form_get list and one,
+ *                      form_save, form_submit, the portal read), on a linked business, the home and the Main portal; placing
+ *                      stamps nothing and pushes nothing; Rob's list reads placed; Let them know (PATCH ?a=notify) is one push per
+ *                      tap with no text of the form, 409 on a draft not placed, admin only; a form on another client's layout and
+ *                      one on a hidden business are the one 404 and never placed; taking the block off closes it again
  *   node scripts/forms-test.mjs        (FORMS_ROOT=<copy> reads the code from a copy, for scripts/forms-guard-proof.mjs) */
 import fs from 'fs';
 import path from 'path';
@@ -536,6 +541,117 @@ section('6. portal asks: autosave, the trucking template, Send changes, asks, Re
   r = await admin('GET', { a: 'responses', lead: H });
   ok((r._json.rows || []).find(x => x.responseId === String(firstResp._id))?.seenAt && (r._json.rows || []).find(x => x.responseId === TEAM_ID)?.seenAt === '', 'the read shows it seen and the team row still New');
   ok((await admin('PATCH', { a: 'seen' }, { responseId: TEAM_ID }, false))._status === 401 && seenNow(TEAM_ID) === '', 'seen is admin only');
+}
+
+section('7. placed forms: a form a block on her portal refers to is open to her (inline forms job)');
+{
+  _reset(); rob().length = 0; client().length = 0; (globalThis.__emails ||= []).length = 0;
+  const H = 'd1d1d1d1d1d1d1d1d1d1d1d1', K = 'd2d2d2d2d2d2d2d2d2d2d2d2', J = 'd3d3d3d3d3d3d3d3d3d3d3d3', X = 'd4d4d4d4d4d4d4d4d4d4d4d4';
+  /* Sharon's account: the home (Legacy Therapy), a shown business (Trucking) and a hidden one; another client with his own code. */
+  _stores.call_leads = [
+    { _id: H, business: 'Legacy Therapy', askFor: 'Sharon Hill', stage: 'client', portal: { token: 'ptokPHPHPHPHPHPHPHPHPHPHPH', modules: {}, businesses: [H, K, J] }, checklists: [] },
+    { _id: K, business: 'Thomas Trucking', askFor: 'Sharon Hill', stage: 'client', portal: { homeId: H, shown: true }, checklists: [] },
+    { _id: J, business: 'Hidden Co', askFor: 'Sharon Hill', stage: 'client', portal: { homeId: H, shown: false }, checklists: [] },
+    { _id: X, business: 'Other Co', askFor: 'Pat Doe', stage: 'client', portal: { token: 'ptokPXPXPXPXPXPXPXPXPXPXPX', modules: {} }, checklists: [] },
+  ];
+  _stores.projects = [];
+  const cS = await signIn('ptokPHPHPHPHPHPHPHPHPHPHPH'); const cP = await signIn('ptokPXPXPXPXPXPXPXPXPXPXPX');
+  const portalGet = async (c, query = {}) => { const req = { method: 'GET', query: { r: 'portal', ...query }, headers: { cookie: c, 'x-forwarded-for': `198.51.100.${(ipN++ % 200) + 1}` }, url: '/api/portal', socket: {} }; const res = fakeRes(); await showcase(req, res); return res; };
+  const place = (leadId, blocks) => leadsPatch({ action: 'portal', op: 'save', id: leadId, layout: { tabs: [{ id: 'home', name: 'Home', icon: 'home', blocks }] } });
+  const formBlock = (ref, id = 'b-form') => ({ id, type: 'form', ref });
+  const make = async (leadId, templateId) => (await admin('POST', {}, { leadId, templateId }))._json.form;
+  const row = (id) => _stores.forms.find(f => String(f._id) === String(id));
+  const untouched = (id) => { const f = row(id); return f && f.status === 'draft' && !f.sentAt && !f.sentVia; };
+  const notFoundBody = JSON.stringify((await door({ action: 'form_get', id: 'ffffffffffffffffffffffff' }, cS))._json);
+
+  const fK = await make(K, 'business-questions-trucking'); const fH = await make(H, 'brand-intake'); const fM = await make(H, 'files-needed');
+  const fJ = await make(J, 'brand-intake'); const fElse = await make(H, 'print-order'); const fLoose = await make(K, 'brand-intake');
+  ok([fK, fH, fM, fJ, fElse, fLoose].every(f => f && untouched(f.id)), 'six forms made, every one a draft with no sentAt');
+  let r = await door({ action: 'form_get', id: fK.id, biz: K }, cS);
+  ok(r._status === 404 && JSON.stringify(r._json) === notFoundBody, 'before it is placed, a draft is the one 404');
+
+  /* placing: Rob saves a layout with a form block; nothing is stamped, nothing is sent */
+  const pushes0 = client().length; const rob0 = rob().length; const mails0 = globalThis.__emails.length;
+  r = await place(K, [formBlock(fK.id)]);
+  ok(r._status === 200 && (r._json.layout?.tabs?.[0]?.blocks || []).some(b => b.type === 'form' && b.ref === fK.id), 'Rob places Business questions on the trucking Home (a form block)');
+  ok(untouched(fK.id), 'placing stamps nothing: still a draft, no sentAt, no sentVia');
+  ok(client().length === pushes0 && rob().length === rob0 && globalThis.__emails.length === mails0, 'placing pushes nothing and emails nothing');
+
+  /* open to her: every form read and write on the door */
+  r = await door({ action: 'form_get', biz: K }, cS);
+  const homeRow = (r._json?.forms || []).find(f => f.id === fK.id);
+  ok(r._status === 200 && homeRow && homeRow.answered === 0 && homeRow.total === 12, `a placed form is open to her: form_get lists it on that business, 0 of 12 (${JSON.stringify(homeRow && { answered: homeRow.answered, total: homeRow.total })})`);
+  r = await door({ action: 'form_get', id: fK.id, biz: K }, cS);
+  ok(r._status === 200 && r._json.form?.id === fK.id && r._json.form.fields.length === 16 && r._json.form.status === 'sent' && !('leadId' in r._json.form), 'a placed form is open to her: form_get one, its sixteen fields, read as waiting on her');
+  const kq = fK.fields.filter(f => f.type !== 'heading').map(f => f.id);
+  const SECRET = 'Flatbed loads across Ohio';
+  r = await door({ action: 'form_save', id: fK.id, biz: K, groups: [{ [kq[0]]: 'Thomas Trucking LLC', [kq[1]]: 'Since 2015', [kq[4]]: SECRET }] }, cS);
+  ok(r._status === 200 && (_stores.form_responses || []).filter(x => x.formId === fK.id && x.draft).length === 1, 'a placed form is open to her: form_save keeps her draft');
+  r = await door({ action: 'form_get', biz: K }, cS);
+  const back = (r._json?.forms || []).find(f => f.id === fK.id);
+  ok(back && back.answered === 3 && back.total === 12, `she leaves and comes back: 3 of 12 (${back && `${back.answered} of ${back.total}`})`);
+  r = await portalGet(cS, { biz: K });
+  ok(r._status === 200 && (r._json?.forms || []).some(f => f.id === fK.id), "the business's portal read carries it, so the form block draws it");
+  ok(untouched(fK.id) && client().length === pushes0, 'her reads and saves stamp nothing and push nothing to her');
+
+  /* Rob's side: the CRM reads In their app, and Let them know is one push with no text of the form */
+  r = await admin('GET', { leadId: K });
+  const crm = (r._json?.forms || []).find(f => String(f.id || f._id) === fK.id);
+  const loose = (r._json?.forms || []).find(f => String(f.id || f._id) === fLoose.id);
+  ok(crm && crm.placed === true && crm.status === 'draft' && loose && loose.placed === false, "Rob's list: the placed draft is placed (In their app), a draft not placed is not");
+  const n0 = client().length;
+  r = await admin('PATCH', { a: 'notify' }, { id: fK.id });
+  ok(r._status === 200 && client().length === n0 + 1, "Rob's Let them know pushes exactly once for a tap");
+  const pushed = JSON.stringify(client().at(-1) || {});
+  ok(client().at(-1)?.leadId === K && !pushed.includes(fK.title) && !fK.fields.some(f => f.label && pushed.includes(f.label)) && !pushed.includes(SECRET) && !pushed.includes('Thomas Trucking LLC'), 'Let them know carries no text of the form: no title, no question, no answer');
+  ok(untouched(fK.id), 'Let them know stamps nothing: the form is never marked sent');
+  r = await admin('PATCH', { a: 'notify' }, { id: fK.id });
+  ok(r._status === 200 && client().length === n0 + 2, 'a second tap is a second push, one per tap');
+  r = await admin('PATCH', { a: 'notify' }, { id: fLoose.id });
+  ok(r._status === 409 && client().length === n0 + 2, 'Let them know on a draft not placed is 409 and pushes nothing');
+  r = await admin('PATCH', { a: 'notify' }, { id: fK.id }, false);
+  ok(r._status === 401 && client().length === n0 + 2, 'Let them know is admin only');
+
+  /* the send works on a placed form */
+  r = await door({ action: 'form_submit', id: fK.id, biz: K, groups: [{ [kq[0]]: 'Thomas Trucking LLC', [kq[1]]: 'Since 2015', [kq[4]]: SECRET }] }, cS);
+  ok(r._status === 200 && (_stores.form_responses || []).filter(x => x.formId === fK.id && !x.draft).length === 1 && row(fK.id).status === 'answered', `a placed form is open to her: form_submit sends it (${r._status})`);
+
+  /* the home's own layout, and the Main portal's (two shown businesses) */
+  await place(H, [formBlock(fH.id)]);
+  r = await door({ action: 'form_get', id: fH.id }, cS);
+  ok(r._status === 200 && untouched(fH.id), "a form placed on the home's own layout opens with no biz, still a draft");
+  r = await leadsPatch({ action: 'portal', op: 'save', id: H, main: { greet: 'Hi', intro: '', layout: { tabs: [{ id: 'main', name: 'Home', icon: 'home', blocks: [{ id: 'needs', type: 'needs' }, formBlock(fM.id, 'b-main-form')] }] } } });
+  r = await door({ action: 'form_get', id: fM.id }, cS);
+  ok(r._status === 200 && untouched(fM.id), 'a form placed on the Main portal (two businesses shown) opens, still a draft');
+
+  /* another client's layout: never opens */
+  await place(X, [formBlock(fElse.id)]);
+  r = await door({ action: 'form_get', id: fElse.id }, cS);
+  ok(r._status === 404 && JSON.stringify(r._json) === notFoundBody, "a form placed only on another client's layout is the one 404 for her");
+  r = await door({ action: 'form_get', id: fElse.id }, cP);
+  ok(r._status === 404 && JSON.stringify(r._json) === notFoundBody, 'and the one 404 for the other client, whose layout names it');
+  ok(!((await door({ action: 'form_get' }, cS))._json?.forms || []).some(f => f.id === fElse.id), 'it is on neither Home list');
+  r = await admin('PATCH', { a: 'notify' }, { id: fElse.id });
+  ok(r._status === 409, "Let them know refuses a form placed only on another client's layout");
+
+  /* a hidden business: never opens, even with its form named on the home's layout */
+  await place(J, [formBlock(fJ.id)]);
+  await place(H, [formBlock(fH.id), formBlock(fJ.id, 'b-hidden')]);
+  r = await door({ action: 'form_get', id: fJ.id, biz: J }, cS);
+  ok(r._status === 404 && JSON.stringify(r._json) === notFoundBody, 'a form placed on a hidden business (shown false) is the one 404');
+  ok((await door({ action: 'form_save', id: fJ.id, biz: J, groups: [{}] }, cS))._status === 404 && (await door({ action: 'form_get', id: fJ.id }, cS))._status === 404, 'no save on it, and naming it from the home is 404 too');
+  r = await admin('GET', { leadId: J });
+  const hid = (r._json?.forms || []).find(f => String(f.id || f._id) === fJ.id);
+  ok(hid && hid.placed === false, `the hidden business's form, even named on the home's layout, is not placed for Rob (${hid && hid.placed})`);
+  const n1 = client().length;
+  r = await admin('PATCH', { a: 'notify' }, { id: fJ.id });
+  ok(r._status === 409 && client().length === n1, "Let them know on a hidden business's form is 409 and pushes nothing");
+  ok(untouched(fJ.id) && untouched(fElse.id), 'none of it stamped a form');
+
+  /* taking the block off closes it again (the draft is kept) */
+  await place(H, [{ id: 'hello', type: 'text', text: 'Hello' }]);
+  r = await door({ action: 'form_get', id: fH.id }, cS);
+  ok(r._status === 404 && untouched(fH.id), 'with the block taken off, the draft is the one 404 again');
 }
 
 fs.rmSync(tmp, { recursive: true, force: true });

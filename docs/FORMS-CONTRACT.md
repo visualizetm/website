@@ -62,8 +62,8 @@ answeredAt, doneAt }`. Change mode only. `taskId` starts `fr` (a form) or `sc` (
 
 ## The client's door: POST /api/portal (the session's lead only)
 
-No session, or a token alone: 401 `{ error: 'sign in' }`. A form that is not this client's, not `sent` or `answered`, or
-deleted: 404. Each action has its own limiter (429 with Retry-After): `form_get` 120 an hour, `form_save` 60 an hour,
+No session, or a token alone: 401 `{ error: 'sign in' }`. A form that is not this client's, not open to her (`sent`, `answered`, or placed in
+her app: `formOpenToClient`, below), or deleted: 404. Each action has its own limiter (429 with Retry-After): `form_get` 120 an hour, `form_save` 60 an hour,
 `form_submit` 20 a day, `form_reply` 30 a day.
 
 | Action | Body | Answer |
@@ -181,6 +181,31 @@ client: "New testimonial from your team", inside the client quiet hours rule. No
   every ask not touched yet as Waiting on them; each row through `responseRow`'s whitelist (contract C7).
   `PATCH ?a=seen { responseId }` marks one row seen. The page is /clients/:id/responses (src/pages/AdminResponses.jsx).
 - The template `business-questions-trucking` (Business questions): four headed sections, twelve optional questions.
+
+## Placed in her app (inline forms job; docs/INLINE-FORMS-DECISIONS.md)
+
+The sent rule had one way in: a form turns sent only from LinkSend's onSent (`?a=sent`). It now has a second way to reach her,
+which is not sending: **placed in her app**. A form that a block on her portal refers to (a form block, or a button whose
+action is Open a form) is open to her, the same as a sent one.
+
+- **The one rule** is `formOpenToClient(db, lead, form)` in api/_lib/forms.js, mirrored nowhere: this lead's own form, not
+  deleted and not closed, that is `sent` or `answered`, or whose id a block refers to in a layout of one of the account's
+  shown businesses (`placedFormIds`: the home's own layout; a linked lead's only while its `homeId` is the home and `shown`
+  is true, accountLead's rule; the Main portal's layout only with two or more shown businesses, and only for forms of those
+  businesses). A form referenced from another client's layout never opens: the one 404.
+- **Where it holds**: the door's `formOf` (form_get with an id, form_save, form_submit, and Rob's preview parts), her Home list
+  (`formsHome`), the portal GET's `forms` rows that FormBlock reads (`blockData`), and Main's Needs you (each form row also
+  carries `blockId` and `tabId`, where it sits on that business's own portal, beside `biz`). All of them read
+  `openFormsOf`, which runs every candidate through `formOpenToClient`. form_reply stays keyed on her own response.
+- **Placing is not sending**: no `sentAt`, no status change (the form stays `draft` in the database), no push, no email. What
+  she reads computes the status: a placed draft reads `sent` (`asClientForm`). Taking the block off closes the door again
+  (a draft no block refers to is the one 404); anything she saved stays in her draft row.
+- **Let them know** is the only push placing can make: `PATCH /api/admin/forms?a=notify { id }` (`formsApi.notify`), behind
+  route() and the builder's confirm sheet, one push per tap, "Rob added a form to your app" / "Open the app to fill it in.",
+  no text of the form; 409 for a form not placed and open to her. It stamps nothing, so it never marks a form sent.
+- **Rob's reads**: `GET ?leadId=` and `GET ?id=` carry `placed` (a form not sent that is open to her through a block); the
+  record's Forms section reads it as In their app instead of Not sent. In the builder a placed form block shows "They can
+  answer this in their app now." and Let them know, and a draft form block is no longer listed as hidden.
 
 ## Hooks for tests (every screen carries these; forms-ui-test reads them)
 

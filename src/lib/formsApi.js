@@ -30,6 +30,9 @@ export const formsApi = {
   move: (id, leadId) => apiFetch(`${URL_}?a=move`, { method: 'PATCH', body: { id, leadId } }),
   /** { form, share } Share by link (portal fixes): op on, off, pinRequired, manage (value a boolean), link or pin (each a new version). */
   share: (id, op, value) => apiFetch(`${URL_}?a=share`, { method: 'PATCH', body: { id, op, ...(value !== undefined ? { value } : {}) } }),
+  /** { ok, delivered } Let them know (inline forms job): one push that a placed form is in their app, no text of it. Only from the
+   *  builder's confirm; it never marks the form sent. */
+  notify: (id) => apiFetch(`${URL_}?a=notify`, { method: 'PATCH', body: { id } }),
   /** { seen } every link answer on the form marked seen. */
   seen: (id) => apiFetch(`${URL_}?a=seen`, { method: 'PATCH', body: { id } }),
   remove: (id) => apiFetch(URL_, { method: 'DELETE', body: { id } }),
