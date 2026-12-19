@@ -218,3 +218,16 @@ Data hooks (the UI tests read these, nothing else):
     is kept).
 21. (Pre-existing red, same cause as 13) caller-test's three Calendly open time checks (event type times, the five
     minute cache, the time just booked) fail on untouched main 942b95d too; preship counts them. Left as found.
+22. (Responses skeleton, found by the feel audit) The skeleton was one column of 96px rows; the page loads flush flat rows
+    of 115px and, on a computer, the list beside the detail pane. The skeleton now draws the kit's search width
+    (`lsr-skel`), flush 115px rows and, at 1024 and up, the split with a 204px pane, and a row's title is one line with an
+    ellipsis (the whole question is in the detail and the row's label), so a long ask no longer makes its row taller
+    than the skeleton's. The phone's detail has its own entrance. The list fits at 390 and 1280 in both themes and
+    motions. Open: the detail state at 390 reports fit, because the phone detail replaces the list and the audit
+    measures the list's skeleton against it; the audit entry was left as it is (no noFit added).
+23. (Commits that do not build alone) M3 (5860e9e) and M4 (2da894e) carry src/pages/AdminTasks.jsx, which imports
+    src/lib/responses.js from M5, so a checkout of either alone fails `vite build`; lint passes since it does not
+    resolve imports. M1, M2, M5 and the tip build. Main receives all the commits in one push, so no pushed main is red;
+    the branch was already pushed, so history was not rewritten.
+24. (Pre-existing red, regression.mjs) 25a and 25c expect Home and the sidebar without the Requests row that Custom forms
+    M1 (0bf2dd2) added; nav.js on main 942b95d has it and the script there expects the same old list. Left as found.

@@ -21,7 +21,9 @@ import { RESPONSE_VIEWS, RESPONSE_VIEW_IDS, STATUS_TONE, responseViews, filterRe
  * detail opens to the right; on a phone it is the page's own sub screen (a history entry, so Back closes it). Opening a row
  * marks it seen (PATCH forms?a=seen { responseId }), never a waiting ask. The detail holds each question and answer, Copy as
  * prompt and Download CSV of the filtered list. Nothing here sends. */
-const ROW_H = 96;
+/* The skeleton's sizes are the loaded page's: a flat row (two lines and the pill) and the empty detail pane. */
+const ROW_H = 115;
+const PANE_H = 204;
 
 const copyToClipboard = async (text) => {
   try { await navigator.clipboard.writeText(text); return true; } catch { /* the fallback below */ }
@@ -163,9 +165,14 @@ export default function AdminResponses({ lead = null, leadId: routeId = '', load
   } else if (waiting) {
     body = showSkel ? (
       <div className="rs-skel" aria-busy="true" aria-hidden="true">
-        <SkeletonBlock height={44} radius="var(--v-radius-md)" />
+        <SkeletonBlock height={44} radius="var(--v-radius-md)" className="lsr-skel" />
         <ListBar.Skeleton filter width={260} />
-        <div className="rs-rows">{[0, 1, 2, 3].map(i => <SkeletonBlock key={i} height={ROW_H} radius="var(--v-radius-md)" />)}</div>
+        {desktop ? (
+          <div className="rs-split">
+            <div className="rs-rows rs-rows--skel">{[0, 1, 2, 3].map(i => <SkeletonBlock key={i} height={ROW_H} radius="var(--v-radius-md)" />)}</div>
+            <SkeletonBlock height={PANE_H} radius="var(--v-radius-lg)" />
+          </div>
+        ) : <div className="rs-rows rs-rows--skel">{[0, 1, 2, 3].map(i => <SkeletonBlock key={i} height={ROW_H} radius="var(--v-radius-md)" />)}</div>}
       </div>
     ) : <div className="rs-skel" aria-busy="true" />;
   } else if (!rows.length) {
@@ -221,7 +228,7 @@ export default function AdminResponses({ lead = null, leadId: routeId = '', load
       <ScrollArea wide className="rs-scroll">
         <div className="rs-body" data-responses="page">
           {phoneDetail ? (
-            <ResponseDetail row={current} heading={false} onCopy={onCopy} onCsv={onCsv} csvCount={shown.length} />
+            <div data-v-enter="" className="rs-phone-detail"><ResponseDetail row={current} heading={false} onCopy={onCopy} onCsv={onCsv} csvCount={shown.length} /></div>
           ) : (
             <>
               {leadId && (lead || loading) && <AskField leadId={leadId} onAsked={load} className="rs-ask" />}
@@ -239,17 +246,19 @@ export default function AdminResponses({ lead = null, leadId: routeId = '', load
 const rsStyles = `
   .rs-body { display: flex; flex-direction: column; gap: var(--v-space-3); padding-top: var(--v-space-3); padding-bottom: var(--v-space-6); min-width: 0; animation: rs-in var(--v-dur-enter) var(--v-ease-out) both; }
   @keyframes rs-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
-  @media (prefers-reduced-motion: reduce) { .rs-body { animation: none; } }
+  .rs-phone-detail { min-width: 0; animation: rs-in var(--v-dur-enter) var(--v-ease-out) both; }
+  @media (prefers-reduced-motion: reduce) { .rs-body, .rs-phone-detail { animation: none; } }
   .rs-meta-line { margin: 0; font-size: var(--v-text-sm); line-height: var(--v-lh-sm); color: var(--v-text-3); min-width: 0; }
   .rs-skel { display: flex; flex-direction: column; gap: var(--v-space-3); min-height: 200px; }
   .rs-rows { display: flex; flex-direction: column; gap: var(--v-space-2); min-width: 0; }
+  .rs-rows--skel { gap: 0; }
   .rs-row { gap: var(--v-space-1); min-height: var(--v-tap); }
   .rs-row.is-on { background: var(--v-surface-3); }
   .rs-row:has(> .v-stretch:focus-visible) { outline: 2px solid var(--v-border-focus); outline-offset: -2px; border-radius: var(--v-radius-md); }
   .rs-row > .v-stretch:focus-visible { outline: 0; }
   .rs-top { display: flex; align-items: center; gap: var(--v-space-2); min-width: 0; }
   .rs-dot { flex-shrink: 0; width: 8px; height: 8px; border-radius: var(--v-radius-pill); background: var(--v-status-new-solid); }
-  .rs-title { font-weight: var(--v-weight-semibold); color: var(--v-text); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-width: 0; }
+  .rs-title { font-weight: var(--v-weight-semibold); color: var(--v-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
   .rs-meta { font-size: var(--v-text-xs); line-height: var(--v-lh-xs); color: var(--v-text-3); min-width: 0; }
   .rs-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--v-space-1) var(--v-space-3); font-size: var(--v-text-xs); line-height: var(--v-lh-xs); color: var(--v-text-2); }
   .rs-count { font-variant-numeric: tabular-nums; }

@@ -20,3 +20,12 @@ Read docs/PORTAL-ASKS-DECISIONS.md first (the contracts). Newest entry last.
   form-share 73, client-app 91, back-test 253, portal-crm, meetings, css-orphans 0, hex 78. security-test only the 3
   Calendly checks (decision 13). Browser: forms-ui 134, responses-ui 78, portal-desk 93, sharon-walk 67 after four fixes
   (decisions 14 to 17).
+- 02:15 Six milestone commits on the branch (2c8892f, a27eda9, 5860e9e, 2da894e, 1e3a7d4, 368c8b5); main held for the gate.
+  Reviewer E's findings fixed or refuted (decision 20); forms-guard-proof 34 of 34.
+- 02:21 Container restart lost the first preship:full run. preship:full's layout audit takes about 16 minutes a width,
+  past its own 50 minute limit, so the gate ran as `npm run preship` (390 and 1280) with 320, 430 and 768 as three
+  parallel layout audits and a11y split by theme (same coverage).
+- 03:15 Gate: preship pass except caller-test's 3 Calendly checks (decision 21); layout clean at all five widths;
+  scene clean; a11y dark 0 and light 0 (one 0px contrast node on Docs under load, clean twice alone); site-regression 18;
+  pipeline 146; regression 2 pre-existing (decision 24). The feel audit found the Responses skeleton off (decision 22),
+  fixed. M3 and M4 do not build alone (decision 23).
