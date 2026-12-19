@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
-import { Sheet, Button, Textarea, Chip, Avatar, EmptyState, ErrorState, SkeletonBlock } from '../../ui';
+import { Sheet, Button, Textarea, Input, Chip, Avatar, EmptyState, ErrorState, SkeletonBlock } from '../../ui';
 import { safeHref } from '../../lib/safeUrl';
 import { COPY } from '../../shared/copy';
 import { changeAreas, roundLine, callTime, smsLink, mailLink } from '../../lib/portalApp';
 import { usePortal, copyText } from './parts';
+import { formStyles } from '../forms/forms.styles';
 
 /* The portal's four sheets (portal revamp): the kit's Sheet (drag to close, Escape, focus kept), never a back stack entry.
  *   Message Rob      one message to the door's `message` action, or Text me and Email me from the contact card's ready links
@@ -12,8 +13,12 @@ import { usePortal, copyText } from './parts';
  *   Book a call      the open start times from the door (`?view=times`, start times only) and Ask for this time (`call_request`);
  *                    it never books: I confirm it, and Google emails the invite. No times, the Calendly link.
  *   Pay              the amount, one primary card button (Stripe, Apple Pay), then Zelle, Cash App and Venmo, each with Copy.
- *                    There is no "I paid" control: I mark those paid when they land. */
+ *                    There is no "I paid" control: I mark those paid when they land.
+ *   Add a task       (portal asks job) what needs doing and who is doing it, Me or Rob, to the door's `task_add`; never in Rob's
+ *                    preview (openSheet does nothing there). */
 const C = COPY.clientApp.portal;
+const T = COPY.clientApp.tasks;
+const TASK_MAX = 120;
 const MESSAGE_MAX = 1000;
 const NOTE_MAX = 400;
 const SITE_MAX = 600;
@@ -116,6 +121,47 @@ function BookSheet({ open, onClose }) {
   );
 }
 
+function TaskSheet({ open, onClose }) {
+  const { post, toast, reload } = usePortal();
+  const [title, setTitle] = useState('');
+  const [who, setWho] = useState('me');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  useEffect(() => { if (open) { setTitle(''); setWho('me'); setErr(''); } }, [open]);
+  const add = async () => {
+    const t = title.replace(/\s+/g, ' ').trim().slice(0, TASK_MAX);
+    if (!t || busy) return;
+    setBusy(true); const r = await post({ action: 'task_add', title: t, who }); setBusy(false);
+    if (r.ok) { toast.success(r.data?.line || T.added); onClose(); reload(); return; }
+    if (r.status === 400) { setErr(r.data?.error ? failLine(r) : T.badTitle); return; }
+    if (r.status !== 401) toast.error(failLine(r));
+  };
+  return (
+    <Sheet open={open} onClose={onClose} title={T.sheetTitle} className="pa-sheet">
+      <div className="tk-sheet" data-sheet="task-add">
+        <Input label={T.what} maxLength={TASK_MAX} value={title} error={err || undefined} onChange={(e) => { setTitle(e.target.value.slice(0, TASK_MAX)); setErr(''); }}
+          onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } }} />
+        <fieldset className="tk-who">
+          <legend className="fm-q-label" id="tk-who-l">{T.who}</legend>
+          <div className="fm-opts" role="radiogroup" aria-labelledby="tk-who-l">
+            {[['me', T.me], ['rob', T.rob]].map(([id, label]) => (
+              <label key={id} className={`fm-opt${who === id ? ' is-on' : ''}`}>
+                <input type="radio" name="tk-who" value={id} checked={who === id} onChange={() => setWho(id)} />
+                <span className="fm-opt-dot" aria-hidden="true" />
+                <span className="fm-opt-text">{label}</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+        <p className="pa-line">{T.help}</p>
+        {/* The button sits inside the sheet's own body so the whole sheet is one [data-sheet] (the kit's Sheet takes no data attribute). */}
+        <Button full onClick={add} loading={busy} disabled={!title.trim()} icon="Plus">{T.addTask}</Button>
+      </div>
+      <style>{formStyles}</style>
+    </Sheet>
+  );
+}
+
 const handleOf = (m) => (m.id === 'zelle' ? m.copy : m.id === 'cashapp' ? (/cash\.app\/(\$[A-Za-z0-9_-]+)/.exec(m.url || '') || [])[1] : m.id === 'venmo' ? `@${(/venmo\.com\/u\/([A-Za-z0-9_.-]+)/.exec(m.url || '') || [])[1] || ''}` : '') || '';
 const OTHER = ['zelle', 'cashapp', 'venmo'];
 const dueLine = (d) => { if (!d) return ''; const t = new Date(`${d}T12:00:00`); return Number.isNaN(t.getTime()) ? '' : `Due ${t.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`; };
@@ -181,6 +227,7 @@ export default function Sheets({ sheet, onClose }) {
       <ChangeSheet open={is('change')} onClose={onClose} area={s.kind === 'change' ? s.area || '' : ''} />
       <BookSheet open={is('book')} onClose={onClose} />
       <PaySheet open={is('pay')} onClose={onClose} invoice={s.kind === 'pay' ? s.invoice : null} />
+      <TaskSheet open={is('task')} onClose={onClose} />
     </>
   );
 }

@@ -6,6 +6,7 @@ import { COPY } from '../../shared/copy';
 import { helloOf, callTime, splitColumns, brandPrimary, callCardState, teamLinkText } from '../../lib/portalApp';
 import { TAB_ICON_GLYPH } from '../../shared/portalBlocks';
 import { usePortal, OverrideCtx, BizBadge, YouButton, copyText, bpStyle } from './parts';
+import { MyTasks } from './Tasks';
 import Home from './Home';
 import Project from './Project';
 import Money from './Money';
@@ -23,6 +24,7 @@ import You from './You';
  *
  * Her writes are the door's own actions: task_done (with Undo), and the sheets (Pay, Message Rob, Book a call). */
 const C = COPY.clientApp.portal;
+const T = COPY.clientApp.tasks;
 const SCREEN = { home: Home, project: Project, money: Money, files: Files, you: You };
 const CARD_SCREEN = { needs_you: 'home', meetings: 'home', book: 'home', planner: 'home', progress: 'project', approvals: 'project', revisions: 'project', concepts: 'project', site_changes: 'project', pay: 'money', invoices: 'money', plan: 'money', retainer: 'money', files: 'files', brand_kit: 'files', documents: 'files', review: 'you', referral: 'you', reorder: 'you', notifications: 'you', their_reviews: 'you', showcase: 'you' };
 const dueText = (d) => { if (!d) return ''; const t = new Date(`${d}T12:00:00`); return Number.isNaN(t.getTime()) ? '' : `due ${t.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`; };
@@ -308,44 +310,29 @@ function TeamLinkCard({ f, primary }) {
 
 /** Her tasks to tick (26px boxes, task_done, Undo) and what I am on, read only. */
 function TasksBlock({ b }) {
-  const { data, post, toast, readOnly } = usePortal();
-  const [flip, setFlip] = useState({}); // itemId -> done, ahead of the next read
-  const mine = (data?.tasks?.mine || []).map(t => ({ ...t, done: flip[t.itemId] ?? t.done }));
+  const { data, readOnly, openSheet } = usePortal();
+  const [leftNow, setLeftNow] = useState(null); // MyTasks' count, ticks included
+  const mine = data?.tasks?.mine || [];
   const rob = data?.tasks?.rob || [];
-  if (!mine.length && !rob.length) return null;
-  const left = mine.filter(t => !t.done).length;
-  const send = async (t, done) => {
-    setFlip(f => ({ ...f, [t.itemId]: done }));
-    const r = await post({ action: 'task_done', listId: t.listId, itemId: t.itemId, done });
-    if (!r.ok) { setFlip(f => ({ ...f, [t.itemId]: !done })); toast.error(r.status === 429 ? 'That is a lot of ticks. Give it a minute.' : 'That did not go through. Try again.'); return false; }
-    return true;
-  };
-  const tick = async (t) => {
-    const done = !t.done;
-    if (await send(t, done)) toast.undo(done ? C.tickedUndo(t.text) : C.untickedUndo(t.text), () => { send(t, !done); });
-  };
+  /* Empty, it draws nothing in Rob's preview; for her it keeps its Add a task (portal asks job), her one way to add on a layout. */
+  if (!mine.length && !rob.length && readOnly) return null;
+  const left = leftNow ?? mine.filter(t => !t.done).length;
   const hid = `pa-t-${b.id}`;
+  const add = readOnly ? null : <div className="pa-actions"><Button size="md" variant="secondary" icon="Plus" onClick={() => openSheet('task')} data-action="task-add">{T.add}</Button></div>;
   return (
     <Card as="section" className="pa-sec" aria-labelledby={hid} data-block="tasks">
-      {mine.length > 0 && <>
-        <div className="pa-sec-head"><h2 className="pa-sec-h" id={hid}>{b.title || C.forYou}</h2><span className="pa-row-line pa-num" aria-live="polite">{left} left</span></div>
+      {(mine.length > 0 || !rob.length) && <>
+        <div className="pa-sec-head"><h2 className="pa-sec-h" id={hid}>{b.title || C.forYou}</h2>{mine.length > 0 && <span className="pa-row-line pa-num" aria-live="polite">{left} left</span>}</div>
         {b.text && <p className="pa-line pa-pre">{b.text}</p>}
-        <ul className="pa-list" aria-label={b.title || C.forYou}>
-          {mine.map(t => (
-            <li key={`${t.listId}-${t.itemId}`} className={`pa-task${t.done ? ' is-done' : ''}`}>
-              {readOnly
-                ? <span className="pa-task-box" aria-hidden="true">{t.done && <Icon icon="Check" size="var(--v-icon-sm)" />}</span>
-                : <button type="button" role="checkbox" aria-checked={t.done} className="pa-task-hit" onClick={() => tick(t)} aria-label={t.text} title={t.done ? 'Mark not done' : 'Mark done'}><span className="pa-task-box" aria-hidden="true">{t.done && <Icon icon="Check" size="var(--v-icon-sm)" />}</span></button>}
-              <span className="pa-row-text"><span className="pa-row-title">{t.text}</span>{(t.owner || t.due) && <span className="pa-row-line">{[t.owner, t.done ? '' : dueText(t.due)].filter(Boolean).join(', ')}</span>}</span>
-            </li>
-          ))}
-        </ul>
+        {mine.length ? <MyTasks list={mine} label={b.title || C.forYou} onLeft={setLeftNow} /> : <p className="pa-line">{T.mineEmpty}</p>}
+        {add}
       </>}
       {rob.length > 0 && <>
         <div className="pa-sec-head"><h2 className="pa-sec-h" id={mine.length ? undefined : hid}>{C.working}</h2></div>
         <ul className="pa-list">
-          {rob.map(t => { const [word, tone] = STATE_PILL[t.state] || STATE_PILL.next; return <li key={t.id} className="pa-row pa-row--static"><span className="pa-row-text"><span className="pa-row-title">{t.text}</span></span><Pill tone={tone}>{word}</Pill></li>; })}
+          {rob.map(t => { const [word, tone] = STATE_PILL[t.state] || STATE_PILL.next; return <li key={t.id} className="pa-row pa-row--static"><span className="pa-row-text"><span className="pa-row-title">{t.text}</span>{t.addedBy === 'client' && <span className="pa-row-line">{T.youAdded}</span>}</span><Pill tone={tone}>{word}</Pill></li>; })}
         </ul>
+        {!mine.length && add}
       </>}
     </Card>
   );

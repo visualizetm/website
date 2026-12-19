@@ -10,12 +10,13 @@ import { PORTAL_TABS, cardsByTab, brandPrimary, offlineLine, helloOf } from '../
 import { PortalCtx, ScreenSkeleton, usePullRefresh, PULL_COMMIT } from './parts';
 import Side from './Side';
 import { portalStyles } from './portal.styles';
-import Home from './Home';
+import Home, { LayoutAsks } from './Home';
 import Project from './Project';
 import Money from './Money';
 import Files from './Files';
 import You from './You';
 import FormScreen from '../forms/FormScreen';
+import Tasks from './Tasks';
 import Sheets from './sheets';
 import Blocks, { MainHead, BizHead, layoutTabs } from './blocks';
 
@@ -41,6 +42,8 @@ const LAST = new Map(); // the last answer per door, in memory: a repeat visit p
 const LAST_AT = new Map(); // when that answer was read, for the offline line
 /** The Main portal's door for a business read (?biz= dropped): the account's businesses for the sidebar. */
 const mainApiOf = (api) => api.replace(/([?&])biz=[^&]*&?/, '$1').replace(/[?&]$/, '');
+/** Her tasks read beside the door's (portal asks job): ?view=tasks on her door, view=tasks on Rob's preview read; biz carried. */
+export const tasksApiOf = (api) => (/[?&]view=portal(&|$)/.test(api) ? api.replace(/([?&])view=portal(&|$)/, '$1view=tasks$2') : `${api}${api.includes('?') ? '&' : '?'}view=tasks`);
 
 export default function PortalApp(props) {
   return <ToastProvider><Portal {...props} /></ToastProvider>;
@@ -109,9 +112,21 @@ function Portal({ api = '/api/portal', base = '', root = base, hasMain = false, 
   const openSheet = useCallback((kind, opts = {}) => { if (!readOnly) setSheet({ kind, ...opts }); }, [readOnly]);
   const closeSheet = useCallback(() => setSheet(null), []);
 
+  /* Her tasks (portal asks job): their own read, so the door's answer keeps its exact keys; merged into the data every screen reads.
+     Not on the Main portal (its tasks live in each business). A custom layout's tasks block already carries them. */
+  const [tasks, setTasks] = useState(null);
+  const [tasksState, setTasksState] = useState('loading');
+  const wantTasks = state === 'ready' && !!data && !data.account;
+  useEffect(() => {
+    if (!wantTasks) return undefined;
+    let live = true;
+    fetch(tasksApiOf(api), { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).then(d => { if (!live) return; if (d?.tasks) { setTasks(d.tasks); setTasksState('ready'); } else setTasksState('failed'); }).catch(() => { if (live) setTasksState('failed'); });
+    return () => { live = false; };
+  }, [api, gen, wantTasks]);
+  const view = useMemo(() => (data && tasks && !data.account ? { ...data, tasks } : data), [data, tasks]);
   const groups = useMemo(() => cardsByTab(data?.cards), [data]);
-  const ctx = useMemo(() => ({ api, data, client: data?.client || {}, groups, byId: groups.byId, readOnly, go, goApp, back, post, reload, openSheet, toast, settingsPath, onSignedOut, ready: state === 'ready' && !!data }),
-    [api, data, groups, readOnly, go, goApp, back, post, reload, openSheet, toast, settingsPath, onSignedOut, state]);
+  const ctx = useMemo(() => ({ api, data: view, door: data, client: data?.client || {}, groups, byId: groups.byId, readOnly, go, goApp, back, post, reload, openSheet, toast, settingsPath, onSignedOut, tasksState, ready: state === 'ready' && !!data }),
+    [api, view, data, groups, readOnly, go, goApp, back, post, reload, openSheet, toast, settingsPath, onSignedOut, tasksState, state]);
 
   /* A computer (1024 and up): the sidebar replaces the pill and the Fab, and a business shows the account's other businesses.
      A business read does not carry them, so the Main portal's read is used (the one already in memory, else one read). */
@@ -136,14 +151,15 @@ function Portal({ api = '/api/portal', base = '', root = base, hasMain = false, 
   const title = layout ? (firstTab ? '' : lTab.name) : { project: 'Project', money: 'Money', files: 'Files' }[tab];
   /* Custom forms: /forms/:id is the form screen, focused, backing to Home (src/clientapp/forms/). */
   const formRoute = decodeURIComponent((rel.match(/^\/forms\/([A-Za-z0-9_-]{1,64})\/?$/) || [])[1] || '');
-  const focusTitle = formRoute ? 'Form' : 'You';
+  const focusTitle = formRoute ? 'Form' : rel === '/tasks' ? 'Your tasks' : 'You';
   let body;
   if (state === 'expired') body = <Card className="pa-sec" data-state="expired"><EmptyState icon="Link01" title={C.expired} description={C.expiredLine} /></Card>;
   else if (state === 'failed') body = <ErrorState title={C.failed} description={C.failedLine} onRetry={() => { setState('loading'); reload(); }} className="pa-error" />;
   else if (state === 'loading' || !data) body = <ScreenSkeleton hello={rel === '/'} blocks={3} />;
   else if (rel === '/you') body = <You />;
   else if (formRoute) body = <FormScreen id={formRoute} />;
-  else if (layout) body = <>{firstTab && (data.account ? <MainHead /> : look ? <BizHead look={look} /> : null)}<Blocks key={lTab.id} blocks={lTab.blocks} /></>;
+  else if (rel === '/tasks' && !data.account) body = <Tasks />;
+  else if (layout) body = <>{firstTab && (data.account ? <MainHead /> : look ? <BizHead look={look} /> : null)}{firstTab && !data.account && <LayoutAsks />}<Blocks key={lTab.id} blocks={lTab.blocks} /></>;
   else if (tab === 'project') body = <Project />;
   else if (tab === 'money') body = <Money />;
   else if (tab === 'files') body = <Files />;

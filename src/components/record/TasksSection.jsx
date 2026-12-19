@@ -1,8 +1,9 @@
-import { Stack, Row, Button, Checkbox, ProgressBar } from '../../ui';
+import { Stack, Row, Button, Checkbox, ProgressBar, Pill } from '../../ui';
 import { COPY } from '../../shared/copy';
 import { taskCounts, taskNextUp, openTasks } from '../../shared/taskRules';
 import { completePatch, taskDueLabel, isOverdue } from '../../lib/taskWrite';
 import EmptyLine from './EmptyLine';
+import { clientFromLabel } from '../../lib/responses';
 
 /* Tasks (planner dashboard and task system, milestone 5): how far the
  * client's work is, the next three open tasks to tick off here, and the one
@@ -23,6 +24,8 @@ export default function TasksSection({ rec }) {
   const nextId = taskNextUp(lead)?.id;
   const open = openTasks(lead).sort(byDue).slice(0, 3);
   const now = Date.now();
+  /* A task the client added from her app (addedBy 'client') carries the From pill with her first name. */
+  const from = clientFromLabel(lead);
   return (
     <Stack gap={2} className="rc-tasks">
       <ProgressBar value={c.pct} tone={c.done === c.total ? 'booked' : 'progress'} size="sm" label={`${c.done} of ${c.total} done`} className="rc-tasks-bar" />
@@ -31,7 +34,7 @@ export default function TasksSection({ rec }) {
           {open.map(t => (
             <Checkbox key={t.id} checked={false} disabled={readOnly} className={`rc-task${t.id === nextId ? ' is-next' : ''}${isOverdue(t, now) ? ' is-overdue' : ''}`}
               onChange={() => patch(completePatch(lead, t.id, true, ctx))}
-              label={<span className="rc-task-text"><span>{t.text}</span>{taskDueLabel(t, now) && <span className="rc-task-due">{taskDueLabel(t, now)}</span>}</span>} />
+              label={<span className="rc-task-text"><span>{t.text}</span>{t.addedBy === 'client' && <Pill tone="new" label={from} size="sm" icon={false} className="rc-task-from" data-task-from="client" />}{taskDueLabel(t, now) && <span className="rc-task-due">{taskDueLabel(t, now)}</span>}</span>} />
           ))}
         </Stack>
       )}

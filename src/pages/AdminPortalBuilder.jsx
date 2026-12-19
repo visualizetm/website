@@ -147,6 +147,7 @@ function BlockSheet({ open, onClose, block, which, forms, formsState, businesses
           : forms.length ? <Select label={C.whichForm} value={b.ref} onChange={(e) => onSet({ ref: e.target.value })} options={[{ id: '', label: C.pickForm }, ...forms.map(f => ({ id: f.id, label: f.title || 'Untitled form' }))]} className="ptb-form-ref" />
             : <p className="ptb-muted">{formsState === 'loading' ? C.formsLoading : C.noForms}</p>)}
         {b.type === 'steps' && <StepsEdit b={b} onSet={onSet} />}
+        {b.type === 'tasks' && <Toggle label={C.showRobTasks} description={b.hideRob ? C.showRobOff : C.showRobOn} checked={!b.hideRob} onChange={(on) => onSet({ hideRob: !on })} className="ptb-show-rob" data-edit="show-rob" />}
         {b.type === 'picture' && <div className="v-field"><span className="v-field-label">{C.picture}</span><ImageField value={b.url} label={C.picture} placeholder="https://res.cloudinary.com/..." onSave={(v) => onSet({ url: v })} /></div>}
         {hasTitle && <Input label={C.titleSees} value={b.title} maxLength={LAYOUT_CAPS.title} placeholder={titlePh} hint={b.type === 'card' || b.type === 'form' ? C.titleKeep : undefined} onChange={(e) => onSet({ title: e.target.value })} className="ptb-title" />}
         {hasWords && <Textarea label={C.wordsUnder} rows={3} value={b.text} maxLength={LAYOUT_CAPS.text} onChange={(e) => onSet({ text: e.target.value })} className="ptb-text" />}

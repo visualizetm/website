@@ -9,6 +9,7 @@ import { useSelection } from '../shell/nav-history';
 import { taskCounts, listCounts, taskNextUp, addTask, removeTask, patchTask, normalizeChecklists, CHECKLIST_TEMPLATES, applyTemplate, clientOpenCount } from '../shared/taskRules';
 import { completePatch, pinPatch, unpinPatch, checklistsPatch, QUICK_DAYS, quickDue, dueAtFor, taskDueLabel, isOverdue } from '../lib/taskWrite';
 import { dateKeyOf } from '../lib/tasks';
+import { clientFromLabel } from '../lib/responses';
 import { gcalConnectedNow, taskGcalRetry, TASK_OWED_LINE } from '../lib/meetingGcal';
 import RowSheet from '../components/RowSheet';
 import ListSearch from '../components/ListSearch';
@@ -40,7 +41,7 @@ const TEMPLATE_BLURB = {
  * the editor, the due label turns accent when overdue, the pin shows which
  * one is Next up. Swipe right completes; swipe left or a long press opens
  * the task's sheet with Pin, Reschedule and Delete; the menu has the same. */
-function TaskItem({ t, isNext, phone, readOnly, now, onToggle, onEdit, onPin, onUnpin, onReschedule, onDelete, onClient, onGcalRetry }) {
+function TaskItem({ t, from = '', isNext, phone, readOnly, now, onToggle, onEdit, onPin, onUnpin, onReschedule, onDelete, onClient, onGcalRetry }) {
   const [retrying, setRetrying] = useState(false);
   const [sheet, setSheet] = useState(false);
   const due = taskDueLabel(t, now);
@@ -61,7 +62,7 @@ function TaskItem({ t, isNext, phone, readOnly, now, onToggle, onEdit, onPin, on
     <>
       <TaskRow as="div" variant="compact" className={`tk-row${isNext ? ' is-next' : ''}`} data-task-id={t.id}
         title={t.text} biz={t.listName} when={due || (t.note ? 'Has a note' : '')} whenTone={overdue ? 'late' : ''} overdue={overdue} done={!!t.done}
-        kind={{ tone: t.client ? 'callback' : t.pinned ? 'progress' : 'neutral', label: t.client ? 'Needs the client' : t.pinned ? 'Next up' : 'Task' }}
+        kind={t.addedBy === 'client' ? { tone: 'new', label: from || 'From them' } : { tone: t.client ? 'callback' : t.pinned ? 'progress' : 'neutral', label: t.client ? 'Needs the client' : t.pinned ? 'Next up' : 'Task' }}
         check={readOnly ? null : { label: `${t.done ? 'Mark not done' : 'Mark done'}: ${t.text}`, onClick: () => onToggle(!t.done) }}
         menu={readOnly ? null : items}
         swipe={{ done: t.done ? undefined : () => onToggle(true), snooze: openSheet, hold: openSheet, snoozeLabel: 'More' }} swipeEnabled={phone && !readOnly} />
@@ -290,10 +291,11 @@ export default function AdminTasks({
   }
 
   const E = COPY.empty['tasks.first'];
+  const fromLabel = clientFromLabel(lead); // the From pill on a task the client added from her app (addedBy 'client')
   const rowsOf = (l) => (
     <Stack gap={1} className="tk-rows">
       {l.shown.map(t => (
-        <TaskItem key={t.id} t={{ ...t, listName: l.name }} isNext={nextIds.has(t.id)} phone={phone} readOnly={readOnly} now={now}
+        <TaskItem key={t.id} t={{ ...t, listName: l.name }} from={fromLabel} isNext={nextIds.has(t.id)} phone={phone} readOnly={readOnly} now={now}
           onToggle={(v) => toggle(l, t, v)} onEdit={() => setEdit({ l, t, mode: 'edit' })} onReschedule={() => setEdit({ l, t, mode: 'when' })}
           onPin={() => pin(l, t)} onUnpin={() => unpin(l)} onDelete={() => del(l, t)} onClient={(v) => setClient(l, t, v)} onGcalRetry={() => gcalRetry(l)} />
       ))}
