@@ -15,3 +15,8 @@
   E's vite preview on 4388 (8484, 8496, 8497, 8504) and its portal-guard-proof (12311, 12313); nothing else was running.
   Half done: E's last forms-guard-proof run. Left: check lint and build, commit milestones 1 to 4, the docs and CLAUDE.md, the
   full gate in parts.
+- 15:38 Milestones 1 to 4 committed and pushed (c39f6ca placed forms, af459bb inline forms and tips, 5063c04 Portal tasks);
+  each snapshot linted, built and passed forms-test, portal-blocks-test, portal-test and tasks-test first. 15:39 docs and
+  CLAUDE.md (20ea457). Gate on a frozen build of 5063c04 (docs only since): layout-audit 320 timed out twice at 10 minutes
+  with no failure (261 and 260 views clean), marked hung. 15:57 the queue reordered to fit the time limit: the five short
+  audits first, then one try per remaining width, then retries while time remains.
