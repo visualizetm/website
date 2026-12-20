@@ -20,6 +20,8 @@ import { apiFetch } from '../shared/api';
 import { InviteSheet, NewMeetingSheet } from '../components/MeetingGcal';
 import { gcalLine, firstNameOf, leadEmailOf } from '../lib/meetingGcal';
 import { CRM_LAYERS, readLayers, writeLayers, taskEvents, splitLayers, layerCounts, calendarChips } from '../lib/calendarLayers';
+import { meetingAtOf, stickiesOnMeeting, stickyCount } from '../lib/stickies';
+import { StickyRows, STICKY_ICON } from '../components/record/StickiesSection';
 
 /* Calendar (Prompt 9): Day, Week (desktop first), Month, Agenda. One event source: buildEvents in src/lib/events.js.
  * Google first (Calendar job, part A): the main view is Rob's Google Calendar (his Google events and the meetings the CRM booked,
@@ -40,14 +42,18 @@ const fmtTime = (t) => new Date(t).toLocaleTimeString([], { hour: 'numeric', min
 const DOW = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 /* One word for each kind, for the agenda's second line (prompt 3 of 3). */
 const KIND_ONE = { meeting: 'Meeting', callback: 'Callback', calendly: 'Calendly', scraper: 'New leads', bill: 'Bill', planfinal: 'Final payment', post: 'Post', ad: 'Ad', google: 'Google Calendar', task: 'Task' };
+/* Stickies (stickies job): only a CRM meeting (a lead's own meeting) carries notes; the count is an icon and the number, its words for a reader. */
+const StickyCount = ({ n, className = 'cal-stk' }) => (n > 0 ? <span className={className} data-cal-stickies={n}><STICKY_ICON width={14} height={14} aria-hidden="true" /><span aria-hidden="true">{n}</span><span className="v-sr-only">{stickyCount(n)}</span></span> : null);
 
-function EventRow({ e, onOpen, onReschedule, onDone, onLink, onInvite, agenda = false, flat = false }) {
+function EventRow({ e, onOpen, onReschedule, onDone, onLink, onInvite, stickiesOf, onAddSticky, agenda = false, flat = false }) {
   /* Rob's other Google events (the Google Calendar job): quiet, read only, the one control opens it in Google. */
   if (e.kind === 'google') {
     return <ListRow flat={flat} data-kind="google" className={`cal-row cal-row--google${agenda ? ' cal-row--agenda' : ''}`} leading={agenda ? <span className="cal-ag-time"><span className="cal-dot cal-ag-dot cal-dot--google" aria-hidden="true" />{e.allDay ? 'All day' : fmtTime(e.at)}</span> : <IconTile icon="Calendar" tone="neutral" size="sm" />}
       title={e.title} subtitle={agenda ? 'Google Calendar' : e.subtitle} meta={agenda ? undefined : e.allDay ? 'All day' : fmtTime(e.at)} onClick={e.link ? () => window.open(e.link, '_blank', 'noopener') : undefined} aria-label={`${e.title}, Google Calendar${e.link ? ', open in Google' : ''}`} chevron={false} />;
   }
   const g = e.kind === 'meeting' && e.lead ? gcalLine(e.lead) : { state: 'none' };
+  const nStk = stickiesOf ? stickiesOf(e).length : 0;
+  const time = e.allDay ? 'All day' : fmtTime(e.at);
   const items = [
     ...(e.leadId ? [{ id: 'open', label: e.kind === 'task' ? 'Open record' : 'Open lead', icon: 'ArrowRight', onSelect: () => onOpen(e) }] : e.kind === 'calendly' ? [{ id: 'link', label: 'Link to lead', icon: 'Users01', onSelect: () => onLink(e) }] : []),
     ...(e.kind === 'meeting' || e.kind === 'callback' ? [{ id: 're', label: 'Reschedule', icon: 'Calendar', onSelect: () => onReschedule(e) }] : []),
@@ -55,10 +61,11 @@ function EventRow({ e, onOpen, onReschedule, onDone, onLink, onInvite, agenda = 
     ...(e.link ? [{ id: 'join', label: 'Join link', icon: 'ArrowRight', onSelect: () => window.open(e.link, '_blank', 'noopener') }] : []),
     ...(g.open ? [{ id: 'gopen', label: 'Open in Google', icon: 'LinkExternal01', onSelect: () => window.open(g.open, '_blank', 'noopener') }] : []),
     ...(g.state === 'on' && !g.invited && leadEmailOf(e.lead) && onInvite ? [{ id: 'invite', label: `Invite ${firstNameOf(e.lead) || 'them'}`, icon: 'Send01', onSelect: () => onInvite(e.lead) }] : []),
+    ...(e.kind === 'meeting' && e.lead && onAddSticky ? [{ id: 'sticky', label: COPY.stickies.addSticky, icon: STICKY_ICON, onSelect: () => onAddSticky(e) }] : []),
   ];
   return (
     <ListRow flat={flat} data-row-id={e.lead?._id} data-kind={e.kind} className={`cal-row cal-row--${e.tone}${agenda ? ' cal-row--agenda' : ''}${e.crm ? ' cal-row--crm' : ''}`} data-layer={e.crm ? 'crm' : 'main'} leading={agenda ? <span className="cal-ag-time"><span className="cal-dot cal-ag-dot" style={{ background: `var(--v-status-${e.tone}-solid)` }} aria-hidden="true" />{e.allDay ? 'All day' : fmtTime(e.at)}</span> : <IconTile icon={e.kind === 'callback' ? 'PhoneIncoming01' : e.kind === 'task' ? 'CheckCircle' : e.kind === 'scraper' ? 'Users01' : e.kind === 'bill' ? 'CurrencyDollar' : e.kind === 'planfinal' ? 'CreditCard01' : 'CalendarCheck01'} tone={e.tone} size="sm" glow={e.overdue} />}
-      title={e.title} subtitle={agenda ? [KIND_ONE[e.kind], e.subtitle].filter(Boolean).join(', ') : e.subtitle} meta={agenda ? undefined : e.allDay ? 'All day' : fmtTime(e.at)} onClick={() => (e.leadId ? onOpen(e) : e.kind === 'calendly' ? onLink(e) : undefined)} chevron={false}
+      title={e.title} subtitle={agenda ? [KIND_ONE[e.kind], e.subtitle].filter(Boolean).join(', ') : e.subtitle} meta={agenda ? (nStk ? <StickyCount n={nStk} /> : undefined) : nStk ? <><StickyCount n={nStk} />{time}</> : time} onClick={() => (e.leadId ? onOpen(e) : e.kind === 'calendly' ? onLink(e) : undefined)} chevron={false}
       trailing={items.length ? <Menu label="Event actions" items={items} /> : undefined} />
   );
 }
@@ -177,7 +184,11 @@ export default function AdminCalendar({ leads, loading, error, onRetry, onPatch,
      is its own section under the main rows, muted, so a task or a callback is never mistaken for a Google event. */
   const connectLine = <EmptyState size="sm" icon="Calendar" title="Google Calendar is not connected." action={{ label: 'Connect', onClick: () => (shell?.goPath ? shell.goPath('/settings/emails') : shell?.go('settings')) }} />;
   const emptyLine = gConnected === false ? connectLine : <EmptyState size="sm" icon="Calendar" title="Nothing on your Google Calendar." action={{ label: COPY.meetingGcal.newTitle, onClick: () => setNewMeeting(true) }} />;
-  const rowProps = { onOpen: openLead, onReschedule: reschedule, onDone: markDone, onLink: setLinkEv, onInvite: setInviteLead };
+  /* Stickies (stickies job): the notes on a CRM meeting as it stands now, and Add a sticky attached to it (the one composer). */
+  const stk = shell?.stickiesApi;
+  const stickiesOf = (e) => (e?.kind === 'meeting' && e.lead ? stickiesOnMeeting(stk?.items, e.leadId, meetingAtOf(e.lead)) : []);
+  const addSticky = stk?.openSticky ? (e) => stk.openSticky({ leadId: e.leadId, meetingAt: meetingAtOf(e.lead) }) : null;
+  const rowProps = { onOpen: openLead, onReschedule: reschedule, onDone: markDone, onLink: setLinkEv, onInvite: setInviteLead, stickiesOf, onAddSticky: addSticky };
   const crmBlock = (list, key = 'crm') => (list.length ? (
     <section key={key} className="cal-crm" aria-label="CRM layer on the calendar" data-layer-section="crm">
       <h3 className="cal-crm-h">CRM items<span className="cal-ag-n">{list.length}</span></h3>
@@ -260,8 +271,8 @@ export default function AdminCalendar({ leads, loading, error, onRetry, onPatch,
               {hours.map(h => <div key={h} className="cal-line" style={{ top: (h - START_H) * HOUR_PX }} />)}
               {sameDay(d, now) && <div className="cal-now" style={{ top: posOf(now) }} />}
               {eventsFor(d).filter(e => !e.allDay).map((e, bi) => (
-                <button key={e.id} type="button" data-row-id={e.lead?._id} className={`cal-block cal-block--${e.tone}${e.crm ? ' cal-block--crm' : ''} v-reveal`} data-layer={e.crm ? 'crm' : 'main'} data-kind={e.kind} style={{ top: Math.max(0, posOf(e.at)), height: Math.max(44, posOf(e.end) - posOf(e.at)), animationDelay: `calc(${Math.min(bi, 8)} * var(--v-stagger))` }} onClick={(ev) => { ev.stopPropagation(); if (e.kind === 'google') { if (e.link) window.open(e.link, '_blank', 'noopener'); return; } setPop({ e, anchor: ev.currentTarget }); }} aria-label={`${e.title}, ${fmtTime(e.at)}${e.kind === 'google' ? ', Google Calendar' : e.crm ? ', CRM item' : ''}`}>
-                  <span className="cal-block-t">{fmtTime(e.at)}</span><span className="cal-block-title lay-truncate">{e.title.replace(/^(Meeting|Callback|Overdue callback|Calendly): /, '')}</span>
+                <button key={e.id} type="button" data-row-id={e.lead?._id} className={`cal-block cal-block--${e.tone}${e.crm ? ' cal-block--crm' : ''} v-reveal`} data-layer={e.crm ? 'crm' : 'main'} data-kind={e.kind} style={{ top: Math.max(0, posOf(e.at)), height: Math.max(44, posOf(e.end) - posOf(e.at)), animationDelay: `calc(${Math.min(bi, 8)} * var(--v-stagger))` }} onClick={(ev) => { ev.stopPropagation(); if (e.kind === 'google') { if (e.link) window.open(e.link, '_blank', 'noopener'); return; } popRef.current = ev.currentTarget; setPop({ e, anchor: ev.currentTarget }); }} aria-label={`${e.title}, ${fmtTime(e.at)}${e.kind === 'google' ? ', Google Calendar' : e.crm ? ', CRM item' : ''}${stickiesOf(e).length ? `, ${stickyCount(stickiesOf(e).length)}` : ''}`}>
+                  <span className="cal-block-t">{fmtTime(e.at)}<StickyCount n={stickiesOf(e).length} className="cal-stk cal-stk--block" /></span><span className="cal-block-title lay-truncate">{e.title.replace(/^(Meeting|Callback|Overdue callback|Calendly): /, '')}</span>
                 </button>
               ))}
             </div>
@@ -312,6 +323,8 @@ export default function AdminCalendar({ leads, loading, error, onRetry, onPatch,
   );
   const nothingAtAll = !loading && (gConnected === false || !rangeMain.length) && <Card>{emptyLine}</Card>;
 
+  /* The popover reads its anchor in its own layout effect, which runs before this component's effects, so the block sets the ref in
+     its click (stickies job: the effect alone left it empty and the week's popover never opened). */
   const popRef = useRef(null);
   useEffect(() => { popRef.current = pop?.anchor || null; }, [pop]);
 
@@ -346,7 +359,14 @@ export default function AdminCalendar({ leads, loading, error, onRetry, onPatch,
         value={{ crm: [...layers] }} onChange={(_, next) => setLayers(next)} onClear={() => setLayers([])} resultCount={events.length} />
       <Popover open={!!pop} onClose={() => setPop(null)} anchorRef={popRef} width={300} trap label="Event">
         {pop && <div className="cal-pop"><Stack gap={2}><Row gap={2}><IconTile icon={pop.e.kind === 'callback' ? 'PhoneIncoming01' : 'CalendarCheck01'} tone={pop.e.tone} size="sm" /><Stack gap={0}><strong>{pop.e.title}</strong><span className="cal-hint">{fmtTime(pop.e.at)} to {fmtTime(pop.e.end)}{pop.e.subtitle ? `, ${pop.e.subtitle}` : ''}</span></Stack></Row>
-          <Row gap={1} wrap>{pop.e.leadId ? <Button size="md" onClick={() => { setPop(null); openLead(pop.e); }}>{pop.e.kind === 'task' ? 'Open record' : 'Open lead'}</Button> : pop.e.kind === 'calendly' ? <Button size="md" onClick={() => { setPop(null); setLinkEv(pop.e); }}>Link to lead</Button> : null}{(pop.e.kind === 'meeting' || pop.e.kind === 'callback') && <Button variant="secondary" size="md" onClick={() => { setPop(null); reschedule(pop.e); }}>Reschedule</Button>}{pop.e.kind === 'callback' && <Button variant="ghost" size="md" onClick={() => { setPop(null); markDone(pop.e); }}>Done</Button>}{pop.e.kind === 'meeting' && gcalLine(pop.e.lead).open && <Button variant="ghost" size="md" icon="LinkExternal01" onClick={() => { setPop(null); window.open(gcalLine(pop.e.lead).open, '_blank', 'noopener'); }} className="cal-gopen">Open in Google</Button>}{pop.e.kind === 'meeting' && gcalLine(pop.e.lead).state === 'on' && !gcalLine(pop.e.lead).invited && leadEmailOf(pop.e.lead) && <Button variant="ghost" size="md" icon="Send01" onClick={() => { setPop(null); setInviteLead(pop.e.lead); }} className="cal-invite">Invite {firstNameOf(pop.e.lead) || 'them'}</Button>}</Row></Stack></div>}
+          <Row gap={1} wrap>{pop.e.leadId ? <Button size="md" onClick={() => { setPop(null); openLead(pop.e); }}>{pop.e.kind === 'task' ? 'Open record' : 'Open lead'}</Button> : pop.e.kind === 'calendly' ? <Button size="md" onClick={() => { setPop(null); setLinkEv(pop.e); }}>Link to lead</Button> : null}{(pop.e.kind === 'meeting' || pop.e.kind === 'callback') && <Button variant="secondary" size="md" onClick={() => { setPop(null); reschedule(pop.e); }}>Reschedule</Button>}{pop.e.kind === 'callback' && <Button variant="ghost" size="md" onClick={() => { setPop(null); markDone(pop.e); }}>Done</Button>}{pop.e.kind === 'meeting' && gcalLine(pop.e.lead).open && <Button variant="ghost" size="md" icon="LinkExternal01" onClick={() => { setPop(null); window.open(gcalLine(pop.e.lead).open, '_blank', 'noopener'); }} className="cal-gopen">Open in Google</Button>}{pop.e.kind === 'meeting' && gcalLine(pop.e.lead).state === 'on' && !gcalLine(pop.e.lead).invited && leadEmailOf(pop.e.lead) && <Button variant="ghost" size="md" icon="Send01" onClick={() => { setPop(null); setInviteLead(pop.e.lead); }} className="cal-invite">Invite {firstNameOf(pop.e.lead) || 'them'}</Button>}</Row>
+          {pop.e.kind === 'meeting' && pop.e.lead && (stickiesOf(pop.e).length > 0 || addSticky) && (
+            <Stack gap={1} className="cal-pop-stk">
+              {stickiesOf(pop.e).length > 0 && <span className="cal-pop-stk-h" data-meeting-stickies={stickiesOf(pop.e).length}>{COPY.stickies.onMeeting(stickiesOf(pop.e).length)}</span>}
+              <StickyRows notes={stickiesOf(pop.e)} lead={pop.e.lead} onOpen={(s) => { setPop(null); stk?.openSticky?.({ id: s._id }); }} />
+              {addSticky && <Row gap={1}><Button variant="ghost" size="md" icon={STICKY_ICON} onClick={() => { const ev = pop.e; setPop(null); addSticky(ev); }} className="cal-sticky-add" data-sticky="add-meeting">{COPY.stickies.addSticky}</Button></Row>}
+            </Stack>
+          )}</Stack></div>}
       </Popover>
       {addSlot && (addLead ? <CallbackPicker open onClose={() => { setAddSlot(null); setAddLead(null); }} value={addSlot.toISOString()} business={addLead.business} onSave={saveCallback} />
         : <Sheet open onClose={() => setAddSlot(null)} title="Add a callback" description={addSlot.toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}>
@@ -453,6 +473,11 @@ const calStyles = `
   .cal-none { margin: 0; font-size: var(--v-text-sm); line-height: var(--v-lh-sm); color: var(--v-text-2); }
   .cal-none-btn { min-height: var(--v-tap); padding: 0; border: 0; background: transparent; color: var(--v-text); font: inherit; font-weight: var(--v-weight-semibold); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
   .cal-search { margin-bottom: var(--v-space-2); }
+  /* Stickies on a CRM meeting (stickies job): a quiet count, an icon and the number, and the notes in the meeting's popover. */
+  .cal-stk { display: inline-flex; align-items: center; gap: var(--v-space-1); margin-right: var(--v-space-2); font-size: var(--v-text-xs); line-height: var(--v-lh-xs); color: var(--v-text-2); font-variant-numeric: tabular-nums; }
+  .cal-stk--block { margin: 0 0 0 var(--v-space-1); font-size: inherit; line-height: inherit; color: inherit; vertical-align: middle; }
+  .cal-pop-stk { padding-top: var(--v-space-2); border-top: 1px solid var(--v-border); }
+  .cal-pop-stk-h { font-size: var(--v-text-sm); line-height: var(--v-lh-sm); font-weight: var(--v-weight-semibold); color: var(--v-text-2); }
   /* Rob's Google events are the main view (Calendar job): read only, the one control opens them in Google. */
   .cal-dot--google { background: var(--v-text-2); }
   .cal-row.cal-row--agenda.cal-row--google { border-left-color: var(--v-text-3); }

@@ -16,6 +16,8 @@ import { homeLists, rowKey, checkWrite, tomorrowWrite, OVERDUE_CAP } from '../li
 import { callOutcomeSet, outcomeUndoSet } from '../lib/callOutcome';
 import { applyOutcome, outcomeRemoves, restoreLead } from '../lib/lists';
 import OutcomeSheet from './OutcomeSheet';
+import { meetingAtOf, meetingDay, stickiesOnMeeting, stickyCount } from '../lib/stickies';
+import { STICKY_ICON } from './record/StickiesSection';
 
 /* Next up on the home (the home page job): Today, Coming up and Overdue, in that order, as three cards Rob can work from without leaving the page.
  * One rule for every row, in src/lib/nextAction.js (homeRowAction) and src/lib/homeRows.js (what each write is):
@@ -42,7 +44,7 @@ const comingOpen = () => { const v = readLS(COMING_KEY); return v === '1' ? true
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 /* ── One row of Today or Overdue ───────────────────────────────── */
-function NuRow({ r, overdue, now, compact, phone, onCheck, onTomorrow, onOpen, onCall, onOpenBtn }) {
+function NuRow({ r, overdue, now, compact, phone, stickies = 0, onCheck, onTomorrow, onOpen, onCall, onOpenBtn }) {
   const { item, done, leaving } = r;
   const plan = homeRowAction(item, now);
   const v = rowView(item, now);
@@ -58,7 +60,7 @@ function NuRow({ r, overdue, now, compact, phone, onCheck, onTomorrow, onOpen, o
   return (
     <TaskRow as="li" className="nh-row" data-row-id={item.lead._id}
       title={plan.title} biz={tag ? `${biz} · ${tag}` : biz} data-booked-by={tag ? 'billy' : undefined} done={done} leaving={leaving} overdue={overdue}
-      when={overdue ? (plan.late || 'Overdue') : plan.time} whenTone={overdue || plan.late ? 'late' : ''}
+      when={stickies > 0 ? <>{overdue ? (plan.late || 'Overdue') : plan.time}<span className="nh-stk" data-row-stickies={stickies}><Icon icon={STICKY_ICON} size="var(--v-icon-sm)" />{stickyCount(stickies)}</span></> : overdue ? (plan.late || 'Overdue') : plan.time} whenTone={overdue || plan.late ? 'late' : ''}
       kind={v.kind} openLabel={`Open ${biz}, ${plan.title}`} onOpen={onOpen}
       check={{ label: v.checkLabel, onClick: onCheck }}
       actions={actions}
@@ -202,8 +204,13 @@ export default function NextUpHome({ leads = [], projects = [], sets = [], loadi
   if (error && !leads.length) return <Card className="nh-card"><ErrorState title={COPY.error.leads.title} description={COPY.error.leads.description} onRetry={onRetry} /></Card>;
   if (showSkel) return brief ? <section className="nh nh--brief" aria-busy="true" aria-hidden="true"><div className="nh-brief-head"><SkeletonBlock width={148} height={24} /><SkeletonBlock width={83} height={44} radius="var(--v-radius-md)" style={{ marginRight: 'calc(-1 * var(--v-space-3))' }} /></div><ul className="nh-list">{[0, 1, 2].slice(0, Math.max(1, Math.min(BRIEF_ROWS, lastCounts().t || BRIEF_ROWS))).map(i => <li key={i} className="nh-row nh-skel-row"><SkeletonCircle size={28} /><div className="nh-body"><SkeletonBlock width="55%" height={18} /><SkeletonBlock width="40%" height={14} /><SkeletonBlock width="30%" height={20} radius="var(--v-radius-pill)" /></div></li>)}</ul>{lastCounts().o > 0 && <SkeletonBlock width={73} height={44} className="nh-brief-late" />}</section> : <Skeleton counts={lastCounts()} />;
 
+  /* Stickies (stickies job): a row whose lead has its meeting today shows the notes on that meeting in its meta line. Words only: the
+     row's rule, its action and the lists are untouched. */
+  const stickyItems = shell?.stickiesApi?.items;
+  const todayNY = meetingDay(new Date(now).toISOString());
+  const rowStickies = (item) => { const at = meetingAtOf(item.lead); return at && meetingDay(at) === todayNY ? stickiesOnMeeting(stickyItems, item.lead._id, at).length : 0; };
   const rowProps = (r, overdue) => ({
-    r, overdue, now, compact, phone,
+    r, overdue, now, compact, phone, stickies: rowStickies(r.item),
     onCheck: () => check(r.item),
     onTomorrow: (e) => tomorrow(r.item, e?.currentTarget),
     onOpen: () => openRecord(r.item),
@@ -302,6 +309,8 @@ export default function NextUpHome({ leads = [], projects = [], sets = [], loadi
 }
 
 export const nextUpHomeStyles = `
+  /* Stickies on today's meeting (stickies job): a quiet note in the row's time line, never the late colour. */
+  .nh-stk { display: inline-flex; align-items: center; gap: var(--v-space-1); margin-left: var(--v-space-2); color: var(--v-text-2); font-weight: var(--v-weight-regular); vertical-align: top; }
   /* The phone's Home: today's first three rows, flat (no card), under one heading with See all. */
   .nh--brief { gap: var(--v-space-1); }
   .nh-brief-head { display: flex; align-items: center; justify-content: space-between; gap: var(--v-space-2); min-height: var(--v-tap); }

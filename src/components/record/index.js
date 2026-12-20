@@ -16,12 +16,14 @@ import TasksSection, { tasksSummary, tasksBar } from './TasksSection';
 import ProfileSection, { profileSummary } from './ProfileSection';
 import EmailsSection, { emailsSummary } from './EmailsSection';
 import FormsSection, { formsSummary } from '../forms/BuilderSection';
+import StickiesSection, { stickiesSummary } from './StickiesSection';
 
 export { tasksSummary, tasksBar } from './TasksSection';
 export { default as ProfileCard } from './ProfileCard';
 export { default as ProfileSection } from './ProfileSection';
 export { default as WorkspaceCards } from './WorkspaceCards';
 export { default as QuickActions } from './QuickActions';
+export { StickyRows, meetingLine, STICKY_ICON } from './StickiesSection';
 
 export { default as RecordHeader } from './RecordHeader';
 export { default as NextActionStrip } from './NextActionStrip';
@@ -41,6 +43,8 @@ export const SECTIONS = {
   playbook: { label: 'Playbook', Component: PlaybookSection, summary: playbookSummary },
   tasks: { label: 'Tasks', Component: TasksSection, summary: tasksSummary, bar: tasksBar },
   notes: { label: 'Notes', Component: NotesSection, summary: notesSummary },
+  /* Stickies (stickies job): Rob's private notes on this record, listed only when it has one (sectionsFor). */
+  stickies: { label: 'Stickies', Component: StickiesSection, summary: stickiesSummary },
   emails: { label: 'Emails', Component: EmailsSection, summary: emailsSummary },
   /* Custom forms: the client's forms and the Open requests card (src/components/forms/). */
   forms: { label: 'Forms', Component: FormsSection, summary: formsSummary },
@@ -59,9 +63,14 @@ export const SECTIONS_BY_MODE = {
 };
 
 /* Forms on every record (portal fixes, M2): a client has Forms in its sections; a business linked under an account (portal.homeId)
-   gets them too whatever its stage, second after its first section. */
-export function sectionsFor(mode, lead) {
-  const ids = SECTIONS_BY_MODE[mode] || SECTIONS_BY_MODE.lead;
+   gets them too whatever its stage, second after its first section.
+   Stickies (stickies job) come in after Notes only when the record has one or more (law 3: empty facts do not render, so no tab, no
+   row and no empty state without a note); `stickies` is that count. */
+export function sectionsFor(mode, lead, stickies = 0) {
+  const base = SECTIONS_BY_MODE[mode] || SECTIONS_BY_MODE.lead;
   const linked = !!(lead?.portal && typeof lead.portal === 'object' && lead.portal.homeId);
-  return linked && !ids.includes('forms') ? [ids[0], 'forms', ...ids.slice(1)] : ids;
+  const ids = linked && !base.includes('forms') ? [base[0], 'forms', ...base.slice(1)] : base;
+  if (!(stickies > 0)) return ids;
+  const at = ids.indexOf('notes');
+  return at < 0 ? [...ids, 'stickies'] : [...ids.slice(0, at + 1), 'stickies', ...ids.slice(at + 1)];
 }

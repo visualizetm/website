@@ -67,3 +67,25 @@ One line per call, in the order made. The rules: behaviour over looks, less code
 22. **Done and Recently Deleted are in the Filter sheet's Show group** (the Quotes pattern); choosing one unlights the
     segment and a segment tap clears it. On a phone there is no per row menu (the Docs pattern): every action is in the long
     press (HoldMenu), with a swipe for Pin and Delete; a computer has the menu on each card.
+
+## Milestone 3: the record, the Calendar and Home (agent B)
+
+23. **The record's Stickies section comes right after Notes in every mode**, only when the record has a live note
+    (`sectionsFor(mode, lead, count)`); no empty state, tab or row without one. Its rows are kit ListRows (one stretched
+    button), a 4px paper edge, the preview, and the attached line without the business ("Sun, Dec 20 call", "From the call
+    on Dec 8"); a note on no meeting reads "Edited <date>".
+24. **Add a sticky is an overflow item on the record** (after Set task on a lead or deal, after Priority and status on a
+    client), plus a ghost action inside the Stickies and Meeting sections; never a header control. The header keeps three
+    controls and two pills.
+25. **Home shows the count on a Today or Overdue row whose lead's meeting is today in New York**; Coming up is left alone.
+    Only the row's time line changes, never its rule, action or lists. Built in NextUpHome (homeRows.js is read by node
+    tests and stays free of the API import).
+26. **Calendar: CRM meeting rows (agenda and list) carry an icon and the count at 13px with "1 sticky" for a screen reader,
+    the row's menu has Add a sticky, a week block's label adds ", 1 sticky"**, and the week popover lists the notes and Add.
+    Google and Calendly events never show a count.
+27. **The Calendar's week popover never opened, on main too**: the Popover read its anchor in a layout effect before the
+    page's effect set it. The block's click now sets the anchor before opening. layout-audit's "calendar week: event
+    popover" step now opens a real popover; calendar-agenda-test (37) and gcal-ui-test (93) pass with it.
+28. **home-nextup-test is clock bound, before this job too**: after 22:00 UTC its "two hours from now" callback lands
+    tomorrow in a UTC browser, so "Log the outcome: Call back" never shows at 1280, on main's own build as well. It passes all
+    73 checks under an earlier zone. Not this job's; logged, not loosened.

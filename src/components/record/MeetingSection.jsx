@@ -11,6 +11,9 @@ import { downloadIcs } from '../../lib/ics';
 import BookedByCard from './BookedByCard';
 import { MeetingGcalLine, NoticeSheet } from '../MeetingGcal';
 import { isInvited } from '../../lib/meetingGcal';
+import { meetingAtOf, stickiesOnMeeting } from '../../lib/stickies';
+import { COPY } from '../../shared/copy';
+import { StickyRows, STICKY_ICON } from './StickiesSection';
 
 /* Meeting: When (with Reschedule and the .ics button), Where, the game
  * plan checklist and the prep notes. No sub cards, no call mode. */
@@ -25,8 +28,12 @@ export const meetingSummary = (rec) => {
 };
 
 export default function MeetingSection({ rec }) {
-  const { lead, readOnly, patch, onPatch, toast } = rec;
+  const { lead, readOnly, patch, onPatch, toast, shell } = rec;
   const mDate = meetingDate(lead);
+  /* Stickies on this meeting (stickies job): the notes whose meetingAt is this meeting's start as it stands now, and Add a sticky on it. */
+  const stk = shell?.stickiesApi;
+  const meetingAt = mDate ? meetingAtOf(lead) : '';
+  const onMeeting = meetingAt ? stickiesOnMeeting(stk?.items, lead._id, meetingAt) : [];
   const legacy = !lead.meeting?.date && lead.afterCall?.meeting;
   const [resched, setResched] = useState(false);
   const [notice, setNotice] = useState(null); // { kind: 'move' | 'cancel', meeting? }: an invited meeting asks before Google tells them
@@ -65,6 +72,13 @@ export default function MeetingSection({ rec }) {
         <MeetingGcalLine lead={lead} readOnly={readOnly} />
       </div>
       <div className="rc-fact"><span className="rc-fact-label">Where</span>{readOnly ? <span className="rc-fact-ro lay-truncate">{lead.meeting?.location || 'None'}</span> : <InlineEdit value={lead.meeting?.location || ''} onSave={(v) => saveMeeting({ location: v })} placeholder="Zoom link, cafe, their shop" label="Where or link" className="rc-fact-edit" />}</div>
+      {meetingAt && (onMeeting.length > 0 || (!readOnly && stk?.openSticky)) && (
+        <div className="rc-group rc-meet-stk">
+          {onMeeting.length > 0 && <p className="rc-label" data-meeting-stickies={onMeeting.length}>{COPY.stickies.onMeeting(onMeeting.length)}</p>}
+          <StickyRows notes={onMeeting} lead={lead} onOpen={(s) => stk?.openSticky?.({ id: s._id })} />
+          {!readOnly && stk?.openSticky && <Row gap={1}><Button variant="ghost" size="md" icon={STICKY_ICON} onClick={() => stk.openSticky({ leadId: lead._id, meetingAt })} className="rc-meet-stk-add" data-sticky="add-meeting">{COPY.stickies.addSticky}</Button></Row>}
+        </div>
+      )}
       <div className="rc-group">
         <p className="rc-label">Game plan</p>
         {MEETING_SERVICES.map(s => { const g = gp(s.id); return (

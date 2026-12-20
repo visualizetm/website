@@ -44,7 +44,8 @@ import { money } from '../shared/pricing';
 import { fmtDate, fmtDateTime } from '../shared/dates';
 import { COPY } from '../shared/copy';
 import { durationMs } from '../ui/motion';
-import { RecordHeader, NextActionStrip, SocialsStrip, FactsGrid, AnglePara, SectionRows, SECTIONS, SECTIONS_BY_MODE, sectionsFor, checkpointAction, runKeyFor, tasksSummary, tasksBar, ProfileCard, ProfileSection, WorkspaceCards, QuickActions } from './record';
+import { RecordHeader, NextActionStrip, SocialsStrip, FactsGrid, AnglePara, SectionRows, SECTIONS, SECTIONS_BY_MODE, sectionsFor, checkpointAction, runKeyFor, tasksSummary, tasksBar, ProfileCard, ProfileSection, WorkspaceCards, QuickActions, STICKY_ICON } from './record';
+import { stickiesOf } from '../lib/stickies';
 import { plannerStatus, conceptsStatus } from '../lib/workspace';
 import { completePatch } from '../lib/taskWrite';
 import { socialLinks, openLinks, openAllMessage } from '../lib/socials';
@@ -79,7 +80,8 @@ export default function LeadDetail({ lead: rawLead, submissions = [], onPatch, o
   const clientMode = !!client && (stage === 'client' || stage === 'won');
   const dealMode = !clientMode && (stage === 'booked' || stage === 'deal');
   const mode = clientMode ? 'client' : dealMode ? 'deal' : 'lead';
-  const ids = sectionsFor(mode, lead);
+  /* Stickies (stickies job): the section is listed only while this record has a note (law 3). */
+  const ids = sectionsFor(mode, lead, stickiesOf(shell?.stickiesApi?.items, leadId).length);
   const deal = dealOf(lead);
   const [confirm, confirmDialog] = useConfirm();
   // Two write paths: `patch` toasts on failure (buttons, menus, checkboxes); `patchRaw` is for InlineEdit, which shows its own failure toast.
@@ -235,11 +237,14 @@ export default function LeadDetail({ lead: rawLead, submissions = [], onPatch, o
   /* The status lines a lead or a deal still shows in its menu read the same selectors the client's workspace cards read (src/lib/workspace.js). */
   const plannerLabel = plannerStatus(shell?.posts || [], lead).label;
   const conceptLabel = conceptsStatus(shell?.sets || [], leadId).label;
-  /* A client (workspace redesign): the menu keeps Edit all, Priority and status and Delete; everything else moved onto the page. */
+  /* Add a sticky (stickies job): the one composer, attached to this record; an item in the menu, never a fourth header control (law 5). */
+  const stickyItem = shell?.stickiesApi?.openSticky ? [{ id: 'sticky', label: COPY.stickies.addSticky, icon: STICKY_ICON, onSelect: () => shell.stickiesApi.openSticky({ leadId }) }] : [];
+  /* A client (workspace redesign): the menu keeps Edit all, Priority and status, Add a sticky and Delete; everything else moved onto the page. */
   const menu = clientMode ? tidy([
     ...(!readOnly ? [
       { id: 'edit', label: 'Edit all', icon: 'Edit02', onSelect: () => setEditAll(true) },
       { id: 'status', label: 'Priority and status', icon: 'Zap', onSelect: () => setStatusOpen(true) },
+      ...stickyItem,
     ] : []),
     'divider',
     ...(onDelete && !readOnly ? [{ id: 'del', label: 'Delete', icon: 'Trash01', danger: true, onSelect: del }] : []),
@@ -248,6 +253,7 @@ export default function LeadDetail({ lead: rawLead, submissions = [], onPatch, o
       { id: 'edit', label: 'Edit all', icon: 'Edit02', onSelect: () => setEditAll(true) },
       { id: 'status', label: clientMode ? 'Priority and status' : 'Priority', icon: 'Zap', onSelect: () => setStatusOpen(true) },
       { id: 'task', label: taskNow ? 'Edit task' : 'Set task', icon: 'CheckCircle', onSelect: openTask },
+      ...stickyItem,
     ] : []),
     { id: 'text', label: 'Text', icon: 'MessageCircle01', disabled: !lead.phone, onSelect: () => { window.location.href = `sms:${String(lead.phone).replace(/[^0-9+]/g, '')}`; } },
     { id: 'mail', label: 'Email', icon: 'Mail01', disabled: !shell?.openCompose && !lead.email, onSelect: () => { if (shell?.openCompose) shell.openCompose(lead, { project: cw.current || null }); else window.location.href = `mailto:${lead.email}`; } },
