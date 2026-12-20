@@ -288,6 +288,8 @@ export const portalStyles = `
   @keyframes pa-push { from { opacity: 0; transform: translateX(24px); } to { opacity: 1; transform: none; } }
   .pa-screen { animation: pa-rise 160ms var(--v-ease-out) both; }
   @keyframes pa-rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  /* Rob's preview is her screen settled, never mid entrance: no rise and no push there (portal revamp 2, decision 70). */
+  .pa-root[data-preview='true'] .pa-screen, .pa-root[data-preview='true'] .pa-col--push { animation: none; }
   @media (prefers-reduced-motion: reduce) { .pa-col--push, .pa-screen, .pa-prog-panel { animation: none; } }
   [data-v-motion='reduce'] .pa-col--push, [data-v-motion='reduce'] .pa-screen, [data-v-motion='reduce'] .pa-prog-panel { animation: none; }
   .pa-sheet.v-sheet--bottom { max-height: 88dvh; }

@@ -428,14 +428,34 @@ offline, the line "You're offline. Showing what was saved." with the time of the
 
 **A tablet (768 to 1023).** The content 560 and centred, the tab bar 480.
 
-**A computer (1024 and up).** A 264px sidebar (src/clientapp/portal/Side.jsx): the avatar and name; Home (Main, with two or
-more businesses); Businesses with their badges, the open one's tabs nested under it and the current place on the brand bar
-with aria-current; at the foot Message Rob (primary), You, Settings and Sign out. No tab bar and no Fab. A 64px top bar with
-the title at 30/700, Book a call (neutral) and Message Rob (primary). The content is at most 1040 with 32px sides; a built
-layout splits 8/4 by block type (`blockColumn`, never placed by hand): left are headings, text, tasks, projects, invoices,
-Collected, Needs you and Businesses (business cards two across), right are the next call, payment due, steps, buttons and
-files; the default four tabs stay one column. Sheets become 520px centred dialogs; Escape closes them and focus returns to the
-opener. Every control has a hover and a focus ring. Settings ends with "Made by Visualize." and no link is underlined.
+**A computer (1024 and up).** Portal revamp 2 (docs/PORTAL-REVAMP-DECISIONS.md) replaced the business rows with a business
+switcher. The 264px side menu (src/clientapp/portal/Side.jsx) is: the switcher row (src/clientapp/portal/Switcher.jsx: one
+button with the place's tile, its name at 17/600 on one line and an up/down chevron, and the panel button on its right that
+folds the menu); the pages as rows, the current one a filled pill one surface step up with aria-current; Needs you, a small
+label over one row per shown business (its tile, short name and a tabular count) that switches to it, only with two or more
+shown businesses; then a From Rob note card with the newest `portalFeed` line; You; and Message Rob (red, always). Settings
+and Sign out live on You. No tab bar and no Fab. The switcher's menu (role menu, each item a menuitemradio with aria-checked)
+lists All businesses first, only when the Main portal shows (two or more shown businesses), then each shown business with its
+tile, name, Needs you count and a check on the current one; arrows, Home and End move, Escape and a tap outside close it with
+focus back on the button, and a pick goes to `/` or `/b/:id` through the app's own routing. A hidden business never appears
+(the door never sends one). With one business the switcher is plain text, no button and no chevron. On the rail it is the tile
+alone, the name its aria-label and title. Under 1024 the same button is the top bar's left and opens a bottom sheet (the kit's
+Sheet, `aria-haspopup="dialog"`); on a focused screen Back takes its place. With Main showing, All businesses leads the list
+even before the Main read lands, so the switcher is never a dead end; opening it asks for that read again.
+
+A 64px top bar holds the breadcrumb ("Legacy Therapy / Home", "All businesses / Home") and two icon controls, Alerts (to You)
+and the avatar; never a filled button. Under it the page head: the title at 34 (30 on a phone) and one plain line: Home "Hi
+<name>" over "Here's what needs you." or "You're all caught up.", Project, Money and Files a fixed line each (`PAGE_LINES`).
+The content is at most 1040 with 32px sides. Home and every built layout are one card grid (`.pa-grid`): three columns with
+16px gaps on a computer, one column in the same order on a phone; a card is 24px round, one surface step above the page, no
+border and no shadow. Each block spans what its type sets (`blockSpan` in src/lib/portalApp.js, never placed by hand):
+headings, text, dividers and Businesses 3; Needs you, a form, a picture, the review ask and approvals 2; everything else 1, and
+a type the grid does not know 1; the grid packs dense so no hole is left, and the reading order stays Rob's. The hero is Needs
+you: the count at 44/700, the top item, one button, the rest as rows; filled with the business colour when white text reads
+on it (`brandPrimary`), else raised one more step with a 4px brand bar. Project shows each project's segmented bar and its
+stages as chips; Money the Paid and Due now cards and Payments with All, Paid and Due; Files one card with a filter from her
+own categories. Sheets become 520px centred dialogs; Escape closes them and focus returns to the opener. Every control has a
+hover and a focus ring. Settings ends with "Made by Visualize." and no link is underlined.
 
 **States, every size.** A skeleton shaped like each block, one line empty states, errors with Retry, and a 160ms fade and
 rise on entry, off under Reduce motion.
@@ -453,9 +473,9 @@ rise on entry, off under Reduce motion.
 - **Progress you can tap**: every stage is a button (done green, now red, coming up grey); tapping one opens the panel
   under the bar with its line and, only when a stamp holds one, its date. The bar's fill moves on the motion tokens and
   stands still under Reduce motion.
-- **The side menu** on a computer (1024 and up) collapses to a 72px rail of labelled icons with a button at its top
-  ("Close the menu", "Open the menu"); the open business stays lit, Message Rob is an icon, and the choice survives a
-  reload.
+- **The side menu** on a computer (1024 and up) collapses to a 72px rail of labelled icons with the panel button at its
+  top ("Close the menu", "Open the menu"); the switcher is its tile alone, Message Rob is an icon, and the choice survives a
+  reload (`vz-portal-side`).
 
 ## Collected and the share page (portal fixes)
 
