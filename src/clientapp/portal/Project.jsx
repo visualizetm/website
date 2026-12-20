@@ -95,7 +95,7 @@ function Approval({ a }) {
         <Button icon="Check" onClick={() => setAsking(true)}>Approve</Button>
         <Button variant="secondary" onClick={() => openSheet('change', { area: `ap:${a.id}` })}>Ask for a change</Button>
       </div>
-      <ConfirmDialog open={asking} onClose={() => setAsking(false)} onConfirm={async () => { const ok = await approve(); if (ok) setAsking(false); }} title={`Approve ${a.label}?`} body="This one is final: once it goes, I start on it." confirmLabel="Yes, approve it" cancelLabel="Not yet" />
+      <ConfirmDialog className="pa-dialog" open={asking} onClose={() => setAsking(false)} onConfirm={async () => { const ok = await approve(); if (ok) setAsking(false); }} title={`Approve ${a.label}?`} body="This one is final: once it goes, I start on it." confirmLabel="Yes, approve it" cancelLabel="Not yet" />
     </li>
   );
 }
@@ -156,7 +156,7 @@ export default function Project({ only = null }) {
         <Section id="site" title="Your website" mod="site_changes">
           <p className="pa-line pa-url">{site.replace(/^https?:\/\//, '').replace(/\/$/, '')}</p>
           <div className="pa-actions">
-            <Button href={site} target="_blank" rel="noreferrer" iconEnd="LinkExternal01">Visit site</Button>
+            <Button variant="secondary" href={site} target="_blank" rel="noreferrer" iconEnd="LinkExternal01">Visit site</Button>
             <Button variant="secondary" onClick={() => openSheet('change', { area: 'website' })}>Request a change</Button>
           </div>
           {recent.length > 0 && (

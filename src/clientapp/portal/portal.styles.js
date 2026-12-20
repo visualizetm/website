@@ -394,4 +394,7 @@ export const portalStyles = `
   @media (prefers-reduced-motion: reduce) { .pa-switch-btn:active, .pa-arrow:active .pa-arrow-dot, .pa-you-av:active, .pa-biz:has(.pa-biz-btn:active), .pa-task-hit:active .pa-task-box { transform: none; } .pa-arrow-dot { transition: none; } }
   [data-v-motion='reduce'] .pa-switch-btn:active, [data-v-motion='reduce'] .pa-arrow:active .pa-arrow-dot, [data-v-motion='reduce'] .pa-you-av:active, [data-v-motion='reduce'] .pa-biz:has(.pa-biz-btn:active), [data-v-motion='reduce'] .pa-task-hit:active .pa-task-box { transform: none; }
   .pa-root .v-btn--primary, .pa-root .v-ibtn--primary, .v-sheet.pa-sheet .v-btn--primary { box-shadow: none; }
+  /* Sheets and dialogs in the portal (portaled to the body, so marked pa-sheet and pa-dialog): no shadow on dark, the raised
+     surface step instead. The kit's default stays for the CRM. */
+  .v-sheet.pa-sheet, .v-modal.pa-dialog { box-shadow: none; background: var(--v-surface-2); }
 `;

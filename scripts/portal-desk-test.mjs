@@ -187,6 +187,20 @@ console.log('\n# side menu');
 }
 
 /* A sheet on a computer: a centered dialog of 520, Escape closes it, focus goes back. */
+console.log('\n# one primary on Project');
+{
+  /* One primary per screen: Approve stays filled, Visit site is secondary (portal revamp follow up). */
+  const { ctx, page: p } = await session(1440, { client: 'prtlTESTtoken0123456789abcd' });
+  await go(p, '/app/project');
+  await p.locator('.pa-appr').first().waitFor({ timeout: 8000 }).catch(() => {});
+  await wait(p, 600);
+  const filled = await p.locator('.pa-main .v-btn--primary:not(.pa-msg)').evaluateAll(els => els.filter(e => e.offsetParent).map(e => e.textContent.trim()));
+  const visit = await p.locator('.pa-main a.v-btn', { hasText: 'Visit site' }).first().getAttribute('class').catch(() => '');
+  ok(filled.includes('Approve') && !filled.includes('Visit site'), `Approve is filled and Visit site is not (filled: ${filled.join(', ') || 'none'}) [primary]`);
+  ok(/v-btn--secondary/.test(visit || ''), `Visit site is secondary (${visit || 'not found'}) [primary]`);
+  await ctx.close();
+}
+
 console.log('\n# dialog');
 {
   const { ctx, page: p } = await session(1440);
@@ -198,8 +212,9 @@ console.log('\n# dialog');
   const sheet = p.locator('.v-sheet').first();
   const b = await box(sheet);
   ok(b && Math.round(b.width) === 520 && Math.abs(b.x + b.width / 2 - 720) < 2, `a centered dialog of 520 (${b ? Math.round(b.width) : 0}) [dialog]`);
-  const shadow = await sheet.evaluate(el => getComputedStyle(el).boxShadow).catch(() => 'none');
-  ok(shadow && shadow !== 'none', 'with a shadow (only sheets and dialogs carry one) [dialog]');
+  /* No shadow on dark (polish rules): the portal's sheet is the raised surface step, --v-surface-2, with no box-shadow. */
+  const look = await sheet.evaluate(el => { const probe = document.createElement('div'); probe.style.background = 'var(--v-surface-2)'; el.appendChild(probe); const want = getComputedStyle(probe).backgroundColor; probe.remove(); const cs = getComputedStyle(el); return { shadow: cs.boxShadow, bg: cs.backgroundColor, want }; }).catch(() => null);
+  ok(look && look.shadow === 'none' && look.bg === look.want, `no shadow, the raised surface instead (${look ? `${look.shadow}, ${look.bg} vs ${look.want}` : 'no sheet'}) [dialog]`);
   await shot(p, 'dialog', 1440);
   await p.keyboard.press('Escape'); await wait(p, 600);
   ok(await count(p.locator('.v-sheet')) === 0, 'Escape closes it [dialog]');

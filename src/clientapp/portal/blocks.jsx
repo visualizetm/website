@@ -326,7 +326,7 @@ function TeamLinkCard({ f, primary }) {
           {needPin && <p className="pa-line">{C.newPinLine}</p>}
         </>
       )}
-      <ConfirmDialog open={ask} onClose={() => setAsk(false)} onConfirm={newPin} title={C.newPinAsk} body={C.newPinBody} confirmLabel={C.newPin} icon="RefreshCw01" />
+      <ConfirmDialog className="pa-dialog" open={ask} onClose={() => setAsk(false)} onConfirm={newPin} title={C.newPinAsk} body={C.newPinBody} confirmLabel={C.newPin} icon="RefreshCw01" />
     </Card>
     </>
   );

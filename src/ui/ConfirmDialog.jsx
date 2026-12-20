@@ -14,15 +14,16 @@ import Button from './Button';
  * @param {string} [props.cancelLabel='Cancel']
  * @param {boolean} [props.danger]
  * @param {string|Function} [props.icon] confirm button icon (Trash01 by default when danger)
+ * @param {string} [props.className] extra class on the dialog box (the client portal's pa-dialog)
  */
-export default function ConfirmDialog({ open, onClose, onConfirm, title, body, confirmLabel = 'Confirm', cancelLabel = 'Cancel', danger = false, icon }) {
+export default function ConfirmDialog({ open, onClose, onConfirm, title, body, confirmLabel = 'Confirm', cancelLabel = 'Cancel', danger = false, icon, className = '' }) {
   const [busy, setBusy] = useState(false);
   const confirm = async () => {
     setBusy(true);
     try { await onConfirm?.(); } finally { setBusy(false); }
   };
   return (
-    <Modal open={open} onClose={onClose} title={title} description={body} danger={danger} closeButton={false}
+    <Modal open={open} onClose={onClose} title={title} description={body} danger={danger} closeButton={false} className={className}
       footer={<>
         <Button variant="ghost" onClick={onClose} disabled={busy}>{cancelLabel}</Button>
         <Button variant={danger ? 'danger' : 'primary'} icon={icon ?? (danger ? Trash01 : undefined)} onClick={confirm} loading={busy} data-autofocus>{confirmLabel}</Button>
