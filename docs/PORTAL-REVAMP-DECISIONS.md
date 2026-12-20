@@ -143,3 +143,5 @@ mockup is silent.
 72. **regression 25a and 25c name Requests**: the admin's Home list and sidebar gained Requests in the custom forms job
     (448077c) and the regression's two exact lists never did, so it failed before this job. The lists stay exact, in order,
     with the one real row added; nothing in the admin shell changed here.
+73. **The feel audit's exit 1 is not this job's**: 1824 rows, 368 gaps, all on CRM screens (skeleton, fit, cls, entrance)
+    whose files this job did not change; the 112 client app rows are all ok. Earlier jobs log the same exit for the same reason.

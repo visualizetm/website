@@ -28,8 +28,9 @@ proof 2 of 2. layout-audit clean at every width; scene-audit Home and Projects c
 a11y: critical 0 and serious 0; it found two moderate items new with the frame (the page head outside main, the side note a
 second From Rob region), fixed in d2caa6e, after which the marketing and app rows show 0 of any impact. chrome 210 states,
 gesture 21 steps, empty 25 screens, 0 failures. regression failed 25a and 25c on a list that predates this job (Requests,
-decision 72); fixed in 80ba6ee, 118 steps, 0 failures. feel-audit (both themes, both motions): every client app row ok; its
-gaps are on Rob's side screens this job did not touch.
+decision 72); fixed in 80ba6ee, 118 steps, 0 failures. feel-audit (both themes, both motions, 1824 rows): exit 1 on 368
+gaps, as every recent job logs; all 112 client app rows are ok and every gap is on a CRM screen whose files this job never
+changed (it touched nothing under src/pages or src/components; decision 73).
 
 ## Next
 
