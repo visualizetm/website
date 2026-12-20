@@ -3,7 +3,7 @@ import { Button, Card, Icon } from '../../ui';
 import { safeHref } from '../../lib/safeUrl';
 import { appPath } from '../../lib/adminPaths';
 import { COPY } from '../../shared/copy';
-import { nextUpFrom, projectBar, shortDate, callTime, brandPrimary, callCardState, blockSpan } from '../../lib/portalApp';
+import { nextUpFrom, projectBar, shortDate, callTime, brandPrimary, callCardState, blockSpan, dueWords } from '../../lib/portalApp';
 import { usePortal, usePrimary, OverrideCtx, Section, BizBadge, BigMoney, SegBar, EmptyLine, bpStyle } from './parts';
 import { FormsCard } from '../forms/FormsHomeCard';
 import { useFormsList } from '../forms/formsData';
@@ -33,12 +33,8 @@ const C = COPY.clientApp.portal;
 const T = COPY.clientApp.tasks;
 const span = (ref) => blockSpan({ type: 'card', ref });
 
-/** Urgency in words: "Due Mon, Dec 21" for a date (yyyy-mm-dd, read at noon so no zone moves the day), else ''. */
-export const dueWords = (d) => {
-  if (!d) return '';
-  const t = new Date(`${d}T12:00:00`);
-  return Number.isNaN(t.getTime()) ? '' : C.dueOn(t.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }));
-};
+/** Urgency in words lives in src/lib/portalApp.js (`dueWords`), shared with Money so a day reads the same everywhere. */
+export { dueWords };
 
 /** The hero's count: 44px, tabular, with its words. The heading itself unless the card carries Rob's own title (then it is a
  *  line under that title). */
@@ -161,12 +157,18 @@ export default function Home({ only = null }) {
       </div>
       {rest.length > 0 && (
         <ul className="pa-list pa-hero-rows">
-          {rest.map((it, i) => (
-            <li key={it.key} className="pa-next" data-kind={it.kind}>
-              <span className="pa-next-text"><span className="pa-next-title">{it.title}</span>{metaOf(it) && <span className={`pa-row-line${it.pastDue ? ' is-late' : ''}`}>{metaOf(it)}</span>}</span>
-              {act(it, i + 1)}
-            </li>
-          ))}
+          {rest.map((it) => {
+            /* The hero has one button (the top item's); every other item is a whole row, the way Main's Needs you draws them. */
+            const inner = <><span className="pa-row-text"><span className="pa-row-title">{it.title}</span>{metaOf(it) && <span className={`pa-row-line${it.pastDue ? ' is-late' : ''}`}>{metaOf(it)}</span>}</span><Icon icon={it.kind !== 'approval' && it.kind !== 'pay' && it.url && safeHref(it.url) ? 'LinkExternal01' : 'ChevronRight'} size="var(--v-icon-sm)" className="pa-chev" /></>;
+            const label = [it.title, metaOf(it)].filter(Boolean).join(', ');
+            return (
+              <li key={it.key} className="pa-next" data-kind={it.kind}>
+                {it.kind !== 'approval' && it.kind !== 'pay' && it.url && safeHref(it.url)
+                  ? <a className="pa-row" href={safeHref(it.url)} target="_blank" rel="noreferrer" aria-label={label}>{inner}</a>
+                  : <button type="button" className="pa-row" aria-label={label} onClick={() => (it.kind === 'approval' ? go('/project') : it.kind === 'pay' ? openSheet('pay') : openSheet('message', { text: `About "${it.title}": ` }))}>{inner}</button>}
+              </li>
+            );
+          })}
         </ul>
       )}
     </Card>
@@ -178,9 +180,7 @@ export default function Home({ only = null }) {
         {reviewUrl && <Button variant="secondary" icon="Star01" onClick={() => go('/you')}>Leave a review</Button>}
       </div>
     </Section>
-  ) : full ? (
-    <Card as="section" className="pa-sec pa-caught-card" data-section="caught" aria-label={C.caughtUp}><EmptyLine icon="Check" line={C.caughtUp} /></Card>
-  ) : null;
+  ) : null; /* caught up: the page's own line under the title already says so, once ("You're all caught up.") */
 
   const call = show('meetings', 'book') && (meet || canBook) ? (
     <Section id="call" title="Your next call" mod={['meetings', 'book']} className="pa-call">

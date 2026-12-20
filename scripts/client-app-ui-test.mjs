@@ -94,7 +94,7 @@ for (const width of [390, 1280]) {
     ok(await ls(page, 'vz_app_id') === APP_IDENTIFIER && !JSON.stringify(await page.evaluate(() => ({ ...localStorage }))).includes(APP_CODE), 'the phone or email is kept on the device, the code never is');
     await go(page, '/app');
     ok(await until(page, '.pa-root[data-tab="home"] .pa-hello'), 'a reload stays signed in');
-    await page.getByRole('button', { name: 'You', exact: true }).click();
+    await page.getByRole('button', { name: 'You', exact: true }).first().click(); // a computer draws You twice: the side menu's row and the top bar's avatar
     await until(page, '.pa-root[data-tab="you"]');
     await page.locator('[data-section="settings"] .pa-row').click();
     ok(await until(page, '.ca-page') && /\/app\/settings$/.test(page.url()) && /Signed in as Damian/.test(await page.locator('.ca-who').innerText()), 'Settings opens from the panel and says who is signed in');

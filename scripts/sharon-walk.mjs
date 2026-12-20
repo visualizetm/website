@@ -187,7 +187,7 @@ for (const width of [390, 1440]) {
      screen's one filled primary (decision 6), so Add to calendar draws secondary there. */
   const callCard = p.locator('[data-call-phase]').first();
   ok(await callCard.getAttribute('data-call-phase').catch(() => '') === 'early' && await count(callCard.locator('[data-action="ics"]')) === 1 && await count(callCard.locator('.v-btn--primary')) === 0 && await callCard.locator('[data-action="join"]').first().isDisabled().catch(() => false) && /Opens 10 min before/.test(await text(callCard)) && /Google Meet · 30 min/.test(body) && await count(p.locator('.pa-col .v-btn--primary:not(.pa-msg)')) === 1, 'the call is days out: Add to calendar, Join waiting with Opens 10 min before, Google Meet · 30 min, and Needs you holds the one primary');
-  if (desk) ok(await count(p.locator('.pa-side')) === 1 && /Thomas Trucking/.test(await text(p.locator('.pa-side'))), 'the sidebar with both businesses');
+  if (desk) ok(await count(p.locator('.pa-side')) === 1 && await count(p.locator(`.pa-side [data-side-biz="${HOME}"]`)) === 1 && await count(p.locator(`.pa-side [data-side-biz="${TRUCK}"]`)) === 1 && /Thomas Trucking/.test(await text(p.locator('.pa-side'))), 'the sidebar with both businesses (a Needs you row each)');
   await shot(p, 'main', width);
   {
     /* Rob's preview of her Main: the same next call, the same Add to calendar, and nothing posted. */
@@ -223,9 +223,19 @@ for (const width of [390, 1440]) {
     ok(/-h$/.test(focused) && (await text(inl.locator(`#${focused}`))) === 'Business questions', `and its title takes the focus (${focused})`);
   }
 
-  await go(p, `/app/b/${TRUCK}`);
+  /* Portal revamp 2: she gets to her trucking business through the switcher (a menu on a computer, a sheet on a phone), the way
+     she would, not by URL: All businesses first, then her two shown businesses, and a pick opens it. */
+  await go(p, '/app');
+  await p.locator('.pa-root[data-portal="main"]').waitFor({ timeout: 10000 }).catch(() => {});
+  await p.waitForTimeout(900);
+  await p.locator('[data-switcher="button"]:visible').first().click().catch(() => {});
+  await p.locator('[data-switcher="menu"]:visible').first().waitFor({ timeout: 4000 }).catch(() => {});
+  const picks = await p.locator('[data-switcher="menu"]:visible [role="menuitemradio"]').evaluateAll(els => els.map(e => e.getAttribute('data-biz'))).catch(() => []);
+  ok(picks.join(',') === `all,${HOME},${TRUCK}`, `the switcher lists All businesses and her two businesses (${picks.join(',')})`);
+  await p.locator(`[data-switcher="menu"]:visible [data-biz="${TRUCK}"]`).first().click().catch(() => {});
   await p.locator('.pa-root[data-portal="business"]').waitFor({ timeout: 10000 }).catch(() => {});
   await p.waitForTimeout(1200);
+  ok(new URL(p.url()).pathname === `/app/b/${TRUCK}` && /Thomas Trucking/.test(await text(p.locator('[data-switcher="button"]:visible'))), `a pick opens her trucking business, named in the switcher (${new URL(p.url()).pathname})`);
   const steps = p.locator('.pa-steps-bar .pa-step');
   ok(await count(steps) === 3 && /Step 2 of 3/.test(await text(p.locator('.pa-root'))) && /Insurance/.test(await text(p.locator('.pa-steps-now'))), 'trucking Home: the Steps bar, Step 2 of 3, Insurance');
   const col = p.locator('[data-collect="true"]');
@@ -319,8 +329,9 @@ for (const width of [390, 1440]) {
     ok(sb && sb.height >= 44 && await rowsSec.first().getAttribute('aria-controls').catch(() => '') !== '', `each section is a 44px button row with aria-controls (${sb ? Math.round(sb.height) : 'none'})`);
     if (width >= 1024) {
       const qw = await inl.locator('.fm-sec-body:not([hidden]) input, .fm-sec-body:not([hidden]) textarea').first().boundingBox().catch(() => null);
-      const inMain = await inl.first().evaluate(e => e.closest('[data-col]')?.getAttribute('data-col') || '').catch(() => '');
-      ok(inMain === 'left' && qw && qw.width <= 640, `on a computer the form takes the main column, its questions one column 640px at most (${inMain}, ${qw ? Math.round(qw.width) : 'none'}px)`);
+      /* Portal revamp 2: the grid replaced the two columns; a form spans two of the three (the main share), its questions still one column. */
+      const inMain = await inl.first().evaluate(e => e.closest('[data-span]')?.getAttribute('data-span') || '').catch(() => '');
+      ok(inMain === '2' && qw && qw.width <= 640, `on a computer the form takes two of the grid's three columns, its questions one column 640px at most (span ${inMain}, ${qw ? Math.round(qw.width) : 'none'}px)`);
     }
     const A1 = `Thomas Trucking LLC ${width}`; const A2 = 'Since 2014'; const A3 = '4 trucks, 6 trailers';
     await inl.getByLabel(/^Business name, exactly/).first().fill(A1).catch(() => {});

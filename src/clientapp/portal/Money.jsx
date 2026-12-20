@@ -3,6 +3,7 @@ import { Button, Icon, SegmentedControl } from '../../ui';
 import { COPY } from '../../shared/copy';
 import { RETAINERS, money } from '../../shared/pricing';
 import { usePortal, usePrimary, Section, TabEmpty, BigMoney, SegBar } from './parts';
+import { dayWords, dueWords } from '../../lib/portalApp';
 
 /* Money (portal revamp 2): Paid and Due now as two cards (side by side on a computer), each a label and the big figure; Due now
  * carries Pay, which opens the pay sheet. Then Payments: All, Paid and Due over one row per sent invoice (its amount and state in
@@ -12,15 +13,6 @@ import { usePortal, usePrimary, Section, TabEmpty, BigMoney, SegBar } from './pa
 const C = COPY.clientApp.portal;
 const STATUS_WORD = { paid: 'Paid', 'past-due': 'Past due', sent: 'Due', due: 'Due', draft: 'Not sent' };
 
-/** A due day ('YYYY-MM-DD') in words: "Mon, Dec 21". Anything else is ''. */
-function dayWords(ymd) {
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(ymd || ''));
-  if (!m) return '';
-  const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
-  return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
-}
-/** Urgency in words, the colour only backing it up: "Due Mon, Dec 21", "Past due since Mon, Dec 21". */
-const dueWords = (ymd, late) => { const d = dayWords(ymd); return d ? (late ? `Past due since ${d}` : `Due ${d}`) : (late ? 'Past due' : ''); };
 const TILE = { paid: 'CheckCircle', 'past-due': 'AlertTriangle' };
 
 export default function Money({ only = null }) {

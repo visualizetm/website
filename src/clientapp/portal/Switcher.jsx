@@ -15,11 +15,15 @@ import { Tile } from './parts';
  * Test hooks: data-switcher="button" | "plain" | "menu", and data-biz="<id>" or "all" on each item. */
 const S = COPY.clientApp.switcher;
 
-/** The items: All businesses first (two or more businesses only), then the businesses in the door's order. */
-export function switcherItems(businesses = []) {
+/** The items: All businesses first (two or more businesses only), then the businesses in the door's order. With `multi` (the
+ *  Main portal shows) All businesses needs no data, so it leads even before the Main read has landed (or when it failed), with
+ *  the place she is on beside it: the menu is never empty and never a dead end. */
+export function switcherItems(businesses = [], { multi = false, current = '', place = null } = {}) {
   const list = Array.isArray(businesses) ? businesses.filter(b => b && b.id) : [];
-  if (list.length < 2) return list.map(b => ({ id: String(b.id), look: b.look || null, name: b.look?.short || 'Business', count: Number(b.needsCount) || 0 }));
-  return [{ id: 'all', all: true, name: S.all, count: 0 }, ...list.map(b => ({ id: String(b.id), look: b.look || null, name: b.look?.short || 'Business', count: Number(b.needsCount) || 0 }))];
+  const rows = list.map(b => ({ id: String(b.id), look: b.look || null, name: b.look?.short || 'Business', count: Number(b.needsCount) || 0 }));
+  if (!multi && list.length < 2) return rows;
+  if (!rows.length && current && current !== 'all' && place) rows.push({ id: String(current), look: place.look || null, name: place.name || 'Business', count: 0 });
+  return [{ id: 'all', all: true, name: S.all, count: 0 }, ...rows];
 }
 
 /** The rail's tile: the same tile, but initials drawn by the stylesheet (::before from data-initials), so the button holds no text
@@ -78,11 +82,12 @@ function SwitchList({ items, current, onPick, onTab }) {
  * @param {'menu'|'sheet'} [props.mode='menu'] a menu under it (computer) or a bottom sheet (phone and tablet)
  * @param {boolean} [props.rail=false] the side menu's rail: the tile alone
  * @param {(path: string) => void} props.goApp
+ * @param {() => void} [props.onOpen] told when it opens, so a Main read that has not landed can be asked again
  */
-export default function Switcher({ place, businesses = [], current = '', multi = false, mode = 'menu', rail = false, goApp, className = '' }) {
+export default function Switcher({ place, businesses = [], current = '', multi = false, mode = 'menu', rail = false, goApp, onOpen, className = '' }) {
   const [open, setOpen] = useState(false);
   const btnRef = useRef(null);
-  const items = switcherItems(businesses);
+  const items = switcherItems(businesses, { multi, current, place });
   const name = place?.name || '';
   const close = useCallback(() => { setOpen(false); btnRef.current?.focus?.({ preventScroll: true }); }, []);
   /* The menu (computer): Escape closes it and is never also Back (the portal's Escape on a focused screen reads defaultPrevented). */
@@ -119,8 +124,8 @@ export default function Switcher({ place, businesses = [], current = '', multi =
   const list = <SwitchList items={items} current={current} onPick={pick} onTab={mode === 'menu' ? close : null} />;
   return (
     <>
-      <button ref={btnRef} type="button" className={`pa-switch pa-switch-btn ${className}`.trim()} data-switcher="button" aria-haspopup="menu" aria-expanded={open}
-        onClick={() => setOpen(o => !o)} {...(rail ? { 'aria-label': name, title: name } : {})}>
+      <button ref={btnRef} type="button" className={`pa-switch pa-switch-btn ${className}`.trim()} data-switcher="button" aria-haspopup={mode === 'sheet' ? 'dialog' : 'menu'} aria-expanded={open}
+        onClick={() => { if (!open) onOpen?.(); setOpen(o => !o); }} {...(rail ? { 'aria-label': name, title: name } : {})}>
         {tile}
         {!rail && <><span className="pa-switch-name">{name}</span><Icon icon="ChevronSelectorVertical" size={18} className="pa-switch-chev" /></>}
       </button>

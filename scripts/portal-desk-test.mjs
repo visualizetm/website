@@ -76,22 +76,29 @@ for (const width of [390, 768, 1023, 1024, 1440]) {
     ok(await count(side) === 1 && sb && Math.round(sb.width) === 264, `the sidebar, 264 wide (${sb ? Math.round(sb.width) : 0}) [sidebar]`);
     ok(await count(p.locator('.pa-root .sh-tabs:visible, .pa-root .pa-fab:visible')) === 0, 'no tab bar and no Fab [sidebar]');
     const st = await text(side);
-    ok(/Sharon/.test(st) && /Home/.test(st) && /Businesses/.test(st) && /Legacy Therapy/.test(st) && /Thomas Trucking/.test(st), 'the name, Home (two businesses), Businesses with each one [sidebar]');
-    ok(await count(side.getByRole('button', { name: 'Message Rob' })) + await count(side.getByRole('link', { name: 'Message Rob' })) >= 1 && /Settings/.test(st) && /Sign out/.test(st), 'Message Rob, Settings and Sign out at the foot [sidebar]');
+    /* Portal revamp 2: the switcher heads the side menu (All businesses on Main), then the pages, then Needs you with a row per
+       shown business; Settings and Sign out moved to You, which the side menu opens. */
+    ok(/All businesses/.test(await text(side.locator('[data-switcher="button"]'))) && /Home/.test(st) && /Needs you/.test(st) && await count(side.locator('[data-side-biz="L40"]')) === 1 && await count(side.locator('[data-side-biz="L41"]')) === 1 && /Legacy Therapy/.test(st) && /Thomas Trucking/.test(st), 'the switcher on All businesses, Home, Needs you with a row for each business [sidebar]');
+    ok(await count(side.getByRole('button', { name: 'Message Rob' })) + await count(side.getByRole('link', { name: 'Message Rob' })) >= 1 && await count(side.locator('.pa-side-you')) === 1 && !/Sign out/.test(st), 'Message Rob and You at the foot, Sign out on You only [sidebar]');
     ok(await count(side.locator('[aria-current="page"]')) === 1, 'the current place carries aria-current [sidebar]');
     const top = p.locator('.pa-desk-top');
     const tb = await box(top);
-    /* Portal UX fixes: one primary per screen, so the top bar holds the title alone; Message Rob lives in the sidebar. */
-    ok(await count(top) === 1 && tb && Math.round(tb.height) === 64 && await count(top.locator('button, a')) === 0 && await count(p.locator('.pa-side .pa-msg')) === 1, `the top bar, 64 tall, the title alone, Message Rob in the sidebar (${tb ? Math.round(tb.height) : 0}) [sidebar]`);
-    const fs = await top.locator('h1').first().evaluate(el => parseFloat(getComputedStyle(el).fontSize)).catch(() => 0);
-    ok(fs === 30, `the title at 30 (${fs}) [sidebar]`);
+    /* Portal revamp 2: one primary per screen, so the top bar holds the breadcrumb and two icon controls only (Alerts and You),
+       never a filled button; Message Rob lives in the sidebar. The page title moved under the bar at 34. */
+    const topCtl = await top.locator('button, a').evaluateAll(els => els.map(e => e.getAttribute('aria-label') || '')).catch(() => []);
+    ok(await count(top) === 1 && tb && Math.round(tb.height) === 64 && topCtl.length === 2 && topCtl.includes('Alerts') && await count(top.locator('.v-btn--primary')) === 0 && await count(top.locator('nav[aria-label="Breadcrumb"]')) === 1 && await count(p.locator('.pa-side .pa-msg')) === 1, `the top bar, 64 tall, the breadcrumb, Alerts and You alone, Message Rob in the sidebar (${tb ? Math.round(tb.height) : 0}, ${topCtl.join(', ')}) [sidebar]`);
+    const fs = await p.locator('.pa-page-head h1').first().evaluate(el => parseFloat(getComputedStyle(el).fontSize)).catch(() => 0);
+    ok(fs === 34 && await count(p.locator('.pa-root h1:visible')) === 1, `the page title at 34, one h1 (${fs}) [sidebar]`);
     const col = await box(p.locator('.pa-col'));
     ok(col && col.width <= 1040 + 1, `the content at most 1040 wide (${col ? Math.round(col.width) : 0}) [sidebar]`);
     await shot(p, 'main', width);
-    await click(side.getByText('Thomas Trucking'));
+    await click(side.locator('[data-side-biz="L41"]'));
     await wait(p, 900);
-    ok(/\/app\/b\/L41/.test(p.url()) && await count(side.locator('.pa-side-tabs, [data-side-tabs]')) >= 1, 'a business opens with its tabs nested under it [sidebar]');
-    ok(await count(p.locator('.pa-cols')) === 1 && await count(p.locator('.pa-cols [data-col="right"] [data-block="steps"], .pa-cols [data-col="right"] .pa-steps')) >= 1, 'two columns, the steps on the right [sidebar]');
+    /* Portal revamp 2: a business row in Needs you switches to it; the switcher names it and its pages list once, no nested tabs. */
+    ok(/\/app\/b\/L41/.test(p.url()) && /Thomas Trucking/.test(await text(side.locator('[data-switcher="button"]'))) && await count(side.locator('.pa-side-tab')) >= 2 && await count(side.locator('.pa-side-tabs')) === 1, 'a Needs you row opens that business, named in the switcher, its pages listed once [sidebar]');
+    /* The grid replaced the two columns: the steps take one column of three, the form two, side by side or wrapped by type. */
+    const spanOfSel = (q) => p.locator(q).first().evaluate(el => { const it = el.closest('[data-span]'); return it ? it.getAttribute('data-span') : ''; }).catch(() => '');
+    ok(await count(p.locator('.pa-cols')) === 0 && await count(p.locator('.pa-grid [data-span]')) >= 3 && await spanOfSel('[data-block="steps"], .pa-steps') === '1', 'a three column grid, the steps one column wide [sidebar]');
     await shot(p, 'biz', width);
   } else {
     ok(await count(side) === 0, 'no sidebar under 1024 [sidebar]');

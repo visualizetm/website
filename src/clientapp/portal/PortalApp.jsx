@@ -161,12 +161,16 @@ function Portal({ api = '/api/portal', base = '', root = base, hasMain = false, 
   const [acct, setAcct] = useState(() => (mainApi ? cached(mainApi)?.account || null : null));
   /* The switcher lists the account's businesses at every width (the side menu on a computer, the sheet on a phone), so a business
      page reads the Main portal's door once whatever the width: the same read a computer always made. */
+  const [acctTry, setAcctTry] = useState(0);
   useEffect(() => {
     if (!mainApi || acct) return undefined;
     let live = true;
     fetch(mainApi, { cache: 'no-store', credentials: 'same-origin' }).then(r => (r.ok ? r.json() : null)).then(d => { if (live && d?.account) { if (!readOnly) LAST.set(mainApi, d); setAcct(d.account); } }).catch(() => {});
     return () => { live = false; };
-  }, [mainApi, acct, readOnly]);
+  }, [mainApi, acct, readOnly, acctTry]);
+  /* Opening the switcher before that read landed (or after it failed) asks once more; the menu still offers All businesses and the
+     place she is on meanwhile, so it is never a dead end. */
+  const retryAcct = useCallback(() => { if (mainApi && !acct) setAcctTry(n => n + 1); }, [mainApi, acct]);
   const account = data?.account || acct;
   const bizId = (/\/b\/([A-Za-z0-9_-]{1,64})/.exec(base) || [])[1] || '';
   /* The business colour drives the strip, the badge, the current tab and steps; the primary button only when white reads on it. */
@@ -219,7 +223,7 @@ function Portal({ api = '/api/portal', base = '', root = base, hasMain = false, 
       <div className={`lay-root pa-root${focused ? ' is-focused' : ''}`} data-v-type="crm" data-v-theme="dark" data-chrome={chrome} data-tab={rel === '/you' ? 'you' : tab} data-preview={readOnly ? 'true' : undefined}
         data-portal={data?.account ? 'main' : look ? 'business' : undefined} data-tabs={tabs.length >= 2 ? undefined : 'one'} data-brand={brand ? 'true' : undefined} data-primary={primary ? 'brand' : 'kit'} style={rootStyle}>
         {wide && (
-          <Side place={place} businesses={account?.businesses || []} current={current} multi={multi} atYou={rel === '/you'} tabs={tabs} tab={tab}
+          <Side place={place} businesses={account?.businesses || []} current={current} multi={multi} onSwitchOpen={retryAcct} atYou={rel === '/you'} tabs={tabs} tab={tab}
             feed={groups.byId?.home?.feed?.[0] || null} go={go} goApp={goApp} onMessage={() => openSheet('message')} />
         )}
         <div className={`pa-col${look && hasMain ? ' pa-col--push' : ''}`} key={base}>
@@ -242,7 +246,7 @@ function Portal({ api = '/api/portal', base = '', root = base, hasMain = false, 
           )}
           {!focused && !wide && (
             <header className="pa-phone-top">
-              <Switcher place={place} businesses={account?.businesses || []} current={current} multi={multi} mode="sheet" goApp={goApp} className="pa-top-switch" />
+              <Switcher place={place} businesses={account?.businesses || []} current={current} multi={multi} onOpen={retryAcct} mode="sheet" goApp={goApp} className="pa-top-switch" />
               <YouButton client={client} go={go} />
             </header>
           )}
@@ -261,7 +265,7 @@ function Portal({ api = '/api/portal', base = '', root = base, hasMain = false, 
           )}
           {!online && <p className="pa-offline" role="status">{offlineLine(LAST_AT.get(api))}</p>}
           <main key={rel} className="pa-main" aria-label={pageWord}>
-            <Reveal className="pa-screen">{body}</Reveal>
+            {readOnly ? <div className="pa-screen">{body}</div> : <Reveal className="pa-screen">{body}</Reveal>}
           </main>
         </div>
         <TabBar tabs={tabs.length >= 2 ? tabs : []} activeId={tab} counts={{}} countsLoading={false} onGo={(id) => go(tabs.find(t => t.id === id)?.path || '/')} hidden={focused || wide}

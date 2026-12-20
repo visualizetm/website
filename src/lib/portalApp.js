@@ -229,7 +229,6 @@ export function splitMoney(text) {
 
 /* The Home grid on a computer: three columns, each block spanning what its type sets, never placed by hand. Rob's order holds; a
    type the grid does not know spans one column. On a phone every block is one column, in the same order. */
-export const GRID_COLS = 3;
 const TYPE_SPAN = { heading: 3, text: 3, divider: 3, businesses: 3, needs: 2, form: 2, picture: 2, steps: 1, button: 1, tasks: 1, projects: 1 };
 /* Home's own cards read the same table by their own ref: an ask, the forms card, the quick actions and From Rob are one column
    each, so a review ask (two) and one ask fill a row. */
@@ -241,3 +240,14 @@ export const blockSpan = (b) => {
   const n = b.type === 'card' ? CARD_SPAN[b.ref] : TYPE_SPAN[b.type];
   return n === 2 || n === 3 ? n : 1;
 };
+
+/** A due day ('YYYY-MM-DD') in words, always en-US and read at local noon so no zone moves the day: "Mon, Dec 21". Else ''. */
+export function dayWords(ymd) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(ymd || ''));
+  if (!m) return '';
+  const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12);
+  return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+}
+/** Urgency in words, the colour only backing it up (Home, Needs you and Money share it): "Due Mon, Dec 21", "Past due since
+ *  Mon, Dec 21", "Past due" with no day, else ''. */
+export const dueWords = (ymd, late = false) => { const d = dayWords(ymd); return d ? (late ? `Past due since ${d}` : `Due ${d}`) : (late ? 'Past due' : ''); };

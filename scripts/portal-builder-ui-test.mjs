@@ -224,15 +224,17 @@ for (const width of [390, 1280]) {
   ok(P.writes.length === 0, `the previews posted nothing (${P.writes.map(w => `${w.method} ${new URL(w.url).pathname}`).join(' | ') || 0})`);
   await P.ctx.close();
 
-  /* Reduce motion: her blocks enter through the kit's Stagger, and under the OS setting (or Rob's in-app switch on his preview) the
-     entrance is 0ms (the kit's reduce rule leaves a 0.01ms animation, so moving means longer than 1ms), so every block is whole
-     on the first frame it is drawn. The same sample with motion on must see it playing,
-     so this check can fail. */
+  /* Reduce motion: her screen enters as one piece (portal revamp 2: the grid fades its container, the kit's Reveal on .pa-screen,
+     never block by block), and under the OS setting (or Rob's in-app switch on his preview) the entrance is 0ms (the kit's reduce
+     rule leaves a 0.01ms animation, so moving means longer than 1ms), so every block is whole on the first frame it is drawn. A
+     block counts as faded when it or anything above it inside the screen is under full opacity. The same sample with motion on
+     must see the screen playing, so this check can fail. */
   const entrance = (p, sel) => p.waitForSelector(sel, { timeout: 8000, state: 'attached' }).then(() => p.evaluate((sel) => {
-    const root = document.querySelector(sel); const stack = root?.closest('.v-stagger') || root;
-    const items = [...(stack?.querySelectorAll(':scope > .v-stagger-item') || [])].filter(e => e.childElementCount);
-    const cs = items.map(e => getComputedStyle(e));
-    return { n: items.length, moving: cs.filter(c => parseFloat(c.animationDuration) * 1000 > 1 && c.animationName !== 'none').length, faded: cs.filter(c => parseFloat(c.opacity) < 1).length };
+    const root = document.querySelector(sel); const screen = root?.closest('.pa-screen') || root;
+    const items = [...(root?.querySelectorAll(':scope > .pa-gi') || [])].filter(e => e.childElementCount && getComputedStyle(e).display !== 'none');
+    const chain = (e) => { const out = []; for (let n = e; n && n !== screen.parentElement; n = n.parentElement) out.push(n); return out; };
+    const moves = (e) => { const c = getComputedStyle(e); return parseFloat(c.animationDuration) * 1000 > 1 && c.animationName !== 'none'; };
+    return { n: items.length, moving: items.filter(e => chain(e).some(moves)).length, faded: items.filter(e => chain(e).some(n => parseFloat(getComputedStyle(n).opacity) < 1)).length };
   }, sel)).catch(() => ({ n: 0, moving: -1, faded: -1 }));
   for (const [path, name] of [['/app', 'Main'], ['/app/b/L41', 'the business portal']]) {
     const M = await session(width, { client: PORTAL_ACCT_TOKEN }); await go(M.page, path); const on = await entrance(M.page, '.pa-stack[data-blocks]'); await M.ctx.close();
@@ -259,7 +261,7 @@ for (const width of [390, 1280]) {
     ok(nowSt.px === 17 && String(nowSt.w) === '600' && ofPx === 13 && nowFirst, `the current step reads at 17/600, Step n of m at 13 under it (${nowSt.px}/${nowSt.w}, ${ofPx})`);
     await go(M.page, '/app/b/L41/money'); await until(M.page, '[data-block="button"][data-action="message"]', 8000); await wait(M.page, 600);
     ok(await count(M.page.locator('[data-action="review"]')) === 0, 'Leave a review with no review link draws nothing on her side');
-    const ghosts = await M.page.locator('.pa-stack > .v-stagger-item').evaluateAll(els => els.filter(e => !e.children.length && e.getBoundingClientRect().height + parseFloat(getComputedStyle(e).marginTop || '0') > 0 && getComputedStyle(e).display !== 'none').length).catch(() => -1);
+    const ghosts = await M.page.locator('.pa-grid > .pa-gi').evaluateAll(els => els.filter(e => !e.children.length && e.getBoundingClientRect().height + parseFloat(getComputedStyle(e).marginTop || '0') > 0 && getComputedStyle(e).display !== 'none').length).catch(() => -1);
     ok(ghosts === 0, `a block that draws nothing leaves no gap (${ghosts} empty wrappers showing)`);
     await M.ctx.close();
     await go(rp, '/admin/clients/L40/portal'); await until(rp, '.ptb-prow[data-portal="L41"]', 8000); await click(rp.locator('.ptb-prow[data-portal="L41"]')); await until(rp, '.ptb-row[data-block="b1"]', 4000); await wait(rp, 400);

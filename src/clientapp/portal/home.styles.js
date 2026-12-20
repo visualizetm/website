@@ -24,6 +24,7 @@ export const homeStyles = `
 
   /* The hero. */
   .pa-hero { overflow: hidden; }
+  .pa-root .v-card.pa-hero { background: var(--v-surface-2); } /* raised one step above the other cards; the brand fill below replaces it */
   .pa-hero::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 4px; background: var(--pa-accent); }
   .pa-hero-eyebrow { margin: 0; font-size: var(--v-text-sm); line-height: var(--v-lh-sm); font-weight: var(--v-weight-semibold); color: var(--v-text-2); }
   .pa-hero-count { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--v-space-2); font-size: var(--v-text-lg); line-height: var(--v-lh-lg); font-weight: var(--v-weight-semibold); color: var(--v-text); }
@@ -36,14 +37,14 @@ export const homeStyles = `
   .pa-hero-act .v-btn { flex: 1 1 auto; }
   @media (min-width: 768px) { .pa-hero-act .v-btn { flex: 0 1 auto; } }
   .pa-hero .pa-need-top { padding: 0; border-radius: 0; background: none; }
-  .pa-hero-rows .pa-next { padding: var(--v-space-2) 0; }
+  .pa-hero-rows .pa-next { padding: 0; }
   /* Urgency is in the words (Past due); the colour only backs it up. */
   .pa-root .is-late { color: var(--v-status-danger-text); font-weight: var(--v-weight-semibold); }
   /* Filled with the business colour: white words (brandPrimary checked white at 4.5:1), the one primary white with ink words, a
      secondary drawn as a white outline, no accent bar. */
   .pa-root[data-primary='brand'] .pa-hero[data-fill='brand'] { background: var(--pa-primary); color: var(--v-text-on-red); }
   .pa-root[data-primary='brand'] .pa-hero[data-fill='brand']::before { display: none; }
-  .pa-root[data-primary='brand'] .pa-hero[data-fill='brand'] :is(.pa-hero-count, .pa-hero-eyebrow, .pa-hero-meta, .pa-hero-title, .pa-next-title, .pa-row-line, .pa-line, .is-late) { color: var(--v-text-on-red); }
+  .pa-root[data-primary='brand'] .pa-hero[data-fill='brand'] :is(.pa-hero-count, .pa-hero-eyebrow, .pa-hero-meta, .pa-hero-title, .pa-next-title, .pa-row-title, .pa-row-line, .pa-line, .pa-chev, .is-late) { color: var(--v-text-on-red); }
   .pa-root[data-primary='brand'] .pa-col .pa-hero[data-fill='brand'] .v-btn--primary:not(.pa-msg),
   .pa-root[data-primary='brand'] .pa-col .pa-hero[data-fill='brand'] .v-btn--primary:not(.pa-msg):hover:not(:disabled) { background: var(--v-text); border-color: var(--v-text); color: var(--v-text-inverse); }
   .pa-root[data-primary='brand'] .pa-col .pa-hero[data-fill='brand'] .v-btn--secondary,

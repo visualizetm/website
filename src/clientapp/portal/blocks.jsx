@@ -249,7 +249,7 @@ function CollectedBlock({ b, f, primary }) {
             {c.rows.slice(0, 5).map(r => (
               <li key={r.id} className="pa-quote">
                 <span className="pa-quote-i" aria-hidden="true">{initialsFromName(r.name || r.from)}</span>
-                <span className="pa-row-text"><span className="pa-quote-text">{r.quote || r.name}</span><span className="pa-row-line">{[r.name, r.from ? C.fromWho(r.from) : C.fromYou].filter(Boolean).join(', ')}</span></span>
+                <span className="pa-row-text">{r.quote ? <span className="pa-quote-text">{r.quote}</span> : <span className="pa-row-title">{r.name}</span>}<span className="pa-row-line">{[r.name, r.from ? C.fromWho(r.from) : C.fromYou].filter(Boolean).join(', ')}</span></span>
               </li>
             ))}
           </ul>

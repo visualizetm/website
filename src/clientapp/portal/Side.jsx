@@ -18,7 +18,7 @@ import Switcher from './Switcher';
 const T = COPY.clientApp.side;
 const store = () => { try { return window.localStorage; } catch { return null; } };
 
-export default function Side({ place, businesses = [], current = '', multi = false, atYou = false, tabs = [], tab = '', feed = null, go, goApp, onMessage }) {
+export default function Side({ place, businesses = [], current = '', multi = false, atYou = false, tabs = [], tab = '', feed = null, go, goApp, onMessage, onSwitchOpen }) {
   const [state, setState] = useState(() => readSide(store()));
   const rail = state === 'rail';
   const toggle = () => { const next = rail ? 'open' : 'rail'; setState(next); writeSide(store(), next); };
@@ -31,7 +31,7 @@ export default function Side({ place, businesses = [], current = '', multi = fal
   return (
     <aside className="pa-side" aria-label={T.menu} data-side-state={rail ? 'rail' : 'open'}>
       <div className="pa-side-top">
-        <Switcher place={place} businesses={list} current={current} multi={multi} mode="menu" rail={rail} goApp={goApp} className="pa-side-switch" />
+        <Switcher place={place} businesses={list} current={current} multi={multi} onOpen={onSwitchOpen} mode="menu" rail={rail} goApp={goApp} className="pa-side-switch" />
         <IconButton icon="LayoutLeft" label={rail ? T.open : T.close} title={rail ? T.open : T.close} tooltip={false} onClick={toggle} aria-expanded={!rail} data-side="toggle" className="pa-side-toggle" />
       </div>
       <nav className="pa-side-nav" aria-label={T.places}>

@@ -798,15 +798,14 @@ export const COPY = {
     },
     side: {
       close: 'Close the menu', open: 'Open the menu',
-      home: 'Home', businesses: 'Businesses', bizWaiting: (name, n) => `${name}, ${n} waiting`,
-      message: 'Message Rob', you: 'You', settings: 'Settings', signOut: 'Sign out', signingOut: 'Signing out',
+      bizWaiting: (name, n) => `${name}, ${n} waiting`,
+      message: 'Message Rob', you: 'You',
       /* The side menu of portal revamp 2: the pages, Needs you per business, the newest line From Rob. */
       places: 'Pages', needsYou: 'Needs you', fromRob: 'From Rob', alerts: 'Alerts', menu: 'Your app',
     },
     /* The business switcher (portal revamp 2): one button at the top left on a computer, the top bar's left on a phone. */
     switcher: {
       all: 'All businesses', sheetTitle: 'Your businesses', menu: 'Switch business',
-      open: (name) => `${name}, switch business`,
       waiting: (name, n) => `${name}, ${n} waiting`,
     },
     reviewAsk: {
@@ -824,9 +823,9 @@ export const COPY = {
     },
     portal: {
       allSet: "You're all set", allSetLine: "Nothing needs you right now. I'll put it here the moment something does.",
-      projectEmpty: 'No project on the go', projectEmptyLine: "When we start one, you'll see every step here.",
-      moneyEmpty: 'Nothing to pay', moneyEmptyLine: 'Every invoice I send you shows up here.',
-      filesEmpty: 'No files yet', filesEmptyLine: "Your files land here as I finish them.",
+      projectEmpty: 'No project on the go',
+      moneyEmpty: 'Nothing to pay',
+      filesEmpty: 'No files yet',
       feedEmpty: "Nothing new from me yet. I'll post here as things move.",
       failed: 'That did not load', failedLine: 'Check the connection and try again.',
       expired: 'This link expired.', expiredLine: "Message me and I'll send you a new one.",
@@ -844,8 +843,8 @@ export const COPY = {
       askAbout: (plan) => `Hi Rob, I would like to hear more about ${plan}.`,
       preview: 'Preview as the client. Nothing here changes anything.',
       /* The portal builder: the Main portal, a business portal, its blocks and the pay sheet. */
-      caughtUp: 'You are all caught up.', caughtUpLine: "I'll put it here the moment something needs you.",
-      needsYou: 'Needs you', businesses: 'Your businesses', allBusinesses: 'All businesses',
+      caughtUp: "You're all caught up.",
+      needsYou: 'Needs you', businesses: 'Your businesses',
       forYou: 'For you', working: 'What I am working on', projects: 'Your projects',
       payCard: 'Pay with card or Apple Pay', payOther: 'For Zelle, Cash App or Venmo, I mark it paid as soon as it lands.',
       tickedUndo: (t) => `Done: ${t}.`, untickedUndo: (t) => `Not done: ${t}.`,

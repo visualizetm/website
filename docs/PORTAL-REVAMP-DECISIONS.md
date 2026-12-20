@@ -91,3 +91,50 @@ mockup is silent.
 50. **The project card shows the current stage**, then "Step n of m · project name", over the segmented bar.
 51. **A business card** is its tile and arrow on top, then name, status line and the needs pill; the status line is kept.
 52. **BizHead is gone**; the frame's page head carries the greeting and the line.
+
+## Milestone 5: tests changed because the look changed (each as strong as before)
+
+53. **portal-desk-test, the sidebar's contents**: "the name, Home, Businesses with each one" became "the switcher on All
+    businesses, Home, Needs you with a row for each business" (both rows by `data-side-biz`, both names). "Settings and Sign
+    out at the foot" became "Message Rob and You at the foot, Sign out on You only" (it now also fails if Sign out comes back).
+54. **portal-desk-test, the top bar**: "no button or link in the bar" became "exactly two controls, Alerts and You, no filled
+    button, the breadcrumb", so one primary per screen still holds and an extra control still fails. The title check moved
+    to the page head at 34 with exactly one visible h1 (was the bar's h1 at 30).
+55. **portal-desk-test, a business**: the nested tabs check became "a Needs you row opens that business, named in the
+    switcher, its pages listed once"; "two columns, the steps on the right" became "a three column grid, the steps one column
+    wide" (no `.pa-cols` left, the steps' grid item spans 1).
+56. **sharon-walk**: the form's column check reads the grid item's span (2 of 3) instead of `data-col="left"`, with the same
+    640px question width; the sidebar check names both Needs you rows; and she now reaches her trucking business through the
+    switcher (two new checks: the list is All businesses then her two businesses, and a pick opens it), not by URL.
+57. **portal-builder-ui-test, the entrance**: the blocks no longer stagger one by one, the screen enters as one piece. The
+    check now samples every grid item and counts it moving or faded when it or anything above it in the screen is, so motion
+    on must still see them move and Reduce motion must still see none moving and none faded. The ghost check reads
+    `.pa-grid > .pa-gi` (the old `.v-stagger-item` selector would now match nothing and pass on nothing).
+58. **client-app-ui-test**: a computer draws You twice (the side menu's row and the top bar's avatar, both to the same
+    screen), so the step clicks the first; the checks after it are unchanged.
+59. **audit-screens `mkt-portal-sheet-book`** clicks Book a call or Ask for a time (the call card's new word).
+60. **The switcher test's own heuristics**: a label wraps when one run of its text lays out on two lines (a tile or count beside
+    it is not a wrap; screen reader only text is skipped); and Main's first row is read from the grid items, since a tip sits
+    above the call card inside its item.
+
+## Milestone 5: the reviewer's pass (a separate agent that wrote none of the code), all fixed
+
+61. **The switcher is never a dead end**: with the Main portal showing, All businesses leads the menu even before the Main read
+    lands or when it fails, with the place she is on beside it; opening the switcher asks for that read again. The switcher test
+    holds it at 390 and 1440 (the read failing, then answering).
+62. **The business Home's hero has one button**: every item after the top one is a whole row (a chevron, or the external link
+    mark for a link), the way Main's Needs you draws them.
+63. **A testimonial closes its quote** (`::after`), and a row with no quote shows the name plain, never in quote marks.
+64. **"Caught up" is said once**: the page line under the title ("You're all caught up."); the card that repeated it is gone,
+    and Main's empty Needs you card reads the same words.
+65. **One urgency helper**: `dayWords` and `dueWords` in src/lib/portalApp.js, always en-US, shared by Home, Needs you and Money.
+66. **Dead code out**: unused copy (the old side menu's Home, Businesses, Settings, Sign out; the three empty lines, one of
+    which said "we"; caughtUpLine; allBusinesses; switcher.open), `GRID_COLS`, and 37 dead style rules of the old head, dots,
+    folders, swatches and columns. `blockColumn` and `splitColumns` stay: the builder's preview and portal-desk-test read them.
+67. **`aria-haspopup` is "dialog" on a phone**, where the switcher opens the sheet; "menu" on a computer.
+68. **Press scales are off under Reduce motion** (the switcher, the card arrow, the avatar, a business card, a tick box), and
+    the kit's red glow is dropped on the portal's buttons (no shadows on dark). The dialog keeps the kit's shadow: it floats over
+    a scrim and portal-desk-test asserts it (the one exception to rule 15).
+69. **The plain hero is raised** (surface 2, one step above the other cards) with its 4px brand bar; the brand fill replaces both.
+70. **Rob's preview renders settled**: the screen's entrance (the kit's Reveal) is drawn only on her app, never in the preview,
+    which portal-builder-ui-test caught once the grid went in.
