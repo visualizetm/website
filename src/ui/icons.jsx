@@ -127,6 +127,8 @@ import FilterLines from '@untitled-ui/icons-react/build/esm/FilterLines';
 import DotsVertical from '@untitled-ui/icons-react/build/esm/DotsVertical';
 import ArrowLeft from '@untitled-ui/icons-react/build/esm/ArrowLeft';
 import InfoCircle from '@untitled-ui/icons-react/build/esm/InfoCircle';
+import ChevronSelectorVertical from '@untitled-ui/icons-react/build/esm/ChevronSelectorVertical';
+import LayoutLeft from '@untitled-ui/icons-react/build/esm/LayoutLeft';
 
 export const ICONS = {
   /* tasks (planner dashboard and task system) */
@@ -164,6 +166,8 @@ export const ICONS = {
   Home02, FilterLines, DotsVertical, ArrowLeft,
   /* the inline forms job: a tip's small info mark in the client app */
   InfoCircle,
+  /* the portal revamp's business switcher: its up and down chevron, and the panel icon that closes the side menu */
+  ChevronSelectorVertical, LayoutLeft,
 };
 
 /** Resolve an icon prop: a semantics name string, a component, or nothing. */

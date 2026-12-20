@@ -10,6 +10,9 @@ import { PORTAL_TABS, cardsByTab, brandPrimary, offlineLine, helloOf } from '../
 import { PortalCtx, ScreenSkeleton, usePullRefresh, PULL_COMMIT } from './parts';
 import Side from './Side';
 import { portalStyles } from './portal.styles';
+import { switcherStyles } from './switcher.styles';
+import { homeStyles } from './home.styles';
+import { pagesStyles } from './pages.styles';
 import Home, { LayoutAsks } from './Home';
 import { WelcomeTip, tipStyles } from './Tip';
 import Project from './Project';
@@ -218,7 +221,7 @@ function Portal({ api = '/api/portal', base = '', root = base, hasMain = false, 
         <TabBar tabs={tabs.length >= 2 ? tabs : []} activeId={tab} counts={{}} countsLoading={false} onGo={(id) => go(tabs.find(t => t.id === id)?.path || '/')} hidden={focused || wide}
           fab={<Fab label="Message Rob" icon="MessageCircle01" className="pa-fab pa-msg" onClick={() => openSheet('message')} />} />
         <Sheets sheet={sheet} onClose={closeSheet} />
-        <style>{uiStyles + edgeBackStyles + tabBarStyles + portalStyles + tipStyles}</style>
+        <style>{uiStyles + edgeBackStyles + tabBarStyles + portalStyles + tipStyles + switcherStyles + homeStyles + pagesStyles}</style>
       </div>
     </PortalCtx.Provider>
   );

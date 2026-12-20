@@ -201,3 +201,40 @@ export function offlineLine(at, locale) {
   if (Number.isNaN(d.getTime())) return "You're offline. Showing what was saved.";
   return `You're offline. Showing what was saved at ${d.toLocaleTimeString(locale, { hour: 'numeric', minute: '2-digit' })}.`;
 }
+
+/* ── The dashboard (portal revamp 2, docs/PORTAL-REVAMP-DECISIONS.md) ──────────────────────────────────────────────────────
+ * Pure helpers the page frame, the Home grid and the Money cards read. Presentation only: nothing here decides what she sees. */
+
+/** The line under a page's title. Home says whether anything waits on her; Project, Money and Files each have one fixed line;
+ *  a tab Rob named himself has none. */
+export const PAGE_LINES = {
+  project: 'Where your project stands, step by step.',
+  money: "What you've paid and what's due.",
+  files: 'Everything I made for you, in one place.',
+};
+export const homeLine = (n) => (Number(n) > 0 ? "Here's what needs you." : "You're all caught up.");
+/** The breadcrumb on a computer: "Legacy Therapy / Home", "All businesses / Home". */
+export const crumbOf = (place, page) => [place, page].filter(Boolean).join(' / ');
+/** How many things wait on her on this Home: the Main portal's pooled needs, else Next up from you. */
+export const needsCountOf = (data, byId = {}) => (data?.account ? (Array.isArray(data.account.needs) ? data.account.needs.length : 0) : nextUpFrom(byId).length);
+
+/** An amount as the big money figure draws it: { whole: '$1,250', cents: '.00' }. Text that is not a dollar amount comes back
+ *  whole with no cents; a whole dollar amount gets '.00' so every figure reads the same. */
+export function splitMoney(text) {
+  const t = String(text ?? '').trim();
+  const m = /^(-?\$\s?[\d,]+)(\.\d{1,2})?$/.exec(t);
+  if (!m) return { whole: t, cents: '' };
+  return { whole: m[1], cents: m[2] ? m[2].padEnd(3, '0') : '.00' };
+}
+
+/* The Home grid on a computer: three columns, each block spanning what its type sets, never placed by hand. Rob's order holds; a
+   type the grid does not know spans one column. On a phone every block is one column, in the same order. */
+export const GRID_COLS = 3;
+const TYPE_SPAN = { heading: 3, text: 3, divider: 3, businesses: 3, needs: 2, form: 2, picture: 2, steps: 1, button: 1, tasks: 1, projects: 1 };
+const CARD_SPAN = { needs_you: 2, approvals: 2, review: 2, meetings: 1, book: 1, pay: 1, invoices: 1, plan: 1, retainer: 1, progress: 1, planner: 1, files: 1, brand_kit: 1, documents: 1, home: 1 };
+/** 1, 2 or 3 columns for one block. */
+export const blockSpan = (b) => {
+  if (!b || typeof b !== 'object') return 1;
+  const n = b.type === 'card' ? CARD_SPAN[b.ref] : TYPE_SPAN[b.type];
+  return n === 2 || n === 3 ? n : 1;
+};

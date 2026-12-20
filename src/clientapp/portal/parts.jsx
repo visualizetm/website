@@ -1,8 +1,8 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
-import { Avatar, Card, Icon, SkeletonBlock, SkeletonText, EmptyState } from '../../ui';
+import { Avatar, Card, Icon, SkeletonBlock, SkeletonText } from '../../ui';
 import { safeHref } from '../../lib/safeUrl';
 import { normalizeBrandColor, luminance } from '../../shared/color';
-import { initialsOf } from '../../lib/portalApp';
+import { initialsOf, splitMoney } from '../../lib/portalApp';
 
 /* The portal app's shared pieces (portal revamp): the context every screen reads, the client mark, the section card, the
  * skeletons. Kit pieces only (src/ui), --v-* tokens only (portal.styles.js). */
@@ -37,16 +37,49 @@ export function ClientMark({ client, size = 44 }) {
   return <span className={`pa-mark${hex ? ' pa-mark--brand' : ''}${light ? ' is-light' : ''}`} style={{ '--pa-mark': `${size}px`, ...(hex ? { '--pa-brand': hex } : {}) }} aria-hidden="true">{initialsOf(client?.business)}</span>;
 }
 
-/** A section: one card with its heading (h2, named for the landmark) and an optional count. */
-export function Section({ id, title, count, children, className = '', action = null, mod = null }) {
+/** A card's one action (portal revamp 2): a round 36px arrow at its header's right in a 44px target, opening the card's page.
+ *  A button (onClick) or a link (href); its label names where it goes. */
+export function CardArrow({ onClick, href, label }) {
+  const inner = <span className="pa-arrow-dot" aria-hidden="true"><Icon icon="ArrowRight" size={18} /></span>;
+  if (href) return <a className="pa-arrow" href={href} aria-label={label} title={label} data-card-arrow="true">{inner}</a>;
+  return <button type="button" className="pa-arrow" onClick={onClick} aria-label={label} title={label} data-card-arrow="true">{inner}</button>;
+}
+
+/** A business's tile: its logo, else its initials on its colour; `all` is All businesses' 2x2 grid. */
+export function Tile({ look, all = false, size = 32 }) {
+  if (all) return <span className="pa-badge pa-tile-all" style={{ '--pa-mark': `${size}px` }} aria-hidden="true"><Icon icon="Grid01" size={Math.round(size * 0.55)} /></span>;
+  return <BizBadge look={look} size={size} />;
+}
+
+/** The segmented progress: one segment per stage ({ state: 'done' | 'now' | 'next' }), done in the accent, the current one 40
+ *  percent filled. Decorative: the caller says the same in words. */
+export function SegBar({ segments = [], className = '' }) {
+  return <ol className={`pa-segbar ${className}`.trim()} aria-hidden="true">{segments.map((s, i) => <li key={s.id || i} className={`pa-segbar-i is-${s.state}`}><span className="pa-segbar-f" /></li>)}</ol>;
+}
+
+/** An amount at its big size: the dollars, then the cents small and dimmed ($1,250.00). */
+export function BigMoney({ text, className = '', ...rest }) {
+  const { whole, cents } = splitMoney(text);
+  return <p className={`pa-money ${className}`.trim()} {...rest}>{whole}{cents && <span className="pa-money-c">{cents}</span>}</p>;
+}
+
+/** An empty state: a small icon tile and one line, centred. */
+export function EmptyLine({ icon, line, action = null, className = '' }) {
+  return <div className={`pa-empty ${className}`.trim()} data-empty="true"><span className="pa-empty-i" aria-hidden="true"><Icon icon={icon} size={20} /></span><p className="pa-empty-t">{line}</p>{action}</div>;
+}
+
+/** A section: one card with its heading (h2, named for the landmark), an optional count and, with `open`, the card's one arrow. */
+export function Section({ id, title, count, children, className = '', action = null, mod = null, open = null, openLabel = '' }) {
   const ov = useContext(OverrideCtx);
   const mine = ov && mod && [].concat(mod).includes(ov.ref) ? ov : null;
+  const heading = mine?.title || title;
   return (
     <Card as="section" className={`pa-sec ${className}`.trim()} aria-labelledby={`pa-${id}-h`} data-section={id}>
       <div className="pa-sec-head">
-        <h2 className="pa-sec-h" id={`pa-${id}-h`}>{mine?.title || title}</h2>
+        <h2 className="pa-sec-h" id={`pa-${id}-h`}>{heading}</h2>
         {count > 0 && <span className="pa-count" aria-label={`${count} waiting`}>{count}</span>}
         {action}
+        {open && <CardArrow onClick={typeof open === 'function' ? open : undefined} href={typeof open === 'string' ? open : undefined} label={openLabel || `Open ${heading}`} />}
       </div>
       {mine?.text && <p className="pa-line pa-pre">{mine.text}</p>}
       {children}
@@ -80,7 +113,7 @@ export function ScreenSkeleton({ blocks = 3, hello = false }) {
 }
 
 /** A tab with nothing in it: the kit's EmptyState, one line, and one action when there is one. */
-export const TabEmpty = ({ icon, title, line, action }) => <Card className="pa-sec"><EmptyState size="sm" icon={icon} title={title} description={line} action={action} /></Card>;
+export const TabEmpty = ({ icon, title, action }) => <Card className="pa-sec" data-tab-empty="true"><EmptyLine icon={icon} line={title} action={action} /></Card>;
 
 export const copyText = async (text) => { try { await navigator.clipboard.writeText(text); return true; } catch { return false; } };
 

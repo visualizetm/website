@@ -1,7 +1,7 @@
 /* The portal app's styles (portal revamp). --v-* tokens only (src/ui/tokens.js), dark only, the CRM's type under this root's
  * data-v-type="crm". Phone first; on a computer the same screens sit in one 480px column with the pill centred under it. */
 export const portalStyles = `
-  .pa-root { min-height: 100vh; min-height: 100dvh; background: var(--v-ground); color: var(--v-text); font-family: var(--v-font-body);
+  .pa-root { min-height: 100svh; min-height: 100dvh; background: var(--v-ground); color: var(--v-text); font-family: var(--v-font-body);
     --pa-col: 480px; --v-tabbar-now: calc(var(--v-tabbar-h) + var(--v-space-3));
     /* Bottom clearance (portal UX fixes): the pill's height, its 22px lift, 16px of air and the home indicator, on every scroll area. */
     --pa-clear: calc(var(--v-tabbar-h) + 22px + var(--v-space-4) + var(--v-inset-bottom)); }
@@ -354,11 +354,11 @@ export const portalStyles = `
      columns, 8 and 4. A sheet becomes a 520px dialog in the middle; Escape closes it and focus goes back to what opened it. */
   .pa-side { display: none; }
   @media (min-width: 1024px) {
-    /* The sidebar's column is its own width (auto), so the content takes what the rail frees as the width animates. */
+    /* The sidebar's column is its own width (auto), so the content takes what the rail frees. The width snaps (motion is opacity and
+       transform only, docs/PORTAL-REVAMP-DECISIONS.md). */
     .pa-root { display: grid; grid-template-columns: auto minmax(0, 1fr); --pa-col: 1040px; --v-tabbar-now: 0px; }
     .pa-root .sh-tabs { display: none; }
-    .pa-side { display: flex; flex-direction: column; gap: var(--v-space-5); position: sticky; top: 0; width: 264px; height: 100vh; height: 100dvh; box-sizing: border-box; padding: var(--v-space-6) var(--v-space-4); background: var(--v-surface-1); overflow-x: hidden; overflow-y: auto;
-      transition: width var(--v-dur-base) var(--v-ease-out), padding var(--v-dur-base) var(--v-ease-out); }
+    .pa-side { display: flex; flex-direction: column; gap: var(--v-space-5); position: sticky; top: 0; width: 264px; height: 100svh; height: 100dvh; box-sizing: border-box; padding: var(--v-space-6) var(--v-space-4); background: var(--v-surface-1); overflow-x: hidden; overflow-y: auto; }
     .pa-side-top { display: flex; align-items: center; gap: var(--v-space-2); min-width: 0; }
     .pa-side-top .pa-side-me { flex: 1 1 auto; min-width: 0; }
     /* The rail (portal asks, part 5): 72px of icons, each a 48px target with its title and aria-label; the words, the Businesses
@@ -402,7 +402,7 @@ export const portalStyles = `
     .pa-root.is-focused .pa-col { padding-top: var(--v-space-6); }
     .pa-cols { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); align-items: start; gap: var(--v-space-6); }
     .pa-bizlist { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .v-sheet.pa-sheet.v-sheet--side { top: 50%; left: 50%; right: auto; bottom: auto; height: auto; max-height: min(88vh, 760px); width: 520px !important; transform: translate(-50%, -50%); border: 0; border-radius: 20px; animation: pa-dialog var(--v-dur-base) var(--v-ease-out) both; }
+    .v-sheet.pa-sheet.v-sheet--side { top: 50%; left: 50%; right: auto; bottom: auto; height: auto; max-height: min(88dvh, 760px); width: 520px !important; transform: translate(-50%, -50%); border: 0; border-radius: 20px; animation: pa-dialog var(--v-dur-base) var(--v-ease-out) both; }
     .v-sheet.pa-sheet.v-sheet--side.is-closing { animation: pa-dialog var(--v-dur-fast) var(--v-ease-out) reverse both; }
     .v-sheet.pa-sheet.v-sheet--side .v-sheet-body { overflow-y: auto; }
     @keyframes pa-dialog { from { opacity: 0; transform: translate(-50%, -48%); } to { opacity: 1; transform: translate(-50%, -50%); } }
@@ -410,4 +410,53 @@ export const portalStyles = `
   @media (min-width: 1024px) and (prefers-reduced-motion: reduce) { .v-sheet.pa-sheet.v-sheet--side { animation: none; } }
   @media (prefers-reduced-motion: reduce) { .pa-root .sh-tabs-row { transition: none; } }
   [data-v-motion='reduce'] .pa-root .sh-tabs-row { transition: none; }
+
+  /* ── The dashboard (portal revamp 2, docs/PORTAL-REVAMP-DECISIONS.md) ─────────────────────────────────────────────────────
+     One gray scale, the four layers the tokens already hold: the page is --v-ground, a card one step up (--v-surface-1), what is
+     raised inside a card (a segmented track, a hover, the arrow, the current side row) one more (--v-surface-2), and --v-surface-3
+     above that. No borders, no shadows, no gradients on a card. 24px cards with a 20px inner edge that every title, row and button
+     shares. The accent is the business colour, else Visualize red. */
+  .pa-root { --pa-accent: var(--pa-brand, var(--v-red)); --pa-edge: var(--v-space-5); }
+  .pa-root .v-card { border-radius: 24px; }
+  .pa-sec { padding: var(--pa-edge); gap: var(--v-space-4); }
+  .pa-sec-h { font-size: var(--v-text-lg); line-height: var(--v-lh-lg); font-weight: var(--v-weight-semibold); }
+  /* A card's one action: a round 36px arrow at the header's right, inside a 44px target. Its circle ends on the 20px edge. */
+  .pa-arrow { flex: 0 0 auto; position: relative; width: var(--v-tap); height: var(--v-tap); margin: -10px calc(-1 * var(--v-space-1)) -10px 0; padding: 0; border: 0; border-radius: var(--v-radius-pill);
+    display: inline-grid; place-items: center; background: transparent; color: var(--v-text); cursor: pointer; text-decoration: none; }
+  .pa-arrow-dot { width: 36px; height: 36px; border-radius: var(--v-radius-pill); background: var(--v-surface-2); display: inline-grid; place-items: center; transition: transform var(--v-dur-fast) var(--v-ease-out); }
+  .pa-arrow:hover .pa-arrow-dot { background: var(--v-surface-3); }
+  .pa-arrow:active .pa-arrow-dot { transform: scale(0.94); }
+  .pa-arrow:focus-visible { outline: 2px solid var(--v-border-focus); outline-offset: 0; }
+  /* A business's tile (its logo, else its initials on its colour) and All businesses' 2x2 grid. */
+  .pa-tile-all { background: var(--v-surface-3); color: var(--v-text); }
+  /* The segmented control on the dashboard: a round track one step up, the chosen option one more, no ring. */
+  .pa-root .v-seg { border: 0; border-radius: var(--v-radius-pill); background: var(--v-surface-2); }
+  .pa-root .v-seg-opt { border-radius: var(--v-radius-pill); white-space: nowrap; }
+  .pa-root .v-seg-opt.is-on { background: var(--v-surface-3); box-shadow: none; }
+  /* The segmented progress: one segment per stage, done in the accent, the current one 40 percent filled, the rest the track. */
+  .pa-segbar { list-style: none; margin: 0; padding: 0; display: flex; gap: var(--v-space-1); }
+  .pa-segbar-i { flex: 1 1 0; min-width: 0; height: 8px; border-radius: var(--v-radius-pill); background: var(--v-surface-3); overflow: hidden; }
+  .pa-segbar-f { display: block; width: 0; height: 100%; border-radius: inherit; background: var(--pa-accent); }
+  .pa-segbar-i.is-done .pa-segbar-f { width: 100%; }
+  .pa-segbar-i.is-now .pa-segbar-f { width: 40%; }
+  /* Money: big dollars, the cents small and dimmed. */
+  .pa-money { margin: 0; font-family: var(--v-font-display); font-size: 34px; line-height: 40px; font-weight: var(--v-weight-bold); letter-spacing: -0.02em; font-variant-numeric: tabular-nums slashed-zero; white-space: nowrap; }
+  .pa-money-c { font-size: var(--v-text-lg); line-height: var(--v-lh-lg); font-weight: var(--v-weight-semibold); color: var(--v-text-2); letter-spacing: 0; }
+  /* A row's right end: an amount over its state, right aligned, tabular. */
+  .pa-row-end { flex: 0 0 auto; margin-left: auto; display: grid; justify-items: end; gap: 2px; text-align: right; font-variant-numeric: tabular-nums slashed-zero; }
+  .pa-row-amt { font-size: var(--v-text-sm); line-height: var(--v-lh-sm); font-weight: var(--v-weight-semibold); white-space: nowrap; }
+  /* An empty state: a small icon tile and one line, centred. Never an illustration. */
+  .pa-empty { display: grid; justify-items: center; gap: var(--v-space-3); padding: var(--v-space-4) 0; text-align: center; }
+  .pa-empty-i { width: var(--v-tap); height: var(--v-tap); border-radius: 14px; background: var(--v-surface-2); color: var(--v-text-2); display: inline-grid; place-items: center; }
+  .pa-empty-t { margin: 0; max-width: 32ch; color: var(--v-text-2); font-size: var(--v-text-sm); line-height: var(--v-lh-sm); }
+  /* Button labels never wrap; on a phone a wrapped group stretches to full rows rather than ragged ones. */
+  .pa-root .v-btn { white-space: nowrap; max-width: 100%; }
+  .pa-root .v-btn-inner { min-width: 0; max-width: 100%; }
+  .pa-root .v-btn-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  @media (max-width: 767px) { .pa-actions > .v-btn { flex: 1 1 auto; } }
+  /* Codes, IDs and numbers: tabular, slashed zeros. */
+  .pa-num, .pa-team-pin, .pa-swatch-hex, .pa-cnum, .pa-feed-at, .pa-count { font-variant-numeric: tabular-nums slashed-zero; }
+  /* A testimonial hangs its opening mark outside the text column. */
+  .pa-quote-text { padding-left: 0.42em; text-indent: -0.42em; }
+  .pa-quote-text::before { content: '\\201C'; }
 `;
