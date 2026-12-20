@@ -72,11 +72,11 @@ export default function Side({ place, businesses = [], current = '', multi = fal
       </nav>
       <div className="pa-side-foot">
         {feed?.text && (
-          <section className="pa-side-note" aria-labelledby="pa-side-note-h" data-side="from-rob">
-            <h2 className="pa-side-note-h" id="pa-side-note-h">{T.fromRob}</h2>
+          <div className="pa-side-note" data-side="from-rob">
+            <h2 className="pa-side-note-h">{T.fromRob}</h2>
             <p className="pa-side-note-t">{feed.text}</p>
             {shortDate(feed.at) && <p className="pa-side-note-at pa-num">{shortDate(feed.at)}</p>}
-          </section>
+          </div>
         )}
         <button type="button" className={`pa-side-link pa-side-you${atYou ? ' is-on' : ''}`} aria-current={atYou ? 'page' : undefined} onClick={() => go('/you')} {...named(T.you)}>
           <Icon icon="User01" size={20} aria-hidden="true" /><span className="pa-side-text">{T.you}</span>

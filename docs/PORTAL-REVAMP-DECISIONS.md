@@ -138,3 +138,5 @@ mockup is silent.
 69. **The plain hero is raised** (surface 2, one step above the other cards) with its 4px brand bar; the brand fill replaces both.
 70. **Rob's preview renders settled**: the screen's entrance (the kit's Reveal and the screen's rise) and a business's push are
     drawn only on her app, never in the preview, which portal-builder-ui-test caught once its entrance check read the grid.
+71. **The page head sits inside main**, and the side menu's From Rob note is a plain block, not a second region named
+    From Rob: the gate's a11y audit flagged both as moderate (region, landmark-unique) once the frame moved.

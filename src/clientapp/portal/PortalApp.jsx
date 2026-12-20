@@ -257,14 +257,14 @@ function Portal({ api = '/api/portal', base = '', root = base, hasMain = false, 
               <span className="pa-top-end" aria-hidden="true" />
             </header>
           )}
-          {showHead && (
-            <div className="pa-page-head" data-page={isHome ? 'home' : pageId}>
-              <h1 className={`pa-page-title${isHome ? ' pa-hello' : ''}`}>{pageTitle}</h1>
-              {pageLine && <p className={`pa-page-line${isHome ? ' pa-status' : ''}`}>{pageLine}</p>}
-            </div>
-          )}
           {!online && <p className="pa-offline" role="status">{offlineLine(LAST_AT.get(api))}</p>}
           <main key={rel} className="pa-main" aria-label={pageWord}>
+            {showHead && (
+              <div className="pa-page-head" data-page={isHome ? 'home' : pageId}>
+                <h1 className={`pa-page-title${isHome ? ' pa-hello' : ''}`}>{pageTitle}</h1>
+                {pageLine && <p className={`pa-page-line${isHome ? ' pa-status' : ''}`}>{pageLine}</p>}
+              </div>
+            )}
             {readOnly ? <div className="pa-screen">{body}</div> : <Reveal className="pa-screen">{body}</Reveal>}
           </main>
         </div>
