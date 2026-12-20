@@ -54,6 +54,11 @@ export const tokenStyles = `
     --v-chart-1: #d44c43; --v-chart-2: #60a5fa; --v-chart-3: #22c55e;
     --v-chart-4: #f59e0b; --v-chart-5: #a78bfa; --v-chart-6: #34d399;
     --v-chart-text: var(--v-text-inverse);
+    /* Sticky notes (stickies job): five paper colours, each an alias of a colour already here, with dark ink at 4.5:1 or more on
+       every one (on the inverse ink: yellow 9.8, pink 6.3, blue 7.8, green 8.8, gray 6.1). The light block points pink, gray and the ink
+       at the sidebar's fixed values, so a note looks the same in both themes. No new hex. */
+    --v-sticky-yellow: var(--v-status-new-solid); --v-sticky-pink: var(--v-red-highlight); --v-sticky-blue: var(--v-status-progress-solid);
+    --v-sticky-green: var(--v-status-booked-solid); --v-sticky-gray: var(--v-text-3); --v-sticky-ink: var(--v-text-inverse);
     /* The review link's QR (review links job): Visualize ink on paper in every theme, a canvas reads these. */
     --v-qr-ink: var(--v-text-inverse); --v-qr-paper: var(--v-text-on-red);
 
@@ -225,5 +230,7 @@ export const tokenStyles = `
     /* The sidebar stays Visualize black */
     --v-sidebar-bg: #0a0a0a; --v-sidebar-text: #fafafa; --v-sidebar-text-2: #cccccc; --v-sidebar-text-3: #8f8f8f;
     --v-sidebar-border: rgba(255,255,255,0.08); --v-sidebar-hover: rgba(255,255,255,0.06); --v-sidebar-active-bg: rgba(212,76,67,0.18); --v-sidebar-active: #e66b63;
+    /* Sticky notes keep the dark theme's paper and ink (the light theme turns red-highlight, text-3 and text-inverse around) */
+    --v-sticky-pink: var(--v-sidebar-active); --v-sticky-gray: var(--v-sidebar-text-3); --v-sticky-ink: var(--v-sidebar-bg);
   }
 `;

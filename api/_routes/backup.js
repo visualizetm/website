@@ -19,7 +19,7 @@ export function withoutSecrets(v) {
   return out;
 }
 const settingsRow = (r) => { if (r?.gmail && typeof r.gmail === 'object') { const { token, ...gmail } = r.gmail; void token; return { ...r, gmail }; } return r; };
-const COLLECTIONS = ['call_leads', 'submissions', 'projects', 'orders', 'concept_packs', 'docs', 'quotes', 'forms', 'form_responses', 'settings', 'stripe_events'];
+const COLLECTIONS = ['call_leads', 'submissions', 'projects', 'orders', 'concept_packs', 'docs', 'stickies', 'quotes', 'forms', 'form_responses', 'settings', 'stripe_events'];
 
 export async function handler(req, res) {
   const db = await getDb();

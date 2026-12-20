@@ -40,6 +40,8 @@ export function eventText(lead, meetUrl = '') {
   return { summary: `${name} intro call`, description: lines.join('\n') };
 }
 const instantOf = (m) => (m && DATE.test(String(m.date || '')) ? zoneMeetingMs(m.date, TIME.test(String(m.time || '')) ? m.time : '09:00') : NaN);
+/** A meeting's start instant in ms (its date and time in New York), NaN when it has no date: the one rule, read by the stickies route too. */
+export const meetingStartMs = instantOf;
 const sameTime = (a, b) => String(a?.date || '') === String(b?.date || '') && String(a?.time || '') === String(b?.time || '');
 const TASK_TEXT = {
   create: (b) => `Add ${b}'s meeting to my Google Calendar`,

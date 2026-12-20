@@ -19,6 +19,7 @@ import { handler as clientApp } from '../_routes/client-app.js';
 import { handler as conceptPacks } from '../_routes/concept-packs.js';
 import { handler as conceptSets } from '../_routes/concept-sets.js';
 import { handler as docs } from '../_routes/docs.js';
+import { handler as stickies } from '../_routes/stickies.js';
 import { handler as forms } from '../_routes/forms.js';
 import { handler as email } from '../_routes/email.js';
 import { handler as exportHandler } from '../_routes/export.js';
@@ -50,6 +51,7 @@ const ROUTES = {
   'concept-packs': route(conceptPacks, { methods: ['GET', 'POST', 'PATCH'] }),
   'concept-sets': route(conceptSets, { methods: ['GET', 'POST', 'PATCH', 'DELETE'], maxBody: 512 * 1024 }),
   'docs': route(docs, { methods: ['GET', 'POST', 'PATCH', 'DELETE'], maxBody: 512 * 1024 }),
+  'stickies': route(stickies, { methods: ['GET', 'POST', 'PATCH', 'DELETE'], maxBody: 16 * 1024 }),
   'forms': route(forms, { methods: ['GET', 'POST', 'PATCH', 'DELETE'], maxBody: 64 * 1024 }),
   /* The email system: one route, the action in ?a= from the rewrite (/api/admin/email/<action>); the route file holds each action's own method list. */
   'email': route(email, { methods: ['GET', 'POST', 'PUT'], maxBody: 256 * 1024 }),

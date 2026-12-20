@@ -34,6 +34,7 @@ import { postsInReview } from '../lib/posts';
 import { IS_ADMIN_HOST } from '../lib/adminPaths';
 import { apiFetch } from '../shared/api';
 import useDocs from '../lib/useDocs';
+import useStickies from '../lib/useStickies';
 import useQuotes from '../lib/useQuotes';
 import { defaultLead } from '../lib/defaultLead';
 import { quoteRedirect, formsRedirect } from '../shell/backTree';
@@ -343,6 +344,14 @@ export default function AdminApp() {
      the client's record the same moment the server logs it, so History says so without a refetch. */
   const onDocLog = useCallback((leadId, entry) => setCallLeads(ls => ls.map(l => (String(l._id) === String(leadId) ? { ...l, docLog: [...(l.docLog || []), { at: new Date().toISOString(), ...entry }].slice(-100) } : l))), []);
   const docsState = useDocs({ authed, onLog: onDocLog });
+  /* Sticky notes (stickies job): Rob's private notes, one list at the shell like docs. stickiesApi is the one object every screen
+     reads and writes them through (the Stickies page, the record, the Calendar, Home); openSticky(init) opens the one composer,
+     init { id } for a note, { leadId } or { leadId, meetingAt } to start one already attached. */
+  const stickiesState = useStickies({ authed });
+  const [stickyOpen, setStickyOpen] = useState(null);
+  const openSticky = useCallback((init = {}) => setStickyOpen({ ...init, n: Date.now() }), []);
+  const closeSticky = useCallback(() => setStickyOpen(null), []);
+  const stickiesApi = useMemo(() => ({ ...stickiesState, openSticky, closeSticky, open: stickyOpen }), [stickiesState, openSticky, closeSticky, stickyOpen]);
   /* Dial lists (CRM revamp, step 3), loaded at the shell level like the
      other collections. The ops below are the one place a list is written
      from a screen: the picker, the Lists screen and the Call Console all
@@ -925,7 +934,7 @@ export default function AdminApp() {
   return (
     <ToastProvider>
     <AppShell focusTask={newTask === 'compose'} activeNavId={activeNav.id} counts={counts} funnel={funnel} countsLoading={callLeadsLoading || forceLoading} leads={V.leads} leadsLoading={callLeadsLoading || forceLoading} onRefetchLeads={loadCallLeads}
-      leadsError={errors.leads} onRetryLeads={loadCallLeads} posts={V.posts} hasDetail={!!hasDetail} onGo={goNav} onOpenSendSheet={openSendSheet} drafts={drafts} draftsLoading={draftsLoading} onOpenLead={openLead} onOpenShowcase={openShowcase} onOpenPlanner={openPlanner} onOpenTasks={openTasks} onOpenPortalBuilder={openPortalBuilder} onOpenConcepts={openConcepts} onOpenQuote={openQuote} quotesApi={quotesApi} onGoPath={goPath} onOpenCompose={openCompose} docsApi={docsApi} onOpenProjectNew={openProjectNew} onOpenListFill={openListFill} sets={V.sets} lists={V.lists} onOpenListPicker={openListPicker} listOps={listOps} onNewLead={newLead} onNewTask={(how) => setNewTask(how === 'compose' ? 'compose' : 'pick')} onNewClient={newClient} onNewOrder={newOrder} onCapture={openCapture} onLogout={logout} projectOps={projectOps} leadOps={leadOps} onPatchLead={patchCallLead} projects={projects} styles={uiStyles + shellStyles + aaStyles}>
+      leadsError={errors.leads} onRetryLeads={loadCallLeads} posts={V.posts} hasDetail={!!hasDetail} onGo={goNav} onOpenSendSheet={openSendSheet} drafts={drafts} draftsLoading={draftsLoading} onOpenLead={openLead} onOpenShowcase={openShowcase} onOpenPlanner={openPlanner} onOpenTasks={openTasks} onOpenPortalBuilder={openPortalBuilder} onOpenConcepts={openConcepts} onOpenQuote={openQuote} quotesApi={quotesApi} onGoPath={goPath} onOpenCompose={openCompose} docsApi={docsApi} stickiesApi={stickiesApi} onOpenProjectNew={openProjectNew} onOpenListFill={openListFill} sets={V.sets} lists={V.lists} onOpenListPicker={openListPicker} listOps={listOps} onNewLead={newLead} onNewTask={(how) => setNewTask(how === 'compose' ? 'compose' : 'pick')} onNewClient={newClient} onNewOrder={newOrder} onCapture={openCapture} onLogout={logout} projectOps={projectOps} leadOps={leadOps} onPatchLead={patchCallLead} projects={projects} styles={uiStyles + shellStyles + aaStyles}>
       {/* Section content: one boundary and one Suspense per screen, keyed so a new screen starts clean. */}
       <ErrorBoundary key={section} label={`the ${activeNav.label} screen`} reload>
       <Suspense fallback={<LogoSpinner tone="auto" layout="panel" />}>
