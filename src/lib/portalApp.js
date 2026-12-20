@@ -231,7 +231,10 @@ export function splitMoney(text) {
    type the grid does not know spans one column. On a phone every block is one column, in the same order. */
 export const GRID_COLS = 3;
 const TYPE_SPAN = { heading: 3, text: 3, divider: 3, businesses: 3, needs: 2, form: 2, picture: 2, steps: 1, button: 1, tasks: 1, projects: 1 };
-const CARD_SPAN = { needs_you: 2, approvals: 2, review: 2, meetings: 1, book: 1, pay: 1, invoices: 1, plan: 1, retainer: 1, progress: 1, planner: 1, files: 1, brand_kit: 1, documents: 1, home: 1 };
+/* Home's own cards read the same table by their own ref: an ask, the forms card, the quick actions and From Rob are one column
+   each, so a review ask (two) and one ask fill a row. */
+const CARD_SPAN = { needs_you: 2, approvals: 2, review: 2, meetings: 1, book: 1, pay: 1, invoices: 1, plan: 1, retainer: 1, progress: 1, planner: 1, files: 1, brand_kit: 1, documents: 1, home: 1,
+  ask: 1, forms: 1, quick: 1, feed: 1 };
 /** 1, 2 or 3 columns for one block. */
 export const blockSpan = (b) => {
   if (!b || typeof b !== 'object') return 1;

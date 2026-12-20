@@ -1,13 +1,13 @@
-import { Fragment, useEffect, useId, useState } from 'react';
-import { Button, Card, Icon, ProgressBar, Pill, Stagger, Toggle, ConfirmDialog, useMediaQuery } from '../../ui';
+import { useEffect, useId, useState } from 'react';
+import { Button, Card, Icon, ProgressBar, Pill, Toggle, ConfirmDialog, useMediaQuery } from '../../ui';
 import { smsHref } from '../../lib/linkSend';
 import { safeHref } from '../../lib/safeUrl';
 import { COPY } from '../../shared/copy';
-import { helloOf, callTime, splitColumns, brandPrimary, callCardState, teamLinkText } from '../../lib/portalApp';
+import { callTime, brandPrimary, callCardState, teamLinkText, blockSpan } from '../../lib/portalApp';
 import { TAB_ICON_GLYPH, tipKeyOf } from '../../shared/portalBlocks';
-import { usePortal, OverrideCtx, BizBadge, YouButton, copyText, bpStyle } from './parts';
+import { usePortal, OverrideCtx, BizBadge, EmptyLine, copyText, bpStyle } from './parts';
 import { MyTasks } from './Tasks';
-import Home from './Home';
+import Home, { HeroCount, dueWords } from './Home';
 import Project, { StageProgress } from './Project';
 import ReviewAsk from './ReviewAsk';
 import Money from './Money';
@@ -30,7 +30,6 @@ const C = COPY.clientApp.portal;
 const T = COPY.clientApp.tasks;
 const SCREEN = { home: Home, project: Project, money: Money, files: Files, you: You };
 const CARD_SCREEN = { needs_you: 'home', meetings: 'home', book: 'home', planner: 'home', progress: 'project', approvals: 'project', revisions: 'project', concepts: 'project', site_changes: 'project', pay: 'money', invoices: 'money', plan: 'money', retainer: 'money', files: 'files', brand_kit: 'files', documents: 'files', review: 'you', referral: 'you', reorder: 'you', notifications: 'you', their_reviews: 'you', showcase: 'you' };
-const dueText = (d) => { if (!d) return ''; const t = new Date(`${d}T12:00:00`); return Number.isNaN(t.getTime()) ? '' : `due ${t.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`; };
 const STATE_PILL = { next: ['Up next', 'neutral'], progress: ['In progress', 'progress'], done: ['Done', 'booked'] };
 /* Preview exact job: the words these blocks add (client copy, Rob as I). The Steps block's state for a tapped step, and how much
    of a form or an ask she has answered on Main's Needs you (nothing when the form has no questions to count). */
@@ -41,40 +40,16 @@ const answeredOf = (n) => (n.kind === 'form' && Number(n.total) > 0 ? answeredLi
 /** The tab bar's tabs for a layout: the first at the root, the rest at /t/:id, each with its icon. */
 export const layoutTabs = (layout) => (layout?.tabs || []).map((t, i) => ({ id: t.id, label: t.name, icon: TAB_ICON_GLYPH[t.icon] || 'Home02', path: i === 0 ? '/' : `/t/${t.id}` }));
 
-/* ── The headers ─────────────────────────────────────────────────────────────────────────────────────────────────────────── */
-/** The Main portal's head: her avatar and name, the greeting at 32px, the line under it. */
+/* ── The head ──────────────────────────────────────────────────────────────────────────────────────────────────────────── */
+/** The Main portal's lead (portal revamp 2): the page frame draws the greeting and its line, so this is only the review ask, the
+ *  first shown business that is delivered and not reviewed, posted for that business (preview exact, contract 9), in a grid row of
+ *  its own above the layout's. */
 export function MainHead() {
-  const { client, data, go } = usePortal();
+  const { data } = usePortal();
   const acc = data?.account || {};
-  /* Main leads with the review ask (preview exact, contract 9): the first shown business that is delivered and not reviewed, posted
-     for that business. */
   const review = acc.review && acc.review.biz ? acc.review : null;
-  return (
-    <>
-      <div className="pa-stack pa-head">
-        <div className="pa-home-top">
-          <YouButton client={client} go={go} />
-          <span className="pa-home-name">{client.firstName || client.business || 'Your portal'}</span>
-        </div>
-        <div className="pa-hello-block">
-          <h1 className="pa-hello pa-hello--main">{acc.greet || helloOf(client)}</h1>
-          {acc.intro && <p className="pa-status">{acc.intro}</p>}
-        </div>
-      </div>
-      {review && <ReviewAsk card={review} biz={review.biz} primary={false} />}
-    </>
-  );
-}
-/** A business portal's head: its badge, name and status. */
-export function BizHead({ look }) {
-  const { go, client } = usePortal();
-  return (
-    <div className="pa-home-top pa-biz-head">
-      <BizBadge look={look} size={44} />
-      <span className="pa-row-text"><h1 className="pa-biz-name">{look.short}</h1>{look.status && <span className="pa-row-line">{look.status}</span>}</span>
-      <YouButton client={client} go={go} />
-    </div>
-  );
+  if (!review) return null;
+  return <div className="pa-grid pa-lead-grid" data-lead="review"><div className="pa-gi" data-span={blockSpan({ type: 'card', ref: 'review' })}><ReviewAsk card={review} biz={review.biz} primary={false} /></div></div>;
 }
 
 /* ── The blocks ──────────────────────────────────────────────────────────────────────────────────────────────────────────── */
@@ -100,7 +75,7 @@ function wantsPrimary(b, { data, byId }) {
 const isBookButton = (b) => b.type === 'button' && (b.action === 'calendly' || b.action === 'request');
 
 export default function Blocks({ blocks: all = [] }) {
-  const { readOnly, data, byId } = usePortal();
+  const { data, byId } = usePortal();
   /* Main's Book a call button goes when the call card on the same tab already covers it: a call booked (then the card offers
      Message me for another time) or the card's own Book a call. Without either, Rob's button stays. */
   const cardBooks = !!(byId.meetings?.at || (byId.book && (byId.book.live || safeHref(byId.book.url))));
@@ -108,11 +83,12 @@ export default function Blocks({ blocks: all = [] }) {
   const blocks = hasCall ? all.filter(b => !isBookButton(b)) : all;
   /* One primary per screen (portal UX fixes): the first block in Rob's order that would draw a filled button owns it; every other
      block draws its buttons as secondary. Message Rob (the Fab, the sidebar) is chrome and stays red. */
-  /* Preview fidelity (portal fixes, M2): Rob's read only preview renders settled, never mid entrance, and a block that draws nothing
-     leaves no wrapper behind (.pa-stack's :empty rule), so the preview is exactly what they see. */
+  /* Preview fidelity (portal fixes, M2): a block that draws nothing leaves no wrapper behind (.pa-gi's :empty rule), so the preview
+     is exactly what they see. Portal revamp 2: the blocks no longer step in one by one; the screen arrives as one piece (PortalApp's
+     Reveal), so Rob's preview and Reduce motion have nothing of their own to settle here. */
   const wide = useMediaQuery('(min-width: 1024px)');
   /* The call follows the clock (portal UX fixes): on a phone's Main, a call within seven days moves up right under Needs you;
-     otherwise Rob's order holds. A computer keeps its columns. */
+     otherwise Rob's order holds. A computer keeps Rob's order. */
   const soon = !wide && !!data?.account && callCardState(byId.meetings, Date.now()).soon;
   const callIdx = soon ? blocks.findIndex(b => b.type === 'card' && b.ref === 'meetings') : -1;
   const needsIdx = blocks.findIndex(b => b.type === 'needs');
@@ -120,11 +96,14 @@ export default function Blocks({ blocks: all = [] }) {
     ? (() => { const rest = blocks.filter((_, i) => i !== callIdx); const at = rest.findIndex(b => b.type === 'needs'); return [...rest.slice(0, at + 1), blocks[callIdx], ...rest.slice(at + 1)]; })()
     : blocks;
   const owner = ordered.find(b => wantsPrimary(b, { data, byId }))?.id || '';
-  /* Tips (inline forms job): each block's line sits in the block's own stagger item, above it, so the two arrive and go together. */
-  const list = (bs, col) => <Stagger className="pa-stack" data-blocks="true" data-col={col} play={!readOnly}>{bs.map(b => { const tip = blockTip(b, { data, byId }); return <Fragment key={b.id}>{tip && <Tip id={b.id} kind={tip.kind} text={tip.text} />}<Block b={b} primary={b.id === owner} /></Fragment>; })}</Stagger>;
-  /* A computer: two columns, 8 and 4, each block in the column its type sets (splitColumns), Rob's order kept inside each. */
-  if (wide) { const { left, right } = splitColumns(blocks); if (left.length && right.length) return <div className="pa-cols">{list(left, 'left')}{list(right, 'right')}</div>; }
-  return list(ordered);
+  /* The grid (portal revamp 2): one item per block in Rob's order, each spanning what its type sets (blockSpan: 1, 2 or 3 of the
+     three columns a computer draws; a phone is one column). Tips (inline forms job): each block's line sits in the block's own
+     item, above it, so the two come and go together. */
+  return (
+    <div className="pa-stack pa-grid" data-blocks="true">
+      {ordered.map(b => { const tip = blockTip(b, { data, byId }); return <div key={b.id} className="pa-gi" data-span={blockSpan(b)} data-type={b.type}>{tip && <Tip id={b.id} kind={tip.kind} text={tip.text} />}<Block b={b} primary={b.id === owner} /></div>; })}
+    </div>
+  );
 }
 
 /** A block's tip (inline forms job): Rob's own words or its stock kind, or null. A live card or a form with nothing to draw gets
@@ -424,15 +403,15 @@ function ProjectsBlock({ b }) {
   );
 }
 
-/** Needs you: a red count, the most urgent with its business and one full width verb, the rest as rows; all caught up when none.
- *  Every open ask and form from every business is here (preview exact, contract 9), each with its business and how much she has
- *  answered. Rob's preview draws every verb and row as she sees them; a tick goes to post, which saves nothing there. */
+/** Needs you, the hero of All businesses (portal revamp 2): the raised card (never a business's fill, it pools every business),
+ *  the count at 44px with its words, the most urgent with its business, how far she is and how urgent in words, one full width
+ *  verb, the rest as rows; all caught up when none. Every open ask and form from every business is here (preview exact, contract
+ *  9). Rob's preview draws every verb and row as she sees them; a tick goes to post, which saves nothing there. */
 function NeedsBlock({ b, primary }) {
   const { data, goApp, openSheet, post, toast } = usePortal();
   const [gone, setGone] = useState(() => new Set());
   const items = (data?.account?.needs || []).filter(n => !gone.has(`${n.biz}:${n.id}`));
   const hid = `pa-n-${b.id}`;
-  const title = b.title || C.needsYou;
   const hide = (n, on) => setGone(g => { const x = new Set(g); if (on) x.add(`${n.biz}:${n.id}`); else x.delete(`${n.biz}:${n.id}`); return x; });
   const tick = async (n) => {
     hide(n, true);
@@ -451,29 +430,29 @@ function NeedsBlock({ b, primary }) {
     return goApp(`/b/${n.biz}`);
   };
   if (!items.length) return (
-    <Card as="section" className="pa-sec" aria-labelledby={hid} data-block="needs" data-empty="true">
-      <div className="pa-sec-head"><h2 className="pa-sec-h" id={hid}>{title}</h2></div>
-      <p className="pa-caught"><span className="pa-caught-i" aria-hidden="true"><Icon icon="Check" size="var(--v-icon-sm)" /></span><span><strong>{C.caughtUp}</strong> {C.caughtUpLine}</span></p>
+    <Card as="section" className="pa-sec pa-hero" aria-labelledby={hid} data-block="needs" data-empty="true">
+      <div className="pa-sec-head"><h2 className="pa-sec-h" id={hid}>{b.title || C.needsYou}</h2></div>
+      <EmptyLine icon="Check" line={C.caughtUp} />
     </Card>
   );
   const [top, ...rest] = items;
-  const when = (n) => (n.kind === 'meeting' ? callTime(n.at) : n.pastDue ? 'Past due' : dueText(n.due));
-  const sub = (n) => [n.short, answeredOf(n), when(n)].filter(Boolean).join(', ');
+  const when = (n) => (n.kind === 'meeting' ? callTime(n.at) : n.pastDue ? C.pastDue : dueWords(n.due));
+  const sub = (n) => [n.short, answeredOf(n), when(n)].filter(Boolean).join(' · ');
   return (
-    <Card as="section" className="pa-sec" aria-labelledby={hid} data-block="needs">
-      <div className="pa-sec-head"><h2 className="pa-sec-h" id={hid}>{title}</h2><span className="pa-count" aria-label={`${items.length} waiting`}>{items.length}</span></div>
+    <Card as="section" className="pa-sec pa-hero" aria-labelledby={hid} data-block="needs">
+      {b.title ? <><h2 className="pa-hero-eyebrow" id={hid}>{b.title}</h2><HeroCount n={items.length} as="p" /></> : <HeroCount n={items.length} id={hid} />}
       {b.text && <p className="pa-line pa-pre">{b.text}</p>}
       <div className="pa-need-top" data-kind={top.kind}>
-        <div className="pa-need-head"><BizBadge look={{ initials: top.initials, color: top.color }} size={32} /><span className="pa-row-text"><span className="pa-need-title">{top.title}</span><span className={`pa-row-line${top.pastDue ? ' pa-warn' : ''}`}>{sub(top)}</span></span></div>
+        <div className="pa-need-head"><BizBadge look={{ initials: top.initials, color: top.color }} size={32} /><span className="pa-row-text"><span className="pa-need-title">{top.title}</span><span className={`pa-row-line${top.pastDue ? ' is-late' : ''}`}>{sub(top)}</span></span></div>
         <div className="pa-bp" style={bpStyle(brandPrimary(top.color))}><Button full variant={primary ? 'primary' : 'secondary'} onClick={() => (top.kind === 'task' ? tick(top) : open(top))}>{top.verb}</Button></div>
       </div>
       {rest.length > 0 && (
-        <ul className="pa-list">
+        <ul className="pa-list pa-hero-rows">
           {rest.map(n => (
             <li key={`${n.biz}:${n.id}`}>
               <button type="button" className="pa-row" onClick={() => open(n)} data-kind={n.kind} data-ask={n.ask ? 'true' : undefined} aria-label={`${n.title}, ${sub(n)}`}>
                 <BizBadge look={{ initials: n.initials, color: n.color }} size={28} />
-                <span className="pa-row-text"><span className="pa-row-title">{n.title}</span><span className={`pa-row-line${n.pastDue ? ' pa-warn' : ''}`}>{sub(n)}</span></span>
+                <span className="pa-row-text"><span className="pa-row-title">{n.title}</span><span className={`pa-row-line${n.pastDue ? ' is-late' : ''}`}>{sub(n)}</span></span>
                 <Icon icon="ChevronRight" size="var(--v-icon-sm)" className="pa-chev" />
               </button>
             </li>
@@ -484,7 +463,8 @@ function NeedsBlock({ b, primary }) {
   );
 }
 
-/** A card per business: the badge, the name, its status and, in the same top right spot on every card, what waits there. */
+/** A card per business (portal revamp 2): its tile, its name, its status and what waits there in words; the whole card is the one
+ *  control. Three across on a computer. */
 function BusinessesBlock({ b }) {
   const { data, goApp } = usePortal();
   const list = data?.account?.businesses || [];
@@ -496,15 +476,15 @@ function BusinessesBlock({ b }) {
       {b.text && <p className="pa-line pa-pre">{b.text}</p>}
       <ul className="pa-bizlist">
         {list.map(x => {
-          const pill = x.needsCount > 0 ? `${x.needsCount} thing${x.needsCount === 1 ? '' : 's'} for you` : 'All set';
+          const pill = C.bizNeeds(x.needsCount);
           return (
             <li key={x.id}>
               <Card className="pa-biz" data-biz={x.id}>
                 <button type="button" className="pa-biz-btn v-stretch" onClick={() => goApp(`/b/${x.id}`)} aria-label={`${x.look.short}, ${pill}. Open`} />
-                <BizBadge look={x.look} size={44} />
+                <BizBadge look={x.look} size={40} />
+                <span className="pa-arrow-dot pa-biz-go" aria-hidden="true"><Icon icon="ArrowRight" size={18} /></span>
                 <span className="pa-row-text"><span className="pa-biz-title">{x.look.short}</span>{x.look.status && <span className="pa-row-line">{x.look.status}</span>}</span>
                 <span className={`pa-bizpill ${x.needsCount > 0 ? 'is-needs' : 'is-set'}`}>{pill}</span>
-                <Icon icon="ChevronRight" size="var(--v-icon-sm)" className="pa-biz-chev" />
               </Card>
             </li>
           );
