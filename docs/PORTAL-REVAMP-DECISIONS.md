@@ -140,3 +140,6 @@ mockup is silent.
     drawn only on her app, never in the preview, which portal-builder-ui-test caught once its entrance check read the grid.
 71. **The page head sits inside main**, and the side menu's From Rob note is a plain block, not a second region named
     From Rob: the gate's a11y audit flagged both as moderate (region, landmark-unique) once the frame moved.
+72. **regression 25a and 25c name Requests**: the admin's Home list and sidebar gained Requests in the custom forms job
+    (448077c) and the regression's two exact lists never did, so it failed before this job. The lists stay exact, in order,
+    with the one real row added; nothing in the admin shell changed here.
