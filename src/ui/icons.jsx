@@ -129,6 +129,7 @@ import ArrowLeft from '@untitled-ui/icons-react/build/esm/ArrowLeft';
 import InfoCircle from '@untitled-ui/icons-react/build/esm/InfoCircle';
 import ChevronSelectorVertical from '@untitled-ui/icons-react/build/esm/ChevronSelectorVertical';
 import LayoutLeft from '@untitled-ui/icons-react/build/esm/LayoutLeft';
+import StickerSquare from '@untitled-ui/icons-react/build/esm/StickerSquare';
 
 export const ICONS = {
   /* tasks (planner dashboard and task system) */
@@ -168,6 +169,8 @@ export const ICONS = {
   InfoCircle,
   /* the portal revamp's business switcher: its up and down chevron, and the panel icon that closes the side menu */
   ChevronSelectorVertical, LayoutLeft,
+  /* sticky notes: the Stickies page, the + menu's Sticky note */
+  StickerSquare,
 };
 
 /** Resolve an icon prop: a semantics name string, a component, or nothing. */

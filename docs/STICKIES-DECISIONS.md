@@ -42,3 +42,28 @@ One line per call, in the order made. The rules: behaviour over looks, less code
     is the same paper in both themes. Hex count 78 before and 78 after.
 13. **stickiesApi lives at the shell** (AdminApp, through AppShell's context like docsApi): the list, loading, error, reload,
     deleted, ops (create, patch, remove, restore, loadDeleted), and openSticky(init) / closeSticky for the one composer.
+
+## Milestone 2: the composer and the Stickies page (agent A)
+
+14. **The floating panel starts at 768**, the shell's phone breakpoint and the Sheet's own switch, not 1024: a tablet gets
+    the panel bottom right (360 wide, under the sheets' layer, capped at the height under the top bar).
+15. **On a phone the Sheet has no title**, so the composer's own X (`data-sticky="close"`) is the one close control.
+16. **The Attach picker opens in place inside the composer**, not as a second sheet; Escape or Back steps from the picker to
+    the note, then closes. Order: None, one search, the meetings of the next 14 days (upcoming until an hour past the start,
+    the `onCurrentMeeting` rule), then clients and leads, newest first; meetings come first because that list is short.
+17. **The first text creates the note after 400ms** (so a note exists to attach), edits after that on the editors' pause of
+    about 1.5s; a patch sends only what changed and always leadId and meetingAt together. A close whose save fails stays open
+    once with a toast; a second close leaves.
+18. **The composer renders through AppShell's new `overlay` prop**, outside the main that remounts on every route change, so
+    moving with it open keeps the note.
+19. **Ctrl or Cmd + Shift + S listens in the capture phase and stops there**: the Call Console's plain S (Skip) ignores
+    modifiers and would also fire. Ctrl+S still saves the Planner, Showcase and Concepts editors. Listed in the shortcuts
+    sheet under Everywhere. With the composer open it focuses the note rather than starting a second.
+20. **Stickies sits in the Pipeline group after Calendar** (`homeOrder` 3.5, icon StickerSquare, registered from Untitled UI);
+    backTree's SECTIONS has it, so it backs to Home and keeps the tab bar. back-test, less-clutter-test and regression 25a
+    and 25c name it in their exact lists (same strength, one real row added).
+21. **Make a task** (only on a note whose lead exists) adds the note's first line to the lead's list named Tasks, else a new
+    one, through `saveNewTask` (addTask and checklistsPatch) and the lead's own patch helper; the note stays as it is.
+22. **Done and Recently Deleted are in the Filter sheet's Show group** (the Quotes pattern); choosing one unlights the
+    segment and a segment tap clears it. On a phone there is no per row menu (the Docs pattern): every action is in the long
+    press (HoldMenu), with a swipe for Pin and Delete; a computer has the menu on each card.

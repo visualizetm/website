@@ -3,7 +3,7 @@
  * Back goes up exactly one level in a fixed tree, whatever brought the screen up:
  *
  *   Home, Pipeline, Clients, Today (the four tabs) > record > sub screen (planner, tasks, docs, concepts, quote, compose, showcase, portal, portal tasks, a new project) > the planner's post editor on a phone > sheet
- *   Home > a section list (Invoices, Quotes, Docs, Settings and the rest) > its record or editor; Today > Calendar; Home > Analytics, Notifications, Search
+ *   Home > a section list (Invoices, Quotes, Docs, Stickies, Settings and the rest) > its record or editor; Today > Calendar; Home > Analytics, Notifications, Search
  *   Home > Quotes > a quote (/quotes/:id; the old /leads/:id/quote redirects there, quoteRedirect)
  *   Calls > Queue > Room; Summary backs to Calls
  *   Settings > Design system, Recently Deleted, an emails or notifications tab
@@ -28,7 +28,7 @@
                 /leads, /lists, /triage and /booked are older roots AdminApp redirects into the hub and to /deals.
    ROOTS is both: the screens whose chrome is tabs (src/shell/chrome.js). There is no More page; /more is one segment up, Home. */
 export const TAB_ROOTS = ['', 'calls', 'clients', 'tasks', 'deals'];
-export const SECTIONS = ['analytics', 'pipeline', 'calendar', 'overview', 'projects', 'docs', 'requests', 'drafts', 'invoices', 'quotes', 'orders', 'concepts', 'reviews', 'submissions', 'landing', 'settings', 'leads', 'lists', 'triage', 'booked'];
+export const SECTIONS = ['analytics', 'pipeline', 'calendar', 'stickies', 'overview', 'projects', 'docs', 'requests', 'drafts', 'invoices', 'quotes', 'orders', 'concepts', 'reviews', 'submissions', 'landing', 'settings', 'leads', 'lists', 'triage', 'booked'];
 export const ROOTS = [...TAB_ROOTS, ...SECTIONS];
 /* The hub's sections: a root of one of these is /calls?section=<it>. */
 export const HUB_SECTIONS = ['triage', 'lists', 'leads'];

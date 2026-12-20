@@ -41,12 +41,13 @@ import { COPY } from '../shared/copy';
  *  onGo(navId, preset)  navigate to a nav entry; preset is an optional filter/builder preset the screen applies
  *  onOpenLead(lead) open a record in the right screen
  *  onNewLead(preset), onNewClient(), onLogout()
+ *  overlay         what floats over every screen and must outlive a route change (the sticky composer)
  *  styles          the stylesheet string to inject once
  */
 export default function AppShell({
   activeNavId, counts, countsLoading, leads, leadsLoading, leadsError, onRetryLeads, onRefetchLeads, hasDetail, focusTask = false,
   onOpenSendSheet = null, drafts = null, draftsLoading = false,
-  onGo, onOpenLead, onOpenShowcase, onOpenPlanner, onOpenTasks, onOpenPortalBuilder, onOpenProjectNew, onOpenListFill, onNewLead, onNewClient, onNewOrder, onNewTask, onCapture, onLogout, projectOps = null, leadOps = null, onPatchLead, projects = [], posts = [], sets = [], lists = [], onOpenConcepts, onOpenQuote, onGoPath, onOpenCompose, onOpenListPicker, listOps = null, docsApi = null, stickiesApi = null, quotesApi = null, styles, children,
+  onGo, onOpenLead, onOpenShowcase, onOpenPlanner, onOpenTasks, onOpenPortalBuilder, onOpenProjectNew, onOpenListFill, onNewLead, onNewClient, onNewOrder, onNewTask, onCapture, onLogout, projectOps = null, leadOps = null, onPatchLead, projects = [], posts = [], sets = [], lists = [], onOpenConcepts, onOpenQuote, onGoPath, onOpenCompose, onOpenListPicker, listOps = null, docsApi = null, stickiesApi = null, quotesApi = null, overlay = null, styles, children,
 }) {
   const [keysOpen, setKeysOpen] = useState(false);
   const [collapsedPref, setCollapsed] = useState(() => readJSON(KEYS.collapsed, false));
@@ -168,6 +169,22 @@ export default function AppShell({
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, []);
+  /* Ctrl or Cmd + Shift + S opens a new sticky from any admin screen, even from inside a field; with the composer already up it
+     puts the cursor back in the note instead of starting another (stickies job). It listens in the capture phase and stops the
+     key there, so a screen's own plain S (the Call Console's Skip) never sees it. Billy's Call Room is its own app without it. */
+  const stickiesRef = useRef(stickiesApi); stickiesRef.current = stickiesApi;
+  useEffect(() => {
+    const onKey = (e) => {
+      if (!(e.metaKey || e.ctrlKey) || !e.shiftKey || e.altKey || String(e.key).toLowerCase() !== 's') return;
+      const api = stickiesRef.current;
+      if (!api?.openSticky) return;
+      e.preventDefault(); e.stopPropagation();
+      if (api.open) document.querySelector('[data-sticky="text"]')?.focus();
+      else api.openSticky({});
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, []);
 
   const go = useCallback((navId, preset) => { setNotifOpen(false); onGo(navId, preset); }, [onGo]);
   const tasksTarget = navById('tasks')?.soon ? 'dashboard' : 'tasks';
@@ -241,7 +258,9 @@ export default function AppShell({
      bar is contextual: what the tab it sits on makes. Home (and the lists Home holds) get a short menu; Pipeline adds a lead; Clients
      adds a client; Today opens the task composer; a list with one thing to make (Quotes, Docs, Print orders, Projects) makes that. */
   const toCall = counts?.leads || 0;
+  const stickyItem = stickiesApi?.openSticky ? [{ id: 'sticky', label: COPY.stickies.newNote, icon: 'StickerSquare', onSelect: () => stickiesApi.openSticky({}) }] : [];
   const homeAdd = { label: 'New', items: [
+    ...stickyItem,
     { id: 'lead', label: 'New lead', icon: 'Users01', onSelect: () => onNewLead({}) },
     ...(onNewTask ? [{ id: 'task', label: 'New task', icon: 'CheckDone01', onSelect: () => onNewTask() }] : []),
     ...(quotesApi?.newQuote ? [{ id: 'quote', label: 'New quote', icon: 'Receipt', onSelect: () => quotesApi.newQuote() }] : []),
@@ -254,10 +273,12 @@ export default function AppShell({
       : tabId === 'tasks' && onNewTask ? { label: 'New task', onSelect: () => onNewTask('compose') }
         : activeNavId === 'quotes' && quotesApi?.newQuote ? { label: 'New quote', onSelect: () => quotesApi.newQuote() }
           : activeNavId === 'docs' && docsApi?.pickClient ? { label: 'New doc', onSelect: () => docsApi.pickClient() }
+            : activeNavId === 'stickies' && stickiesApi?.openSticky ? { label: COPY.stickies.newSticky, onSelect: () => stickiesApi.openSticky({}) }
             : activeNavId === 'orders' && onNewOrder ? { label: 'New order', onSelect: () => onNewOrder() }
               : activeNavId === 'projects' && onOpenProjectNew ? { label: 'New project', onSelect: () => onOpenProjectNew() }
                 : homeAdd;
   const quickAdd = [
+    ...stickyItem,
     { id: 'lead', label: 'New lead', icon: 'Users01', onSelect: () => onNewLead({}) },
     ...(onCapture ? [{ id: 'capture', label: 'Capture a lead', icon: 'Zap', onSelect: () => onCapture() }] : []),
     { id: 'call', label: 'Start calling', icon: 'PhoneCall01', onSelect: () => go('calls') },
@@ -281,6 +302,7 @@ export default function AppShell({
           <main key={activeNavId} className={`aa-app sh-content lay-view${hasDetail ? ' has-detail' : ''}`} aria-label={title || undefined}>{children}</main>
           <TabBar activeId={tabId} counts={counts} countsLoading={countsLoading} onGo={go} hidden={focused} fab={<QuickAdd action={fabAction} />} onSwipeUp={() => setCmdOpen(true)} />
         </div>
+        {overlay}
         <ShortcutsSheet open={keysOpen} onClose={() => setKeysOpen(false)} />
         <NotificationsDrawer open={notifOpen} onClose={() => setNotifOpen(false)} items={notifications} loading={leadsLoading} error={leadsError} onRetry={onRetryLeads} readIds={readIds}
           /* A planner item wants the client's planner editor, which arrives in

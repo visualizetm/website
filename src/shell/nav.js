@@ -33,6 +33,8 @@ export const NAV = [
   { id: 'analytics',   label: 'Analytics',        icon: 'BarChart01',      path: '/analytics',  workspace: 'pipeline', group: 'Pipeline', badge: null,        home: 'pipeline', homeOrder: 1 },
   { id: 'deals',       label: 'Deals',            icon: 'Zap',             path: '/deals',      workspace: 'pipeline', group: 'Pipeline', badge: 'deals',     home: 'pipeline', homeOrder: 2, late: true },
   { id: 'calendar',    label: 'Calendar',         icon: 'Calendar',        path: '/calendar',   workspace: 'pipeline', group: 'Pipeline', badge: 'calendar',  home: 'pipeline', homeOrder: 3 },
+  /* Sticky notes (stickies job): Rob's private notes, after the Calendar since most ride on a meeting. */
+  { id: 'stickies',    label: 'Stickies',         icon: 'StickerSquare',   path: '/stickies',   workspace: 'pipeline', group: 'Pipeline', badge: null,        home: 'pipeline', homeOrder: 3.5 },
   { id: 'teamday',     label: "Billy's day",      icon: 'Users01',         path: '/settings/team/day', workspace: 'pipeline', group: 'Pipeline', badge: null, home: 'pipeline', homeOrder: 4, deep: true },
   /* The two older dashboards still resolve (a bookmark, a link) but have no row: Analytics is the one numbers page now. */
   { id: 'pipeline',    label: 'Pipeline overview', icon: 'BarChartSquare01', path: '/pipeline', workspace: 'pipeline', group: 'Pipeline', badge: null,        unlisted: true },

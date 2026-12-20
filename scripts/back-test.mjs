@@ -39,8 +39,8 @@ for (const n of NAV) {
 }
 eq(['calls', 'triage', 'leads', 'lists', 'deals'].map(tabOf).join(), 'calls,calls,calls,calls,calls', 'the Pipeline tab is lit for the hub, its three sections and Deals');
 eq(['tasks', 'calendar'].map(tabOf).join(), 'tasks,tasks', 'Today is lit for the queue and the calendar');
-eq(['dashboard', 'analytics', 'invoices', 'quotes', 'docs', 'settings', 'orders'].map(tabOf).join(), 'dashboard,dashboard,dashboard,dashboard,dashboard,dashboard,dashboard', 'Home is lit for itself and every list it holds');
-eq(HOME_GROUPS.map(g => `${g.label}:${g.items.map(n => n.id).join(' ')}`).join(' | '), 'Pipeline:analytics deals calendar teamday | Clients:projects invoices quotes planner docs requests drafts | Studio:concepts orders reviews submissions landing | :settings', 'Home lists everything that is not a tab, grouped');
+eq(['dashboard', 'analytics', 'invoices', 'quotes', 'docs', 'settings', 'orders', 'stickies'].map(tabOf).join(), 'dashboard,dashboard,dashboard,dashboard,dashboard,dashboard,dashboard,dashboard', 'Home is lit for itself and every list it holds');
+eq(HOME_GROUPS.map(g => `${g.label}:${g.items.map(n => n.id).join(' ')}`).join(' | '), 'Pipeline:analytics deals calendar stickies teamday | Clients:projects invoices quotes planner docs requests drafts | Studio:concepts orders reviews submissions landing | :settings', 'Home lists everything that is not a tab, grouped');
 ok(HOME_GROUPS.flatMap(g => g.items).every(n => !n.tab), 'nothing a tab already holds is listed twice on Home');
 eq(rootPathOf('leads'), '/calls?section=leads', 'Leads lives in the Calls hub');
 eq(rootPathOf('lists'), '/calls?section=lists', 'Lists lives in the Calls hub');

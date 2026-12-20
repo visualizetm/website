@@ -42,6 +42,7 @@ import NewDocSheet from '../components/docs/NewDocSheet';
 import ClientPickSheet from '../components/docs/ClientPickSheet';
 import TaskComposer from '../components/TaskComposer';
 import TaskSheet from '../components/TaskSheet';
+import StickyComposer from '../components/StickyComposer';
 import { addTask, normalizeChecklists } from '../shared/taskRules';
 import { checklistsPatch } from '../lib/taskWrite';
 import { moveTargets } from '../lib/formMove';
@@ -59,6 +60,7 @@ const loaders = {
   tasks: () => import('./AdminTasks'),
   docEditor: () => import('./AdminDoc'),
   docs: () => import('./AdminDocs'),
+  stickies: () => import('./AdminStickies'),
   formBuilder: () => import('./AdminFormBuilder'),
   requests: () => import('../components/forms/RequestsScreen'),
   responses: () => import('./AdminResponses'),
@@ -94,6 +96,7 @@ const AdminPlanner = lazy(loaders.planner);
 const AdminTasks = lazy(loaders.tasks);
 const AdminDoc = lazy(loaders.docEditor);
 const AdminDocs = lazy(loaders.docs);
+const AdminStickies = lazy(loaders.stickies);
 const AdminFormBuilder = lazy(loaders.formBuilder);
 const RequestsScreen = lazy(loaders.requests);
 const AdminResponses = lazy(loaders.responses);
@@ -530,6 +533,7 @@ export default function AdminApp() {
     if (/^\/clients\/[^/]+\/requests$/.test(p) || p === '/requests') return 'requests';
     if (/^\/clients\/[^/]+\/responses$/.test(p)) return 'responses';
     if (p === '/docs') return 'docs';
+    if (p === '/stickies') return 'stickies';
     if (p.startsWith('/clients')) return 'clients';
     if (p.startsWith('/concepts')) return 'concepts';
     if (p.startsWith('/reviews')) return 'reviews';
@@ -677,6 +681,12 @@ export default function AdminApp() {
     const lists = addTask(lead.checklists || [], v.listId || '', { text: v.text, due: v.due, remindAt: v.remindAt, note: v.note, client: v.client, share: !v.client && !!v.share, url: v.url, gcal: !!v.gcal, source: 'manual', listName: 'Tasks' });
     return patchCallLead(lead._id, checklistsPatch(lead, lists, { projects: projectsRef.current, sets: setsRef.current }));
   }, [patchCallLead]);
+  /* A sticky's Make a task (stickies job): one explicit task, the note's first line, on the note's client's Tasks list (a new
+     one when it has none), through saveNewTask's addTask and checklistsPatch. Nothing makes one automatically. */
+  const makeTaskFromSticky = useCallback((lead, text) => {
+    const tasks = normalizeChecklists(lead.checklists || []).find(l => l.name === 'Tasks');
+    return saveNewTask(lead, { text: String(text || '').trim().slice(0, 300), due: '', remindAt: '', note: '', listId: tasks?.id || '' });
+  }, [saveNewTask]);
   const [pickingDoc, setPickingDoc] = useState(false);
   const [pickKey, setPickKey] = useState('');
   const pickClient = useCallback((key) => { setPickKey(typeof key === 'string' ? key : ''); setPickingDoc(true); }, []);
@@ -934,7 +944,7 @@ export default function AdminApp() {
   return (
     <ToastProvider>
     <AppShell focusTask={newTask === 'compose'} activeNavId={activeNav.id} counts={counts} funnel={funnel} countsLoading={callLeadsLoading || forceLoading} leads={V.leads} leadsLoading={callLeadsLoading || forceLoading} onRefetchLeads={loadCallLeads}
-      leadsError={errors.leads} onRetryLeads={loadCallLeads} posts={V.posts} hasDetail={!!hasDetail} onGo={goNav} onOpenSendSheet={openSendSheet} drafts={drafts} draftsLoading={draftsLoading} onOpenLead={openLead} onOpenShowcase={openShowcase} onOpenPlanner={openPlanner} onOpenTasks={openTasks} onOpenPortalBuilder={openPortalBuilder} onOpenConcepts={openConcepts} onOpenQuote={openQuote} quotesApi={quotesApi} onGoPath={goPath} onOpenCompose={openCompose} docsApi={docsApi} stickiesApi={stickiesApi} onOpenProjectNew={openProjectNew} onOpenListFill={openListFill} sets={V.sets} lists={V.lists} onOpenListPicker={openListPicker} listOps={listOps} onNewLead={newLead} onNewTask={(how) => setNewTask(how === 'compose' ? 'compose' : 'pick')} onNewClient={newClient} onNewOrder={newOrder} onCapture={openCapture} onLogout={logout} projectOps={projectOps} leadOps={leadOps} onPatchLead={patchCallLead} projects={projects} styles={uiStyles + shellStyles + aaStyles}>
+      leadsError={errors.leads} onRetryLeads={loadCallLeads} posts={V.posts} hasDetail={!!hasDetail} onGo={goNav} onOpenSendSheet={openSendSheet} drafts={drafts} draftsLoading={draftsLoading} onOpenLead={openLead} onOpenShowcase={openShowcase} onOpenPlanner={openPlanner} onOpenTasks={openTasks} onOpenPortalBuilder={openPortalBuilder} onOpenConcepts={openConcepts} onOpenQuote={openQuote} quotesApi={quotesApi} onGoPath={goPath} onOpenCompose={openCompose} docsApi={docsApi} stickiesApi={stickiesApi} overlay={stickyOpen ? <StickyComposer key={stickyOpen.n} api={stickiesApi} init={stickyOpen} leads={V.leads} /> : null} onOpenProjectNew={openProjectNew} onOpenListFill={openListFill} sets={V.sets} lists={V.lists} onOpenListPicker={openListPicker} listOps={listOps} onNewLead={newLead} onNewTask={(how) => setNewTask(how === 'compose' ? 'compose' : 'pick')} onNewClient={newClient} onNewOrder={newOrder} onCapture={openCapture} onLogout={logout} projectOps={projectOps} leadOps={leadOps} onPatchLead={patchCallLead} projects={projects} styles={uiStyles + shellStyles + aaStyles}>
       {/* Section content: one boundary and one Suspense per screen, keyed so a new screen starts clean. */}
       <ErrorBoundary key={section} label={`the ${activeNav.label} screen`} reload>
       <Suspense fallback={<LogoSpinner tone="auto" layout="panel" />}>
@@ -1010,6 +1020,7 @@ export default function AdminApp() {
         />
       )}
       {section === 'docs' && <AdminDocs leads={V.leads} docsApi={docsApi} loading={forceLoading} />}
+      {section === 'stickies' && <AdminStickies leads={V.leads} stickiesApi={stickiesApi} onMakeTask={makeTaskFromSticky} loading={forceLoading} />}
       {section === 'invoices' && <AdminInvoices leads={V.leads} projects={V.projects} loading={callLeadsLoading || projectsLoading || forceLoading} error={errors.leads} onRetry={loadCallLeads} onPatchLead={patchCallLead} onPatchProject={patchProject} />}
       {section === 'drafts' && <AdminDrafts drafts={drafts} loading={draftsLoading || forceLoading} error={draftsError} onRetry={loadDrafts} leads={V.leads} />}
       {section === 'pipeline' && (
