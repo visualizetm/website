@@ -800,6 +800,14 @@ export const COPY = {
       close: 'Close the menu', open: 'Open the menu',
       home: 'Home', businesses: 'Businesses', bizWaiting: (name, n) => `${name}, ${n} waiting`,
       message: 'Message Rob', you: 'You', settings: 'Settings', signOut: 'Sign out', signingOut: 'Signing out',
+      /* The side menu of portal revamp 2: the pages, Needs you per business, the newest line From Rob. */
+      places: 'Pages', needsYou: 'Needs you', fromRob: 'From Rob', alerts: 'Alerts', menu: 'Your app',
+    },
+    /* The business switcher (portal revamp 2): one button at the top left on a computer, the top bar's left on a phone. */
+    switcher: {
+      all: 'All businesses', sheetTitle: 'Your businesses', menu: 'Switch business',
+      open: (name) => `${name}, switch business`,
+      waiting: (name, n) => `${name}, ${n} waiting`,
     },
     reviewAsk: {
       live: 'Your site is live', done: 'Your project is done', ask: 'How did I do?',
@@ -853,6 +861,14 @@ export const COPY = {
       shareOff: 'Team link off.', shareOnDone: 'Team link on.', shareMsg: (biz, title, link, pin) => `${title} for ${biz}: ${link} PIN ${pin}`, shareMsgOpen: (biz, title, link) => `${title} for ${biz}: ${link}`, copyLink: 'Copy the link',
       stepOf: (n, m) => `Step ${n} of ${m}`, stepsAria: (n, m, label) => `Step ${n} of ${m}: ${label}`,
       fileAsk: 'I have a file for you: ',
+      /* The dashboard Home (portal revamp 2): the hero's count, the cards' words, urgency in words. */
+      needsCount: (n) => (n === 1 ? 'thing needs you' : 'things need you'),
+      pastDue: 'Past due', dueOn: (date) => `Due ${date}`,
+      listTitle: 'Your list', listOpen: 'Open your list', listDone: 'All done.',
+      joinWith: (what) => `Join with ${what}`, askTime: 'Ask for a time',
+      moneyTitle: 'Money', openMoney: 'Open Money', openProject: 'Open Project',
+      paidOf: (total) => (total ? `paid of ${total}` : 'paid'), dueWord: 'due', dueAmount: (amt) => `${amt} due`, nothingDue: 'Nothing due right now',
+      bizNeeds: (n) => (n > 0 ? `${n} thing${n === 1 ? '' : 's'} for you` : 'All set'),
     },
     /* Rob's read only preview on the admin host (this line speaks to Rob). */
     preview: { note: 'Preview as the client. Nothing here changes anything.', writeCard: 'They answer this from their panel. The buttons are hidden in this preview.', signIn: 'Sign in to the CRM to see the preview.',

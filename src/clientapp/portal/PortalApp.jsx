@@ -1,14 +1,15 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { uiStyles, ToastProvider, useToast, Fab, IconButton, Button, ErrorState, Card, EmptyState, Reveal, Spinner, useMediaQuery } from '../../ui';
+import { uiStyles, ToastProvider, useToast, Fab, IconButton, ErrorState, Card, EmptyState, Reveal, Spinner, useMediaQuery } from '../../ui';
 import TabBar, { tabBarStyles } from '../../shell/TabBar';
 import { useEdgeBack, edgeBackStyles } from '../../shell/useEdgeBack';
 import { portalParentOf, portalChromeOf, portalTabOf } from '../../shell/backTree';
 import { useHead } from '../../marketing/useHead';
 import { COPY } from '../../shared/copy';
-import { PORTAL_TABS, cardsByTab, brandPrimary, offlineLine, helloOf } from '../../lib/portalApp';
-import { PortalCtx, ScreenSkeleton, usePullRefresh, PULL_COMMIT } from './parts';
+import { PORTAL_TABS, cardsByTab, brandPrimary, offlineLine, helloOf, initialsOf, PAGE_LINES, homeLine, crumbOf, needsCountOf } from '../../lib/portalApp';
+import { PortalCtx, ScreenSkeleton, usePullRefresh, PULL_COMMIT, YouButton } from './parts';
 import Side from './Side';
+import Switcher from './Switcher';
 import { portalStyles } from './portal.styles';
 import { switcherStyles } from './switcher.styles';
 import { homeStyles } from './home.styles';
@@ -22,7 +23,7 @@ import You from './You';
 import FormScreen from '../forms/FormScreen';
 import Tasks from './Tasks';
 import Sheets from './sheets';
-import Blocks, { MainHead, BizHead, layoutTabs } from './blocks';
+import Blocks, { MainHead, layoutTabs } from './blocks';
 import { previewVerbKey } from '../previewApi';
 
 /* The client portal as an app (portal revamp, docs/PORTAL-DESIGN.md). Dark only, the CRM's look and type (--v-* tokens under
@@ -42,8 +43,15 @@ import { previewVerbKey } from '../previewApi';
  * The portal builder (docs/PORTAL-DESIGN.md "The builder"): when the read carries a layout (Rob built this portal) or an account
  * (the Main portal, two or more businesses), the screens are that layout's tabs of blocks: the first tab at the root, the rest at
  * /t/:id, the pill only with two or more. A business opens at /b/:id (base) with its 4px colour bar and, when there is a Main
- * portal (`hasMain`), Back labelled All businesses; `root` is the app's own root, for the Main portal and the other businesses. */
+ * portal (`hasMain`), the business switcher; `root` is the app's own root, for the Main portal and the other businesses.
+ *
+ * The page frame (portal revamp 2, docs/PORTAL-REVAMP-DECISIONS.md): on a tab root, a top bar (on a computer the 64px bar with the
+ * breadcrumb, the alerts bell and her avatar; under 1024 the business switcher and her avatar), then the page's one h1 (Home's
+ * greeting, else the page's name) and one plain line under it. A focused screen (You, a form, Your tasks) keeps Back and its
+ * centred title. On a computer the side menu (Side.jsx) holds the switcher, the pages, Needs you, From Rob, You and Message Rob. */
 const C = COPY.clientApp.portal;
+const SW = COPY.clientApp.switcher;
+const SD = COPY.clientApp.side;
 const PV = COPY.clientApp.preview;
 /** Reads her app makes through the door's POST: in Rob's preview they answer { preview: true } with no toast. */
 const SILENT = new Set(['form_get', 'share_view_pin']);
@@ -81,7 +89,6 @@ function Portal({ api = '/api/portal', base = '', root = base, hasMain = false, 
   const lTab = layout ? (layout.tabs.find(t => tabMatch && t.id === tabMatch[1]) || layout.tabs[0]) : null;
   const tab = layout ? (focused ? layout.tabs[0].id : lTab.id) : portalTabOf(rel);
   const tabs = lTabs || PORTAL_TABS;
-  useHead({ title: `${look?.short || data?.client?.business || 'Your portal'} | Visualize.`, description: 'Everything about your work with Rob, in one place.', noindex: true });
 
   useEffect(() => {
     let live = true;
@@ -152,12 +159,14 @@ function Portal({ api = '/api/portal', base = '', root = base, hasMain = false, 
   const wide = useMediaQuery('(min-width: 1024px)');
   const mainApi = hasMain ? mainApiOf(api) : '';
   const [acct, setAcct] = useState(() => (mainApi ? cached(mainApi)?.account || null : null));
+  /* The switcher lists the account's businesses at every width (the side menu on a computer, the sheet on a phone), so a business
+     page reads the Main portal's door once whatever the width: the same read a computer always made. */
   useEffect(() => {
-    if (!wide || !mainApi || acct) return undefined;
+    if (!mainApi || acct) return undefined;
     let live = true;
     fetch(mainApi, { cache: 'no-store', credentials: 'same-origin' }).then(r => (r.ok ? r.json() : null)).then(d => { if (live && d?.account) { if (!readOnly) LAST.set(mainApi, d); setAcct(d.account); } }).catch(() => {});
     return () => { live = false; };
-  }, [wide, mainApi, acct, readOnly]);
+  }, [mainApi, acct, readOnly]);
   const account = data?.account || acct;
   const bizId = (/\/b\/([A-Za-z0-9_-]{1,64})/.exec(base) || [])[1] || '';
   /* The business colour drives the strip, the badge, the current tab and steps; the primary button only when white reads on it. */
@@ -167,10 +176,30 @@ function Portal({ api = '/api/portal', base = '', root = base, hasMain = false, 
   const atHome = !focused && (layout ? lTab === layout.tabs[0] : tab === 'home');
   const pull = usePullRefresh(atHome && state === 'ready', reload);
   const firstTab = !layout || lTab === layout.tabs[0];
-  const title = layout ? (firstTab ? '' : lTab.name) : { project: 'Project', money: 'Money', files: 'Files' }[tab];
   /* Custom forms: /forms/:id is the form screen, focused, backing to Home (src/clientapp/forms/). */
   const formRoute = decodeURIComponent((rel.match(/^\/forms\/([A-Za-z0-9_-]{1,64})\/?$/) || [])[1] || '');
   const focusTitle = formRoute ? 'Form' : rel === '/tasks' ? 'Your tasks' : 'You';
+
+  /* The place (the switcher, the breadcrumb, the page title): All businesses on the Main portal, else the business (its look; a
+     single business with no look reads the client's own name, logo and colour, as its mark always has). */
+  const atMain = !!data?.account;
+  const multi = atMain || hasMain;
+  const client = data?.client || {};
+  const placeName = atMain ? SW.all : look?.short || client.business || 'Your portal';
+  const place = atMain ? { all: true, name: placeName }
+    : { name: placeName, look: look || { short: placeName, initials: initialsOf(client.business), color: client.brandHex || '', logo: client.logoUrl || '' } };
+  const current = atMain ? 'all' : bizId;
+  /* The page: Home on the first tab of any portal, else the tab's own name; its one plain line from PAGE_LINES (Project, Money,
+     Files) or Home's status, none on a tab Rob named himself. */
+  const pageId = layout ? lTab.id : tab;
+  const tabLabel = layout ? lTab.name : (PORTAL_TABS.find(t => t.id === tab)?.label || 'Home');
+  const isHome = atHome;
+  const pageWord = focused ? focusTitle : isHome ? 'Home' : tabLabel;
+  const pageTitle = isHome ? (data ? data.account?.greet || account?.greet || helloOf(client) : 'Home') : tabLabel;
+  const pageLine = isHome ? (data ? homeLine(needsCountOf(data, groups.byId)) : '') : Object.prototype.hasOwnProperty.call(PAGE_LINES, pageId) ? PAGE_LINES[pageId] : '';
+  /* While Home first loads, its skeleton draws the hello's shape; every other state draws the head. */
+  const showHead = !focused && !(isHome && !data && state === 'loading');
+  useHead({ title: `${pageWord} | ${placeName} | Visualize.`, description: 'Everything about your work with Rob, in one place.', noindex: true });
   let body;
   if (state === 'expired') body = <Card className="pa-sec" data-state="expired"><EmptyState icon="Link01" title={C.expired} description={C.expiredLine} /></Card>;
   else if (state === 'failed') body = <ErrorState title={C.failed} description={C.failedLine} onRetry={() => { setState('loading'); reload(); }} className="pa-error" />;
@@ -178,43 +207,60 @@ function Portal({ api = '/api/portal', base = '', root = base, hasMain = false, 
   else if (rel === '/you') body = <You />;
   else if (formRoute) body = <FormScreen id={formRoute} />;
   else if (rel === '/tasks' && !data.account) body = <Tasks />;
-  else if (layout) body = <>{firstTab && <WelcomeTip />}{firstTab && (data.account ? <MainHead /> : look ? <BizHead look={look} /> : null)}{firstTab && !data.account && <LayoutAsks />}<Blocks key={lTab.id} blocks={lTab.blocks} /></>;
+  else if (layout) body = <>{firstTab && <WelcomeTip />}{firstTab && data.account && <MainHead />}{firstTab && !data.account && <LayoutAsks />}<Blocks key={lTab.id} blocks={lTab.blocks} /></>;
   else if (tab === 'project') body = <Project />;
   else if (tab === 'money') body = <Money />;
   else if (tab === 'files') body = <Files />;
   else body = <><WelcomeTip /><Home /></>; // the welcome tip (inline forms job) tops Home until she hides it
 
-  /* The computer's top bar (portal UX fixes): Main's H1 is the greeting, with no Home title over it; a business page's H1 is the
-     business's short name with the tab's name as a 13px label above it. */
-  const deskLabel = !focused && look && !data?.account ? (title || lTab?.name || 'Home') : '';
-  const deskTitle = focused ? '' : data?.account && layout ? (data.account.greet || helloOf(data.client)) : look ? look.short : title || (layout ? lTab?.name || 'Home' : 'Home');
   const rootStyle = { ...(brand ? { '--pa-brand': brand } : {}), ...(primary ? { '--pa-primary': primary } : {}) };
   return (
     <PortalCtx.Provider value={ctx}>
       <div className={`lay-root pa-root${focused ? ' is-focused' : ''}`} data-v-type="crm" data-v-theme="dark" data-chrome={chrome} data-tab={rel === '/you' ? 'you' : tab} data-preview={readOnly ? 'true' : undefined}
         data-portal={data?.account ? 'main' : look ? 'business' : undefined} data-tabs={tabs.length >= 2 ? undefined : 'one'} data-brand={brand ? 'true' : undefined} data-primary={primary ? 'brand' : 'kit'} style={rootStyle}>
         {wide && (
-          <Side client={data?.client || {}} businesses={account?.businesses || []} current={bizId} atMain={!!data?.account && !focused} atYou={rel === '/you'} tabs={tabs.length >= 2 ? tabs : []} tab={focused ? '' : tab}
-            go={go} goApp={goApp} inert={readOnly ? inert : null} onMessage={() => openSheet('message')} settingsPath={settingsPath} onSignedOut={onSignedOut} />
+          <Side place={place} businesses={account?.businesses || []} current={current} multi={multi} atYou={rel === '/you'} tabs={tabs} tab={tab}
+            feed={groups.byId?.home?.feed?.[0] || null} go={go} goApp={goApp} onMessage={() => openSheet('message')} />
         )}
         <div className={`pa-col${look && hasMain ? ' pa-col--push' : ''}`} key={base}>
           {look && <div className="pa-bizbar" aria-hidden="true" />}
           {pull > 0 && <div className="pa-pull" style={{ height: `${pull}px` }} role="status" aria-label={pull >= PULL_COMMIT * 0.5 + 16 ? 'Release to refresh' : 'Pull to refresh'}><Spinner size={20} aria-hidden="true" /></div>}
-          {hasMain && !focused && <Button variant="ghost" size="md" icon="ChevronLeft" onClick={() => goApp('/')} className="pa-allbiz">{C.allBusinesses}</Button>}
-          {!focused && (
+          {!focused && wide && (
             <header className="pa-desk-top">
-              <div className="pa-desk-head">{deskLabel && <p className="pa-desk-label" data-desk="label">{deskLabel}</p>}<h1 className="pa-desk-title">{deskTitle}</h1></div>
+              <nav className="pa-crumb" aria-label="Breadcrumb" data-crumb={crumbOf(placeName, pageWord)}>
+                <ol className="pa-crumb-list">
+                  <li className="pa-crumb-place">{placeName}</li>
+                  <li className="pa-crumb-sep" aria-hidden="true">/</li>
+                  <li className="pa-crumb-page" aria-current="page">{pageWord}</li>
+                </ol>
+              </nav>
+              <div className="pa-desk-end">
+                <IconButton icon="Bell01" label={SD.alerts} title={SD.alerts} tooltip={false} onClick={() => go('/you')} className="pa-bell" data-desk="alerts" />
+                <YouButton client={client} go={go} />
+              </div>
             </header>
           )}
-          {(focused || title) && (
+          {!focused && !wide && (
+            <header className="pa-phone-top">
+              <Switcher place={place} businesses={account?.businesses || []} current={current} multi={multi} mode="sheet" goApp={goApp} className="pa-top-switch" />
+              <YouButton client={client} go={go} />
+            </header>
+          )}
+          {focused && (
             <header className="pa-top">
-              {focused ? <IconButton icon="ChevronLeft" label="Back" title="Back" onClick={back} className="pa-back" /> : <span className="pa-top-end" aria-hidden="true" />}
-              <h1 className="pa-top-title">{focused ? focusTitle : title}</h1>
+              <IconButton icon="ChevronLeft" label="Back" title="Back" onClick={back} className="pa-back" />
+              <h1 className="pa-top-title">{focusTitle}</h1>
               <span className="pa-top-end" aria-hidden="true" />
             </header>
           )}
+          {showHead && (
+            <div className="pa-page-head" data-page={isHome ? 'home' : pageId}>
+              <h1 className={`pa-page-title${isHome ? ' pa-hello' : ''}`}>{pageTitle}</h1>
+              {pageLine && <p className={`pa-page-line${isHome ? ' pa-status' : ''}`}>{pageLine}</p>}
+            </div>
+          )}
           {!online && <p className="pa-offline" role="status">{offlineLine(LAST_AT.get(api))}</p>}
-          <main key={rel} className="pa-main" aria-label={focused ? focusTitle : title || 'Home'}>
+          <main key={rel} className="pa-main" aria-label={pageWord}>
             <Reveal className="pa-screen">{body}</Reveal>
           </main>
         </div>

@@ -194,7 +194,6 @@ export const portalStyles = `
   /* The portal builder: the Main portal, a business portal and their blocks (src/clientapp/portal/blocks.jsx). */
   .pa-pre { white-space: pre-line; }
   .pa-bizbar { position: sticky; top: 0; z-index: 2; height: 4px; background: var(--pa-brand, var(--v-red)); }
-  .pa-allbiz { justify-self: start; margin: 0 0 var(--v-space-2) calc(-1 * var(--v-space-2)); min-height: var(--v-tap); }
   .pa-hello--main { font-size: 32px; line-height: 38px; }
   .pa-head { gap: var(--v-space-3); }
   .pa-biz-head { margin-bottom: var(--v-space-3); }
@@ -350,7 +349,7 @@ export const portalStyles = `
     .v-toasts { left: 50%; right: auto; transform: translateX(-50%); align-items: center; top: var(--v-space-6); }
   }
 
-  /* A computer (1024 and up): the 264px sidebar, no pill and no Fab, the 64px top bar, content up to 1040 with 32px sides in two
+  /* A computer (1024 and up): the 264px side menu, no pill and no Fab, the 64px top bar, content up to 1040 with 32px sides in two
      columns, 8 and 4. A sheet becomes a 520px dialog in the middle; Escape closes it and focus goes back to what opened it. */
   .pa-side { display: none; }
   @media (min-width: 1024px) {
@@ -358,47 +357,13 @@ export const portalStyles = `
        transform only, docs/PORTAL-REVAMP-DECISIONS.md). */
     .pa-root { display: grid; grid-template-columns: auto minmax(0, 1fr); --pa-col: 1040px; --v-tabbar-now: 0px; }
     .pa-root .sh-tabs { display: none; }
-    .pa-side { display: flex; flex-direction: column; gap: var(--v-space-5); position: sticky; top: 0; width: 264px; height: 100svh; height: 100dvh; box-sizing: border-box; padding: var(--v-space-6) var(--v-space-4); background: var(--v-surface-1); overflow-x: hidden; overflow-y: auto; }
-    .pa-side-top { display: flex; align-items: center; gap: var(--v-space-2); min-width: 0; }
-    .pa-side-top .pa-side-me { flex: 1 1 auto; min-width: 0; }
-    /* The rail (portal asks, part 5): 72px of icons, each a 48px target with its title and aria-label; the words, the Businesses
-       heading and a business's nested tabs step aside, the open business keeps its highlight. */
-    .pa-side[data-side-state='rail'] { width: 72px; padding-left: var(--v-space-3); padding-right: var(--v-space-3); }
-    /* The column takes what the rail frees (264 less 72): its cap grows by the same 192px, so the content is wider, not only re-centred. */
+    /* The side menu, the switcher, the top bar and the page head are switcher.styles.js. When the side menu folds to the rail, the
+       column's cap grows by the 192px it frees (264 less 72), so the content is wider, not only re-centred. */
     .pa-root:has(> .pa-side[data-side-state='rail']) { --pa-col: 1232px; }
-    .pa-side[data-side-state='rail'] .pa-side-top { flex-direction: column; }
-    .pa-side[data-side-state='rail'] .pa-side-me { padding: 0; justify-content: center; }
-    .pa-side[data-side-state='rail'] .pa-side-name, .pa-side[data-side-state='rail'] .pa-side-text, .pa-side[data-side-state='rail'] .pa-side-h { display: none; }
-    .pa-side[data-side-state='rail'] .pa-side-link { justify-content: center; padding-left: 0; padding-right: 0; }
-    .pa-side[data-side-state='rail'] .pa-side-list .pa-count { position: absolute; top: 0; right: 0; min-width: 18px; height: 18px; line-height: 18px; padding: 0 var(--v-space-1); }
-    .pa-side[data-side-state='rail'] .pa-side-foot { justify-items: center; }
-    .pa-side[data-side-state='rail'] .pa-side-foot .pa-side-link { width: var(--v-tap); }
-    .pa-side-me { display: flex; align-items: center; gap: var(--v-space-3); min-height: var(--v-tap); padding: 0 var(--v-space-2); }
-    .pa-side-name { min-width: 0; font-weight: var(--v-weight-semibold); font-size: var(--v-text-md); line-height: var(--v-lh-md); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .pa-side-nav { display: grid; gap: var(--v-space-1); align-content: start; flex: 1 1 auto; }
-    .pa-side-h { margin: var(--v-space-4) var(--v-space-2) var(--v-space-1); font-size: var(--v-text-xs); line-height: var(--v-lh-xs); font-weight: var(--v-weight-semibold); color: var(--v-text-2); }
-    .pa-side-list, .pa-side-tabs { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--v-space-1); }
-    .pa-side-tabs .pa-side-tabs, .pa-side-list .pa-side-tabs { padding-left: var(--v-space-6); margin-top: var(--v-space-1); }
-    .pa-side-link { position: relative; display: flex; align-items: center; gap: var(--v-space-3); width: 100%; min-height: var(--v-tap); padding: var(--v-space-2) var(--v-space-3); box-sizing: border-box;
-      border: 0; border-radius: 14px; background: transparent; color: var(--v-text-2); font: inherit; font-size: var(--v-text-sm); line-height: var(--v-lh-sm); text-align: left; cursor: pointer;
-      transition: background var(--v-dur-fast) var(--v-ease-out), color var(--v-dur-fast) var(--v-ease-out); }
-    .pa-side-link:hover { background: var(--v-surface-2); color: var(--v-text); }
-    .pa-side-link:active { transform: scale(0.98); }
-    .pa-side-link.is-open { color: var(--v-text); font-weight: var(--v-weight-semibold); }
-    .pa-side-link.is-on { background: var(--v-surface-2); color: var(--v-text); font-weight: var(--v-weight-semibold); }
-    .pa-side-link.is-on::before { content: ''; position: absolute; left: 0; top: var(--v-space-2); bottom: var(--v-space-2); width: 4px; border-radius: var(--v-radius-pill); background: var(--pa-brand, var(--v-red)); }
-    .pa-side-text { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .pa-side-foot { display: grid; gap: var(--v-space-1); }
-    .pa-side-foot .v-btn--ghost { justify-content: flex-start; }
     .pa-col { width: 100%; max-width: var(--pa-col); padding: 0 var(--v-space-8) var(--v-space-8); }
-    .pa-root .pa-allbiz, .pa-root .pa-head > .pa-home-top, .pa-root .pa-you-btn { display: none; }
-    .pa-desk-top { display: flex; align-items: center; gap: var(--v-space-3); min-height: 64px; margin-bottom: var(--v-space-4); }
-    .pa-desk-head { flex: 1 1 auto; min-width: 0; display: grid; }
-    .pa-desk-label { margin: 0; color: var(--v-text-2); font-size: var(--v-text-xs); line-height: var(--v-lh-xs); font-weight: var(--v-weight-semibold); }
-    /* One H1 on a computer: the top bar's (the greeting on Main, the short name on a business), so the in page heads step aside. */
+    .pa-root .pa-head > .pa-home-top { display: none; }
+    /* One H1 on a computer: the page head's, so an in page head steps aside. */
     .pa-root .pa-head .pa-hello, .pa-root .pa-biz-head { display: none; }
-    .pa-desk-title { flex: 1 1 auto; min-width: 0; margin: 0; font-family: var(--v-font-display); font-size: var(--v-text-3xl); line-height: var(--v-lh-3xl); letter-spacing: var(--v-ls-3xl); font-weight: var(--v-weight-bold); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .pa-root:not(.is-focused) .pa-top { display: none; }
     .pa-root.is-focused .pa-col { padding-top: var(--v-space-6); }
     .pa-cols { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); align-items: start; gap: var(--v-space-6); }
     .pa-bizlist { grid-template-columns: repeat(2, minmax(0, 1fr)); }
