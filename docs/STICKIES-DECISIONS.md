@@ -89,3 +89,21 @@ One line per call, in the order made. The rules: behaviour over looks, less code
 28. **home-nextup-test is clock bound, before this job too**: after 22:00 UTC its "two hours from now" callback lands
     tomorrow in a UTC browser, so "Log the outcome: Call back" never shows at 1280, on main's own build as well. It passes all
     73 checks under an earlier zone. Not this job's; logged, not loosened.
+
+## Milestone 4: tests, guard proof, audit screens, CLAUDE.md (agent C)
+
+29. **The privacy wall is checked two ways at every door**: the secret text and the sticky ids never appear in the answer,
+    and the door never touches the stickies collection (fake Mongo's op log). Doors: the portal and app door (a real sign
+    in) and Rob's preview, the planner, showcase, concepts and review, Billy's caller door (a real sign in) and the admin
+    route refused to his cookie, the reminders cron and the client push sweep, the export, every email template rendered
+    (the email preview fixture, seeded with stickies), and console lines.
+30. **Each guard proof cut names the exact checks that must fail**, not only "the test fails"; a seventh cut, the meeting
+    check, joins the six asked for.
+31. **An array leadId of one valid id is accepted** (the route casts with String() like any id); the existence check uses an
+    object, a number and a boolean.
+32. **The UI test runs on the pinned audit clock** so "the meeting today" holds at any hour. L8 (the fixture meeting today)
+    has no Next up row (its concept set leaves it no action), so the Home count step gives L1, a Today callback inside the
+    phone brief's three, a meeting today and one note for that load only. The phone's Today tab does not show the count;
+    the step checks Home's Next up only, as asked.
+33. **empty-audit gains the Stickies page** (first time and no results), beside the six audit-screens entries: the page, no
+    results, the Filter sheet, the composer from the page and from a record, the attach picker.

@@ -34,6 +34,19 @@ const openPlannerPost = (id, text) => async (p, w) => {
   await click(text ? p.locator('.ptb-card').filter({ hasText: text }).first().locator('.v-stretch') : p.locator('.ptb-card .v-stretch').first());
 };
 const plannerEditorRegion = (w) => (w < 768 ? '.sh-content' : '.v-sheet');
+/* The sticky composer (stickies job): a sheet on a phone, opened from the tab bar's + (its menu's Sticky note when the + is a menu);
+   the floating panel on a computer, opened by Ctrl Shift S. */
+const stickyRegion = (w) => (w < 768 ? '.v-sheet' : '[data-sticky="composer"]');
+export const openStickyComposer = async (p, w) => {
+  if (w >= 768) await p.keyboard.press('Control+Shift+S').catch(() => {});
+  else {
+    await click(p.locator('.sh-tabs .v-fab'));
+    await p.waitForTimeout(300);
+    if (!(await p.locator('[data-sticky="composer"]').count())) await click(p.getByRole('menuitem', { name: /^Sticky note/ }).or(p.getByRole('button', { name: /^Sticky note/ })));
+  }
+  await p.waitForSelector('[data-sticky="composer"]', { timeout: 4000 }).catch(() => {});
+  await p.mouse.move(0, 0);
+};
 /* A tab on a computer, a row button on a phone (Settings is a list of rows there). */
 export const tab = async (page, name) => { const t = page.getByRole('tab', { name: new RegExp('^' + name) }); if (await t.count()) return click(t, 3000); const b = page.locator('.sh-content').getByRole('button', { name: new RegExp('^' + name) }); if (await b.count()) return click(b, 3000); /* Less Clutter renamed some Settings rows (Integrations is Connections, Data is Import and export): their data-tab is the old id */ return click(page.locator(`.sh-content [data-tab="${name.toLowerCase().split(' ')[0]}"]`), 3000); };
 /* The record's sections (UI simplification, part A): a tab on a computer, a row button on a phone. */
@@ -510,6 +523,15 @@ export const SCREENS = [
   { id: 'today-filter', screen: 'Today', label: 'the Filter sheet', path: '/admin/tasks', maxWidth: 767, region: '.v-sheet', resource: 'leads', static: true, detail: true, act: async (p) => { await click(p.locator('.sh-top [data-action="filter"]')); await p.waitForTimeout(400); } },
   { id: 'today-composer', screen: 'Today', label: 'the + composer', path: '/admin/tasks', maxWidth: 767, region: '.v-sheet', resource: 'leads', static: true, detail: true, act: async (p) => { await click(p.locator('.sh-tabs .v-fab')); await p.waitForTimeout(500); } },
   { id: 'calendar-filter', screen: 'Calendar', label: 'the kinds in the Filter sheet', path: '/admin/calendar', region: '.v-sheet', resource: 'leads', static: true, detail: true, act: async (p) => { await click(p.locator('.sh-top [data-action="filter"], .cal-filter')); await p.waitForTimeout(400); } },
+  /* Sticky notes (stickies job): the Stickies page on its first view with rows, a search that finds nothing, its Filter sheet; the one
+     composer (a sheet on a phone from the +, the floating panel on a computer from Ctrl Shift S) opened from the page and from a
+     record's Stickies section, and its Attach picker. The fixtures' notes are STICKIES in audit-fixtures.mjs (one on L8's meeting). */
+  { id: 'stickies-page', screen: 'Stickies', label: 'the page, its first view with rows', path: '/admin/stickies', resource: 'stickies', act: (p) => p.waitForSelector('.sh-content [data-sticky-id], .sh-content .v-empty, .v-error', { timeout: 8000 }).catch(() => {}) },
+  { id: 'stickies-none', screen: 'Stickies', label: 'a search that finds nothing names it', path: '/admin/stickies', resource: 'stickies', static: true, detail: true, act: async (p) => { await p.waitForSelector('.sh-content [data-sticky-id]', { timeout: 8000 }).catch(() => {}); await p.locator('.sh-content input[type="search"], .sh-content input[aria-label^="Search"]').first().fill('zzqqxx', { timeout: 4000 }).catch(() => {}); await p.waitForSelector('.sh-content [data-state="no-results"]', { timeout: 4000 }).catch(() => {}); } },
+  { id: 'stickies-filter', screen: 'Stickies', label: 'the Filter sheet', path: '/admin/stickies', region: '.v-sheet', resource: 'stickies', static: true, detail: true, act: async (p) => { await p.waitForSelector('.sh-content .v-lbar-filter', { timeout: 8000 }).catch(() => {}); await click(p.locator('.sh-content .v-lbar-filter')); await p.waitForSelector('.v-sheet', { timeout: 4000 }).catch(() => {}); await p.mouse.move(0, 0); } },
+  { id: 'sticky-composer', screen: 'Stickies', label: 'the composer from the page: the note, the colours, Attach', path: '/admin/stickies', region: stickyRegion, resource: 'stickies', static: true, detail: true, act: async (p, w) => { await p.waitForSelector('.sh-content [data-sticky-id], .sh-content .v-empty', { timeout: 8000 }).catch(() => {}); await openStickyComposer(p, w); } },
+  { id: 'sticky-composer-record', screen: 'Stickies', label: "the composer from a record's Stickies section, attached to it", path: '/admin/leads/L8', region: stickyRegion, resource: 'leads', static: true, detail: true, act: async (p, w) => { await p.waitForSelector('.sh-content .rc-head, .sh-content .rc-row-btn, .sh-content [role="tab"]', { timeout: 8000 }).catch(() => {}); if (!(await p.locator('[data-sticky="add-record"]').count())) await openSection(p, w, 'Stickies'); await click(p.locator('[data-sticky="add-record"]')); await p.waitForSelector('[data-sticky="composer"]', { timeout: 4000 }).catch(() => {}); await p.mouse.move(0, 0); } },
+  { id: 'sticky-attach', screen: 'Stickies', label: 'the Attach picker: None, the meetings ahead, clients and leads', path: '/admin/stickies', region: stickyRegion, resource: 'stickies', static: true, detail: true, act: async (p, w) => { await p.waitForSelector('.sh-content [data-sticky-id], .sh-content .v-empty', { timeout: 8000 }).catch(() => {}); await openStickyComposer(p, w); await click(p.locator('[data-sticky="attach"]')); await p.waitForSelector('[data-sticky="picker"]', { timeout: 4000 }).catch(() => {}); await p.mouse.move(0, 0); } },
   /* The sidebar is the Home list (Less Clutter): one list, no workspace switcher; the rail is the same rows as icons. */
   { id: 'side-groups', screen: 'Shell', label: 'sidebar, the Home list with its counts', path: '/admin/invoices', minWidth: 768, resource: 'leads', static: true, act: async (p) => { await p.waitForSelector('.sh-side .sh-nav.is-active', { timeout: 6000 }).catch(() => {}); } },
   { id: 'side-rail', screen: 'Shell', label: 'sidebar rail', path: '/admin', minWidth: 768, resource: 'leads', static: true, prep: (p) => setLS(p, 'vz_shell_collapsed', true), act: async (p) => { await p.waitForSelector('.sh-side.is-collapsed', { timeout: 6000 }).catch(() => {}); } },

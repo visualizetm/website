@@ -42,6 +42,8 @@ const SCREENS = [
   /* Client docs (docs job): every client's docs and one client's, each with its first time state (nothing yet, New doc) and its no results state (the search is named). */
   { id: 'Docs', path: '/admin/docs', resource: 'docs', search: true },
   { id: 'Client docs', path: '/admin/clients/L11/docs', resource: 'docs', search: true },
+  /* Sticky notes (stickies job): no note yet is the first time state (New sticky); the search looks across the views and names what was typed. */
+  { id: 'Stickies', path: '/admin/stickies', resource: 'stickies', search: true },
   /* Quotes (the Quotes page): no quotes yet is the first time state (New quote); a search that matches nothing names what was typed. */
   { id: 'Quotes', path: '/admin/quotes', resource: 'quotes', search: true },
   /* Drafts (email safety): nothing waiting is the first time state; the chips narrow it, there is no search. */

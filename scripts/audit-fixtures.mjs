@@ -606,6 +606,88 @@ export function docsHandler(store, method, query, body) {
   }
   return { status: 405, body: { error: 'method not allowed' } };
 }
+/* Sticky notes (stickies job): Rob's private notes over the route in miniature (api/_routes/stickies.js), one store per page.
+ * The seed: one note on L8's meeting today (BOOKED_EXTRA's 16:30, the instant the route and src/lib/stickies.js compute in New
+ * York), one loose note, one pinned loose note, and one done note (in the Stickies page's Filter sheet). Pinned 1, Attached 1,
+ * Loose 2. */
+const NY_PARTS = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' });
+/** A lead's meeting start as the ISO instant a sticky on it carries (its date and time in New York, 09:00 with no time), '' without a date. */
+export function stickyMeetingAt(meeting) {
+  const date = String(meeting?.date || '');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return '';
+  const time = /^\d{2}:\d{2}$/.test(String(meeting?.time || '')) ? meeting.time : '09:00';
+  const [y, m, d] = date.split('-').map(Number); const [h, min] = time.split(':').map(Number);
+  const want = Date.UTC(y, m - 1, d, h, min, 0);
+  let guess = want;
+  for (let i = 0; i < 3; i++) {
+    const o = {}; for (const p of NY_PARTS.formatToParts(new Date(guess))) if (p.type !== 'literal') o[p.type] = Number(p.value);
+    const diff = want - Date.UTC(o.year, o.month - 1, o.day, o.hour === 24 ? 0 : o.hour, o.minute, o.second);
+    if (!diff) break;
+    guess += diff;
+  }
+  return new Date(guess).toISOString();
+}
+export const STICKY_LEAD = 'L8';
+export const STICKIES = () => {
+  const at = (minsAgo) => new Date(Date.now() - minsAgo * 60e3).toISOString();
+  const note = (_id, text, over) => ({ _id, text, color: 'yellow', leadId: null, meetingAt: null, pinned: false, doneAt: null, deletedAt: null, createdAt: at(300), updatedAt: at(60), ...over });
+  return [
+    note('5f00000000000000000057a1', 'Ask about the Staples ZIP before the call', { leadId: STICKY_LEAD, meetingAt: stickyMeetingAt(leads[8].meeting), updatedAt: at(20) }),
+    note('5f00000000000000000057a2', 'Printer callback (302) 555-0199', { color: 'blue', updatedAt: at(40) }),
+    note('5f00000000000000000057a3', 'Order more business cards', { color: 'pink', pinned: true, updatedAt: at(90) }),
+    note('5f00000000000000000057a4', 'Old thought, done with', { color: 'gray', doneAt: at(120), updatedAt: at(120) }),
+  ];
+};
+export const stickiesStore = (seed = STICKIES()) => JSON.parse(JSON.stringify(seed));
+const STICKY_COLOR_IDS = ['yellow', 'pink', 'blue', 'green', 'gray'];
+/** The route in miniature: { status, body } for one request against one store (views, lead and meeting filters, POST, PATCH,
+ *  PATCH ?a=restore, the soft DELETE). */
+export function stickiesHandler(store, method, query = {}, body = {}) {
+  const now = new Date().toISOString();
+  const clean = (v) => String(v ?? '').replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, '').trim().slice(0, 2000);
+  const pick = (b = {}) => {
+    const out = {};
+    if ('text' in b) out.text = clean(b.text);
+    if ('color' in b) out.color = STICKY_COLOR_IDS.includes(b.color) ? b.color : 'yellow';
+    if ('pinned' in b) out.pinned = b.pinned === true;
+    if ('done' in b) out.doneAt = b.done === true ? now : null;
+    if ('leadId' in b) out.leadId = b.leadId ? String(b.leadId) : null;
+    if ('meetingAt' in b) out.meetingAt = b.meetingAt ? new Date(b.meetingAt).toISOString() : null;
+    if ('leadId' in out && !('meetingAt' in out)) out.meetingAt = null;
+    return out;
+  };
+  if (method === 'GET') {
+    const view = query.view || 'all';
+    let items = view === 'deleted' ? store.filter(s => s.deletedAt && s.text) : store.filter(s => !s.deletedAt);
+    if (view === 'attached') items = items.filter(s => s.leadId && !s.doneAt);
+    if (view === 'loose') items = items.filter(s => !s.leadId && !s.doneAt);
+    if (view === 'done') items = items.filter(s => s.doneAt);
+    if (query.lead) items = items.filter(s => s.leadId === query.lead);
+    if (query.meeting) items = items.filter(s => s.meetingAt && Date.parse(s.meetingAt) === Date.parse(query.meeting));
+    return { status: 200, body: { items: [...items].sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt))) } };
+  }
+  if (method === 'POST') {
+    const out = pick(body);
+    const item = { _id: `5f0000000000000000005${String(store.length + 100).padStart(3, '0')}`, text: out.text || '', color: out.color || 'yellow', leadId: out.leadId || null, meetingAt: out.meetingAt || null, pinned: !!out.pinned, doneAt: out.doneAt || null, deletedAt: null, createdAt: now, updatedAt: now };
+    store.push(item);
+    return { status: 200, body: { ok: true, item } };
+  }
+  const s = store.find(x => x._id === body.id);
+  if (method === 'PATCH') {
+    if (query.a === 'restore') { if (!s || !s.deletedAt) return { status: 404, body: { error: 'not found' } }; s.deletedAt = null; s.updatedAt = now; return { status: 200, body: { ok: true } }; }
+    if (!s || s.deletedAt) return { status: 404, body: { error: 'not found' } };
+    const set = pick(body.set || {});
+    if (!Object.keys(set).length) return { status: 400, body: { error: 'nothing to update' } };
+    Object.assign(s, set, { updatedAt: now });
+    return { status: 200, body: { ok: true, set: { ...set, updatedAt: now } } };
+  }
+  if (method === 'DELETE') {
+    if (!s || s.deletedAt) return { status: 404, body: { error: 'not found' } };
+    s.deletedAt = now; s.updatedAt = now;
+    return { status: 200, body: { ok: true } };
+  }
+  return { status: 405, body: { error: 'method not allowed' } };
+}
 /** Every mocked admin GET payload by resource name (the mock HTTP server serves these too). */
 /* Billy on Rob's side (Settings > Team > Billy, his day, the home card): what GET /api/admin/team answers, never a hash, a salt or a version. */
 export const TEAM_BILLY = () => ({ id: 'billy', exists: true, name: 'Billy', email: 'billy@example.com', hasPasscode: true, canSignIn: true, moveOffRobLists: true, openTimes: { source: 'hours', eventType: '', eventTypeName: '', hours: { days: [1, 2, 3, 4, 5], start: '10:00', end: '16:00' } }, prefs: { booked: true, session: false }, lastSeenAt: new Date(Date.now() - 7 * 60e3).toISOString(), passcodeSetAt: new Date(Date.now() - 5 * 864e5).toISOString(), pausedAt: '' });
@@ -1402,6 +1484,20 @@ export async function mockRoutes(page, opts = {}) {
     if (method === 'GET' && !query.id && !query.templates && !query.deleted && !query.leadId) return respond(r, 'docs', { items: docsHandler(docStore, 'GET', {}, {}).body.items });
     if (opts.docsSaveFails && method !== 'GET') return r.fulfill(fail());
     const out = docsHandler(docStore, method, query, body);
+    return r.fulfill({ ...json(out.body), status: out.status });
+  });
+  /* Sticky notes (stickies job): opts.stickies seeds the store, page.__stickies is the store a test reads back; fail and empty
+     name 'stickies' (an emptied list still takes writes, so the composer works on the first time state). */
+  const stickyStore = stickiesStore(opts.stickies || STICKIES());
+  page.__stickies = stickyStore;
+  await page.route('**/api/admin/stickies**', async (r) => {
+    const method = r.request().method();
+    const query = Object.fromEntries(new URL(r.request().url()).searchParams.entries());
+    let body = {}; try { body = JSON.parse(r.request().postData() || '{}'); } catch { /* empty */ }
+    if (failing.has('stickies')) return r.fulfill(fail());
+    if (method === 'GET' && empty.has('stickies')) return respond(r, 'stickies', { items: [] });
+    if (delay && method === 'GET') await wait(delay);
+    const out = stickiesHandler(stickyStore, method, query, body);
     return r.fulfill({ ...json(out.body), status: out.status });
   });
   await page.route('**/api/admin/suggestions**', r => (r.request().method() === 'GET' ? respond(r, 'suggestions', PAYLOADS.suggestions()) : r.fulfill(json({ ok: true }))));
