@@ -527,6 +527,15 @@ What is deliberately not here: a rate limit on the caller's own writes (he is on
 - **Saved items** ride on the admin settings read. They carry Rob's cost and supplier, so they must stay off any public response; `/api/showcase`, the portal and the caller view do not read the settings document `quotes`.
 - **The caller.** Billy's view never carries the deal, so `deal.quote` (which may carry a custom line's cost) does not reach the Call Room. When part 2 lets Billy draft a quote, the caller route must answer through a view that leaves `cost`, `supplierUrl`, the line `note` and `privateNote` out.
 
+## Stickies (the stickies job): the privacy wall
+
+`api/_routes/stickies.js` is one more admin route behind `route()` (the admin cookie, the method list, a 16 KB body cap, one try/catch). A sticky is Rob's alone.
+
+- **The wall.** No client read, portal door, planner door, showcase, concepts page, review page, caller (Billy) endpoint, email, push, export or log line carries a sticky or its text. stickies-test seeds notes with a secret on a lead that has a portal, a planner, a review link, a showcase entry, concepts and a meeting, and on a lead Billy can see, then calls every one of those doors against the real handlers (the portal and app door and Rob's preview through a real sign in, Billy's door through his own cookie, the reminders cron and the push sweep, the export, every email template rendered) and checks two things at each: the secret and the ids never appear, and the door never touches the `stickies` collection. The admin route refuses Billy's cookie.
+- **Casts and the whitelist.** `lead` and `meeting` filters are cast (a bad value is 400, an operator object never reaches a filter); `sanitize()` names text, color, pinned, done, leadId and meetingAt only; leadId must name a lead that exists; meetingAt must equal that lead's meeting now; every write is `$set`.
+- **No hard delete.** DELETE stamps deletedAt; nothing in the route removes a document.
+- scripts/stickies-guard-proof.mjs puts each guard back as its fault in a copy of api/ (the admin guard, the whitelist, the lead cast, the meeting check, a sticky in the portal read, a sticky in a caller view, a hard delete; 7 cuts) and names the checks that must fail.
+
 ## The client app (the client app job)
 
 A client's portal and planner moved behind their own four digit code on
