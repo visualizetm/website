@@ -120,3 +120,16 @@ One line per call, in the order made. The rules: behaviour over looks, less code
 39. **Deleted notes are never purged** in this job (the prompt asked for none): Recently Deleted shows the last 30 days and
     older ones stay in the collection, hidden. A purge is a follow up, not a gap in the wall: the admin route is still the
     only door.
+40. **The feel audit runs on the pinned clock "today at 15:00 UTC"**, so a run that crosses midnight UTC sees a new day's
+    fixtures. Portal tasks at 390 dark read ok on main's run before midnight and fit (26px at row 5) on HEAD's after it;
+    rerun after midnight, main's build reads the same 26px. Same on both, so not this job's; logged, not loosened.
+41. **The full feel audit (about 1,800 rows at both themes and motions) takes many hours on this machine**, longer than the
+    run. The comparison is reported on the rows both runs reached, row for row, and the count of rows says how far.
+42. **a11y-audit's one serious row on the full run** (Planner editor, a full month, 1280 dark, color-contrast x4) came
+    while four audits shared four cores; rerun alone it is clean twice on HEAD and twice on main's build. axe met the
+    planner mid entrance under load. Not this job's, and nothing loosened.
+43. **The gate's feel audit found this job's own gaps, fixed before the gate closed**: the floating composer and a search
+    that finds nothing carried no entrance marker (the composer already animated with `skc-in`; it now says so with
+    `data-v-enter`, and NoResults sits in `.sk-none`, entering with the kit's `v-enter`), and the computer skeleton's
+    ListBar was 300px against the loaded 285px (fit off 15px). After: all 48 Stickies feel rows ok (six states, two widths,
+    both themes, both motions), stickies-ui-test 71/0, empty-audit 26/0.

@@ -122,7 +122,7 @@ export default function AdminStickies({ leads = [], stickiesApi: api, onMakeTask
     body = (
       <div className="sk-skel" aria-busy="true" aria-hidden="true">
         <SkeletonBlock height={44} radius="var(--v-radius-md)" className="lsr-skel" />
-        <ListBar.Skeleton filter width={300} />
+        <ListBar.Skeleton filter width={285} />
         {skelCards(phone ? 5 : 6)}
       </div>
     );
@@ -139,7 +139,7 @@ export default function AdminStickies({ leads = [], stickiesApi: api, onMakeTask
           onChange={(id) => { setQ(''); setShow(''); setPicked(id); }} filter={{ count: filterCount(fGroups, fValue), onOpen: () => setFilterOpen(true) }} />
         <FilterSheet open={filterOpen} onClose={() => setFilterOpen(false)} noun="notes" resultCount={deletedLoading ? undefined : rows.length} groups={fGroups} value={fValue} onChange={onFilter} onClear={clearFilters} />
         {deletedLoading ? <div aria-busy="true" aria-hidden="true">{skelCards(3)}</div>
-          : rows.length === 0 ? <NoResults noun="notes" query={q} filters={filterNames} onClear={() => { clearAll(); setPicked(''); }} />
+          : rows.length === 0 ? <div className="sk-none" data-v-enter=""><NoResults noun="notes" query={q} filters={filterNames} onClear={() => { clearAll(); setPicked(''); }} /></div>
             : <Stagger key={`${show}:${seg}`} className={phone ? 'sk-rows v-flat-cards' : 'sk-grid'} cap={6}>{rows.map(note)}</Stagger>}
       </>
     );
@@ -169,6 +169,7 @@ const skStyles = `
   .sk-new { flex: 0 0 auto; }
   .sk-body, .sk-skel { display: flex; flex-direction: column; gap: var(--v-space-3); padding-top: var(--v-space-3); padding-bottom: var(--v-space-6); min-width: 0; }
   .sk-skel { padding: 0; }
+  .sk-none[data-v-enter] { animation: v-enter var(--v-dur-enter) var(--v-ease-out) both; }
   .sk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: var(--v-space-3); min-width: 0; }
   .sk-rows { display: flex; flex-direction: column; gap: var(--v-space-2); min-width: 0; }
   .sk-cell { min-width: 0; height: 100%; }

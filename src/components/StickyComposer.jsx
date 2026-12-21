@@ -163,7 +163,7 @@ export default function StickyComposer({ api, init, leads = [] }) {
     );
   }
   return (
-    <div ref={boxRef} className="skc skc-float" role="dialog" aria-modal="false" aria-labelledby="skc-title" data-sticky="composer"
+    <div ref={boxRef} className="skc skc-float" role="dialog" aria-modal="false" aria-labelledby="skc-title" data-sticky="composer" data-v-enter=""
       onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); onEscape(); } }}>
       {head}
       <div className="skc-scroll">{body}</div>
