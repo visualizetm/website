@@ -107,3 +107,16 @@ One line per call, in the order made. The rules: behaviour over looks, less code
     the step checks Home's Next up only, as asked.
 33. **empty-audit gains the Stickies page** (first time and no results), beside the six audit-screens entries: the page, no
     results, the Filter sheet, the composer from the page and from a record, the attach picker.
+34. **The reviewer's findings, all fixed before the gate.** The page's more menu (Recently Deleted, Done) now shows on a
+    phone too, so the Filter sheet is not the only way in. The error state reads `C.loadErrorLine` ("Nothing was lost. Try
+    again."), not a stray inline style. A page with no notes at all still offers Recently Deleted as the EmptyState's second
+    action, so a note deleted by mistake is never out of reach.
+35. **Focus on a coloured card** draws its ring in `--v-sticky-ink` (the card's own dark ink) on the menu button and
+    Restore, so the ring is seen on every colour at 3:1 or better.
+36. **The composer's placeholder** is the ink at 0.84, not 0.72, so it reaches 4.5:1 on the palest colour (yellow).
+37. **Escape on the floating composer** (a computer) closes it through its own handler, which saves first, when nothing
+    above it (a sheet, a modal, a menu, a listbox) is open; the shell's Back does not also run. One Escape is one level.
+38. **The token comments** carry the measured ink contrast per colour (yellow 9.3, pink 6.3, blue 7.9, green 8.8, gray 6.2).
+39. **Deleted notes are never purged** in this job (the prompt asked for none): Recently Deleted shows the last 30 days and
+    older ones stay in the collection, hidden. A purge is a follow up, not a gap in the wall: the admin route is still the
+    only door.

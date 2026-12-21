@@ -90,7 +90,7 @@ export default function AdminStickies({ leads = [], stickiesApi: api, onMakeTask
     const line = attachedLine(s, leadOf(s));
     const title = titleOf(s);
     const card = (
-      <Card as="article" style={{ padding: undefined }} className={`sk-card is-${colorOf(s)}${s.pinned ? ' is-pinned' : ''}${isDone(s) ? ' is-done' : ''}`} data-sticky-id={id}>
+      <Card as="article" className={`sk-card is-${colorOf(s)}${s.pinned ? ' is-pinned' : ''}${isDone(s) ? ' is-done' : ''}`} data-sticky-id={id}>
         {!gone && <button type="button" className="v-stretch" onClick={() => api.openSticky({ id })} aria-label={C.open(title, line)}>{title}</button>}
         <p className="sk-text">{previewText(s, phone ? 120 : 240) || C.emptyNote}</p>
         <div className="sk-foot">
@@ -99,7 +99,7 @@ export default function AdminStickies({ leads = [], stickiesApi: api, onMakeTask
           <span className="sk-line lay-truncate">{line || C.attachNone}</span>
           {gone
             ? <Button variant="secondary" icon="RefreshCw01" onClick={() => restore(s)} className="sk-restore v-above" aria-label={`${C.restore}: ${title}`}>{C.restore}</Button>
-            : !phone && <span className="v-above sk-menu"><Menu label={C.actions(title)} items={itemsFor(s)} /></span>}
+            : <span className="v-above sk-menu"><Menu label={C.actions(title)} items={itemsFor(s)} /></span>}
         </div>
       </Card>
     );
@@ -127,9 +127,10 @@ export default function AdminStickies({ leads = [], stickiesApi: api, onMakeTask
       </div>
     );
   } else if (api?.error && !items.length) {
-    body = <Card><ErrorState title={C.loadError} description="Nothing was lost. Try again." onRetry={api.reload} /></Card>;
-  } else if (!items.length) {
-    body = <EmptyState icon="StickerSquare" title={C.empty.title} description={C.empty.description} action={{ label: C.empty.action, icon: 'Plus', onClick: newNote }} />;
+    body = <Card><ErrorState title={C.loadError} description={C.loadErrorLine} onRetry={api.reload} /></Card>;
+  } else if (!items.length && !show) {
+    /* The first time, with a way into Recently Deleted kept, so the last note deleted can still come back. */
+    body = <EmptyState icon="StickerSquare" title={C.empty.title} description={C.empty.description} action={{ label: C.empty.action, icon: 'Plus', onClick: newNote }} secondary={{ label: C.deletedView, onClick: () => setShow('deleted') }} />;
   } else {
     body = (
       <>
@@ -187,6 +188,8 @@ const skStyles = `
   .sk-grid .sk-text { -webkit-line-clamp: 7; }
   .sk-grid .sk-line, .sk-grid .sk-mark, .sk-grid .sk-menu .v-ibtn { color: var(--v-sticky-ink); }
   .sk-grid .sk-menu .v-ibtn:hover { background: var(--v-surface-3); color: var(--v-text); }
+  /* The focus ring on paper is the ink (6.1:1 or more on every colour); the kit's red ring falls under 3:1 there. */
+  .sk-grid .sk-menu .v-ibtn:focus-visible, .sk-grid .sk-restore:focus-visible { outline-color: var(--v-sticky-ink); }
   /* A phone: flat rows, the note's colour as a 4px edge. */
   .v-flat-cards .v-card.sk-card { border-left: 4px solid var(--sk-paper); padding: var(--v-space-3) 0 var(--v-space-1) var(--v-space-3); }
   .sk-rows .sk-text { -webkit-line-clamp: 3; color: var(--v-text); }

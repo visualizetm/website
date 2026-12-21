@@ -55,7 +55,7 @@ export const tokenStyles = `
     --v-chart-4: #f59e0b; --v-chart-5: #a78bfa; --v-chart-6: #34d399;
     --v-chart-text: var(--v-text-inverse);
     /* Sticky notes (stickies job): five paper colours, each an alias of a colour already here, with dark ink at 4.5:1 or more on
-       every one (on the inverse ink: yellow 9.8, pink 6.3, blue 7.8, green 8.8, gray 6.1). The light block points pink, gray and the ink
+       every one (on the inverse ink: yellow 9.3, pink 6.3, blue 7.9, green 8.8, gray 6.2). The light block points pink, gray and the ink
        at the sidebar's fixed values, so a note looks the same in both themes. No new hex. */
     --v-sticky-yellow: var(--v-status-new-solid); --v-sticky-pink: var(--v-red-highlight); --v-sticky-blue: var(--v-status-progress-solid);
     --v-sticky-green: var(--v-status-booked-solid); --v-sticky-gray: var(--v-text-3); --v-sticky-ink: var(--v-text-inverse);

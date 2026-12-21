@@ -250,7 +250,7 @@ const skcStyles = `
   .skc-note.is-green { --skc-paper: var(--v-sticky-green); } .skc-note.is-gray { --skc-paper: var(--v-sticky-gray); }
   .skc-text .v-field-shell { background: var(--skc-paper); border-color: transparent; transition: background-color var(--v-dur-base) var(--v-ease-out); }
   .skc-text .v-field-control { color: var(--v-sticky-ink); font-size: var(--v-text-md); line-height: var(--v-lh-md); resize: none; }
-  .skc-text .v-field-control::placeholder { color: var(--v-sticky-ink); opacity: 0.72; }
+  .skc-text .v-field-control::placeholder { color: var(--v-sticky-ink); opacity: 0.84; }
   .skc-text .v-field-shell:focus-within { border-color: var(--v-border-focus); }
   .skc-colours { display: flex; gap: var(--v-space-1); flex-wrap: wrap; }
   .skc-dot { width: var(--v-tap); height: var(--v-tap); display: inline-flex; align-items: center; justify-content: center; padding: 0; border: 0; background: transparent; border-radius: var(--v-radius-pill); cursor: pointer; }

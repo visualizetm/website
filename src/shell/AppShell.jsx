@@ -231,6 +231,10 @@ export default function AppShell({
     const onKey = (e) => {
       if (e.key !== 'Escape' || e.defaultPrevented || !backRef.current) return;
       if (e.target?.closest?.('input, textarea, select, [contenteditable="true"]')) return;
+      /* The sticky composer's panel on a computer is not modal: with focus out on the page, Escape closes it first (its own
+         close saves), and only then is Escape Back again. */
+      const panel = document.querySelector('.skc-float[data-sticky="composer"]');
+      if (panel && !document.querySelector('.v-sheet, .v-modal, [role="menu"], [role="listbox"]')) { e.preventDefault(); panel.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); return; }
       if (document.querySelector('.v-sheet, .v-modal, [role="dialog"], [role="menu"], [role="listbox"]')) return;
       e.preventDefault(); backRef.current();
     };

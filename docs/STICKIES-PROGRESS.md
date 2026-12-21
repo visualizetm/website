@@ -8,7 +8,7 @@ Resume here. Each milestone is one commit pushed to main (and the session branch
 | 1. Data, route, rewrite, backup, stickiesApi, tokens | done | 5bb431c |
 | 2. Composer and Stickies page (agent A) | done | 5ed165f |
 | 3. Record, Calendar and Home hooks (agent B) | done | 3efb0fe |
-| 4. Tests, guard proof, audit screens, CLAUDE.md (agent C), reviewer pass | tests done (37f360b); reviewer running | |
+| 4. Tests, guard proof, audit screens, CLAUDE.md (agent C), reviewer pass | done (37f360b, reviewer fixes after) | |
 | 5. The gate and docs | | |
 
 ## Where things live

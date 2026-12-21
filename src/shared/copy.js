@@ -706,6 +706,7 @@ export const COPY = {
     empty: { title: 'No stickies yet', description: 'Jot a thought before a call or a number to keep. Only you see them.', action: 'New sticky' },
     noResults: (q) => ({ title: 'No notes match', description: `Nothing has "${q}" in it. Check the spelling or clear the search.`, action: 'Clear search' }),
     loadError: 'Your stickies could not load.',
+    loadErrorLine: 'Nothing was lost. Try again.',
     /* The composer and the Stickies page */
     newSticky: 'New sticky', colours: 'Colour', pickBack: 'Back to the note',
     notSaved: 'Your note did not save. Close again to leave without it.',
