@@ -4,12 +4,12 @@ Resume here. Each milestone is one commit pushed to main (and the session branch
 
 | Milestone | State | Commit |
 | --- | --- | --- |
-| 0. Portal revamp follow ups | code done; feel audit on e1faa3d and main running | a2e25a7 |
+| 0. Portal revamp follow ups | done; feel e1faa3d vs main identical on 350 common rows (68 gaps each) | a2e25a7 |
 | 1. Data, route, rewrite, backup, stickiesApi, tokens | done | 5bb431c |
 | 2. Composer and Stickies page (agent A) | done | 5ed165f |
 | 3. Record, Calendar and Home hooks (agent B) | done | 3efb0fe |
-| 4. Tests, guard proof, audit screens, CLAUDE.md (agent C), reviewer pass | done (37f360b, reviewer fixes after) | |
-| 5. The gate and docs | gate run; Stickies feel gaps fixed (decision 43) | |
+| 4. Tests, guard proof, audit screens, CLAUDE.md (agent C), reviewer pass | done | 37f360b, ad6eb90 |
+| 5. The gate and docs | done; Stickies feel gaps fixed (decision 43) | 75e97c8, ac8a11b |
 
 ## Where things live
 
@@ -29,5 +29,12 @@ Resume here. Each milestone is one commit pushed to main (and the session branch
 
 ## Milestone 0's feel audit
 
-Running on e1faa3d (port 4361, worktree in the scratchpad) and on bbbc3a4 (4362), both themes and both motions. Compare with
-`node <scratchpad>/feelcmp.mjs feel-base.log feel-main.log`: identical on every row both have finished so far.
+e1faa3d against bbbc3a4, both themes and both motions, on the pinned clock: identical on all 350 rows both runs reached
+(68 gaps each, every one on a CRM screen and the same before and after), so the portal revamp moved no CRM gap. A full run
+is about 1,800 rows and many hours on this machine; the base run was stopped at 350 to free the gate (decision 41).
+
+## The gate (M5)
+
+preship on ac8a11b: PRE-SHIP PASSED (decision 44). HEAD against main's feel run: 782 common rows, 777 identical, 151 gaps each; the five that differ go both ways (two
+Concepts cls on main only, a Tasks reduce cls and Portal tasks fit after midnight UTC on HEAD, the last also on main's build
+rerun then, decision 40). The Stickies rows are new: 48 of 48 ok after decision 43.

@@ -133,3 +133,6 @@ One line per call, in the order made. The rules: behaviour over looks, less code
     `data-v-enter`, and NoResults sits in `.sk-none`, entering with the kit's `v-enter`), and the computer skeleton's
     ListBar was 300px against the loaded 285px (fit off 15px). After: all 48 Stickies feel rows ok (six states, two widths,
     both themes, both motions), stickies-ui-test 71/0, empty-audit 26/0.
+44. **preship's first run failed one gesture step** while three audits shared the machine; gesture-test passed 3 of 3 alone
+    on the fixed build, and preship rerun on ac8a11b with the feel runs stopped passed whole (PRE-SHIP PASSED). Nothing
+    loosened.
