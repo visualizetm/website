@@ -251,3 +251,102 @@ export function dayWords(ymd) {
 /** Urgency in words, the colour only backing it up (Home, Needs you and Money share it): "Due Mon, Dec 21", "Past due since
  *  Mon, Dec 21", "Past due" with no day, else ''. */
 export const dueWords = (ymd, late = false) => { const d = dayWords(ymd); return d ? (late ? `Past due since ${d}` : `Due ${d}`) : (late ? 'Past due' : ''); };
+
+/* ── Opening the app and Home (portal next, docs/portal-approved/SPEC.md sections 4 and 8) ────────────────────────────────────
+ * The greeting by the clock in their hand, the small cards under the next thing, and the one true line of the welcome. Every
+ * sentence is made from what the door sent; a fact it did not send is left out, never guessed. The list itself, its order and
+ * its words are src/shared/portalNeeds.js. */
+import { needWords, needsLine, payName, payOwed } from '../shared/portalNeeds.js';
+
+/** Morning is 5:00 to 11:59, afternoon 12:00 to 4:59 PM, evening 5:00 PM to 4:59 AM, by the device's own clock. */
+export function partOfDay(date = new Date()) {
+  const h = new Date(date).getHours();
+  return h >= 5 && h < 12 ? 'morning' : h >= 12 && h < 17 ? 'afternoon' : 'evening';
+}
+/** The greeting: what Rob typed for a Main portal, else "Good evening, Damian", else the business, else "Good evening". */
+export function greetingOf(date, client, typed = '') {
+  const own = lineOf(typed);
+  if (own) return own;
+  const name = lineOf(client?.firstName) || lineOf(client?.business);
+  return `Good ${partOfDay(date)}${name ? `, ${name}` : ''}`;
+}
+/** One name for one part of one day, "2026-12-28 evening": the welcome plays once for each. The evening runs past midnight, so
+ *  1 AM belongs to the evening before it. */
+export function partKey(date = new Date()) {
+  const d = new Date(date);
+  if (d.getHours() < 5) d.setDate(d.getDate() - 1);
+  const two = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${partOfDay(date)}`;
+}
+
+/* A call's day and time where they are, in English like the rest of the page. away is their zone's name when it is not New York. */
+function callWords(call, now, zone) {
+  const z = zone === undefined ? deviceZone() : zone;
+  const d = new Date(call.at);
+  const say = (o, t = d) => t.toLocaleString('en-US', { ...o, ...(z ? { timeZone: z } : {}) });
+  const day = (t) => say({ year: 'numeric', month: 'numeric', day: 'numeric' }, t);
+  return { time: say({ hour: 'numeric', minute: '2-digit' }), weekday: say({ weekday: 'short' }), date: say({ month: 'short', day: 'numeric' }),
+    today: day(d) === day(new Date(now)), away: z && z !== ROB_ZONE ? zoneAbbr(d, z, 'en-US') : '' };
+}
+/** Whether the call is the next thing: from ten minutes before it to an hour after its start, the call card's own rule. */
+export const callIsNext = (call, now = Date.now()) => callCardState(call, now).phase === 'live';
+/** The call as the next thing card says it, or null when it is not: { kind, title, line, verb, join }. verb and join are '' for
+ *  a phone call, because there is nothing to open. */
+export function callNext(call, now = Date.now(), { zone } = {}) {
+  const s = callCardState(call, now, { zone, locale: 'en-US' });
+  if (s.phase !== 'live') return null;
+  const w = callWords(call, now, zone);
+  return { kind: 'call', title: `Our call ${now < Date.parse(call.at) ? 'is' : 'started'} at ${w.time}`, line: s.line, verb: s.joinOpen ? 'Join' : '', join: s.joinOpen ? call.join : '' };
+}
+
+const newYorkDay = (now) => new Date(now).toLocaleDateString('en-CA', { timeZone: ROB_ZONE });
+/** The small cards under the next thing, three at most: { id, kind, icon, title, value, line, segments? }, no action in any (each
+ *  card opens its page). In this order: the project's step, the next call within seven days, what goes out this week, and a
+ *  payment that waits and is not already the next thing. When all four are true the posts go: they are approved, so they ask
+ *  nothing of anyone, and Posts has its own place in the menu. A project, a call and money each lose more by being missed.
+ *    nextKind  the kind of the next thing, or '' ('call' while the call leads)
+ *    progress  the progress card        call  the next call        pay  the pay card
+ *    posts     how many go out this week (postsGoingOut) */
+export function homeCards({ nextKind = '', progress, call, posts = 0, pay, now = Date.now(), zone } = {}) {
+  const out = [];
+  const bar = projectBar(progress);
+  const at = bar ? bar.segments.findIndex(s => s.id === progress.stage) : -1; // a step the track does not have is not a step
+  if (at >= 0 && progress.stage !== 'delivered') {
+    const name = lineOf(progress.name);
+    out.push({ id: 'project', kind: 'project', icon: 'Briefcase01', title: 'Project', value: bar.now, line: [`Step ${at + 1} of ${bar.segments.length}`, name !== 'Your project' && name].filter(Boolean).join(' · '),
+      segments: bar.segments.map(({ id, state }) => ({ id, state })) });
+  }
+  const c = callCardState(call, now);
+  if (nextKind !== 'call' && c.phase === 'early' && c.soon) {
+    const w = callWords(call, now, zone);
+    out.push({ id: 'call', kind: 'call', icon: 'PhoneCall01', title: 'Our call', value: `${w.today ? 'Today' : w.weekday}, ${w.time}`, line: [w.date, w.away].filter(Boolean).join(' · ') });
+  }
+  if (Number(posts) > 0) out.push({ id: 'posts', kind: 'posts', icon: 'Calendar', title: 'Posts', value: `${Number(posts)} going out`, line: 'This week' });
+  const today = newYorkDay(now);
+  if (nextKind !== 'pay' && payOwed(pay, today)) {
+    const late = needWords({ ...pay, kind: 'pay' }, { todayKey: today }).late;
+    out.push({ id: 'pay', kind: 'pay', icon: 'CreditCard01', title: 'Payments', value: `${pay.amountText} ${late ? 'past due' : 'due'}`, line: payName(pay) });
+  }
+  return out.length > 3 ? out.filter(x => x.id !== 'posts') : out;
+}
+
+/** The welcome's one line. '' until the answer is in, because the greeting alone is true and "nothing waits" may not be. Then
+ *  what needs them, else a call today, else "Here's where things stand." It never says they are all caught up. */
+export function welcomeLine({ needs = 0, call, known = false, now = Date.now(), zone } = {}) {
+  if (!known) return '';
+  const n = Array.isArray(needs) ? needs.length : Number(needs) || 0;
+  if (n > 0) return needsLine(n);
+  const phase = callCardState(call, now).phase;
+  const w = phase === 'early' || phase === 'live' ? callWords(call, now, zone) : null;
+  return w?.today ? `Your call with me is today at ${w.time}.` : needsLine(0);
+}
+
+const PAGE_WORDS = [['posts', 'posts'], ['money', 'payments'], ['files', 'files']];
+/** The first welcome's sentence, naming only the pages they have: "Your posts, payments, files and anything I need from you are
+ *  all here." pages are the menu's ids, or rows with one. A project is named only when it is all there is. */
+export function pagesLine(pages) {
+  const ids = (Array.isArray(pages) ? pages : []).map(p => (typeof p === 'string' ? p : p?.id));
+  const named = PAGE_WORDS.filter(([id]) => ids.includes(id)).map(([, word]) => word);
+  const list = named.length ? named : ids.includes('project') ? ['project'] : [];
+  return list.length ? `Your ${list.join(', ')} and anything I need from you are all here.` : 'Anything I need from you shows up here.';
+}

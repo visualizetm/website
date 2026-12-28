@@ -2,10 +2,29 @@
 /* The portal app's pure half (portal revamp): src/lib/portalApp.js. Every module lands on one tab by the decision rule and none
  * is dropped; Next up holds what waits on the client and nothing else; the project bar; the change sheet's areas and its
  * round line; the contact links checked again; the small labels; and (portal asks) the stage panel's line and date from that
- * stage alone (never another stage's date, never today) and the side menu's kept choice (readSide and writeSide).
+ * stage alone (never another stage's date, never today) and the side menu's kept choice (readSide and writeSide). And (portal
+ * next, SPEC sections 3, 4 and 8) what needs them: src/shared/portalNeeds.js and its mirror byte for byte, the one order, every
+ * sentence a row says, the counts of posts; the greeting by the device's clock, the small cards, the call as the next thing, the
+ * welcome's one line. The whole file runs twice, in New York and in Tokyo, because the greeting reads the process's own clock.
  *   node scripts/portal-app-test.mjs */
+import fs from 'node:fs';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+const SELF = fileURLToPath(import.meta.url);
+if (!process.env.PORTAL_APP_ZONE) {
+  let bad = 0; let passed = 0; let failed = 0;
+  for (const tz of ['America/New_York', 'Asia/Tokyo']) {
+    console.log(`\n# process zone ${tz}`);
+    const run = spawnSync(process.execPath, [SELF], { env: { ...process.env, TZ: tz, PORTAL_APP_ZONE: tz }, encoding: 'utf8' });
+    process.stdout.write(run.stdout); process.stderr.write(run.stderr);
+    const m = /(\d+) passed, (\d+) failed/.exec(run.stdout);
+    if (m) { passed += Number(m[1]); failed += Number(m[2]); }
+    if (run.status !== 0 || !m) bad++;
+  }
+  console.log(`\nboth zones: ${bad ? 'FAIL' : 'ok'}, ${passed} passed, ${failed} failed`);
+  process.exit(bad ? 1 : 0);
+}
 const ROOT = process.env.PORTAL_APP_ROOT ? path.resolve(process.env.PORTAL_APP_ROOT) : path.resolve(new URL('..', import.meta.url).pathname);
 const L = await import(pathToFileURL(path.join(ROOT, 'src/lib/portalApp.js')).href);
 const { PORTAL_MODULE_IDS, portalFeed, FEED_MAX, portalModuleOf } = await import(pathToFileURL(path.join(ROOT, 'src/shared/portalModules.js')).href);
@@ -141,6 +160,258 @@ console.log('10. Progress you can tap and the side menu (portal asks, docs/PORTA
   let threw = false; try { L.writeSide(throwing, 'rail'); L.writeSide(null, 'rail'); L.writeSide(undefined, 'open'); } catch { threw = true; }
   ok(!threw, 'writeSide never throws, whatever the storage');
   eq([L.readSide(null), L.readSide(undefined)], ['open', 'open'], 'no storage at all reads open');
+}
+
+const N = await import(pathToFileURL(path.join(ROOT, 'src/shared/portalNeeds.js')).href);
+const { FORM_TEMPLATES } = await import(pathToFileURL(path.join(ROOT, 'src/shared/formFields.js')).href);
+const { reviewQueue } = await import(pathToFileURL(path.join(ROOT, 'src/lib/plannerView.js')).href);
+const TODAY = '2026-12-28'; // a Monday in New York
+const T = { todayKey: TODAY };
+const said = []; // every sentence this file makes, read again at the end for the words they never see
+const words = (item, opts = T) => { const w = N.needWords(item, opts); said.push(w.title, w.line, w.verb); return w; };
+const row = (item, opts) => { const w = words(item, opts); return [w.title, w.line, w.verb, w.late]; };
+
+console.log('11. What needs them: one file in two places, and one order.');
+{
+  const a = fs.readFileSync(path.join(ROOT, 'src/shared/portalNeeds.js')); const b = fs.readFileSync(path.join(ROOT, 'api/_lib/portalNeeds.js'));
+  ok(a.equals(b), 'api/_lib/portalNeeds.js is src/shared/portalNeeds.js byte for byte');
+  const code = a.toString('utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/ .*$/gm, '');
+  ok(!/\bimport\b|\brequire\(/.test(code), 'it imports nothing');
+  ok(!/Date\.now|new Date\(\s*\)|toLocale|Intl\./.test(code), 'and reads no clock, no zone and no locale of its own');
+
+  const ids = (list) => N.orderNeeds(list).map(x => x.id).join(' ');
+  const perms = (list) => (list.length < 2 ? [list] : list.flatMap((x, i) => perms([...list.slice(0, i), ...list.slice(i + 1)]).map(rest => [x, ...rest])));
+  /* The picture 3b-Needs: the payment due today, the questions due Wednesday, the posts, the card, the photos. */
+  const damian = [{ id: 'pay', kind: 'pay', due: TODAY }, { id: 'form', kind: 'form', due: '2026-12-30' }, { id: 'posts', kind: 'posts', due: '', sentAt: '2026-12-27T15:00:00Z' },
+    { id: 'card', kind: 'approval', due: '', sentAt: '2026-12-27T18:00:00Z' }, { id: 'photos', kind: 'task', due: '' }];
+  ok(perms(damian).every(p => ids(p) === 'pay form posts card photos'), "the picture's order, whatever order they arrive in (120 ways)");
+  /* Sharon on All businesses (logic.js): the deposit, the DOT number, the home page. */
+  const sharon = [{ id: 'home page', kind: 'approval', due: '', pastDue: false }, { id: 'DOT', kind: 'task', due: '2026-12-22', pastDue: true }, { id: 'deposit', kind: 'pay', due: '2026-12-20', pastDue: true }];
+  ok(perms(sharon).every(p => ids(p) === 'deposit DOT home page'), "Sharon's three, two businesses in one list");
+  eq(ids([{ id: 'approval', kind: 'approval', sentAt: '2026-12-01T10:00:00Z' }, { id: 'pay', kind: 'pay', due: '2026-12-20', pastDue: true }]), 'pay approval', 'an overdue payment is above an approval, even one sent first');
+  eq(ids([{ id: 'soon', kind: 'pay', due: '2026-12-29' }, { id: 'late', kind: 'task', due: '2026-12-27', pastDue: true }]), 'late soon', 'past due is above due tomorrow');
+  eq(ids([{ id: 'b', kind: 'task', due: '2026-12-22', pastDue: true }, { id: 'none', kind: 'task', due: '', pastDue: true }, { id: 'a', kind: 'form', due: '2026-11-30', pastDue: true }]), 'a b none', 'past due goes oldest day first, one with no day after those with one');
+  eq(ids([{ id: 'c', kind: 'pay', due: '2027-01-04' }, { id: 'a', kind: 'task', due: TODAY }, { id: 'b', kind: 'ask', due: '2026-12-31' }]), 'a b c', 'then the soonest day, across the new year');
+  eq(ids([{ id: 'dated post', kind: 'posts', due: '2027-02-01' }, { id: 'approval', kind: 'approval', due: '' }]), 'dated post approval', 'anything with a day is above anything without one');
+  eq(ids([{ id: 'ask', kind: 'ask', sentAt: '2026-01-01T00:00:00Z' }, { id: 'approval', kind: 'approval', sentAt: '2026-12-28T00:00:00Z' }]), 'approval ask', 'posts and approvals are above the rest with no day');
+  eq(ids([{ id: 'unknown', kind: 'approval' }, { id: 'second', kind: 'approval', sentAt: '2026-12-02T00:00:00Z' }, { id: 'first', kind: 'posts', sentAt: '2026-12-01T00:00:00Z' }]), 'first second unknown', 'a tie goes to what was sent first, an unknown time last');
+  eq(ids([{ id: 'late one', kind: 'pay', due: TODAY, sentAt: '2026-12-02T00:00:00Z' }, { id: 'early one', kind: 'task', due: TODAY, sentAt: '2026-12-01T23:59:00-05:00' }, { id: 'earliest', kind: 'form', due: TODAY, sentAt: '2026-12-01T00:00:00Z' }]), 'earliest late one early one', 'sent times are read as moments, not as text');
+  eq(ids(['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l'].map(id => ({ id, kind: 'task' }))), 'a b c d e f g h i j k l', 'with nothing to tell them apart, the order given stands');
+  eq(ids([{ id: 'junk', kind: 'task', due: '2026-02-31' }, { id: 'real', kind: 'task', due: '2027-05-01' }, { id: 'odd', kind: 'approval', due: 'soon', sentAt: 'yesterday' }]), 'real odd junk', 'a day that does not exist is no day');
+  eq(ids([{ id: 'stamp', kind: 'task', due: '2026-12-30T05:00:00.000Z' }, { id: 'key', kind: 'task', due: '2026-12-29' }]), 'key stamp', 'a stamp is read by its day');
+  for (const extra of [{}, { due: '2026-12-01' }, { due: '2026-12-01', pastDue: true }, { sentAt: '2020-01-01T00:00:00Z' }]) ok(ids([{ id: 'review', kind: 'review', ...extra }, { id: 'task', kind: 'task' }, { id: 'pay', kind: 'pay', due: '2027-06-01' }]) === 'pay task review', `the review ask is last${Object.keys(extra).length ? ` with ${JSON.stringify(extra)}` : ''}`);
+  const given = [{ id: 2, kind: 'task' }, null, { id: 1, kind: 'pay', due: TODAY }]; const before = JSON.stringify(given);
+  const out = N.orderNeeds(given);
+  ok(JSON.stringify(given) === before && out !== given && out[0] === given[2], 'the list handed in is left alone, its items are the same objects');
+  eq([N.orderNeeds(null), N.orderNeeds(undefined), N.orderNeeds({}), N.orderNeeds([])], [[], [], [], []], 'no list, an empty list');
+}
+
+console.log('12. What a row says: a payment.');
+{
+  const plan = (x) => row({ kind: 'pay', label: 'Month 3 of 6', n: 3, of: 6, amountText: '$200', ...x });
+  eq(plan({ due: TODAY }), ['Payment 3 of 6 is due today', '$200', 'Pay $200', false], 'the picture: due today');
+  eq(plan({ due: '2026-12-29' })[0], 'Payment 3 of 6 is due tomorrow', 'due tomorrow');
+  eq(plan({ due: '2026-12-30' })[0], 'Payment 3 of 6 is due Wed', 'inside the week, the weekday');
+  eq(plan({ due: '2027-01-03' })[0], 'Payment 3 of 6 is due Sun', 'six days out is still the weekday');
+  eq(plan({ due: '2027-01-04' })[0], 'Payment 3 of 6 is due Mon, Jan 4', 'seven days out, the date too: a bare Mon would be today');
+  eq(plan({ due: '2027-01-13' })[0], 'Payment 3 of 6 is due Wed, Jan 13', 'past a week, the whole day');
+  eq(plan({ due: '2026-12-20', pastDue: true }), ['Payment 3 of 6 is past due', 'Was due Sun, Dec 20', 'Pay $200', true], 'past due says so, and when it was');
+  eq(plan({ due: TODAY, pastDue: true }), ['Payment 3 of 6 is past due', 'Was due today', 'Pay $200', true], 'a time that passed today');
+  eq(plan({ due: '2026-12-27' })[3], true, 'a day behind them is late even when the flag was not sent');
+  eq(plan({}), ['Payment 3 of 6 is ready to pay', '$200', 'Pay $200', false], 'no day, none invented');
+  eq(row({ kind: 'pay', label: 'Launch Plan: Month 2 of 6', amountText: '$98', due: TODAY })[0], 'Payment 2 of 6 is due today', 'the count is read off the label when it is not sent');
+  eq(row({ kind: 'pay', label: 'Deposit for the supervision site', amountText: '$150', due: '2026-12-20', pastDue: true }, { ...T, place: 'Legacy Therapy' }), ['Pay the $150 deposit', 'Legacy Therapy · Was due Sun, Dec 20', 'Pay $150', true], "Sharon's deposit, with the business in front");
+  eq(row({ kind: 'pay', label: 'Deposit', amountText: '$150', due: '2026-12-30' }), ['Pay the $150 deposit', 'Due Wed', 'Pay $150', false], 'a deposit on its way');
+  eq(row({ kind: 'pay', label: 'Cards deposit', amountText: '$25' }), ['Pay the $25 deposit', '', 'Pay $25', false], 'a deposit with no day has no line');
+  eq(row({ kind: 'pay', label: 'Deposit', amountText: '$25' }, { ...T, place: 'Thomas Trucking' })[1], 'Thomas Trucking', 'the business stands alone when there is nothing to add');
+  eq(row({ kind: 'pay', label: 'Final payment', amountText: '$250', due: '2026-12-31' }), ['Final payment is due Thu', '$250', 'Pay $250', false], 'an invoice by its own label');
+  eq(row({ kind: 'pay', label: 'Setup fee', amountText: '$100', due: '2026-12-22', pastDue: true }), ['Setup fee is past due', 'Was due Tue, Dec 22', 'Pay $100', true], 'and late');
+  eq(row({ kind: 'pay', label: 'Extra round 1', amountText: '$35' })[0], 'Extra round 1 is ready to pay', 'an extra round');
+  eq(row({ kind: 'pay', label: 'Business cards, 500', amountText: '$50', due: TODAY }), ['Pay for your business cards, 500', '$50 · Due today', 'Pay $50', false], 'something they bought is paid for, never "cards is due"');
+  eq(row({ kind: 'pay', label: 'Stickers, 50 pack', amountText: '$45', due: '2026-12-20', pastDue: true }), ['Pay for your stickers, 50 pack', 'Was due Sun, Dec 20', 'Pay $45', true], 'and late');
+  eq(row({ kind: 'pay', label: 'September', amountText: '$100' })[0], 'Pay for September', 'a month keeps its capital');
+  eq(row({ kind: 'pay', label: 'Pay the setup fee', amountText: '$100' })[0], 'Pay the setup fee', 'a label that already says it stands alone');
+  for (const label of ['', 'Invoice']) eq(row({ kind: 'pay', label, amountText: '$80', due: TODAY })[0], 'Your invoice is due today', `${label ? 'the plain label Invoice' : 'no label'} is your invoice`);
+  eq(row({ kind: 'pay', label: 'Balance' }), ['Balance is ready to pay', '', 'Pay', false], 'no amount sent, none said');
+  eq(N.needWords({ kind: 'pay', label: 'Balance', due: '2026-12-30' }).title, 'Balance is due Wed, Dec 30', 'with no today the whole day is said');
+  eq([N.payName({ label: 'Cards deposit' }), N.payName({ label: 'Month 3 of 6' }), N.payName({ label: 'Yours', n: 2, of: 4 }), N.payName({ label: 'Setup fee' }), N.payName({})], ['Deposit', 'Payment 3 of 6', 'Payment 2 of 4', 'Setup fee', 'Invoice'], 'what a payment is called on its own');
+  const planned = (due, x) => N.payOwed({ plan: true, amountText: '$200', due, ...x }, TODAY);
+  eq([planned('2027-01-28'), planned('2027-01-05'), planned('2027-01-04'), planned(TODAY), planned('2026-12-01'), planned('2027-01-28', { pastDue: true }), planned('')], [false, false, true, true, true, true, true], "a plan's next payment waits from seven days before its day, not from the moment the last one is paid");
+  eq([N.payOwed({ amountText: '$150', due: '2027-03-01' }, TODAY), N.payOwed({ amountText: '$150', locked: true }, TODAY), N.payOwed({ locked: true }, TODAY), N.payOwed(null, TODAY)], [true, false, false, false], 'any other invoice waits once it is sent; a locked one is never spoken of');
+}
+
+console.log('13. What a row says: a form. Every title Rob has reads as English after the verb.');
+{
+  /* title: [in progress, not started] */
+  const TITLES = {
+    'Business questions': ['Finish your business questions', 'Start your business questions'],
+    'Website change request': ['Finish your website change request', 'Start your website change request'],
+    'Brand intake': ['Finish your brand intake', 'Start your brand intake'],
+    'Content or post request': ['Finish your content or post request', 'Start your content or post request'],
+    'Feedback on a design': ['Send me your feedback on a design', 'Send me your feedback on a design'],
+    'Print order': ['Finish your print order', 'Start your print order'],
+    'Photos and files needed': ['Send me your photos and files', 'Send me your photos and files'],
+    Testimonials: ['Send me your testimonials', 'Send me your testimonials'],
+    'Tell me about the trucks': ['Tell me about the trucks', 'Tell me about the trucks'],
+    'What drivers say': ['Finish the questions about what drivers say', 'Answer the questions about what drivers say'],
+    'Your brand': ['Finish the questions about your brand', 'Answer the questions about your brand'],
+    'Logo files': ['Send me your logo files', 'Send me your logo files'],
+    'Business Questions': ['Finish your business questions', 'Start your business questions'],
+    'Your business questions': ['Finish your business questions', 'Start your business questions'],
+    'Legacy Therapy questions': ['Finish your Legacy Therapy questions', 'Start your Legacy Therapy questions'],
+    'SS Guns intake': ['Finish your SS Guns intake', 'Start your SS Guns intake'],
+    'LLC and insurance forms': ['Finish your LLC and insurance forms', 'Start your LLC and insurance forms'],
+    'Questions about your brand': ['Finish my questions about your brand', 'Answer my questions about your brand'],
+    'About your business': ['Finish the questions about your business', 'Answer the questions about your business'],
+    'The website': ['Finish the questions about the website', 'Answer the questions about the website'],
+    'Details for your website': ['Finish the details for your website', 'Start the details for your website'],
+    'Photos of your work': ['Send me photos of your work', 'Send me photos of your work'],
+    'How you work': ['Finish the questions about how you work', 'Answer the questions about how you work'],
+    'What do you haul?': ['What do you haul?', 'What do you haul?'],
+    'Services page': ['Finish "Services page"', 'Start "Services page"'],
+    'Untitled form': ['Finish your form', 'Start your form'],
+    '': ['Finish your form', 'Start your form'],
+  };
+  for (const [label, [going, fresh]] of Object.entries(TITLES)) {
+    eq([words({ kind: 'form', label, answered: 5, total: 12 }).title, words({ kind: 'form', label, answered: 0, total: 12 }).title], [going, fresh], `"${label}"`);
+  }
+  const missing = FORM_TEMPLATES.map(t => t.title).filter(t => !(t in TITLES));
+  eq(missing, [], `every template's title is read above (${FORM_TEMPLATES.length} templates); a new one has to be added and read`);
+  const biz = { kind: 'form', label: 'Business questions', total: 12, due: '2026-12-30' };
+  eq(row({ ...biz, answered: 5 }), ['Finish your business questions', '5 of 12 answered · Due Wed', 'Continue', false], 'the picture: in progress');
+  eq(row({ ...biz, answered: 0, estimateMin: 5 }), ['Start your business questions', '12 questions · About 5 min · Due Wed', 'Start', false], 'not started: how long it is, then when');
+  eq(row({ ...biz, answered: 0, due: '' })[1], '12 questions', 'no time set and no day, neither said');
+  eq(row({ kind: 'form', label: 'Your brand', total: 1 })[1], '1 question', 'one question');
+  eq(row({ ...biz, answered: 5, due: '2026-12-22', pastDue: true }), ['Finish your business questions', '5 of 12 answered · Was due Tue, Dec 22', 'Continue', true], 'late keeps the count');
+  eq(row({ ...biz, answered: 12 })[2], 'Continue', 'all answered and not sent yet is still theirs to finish');
+  eq(row({ ...biz, answered: 5 }, { ...T, place: 'Legacy Therapy' })[1], 'Legacy Therapy · 5 of 12 answered · Due Wed', 'the business in front');
+}
+
+console.log('14. What a row says: an ask, posts, an approval, a task, the review.');
+{
+  eq(row({ kind: 'ask', label: 'What hours does dispatch answer the phone?', due: '2026-12-30' }), ['What hours does dispatch answer the phone?', 'Due Wed', 'Answer it', false], 'an ask is its own question');
+  eq(row({ kind: 'ask', label: 'Do you want your MC number on the site?' }), ['Do you want your MC number on the site?', '', 'Answer it', false], 'with no day, no line');
+  eq(row({ kind: 'posts', count: 3 }), ['Review 3 posts', 'Nothing goes out without your yes', 'Review 3 posts', false], 'three posts');
+  eq(row({ kind: 'posts', count: 1 }), ['Review 1 post', 'Nothing goes out without your yes', 'Review it', false], 'one post');
+  eq(row({ kind: 'approval', label: 'Business card', why: 'Then I print it' }), ['Approve your business card', 'Then I print it', 'Take a look', false], 'an approval with its reason');
+  eq(row({ kind: 'approval', label: 'Home page', why: 'Then I build it' }, { ...T, place: 'Legacy Therapy' }), ['Approve your home page', 'Legacy Therapy · Then I build it', 'Take a look', false], "Sharon's home page");
+  eq(row({ kind: 'approval', label: 'Logo' }), ['Approve your logo', '', 'Take a look', false], 'no reason sent, none made up');
+  const APPROVALS = { 'Business Card': 'your business card', 'Homepage hero, round two': 'your homepage hero, round two', 'the homepage': 'the homepage', 'Your business card': 'your business card', 'SS Guns logo': 'your SS Guns logo',
+    'LLC paperwork': 'your LLC paperwork', 'SS Guns LLC Business Card': 'your SS Guns LLC Business Card', 'Legacy Therapy logo': 'your Legacy Therapy logo', 'NFC Card': 'your NFC card', 'Services page': 'your Services page',
+    'Front of the flyer': 'the front of the flyer', 'Option B': 'option B', "Damian's card": "Damian's card", 'Home Depot sign': 'your Home Depot sign', 'Yard signs, 18 x 24': 'your yard signs, 18 x 24', 'Both logos': 'both logos' };
+  for (const [label, want] of Object.entries(APPROVALS)) eq(words({ kind: 'approval', label }).title, `Approve ${want}`, `"${label}"`);
+  eq([words({ kind: 'approval', label: 'Pick a logo' }).title, words({ kind: 'approval', label: '' }).title], ['Pick a logo', 'Approve what I made'], 'a label that says what to do stands alone; no label at all');
+  eq(row({ kind: 'task', label: 'Send me your DOT number', due: '2026-12-22', pastDue: true, why: 'It goes at the bottom of your site.' }, { ...T, place: 'Thomas Trucking' }), ['Send me your DOT number', 'Thomas Trucking · Was due Tue, Dec 22', 'Open it', true], "Sharon's task: late comes before the reason");
+  eq(row({ kind: 'task', label: 'Send me the photos from the shoot', why: 'To finish your Services page', due: '2027-01-06' }), ['Send me the photos from the shoot', 'To finish your Services page', 'Open it', false], 'a reason comes before the day');
+  eq(row({ kind: 'task', label: 'Send me the photos from the shoot', due: '2026-12-30' })[1], 'Due Wed', 'else the day');
+  eq(row({ kind: 'task', label: 'iPhone photos, please' })[0], 'iPhone photos, please', "a task is Rob's words untouched");
+  eq(row({ kind: 'review', site: true, delivered: true }), ['How did I do?', 'Your site is live', 'Leave a review', false], 'the review, once their site is live');
+  eq(row({ kind: 'review', delivered: true })[1], 'Your project is done', 'or their project is done');
+  eq(row({ kind: 'review', due: '2026-12-01', pastDue: true }), ['How did I do?', '', 'Leave a review', false], 'it is never late');
+  eq([N.needsLine(5), N.needsLine(1), N.needsLine(0), N.needsLine(undefined)], ['5 things need you.', '1 thing needs you.', "Here's where things stand.", "Here's where things stand."], 'the line under the greeting');
+  eq([N.moreLine(4), N.moreLine(1), N.moreLine(0)], ['4 more things', '1 more thing', ''], 'the way into the rest');
+  said.push(N.needsLine(5), N.needsLine(1), N.needsLine(0), N.moreLine(4), N.moreLine(1));
+  let threw = ''; for (const bad of [null, undefined, {}, 'pay', { kind: 'pay', label: 7, amountText: 200, due: 20261228 }, { kind: 'form', answered: 'x', total: -1 }, { kind: 'posts' }, { kind: 'approval', label: null }]) { try { const w = words(bad); if (!w.title || !w.verb || /undefined|null|NaN/.test(Object.values(w).join(' '))) threw = JSON.stringify(bad); } catch (e) { threw = String(e); } }
+  eq(threw, '', 'half an item still reads as a sentence, never "undefined"');
+}
+
+console.log("15. Posts: the counts the planner's own rule gives, and the week.");
+{
+  const p = (x) => ({ kind: 'post', status: 'review', date: '2026-12-30', time: '10:00', ...x });
+  const posts = [p({ id: 1 }), p({ id: 2, date: '2027-02-02' }), p({ id: 3, date: '2026-12-01' }), p({ id: 4, kind: 'ad' }), p({ id: 5, deleted: true }), p({ id: 6, archived: true }), p({ id: 7, status: 'making' }),
+    p({ id: 8, status: 'approved', date: '2026-12-28' }), p({ id: 9, status: 'approved', date: '2027-01-03' }), p({ id: 10, status: 'approved', date: '2027-01-04' }), p({ id: 11, status: 'approved', date: '2026-12-27' }),
+    p({ id: 12, status: 'approved', kind: 'ad' }), p({ id: 13, status: 'approved', deleted: true }), p({ id: 14, status: 'approved', date: '2026-12-31', archived: true }), p({ id: 15, status: 'posted' }), p({ id: 16, status: 'approved', kind: undefined }), null];
+  eq(N.postsWaiting(posts), 4, 'waiting: status review, any month, a day gone by and an ad included');
+  eq(N.postsWaiting(posts), reviewQueue(posts.filter(x => x && !x.deleted && !x.archived)).length, 'exactly what the review queue holds, over what the planner door sends');
+  const week = N.weekOf(TODAY);
+  eq(week, { fromKey: '2026-12-28', toKey: '2027-01-03' }, 'the week is Monday to Sunday');
+  eq([N.weekOf('2027-01-03'), N.weekOf('2026-12-31'), N.weekOf('nope')], [week, week, null], 'Sunday and Thursday are in the same one');
+  eq(N.postsGoingOut(posts, week), 3, 'going out: approved, in the week with both ends, no ad, nothing deleted or archived');
+  eq([N.postsGoingOut(posts), N.postsGoingOut(null, week), N.postsWaiting(null)], [0, 0, 0], 'no week or no posts, none');
+}
+
+console.log(`16. The greeting by the clock in their hand (${process.env.PORTAL_APP_ZONE}).`);
+{
+  const damian = { firstName: 'Damian', business: 'Northside Detailing' };
+  const at = (h, m, d = 28) => new Date(2026, 11, d, h, m);
+  const tokyo = process.env.PORTAL_APP_ZONE === 'Asia/Tokyo';
+  eq(at(5, 0).toISOString(), tokyo ? '2026-12-27T20:00:00.000Z' : '2026-12-28T10:00:00.000Z', 'this run really is in its own zone');
+  for (const [h, m, part] of [[4, 59, 'evening'], [5, 0, 'morning'], [11, 59, 'morning'], [12, 0, 'afternoon'], [16, 59, 'afternoon'], [17, 0, 'evening'], [23, 59, 'evening'], [0, 0, 'evening']]) {
+    eq([L.partOfDay(at(h, m)), L.greetingOf(at(h, m), damian), L.greetingOf(at(h, m), {})], [part, `Good ${part}, Damian`, `Good ${part}`], `${h}:${String(m).padStart(2, '0')}`);
+  }
+  const one = new Date('2026-12-28T15:00:00Z');
+  eq([L.greetingOf(one, damian), L.partKey(one)], tokyo ? ['Good evening, Damian', '2026-12-28 evening'] : ['Good morning, Damian', '2026-12-28 morning'], 'one moment, each clock its own greeting');
+  eq([L.partOfDay(one.getTime()), L.partOfDay(one.toISOString())], [L.partOfDay(one), L.partOfDay(one)], 'a number or a stamp reads the same');
+  eq([L.greetingOf(at(18, 0), { business: 'Sharp Co' }), L.greetingOf(at(18, 0), { firstName: '  ' }), L.greetingOf(at(18, 0), null)], ['Good evening, Sharp Co', 'Good evening', 'Good evening'], 'no first name, the business; neither, just the greeting');
+  eq([L.greetingOf(at(8, 0), damian, 'Hey Sharon, big week'), L.greetingOf(at(8, 0), damian, '   ')], ['Hey Sharon, big week', 'Good morning, Damian'], 'what Rob typed wins, a blank does not');
+  eq([L.partKey(at(16, 59)), L.partKey(at(17, 0)), L.partKey(at(23, 59)), L.partKey(at(0, 0, 29)), L.partKey(at(4, 59, 29)), L.partKey(at(5, 0, 29))],
+    ['2026-12-28 afternoon', '2026-12-28 evening', '2026-12-28 evening', '2026-12-28 evening', '2026-12-28 evening', '2026-12-29 morning'], 'the evening that runs past midnight is one part');
+  eq([L.partKey(new Date(2027, 0, 1, 2, 0)), L.partKey(new Date(2027, 2, 14, 1, 30)), L.partKey(new Date(2027, 2, 14, 4, 30))], ['2026-12-31 evening', '2027-03-13 evening', '2027-03-13 evening'], 'over the new year, and over the night the clocks change');
+}
+
+console.log('17. The small cards: three at most, no action in any, and nothing made up.');
+{
+  const NY = 'America/New_York';
+  const now = Date.parse('2026-12-28T15:00:00Z'); // Monday 10:00 AM in New York
+  const STAGES = ['kickoff', 'design', 'revisions', 'build', 'delivery', 'delivered'].map(id => ({ id, label: id[0].toUpperCase() + id.slice(1) }));
+  const progress = { name: 'Website', stage: 'revisions', stages: STAGES };
+  const call = { at: '2026-12-31T20:00:00Z', end: '2026-12-31T20:30:00Z', join: 'https://meet.google.com/abc-defg-hij' };
+  const pay = { label: 'Deposit for the supervision site', amountText: '$150', due: '2026-12-30', plan: false };
+  const cards = (x) => { const c = L.homeCards({ now, zone: NY, ...x }); c.forEach(k => said.push(k.title, k.value, k.line)); return c; };
+  const kinds = (x) => cards(x).map(c => c.kind).join(' ');
+  eq(cards({ progress }), [{ id: 'project', kind: 'project', icon: 'Briefcase01', title: 'Project', value: 'Revisions', line: 'Step 3 of 6 · Website', segments: STAGES.map((s, i) => ({ id: s.id, state: i < 2 ? 'done' : i === 2 ? 'now' : 'next' })) }], 'the project alone');
+  eq(cards({ call }), [{ id: 'call', kind: 'call', icon: 'PhoneCall01', title: 'Our call', value: 'Thu, 3:00 PM', line: 'Dec 31' }], 'the call alone');
+  eq(cards({ posts: 3 }), [{ id: 'posts', kind: 'posts', icon: 'Calendar', title: 'Posts', value: '3 going out', line: 'This week' }], 'the posts alone');
+  eq(cards({ pay }), [{ id: 'pay', kind: 'pay', icon: 'CreditCard01', title: 'Payments', value: '$150 due', line: 'Deposit' }], 'the payment alone');
+  eq([cards({}), L.homeCards(), cards({ progress: null, call: null, pay: null, posts: 0 })], [[], [], []], 'nothing, no cards');
+  eq(kinds({ progress, call, posts: 3, pay }), 'project call pay', 'all four true: three, and the posts are the one that goes');
+  eq([kinds({ progress, call, posts: 3 }), kinds({ progress, posts: 3, pay }), kinds({ call, posts: 3, pay })], ['project call posts', 'project posts pay', 'call posts pay'], 'any three keep the one order');
+  let most = 0; let acts = 0;
+  for (let bits = 0; bits < 16; bits++) for (const nextKind of ['', 'pay', 'call', 'posts', 'form']) {
+    const c = L.homeCards({ now, nextKind, progress: bits & 1 ? progress : null, call: bits & 2 ? call : null, posts: bits & 4 ? 2 : 0, pay: bits & 8 ? pay : null });
+    most = Math.max(most, c.length); acts += c.filter(k => 'action' in k || 'verb' in k || 'url' in k || 'join' in k).length;
+  }
+  eq([most, acts], [3, 0], 'every mix of the four with every next thing: never over three, never an action');
+  eq([kinds({ pay, nextKind: 'pay' }), kinds({ pay, nextKind: 'form' })], ['', 'pay'], 'a payment that is already the next thing is not said twice');
+  eq([cards({ pay: { ...pay, due: '2026-12-20', pastDue: true } })[0].value, cards({ pay: { label: 'Month 3 of 6', amountText: '$200', due: '2026-12-30', plan: true } })[0].line], ['$150 past due', 'Payment 3 of 6'], 'late says so; a plan names its payment');
+  eq([kinds({ pay: { ...pay, plan: true, due: '2027-01-28' } }), kinds({ pay: { locked: true } }), kinds({ pay: { locked: true, amountText: '$150' } })], ['', '', ''], "a plan's next month, and a card behind the PIN, are not owed here");
+  eq([kinds({ progress: { ...progress, stage: 'delivered' } }), kinds({ progress: { ...progress, stage: 'nope' } }), kinds({ progress: { stage: 'design', stages: [] } })], ['', '', ''], 'a delivered project, or a stage the track does not have, is no step');
+  eq(cards({ progress: { ...progress, name: 'Your project' } })[0].line, 'Step 3 of 6', 'a project with no name of its own is not named');
+  const on = (iso, x) => L.homeCards({ now: Date.parse(iso), zone: NY, call, ...x }).map(c => c.value).join(' ');
+  eq([on('2026-12-24T19:59:00Z'), on('2026-12-24T20:00:00Z')], ['', 'Thu, 3:00 PM'], 'the call shows from seven days before');
+  eq([on('2026-12-31T19:49:59Z'), on('2026-12-31T19:50:00Z'), on('2026-12-31T21:30:00Z')], ['Today, 3:00 PM', '', ''], 'today says Today; ten minutes before it leaves for the next thing, and it does not come back');
+  eq(kinds({ call, nextKind: 'call' }), '', 'nor while the call is the next thing');
+  const west = L.homeCards({ now, call, zone: 'America/Los_Angeles' })[0];
+  eq([west.value, west.line], ['Thu, 12:00 PM', 'Dec 31 · PST'], 'their own clock, named when it is not New York');
+
+  const t = (iso) => Date.parse(iso);
+  eq([L.callIsNext(call, t('2026-12-31T19:49:59Z')), L.callIsNext(call, t('2026-12-31T19:50:00Z')), L.callIsNext(call, t('2026-12-31T21:00:00Z')), L.callIsNext(call, t('2026-12-31T21:00:01Z')), L.callIsNext(null, now)], [false, true, true, false, false], 'the call is the next thing from ten minutes before to an hour after its start');
+  const nextCall = (c, iso) => { const w = L.callNext(c, t(iso), { zone: NY }); if (w) said.push(w.title, w.line, w.verb); return w; };
+  eq(nextCall(call, '2026-12-31T19:55:00Z'), { kind: 'call', title: 'Our call is at 3:00 PM', line: 'Google Meet · 30 min', verb: 'Join', join: call.join }, 'before it starts: when, and Join');
+  eq(nextCall(call, '2026-12-31T20:05:00Z').title, 'Our call started at 3:00 PM', 'once it has started');
+  eq(nextCall({ at: call.at, phoneCall: true }, '2026-12-31T19:55:00Z'), { kind: 'call', title: 'Our call is at 3:00 PM', line: "Phone call · I'll call you", verb: '', join: '' }, 'a phone call has nothing to join');
+  eq([nextCall(call, '2026-12-31T12:00:00Z'), nextCall(call, '2026-12-31T22:00:00Z'), nextCall(null, '2026-12-31T20:00:00Z')], [null, null, null], 'and it is nothing at any other time');
+
+  console.log('18. The welcome: one true line, and the pages they have.');
+  const line = (x) => { const w = L.welcomeLine({ now, zone: NY, ...x }); said.push(w); return w; };
+  const later = { at: '2026-12-28T20:00:00Z' };
+  eq([line({ needs: 5, known: true }), line({ needs: 1, known: true, call: later }), line({ needs: [{}, {}], known: true })], ['5 things need you.', '1 thing needs you.', '2 things need you.'], 'what needs them, before any call');
+  eq(line({ needs: 0, call: later, known: true }), 'Your call with me is today at 3:00 PM.', 'nothing waits and a call is today');
+  eq([line({ needs: 0, call, known: true }), line({ needs: 0, known: true })], ["Here's where things stand.", "Here's where things stand."], 'a call on Thursday is not today; nothing at all');
+  eq(line({ needs: 0, call: { at: '2026-12-28T13:30:00Z' }, known: true }), "Here's where things stand.", 'a call that is over is not said');
+  eq([line({}), line({ needs: 5 }), line({ call: later }), L.welcomeLine()], ['', '', '', ''], 'before the answer is in, nothing is said');
+  eq(L.welcomeLine({ needs: 0, known: true, now: t('2026-12-29T04:00:00Z'), call: { at: '2026-12-29T14:00:00Z' }, zone: NY }), "Here's where things stand.", 'tomorrow morning is not today, though it is the same day in UTC');
+  const pages = (list) => { const w = L.pagesLine(list); said.push(w); return w; };
+  eq(pages(['home', 'posts', 'project', 'money', 'files']), 'Your posts, payments, files and anything I need from you are all here.', "Damian's pages");
+  eq(pages([{ id: 'home' }, { id: 'project' }, { id: 'money' }, { id: 'files' }]), 'Your payments, files and anything I need from you are all here.', "Sharon's");
+  eq([pages(['files', 'posts']), pages(['home', 'project']), pages(['home']), pages(null)], ['Your posts, files and anything I need from you are all here.', 'Your project and anything I need from you are all here.', 'Anything I need from you shows up here.', 'Anything I need from you shows up here.'], 'only the pages they have');
+}
+
+console.log('19. The words they never see, in every sentence above.');
+{
+  const NEVER = /\b(modules?|blocks?|assets?|pending|submit\w*|simply|oops|please note|we|our team|rob needs|caught up|undefined|null|NaN)\b|\u2014|\u2013|\s{2,}|\s[.,]|· ·|^·|·$/i;
+  const bad = [...new Set(said)].filter(x => typeof x !== 'string' || NEVER.test(x));
+  eq(bad, [], `${new Set(said).size} sentences read`);
 }
 
 console.log(`\n${passes} passed, ${fails} failed`);
