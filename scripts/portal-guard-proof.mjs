@@ -135,7 +135,7 @@ const CUTS = {
   'referral-shape': [[SB, "const refCode = doc.type === 'start' && REF_RE.test(String(b.referredBy ?? '').trim()) ? String(b.referredBy).trim() : '';", "const refCode = doc.type === 'start' ? String(b.referredBy ?? '').trim() : '';"]],
   'referral-prefix': [[SB, "if (!lead && code.length >= REF_PREFIX) lead =", "if (!lead) lead ="]],
   'push-role': [[CD, "{ $set: { role: 'client', leadId, subscription:", "{ $set: { leadId, subscription:"]],
-  'push-devices': [[CD, "{ $set: { [`${field}.pushDevices`]: devices,", "{ $set: { [`${field}.pushDevices`]: 0,"], [CP, "  if (!lead || !(Number(lead.portal?.pushDevices) > 0) || !portalPath(lead)) return { sent: false, reason: 'no devices' };", "  if (!lead || !portalPath(lead)) return { sent: false, reason: 'no devices' };"]],
+  'push-devices': [[CD, "{ $set: { [`${field}.pushDevices`]: devices,", "{ $set: { [`${field}.pushDevices`]: 0,"], [CP, "  if (!holder || !(Number(holder.portal?.pushDevices) > 0) || !portalPath(holder)) return { sent: false, reason: 'no devices' };", "  if (!holder || !portalPath(holder)) return { sent: false, reason: 'no devices' };"]],
   'push-filter': [[NT, "export const ownerSubs = (db) => db.collection('push_subscriptions').find({ role: { $ne: 'client' } }).toArray();", "export const ownerSubs = (db) => db.collection('push_subscriptions').find({}).toArray();"]],
   'push-own': [[CD, "    await subs.deleteOne({ 'subscription.endpoint': endpoint, role: 'client', leadId });", "    await subs.deleteOne({ 'subscription.endpoint': endpoint, role: 'client' });"]],
   'push-off': [[CD, "    await subs.deleteOne({ 'subscription.endpoint': endpoint, role: 'client', leadId });", "    void endpoint;"]],

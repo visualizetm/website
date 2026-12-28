@@ -23,7 +23,7 @@ const CUTS = [
   { name: 'quiet hours', expect: /it is quiet: not sent and not stamped/,
     edits: [[PP, "  if (clientQuiet(now)) return 'quiet';\n", '']] },
   { name: 'the device list', expect: /no device: nothing sent/,
-    edits: [[PP, "  if (!(await devicesOf(db, lead._id))) return 'no devices';\n", '']] },
+    edits: [[PP, "  if (!(await devicesOf(db, holder))) return 'no devices';\n", '']] },
 ];
 
 const tmpBase = path.join(repoRoot, '.tmp-verify'); fs.mkdirSync(tmpBase, { recursive: true });

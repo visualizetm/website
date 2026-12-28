@@ -10,11 +10,13 @@
 import http from 'node:http';
 import { computeAnalytics } from '../src/lib/analytics.js';
 import { REVIEW_TOKEN, REVIEW_RESOLVE, PORTAL_TOKEN, PORTAL_RESOLVE } from './audit-fixtures.mjs';
+import { reviewQueue, whenOf } from '../src/lib/plannerView.js';
+import { newYorkDay, weekOf } from '../src/shared/portalNeeds.js';
 import { gzipSync } from 'node:zlib';
 import { readFileSync, existsSync, statSync } from 'node:fs';
 import { join, extname, resolve } from 'node:path';
 import { emailHandler, unsubscribeHandler } from './audit-fixtures.mjs';
-import { PAYLOADS, docsStore, docsHandler, leads, orders, sets, lists, publicConceptSet, projects, posts, suggestions, plannerPayload, plannerPublicSuggestion, SHOWCASE_CLIENTS, SHOWCASE_PAYLOAD } from './audit-fixtures.mjs';
+import { PAYLOADS, docsStore, docsHandler, leads, orders, sets, lists, publicConceptSet, projects, posts, suggestions, plannerPayload, plannerPublic, plannerPublicSuggestion, SHOWCASE_CLIENTS, SHOWCASE_PAYLOAD } from './audit-fixtures.mjs';
 
 const DIST = resolve(process.env.DIST || 'dist');
 const PORT = Number(process.env.PORT || 4350);
@@ -89,14 +91,22 @@ function api(req, res, url) {
     return client ? json(res, client) : json(res, { error: 'not found' }, 404);
   }
   /* The client facing planner (planner prompt 3), so Lighthouse measures a
-     real month rather than the not-active page. */
+     real month rather than the not-active page. biz (the query, or a write's
+     body), ?post= and the two lists past the month's edge answer the way
+     api/planner.js does. */
   if (p === '/api/planner') {
     const token = url.searchParams.get('token') || '';
-    const lead = leads.find(l => l.planner?.enabled && l.planner?.token === token);
-    if (!lead) return json(res, { error: 'not found' }, 404);
+    const home = token ? leads.find(l => l.planner?.token === token || l.portal?.token === token) : null;
+    let sent = {}; try { sent = JSON.parse(currentBody || '{}') || {}; } catch { /* empty */ }
+    const biz = url.searchParams.get('biz') ?? (m === 'POST' ? sent.biz : '') ?? '';
+    const lead = !home || !biz || biz === home._id ? home : leads.find(l => l._id === biz && l.portal?.homeId === home._id && l.portal?.shown === true);
+    if (!lead?.planner?.enabled || lead.portal?.modules?.planner === 'off') return json(res, { error: 'not found' }, 404);
     if (m === 'POST') return json(res, { ok: true, suggestion: plannerPublicSuggestion({ _id: 'SGmock', leadId: lead._id, kind: 'post', subject: 'An idea', goal: 'other', status: 'new', createdAt: new Date().toISOString() }) });
-    const month = url.searchParams.get('month') || `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}`;
-    return json(res, plannerPayload(lead, month, posts, suggestions));
+    const today = newYorkDay(Date.now());
+    const mine = posts.filter(x => String(x.leadId) === String(lead._id) && !x.deleted && !x.archived);
+    const month = url.searchParams.get('month') || mine.find(x => String(x._id) === url.searchParams.get('post'))?.month || today.slice(0, 7);
+    const all = mine.map(plannerPublic); const from = weekOf(today).fromKey; const to = newYorkDay(Date.parse(`${today}T12:00:00Z`) + 45 * 864e5);
+    return json(res, { ...plannerPayload(lead, month, posts, suggestions), waiting: reviewQueue(all), near: all.filter(x => whenOf(x) >= from && whenOf(x) <= to).sort((a, b) => whenOf(a).localeCompare(whenOf(b))) });
   }
   if (p === '/api/submissions') return json(res, { ok: true, id: 'subMock' });
   return json(res, { error: 'not mocked' }, 404);

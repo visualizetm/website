@@ -6,6 +6,16 @@ import { rateKey, rateState, rateHit } from './limit.js';
  * under the caller's own key (the portal's ppsh, the planner's plpsh). The count of the client's devices is written to the
  * record under the caller's object (portal.pushDevices, planner.pushDevices) with the moment it was turned on. */
 
+/* One client, one app, a page per business (the portal builder): the phone belongs to the person, so its row sits on the account's
+ * home lead and every push gate looks there. clientSubs (notify.js) follows the same field when it sends; these two are the
+ * questions a gate asks before that, kept apart from it so a test can watch the senders alone.
+ *   deviceLeadId   whose devices a push about this lead reaches: its own; the home lead's for a linked business the client can
+ *                  see; '' for a linked business that is not shown, whose pushes go nowhere
+ *   appBase        where this lead's own pages sit in the app: '' at the top, /b/<id> for a linked business */
+const homeIdOf = (lead) => { const id = String(lead?.portal?.homeId || ''); return /^[A-Za-z0-9_-]{1,64}$/.test(id) ? id : ''; };
+export const deviceLeadId = (lead) => { const home = homeIdOf(lead); if (!home) return String(lead?._id ?? ''); return lead.portal.shown === true ? home : ''; };
+export const appBase = (lead) => (homeIdOf(lead) ? `/b/${encodeURIComponent(String(lead._id))}` : '');
+
 const DAY_MS = 24 * 60 * 60 * 1000;
 export const PUSH_MAX = 10;
 const endpointOf = (v) => { const e = String(v || '').trim(); return /^https:\/\/[^\s]{10,1000}$/.test(e) ? e : ''; };

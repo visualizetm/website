@@ -2,14 +2,20 @@
  * goes out as one message (things to do, things to approve, files ready, invoices sent). The keys of what has been pushed
  * live on the record as portal.pushSeen; a new key is a reason to push, a seen one never is. clientPushTick runs after the
  * writes that can add a key (a client task, an approval, an invoice sent, a payment, a project's deliverables) and the
- * reminders cron sweeps every client with a device, so a push held back by the six hour rule goes out on the next sweep. */
+ * reminders cron sweeps every client with a device, so a push held back by the six hour rule goes out on the next sweep.
+ *
+ * Several businesses on one account (the portal builder): the devices are the home lead's, so a linked business the client can see
+ * asks the home lead whether there is one to ring and opens its own page, /b/<id>. What was pushed and when stays on the business,
+ * so its six hours are its own. A business that is not shown pushes nothing. */
 import { clientItems, approvalsOf, filesProject, paidInFull, portalPath, clientProjects, CLIENT_APP_BASE } from './portalModules.js';
 import { invoicesOf } from './invoices.js';
 import { sendClientPush } from './notify.js';
+import { appBase, deviceLeadId } from './clientDevices.js';
+import { leadKey } from './clientSession.js';
 
 export const CLIENT_PUSH_GAP_MS = 6 * 60 * 60 * 1000;
 export const PUSH_SEEN_KEPT = 200;
-/* The client app (client app job): a push opens the panel's home on the app host, never a token. */
+/* The client app (client app job): a push opens the business's home on the app host, never a token. */
 export const SITE = CLIENT_APP_BASE;
 /* The sender, swappable so a test can watch it; nothing else writes here. */
 export const senders = { client: sendClientPush };
@@ -36,17 +42,26 @@ export function clientPushMessage(lead, fresh) {
   if (needs) parts.push(plural(needs, 'thing to do', 'things to do'));
   if (appr) parts.push(plural(appr, 'thing to approve', 'things to approve'));
   if (files) parts.push('your files are ready');
-  if (inv) parts.push(plural(inv, 'invoice to pay', 'invoices to pay'));
+  if (inv) parts.push(plural(inv, 'payment to make', 'payments to make'));
   const onlyFiles = files && !needs && !appr && !inv;
   const body = parts.length ? parts.join(', ').replace(/^./, c => c.toUpperCase()) + '.' : 'Open your portal.';
-  return { title: onlyFiles ? 'Your files are ready' : 'Rob needs something from you', body, url: `${SITE}/` };
+  const waiting = needs + appr + inv;
+  return { title: onlyFiles ? 'Your files are ready' : waiting === 1 ? 'One thing needs you' : `${waiting} things need you`, body, url: `${SITE}${appBase(lead) || '/'}` };
 }
 
+/** The lead whose portal and devices a push about this lead goes through: itself, the home lead for a linked business the client
+ *  can see, or null (not shown, or a home that is gone). */
+async function portalHolder(leads, lead) {
+  const id = deviceLeadId(lead);
+  if (!id) return null;
+  return id === String(lead._id) ? lead : leads.findOne({ _id: leadKey(id), deleted: { $ne: true } }, { projection: { 'portal.token': 1, 'portal.pushDevices': 1 } });
+}
 /** Push this client once if something is new and six hours have passed since the last push. */
 export async function clientPushTick(db, leadId, { now = Date.now() } = {}) {
   const leads = db.collection('call_leads');
   const lead = await leads.findOne({ _id: leadId, deleted: { $ne: true } }, { projection: { business: 1, portal: 1, checklists: 1 } });
-  if (!lead || !(Number(lead.portal?.pushDevices) > 0) || !portalPath(lead)) return { sent: false, reason: 'no devices' };
+  const holder = lead ? await portalHolder(leads, lead) : null;
+  if (!holder || !(Number(holder.portal?.pushDevices) > 0) || !portalPath(holder)) return { sent: false, reason: 'no devices' };
   const projects = await db.collection('projects').find({ leadId: String(lead._id) }).project({ leadId: 1, name: 1, kind: 1, stage: 1, archived: 1, createdAt: 1, invoices: 1, deliveredAt: 1, deliverables: 1, checklists: 1 }).limit(50).toArray();
   const keys = clientPushKeys(lead, projects, now);
   const seen = new Set(Array.isArray(lead.portal.pushSeen) ? lead.portal.pushSeen : []);
@@ -60,9 +75,13 @@ export async function clientPushTick(db, leadId, { now = Date.now() } = {}) {
   return { sent: true, fresh: fresh.length, message: msg };
 }
 
-/** The cron's sweep: every client with a device, one tick each. */
+/** The cron's sweep: every client with a device, one tick each, and one for each business linked and shown on their account. */
 export async function clientPushSweep(db, now = Date.now()) {
-  const leads = await db.collection('call_leads').find({ deleted: { $ne: true }, 'portal.pushDevices': { $gt: 0 } }).project({ _id: 1 }).limit(500).toArray();
+  const col = db.collection('call_leads');
+  const homes = await col.find({ deleted: { $ne: true }, 'portal.pushDevices': { $gt: 0 } }).project({ _id: 1 }).limit(500).toArray();
+  const linked = homes.length ? await col.find({ deleted: { $ne: true }, 'portal.homeId': { $in: homes.map(l => String(l._id)) }, 'portal.shown': true }).project({ _id: 1 }).limit(500).toArray() : [];
+  const had = new Set(homes.map(l => String(l._id)));
+  const leads = [...homes, ...linked.filter(l => !had.has(String(l._id)))];
   let sent = 0;
   for (const l of leads) { try { const r = await clientPushTick(db, l._id, { now }); if (r.sent) sent += 1; } catch { /* one client's failure never stops the sweep */ } }
   return { checked: leads.length, sent };

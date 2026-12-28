@@ -1,15 +1,17 @@
 import { ObjectId } from 'mongodb';
 import { adminOrigin } from './_lib/config.js';
-import { portalPath, portalLogo, portalFirstName } from './_lib/portalModules.js';
+import { portalPath, portalLogo, portalFirstName, CLIENT_APP_BASE } from './_lib/portalModules.js';
 import { getDb } from './_lib/mongo.js';
 import { route } from './_lib/handler.js';
 import { rateKey, rateState, rateHit } from './_lib/limit.js';
 import { safeUrl } from './_lib/url.js';
 import { sendPush } from './_lib/notify.js';
 import { SUGGESTION_KIND_IDS, SUGGESTION_GOAL_IDS } from './_semantics.js';
-import { zoneDayKey, zoneDateAt, keyAddDays } from './_lib/zone.js';
-import { toggleClientPush } from './_lib/clientDevices.js';
-import { monthApprovedPush } from './_lib/plannerPush.js';
+import { zoneDayKey, zoneMonthKey, zoneDateAt, keyAddDays } from './_lib/zone.js';
+import { toggleClientPush, appBase } from './_lib/clientDevices.js';
+import { monthApprovedPush, plannerOpen } from './_lib/plannerPush.js';
+import { accountLead } from './_lib/portalAccount.js';
+import { weekOf } from './_lib/portalNeeds.js';
 import { addTask, allTasks, setTaskDone } from './_lib/taskRules.js';
 import { sessionLead, signInFirst } from './_lib/clientSession.js';
 import { slidesOf } from './_lib/slides.js';
@@ -21,12 +23,18 @@ import { slidesOf } from './_lib/slides.js';
  * token in the request. No valid session is 401 { error: 'sign in' }; a token on its own reads nothing. The planner token
  * only opens the code door (api/_routes/app-public.js) and still keys this door's per client limiters.
  *
- *   GET  /api/planner?month=YYYY-MM
+ *   GET  /api/planner?month=YYYY-MM[&biz=][&post=]
  *        The client's own month: who they are, and every live post in it.
- *        Month defaults to the current one. A month with nothing in it is an
- *        empty posts array, not a 404.
+ *        Month defaults to the current one in New York. A month with nothing
+ *        in it is an empty posts array, not a 404. Beside the month, two lists
+ *        that do not stop at its edge, whole posts through the same whitelist:
+ *        waiting, every post in review in any month, soonest first (the review
+ *        queue's own rule, src/lib/plannerView.js reviewQueue); near, every
+ *        post from Monday of this New York week through 45 days on. ?post=<id>
+ *        with no month answers the month that post is in, so a push opens on
+ *        the right one; an id that is not theirs is simply today's month.
  *
- *   POST /api/planner   { postId, action, note }
+ *   POST /api/planner   { postId, action, note[, biz] }
  *        action 'approve'        review -> approved (a post or an ad)
  *        action 'request-change' review -> making, with their note and an optional reason
  *                                (photo, words, date, other; anything else is dropped)
@@ -34,7 +42,8 @@ import { slidesOf } from './_lib/slides.js';
  *                                and a push to Rob (category client) that never names the caption
  *        Every decision (approve, request-change, posted) stamps decidedAt (Planner v2).
  *        action 'push_on' | 'push_off'  this device for the client's pushes (api/_lib/clientDevices.js, the portal's own door,
- *                                ten a day per token under the planner's key)
+ *                                ten a day per token under the planner's key). The device is the person's, so it always sits on
+ *                                the account's home lead, whichever business they are looking at
  *        action 'alerts'         { alerts: { review, today, ideas } }, booleans only: which pushes they want
  *        action 'suggest'        { kind, subject, goal, details, preferredDate, link, photos }
  *                                writes a suggestion (the Ideas tab), one every 20 seconds and
@@ -43,16 +52,24 @@ import { slidesOf } from './_lib/slides.js';
  *                                notification when the Client ideas toggle is on and adds a
  *                                "New idea" task to the client's Ideas checklist
  *
+ * One client, several businesses (docs/PORTAL-DESIGN.md, "The builder"): biz, in the query or the body, names one of the
+ * businesses on the signed in account, through accountLead (api/_lib/portalAccount.js) and nothing else. No biz is the home
+ * lead, as always. It is resolved before any planner is looked at, so a home with no planner of its own still opens a linked
+ * business's. Every read, write and limiter below then belongs to that business and never to the home.
+ *
  * The session is the credential, so the rules around it are the security
  * model:
  *
  *   - No session, a forged or expired cookie, and a cookie from before the
  *     code was reset all answer the same 401 { error: 'sign in' }. A signed in
  *     client whose planner is switched off (or never had one) is the same
- *     404 { error: 'not found' } as before.
+ *     404 { error: 'not found' } as before, and so is a biz that is hidden,
+ *     somebody else's, not an id at all, or whose planner is off, deleted or
+ *     switched off on its portal: one body, before anything is read or
+ *     counted for it.
  *   - A postId that belongs to somebody else is the same 404. That is the
  *     check that stops a client with a perfectly valid token from touching
- *     another client's posts.
+ *     another client's posts, or one of their businesses' from another's.
  *   - Nothing else is writable. There is no path through this file that
  *     creates, deletes, reschedules, or rewrites a post, or that reads any
  *     lead field beyond the three in the response whitelist.
@@ -79,7 +96,8 @@ const tokenStr = (v) => {
   const t = String(v ?? '').trim();
   return /^[A-Za-z0-9_-]{16,64}$/.test(t) ? t : '';
 };
-const thisMonth = (now = new Date()) => `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, '0')}`;
+/* The month it is where Rob and his clients are, not on the server: at 8 PM on the 31st in New York it is already the 1st in UTC. */
+const thisMonth = (now = Date.now()) => zoneMonthKey(now);
 
 /* Per token, through the shared limiter (api/_lib/limit.js): a rolling
  * hour of stamps in the settings collection under rate:planner:<sha256 of
@@ -88,13 +106,24 @@ const thisMonth = (now = new Date()) => `${now.getUTCFullYear()}-${String(now.ge
 /* The lead behind a token, or null. The projection is the second half of the
  * whitelist: the fields this file is allowed to see are the only ones it
  * ever loads, so a future edit cannot leak something by accident. */
-const PROJECTION = { business: 1, askFor: 1, 'showcase.displayName': 1, 'showcase.brand.logo': 1, 'showcase.logoUrl': 1, 'planner.enabled': 1, 'planner.token': 1, 'planner.welcome': 1, 'planner.postsPerMonth': 1, 'planner.lastViewedAt': 1, 'planner.alerts': 1, 'planner.approvedMonths': 1, checklists: 1, 'portal.token': 1 };
-/** The signed in client's lead, { signIn: true } without a session, or null when their planner is off (the 404). */
+const PROJECTION = { deleted: 1, business: 1, askFor: 1, 'showcase.displayName': 1, 'showcase.brand.logo': 1, 'showcase.logoUrl': 1, 'planner.enabled': 1, 'planner.token': 1, 'planner.welcome': 1, 'planner.postsPerMonth': 1, 'planner.lastViewedAt': 1, 'planner.alerts': 1, 'planner.approvedMonths': 1, checklists: 1,
+  /* Named one by one, never `portal`: a parent beside its own child is a path collision and the whole read fails. */
+  'portal.token': 1, 'portal.homeId': 1, 'portal.shown': 1, 'portal.modules.planner': 1 };
+/** The business `biz` names on this account with its planner open to the client, or null (the one 404). Anything but a string is
+ *  refused here: a list of one id would otherwise read as that id once it is cast. */
+async function businessFor(db, home, biz) {
+  if (biz !== undefined && biz !== null && typeof biz !== 'string') return null;
+  const lead = await accountLead(db, home, biz, PROJECTION);
+  return lead && lead.deleted !== true && tokenStr(lead.planner?.token) && plannerOpen(lead) ? lead : null;
+}
+/** Who is asking and about which business: { signIn: true } without a session, null for the 404, else the account's home lead
+ *  (the devices) and the lead everything else runs on. */
 async function clientFor(db, req) {
-  const lead = await sessionLead(db, req, PROJECTION);
-  if (!lead) return { signIn: true };
-  if (lead.deleted === true || !lead.planner?.enabled || !tokenStr(lead.planner?.token)) return null;
-  return lead;
+  const home = await sessionLead(db, req, PROJECTION);
+  if (!home) return { signIn: true };
+  if (home.deleted === true) return null;
+  const lead = await businessFor(db, home, req.query?.biz !== undefined ? req.query.biz : req.body?.biz);
+  return lead ? { home, lead } : null;
 }
 
 /** Exactly the fields a client may see about themselves. firstName is the first word of the contact (askFor, the field the CRM shows as the
@@ -173,20 +202,34 @@ export function suggestionDue(preferredDate, nowMs) {
   return at9(key);
 }
 
+const NEAR_DAYS = 45;
+const isAd = (p) => (p.kind || 'post') === 'ad';
+/* The day a post is on and the order the review queue keeps: src/lib/plannerView.js whenOf and byWhen, asserted by
+ * planner-endpoint-test. An ad goes by the day it starts; one with no day at all comes last. */
+const whenOf = (p) => (isAd(p) ? (p.ad?.startDate || p.date || '') : (p.date || ''));
+const byWhen = (a, b) => (whenOf(a) || '9999').localeCompare(whenOf(b) || '9999') || String(a.time || '').localeCompare(String(b.time || ''));
+
 /** What GET answers for one client's month, exactly (client app job): the signed in client's read, and Rob's read only
- *  preview (api/_routes/client-app.js, preview: true), which stamps nothing (no lastViewedAt). */
+ *  preview (api/_routes/client-app.js, preview: true), which stamps nothing (no lastViewedAt). `lead` is the business the read
+ *  is for, already resolved. */
 export async function plannerRead(db, lead, month, { preview = false } = {}) {
-    const posts = await db.collection('posts').find({
-      leadId: String(lead._id),
+    const live = { leadId: String(lead._id), deleted: { $ne: true }, archived: { $ne: true } };
+    const oldestFirst = { date: 1, order: 1, time: 1 };
+    const today = zoneDayKey(Date.now());
+    const from = weekOf(today).fromKey; const to = keyAddDays(today, NEAR_DAYS);
+    const [posts, review, around] = await Promise.all([db.collection('posts').find({
+      ...live,
       month,
-      deleted: { $ne: true },
-      archived: { $ne: true },
       /* Every live post in the month, `making` included. Hiding those would
        * be tidier for a half-built month, but it would also make a post
        * vanish the moment a client asked for a change on it, which is the
        * one time they are most likely to look again. status is in the
        * response so the page can say what is happening instead. */
-    }).sort({ date: 1, order: 1, time: 1 }).limit(200).toArray();
+    }).sort(oldestFirst).limit(200).toArray(),
+    db.collection('posts').find({ ...live, status: 'review' }).sort(oldestFirst).limit(200).toArray(),
+    db.collection('posts').find({ ...live, $or: [{ date: { $gte: from, $lte: to } }, { kind: 'ad', 'ad.startDate': { $gte: from, $lte: to } }] }).sort(oldestFirst).limit(200).toArray()]);
+    const waiting = review.sort(byWhen);
+    const near = around.filter(p => whenOf(p) >= from && whenOf(p) <= to).sort((a, b) => whenOf(a).localeCompare(whenOf(b)));
 
     /* Stamp that they looked, at most once an hour, so a refresh does not
      * write on every load and the value still answers "have they seen this
@@ -207,25 +250,36 @@ export async function plannerRead(db, lead, month, { preview = false } = {}) {
       for (const p of made) statusById[String(p._id)] = p.status || 'making';
     }
     /* Client portal (prompt 3 fix): the way back to this client's own portal, resolved here, never carried in the URL. */
-    return { client: publicClient(lead), month, posts: posts.map(publicPost), suggestions: suggestions.map(s => publicSuggestion(s, statusById)), back: portalPath(lead) }; // back: the panel's home on the app host, no token
+    return { client: publicClient(lead), month, posts: posts.map(publicPost), waiting: waiting.map(publicPost), near: near.map(publicPost),
+      suggestions: suggestions.map(s => publicSuggestion(s, statusById)), back: appBase(lead) ? `${CLIENT_APP_BASE}${appBase(lead)}` : portalPath(lead) }; // back: this business's home on the app host, no token
 }
-/** The lead a preview reads: the door's own projection, by id, with the planner on. */
-export async function plannerLeadById(db, id) {
-  const lead = await db.collection('call_leads').findOne({ _id: id, deleted: { $ne: true } }, { projection: PROJECTION });
-  return lead && lead.planner?.enabled && tokenStr(lead.planner?.token) ? lead : null;
+/** The lead a preview reads: the account's home by id, then the same business rule as the door (biz as the request sent it). */
+export async function plannerLeadById(db, id, biz) {
+  const home = await db.collection('call_leads').findOne({ _id: id, deleted: { $ne: true } }, { projection: PROJECTION });
+  return home ? businessFor(db, home, biz) : null;
 }
-export const plannerMonth = (v) => monthStr(v) || thisMonth();
+/** The month a read answers: the one asked for; else, with ?post=, the month that post of this business is in; else this one. */
+export async function plannerMonth(db, lead, query) {
+  const asked = monthStr(query?.month);
+  if (asked) return asked;
+  if (typeof query?.post === 'string' && /^[a-f0-9]{24}$/i.test(query.post)) {
+    const post = await db.collection('posts').findOne({ _id: new ObjectId(query.post), leadId: String(lead._id), deleted: { $ne: true }, archived: { $ne: true } }, { projection: { month: 1 } });
+    if (monthStr(post?.month)) return monthStr(post.month);
+  }
+  return thisMonth();
+}
 
 async function handler(req, res) {
   // A client's month is theirs: never a shared cache, never the back-forward cache with the token in the URL.
   res.setHeader('Cache-Control', 'no-store');
   const db = await getDb();
-  const lead = await clientFor(db, req);
-  if (lead?.signIn) return signInFirst(res);
-  if (!lead) return notFound(res);
-  const token = lead.planner.token; // the per client limiter keys, unchanged
+  const who = await clientFor(db, req);
+  if (who?.signIn) return signInFirst(res);
+  if (!who) return notFound(res);
+  const { home, lead } = who; // the lead is the business; the home lead is only ever the devices
+  const token = lead.planner.token; // the limiter keys: this business's own, so two businesses never share one
 
-  if (req.method === 'GET') return res.status(200).json(await plannerRead(db, lead, monthStr(req.query?.month) || thisMonth()));
+  if (req.method === 'GET') return res.status(200).json(await plannerRead(db, lead, await plannerMonth(db, lead, req.query)));
 
   if (req.method === 'POST') {
     const key = rateKey('planner', token);
@@ -238,8 +292,10 @@ async function handler(req, res) {
 
     const { postId, action } = req.body || {};
 
-    /* This device for their pushes (Planner v2): the portal's own toggle, shared, under the planner's limiter key. */
-    if (action === 'push_on' || action === 'push_off') return toggleClientPush(db, lead, token, req.body || {}, res, { limiter: 'plpsh', field: 'planner' });
+    /* This device for their pushes (Planner v2): the portal's own toggle, shared, under the planner's limiter key. The row is
+     * upserted by its endpoint, so it is written on the home lead whichever business this is, or turning alerts on in one business
+     * would take the phone away from the others. From a linked business the count goes where the app's own switch keeps it. */
+    if (action === 'push_on' || action === 'push_off') return toggleClientPush(db, home, token, req.body || {}, res, { limiter: 'plpsh', field: String(lead._id) === String(home._id) ? 'planner' : 'portal' });
 
     /* Which pushes they want: { alerts: { review, today, ideas } }, booleans only. Any other key or value is a 400 and nothing is written. */
     if (action === 'alerts') {
@@ -306,7 +362,7 @@ async function handler(req, res) {
     if (action === 'approve') {
       if (post.status !== 'review') return res.status(409).json({ error: 'That post is not waiting for approval any more.' });
       const at = new Date().toISOString();
-      await db.collection('posts').updateOne({ _id }, { $set: { status: 'approved', approvedAt: at, decidedAt: at, updatedAt: new Date() } });
+      await db.collection('posts').updateOne({ _id, leadId: String(lead._id) }, { $set: { status: 'approved', approvedAt: at, decidedAt: at, updatedAt: new Date() } });
       /* The whole month approved (Planner v2, part 3): Rob's one push, once per month, best effort. */
       try { await monthApprovedPush(db, lead, post.month); } catch { /* the approval is saved */ }
       return res.status(200).json({ ok: true, status: 'approved' });
@@ -320,7 +376,7 @@ async function handler(req, res) {
       const set = { status: 'making', clientNote: note, clientNoteAt: at, decidedAt: at, updatedAt: new Date() };
       /* The reason (Planner v2) is one of four words; anything else is dropped, never an error, and never left over from an older request. */
       set.changeReason = CHANGE_REASONS.includes(req.body?.reason) ? req.body.reason : '';
-      await db.collection('posts').updateOne({ _id }, { $set: set });
+      await db.collection('posts').updateOne({ _id, leadId: String(lead._id) }, { $set: set });
       return res.status(200).json({ ok: true, status: 'making' });
     }
 
@@ -329,7 +385,7 @@ async function handler(req, res) {
     if (action === 'posted') {
       if ((post.kind || 'post') !== 'post' || post.status !== 'approved') return notFound(res);
       const at = new Date().toISOString();
-      await db.collection('posts').updateOne({ _id }, { $set: { status: 'posted', postedAt: at, postedBy: 'client', decidedAt: at, updatedAt: new Date() } });
+      await db.collection('posts').updateOne({ _id, leadId: String(lead._id) }, { $set: { status: 'posted', postedAt: at, postedBy: 'client', decidedAt: at, updatedAt: new Date() } });
       /* Rob's push, best effort, category client (his switch in Settings decides). It names the date, never the caption. */
       try {
         const base = adminOrigin();

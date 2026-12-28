@@ -669,7 +669,7 @@ export async function runPortal(apiSrc = path.join(repoRoot, 'api')) {
   let keys = cp.clientPushKeys(lead(), _stores.projects, T0);
   ok(keys.length === 4 && keys.includes('needs:ct1') && keys.includes('appr:apA:2026-10-11T00:00:00.000Z') && keys.includes('files:p0') && keys.includes('inv:invB:2026-10-10T00:00:00.000Z'), `the keys: the open client task, the pending approval, the paid files, the sent unpaid invoice (${keys.join(' ')})`, 'push-keys');
   let msg = cp.clientPushMessage(lead(), keys);
-  ok(msg.title === 'Rob needs something from you' && msg.body === '1 thing to do, 1 thing to approve, your files are ready, 1 invoice to pay.' && msg.url === 'https://app.visualizeclients.com/' && !msg.url.includes(lead().portal.token), `one message for the batch, the panel's home on the app host as the link, no token (${JSON.stringify(msg)})`, 'push-message');
+  ok(msg.title === '3 things need you' && msg.body === '1 thing to do, 1 thing to approve, your files are ready, 1 payment to make.' && msg.url === 'https://app.visualizeclients.com/' && !msg.url.includes(lead().portal.token), `one message for the batch, the panel's home on the app host as the link, no token (${JSON.stringify(msg)})`, 'push-message');
   msg = cp.clientPushMessage(lead(), ['files:p0']);
   ok(msg.title === 'Your files are ready' && msg.body === 'Your files are ready.', 'only the files: the title says so');
   /* the tick: one push, then silence for six hours, then only what is new */
