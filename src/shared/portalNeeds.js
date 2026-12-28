@@ -6,7 +6,7 @@
  *
  * One item is { kind, due, pastDue, sentAt, ...facts }:
  *   kind     'pay', 'form', 'ask', 'posts', 'approval', 'task' or 'review'
- *   due      a New York day key, or ''. A day, never a UTC stamp: the first ten characters are read as the day
+ *   due      a New York day key, or ''. A stamp with a time is read as the day it falls on in New York, so 10 PM is still today
  *   pastDue  that day is behind them
  *   sentAt   the ISO stamp it was sent, or '' when nobody stamped it (no task has one)
  * The facts needWords() reads. One that is not known is left out of the words, never guessed:
@@ -28,10 +28,19 @@ const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const keyOf = (t) => new Date(t).toISOString().slice(0, 10);
 const noonOf = (key) => { const [y, m, d] = key.split('-').map(Number); return Date.UTC(y, m - 1, d, 12); };
-/** The day key at the start of a value, or '' when it is not a real day (February 31 is not). */
+/** The day a moment falls on in New York, 'YYYY-MM-DD', on a server in UTC and on a phone anywhere. */
+export function newYorkDay(ms) {
+  const p = {};
+  for (const x of new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date(ms))) p[x.type] = x.value;
+  return `${p.year}-${p.month}-${p.day}`;
+}
+/** The day of a value: a day key as it is, a stamp by its day in New York, '' when it is not a real day (February 31 is not). */
 function dayOf(v) {
-  const m = /^\d{4}-\d{2}-\d{2}/.exec(String(v || ''));
-  return m && keyOf(noonOf(m[0])) === m[0] ? m[0] : '';
+  const s = String(v || '').trim();
+  const m = /^\d{4}-\d{2}-\d{2}/.exec(s);
+  if (!m || keyOf(noonOf(m[0])) !== m[0]) return '';
+  const at = /^T.+(Z|[+-]\d{2}:?\d{2})$/i.test(s.slice(10)) ? Date.parse(s) : NaN;
+  return Number.isFinite(at) ? newYorkDay(at) : m[0];
 }
 /** "Sun, Dec 20". */
 const fullDay = (key) => { const d = new Date(noonOf(key)); return `${WEEKDAYS[d.getUTCDay()]}, ${MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}`; };
@@ -68,36 +77,39 @@ export function orderNeeds(items) {
  * "Business card" is "your business card", and "SS Guns", "LLC" and "Legacy Therapy" stay as he typed them. A capital is only
  * lowered on an everyday word from this list, and only when no name stands in the same run of capitals ("Home Depot sign"), so a
  * word nobody listed keeps its capital: a stray capital reads better than a client's name without one. */
-const EVERYDAY = new Set((`a about access account ad ads agreement all an and answers app appointment apron artwork at back badge bag banner
-  banners black blog blue booking bottle box branded branding brand brief brochure brochures build bumper business calendar campaign car card
-  cards caption captions change changes chat checklist clothing color colors colour colours concept concepts contact content contract copy
+const EVERYDAY = new Set((`a about access account ad ads agreement all alternate an and answers app appointment apron artwork at back badge bag balance banner
+  banners black blog blue booking bottle box branded branding brand brief brochure brochures build bumper business by calendar campaign car card
+  cards caption captions change changes chat check checklist client clients clothing color colors colour colours company concept concepts contact content contract copy
   cover coupon cup customer customers dark deck decal decals delivery deposit design designs details direction domain door draft drafts
-  driver drivers email envelope event extra facebook favicon feedback file files final first flyer flyers font fonts footer for form
-  forms from front full gallery gift graphic graphics guide guidelines hanger hangers hat hats header hero hiring home homepage hoodie
-  hoodies hosting hours icon icons idea ideas image images in info information inside intake invoice invoices job kickoff kit label labels
-  landing last launch layout letterhead light list location locations logo logos magnet magnets main map menu menus merch mockup mockups
-  monthly names needed new newsletter notes of on onboarding one online opening option or order orders our outside owner packaging page pages
+  driver drivers email envelope event extra facebook favicon fee feedback few file files final first five flyer flyers follow font fonts footer for form
+  forms four from front full gallery gift graphic graphics guide guidelines half hanger hangers hat hats header hero hiring home homepage hoodie
+  hoodies hosting hours icon icons idea ideas image images in info information inside intake invoice invoices job kickoff kids kit label labels
+  landing last launch layout letterhead light link links list location locations logo logos magnet magnets main map media men menu menus mini merch mockup mockups
+  monthly names needed new newsletter next notes number numbers of on onboarding one online opening option or order orders our outside owner packaging page pages
   palette paperwork patient patients payment payments phone photo photos picture pictures plan plans popup post postcard postcards poster
-  posters price prices pricing print printed product products profile project promo proof proposal question questionnaire questions
-  quote quotes receipt red redesign reel reels referral request requests retainer review reviews revised round rounds sale
-  sales schedule second service services setup sheet shirt shirts shop side sign signage signature signs simple site sketch slide slides
+  posters price prices pricing print printed product products profile project promo quick proof proposal question questionnaire questions
+  quote quotes receipt red redesign reel reels referral remaining renewal request requests retainer review reviews revised round rounds rush sale
+  sales schedule second service services set setup sheet shirt shirts shop side sign signage signature signs simple site sketch slide slides
   social spring staff sticker stickers store stories story summer survey swag t-shirt t-shirts tagline tap team template templates
-  testimonial testimonials text thank the their theme these third this ticket tickets to trailer trailers truck trucks two uniform
-  uniforms update updated updates van vehicle vehicles version video videos vinyl wall web website websites weekly welcome what white who why
-  window windows winter with wrap wraps yard your`).split(/\s+/));
+  testimonial testimonials text thank the their theme these third this three ticket tickets to trailer trailers truck trucks two uniform
+  uniforms unit up update updated updates van vehicle vehicles version video videos vinyl wall web website websites weekly welcome what white who why
+  window windows winter with women wrap wraps yard your`).split(/\s+/));
 const bare = (w) => w.replace(/^[^A-Za-z0-9]+|[^A-Za-z0-9]+$/g, '');
-const PLAIN_PAGE = /^(home|landing|front|main|web|new|first|second|last|sales)$/i;
-/** Rob's words with the everyday capitals lowered: "Business Card" is "business card", "LLC Paperwork" is "LLC paperwork". */
+const everyday = (w) => EVERYDAY.has(w.toLowerCase().replace(/['\u2019]s$/, ''));
+const PLAIN_PAGE = /^(home|landing|front|main|web|new|first|second|last|sales|one|two|three|four|five|extra)$/i;
+/** Rob's words with the everyday capitals lowered: "Business Card" is "business card", "LLC Paperwork" is "LLC paperwork". A label
+ *  typed all in capitals loses them the same way, "NFC CARD" is "NFC card". */
 function lowered(text) {
   const words = text.split(' ');
   const cores = words.map(bare);
   const out = words.slice();
+  if (!/[a-z]/.test(text)) return words.map((w, i) => (cores[i].length > 1 && everyday(cores[i]) ? w.toLowerCase() : w)).join(' ');
   for (let i = 0; i < words.length; i += 1) {
     if (!/^[A-Z]/.test(cores[i])) continue;
     let end = i;
     while (end + 1 < words.length && /^[A-Z]/.test(cores[end + 1]) && !/[,:;.)]$/.test(words[end])) end += 1;
     const run = cores.slice(i, end + 1);
-    if (run.every(w => EVERYDAY.has(w.toLowerCase()) || /^[A-Z0-9]+$/.test(w))) {
+    if (run.every(w => everyday(w) || /^[A-Z0-9]+$/.test(w))) {
       for (let k = i; k <= end; k += 1) {
         const pageName = /^pages?$/i.test(cores[k + 1] || '') && !PLAIN_PAGE.test(cores[k]); // "the Services page" is a page's name
         if (/^[A-Z][a-z]/.test(cores[k]) && !pageName) out[k] = words[k].replace(/[A-Z]/, c => c.toLowerCase());
@@ -107,17 +119,21 @@ function lowered(text) {
   }
   return out.join(' ');
 }
-const tidy = (v) => str(v).replace(/[\s.:;,]+$/, '');
+const tidy = (v) => str(v).replace(/[\s.:;,!]+$/, '');
+/* "Damian's card" is his by name, so it never takes "your"; "Driver's license" is not a name. */
+const NAMED = /^(\S+)['\u2019]s\s/i;
+const named = (t) => { const m = NAMED.exec(t); return !!m && /^[^a-z]/.test(m[1]) && !everyday(m[1]); };
 
-const FOLLOWS = '(me|us|your|the|this|these|those|that|a|an|my|our|it|up|out|over|at|through|how|what|which|who|where|when|if|any|some|all)';
-const ORDERS = /^(tell|send|pick|choose|give|describe|upload|write|confirm|let|approve|answer|fill|add|share|explain|bring)\s/i;
+const THING = '(your|the|this|these|those|a|an|my|our)';
+const FOLLOWS = `(me|us|${THING}|that|it|how|what|which|who|where|when|if|any|some|all|(up|out|over|through|at|in)\\s(for\\s)?${THING})`; // "Sign up for the list", never "Sign up form"
+const ORDERS = /^(tell|send|pick|choose|give|describe|upload|write|confirm|let|approve|answer|fill|add|share|explain|bring|let['\u2019]s)\s/i;
 const MAYBE_ORDERS = new RegExp(`^(ask|book|build|call|change|check|design|email|finish|fix|get|go|help|keep|leave|list|look|make|name|order|pay|plan|post|print|put|rate|read|reply|review|see|set|show|sign|start|take|test|text|try|turn|update|use|view)\\s${FOLLOWS}\\b`, 'i');
 const OPEN_QUESTION = /^(what|how|who|why|where|when|which)\s+(do|does|did|is|are|was|were|can|could|should|would|will|have|has)\b/i;
 /** Whether the words already say what to do or ask it outright ("Tell me about the trucks", "Pay the setup fee", "What do you
  *  haul?"), so they stand alone as they are. */
 const speaks = (t) => ORDERS.test(t) || MAYBE_ORDERS.test(t) || OPEN_QUESTION.test(t) || /\?$/.test(t);
 const SUBJECT = /^(what|how|who|why|where|when|which|about)\b/i;
-const CLAUSE = /^(for|from|if|i|we|you)\b/i;
+const CLAUSE = /^(for|from|if|i|we|you|it|here|there)\b/i;
 const NUMBERED = /^(version|option|draft|round|concept|direction|idea|page|proof)\s+#?(\d+|[A-Z]|one|two|three|four)\b/i;
 const lowFirst = (t) => t.charAt(0).toLowerCase() + t.slice(1);
 
@@ -128,8 +144,8 @@ function theirs(t) {
   if (owned) return `your ${lowered(owned[1])}`;
   const told = /^(the|an?|this|these|those|my|our|both|all|every|each)\s+(.+)$/i.exec(t);
   if (told) return `${told[1].toLowerCase()} ${lowered(told[2])}`;
-  if (NUMBERED.test(t) || /^\S+['\u2019]s\s/.test(t)) return lowered(t);
   if ((SUBJECT.test(t) || CLAUSE.test(t)) && !/^about\s+(us|page)\b/i.test(t)) return `"${t}"`;
+  if (NUMBERED.test(t) || named(t)) return lowered(t);
   if (/^\S+(\s\S+)?\s+of\s/i.test(t)) return `the ${lowered(t)}`;
   return `your ${lowered(t)}`;
 }
@@ -139,44 +155,54 @@ function theirs(t) {
  * these that fits, and what is left is quoted, because a name in quotes is good English whatever it says:
  *   it already tells or asks          Tell me about the trucks         as it is
  *   it opens with Questions           Questions about your brand       Answer my questions about your brand
+ *   it opens with a subject           What drivers say, About you      Answer the questions about what drivers say
  *   it names things they send         Photos and files needed          Send me your photos and files
  *   its noun is a form's own          Brand intake, Print order        Start your brand intake
- *   it names a subject                What drivers say, Your brand     Answer the questions about what drivers say
+ *   it is one of their things         Your brand                       Answer the questions about your brand
  *   anything else                     Services page                    Start "Services page" */
 const heads = (nouns) => new RegExp(`\\b(${nouns})($|\\s+(for|about|on|from|before|of|to|in|with|and)\\b)`, 'i');
-const THEY_SEND = heads('files?|photos?|pictures?|images?|videos?|logos?|testimonials?|reviews|quotes|feedback|documents?|paperwork|receipts?');
+const THEY_SEND = heads('files?|photos?|pictures?|images?|videos?|logos?|testimonials?|reviews|quotes|feedback|documents?|paperwork|receipts?|content|hours|numbers|links|logins?|ideas');
 const FORM_NOUN = heads('questions?|questionnaire|intake|requests?|orders?|forms?|details|info|information|survey|checklist|brief|application|answers|changes|signup|onboarding');
 function formTitle(label, going) {
   const go = going ? 'Finish' : 'Start';
-  const t = tidy(label);
+  const typed = tidy(label);
+  const need = /^(?:i\s+)?need\s+(?=(your|the|some|a few)\s)(.+)$/i.exec(typed); // "Need your logo"
+  const t = need && THEY_SEND.test(need[2]) ? need[2] : typed;
   if (!t || /^untitled form$/i.test(t)) return `${go} your form`;
   if (speaks(t)) return cap(t);
   const led = /^(your|the|my|our|a few|some|an?)\s+(.+)$/i.exec(t);
   const lead = led ? led[1].toLowerCase() : '';
-  const wanted = /^(?!things?\b|stuff\b|what\b|everything\b)(.+?)\s+(needed|i need)(\s+from you)?$/i.exec(led ? led[2] : t);
-  const thing = wanted ? wanted[1] : led ? led[2] : t;
+  const wanted = /^(?!things?\b|stuff\b|what\b|everything\b)(.+?)\s+(needed|i need)(\s+from you)?(\s+(by|before|for)\s.+)?$/i.exec(led ? led[2] : t);
+  const thing = wanted ? `${wanted[1]}${wanted[4] || ''}` : led ? led[2] : t;
   const said = lowered(thing);
   if (/^questions?\b/i.test(thing)) return `${going ? 'Finish' : 'Answer'} my ${said}`;
+  if (SUBJECT.test(t) && !/^about\s+(us|page)\b/i.test(t)) return `${going ? 'Finish' : 'Answer'} the questions about ${lowFirst(lowered(t)).replace(/^about\s+/, '')}`;
+  if (CLAUSE.test(t) || /^need\b/i.test(t)) return `${go} "${t}"`;
   const own = /^(the|my|our)$/.test(lead) ? `${lead} ` : '';
-  const twice = /\byour\b/i.test(thing); // "your photos of your work" says it twice
+  const twice = /\byour\b/i.test(thing) || named(thing); // "your photos of your work" says it twice, and so does "your Zoe's photos"
   if (wanted || THEY_SEND.test(thing)) return `Send me ${own || (twice ? '' : 'your ')}${said}`;
-  if (FORM_NOUN.test(thing)) return `${go} ${own || (twice ? 'the ' : 'your ')}${said}`;
-  if (/^(your|the|my|our|an?)$/.test(lead) || SUBJECT.test(t)) return `${going ? 'Finish' : 'Answer'} the questions about ${lead ? `${lead} ${said}` : lowFirst(lowered(t)).replace(/^about\s+/, '')}`;
+  if (FORM_NOUN.test(thing)) return `${go} ${own || (named(thing) ? '' : twice ? 'the ' : 'your ')}${said}`;
+  if (/^(your|the|my|our|an?)$/.test(lead)) return `${going ? 'Finish' : 'Answer'} the questions about ${lead} ${said}`;
   return `${go} "${t}"`;
 }
 
 /* ── A payment's title ── A plan and a label that names a payment say when ("Final payment is due today"). A label that names what
  * was bought is what they pay for ("Pay for your stickers, 50 pack"), with the amount on the line. */
-const BILL_NOUN = /\b((payment|balance|fee|invoice|installment|half)(\s+#?\d+)?|(month|round)\s+#?\d+)$/i;
-const PLAN_LABEL = /\b(?:month|payment)\s+(\d+)\s+of\s+(\d+)$/i;
+const BILL_NOUN = /\b((payment|balance|fee|invoice|installment|half|inv)([\s-]+#?(\d+|one|two|three|four))?|(month|round)\s+#?\d+|up\s?front)(,?\s\(?(after|less|minus)\s.+)?$/i;
+const PLAN_LABEL = /\b(?:month|payment|installment)\s+(\d+)\s*(?:of|\/)\s*(\d+)$/i;
+const DEPOSIT = /\bdeposit\b/i;
+const NOT_DEPOSIT = /\b(after|balance|remaining|remainder|rest|final|less|minus)\b.*\bdeposit\b/i; // "Balance after deposit" is the other half, "Deposit, rest at launch" is the deposit
 const MONTH_NAME = /^(january|february|march|april|may|june|july|august|september|october|november|december)\b/i;
-/** What a payment is called on its own: "Deposit", "Payment 3 of 6", else its label, else "Invoice". */
+/** What a payment is called on its own: "Deposit", "Payment 3 of 6", else its label, else "Invoice". A count that cannot be, 7 of 6,
+ *  or that says nothing, 1 of 1, is just "Payment". */
 export function payName(pay) {
   const label = tidy(pay?.label);
-  if (/\bdeposit\b/i.test(label)) return 'Deposit';
+  if (DEPOSIT.test(label) && !NOT_DEPOSIT.test(label)) return 'Deposit';
   const read = PLAN_LABEL.exec(label);
-  const n = count(pay?.n) || count(read?.[1]); const of = count(pay?.of) || count(read?.[2]);
-  return n && of ? `Payment ${n} of ${of}` : cap(label) || 'Invoice';
+  for (const [n, of] of [[count(pay?.n), count(pay?.of)], [count(read?.[1]), count(read?.[2])]]) if (n && n <= of && of > 1) return `Payment ${n} of ${of}`;
+  if (read) return 'Payment';
+  if (/^final$/i.test(label)) return 'Final payment';
+  return cap(BILL_NOUN.test(label) || !/[a-z]/.test(label) ? lowered(label) : label) || 'Invoice';
 }
 function payWords(it, { due, today, late }) {
   const label = tidy(it.label);
@@ -185,10 +211,10 @@ function payWords(it, { due, today, late }) {
   const verb = amount ? `Pay ${amount}` : 'Pay';
   const wasDue = late ? lateLine(due, today) : '';
   if (name === 'Deposit') return { title: `Pay the ${amount ? `${amount} ` : ''}deposit`, line: wasDue || (late ? 'Past due' : dueLine(due, today)), verb };
-  const bill = name === 'Invoice' ? 'Your invoice' : /^Payment \d+ of \d+$/.test(name) || (BILL_NOUN.test(label) && !speaks(label)) ? name : '';
-  if (bill) return { title: `${bill} is ${late ? 'past due' : due ? `due ${dayWord(due, today)}` : 'ready to pay'}`, line: wasDue || amount, verb };
+  const bill = /^(Invoice|Payment)$/.test(name) ? `Your ${name.toLowerCase()}` : /^Payment \d+ of \d+$/.test(name) || (BILL_NOUN.test(name) && !speaks(name)) ? name : '';
+  if (bill) return { title: `${bill} is ${late ? 'past due' : due ? `due ${dayWord(due, today)}` : 'ready to pay'}`, line: join(amount, wasDue), verb };
   const title = speaks(label) ? cap(label) : `Pay for ${MONTH_NAME.test(label) ? label : theirs(label)}`;
-  return { title, line: wasDue || (late ? 'Past due' : join(amount, dueLine(due, today))), verb };
+  return { title, line: join(amount, wasDue || (late ? 'Past due' : dueLine(due, today))), verb };
 }
 
 const dueLine = (due, today) => (due ? `Due ${dayWord(due, today)}` : '');
@@ -210,8 +236,8 @@ export function needWords(item, { todayKey = '', place = '' } = {}) {
   switch (it.kind) {
     case 'pay': { const w = payWords(it, { due, today, late }); return out(w.title, w.line, w.verb); }
     case 'form': {
-      const total = count(it.total); const answered = Math.min(count(it.answered), total); const min = count(it.estimateMin);
-      const far = answered ? `${answered} of ${total} answered` : join(total ? `${total} question${total === 1 ? '' : 's'}` : '', min ? `About ${min} min` : '');
+      const total = count(it.total); const answered = total ? Math.min(count(it.answered), total) : count(it.answered); const min = count(it.estimateMin);
+      const far = answered ? `${answered}${total ? ` of ${total}` : ''} answered` : join(total ? `${total} question${total === 1 ? '' : 's'}` : '', min ? `About ${min} min` : '');
       return out(formTitle(it.label, answered > 0), join(far, when), answered ? 'Continue' : 'Start');
     }
     case 'ask': return out(str(it.label) || 'I have a question for you', when, 'Answer it');
@@ -220,7 +246,7 @@ export function needWords(item, { todayKey = '', place = '' } = {}) {
       return out(n ? `Review ${n} post${n === 1 ? '' : 's'}` : 'Review your posts', 'Nothing goes out without your yes', n === 1 ? 'Review it' : n ? `Review ${n} posts` : 'Review them', false);
     }
     case 'approval': {
-      const t = tidy(it.label);
+      const t = tidy(it.label).replace(/^(for\s+)?(approve|approval)(\s?:|\s[\u2013\u2014-]\s)\s*/i, ''); // "Approve: logo" says it already
       return out(!t ? 'Approve what I made' : speaks(t) ? cap(t) : `Approve ${theirs(t)}`, late ? when : why || when, 'Take a look');
     }
     case 'review': return out('How did I do?', it.site === true ? 'Your site is live' : it.delivered === true ? 'Your project is done' : '', 'Leave a review', false);
@@ -248,7 +274,7 @@ export const postsGoingOut = (posts, { fromKey = '', toKey = '' } = {}) => {
 /** Whether a payment waits on them now. A plan's next payment is on the pay card the moment the last one is paid, so it only waits
  *  from a week before its day (or "Pay" would never leave Home); anything else I sent waits from the day I sent it. */
 export function payOwed(pay, todayKey) {
-  if (!pay || pay.locked || !str(pay.amountText)) return false;
+  if (!pay || pay.locked || !/[1-9]/.test(str(pay.amountText))) return false; // nothing owed, "$0" included
   const due = dayOf(pay.due); const today = dayOf(todayKey);
   if (!pay.plan || pay.pastDue || !due || !today) return true;
   return noonOf(due) - noonOf(today) <= 7 * DAY_MS;
