@@ -10,7 +10,7 @@ A portal that feels like a good app made for this client. It greets them, shows 
 ## FIRST: the design folder
 `portal-approved.zip` is attached to this message. Unzip it inside `docs/` so it lands at `docs/portal-approved/`, and commit it before anything else. It holds `SPEC.md` (how everything behaves), 93 pictures at exact size, the new styles, the markup and the behavior.
 
-**If the zip isn't here and the folder isn't in the repo, stop and say so.** Don't build this from memory or from the words in this prompt. That happened on the last revamp. If you have the Artifact tool you can also open the live design, "Client portal, new design": https://claude.ai/artifact/R9gmuXg4sZBJKuiUHyprs8
+**If the zip isn't here and the folder isn't in the repo, stop and say so.** Don't build this from memory or from the words in this prompt. That happened on the last revamp.
 
 ## READ
 All of `docs/portal-approved/SPEC.md`, then `CLAUDE.md`, `docs/PORTAL-DESIGN.md`, `docs/PORTAL-REVAMP-DECISIONS.md`, `docs/PREVIEW-EXACT-DECISIONS.md`, `docs/INLINE-FORMS-DECISIONS.md`, `docs/MOBILE-UI-GUIDE.md`, `docs/SECURITY-AUDIT.md`. Code: `src/clientapp/`, `src/components/planner/`, `src/pages/Planner.jsx`, `src/lib/portalApp.js`, `src/lib/plannerView.js`, `src/shell/backTree.js` (the portal half), `src/shared/portalBlocks.js`, `api/planner.js`, `api/_routes/portal-public.js`, `api/_routes/client-app.js`, `api/_lib/portalAccount.js`, `api/_lib/plannerPush.js`, `api/_lib/portalModules.js`.
@@ -20,7 +20,7 @@ All of `docs/portal-approved/SPEC.md`, then `CLAUDE.md`, `docs/PORTAL-DESIGN.md`
 - Home with everything on is 4.2 phone screens, 32 controls and 348 words, and none of the five things that need the client shows without scrolling. A page Rob built is 5.6 screens with 8 tips.
 - Opening the app is three waits in a row. A built page with two forms reads `/api/portal` seven times.
 - `public/fonts/inter.woff2` has no letters in it except "A", so every host shows the device's font.
-- 5 Handy Bros and Abyssinia have planners on. 5 Handy Bros and both of Sharon's businesses use all four layout tabs.
+- Two clients have planners on. Three portals use all four layout tabs.
 - 10 of 12 functions used. Raw hex count 78.
 
 ## HOW TO RUN IT
