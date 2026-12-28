@@ -8,6 +8,7 @@ import { standalone } from './device';
 import { DoorSkeleton, Expired, Failed, SetCode, SignIn, AddToHome } from './Door';
 import { appStyles } from './app.styles';
 import { relOf, rememberNext, safeNext, takeNext } from './nextPath';
+import { useTextSize } from './textSize';
 
 /* The client app (client app job): app.visualizeclients.com, one Home Screen app for every client. Its own lazy chunk; the
  * marketing site, the admin and the Call Room never mount here. "Panel" is the portal and the planner behind one sign in.
@@ -88,6 +89,7 @@ export default function ClientApp() {
   const [me, setMe] = useState(null); // null while the door answers, then { signedIn, ... }
   const [failed, setFailed] = useState(false);
   const navigate = useNavigate();
+  useTextSize(); // the phone's own text size, on <html> before the first words are painted
   useHead({ title: 'Your panel | Visualize.', description: 'Your portal and your content planner.', noindex: true });
   const loadMe = useCallback(async () => {
     setFailed(false);

@@ -169,7 +169,7 @@ Weights: `--v-weight-regular` 400, `-medium` 500, `-semibold` 600, `-bold` 700.
 
 ### The CRM's type (Less Clutter)
 
-The CRM (the shell, its sign in page and crash screen) and Billy's Call Room carry `data-v-type="crm"` on their `.lay-root`, which remaps the scale above to 30 / 17 / 15 / 13 and makes titles Inter with no capitals. The client app, the client planner and the portal have their own `.lay-root` without the attribute and keep the table above.
+The CRM (the shell, its sign in page and crash screen) and Billy's Call Room carry `data-v-type="crm"` on their `.lay-root`, which remaps the scale above to 30 / 17 / 15 / 13 and makes titles Inter with no capitals. The client app carries it too, on every root it has (the code door, Settings, the portal, the planner and its layers, the share page), and adds the phone's own text size on top (the next part).
 
 | Token | CRM value | What reads it |
 |---|---|---|
@@ -188,6 +188,22 @@ The CRM (the shell, its sign in page and crash screen) and Billy's Call Room car
 | `--v-row` | 52px | a flat list row (ListRow `flat`, the Filter sheet's rows, Home's list) |
 | `--v-radius-tile` | 18px | a logo tile (LogoTile `fill`) |
 | `--v-task-row` | the sum of a task row's lines and padding | TaskRow, Home's rows and their skeletons, so the skeleton and the loaded row are the same height in either scale |
+
+### The client app's scale (portal next)
+
+A client's app follows the phone's own text size setting. What they read or tap is `--v-text-md` (17), supporting text `--v-text-sm` (15), dates and small labels `--v-text-xs` (13), the page title `--v-text-3xl` (30), and each is multiplied by one number, `--v-text-scale`, from 1 to 1.35.
+
+| Part | Where | What it does |
+|---|---|---|
+| The scale | `src/clientapp/textSize.js` | Measures Apple's `-apple-system-body` in a hidden probe against a plain 17px, clamps it (17px is 1, 19px is 1.118, 23px and up is 1.35, never under 1) and writes it on `<html>` with `data-v-app="client"`, before the first paint. It reads again when the app comes back to the front and when the probe changes size. A browser without Apple's sizes is 1. Nothing is stored |
+| The tokens | `src/ui/tokens.js`, the rule `html[data-v-app='client'] .lay-root` | Every `--v-text-*`, `--v-display-*` and `--v-lh-*` that is a px value, as `calc(17px * var(--v-text-scale, 1))`. Built from the CRM's block, so a size is typed once |
+| The start | `useTextSize()` in `src/clientapp/ClientApp.jsx` | The only place. The CRM, the Call Room, the public site and Rob's previews never carry the attribute and read the plain numbers |
+
+- It sits on `<html>` because a kit sheet, a toast and the planner's `Layer` each open in a `.lay-root` of their own, and all of them read it from there.
+- Spacing, targets and icons do not scale. Give anything that holds words `min-height`, never `height`, so a 44px target can grow with them.
+- A tab's label (`--v-text-tab`) stops at 1.15, because five labels share one pill.
+- In a client's screen, a font size or a line height typed in px does not grow, and a px line height under a token's size makes two lines touch. Use the pair (`--v-text-md` with `--v-lh-md`). `node scripts/text-size-test.mjs` prints the ones left with file and line, and fails on one in a file named in its `OWNED` list. Add a file there when its last one is gone.
+- Tracking is in `em`, so it follows by itself.
 
 ## Spacing, radius, sizing
 
