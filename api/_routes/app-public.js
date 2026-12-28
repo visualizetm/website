@@ -51,7 +51,7 @@ const homeOf = (lead) => (hasPortal(lead) ? 'portal' : 'planner');
 const firstNameOf = (lead) => String(lead?.askFor || '').trim().split(/\s+/)[0].slice(0, 40);
 const minutesLeft = (until, now) => Math.max(1, Math.ceil((until - now) / 60000));
 
-/** The lead behind a setup link: a portal token, or a planner token whose planner is on. */
+/** The lead behind a setup link: a portal token, or a planner token whose planner is on. Never a business linked under another client. */
 async function tokenLead(db, token) {
   if (!token) return null;
   const col = db.collection('call_leads');
@@ -59,6 +59,7 @@ async function tokenLead(db, token) {
   /* The portal builder: a business linked under another client signs in through that client's code, never a code of its own. */
   if (byPortal) return byPortal.portal?.homeId ? null : byPortal;
   const byPlanner = await col.findOne({ 'planner.token': token, deleted: { $ne: true } }, { projection: PROJECTION });
+  if (byPlanner?.portal?.homeId) return null; // nor does its old planner link: one account, one code
   return byPlanner && hasPlanner(byPlanner) ? byPlanner : null;
 }
 /** The one lead a phone or an email names, among the leads that have a link and a code; none or two is null. */

@@ -113,6 +113,9 @@ const CUTS = [
   { name: 'cron-unknown-job', file: 'api/cron/index.js', from: "const fn = typeof job === 'string' && Object.hasOwn(JOBS, job) ? JOBS[job] : null;", to: "const fn = JOBS[job];" },
   { name: 'zapier-410', file: 'api/_routes/send-email.js', from: "  if (emailConnected()) return res.status(410).json({ error: RETIRED, retired: true });", to: "  void emailConnected; void RETIRED;" },
   { name: 'preview-lint', file: 'api/_lib/email/templates.js', from: "    subject: 'Good talking to you, {{firstName}}', preheader: 'Grab a time and I will walk you through some ideas.',", to: "    subject: 'AI wrote this for {{firstName}}', preheader: 'Grab a time and I will walk you through some ideas.'," },
+  /* Portal next: the planner link an email carries (api/_lib/plannerLinks.js), and the home it is read from. */
+  { name: 'planner-posts', file: 'api/_lib/plannerLinks.js', from: "  if (codeIsSet(acct)) return { url: `${CLIENT_APP_BASE}${path}`, setup: false, inApp: true };\n", to: "" },
+  { name: 'planner-home', file: 'api/_lib/email/send.js', from: "findOne({ _id: homeId, deleted: { $ne: true } }, { projection: { 'portal.token': 1", to: "findOne({ _id: homeId }, { projection: { 'portal.token': 1" },
 ];
 
 const tmpBase = path.join(repoRoot, '.tmp-verify'); fs.mkdirSync(tmpBase, { recursive: true });

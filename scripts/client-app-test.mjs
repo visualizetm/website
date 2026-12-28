@@ -118,6 +118,11 @@ console.log('\n2. the setup link');
   ok(p._status === 200 && p._json.step === 'set' && q._json?.step === 'set', 'a portal link and a planner link with no code yet say set');
   ok(JSON.stringify(Object.keys(p._json).sort()) === '["lock","step"]' && !JSON.stringify(p._json).includes('Kim'), `a token alone says only the step and the lock, nothing about the client (${Object.keys(p._json).join(', ')})`, 'token-data');
   ok(p._headers['Cache-Control'] === 'no-store', 'the door is no-store');
+  /* A business linked under another client signs in with that client's code: neither of its own old links opens, or could give it a code. */
+  const TRUCK = '507f1f77bcf86cd799439056'; const T_PORTAL = 'prtl_truck_token_abcdefghijk', T_PLAN = 'plnr_truck_token_abcdefghijk';
+  _stores.call_leads.push({ _id: TRUCK, business: 'Kims Truck', askFor: 'Kim Lee', stage: 'client', portal: { token: T_PORTAL, homeId: LEAD, shown: true }, planner: { enabled: true, token: T_PLAN } });
+  const old = []; for (const token of [T_PLAN, T_PORTAL]) { old.push(keep(await app('GET', 'token', { query: { token } })), await setCode(token, '4831', freshIp()), keep(await app('POST', 'signin', { body: { token, code: '4831' }, ip: freshIp() }))); }
+  ok(old[0]._status === 404 && old[3]._status === 404 && old.every(r => r._status >= 400 && !cookieOf(r)) && !lead(TRUCK).portal.code, `a linked business's old planner link and portal link open nothing and set no code (${old.map(r => r._status).join(' ')})`, 'linked-link');
   const routed = keep(await call(showcase, 'GET', { query: { r: 'app', a: 'token', token: PORTAL } }));
   ok(routed._status === 200 && routed._json?.step === 'set', 'api/showcase.js hands r=app to the code door (the /api/app/:action rewrite)');
 }

@@ -117,6 +117,10 @@ const CUTS = {
     '  if (codeIsSet(acct)) return { url: plain, setup: false, noApp: false };', '  return { url: plain, setup: false, noApp: false };']] },
   'send-token-with-code': { what: 'the setup link (with its token) sent to a client who has a code', test: 'forms-link-lib-test.mjs', edits: [['src/lib/formLink.js',
     '  if (codeIsSet(acct)) return { url: plain, setup: false, noApp: false };\n', '']] },
+  'planner-own-token': { what: "a linked business with no app to show in sent its own planner link, which opens nothing", test: 'forms-link-lib-test.mjs', flag: /never the business's own token/, edits: [['src/shared/plannerLinks.js',
+    '  if (!own || (!acct && lead.portal?.homeId)) return NONE;', '  if (!own) return NONE;']] },
+  'planner-token-with-code': { what: 'the planner link still the setup link (with its token) once their code is set', test: 'forms-link-lib-test.mjs', flag: /a portal and a code: Posts, with no token/, edits: [['src/shared/plannerLinks.js',
+    '  if (codeIsSet(acct)) return { url: `${CLIENT_APP_BASE}${path}`, setup: false, inApp: true };\n', '']] },
   /* n. portal asks (docs/PORTAL-ASKS-DECISIONS.md): each cut must fail its own named check in forms-test (flag). */
   'ask-push-text': { what: "the ask's push carrying the question", flag: /holds no part of the question/, edits: [[ROUTE,
     "body: 'Open the app to answer it.', url: askUrl", 'body: question, url: askUrl']] },

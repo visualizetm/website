@@ -842,7 +842,7 @@ export async function runEmail(apiSrc = path.join(repoRoot, 'api'), srcSrc = pat
       ok(r._status === 200 && r._json.html.includes(`"${APP}/b/${LEAD}/posts"`) && !/homeTESTtoken|plnrTESTtoken|homehash|homesalt/.test(dump(r._json)), "and once the home's code is set, its own path with no token, and nothing of the home's in the answer", 'planner-posts');
       _stores.call_leads.find(l => l._id === HOME).deleted = true;
       r = await month();
-      ok(r._json.available === false, 'a deleted home is no home', 'planner-posts');
+      ok(r._json.available === false, 'a deleted home is no home', 'planner-home');
       _stores.call_leads = _stores.call_leads.filter(l => l._id !== HOME);
       delete lead().portal;
       delete lead().planner;

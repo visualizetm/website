@@ -581,7 +581,10 @@ export default function AdminPlanner({
   /* The link Rob sends, by the switch as it stands on this page: Posts in their app, or the planner's own address with no portal. */
   const link = plannerSendLink({ ...lead, planner: { ...lead.planner, enabled: !!draft.enabled } }, home);
   const url = link.url;
-  const account = postsAccount(lead, home); // null: no portal shows these posts, so Setup says to turn it on
+  const account = postsAccount(lead, home); // null: no portal shows these posts, so Setup says what to turn on
+  /* A business only hidden from its home's app has a portal that is on, so the line names the switch that is really off. */
+  const hidden = !account && !!postsAccount({ ...lead, portal: { ...lead.portal, shown: true } }, home);
+  const noPortalLine = hidden ? 'This business is hidden from their app. Show it under Business details in the portal builder.' : COPY.planner.board.noPortal;
   const plan = lead && isOnRetainer(lead) ? RETAINERS.find(r => r.id === lead.retainer?.planId) : null;
   const planCount = planCountOf(lead);
   const cap = planCount || Number(draft.postsPerMonth) || 8;
@@ -593,7 +596,7 @@ export default function AdminPlanner({
                 <Toggle checked={!!draft.enabled} onChange={(v) => setPlanner({ enabled: v })} disabled={readOnly}
                   label="Planner on for this client"
                   description="When this is on, the client can open their planner with the link below. Turning it off makes the link stop working without deleting anything." />
-                {draft.enabled && !account && <p className="pl-note pl-noportal">{COPY.planner.board.noPortal}</p>}
+                {draft.enabled && !account && <p className="pl-note pl-noportal">{noPortalLine}</p>}
                 <div className="v-field">
                   <span className="v-field-label">Posts a month</span>
                   {planCount
@@ -622,7 +625,7 @@ export default function AdminPlanner({
                   else toast.error(COPY.error.save);
                 }} />
     : !draft.enabled ? null
-    : !account ? (phone && <Card><p className="pl-note">{COPY.planner.board.noPortal}</p></Card>) // on a computer Setup is right beside it and says so
+    : !account ? (phone && <Card><p className="pl-note">{noPortalLine}</p></Card>) // on a computer Setup is right beside it and says so
     : token && <Card><p className="pb-card-h">Their link</p><p className="pl-note">The Content planner card is off on their portal, so there is no link to send. Turn it back on under Portal, Cards.</p></Card>;
   const composerId = phone && postId ? postId : openId;
   const open = composerId ? monthPosts.find(p => String(p._id) === composerId) || mine.find(p => String(p._id) === composerId) : null;

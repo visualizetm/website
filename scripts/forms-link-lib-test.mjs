@@ -226,7 +226,11 @@ console.log('plannerSendLink: the link a client opens their posts with');
   ok(postsAccount(linked, home())?._id === HOME && postsAccount(lead({ portal: { token: PORTAL } }))?._id === BIZ && postsAccount(lead()) === null && postsAccount(linked, null) === null, 'postsAccount is who signs in, or nobody when no portal shows the posts');
   const page = fs.readFileSync(path.join(ROOT, 'src/pages/AdminPlanner.jsx'), 'utf8'); const copy = fs.readFileSync(path.join(ROOT, 'src/shared/copy.js'), 'utf8');
   ok(/plannerSendLink\(/.test(page) && !/\/planner\/\$\{token\}/.test(page), 'the CRM\'s planner page sends that link and builds none of its own');
-  ok(copy.includes("noPortal: 'Turn the portal on so this shows inside their app.'") && /draft\.enabled && !account && <p className="pl-note pl-noportal">\{COPY\.planner\.board\.noPortal\}<\/p>/.test(page), 'and Setup says one line when the planner is on and no portal shows it');
+  ok(copy.includes("noPortal: 'Turn the portal on so this shows inside their app.'") && /draft\.enabled && !account && <p className="pl-note pl-noportal">\{noPortalLine\}<\/p>/.test(page) && /const noPortalLine = hidden \? '[^']+' : COPY\.planner\.board\.noPortal;/.test(page), 'and Setup says one line when the planner is on and no portal shows it');
+  /* A hidden business has a portal that is on: asking the page's own question, would it show if it were shown, tells the two apart. */
+  const asShown = (l) => ({ ...l, portal: { ...l.portal, shown: true } }); const tucked = lead({ portal: { homeId: HOME, shown: false } });
+  ok(page.includes('const hidden = !account && !!postsAccount({ ...lead, portal: { ...lead.portal, shown: true } }, home);') && /hidden from their app\. Show it under Business details/.test(page), 'a business only hidden from the app is told to show it, not to turn a portal on that is on already');
+  ok(postsAccount(tucked, home()) === null && postsAccount(asShown(tucked), home())?._id === HOME && [[lead(), null], [tucked, null], [tucked, { _id: HOME, portal: {} }]].every(([l, h]) => postsAccount(asShown(l), h) === null), 'and only that one: no portal, no home or a home with no portal is still told to turn it on');
 }
 
 console.log(`\n${passes} passed, ${fails} failed`);
