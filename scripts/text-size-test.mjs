@@ -8,7 +8,8 @@
  *      whatever else it says, a text zoom is never counted twice, it reads again when the app comes back, writes only a change, and
  *      stops clean.
  *   3. The tokens (src/ui/tokens.js): under the client app every type token is the CRM's number times the scale; the CRM's own block
- *      is word for word what it was, and nothing outside the client app's block knows about the scale.
+ *      is word for word what it was, and nothing outside the client app's block knows about the scale. The site's own 16px, on the
+ *      page and on a phone's fields, grows too in the client app, and no field there is ever under 16px (an iPhone zooms in on one).
  *   4. Sizes typed as px in the client app's own styles do not grow. They are printed with file and line for the milestones that
  *      restyle those screens, and fail only in a file named in OWNED. */
 import fs from 'node:fs';
@@ -43,7 +44,7 @@ eq(textScale(28.5, 25.5), 1.118, 'measured against a ruler a text zoom also grew
 
 /* ── 2. The probe, on a page in miniature ─────────────────────── */
 /* What a browser does with the one line that matters: with Apple's sizes the font shorthand replaces the size before it; without them
- * the declaration is dropped and the size before it stands. A text zoom multiplies whatever is drawn. */
+ * the declaration is dropped and the size before it stands. A size set after the shorthand wins over it, there as here. A text zoom multiplies whatever is drawn. */
 function page({ apple = 0, supports = 'honest', zoom = 1, floor = 0, observer = true, body = true } = {}) {
   const s = { apple, zoom, floor, writes: [], reads: 0, frames: [], observers: [], vis: 'visible' };
   const listeners = { doc: new Map(), win: new Map() };
@@ -59,7 +60,7 @@ function page({ apple = 0, supports = 'honest', zoom = 1, floor = 0, observer = 
   const root = element('html'); const bodyEl = body ? element('body') : null;
   const doc = { documentElement: root, body: bodyEl, createElement: element, get visibilityState() { return s.vis; }, ...target(listeners.doc) };
   const win = { document: doc, ...target(listeners.win), requestAnimationFrame: (f) => { s.frames.push(f); return s.frames.length; },
-    getComputedStyle: (n) => { s.reads++; const own = n.css.get('font') === APPLE_BODY ? s.apple : parseFloat(n.css.get('font-size') || '16'); return { fontSize: `${Math.max(s.floor, own * s.zoom)}px` }; } };
+    getComputedStyle: (n) => { s.reads++; const own = n.css.has('font-size') ? parseFloat(n.css.get('font-size')) : n.css.get('font') === APPLE_BODY ? s.apple : 16; return { fontSize: `${Math.max(s.floor, own * s.zoom)}px` }; } };
   if (supports !== 'none') win.CSS = { supports: (p, v) => (supports === 'liar' ? true : p === 'font' && v === APPLE_BODY && !!s.apple) };
   if (observer) win.ResizeObserver = class { constructor(f) { this.f = f; this.on = []; s.observers.push(this); } observe(n) { this.on.push(n); } disconnect() { this.on = []; this.off = true; } };
   return { s, win, doc, root, body: bodyEl,
@@ -74,7 +75,7 @@ function page({ apple = 0, supports = 'honest', zoom = 1, floor = 0, observer = 
   const box = p.body.kids[0];
   eq([p.body.kids.length, box?.getAttribute('aria-hidden'), box?.css.get('visibility'), box?.css.get('position'), box?.css.get('width'), box?.css.get('height'), box?.css.get('overflow'), box?.css.get('pointer-events')], [1, 'true', 'hidden', 'fixed', '0', '0', 'hidden', 'none'], 'the probe is one hidden box of no size, out of the page and out of the way');
 }
-for (const [px, want] of [[14, '1'], [17, '1'], [23, '1.35'], [40, '1.35']]) { const p = page({ apple: px }); startTextSize(p.win); eq(p.scale(), want, `an iPhone at ${px}px`); }
+for (const [px, want] of [[13, '1'], [14, '1'], [17, '1'], [23, '1.35'], [53, '1.35']]) { const p = page({ apple: px }); startTextSize(p.win); eq(p.scale(), want, `Apple's body size at ${px}px (13 is a Mac, 14 the smallest iPhone setting, 17 an iPhone or an iPad as it ships, 53 the largest)`); }
 /* A browser without Apple's sizes, whatever it says about them. */
 for (const supports of ['honest', 'liar', 'none']) {
   const p = page({ apple: 0, supports }); startTextSize(p.win);
@@ -114,6 +115,7 @@ eq(SRC.filter((f) => /data-v-app|--v-text-scale/.test(code(f))).sort(), ['src/cl
 ok(/\n {2}useTextSize\(\);/.test(read('src/clientapp/ClientApp.jsx')), 'ClientApp calls it at the top level of the app, not in one screen');
 ok(/useLayoutEffect\(\(\) => startTextSize\(\), \[\]\)/.test(code('src/clientapp/textSize.js')), 'in a layout effect with no dependencies: before the paint, once');
 ok(!/localStorage|sessionStorage|indexedDB|cookie|fetch\(|sendBeacon|setState|useState/.test(code('src/clientapp/textSize.js')), 'nothing stored, nothing sent, no state');
+ok(!/offset(Width|Height|Top|Left)|client(Width|Height)|scroll(Width|Height)|getBoundingClientRect|getClientRects|innerText/.test(code('src/clientapp/textSize.js')), 'it reads a style and never a box, so it never asks the browser for a layout');
 
 /* ── 3. The tokens ────────────────────────────────────────────── */
 const css = tokenStyles.replace(/\/\*[\s\S]*?\*\//g, '').replace(/@media[^{]*\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}/g, ''); // the only media block zeroes durations
@@ -173,7 +175,22 @@ const CRM_BLOCK = `
 ok(tokenStyles.includes(`  [data-v-type='crm'] .lay-root, .lay-root[data-v-type='crm'] {${CRM_BLOCK}}`), 'the CRM\'s type block is word for word what it was');
 eq(tokenStyles.split("data-v-type='crm'] .lay-root").length - 1, 1, 'and there is only one of it');
 const mine = tokenStyles.indexOf(`  ${CLIENT} {`); const outside = tokenStyles.slice(0, mine);
-ok(mine > 0 && tokenStyles.slice(mine).trim().split('}').length === 2 && tokenStyles.slice(mine).trim().endsWith('}'), 'the client app\'s block is one rule at the end of the text');
+const APP = "html[data-v-app='client']"; const SITE = 'font-size: calc(16px * var(--v-text-scale, 1))';
+const FIELDS = `@media (max-width: 768px) { ${APP} .lay-root :is(input, textarea, select) { ${SITE} !important; } }`;
+eq(tokenStyles.slice(mine).trim().split('\n').slice(1).map((l) => l.trim()), [`${APP} body { ${SITE}; }`, FIELDS], 'the client app\'s part is the end of the text: its tokens, the page\'s own size and a phone\'s fields, each under its mark');
+ok(mine > 0 && (tokenStyles.slice(mine).match(/\{/g) || []).length === 4, 'and nothing else is in it');
+/* The two sizes the site sets for every host, which the two rules above answer: the same number, at the same width, and stronger. */
+const site = read('src/index.css').replace(/\/\*[\s\S]*?\*\//g, '');
+ok(/(^|\})\s*body \{[^}]*font-size: 16px;/.test(site), 'src/index.css still sets the page to 16px, what the client app multiplies');
+ok(/@media \(max-width: 768px\) \{\s*input, textarea, select \{\s*font-size: 16px !important;\s*\}\s*\}/.test(site), 'and a phone\'s fields to 16px with !important, at 768px and under');
+/* No field a person types in is under 16px, on a phone or wider: the class on each one has a size, a token of 16 or more at a scale of 1. */
+const typed = [...walk('src/clientapp'), ...walk('src/components/planner'), 'src/pages/Planner.jsx', 'src/ui/Input.jsx', 'src/ui/Textarea.jsx', 'src/ui/Select.jsx'].flatMap((f) => [...code(f).matchAll(/<(?:input|textarea|select)\b(?:=>|[^>])*>/g)].map((m) => ({ f, tag: m[0] })))
+  .filter((x) => !/type="(?:file|radio|checkbox|color)"|\bhidden\b/.test(x.tag));
+const sheets = USERS.map(read).join('\n');
+const sizeOf = (cls) => { const m = [...sheets.matchAll(new RegExp(`(?:^|\\})\\s*\\.${cls} \\{([^}]*)\\}`, 'gm'))].map((x) => /font-size:\s*([^;}]+)/.exec(x[1])?.[1].trim()).filter(Boolean)[0]; const t = /^var\((--v-[a-z0-9-]+)\)$/.exec(m || ''); return t ? at(client.get(t[1]), 1) : parseFloat(m); };
+const fields = typed.map((x) => { const cls = /className="([\w-]+)/.exec(x.tag)?.[1] || ''; return { where: `${x.f} .${cls}`, px: sizeOf(cls) }; });
+ok(fields.length >= 5, `the fields were really read (${fields.length})`);
+eq(fields.filter((x) => !(x.px >= 16)), [], 'every field in the client app is 16px or more, so an iPhone never zooms in on one');
 ok(!/data-v-app|--v-text-scale/.test(outside), 'nothing before it names the scale, so without the mark every number is the plain one');
 eq([...new Map([...decls('.lay-root'), ...decls(CRM)].filter(isType))].filter(([, v]) => !/^[\d.]+px$/.test(v)), [], 'a CRM screen reads plain px');
 

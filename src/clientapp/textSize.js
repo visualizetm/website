@@ -15,6 +15,10 @@
  *   Ruler   a third probe is a plain 17px. A text zoom makes every word on the page bigger by itself, the ruler too, so the scale is
  *           the body size against the ruler and the zoom is never counted twice.
  *
+ *   Who     an iPhone and an iPad answer 17 as they ship (14 at the smallest setting, 53 at the largest). A Mac's Safari knows the
+ *           keyword too and answers 13, so it is 1. Chrome, Firefox and Android do not know it: 1.
+ *   Cost    one style read when the app opens and one each time it comes back. Never a layout, and nothing when a page changes.
+ *
  * Nothing is stored and nothing is sent. The probes are outside every .lay-root, so the scale can not change what is measured. */
 import { useLayoutEffect } from 'react';
 

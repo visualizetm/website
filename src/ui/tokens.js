@@ -243,11 +243,17 @@ const baseTokens = `
  * planner's layer opens in a .lay-root of its own on the body, and this reaches them all.
  * Spacing, targets and icons are not type and do not move; a 44px target is a minimum, so it grows with its words.
  * A tab's label is the one size with a lower ceiling, 1.15: with five in the pill, Project and Money touch at about 1.18 on a 360px
- * phone (measured from the font's own widths), and the iPhone's own tab bars do not grow their labels at all. */
+ * phone (measured from the font's own widths), and the iPhone's own tab bars do not grow their labels at all.
+ * Two more sizes on a client's screen come from the public site's src/index.css and not from a token, both 16px, so both are scaled here
+ * too, from the same 16: the page's own size, which any words with no size of their own inherit, and what is typed in a field on a phone,
+ * which the site sets with !important so an iPhone does not zoom in on it. The scale is never under 1, so a field is never under 16. */
 const TYPE_PX = /(--v-(?:text|display|lh)-[a-z0-9-]+):\s*(\d+(?:\.\d+)?)px;/g;
 const SCALE = 'var(--v-text-scale, 1)';
 const TAB_SCALE = `min(${SCALE}, 1.15)`;
 const clientType = () => [...new Map([...baseTokens.matchAll(TYPE_PX)].map((m) => [m[1], m[2]]))]
   .map(([name, px]) => `${name}: calc(${px}px * ${/-tab$/.test(name) ? TAB_SCALE : SCALE});`).join(' ');
+const SITE_SIZE = `font-size: calc(16px * ${SCALE})`;
 export const tokenStyles = `${baseTokens}  html[data-v-app='client'] .lay-root { ${clientType()} }
+  html[data-v-app='client'] body { ${SITE_SIZE}; }
+  @media (max-width: 768px) { html[data-v-app='client'] .lay-root :is(input, textarea, select) { ${SITE_SIZE} !important; } }
 `;

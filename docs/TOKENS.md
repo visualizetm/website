@@ -169,7 +169,7 @@ Weights: `--v-weight-regular` 400, `-medium` 500, `-semibold` 600, `-bold` 700.
 
 ### The CRM's type (Less Clutter)
 
-The CRM (the shell, its sign in page and crash screen) and Billy's Call Room carry `data-v-type="crm"` on their `.lay-root`, which remaps the scale above to 30 / 17 / 15 / 13 and makes titles Inter with no capitals. The client app carries it too, on every root it has (the code door, Settings, the portal, the planner and its layers, the share page), and adds the phone's own text size on top (the next part).
+The CRM (the shell, its sign in page and crash screen) and Billy's Call Room carry `data-v-type="crm"` on their `.lay-root`, which remaps the scale above to 30 / 17 / 15 / 13 and makes titles Inter with no capitals. The client app carries it too (the code door, Settings, the portal, the planner and its layers, the share page; the planner's screen for a link that no longer opens, in `src/pages/Planner.jsx`, is the one root without it), and adds the phone's own text size on top (the next part).
 
 | Token | CRM value | What reads it |
 |---|---|---|
@@ -197,6 +197,7 @@ A client's app follows the phone's own text size setting. What they read or tap 
 |---|---|---|
 | The scale | `src/clientapp/textSize.js` | Measures Apple's `-apple-system-body` in a hidden probe against a plain 17px, clamps it (17px is 1, 19px is 1.118, 23px and up is 1.35, never under 1) and writes it on `<html>` with `data-v-app="client"`, before the first paint. It reads again when the app comes back to the front and when the probe changes size. A browser without Apple's sizes is 1. Nothing is stored |
 | The tokens | `src/ui/tokens.js`, the rule `html[data-v-app='client'] .lay-root` | Every `--v-text-*`, `--v-display-*` and `--v-lh-*` that is a px value, as `calc(17px * var(--v-text-scale, 1))`. Built from the CRM's block, so a size is typed once |
+| The two sizes that are not tokens | the two rules after it | `src/index.css` sets the page to 16px and, at 768px and under, every field to 16px with `!important` so an iPhone does not zoom in on it. Both are 16 times the scale in the client app: words with no size of their own, and what is typed in a field, grow with the rest and are never under 16px |
 | The start | `useTextSize()` in `src/clientapp/ClientApp.jsx` | The only place. The CRM, the Call Room, the public site and Rob's previews never carry the attribute and read the plain numbers |
 
 - It sits on `<html>` because a kit sheet, a toast and the planner's `Layer` each open in a `.lay-root` of their own, and all of them read it from there.
