@@ -273,6 +273,8 @@ export const COPY = {
       waitingLine: (n) => `With ${n} for approval`,
       approvedLine: (n) => `${n} approved it`,
       sendOne: (n) => `Send to ${n} for approval`,
+      /* Setup, when they have a planner and no portal (portal next, SPEC section 2). */
+      noPortal: 'Turn the portal on so this shows inside their app.',
     },
     needsDot: 'Something needs you',
     /* Statuses in the client's words. Changes sent is a post they asked me to redo. */

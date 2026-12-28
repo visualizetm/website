@@ -110,7 +110,7 @@ const CUTS = {
     "  const anyF = await db.collection('forms').findOne({ _id, deleted: { $ne: true } });\n  if (anyF && anyF.status === 'closed') return 'closed';\n"]] },
   /* m. the next path allowlist and the Send sheet's link (forms-link-lib-test on the copy). */
   'next-any-path': { what: 'safeNext keeping any path that starts with a slash', test: 'forms-link-lib-test.mjs', edits: [['src/clientapp/nextPath.js',
-    "  return FORM_PATH.test(p) || TAB_PATHS.includes(p) || BUILT_TAB.test(p) || BIZ_PATH.test(p) ? p : '';", "  return p.startsWith('/') ? p : '';"]] },
+    "  return FORM_PATH.test(p) || TAB_PATHS.includes(p) || BUILT_TAB.test(p) || BIZ_PATH.test(p) || POSTS_PATH.test(p) ? p : '';", "  return p.startsWith('/') ? p : '';"]] },
   'next-unchecked-out': { what: 'takeNext trusting what storage holds', test: 'forms-link-lib-test.mjs', edits: [['src/clientapp/nextPath.js',
     "st.removeItem(NEXT_KEY); return safeNext(v); }", 'st.removeItem(NEXT_KEY); return v; }']] },
   'send-plain-link': { what: 'the old Send sheet: the plain form link to a client with no code', test: 'forms-link-lib-test.mjs', edits: [['src/lib/formLink.js',

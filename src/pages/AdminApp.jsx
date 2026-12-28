@@ -987,6 +987,7 @@ export default function AdminApp() {
       {section === 'planner' && (
         <AdminPlanner
           lead={V.leads.find(l => String(l._id) === plannerId) || null}
+          home={(() => { const h = V.leads.find(l => String(l._id) === plannerId)?.portal?.homeId; return h ? V.leads.find(l => String(l._id) === String(h)) || null : null; })()}
           posts={V.posts}
           month={new URLSearchParams(location.search).get('month') || ''}
           loading={callLeadsLoading || forceLoading}

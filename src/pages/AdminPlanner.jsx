@@ -22,7 +22,8 @@ import PostSheet, { postSheetStyles } from '../components/PostSheet';
 import { ActivityStrip, Board, MonthCalendar, plannerBoardStyles } from '../components/PlannerBoard';
 import { activityOf, approvalDays, approvalLine, sendable } from '../lib/plannerBoard';
 import ListSearch from '../components/ListSearch';
-import { CLIENT_APP_BASE, portalFirstName } from '../shared/portalModules';
+import { portalFirstName } from '../shared/portalModules';
+import { plannerSendLink, postsAccount } from '../shared/plannerLinks';
 import { previewPath } from '../lib/adminPaths';
 
 /* The Content Planner editor (planner prompt 2), one page per client at
@@ -124,8 +125,8 @@ function planCountOf(lead) {
   const plan = lead && isOnRetainer(lead) ? RETAINERS.find(r => r.id === lead.retainer?.planId) : null;
   return Number(plan?.monthly?.count) || 0;
 }
-/** The text that goes with the planner link, in Rob's first person. */
-const plannerMessage = (lead, url) => { const first = String(lead?.askFor || '').trim().split(/[\s,]+/)[0]; return `Hey${first ? ` ${first}` : ''}, here is your content planner: ${url}`; };
+/** The text that goes with the planner link, in Rob's first person. In their app the page is called Posts, so the text says posts. */
+const plannerMessage = (lead, url, inApp) => { const first = String(lead?.askFor || '').trim().split(/[\s,]+/)[0]; return `Hey${first ? ` ${first}` : ''}, ${inApp ? 'here are your posts' : 'here is your content planner'}: ${url}`; };
 function plannerPatch(lead, draft) {
   const { token, tokenCreatedAt, lastViewedAt, regenerate, ...rest } = lead?.planner || {};  
   const fromPlan = planCountOf(lead);
@@ -146,7 +147,9 @@ const dayKeyLocal = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padSta
 const samePost = (a, b) => POST_FIELDS.every(k => JSON.stringify(a?.[k] ?? '') === JSON.stringify(b?.[k] ?? ''));
 
 /* ── The invite card ──────────────────────────────────────────────── */
-function InviteCard({ planner, url, lead, onSent, onRegenerate, onCodeReset, readOnly }) {
+/* url is plannerSendLink's: Posts in their app when they have a portal (inApp), else the planner's own address. account is the client who
+ * signs in: the lead, or the home of a linked business, whose code this is. */
+function InviteCard({ planner, url, inApp, account, lead, onSent, onRegenerate, onCodeReset, readOnly }) {
   const toast = useToast();
   const [confirm, confirmDialog] = useConfirm();
   const copy = async () => {
@@ -172,12 +175,13 @@ function InviteCard({ planner, url, lead, onSent, onRegenerate, onCodeReset, rea
           <IconButton icon="Copy01" label="Copy planner link" variant="ghost" onClick={copy} />
         </Row>
         <p className="pl-note">Text this to them. The first time, they set a four digit code; after that they sign in with it.</p>
-        <LinkSend lead={lead} message={plannerMessage(lead, url)} url={url} title="Your content planner" templateId="retainer_month_ready" sentAt={planner.sentAt} sentVia={planner.sentVia} onSent={onSent} readOnly={readOnly} />
+        <LinkSend lead={lead} message={plannerMessage(lead, url, inApp)} url={url} title={inApp ? 'Your posts' : 'Your content planner'} templateId="retainer_month_ready" sentAt={planner.sentAt} sentVia={planner.sentVia} onSent={onSent} readOnly={readOnly} />
       </div>
       <span className="dt-muted">{planner.lastViewedAt ? `Last opened ${relativeTime(planner.lastViewedAt)}` : 'Not opened yet'}</span>
       {/* The client app: a planner only client has no portal sheet, so their code and Reset code live here too. */}
-      <ClientCode lead={lead} readOnly={readOnly} onReset={onCodeReset} />
-      {!readOnly && (
+      <ClientCode lead={account} readOnly={readOnly} onReset={onCodeReset} />
+      {/* In their app the link is the portal's, and a new one is made from the portal, so this button is the old address's only. */}
+      {!readOnly && !inApp && (
         <Row gap={2} wrap>
           <Button variant="secondary" size="md" icon="RefreshCw01" onClick={regenerate} className="pl-regen">Make a new link</Button>
         </Row>
@@ -241,7 +245,7 @@ function IdeaRow({ s, busy, readOnly, onMake, onDecline }) {
 }
 
 export default function AdminPlanner({
-  lead, posts = [], loading = false, error = false, onRetry, leadsError = false, onRetryLeads, onPatch, onRefetchLead,
+  lead, home = null, posts = [], loading = false, error = false, onRetry, leadsError = false, onRetryLeads, onPatch, onRefetchLead,
   onCreatePost, onPatchPost, onDeletePost, onBack, month: monthProp, readOnly = false,
   suggestions = [], suggestionsLoading = false, onPatchSuggestion, openIdeas = false, postId = '', onSendReview, onOpenPostPath,
 }) {
@@ -574,7 +578,10 @@ export default function AdminPlanner({
   const name = lead.showcase?.displayName || lead.business || 'Client';
   const waiting = postsInReview(mine);
   const token = lead.planner?.token || '';
-  const url = token ? `${CLIENT_APP_BASE}/planner/${token}` : ''; // the setup link Rob sends (client app job): the code door on the app host
+  /* The link Rob sends, by the switch as it stands on this page: Posts in their app, or the planner's own address with no portal. */
+  const link = plannerSendLink({ ...lead, planner: { ...lead.planner, enabled: !!draft.enabled } }, home);
+  const url = link.url;
+  const account = postsAccount(lead, home); // null: no portal shows these posts, so Setup says to turn it on
   const plan = lead && isOnRetainer(lead) ? RETAINERS.find(r => r.id === lead.retainer?.planId) : null;
   const planCount = planCountOf(lead);
   const cap = planCount || Number(draft.postsPerMonth) || 8;
@@ -586,6 +593,7 @@ export default function AdminPlanner({
                 <Toggle checked={!!draft.enabled} onChange={(v) => setPlanner({ enabled: v })} disabled={readOnly}
                   label="Planner on for this client"
                   description="When this is on, the client can open their planner with the link below. Turning it off makes the link stop working without deleting anything." />
+                {draft.enabled && !account && <p className="pl-note pl-noportal">{COPY.planner.board.noPortal}</p>}
                 <div className="v-field">
                   <span className="v-field-label">Posts a month</span>
                   {planCount
@@ -605,14 +613,17 @@ export default function AdminPlanner({
                 </div>
               </Card>
   );
-  const inviteCard = (draft.enabled && url) ? <InviteCard planner={lead.planner || {}} url={url} lead={lead} readOnly={readOnly}
+  const inviteCard = (draft.enabled && url) ? <InviteCard planner={lead.planner || {}} url={url} inApp={link.inApp} account={account || lead} lead={lead} readOnly={readOnly}
                 onCodeReset={async () => { await onRefetchLead?.(); }}
                 onSent={async (via) => { const ok = await onPatch(lead._id, { planner: { ...plannerPatch(lead, saved), sentAt: new Date().toISOString(), sentVia: via } }); if (ok) await onRefetchLead?.(); }}
                 onRegenerate={async () => {
                   const ok = await onPatch(lead._id, { planner: { ...plannerPatch(lead, draft), regenerate: true } });
                   if (ok) { await onRefetchLead?.(); toast.success('New link made. The old one stopped working.'); }
                   else toast.error(COPY.error.save);
-                }} /> : null;
+                }} />
+    : !draft.enabled ? null
+    : !account ? (phone && <Card><p className="pl-note">{COPY.planner.board.noPortal}</p></Card>) // on a computer Setup is right beside it and says so
+    : token && <Card><p className="pb-card-h">Their link</p><p className="pl-note">The Content planner card is off on their portal, so there is no link to send. Turn it back on under Portal, Cards.</p></Card>;
   const composerId = phone && postId ? postId : openId;
   const open = composerId ? monthPosts.find(p => String(p._id) === composerId) || mine.find(p => String(p._id) === composerId) : null;
   const hashtagSets = (draft.hashtagSets || []).filter(x => String(x.tags || '').trim()); // the Setup step's sets, as typed: a new one is a chip before autosave lands
