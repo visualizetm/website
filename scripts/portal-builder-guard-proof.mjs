@@ -30,7 +30,7 @@ const CUTS = {
   ],
   'pb-carry-builder': [[CL, ".filter(k => had[k] !== undefined).map(k => [k, had[k]])),", ".filter(k => false).map(k => [k, had[k]])),"]],
   'pb-account-read': [[PP, 'if (businesses.length < 2) return portalRead(db, home, { preview, token });', 'if (businesses.length < 99) return portalRead(db, home, { preview, token });']],
-  'pb-needs-sort': [[PA, 'export const sortNeeds = (items) => items.map(', 'export const sortNeeds = (items) => items; export const _unsorted = (items) => items.map(']],
+  'pb-needs-sort': [[PA, 'const needs = orderNeeds(perBusiness.flatMap(x => x.needs));', 'const needs = perBusiness.flatMap(x => x.needs);']],
   /* Inline forms job: Main's per business forms come through openFormsOf (api/_lib/forms.js), whose query and formOpenToClient both
      hold a form to its own lead; the fault drops both. */
   'pb-needs-own': [

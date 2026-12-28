@@ -2,6 +2,7 @@
  * PORTAL_MODULE_IDS; scripts/portal-test.mjs asserts it. The imports above the marker point at this side's mirrors. */
 import { invoicesOf, invoiceStatus } from './invoices.js';
 import { RETAINERS, retainerOf, money, extraRoundFee, EXTRA_ROUND, PRINT_PRODUCTS } from './pricing.js';
+import { newYorkDay, weekOf as newYorkWeek, postsWaiting, postsGoingOut } from './portalNeeds.js';
 
 export const PORTAL_MODULE_IDS = ['home', 'contact', 'book', 'documents', 'showcase', 'pay', 'plan', 'retainer', 'progress', 'revisions', 'needs_you', 'files', 'brand_kit', 'planner', 'concepts', 'review', 'their_reviews', 'meetings', 'approvals', 'reorder', 'site_changes', 'referral', 'notifications', 'invoices'];
 export const PORTAL_STATE_IDS = ['off', 'on', 'auto'];
@@ -49,6 +50,8 @@ const openLines = (p, now) => invoicesOf(p).filter(l => !isPaid(l, now));
 /** Paid in full: every line paid (and there is at least one), or delivered with no open line. No lines and not delivered is unpaid. */
 export const paidInFull = (p, now = Date.now()) => { const lines = invoicesOf(p); if (lines.some(l => !isPaid(l, now))) return false; return lines.length > 0 || !!p?.deliveredAt; };
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
+/** A stamp's day, as the studio reads it: a date alone is that day, a moment is the day it falls on in New York; '' when nobody stamped it. */
+export const stampDay = (v) => { const s = v instanceof Date ? v.toISOString() : String(v ?? '').trim(); if (DATE_ONLY.test(s)) return s; const t = Date.parse(s); return Number.isNaN(t) ? '' : newYorkDay(t); };
 const dateOf = (v) => (DATE_ONLY.test(String(v || '').slice(0, 10)) ? String(v).slice(0, 10) : '');
 /** The oldest open, sent line across the client's projects (never a retainer's: those bill through Stripe), with its project. */
 export function oldestOpenInvoice(client, projects, now = Date.now()) {
@@ -134,8 +137,8 @@ const fromPortal = () => '?from=portal';
 /** The way back to a client's panel (the client app's home, no token), or '' when they have no portal. The planner, concepts and review doors answer it as `back`. */
 export const portalPath = (client) => (/^[A-Za-z0-9_-]{16,64}$/.test(String(client?.portal?.token || '')) ? `${CLIENT_APP_BASE}/` : '');
 const weekOf = (todayKey) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(todayKey || '')); if (!m) return null; const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])); const dow = (d.getUTCDay() + 6) % 7; const start = new Date(d.getTime() - dow * 864e5); const end = new Date(start.getTime() + 6 * 864e5); const k = (x) => x.toISOString().slice(0, 10); return { start: k(start), end: k(end) }; };
-/** The planner from the portal's card: the signed in client's own planner in the client app (no token; the app resolves the path). */
-export const plannerLink = (client) => (client?.planner?.enabled && client?.planner?.token ? '/planner' : '');
+/** Posts from the portal's card: the signed in client's own posts in the client app (no token; the app resolves the path). */
+export const plannerLink = (client) => (client?.planner?.enabled && client?.planner?.token ? '/posts' : '');
 /** This week's posts for the client: how many, how many wait on them (in review), and the ads live. */
 export function plannerCounts(client, posts, todayKey) {
   const wk = weekOf(todayKey);
@@ -153,19 +156,31 @@ const CONCEPT_STATE_LABEL = { approved: 'Approved', changes: 'Changes requested'
 const hasTestimonial = (client) => (Array.isArray(client?.reviews?.testimonials) ? client.reviews.testimonials : []).some(t => t && (t.status === 'pending' || t.status === 'approved' || (!t.status && t.published === true)));
 const newestProject = (client, projects) => clientProjects(client, projects).filter(p => p.kind !== 'retainer').sort((a, b) => (Date.parse(b.createdAt || '') || 0) - (Date.parse(a.createdAt || '') || 0))[0] || null;
 export const reviewLink = (client) => (client?.reviews?.visualize?.token ? `${PUBLIC_SITE}/r/${client.reviews.visualize.token}${fromPortal()}` : '');
-/** "<latest> reviews, up <diff> since we started" when both counts are numbers and the diff is positive, else the count alone. */
+/** "<latest> reviews, up <diff> since I started" when both counts are numbers and the diff is positive, else the count alone. */
 export function theirReviewsLine(reviews) {
   const latest = Number(reviews?.latest?.count); const base = Number(reviews?.baseline?.count);
   if (!Number.isFinite(latest)) return '';
   const diff = Number.isFinite(base) ? latest - base : 0;
-  return `${latest} review${latest === 1 ? '' : 's'}${diff > 0 ? `, up ${diff} since we started` : ''}`;
+  return `${latest} review${latest === 1 ? '' : 's'}${diff > 0 ? `, up ${diff} since I started` : ''}`;
 }
 /* Approvals (prompt 3): what Rob asked the client to sign off on. Pending always; an answer stays for seven days. */
 export const APPROVAL_DAYS = 7;
+/* The one way an approval leaves the server: its picture and its back are https or http links or nothing at all. */
+const approvalPic = (v) => (/^https?:\/\//i.test(String(v || '')) ? str(v, 600) : '');
 export function approvalsOf(client, now = Date.now()) {
   const list = Array.isArray(client?.portal?.approvals) ? client.portal.approvals : [];
   return list.filter(a => a && str(a.label, 120)).filter(a => a.status === 'pending' || ((a.status === 'approved' || a.status === 'changes') && Date.parse(a.respondedAt || '') > now - APPROVAL_DAYS * 864e5))
-    .map(a => ({ id: str(a.id, 40), label: str(a.label, 120), url: /^https?:\/\//i.test(String(a.url || '')) ? str(a.url, 600) : '', back: /^https?:\/\//i.test(String(a.back || '')) ? str(a.back, 600) : '', status: a.status, note: str(a.note, 400), requestedAt: str(a.requestedAt, 40), respondedAt: str(a.respondedAt, 40) }));
+    .map(a => ({ id: str(a.id, 40), label: str(a.label, 120), url: approvalPic(a.url), back: approvalPic(a.back), status: a.status, note: str(a.note, 400), requestedAt: str(a.requestedAt, 40), respondedAt: str(a.respondedAt, 40) }));
+}
+/** What they already answered, whatever its age, newest first and at most forty ("Things you approved", portal next): what it was,
+ *  how it looked, approved or sent back, the words they sent back (said) and the day. The card above lets go of an answer after a
+ *  week; this list never does. An answer from before anybody stamped one has no day and comes last. */
+export const APPROVALS_DONE_MAX = 40;
+export function approvalsDone(client) {
+  const list = Array.isArray(client?.portal?.approvals) ? client.portal.approvals : [];
+  const at = (a) => Date.parse(a.respondedAt || '') || 0;
+  return list.filter(a => a && str(a.label, 120) && (a.status === 'approved' || a.status === 'changes')).sort((a, b) => at(b) - at(a)).slice(0, APPROVALS_DONE_MAX)
+    .map(a => ({ id: str(a.id, 40), label: str(a.label, 120), url: approvalPic(a.url), back: approvalPic(a.back), status: a.status, said: a.status === 'changes' ? str(a.note, 400) : '', at: stampDay(a.respondedAt) }));
 }
 /* Reorder (prompt 4): what they have had printed before, from delivered print orders and from delivered packages that
  * include stickers or cards, as quick picks priced from pricing.js. Never had print: nothing to show. */
@@ -273,7 +288,7 @@ export const PORTAL_MODULES = [
     resolve(client) {
       const items = (Array.isArray(client?.portal?.documents) ? client.portal.documents : [])
         .filter(d => d && /^https?:\/\//i.test(String(d.url || '')) && str(d.label, 120))
-        .map(d => ({ id: str(d.id, 40), label: str(d.label, 120), url: str(d.url, 600), kind: DOCUMENT_KIND_IDS.includes(d.kind) ? d.kind : 'link' }));
+        .map(d => ({ id: str(d.id, 40), label: str(d.label, 120), url: str(d.url, 600), kind: DOCUMENT_KIND_IDS.includes(d.kind) ? d.kind : 'link', ...(stampDay(d.addedAt) ? { addedAt: stampDay(d.addedAt) } : {}) })); // addedAt: the day I put it there, only when it is stamped
       return items.length ? { items } : null;
     },
   },
@@ -291,17 +306,19 @@ export const PORTAL_MODULES = [
   {
     id: 'pay', title: 'Pay', order: 20, sensitive: true, defaultState: 'auto',
     auto: 'Shows the oldest open invoice I have sent (a payment plan shows its next installment); gone once it is paid.',
-    fields: ['label', 'amountText', 'amount', 'due', 'pastDue', 'plan', 'methods', 'hint'],
+    fields: ['label', 'amountText', 'amount', 'due', 'pastDue', 'plan', 'n', 'of', 'methods', 'hint'],
     resolve(client, projects, settings) {
       const hit = oldestOpenInvoice(client, projects);
       if (!hit) return null;
-      let { line, project } = hit;
+      let { line, project } = hit; let place = null;
       if (project.plan?.months) { const next = planLines(project).find(l => !isPaid(l)); if (next) line = next; }
+      const plan = project.plan?.months ? planLines(project) : []; if (plan.some(l => !isPaid(l))) place = { n: plan.filter(l => isPaid(l)).length + 1, of: plan.length }; // which payment of the plan this is, as the plan card counts it
       const methods = payMethods(settings?.profile, line.amount, line.label, line.payUrl);
       return {
         label: str(line.label, 120) || 'Invoice', amountText: money(line.amount), amount: Number(line.amount) || 0, due: dateOf(line.dueAt),
-        pastDue: invoiceStatus(line) === 'past-due', plan: !!project.plan?.months, methods,
-        hint: methods.some(m => m.id !== 'card') ? "Sent one of these? It'll show as paid once I see it, usually the same day." : '',
+        pastDue: invoiceStatus(line) === 'past-due', plan: !!project.plan?.months, ...place, methods,
+        hint: methods.some(m => m.id !== 'card') ? 'Sent one of these? It shows as paid once I see it.' : '',
+        _sentAt: str(line.sentAt, 40), // when I sent it, for the order of what needs them (needsOf); cardOf drops it, so it never leaves
       };
     },
   },
@@ -336,7 +353,7 @@ export const PORTAL_MODULES = [
       const rows = sent.sort((a, b) => (dateOf(a.l.dueAt) || '9999').localeCompare(dateOf(b.l.dueAt) || '9999')).slice(0, 30).map(({ l }, i) => {
         const status = invoiceStatus(l);
         /* A row's id is its place, never the line's own id (an invoice id stays on the server). */
-        return { id: `r${i + 1}`, label: str(l.label, 120) || 'Invoice', amountText: money(l.amount), amount: Number(l.amount) || 0, status, due: dateOf(l.dueAt), methods: status === 'paid' ? [] : payMethods(settings?.profile, l.amount, l.label, l.payUrl) };
+        return { id: `r${i + 1}`, label: str(l.label, 120) || 'Invoice', amountText: money(l.amount), amount: Number(l.amount) || 0, status, due: dateOf(l.dueAt), ...(status === 'paid' && stampDay(l.paidAt) ? { paidAt: stampDay(l.paidAt) } : {}), methods: status === 'paid' ? [] : payMethods(settings?.profile, l.amount, l.label, l.payUrl) };
       });
       return { paid, total, paidText: money(paid), totalText: money(total), pct: total > 0 ? Math.min(100, Math.round((paid / total) * 100)) : 0, line, rows };
     },
@@ -364,7 +381,7 @@ export const PORTAL_MODULES = [
   {
     id: 'progress', title: 'Your project', order: 60, sensitive: false, defaultState: 'auto',
     auto: 'Shows the newest active project: its stages as a track and where it is, in one line.',
-    fields: ['name', 'pkg', 'stages', 'stage', 'line', 'included', 'site'],
+    fields: ['name', 'pkg', 'stages', 'stage', 'line', 'next', 'included', 'site'],
     resolve(client, projects) {
       const p = newestActiveProject(client, projects) || clientProjects(client, projects).filter(x => x.kind !== 'retainer').sort((a, b) => (Date.parse(b.deliveredAt || b.createdAt || '') || 0) - (Date.parse(a.deliveredAt || a.createdAt || '') || 0))[0];
       if (!p) return null;
@@ -373,7 +390,9 @@ export const PORTAL_MODULES = [
        * and waits for the last payment); Your website: the live address on a web project. */
       const included = (Array.isArray(p.deliverables) ? p.deliverables : []).filter(d => d && str(d.label, 120)).slice(0, 40).map(d => ({ label: str(d.label, 120), done: !!d.done }));
       const site = isWebProject(p) && siteUrlOf(client) ? { url: siteUrlOf(client) } : null;
-      return { name: str(p.name, 80) || 'Your project', pkg: str(p.packageId, 40).replace(/-/g, ' '), stages, stage: str(p.stage, 20), line: stageLine(p, p.kind), included, site };
+      /* What happens next (portal next): the stage after this one, in the line I wrote for it or its plain default. On the last stage, or off the track, nothing is said. */
+      const at = stages.findIndex(s => s.id === str(p.stage, 20)); const after = at >= 0 ? stages[at + 1] : null;
+      return { name: str(p.name, 80) || 'Your project', pkg: str(p.packageId, 40).replace(/-/g, ' '), stages, stage: str(p.stage, 20), line: stageLine(p, p.kind), ...(after ? { next: { id: after.id, label: after.label, line: after.line } } : {}), included, site };
     },
   },
   {
@@ -432,13 +451,15 @@ export const PORTAL_MODULES = [
   {
     id: 'planner', title: 'Content planner', order: 50, sensitive: false, defaultState: 'auto',
     auto: 'Shows when the planner is on and has its link: this week\'s posts, how many need them, the ads live. Opens the planner with a way back.',
-    fields: ['url', 'posts', 'needYou', 'adsLive', 'line'],
+    fields: ['url', 'posts', 'needYou', 'adsLive', 'line', 'waiting', 'goingOut'],
     resolve(client, projects, settings, ctx = {}) {
       const url = plannerLink(client);
       if (!url) return null;
       const c = plannerCounts(client, ctx.posts, ctx.todayKey);
       const line = `This week: ${c.posts} post${c.posts === 1 ? '' : 's'}, ${c.needYou} need${c.needYou === 1 ? 's' : ''} you${c.adsLive ? `. ${c.adsLive} ad${c.adsLive === 1 ? '' : 's'} live` : ''}`;
-      return { url, posts: c.posts, needYou: c.needYou, adsLive: c.adsLive, line };
+      /* waiting: every post the review queue holds, in any month (postsWaiting, the same count Needs you says). goingOut: approved posts from Monday to Sunday of this New York week, never an ad. */
+      const mine = (Array.isArray(ctx.posts) ? ctx.posts : []).filter(p => p && String(p.leadId) === String(client?._id));
+      return { url, posts: c.posts, needYou: c.needYou, adsLive: c.adsLive, line, waiting: postsWaiting(mine), goingOut: postsGoingOut(mine, newYorkWeek(ctx.todayKey) || {}) };
     },
   },
   {
@@ -470,7 +491,7 @@ export const PORTAL_MODULES = [
   },
   {
     id: 'their_reviews', title: 'Your reviews', order: 120, sensitive: false, defaultState: 'auto',
-    auto: 'Shows when they have a review card or a Google review link: the link with Copy, its QR, and their count since we started. Never the Visualize review.',
+    auto: 'Shows when they have a review card or a Google review link: the link with Copy, its QR, and their count since I started. Never the Visualize review.',
     fields: ['googleLink', 'count', 'diff', 'line', 'nfcCard'],
     resolve(client) {
       const r = client?.reviews || {};
@@ -551,6 +572,12 @@ export const RETAINER_IDS = RETAINERS.map(r => r.id);
 export const portalModuleOf = (id) => PORTAL_MODULES.find(m => m.id === id) || null;
 /** The state a module is in for this client: the stored one, else its default; home is always on. */
 export const portalStateOf = (client, id, mod = null) => { const m = mod || portalModuleOf(id); if (!m) return 'off'; if (m.fixed) return 'on'; const s = client?.portal?.modules?.[id]; return PORTAL_STATE_IDS.includes(s) ? s : m.defaultState; };
+/** What one business has for the walkthrough (tourPlan, portalTour.js): posts, a payment and a file to find, each only when its card
+ *  would show. A retainer they are offered is not a payment, and settings are left out so an offer never resolves. */
+export function tourHas(client, projects) {
+  const has = (...ids) => ids.some(id => { if (portalStateOf(client, id) === 'off') return false; try { return !!portalModuleOf(id).resolve(client, projects, {}, {}); } catch { return false; } });
+  return { posts: has('planner'), money: has('pay', 'plan', 'invoices', 'retainer'), files: has('files', 'brand_kit', 'documents') };
+}
 /** Only the whitelisted fields of a resolve's answer. */
 export const cardOf = (m, data) => { const out = { id: m.id, title: m.title, sensitive: !!m.sensitive }; for (const k of m.fields) if (data && data[k] !== undefined) out[k] = data[k]; return out; };
 /** Every card the page gets, in order: off never renders, on and auto render when resolve has data; a sensitive card is locked until the device unlocked it. */

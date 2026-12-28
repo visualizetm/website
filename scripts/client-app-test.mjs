@@ -344,7 +344,7 @@ console.log('\n11. links, pushes and Rob\'s previews (milestone 5)');
   await setCode(PORTAL, '4831');
   const after = resolveVars({ lead: L() });
   ok(after.portalLink === 'https://app.visualizeclients.com/' && after.plannerLink === 'https://app.visualizeclients.com/planner' && !JSON.stringify(after).includes(PORTAL) && !JSON.stringify(after).includes(PLANNER), 'once the code is set, an email carries the app itself, no token', 'email-no-token');
-  ok(portalMods.portalPath(L()) === 'https://app.visualizeclients.com/' && portalMods.plannerLink(L()) === '/planner', "the way back is the panel's home and the portal's planner card is the app's own /planner, no token");
+  ok(portalMods.portalPath(L()) === 'https://app.visualizeclients.com/' && portalMods.plannerLink(L()) === '/posts', "the way back is the panel's home and the portal's posts card is the app's own /posts, no token");
   ok(plannerPush.SITE === 'https://app.visualizeclients.com', 'the planner pushes open the app host');
   /* Rob's previews: the exact answer of the client's door, read by the admin, stamping nothing, never a client cookie. */
   const ck = cookieOf(await app('POST', 'signin', { body: { token: PORTAL, code: '4831' }, ip: freshIp() }));
