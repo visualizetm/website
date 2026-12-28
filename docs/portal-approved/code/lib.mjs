@@ -1,0 +1,17 @@
+import fs from 'node:fs';
+export const ICONS=JSON.parse(fs.readFileSync('/home/claude/cd/icons.json','utf8'));
+export const dOf=(n)=>{ const m=ICONS[n]?.match(/ d="([^"]+)"/); if(!m) throw new Error('icon '+n); return m[1]; };
+export const I=(n,px=18,cls='')=>{ if(!ICONS[n]) throw new Error('icon '+n); return ICONS[n].replace(/width="20" height="20"/,`width="${px}" height="${px}"`).replace(' viewBox',(cls?` class="${cls}"`:'')+' viewBox').replace(/><\/path>/g,'></path>'); };
+export const DI=(h,px=18,cls='')=>`<svg xmlns="http://www.w3.org/2000/svg" width="${px}" height="${px}" fill="none" viewBox="0 0 24 24"${cls?` class="${cls}"`:''} aria-hidden="true"><path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="{{ ${h} }}"></path></svg>`;
+export const IF=(c,h,v=true)=>`<sc-if value="{{ ${c} }}" hint-placeholder-val="{{ ${v} }}">${h}</sc-if>`;
+export const FOR=(l,a,h,n=3)=>`<sc-for list="{{ ${l} }}" as="${a}" hint-placeholder-count="${n}">${h}</sc-for>`;
+export const B=(label,on,o={})=>{ const {v='primary',s='md',full,icon,end,cls='',aria,dis,busy,attr='',type='button'}=o;
+  return `<button type="${type}" class="v-btn v-btn--${v} v-btn--${s}${full?' v-btn--full':''}${busy?` {{ ${busy}.c }}`:''}${cls?' '+cls:''}"${on?` onClick="{{ ${on} }}"`:''}${aria?` aria-label="${aria}"`:''}${dis?` disabled="{{ ${dis} }}"`:''}${attr?' '+attr:''}><span class="v-btn-inner">${icon?I(icon,s==='lg'?18:16):''}<span class="v-btn-label">${label}</span>${end?I(end,16):''}</span>${busy?IF(busy+'.on',`<span class="v-btn-spin"><span class="spin"></span></span>`,false):''}</button>`; };
+export const X=(on,aria,cls='v-ibtn v-ibtn--ghost v-ibtn--md',ic='XClose')=>`<button type="button" class="${cls}" aria-label="${aria}" onClick="{{ ${on} }}">${I(ic,18)}</button>`;
+export const CARD=(inner,o={})=>`<section class="v-card lay-card v-card--l1 pa-sec${o.cls?' '+o.cls:''}"${o.label?` aria-label="${o.label}"`:''} style="padding: 16px${o.st?'; '+o.st:''}">${inner}</section>`;
+export const HEAD=(t,end='')=>`<div class="pa-sec-head"><h2 class="pa-sec-h">${t}</h2>${end}</div>`;
+const TONE={danger:'danger',callback:'callback',booked:'booked',neutral:'neutral',progress:'progress'};
+export const PILL=(t,tone,icon)=>`<span class="v-pill v-pill--soft v-pill--sm" style="--v-pill-solid: var(--v-status-${TONE[tone]}-solid); --v-pill-soft: var(--v-status-${TONE[tone]}-soft); --v-pill-text: var(--v-status-${TONE[tone]}-text); --v-pill-on-solid: var(--v-text-inverse)">${icon?I(icon,14):''}<span class="v-pill-label">${t}</span></span>`;
+export const SHEET=(title,body,foot,o={})=>`<div class="v-sheet-back" onClick="{{ sheetBack }}"><div class="v-sheet v-sheet--bottom pa-sheet${o.cls?' '+o.cls:''}" role="dialog" aria-modal="true" aria-label="${o.label||title}"><div class="v-sheet-handle"><span></span></div><div class="v-sheet-head"><div class="v-sheet-text"><h2 class="v-sheet-title">${title}</h2></div><button type="button" class="v-sheet-x" aria-label="Close" onClick="{{ closeSheet }}">${I('XClose',18)}</button></div><div class="v-sheet-body">${body}</div>${foot?`<div class="v-sheet-foot">${foot}</div>`:''}</div></div>`;
+export const FIELD=(label,ctrl,msg,id)=>`<div class="v-field v-field--multi"><label class="v-field-label" for="${id}">${label}</label><div class="v-field-shell">${ctrl}</div>${msg?`<p class="v-field-msg">${msg}</p>`:''}</div>`;
+export const SEGBAR=(l)=>`<ol class="pa-segbar" aria-hidden="true">${FOR(l,'sg','<li class="pa-segbar-i {{ sg.c }}"><span class="pa-segbar-f"></span></li>',6)}</ol>`;
