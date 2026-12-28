@@ -69,6 +69,7 @@ const run = (name, cmd, args, env = {}) => {
 };
 run('lint', 'npm', ['run', 'lint', '--silent']);
 run('hex count', 'node', ['-e', "const s=require('child_process').spawnSync('node',['scripts/hex-count.js'],{encoding:'utf8'}).stdout;const n=Number(/: *(\\d+)/.exec(s)[1]);console.log('hex '+n+' of 90');process.exit(n<=90?0:1)"]);
+run('font-test', 'node', ['scripts/font-test.mjs']); // the Inter files hold every letter, number and common mark, and the page preloads the right one
 run('routing-test', 'node', ['scripts/routing-test.mjs']);
 run('headers-test', 'node', ['scripts/headers-test.mjs']); // vercel.json's header rules as the platform reads them: only the admin host's preview may be framed, by itself
 run('headers-guard-proof', 'node', ['scripts/headers-guard-proof.mjs']);

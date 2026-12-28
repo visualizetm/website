@@ -36,7 +36,7 @@
       }
       // One manifest per host: the pack's site.webmanifest on the public site, the admin's own on the admin host, the client app's on the app host.
       if (admin || app) { var mf = document.querySelector('link[rel="manifest"]'); if (mf) mf.setAttribute('href', admin ? '/manifest.webmanifest' : '/app.webmanifest'); }
-      var fonts = admin ? ['barlow-condensed-700', 'inter'] : ['inter'];
+      var fonts = admin ? ['barlow-condensed-700', 'inter-latin'] : ['inter-latin'];
       for (var i = 0; i < fonts.length; i++) {
         var l = document.createElement('link'); l.rel = 'preload'; l.as = 'font'; l.type = 'font/woff2'; l.crossOrigin = 'anonymous'; l.href = '/fonts/' + fonts[i] + '.woff2';
         document.head.appendChild(l);
