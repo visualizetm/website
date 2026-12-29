@@ -143,6 +143,7 @@ function Portal({ api = '/api/portal', base = '', root = base, hasMain = false, 
   useEffect(() => { if (route.replace) navigate(`${base}${route.replace}`, { replace: true, state: location.state }); }, [route.replace, navigate, base, location.state]);
   /* A screen opened by a tap starts at its top; the browser puts the scroll back itself on a Back. */
   useLayoutEffect(() => { if (navType !== 'POP') window.scrollTo(0, 0); }, [location.key, navType]);
+  useEffect(() => { if (navType === 'POP') setSheet(null); }, [location.key, navType]); // Back leaves a page with the sheet that was open on it
 
   /* The control they pressed left with its page: focus goes to the new page, so a screen reader says where they are and Tab starts there.
      A screen that puts the focus somewhere itself has done it by now. */
@@ -381,7 +382,7 @@ function Portal({ api = '/api/portal', base = '', root = base, hasMain = false, 
         {focused && !wide && barSlot}
         <TabBar tabs={pillTabs} activeId={tab} counts={{}} countsLoading={false} onGo={(id) => go(tabs.find(t => t.id === id)?.path || '/')} hidden={focused || wide}
           fab={<Fab label="Message Rob" icon="MessageCircle01" className="pa-fab pa-msg" onClick={() => openSheet('message')} />} />
-        {tour.active && <TourBar />}
+        {tour.showing && <TourBar />}
         {/* The sheets' own chunk is asked for once their portal is in, so it never holds Home up and is there by the first tap. */}
         {(data || sheet) && <ErrorBoundary label="the client's sheets" fallback={() => <SheetFailed open={!!sheet} onClose={closeSheet} />}><Suspense fallback={null}><Sheets sheet={sheet} onClose={closeSheet} /></Suspense></ErrorBoundary>}
         <style>{appUiStyles + edgeBackStyles + tabBarStyles + portalStyles + tipStyles + switcherStyles + homeStyles + pagesStyles + tourStyles}</style>

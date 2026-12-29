@@ -162,8 +162,8 @@ const read = (v) => v.p.evaluate(() => {
   const groupOf = (e) => { const g = e.closest('.sh-tabbar, .sh-tabs, .sh-tabs-glass, .pa-bar, .pa-side'); return g ? String(g.className).split(' ')[0] : ''; }; // one bar's own buttons never cover each other
   const rgb = (c) => (c.match(/[\d.]+/g) || []).map(Number);
   const dialogs = [...document.querySelectorAll('[role="dialog"], [role="alertdialog"]')].filter(shown); const dialog = dialogs[dialogs.length - 1] || null;
-  const bar = document.querySelector('[data-tour="bar"]'); const status = bar?.querySelector('[role="status"]');
-  const line = status && [...status.childNodes].filter(n => n.nodeType === 3).pop(); let lines = 0;
+  const bar = document.querySelector('[data-tour="bar"]'); const status = [...document.querySelectorAll('[role="status"][aria-live="polite"]')].map(e => flat_(e.textContent)).filter(Boolean);
+  const [step, line] = bar ? [...bar.querySelectorAll('p')].map(e => e.firstChild) : []; let lines = 0;
   if (line) { const g = document.createRange(); g.selectNodeContents(line); lines = new Set([...g.getClientRects()].map(r => Math.round(r.top / 4))).size; }
   /* The ring: a steady 3px line around one thing, in the text's own white. */
   const rings = [...document.querySelectorAll('body *')].filter((e) => { const c = getComputedStyle(e); return c.outlineStyle === 'solid' && parseFloat(c.outlineWidth) === 3 && Math.min(...rgb(c.outlineColor).slice(0, 3)) > 225 && e.getClientRects().length && c.visibility !== 'hidden'; })
@@ -176,7 +176,7 @@ const read = (v) => v.p.evaluate(() => {
   const x = bar && [...bar.querySelectorAll('button')].find(b => /Leave the walkthrough/.test(named(b)));
   return {
     dialog: dialog ? flat_(document.getElementById(dialog.getAttribute('aria-labelledby'))?.innerText || dialog.getAttribute('aria-label') || '') : '', dialogText: dialog ? flat_(dialog.innerText) : '',
-    bar: mine, exists: !!bar, step: flat_(bar?.querySelector('[aria-hidden="true"]')?.innerText), line: flat_(line?.nodeValue), lines, status: flat_(status?.textContent), live: status?.getAttribute('aria-live') || '', x: x ? { ...box(x) } : null,
+    bar: mine, exists: !!bar, step: flat_(step?.nodeValue), line: flat_(line?.nodeValue), lines, status, x: x ? { ...box(x) } : null,
     barButtons: bar ? [...bar.querySelectorAll('button')].filter(b => b !== x).map(b => ({ name: named(b), ...box(b), cut: b.scrollWidth > b.clientWidth + 1 })) : [],
     card: !!document.querySelector('[data-tour="card"]'), now: flat_(document.querySelector('[data-tour="card"] [aria-current="step"]')?.innerText), count: flat_(document.querySelector('[data-tour="card"] .tw-n')?.innerText),
     rings, filled, fixed, tips: [...document.querySelectorAll('.pa-tip')].filter(shown).length, tags: [...document.querySelectorAll('.tw-tag')].filter(shown).map(e => flat_(e.innerText)),
@@ -202,7 +202,7 @@ async function screen(v, name, want) {
   } else if (want.step) {
     is(!!r.bar, 'the bar is there'); is(r.step === want.step, `the bar says ${want.step}`, r.step); is(r.line === want.line, `the bar says "${want.line}"`, r.line);
     if (!v.large) is(r.lines <= 2, 'at most two lines', r.lines);
-    is(r.status === `${want.step}. ${want.line}` && r.live === 'polite', 'a polite status says the step and the line', [r.live, r.status]);
+    is(r.status.includes(`${want.step}. ${want.line}`), 'a polite status says the step and the line', r.status);
     is(r.x && r.x.width >= 44 && r.x.height >= 44, 'the X is 44px and named', r.x);
     is(r.bar && r.bar.left >= 0 && r.bar.right <= r.w && r.bar.top >= 0 && r.bar.bottom <= r.h, 'the whole bar is on the screen', r.bar);
     is(!r.fixed.some(x => over(r.bar, x)), 'the bar is clear of the menu and of a screen\'s own buttons', r.fixed.filter(x => over(r.bar, x)).map(x => x.name));
@@ -329,8 +329,6 @@ async function finish(v) {
   const r = await screen(v, 'all-set', { path: '/all-set', filled: 'Done', what: "You're all set.", says: [W.end, W.endLine, W.alerts, W.home] }); ok(!r.exists && !r.tips, `${v.tag} all-set: no bar and no tip on it`);
   await tap(v, 'Done');
 }
-/** What the server was told, from this visit's start: each step once, in order, and one finish. */
-const told = () => s.writes().filter(w => w.collection === 'call_leads' && w.update?.$set && Object.keys(w.update.$set).some(k => k.startsWith('portal.tour')));
 /** A walk from the card to Home again, everything checked on the way: what it all left behind. */
 async function whole(name, sizes, o = {}) {
   const c = CLIENTS[name];
@@ -514,7 +512,7 @@ part('skip', async () => {
     let how = 'fail'; let held = 0; await v.p.route('**/api/portal*', async (route) => { if (route.request().method() !== 'POST') return route.continue(); held++; if (how === 'fail') return route.fulfill({ status: 500, contentType: 'application/json', body: '{}' }); await new Promise(r => setTimeout(r, 1500)); return route.continue(); });
     await ask('skip-fails'); await tap(v, 'Skip it'); let r = await read(v); ok(!tourOf(c).finishedAt && (r.card || r.dialog), `${v.tag} a skip that did not go through keeps the walkthrough`, [r.card, r.dialog]); ok(await v.p.locator('.v-toast, [data-sonner-toast], [role="alert"], [role="status"]').filter({ hasText: /\w/ }).count() > 0, `${v.tag} and says so`); await shot(v, 'skip-failed'); if (r.dialog) await tap(v, 'Keep it'); await onHome(v, 'task', 'after-a-failed-skip');
     how = 'slow'; held = 0; await tap(v, W.skip); const yes = await find(v, 'Skip it'); const b = await yes.boundingBox(); await v.p.mouse.click(b.x + b.width / 2, b.y + b.height / 2); await v.p.waitForTimeout(120); await v.p.mouse.click(b.x + b.width / 2, b.y + b.height / 2); await v.p.waitForTimeout(2200); await calm(v);
-    r = await read(v); ok(!r.card && !r.exists && !r.dialog && at(v) === '/' && held === 1 && tourOf(c).how === 'skip', `${v.tag} skipped: gone, told to the server once whatever they tapped`, [r.card, r.dialog, held, tourOf(c)]); ok(r.filled.length === 1 && r.filled[0] === c.pay, `${v.tag} Home is their own again: ${c.pay} is the filled button`, r.filled);
+    r = await read(v); ok(!r.card && !r.exists && !r.dialog && at(v) === '/' && held === 1 && tourOf(c).how === 'skipped', `${v.tag} skipped: gone, told to the server once whatever they tapped`, [r.card, r.dialog, held, tourOf(c)]); ok(r.filled.length === 1 && r.filled[0] === c.pay, `${v.tag} Home is their own again: ${c.pay} is the filled button`, r.filled);
     await v.p.unroute('**/api/portal*'); await v.p.reload({ waitUntil: 'load' }); await calm(v); ok(!(await read(v)).card, `${v.tag} and after a reload`); const w = await open(c, { keep: true, width }); ok(!(await read(w)).card, `${v.tag} and on another device`); await w.done();
     await v.p.goto(s.base + '/app/you', { waitUntil: 'load' }); await calm(v); ok(await v.p.getByRole('button', { name: /^Show me around again/ }).count() === 1, `${v.tag} You still offers Show me around again`); ok(!v.errors.length, `${v.tag} no script error`, v.errors); await v.done();
   }
@@ -544,32 +542,37 @@ part('preview', async () => {
 });
 
 /* ── By keyboard, and what a screen reader is told ── */
+/* What a screen reader says: the words of a live region that was on the page before they changed. One that arrives with its words in
+   it is not said, so it is not counted. */
+const LISTEN = () => {
+  window.__said = []; const known = new WeakSet(); const LIVE = '[role="status"], [role="alert"], [aria-live="polite"], [aria-live="assertive"]';
+  new MutationObserver((list) => { const hit = new Set(); for (const m of list) { const r = (m.target.nodeType === 1 ? m.target : m.target.parentElement)?.closest?.(LIVE); if (r && known.has(r)) hit.add(r); } for (const r of hit) { const t = r.textContent.replace(/\s+/g, ' ').trim(); if (t) window.__said.push(t); } for (const r of document.querySelectorAll(LIVE)) known.add(r); }).observe(document, { childList: true, subtree: true, characterData: true });
+};
+/** Where the focus is. */
+const focusOf = (v) => v.p.evaluate(() => {
+  const e = document.activeElement; const flat_ = (t) => String(t || '').replace(/\s+/g, ' ').trim(); const c = e && getComputedStyle(e); const near = e && [e, ...document.querySelectorAll(`label[for="${e.id || '-'}"]`), e.closest('label'), e.parentElement].filter(Boolean); const box = e !== document.body && e?.querySelector('.pa-task-box'); // a tick shows it on its box
+  return { name: flat_(e?.getAttribute('aria-label') || e?.labels?.[0]?.innerText || e?.innerText).slice(0, 90), tag: e?.tagName, field: /^(INPUT|TEXTAREA)$/.test(e?.tagName || '') && !/^(radio|checkbox)$/.test(e?.type || ''), lost: !e || e === document.body, ring: !!c && (near.some(x => { const y = getComputedStyle(x); return y.outlineStyle !== 'none' || y.boxShadow !== 'none'; }) || (!!box && getComputedStyle(box).outlineStyle !== 'none')) };
+});
 part('reader', async () => {
   for (const [name, width] of [['plain', 390], ['two', 1440]]) {
-    const v = await open(CLIENTS[name], { width }); v.tag = `${width}`; const press = async (want, key = 'Enter') => {
-      for (let i = 0; i < 90; i++) { const n = await focusOf(v); if (want instanceof RegExp ? want.test(n.name) : n.name === want) { ok(n.ring, `${v.tag} keyboard: ${n.name} shows it has the focus`, n); await v.p.keyboard.press(key); await calm(v); return true; } await v.p.keyboard.press('Tab'); }
-      return ok(false, `${v.tag} keyboard: ${want} is reached with Tab`, await focusOf(v)); };
-    /* A line that was on the page before, changed: a live region says it. A new one is said only when the focus goes to it. */
-    const told_ = async (what, line) => { const f = await focusOf(v); ok(f.name !== '' && !f.lost, `${v.tag} reader: after ${what} the focus is on something`, f); ok(f.line === line && (f.kept || f.inBar), `${v.tag} reader: after ${what} it says "${line}"`, f); };
-    await focusOf(v); await press(/^Start: /);
+    const v = await open(CLIENTS[name], { width, init: LISTEN }); v.tag = `${width}`;
+    const reach = async (want) => { for (let i = 0; i < 90; i++) { const n = await focusOf(v); if (!n.lost && (want === 'field' ? n.field : want instanceof RegExp ? want.test(n.name) : n.name === want)) return n; await v.p.keyboard.press('Tab'); } return null; };
+    const press = async (want, key = 'Enter') => { const n = await reach(want); ok(n && n.ring, `${v.tag} keyboard: ${want instanceof RegExp ? String(want).replace(/[/^$]/g, '') : want} is reached with Tab, and shows it`, n || await focusOf(v)); await v.p.evaluate(() => { window.__said = []; }); await v.p.keyboard.press(key); await calm(v); };
+    const type = async (words) => { await reach('field'); await v.p.keyboard.type(words); };
+    const told = async (what, line) => { const f = await focusOf(v); const said = await v.p.evaluate(() => window.__said); ok(!f.lost && said.some(x => x.endsWith(`. ${line}`) && /^Step \d of \d\. /.test(x)), `${v.tag} reader: after ${what} the focus is somewhere and it says "${line}"`, { f, said }); };
+    await press(/^Start: /);
     for (const id of v.c.steps.slice(1)) {
-      if (id === 'switch') { await told_('Start', W.switch); await press(/^All businesses/); await press(/^Thomas Trucking/); await told_('picking a business', W.switchWhy); }
-      if (id === 'needs') { await told_(v.c.steps[1] === 'needs' ? 'Start' : 'Next step', W.needs); await press('Open it'); await told_('Open it', W.item); await press('Got it'); await told_('Got it', W.needsWhy); }
-      if (id === 'task') { await told_('Next step', W.task); await press('Add a task'); await v.p.keyboard.type(W.logo); await v.p.keyboard.press('Enter'); await calm(v); if ((await read(v)).dialog) await press('Add task'); await told_('Add task', W.tick); await press(W.logo, 'Space'); await told_('ticking it', W.taskWhy); }
-      if (id === 'approve') { await told_('Next step', W.approve); await press('Approve'); await told_('Approve', W.next); await press('Next post, 1 left'); await told_('Next post', W.ask); await press('Ask for a change'); await press(/^The words/, 'Space'); await press('Send to Rob'); await told_('Send to Rob', W.approveWhy); }
-      if (id === 'idea') { await told_('Next step', W.idea); await press('Suggest an idea'); if (!(await focusOf(v)).field) await v.p.getByLabel(/your idea/i).last().focus(); await v.p.keyboard.type('A before and after'); await press('Send to Rob'); await told_('Send to Rob', W.ideaWhy); }
-      if (id === 'find') { await told_('Next step', W.find.replace('Files', v.c.files)); await press(new RegExp(`^${v.c.files}`)); await told_('opening Files', W.findWhy); }
-      if (id === 'message') { await told_('Next step', width >= 1024 ? W.messageWide : W.message); await press('Message Rob'); if (!(await focusOf(v)).field) await v.p.getByLabel('Your message').last().focus(); await v.p.keyboard.type('Hi Rob'); await press('Send'); await told_('Send', W.messageWhy); }
+      if (id === 'switch') { await told('Start', W.switch); await press(/^All businesses/); await press(/^(TT )?Thomas Trucking/); await told('picking a business', W.switchWhy); }
+      if (id === 'needs') { await told(v.c.steps[1] === 'needs' ? 'Start' : 'Next step', W.needs); await press('Open it'); await told('Open it', W.item); await press('Got it'); await told('Got it', W.needsWhy); }
+      if (id === 'task') { await told('Next step', W.task); await press('Add a task'); await type(W.logo); await press('Add task'); await told('Add task', W.tick); await press(W.logo, 'Space'); await told('ticking it', W.taskWhy); }
+      if (id === 'approve') { await told('Next step', W.approve); await press('Approve'); await told('Approve', W.next); await press('Next post, 1 left'); await told('Next post', W.ask); await press('Ask for a change'); await press(/^The (picture|words)/, 'Space'); await press('Send to Rob'); await told('Send to Rob', W.approveWhy); }
+      if (id === 'idea') { await told('Next step', W.idea); await press('Suggest an idea'); await type('A before and after'); await press('Send to Rob'); await told('Send to Rob', W.ideaWhy); }
+      if (id === 'find') { await told('Next step', W.find.replace('Files', v.c.files)); await press(new RegExp(`^${v.c.files}`)); await told('opening Files', W.findWhy); }
+      if (id === 'message') { await told('Next step', width >= 1024 ? W.messageWide : W.message); await press('Message Rob'); await type('Hi Rob'); await press('Send'); await told('Send', W.messageWhy); }
       await press(after(v, id));
     }
-    const f = await focusOf(v); ok(at(v) === '/all-set' && !f.lost, `${v.tag} reader: the end has the focus`, f); await press('Done'); ok(at(v) === '/' && !(await focusOf(v)).lost, `${v.tag} reader: Done, and Home has it`, await focusOf(v)); ok(tourOf(v.c)?.how === 'done', `${v.tag} keyboard: all of it, with no pointer`); await v.done();
+    const f = await focusOf(v); ok(at(v) === '/all-set' && !f.lost, `${v.tag} reader: the end has the focus`, f); await press('Done'); ok(at(v) === '/' && !(await focusOf(v)).lost, `${v.tag} reader: Done, and Home has it`, await focusOf(v)); ok(tourOf(v.c)?.how === 'done', `${v.tag} keyboard: all of it, with no pointer`, tourOf(v.c)); await v.done();
   }
-});
-/** Where the focus is, and whether the bar's line changed inside a status that was already there. */
-const focusOf = (v) => v.p.evaluate(() => {
-  const e = document.activeElement; const flat_ = (t) => String(t || '').replace(/\s+/g, ' ').trim(); const st = document.querySelector('[data-tour="bar"] [role="status"]') || document.querySelector('[data-tour-say]');
-  const last = st && [...st.childNodes].filter(n => n.nodeType === 3).pop(); const c = e && getComputedStyle(e); const kept = !!st && st.__seen === true; if (st) st.__seen = true;
-  return { name: flat_(e?.getAttribute('aria-label') || (e?.id && document.querySelector(`label[for="${e.id}"]`)?.innerText) || e?.innerText).slice(0, 90), tag: e?.tagName, field: /^(INPUT|TEXTAREA)$/.test(e?.tagName || ''), lost: !e || e === document.body, kept, inBar: !!e?.closest?.('[data-tour="bar"]'), line: flat_(last?.nodeValue || (st && !last ? st.innerText : '')), ring: !!c && (c.outlineStyle !== 'none' || c.boxShadow !== 'none') };
 });
 
 /* ── Motion ── */

@@ -124,14 +124,25 @@ export function TourBar() {
   const say = T.step(tour.n, tour.of);
   useEffect(() => { since.current = performance.now(); }, [tour.learned, tour.step]);
   useInView(selector, bar, pathname);
+  /* A screen reader only says a line that changes in a status that was already there, so this one is there from the card on, and empty. */
+  const words = tour.active ? `${say}. ${tour.line}` : '';
+  const [said, setSaid] = useState('');
+  useEffect(() => { const t = setTimeout(() => setSaid(words), 100); return () => clearTimeout(t); }, [words]);
+  /* The control they pressed went with its step: the focus goes to the page, where the next one is. */
+  useEffect(() => { if (words && (!document.activeElement || document.activeElement === document.body)) document.querySelector('.pa-main')?.focus({ preventScroll: true }); }, [words]);
   const next = () => { if (performance.now() - since.current >= 400) tour.next(); };
   return (
-    <section className="tw-coach" ref={bar} aria-label={T.bar} data-tour="bar" data-step={tour.step} data-learned={tour.learned || undefined}>
-      <div className="tw-top"><p className="tw-k pa-num" aria-hidden="true">{say}</p><IconButton icon="XClose" label={T.leave} onClick={tour.leave} data-action="tour-leave" /></div>
-      <p className="tw-say" role="status" aria-live="polite" aria-atomic="true"><span className="v-sr-only">{say}. </span>{tour.line}</p>
-      {tour.learned && <Button full className="tw-next" onClick={next} data-action="tour-next">{tour.last ? T.finish : T.next}</Button>}
-      {selector && <style>{ringCss(selector, typeof tour.ring === 'object')}</style>}
-    </section>
+    <>
+      <p className="v-sr-only" style={{ position: 'fixed', top: 0 }} role="status" aria-live="polite" aria-atomic="true">{said}</p>
+      {tour.active && (
+        <section className="tw-coach" ref={bar} aria-label={T.bar} data-tour="bar" data-step={tour.step} data-learned={tour.learned || undefined}>
+          <div className="tw-top"><p className="tw-k pa-num">{say}</p><IconButton icon="XClose" label={T.leave} onClick={tour.leave} data-action="tour-leave" /></div>
+          <p className="tw-say">{tour.line}</p>
+          {tour.learned && <Button full className="tw-next" onClick={next} data-action="tour-next">{tour.last ? T.finish : T.next}</Button>}
+          {selector && <style>{ringCss(selector, typeof tour.ring === 'object')}</style>}
+        </section>
+      )}
+    </>
   );
 }
 
