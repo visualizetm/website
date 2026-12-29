@@ -30,7 +30,7 @@ export const CLIENT_COPY = {
       caughtUp: "You're all caught up", caughtUpLabel: 'All caught up', willShow: "I'll put it here when I need something.",
       yourTasks: 'Your tasks', ownList: 'Your own list. Only you tick these.', tasksLeft: (n) => (n > 0 ? `${n} left` : 'All done'), ownLeft: (n) => `${n} on your own list`, addOne: 'Add one',
       atAGlance: 'At a glance', openCall: 'Open our call',
-      latest: 'Latest from me', seeAll: 'See all', everything: 'Everything from me', noUpdates: "Nothing new from me yet. I'll post here as things move.",
+      latest: 'Latest from me', latestLine: 'What I sent and did, newest first', seeAll: 'See all', everything: 'Everything from me', noUpdates: "Nothing new from me yet. I'll post here as things move.",
       partFailed: "This part didn't load. Everything else is fine.", tryAgain: 'Try again',
       backHome: 'Back to Home',
       /* The Approve screen. */
@@ -42,7 +42,7 @@ export const CLIENT_COPY = {
       alreadyApproved: 'You approved this one already.', alreadyChange: "You asked for a change on this one. The new version comes back here for your yes.", noApproval: "There's nothing to approve here right now.",
       tooManyAnswers: 'That is a lot of answers. Give it an hour.', failed: 'That did not go through. Try again.',
       /* A task from me. */
-      openLink: 'Open the link', messageAbout: 'Message me about this', sendFiles: (sms, mail) => `Photos or files? ${sms && mail ? 'Text or email' : sms ? 'Text' : 'Email'} them to me.`, sentTick: 'Sent. When it is all done, tap I did this.', about: (t) => `About "${t}": `, didThis: 'I did this',
+      openLink: 'Open the link', messageAbout: 'Message Rob about this', sendHere: 'Photos or files? Tap Message Rob.', sendFiles: (sms, mail) => `Photos or files? ${sms && mail ? 'Text or email' : sms ? 'Text' : 'Email'} them to me.`, sentTick: 'Sent. When it is all done, tap I did this.', about: (t) => `About "${t}": `, didThis: 'I did this',
       gotIt: (first) => (first ? `Got it. Thank you, ${first}.` : 'Got it. Thank you.'), takeIt: 'I take it from here.',
       taskDone: 'You did this one already. Thank you.', noTask: "There's nothing to do here right now.", tooManyTicks: 'That is a lot of ticks. Give it a minute.',
       /* The Done screen and the one time it asks about pings. */
@@ -58,7 +58,7 @@ export const CLIENT_COPY = {
       /* The sheets. */
       readEvery: 'I read every one myself', sent: 'Sent. I read every one.', changeFollow: 'Sent. Follow it on the Project page.', hintOf: (n, max) => `${n} of ${max}.`, tooLong: (n) => `${n} letter${n === 1 ? '' : 's'} too long for this one. Shorten it a little.`,
       noPay: 'No way to pay here yet.', noPayLine: "Message me and I'll send you a link.",
-      addedForMe: 'Added. It is on my list.', taskHelp: 'Pick Rob and it goes on my list.', workingOn: "What I'm working on",
+      addedForMe: 'Sent. I have it.', taskHelp: 'Pick Rob to send it to Rob.', listsInside: 'Your own task list is inside each business.', workingOn: "What I'm working on",
     },
     /* Portal next: Project, Money, Files, You and what You opens. */
     pages: {
@@ -178,7 +178,7 @@ export const CLIENT_COPY = {
       answerLabel: 'Your answer',
       send: 'Send to Rob',
       thanks: 'Thank you. I have it.',
-      doneForNow: 'Done for now',
+      doneForNow: 'Done for now', keeps: 'It saves as you type.',
       doneSaved: 'Saved. Finish it any time from Home.',
       doneSavedMore: 'Saved. Finish it any time from Your answers.',
       doneKept: 'Not saved yet. I kept your answers on this phone and will try again.',
@@ -357,7 +357,7 @@ export const CLIENT_COPY = {
       say: {
         switch: { go: 'Tap the name at the top left, then pick a business.', why: 'Each business has its own pages. All businesses shows everything together.' },
         needs: { go: 'Anything I need from you shows up here. Open the practice one.', item: 'This is what one looks like. Read it, then tap Got it.', why: 'Anything I need from you shows up here first.' },
-        task: { go: 'Add a task for yourself. Try: Send Rob my logo.', tick: 'Now tick it off.', why: "Your list is at the end of Needs you. Pick Rob and it goes to me." },
+        task: { go: 'Add a task for yourself. Try: Send Rob my logo.', tick: 'Now tick it off.', why: 'This page opens from the top card on Home. Your list is at the end.' },
         approve: { go: 'I made this for you. Look it over, then tap Approve.', next: 'That is all it takes. Now the next one.', ask: "Pretend this one isn't right. Tap Ask for a change.", why: 'Nothing goes out without your yes, and I redo what you want changed.' },
         idea: { go: 'Got an idea for a post? Tap Suggest an idea and type anything.', why: "That's how you ask for a post. I answer it right here." },
         find: { go: (files) => `This is where you pay. Now open ${files}.`, why: 'Finished files land here, and they are yours to keep.', both: 'You pay here, and your finished files are on this page too.', pay: 'This is where you pay.', none: "When there's something to pay, it's the first thing on Home." },
@@ -368,7 +368,7 @@ export const CLIENT_COPY = {
       page: { title: 'Practice', heading: 'A practice item', line: 'When I need something from you, it opens like this: what I need, and why. One button does it.', got: 'Got it' },
       taskHint: 'Send Rob my logo', taskFor: 'For Rob',
       post: { kind: 'Practice post', picture: 'A practice picture', caption: 'A practice caption.', one: 'Is this one good to go?', two: 'Pretend something is off here.', approved: 'A real one would be set to go out', noSave: 'This one is practice, so there is nothing to save.' },
-      end: { bar: 'All done', now: 'Things you can do now', title: "You're all set.", line: "That's everything. Two things you can do now, or later from You, the circle at the top.", one: "That's everything. Here is one thing you can do now, or later from You, the circle at the top.", none: "That's everything.", alerts: 'Turn on alerts', on: 'On', off: 'Off', done: 'Done' },
+      end: { bar: 'All done', now: 'Things you can do now', title: "You're all set.", line: "That's everything. Two things you can do now, or later: tap your initials at the top.", one: "That's everything. One thing you can do now, or later: tap your initials at the top.", none: "That's everything.", alerts: 'Turn on alerts', on: 'On', off: 'Off', done: 'Done' },
       skip: { open: 'Skip the walkthrough', title: 'Skip the walkthrough?', line: "You won't see this again. You can always message me.", yes: 'Skip it', no: 'Keep it', failed: 'That did not go through, so the walkthrough is still here. Try again.' },
       replayFailed: 'That did not open. Check your signal and try again.',
     },

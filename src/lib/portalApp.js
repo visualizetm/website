@@ -357,6 +357,10 @@ export function pagesLine(pages) {
   return list.length ? `Your ${list.join(', ')} and anything I need from you are all here.` : 'Anything I need from you shows up here.';
 }
 
+/** The pages a two business account has, for that sentence on All businesses, whose own menu is Home alone: what the walkthrough's
+ *  steps say its businesses hold between them. */
+export const pagesOfSteps = (steps) => { const has = (id) => Array.isArray(steps) && steps.includes(id); return [...(has('approve') ? ['posts'] : []), ...(has('find') ? ['money', 'files'] : [])]; };
+
 /* ── What opens over Home (portal next, SPEC sections 4 and 5) ── */
 
 const NEED_ICON = { pay: 'CreditCard01', form: 'File06', ask: 'MessageCircle01', posts: 'Calendar', approval: 'Image01', review: 'Star01', call: 'PhoneCall01' };
@@ -393,13 +397,13 @@ export function nextVerb(item, words) {
 }
 
 /** One line of Latest from me as I would say it. The door builds its lines around the names I typed, so "I sent Your business card for
- *  your OK." and "You approved Home page design." become "your business card" and "your home page design" (the name the ask itself
+ *  your OK.", "I started Website." and "You approved Home page design." become "your business card", "your website" and "your home page design" (the name the ask itself
  *  gives it), and money that landed gets a thank you. Any line that is not one of these is said as it came. */
 export function feedWords(e) {
   const t = lineOf(e?.text);
   const paid = /^Payment received: (\$[\d,.]*\d)\.$/.exec(t);
   if (paid) return `I got your payment of ${paid[1]}. Thank you.`;
-  const said = /^(I sent|You approved|You asked for changes on) (.+?)( for your OK)?\.$/.exec(t);
+  const said = /^(I sent|I started|You approved|You asked for changes on) (.+?)( for your OK)?\.$/.exec(t);
   const name = said && /^Approve (\S.*)$/.exec(needWords({ kind: 'approval', label: said[2] }).title);
   return name ? `${said[1]} ${name[1]}${said[3] || ''}.` : t;
 }

@@ -40,7 +40,7 @@ function useRows() {
     review: (byId.review || data?.account?.review) && { icon: 'Star01', title: P.review, onClick: () => go('/review') },
     their_reviews: theirs && { id: 'links', icon: 'Star01', title: P.google, line: byId.their_reviews.line || P.googleLine, href: theirs },
     showcase: show && { icon: 'Globe01', title: P.show, line: P.showLine, href: show },
-    updates: built && !main && { icon: 'ClockRewind', title: COPY.clientApp.now.latest, onClick: () => go('/updates') },
+    updates: built && !main && { icon: 'ClockRewind', title: COPY.clientApp.now.latest, line: COPY.clientApp.now.latestLine, onClick: () => go('/updates') },
     again: typeof showAround === 'function' && { icon: 'CursorClick01', title: P.again, onClick: showAround },
     settings: { icon: 'Settings01', title: P.settings, line: P.settingsLine, onClick: () => go('/settings') },
   };

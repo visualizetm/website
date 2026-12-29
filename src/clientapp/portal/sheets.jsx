@@ -49,7 +49,7 @@ function useTyped(open, name, empty) {
   return [value, set, sent];
 }
 
-function MessageSheet({ open, onClose, prefill = '', task = false, practice = false }) {
+function MessageSheet({ open, onClose, prefill = '', task = false, practice = false, onSent }) {
   const { post, toast, reload, byId } = usePortal();
   const [text, setText, sent] = useTyped(open, practice ? PRACTICE.message : `message|${prefill}`, prefill);
   const [busy, setBusy] = useState(false);
@@ -59,7 +59,7 @@ function MessageSheet({ open, onClose, prefill = '', task = false, practice = fa
     setBusy(true); const r = await post({ action: 'message', text: t.slice(0, MESSAGE_MAX), ...(practice ? { id: PRACTICE.message } : {}) }); setBusy(false);
     if (r.preview || r.status === 401) return;
     if (r.practice) { sent(); onClose(); return; } // the walkthrough says what it was for
-    if (r.ok) { sent(); toast.success(task ? N.sentTick : N.sent); onClose(); reload(); } else toast.error(failLine(r));
+    if (r.ok) { sent(); toast.success(task ? N.sentTick : N.sent); onClose(); onSent?.(); reload(); } else toast.error(failLine(r));
   };
   return (
     <Sheet open={open} onClose={onClose} title="Message Rob" className="pa-sheet" footer={<>{practice && <PracticeLine />}<Button size="lg" full onClick={send} loading={busy} disabled={!text.trim()} icon="Send01" data-action="send-message">Send</Button></>}>
@@ -198,7 +198,8 @@ function usePaidLanding(atPay, otherSheet, onClose) {
 
 /* Pay (portal builder, the spec's sheet): the amount at 34px and the invoice line, one primary "Pay with card or Apple Pay",
  * then a row each for Zelle, Cash App and Venmo (Open when there is a link, Copy for the handle) and the line that I mark those
- * paid when they land. Once they have opened one, that line tells them they are done if they paid. There is no "I paid" control. */
+ * paid when they land. Once they have opened one, the line under the amount tells them they are done if they paid, and the card button
+ * goes quiet. There is no "I paid" control. */
 function PaySheet({ open, onClose, invoice, otherSheet }) {
   const { api, door, bizId, byId, toast, data, client, inert } = usePortal();
   usePaidLanding(open, otherSheet, onClose);
@@ -220,9 +221,10 @@ function PaySheet({ open, onClose, invoice, otherSheet }) {
     <Sheet open={open} onClose={onClose} title="Pay" className="pa-sheet pa-paysheet">
       {amount && <p className="pa-pay-amt pa-num" data-amount>{amount}</p>}
       {line && <p className="pa-line" data-pay-line="true">{payLine(line, newYorkDay(Date.now()))}</p>}
+      <div className="pa-paid" role="status">{paying && <p className="pa-say" data-paying="true">{N.paying}</p>}</div>
       {!methods.length ? <EmptyState size="sm" icon="CreditCard01" title={N.noPay} description={N.noPayLine} />
         : <>
-          {cardUrl && <Button size="lg" full href={cardUrl} target="_blank" rel="noreferrer" icon="CreditCard01" data-pay="card" onClick={tried} onAuxClick={tried} {...payLink}>{C.payCard}</Button>}
+          {cardUrl && <Button size="lg" full variant={paying ? 'secondary' : 'primary'} href={cardUrl} target="_blank" rel="noreferrer" icon="CreditCard01" data-pay="card" onClick={tried} onAuxClick={tried} {...payLink}>{C.payCard}</Button>}
           {others.length > 0 && (
             <ul className="pa-list" aria-label="Other ways to pay">
               {others.map(m => {
@@ -245,7 +247,7 @@ function PaySheet({ open, onClose, invoice, otherSheet }) {
               })}
             </ul>
           )}
-          {(paying || others.length > 0) && <p className={paying ? 'pa-say' : 'pa-line'} role="status" data-paying={paying || undefined}>{paying ? N.paying : C.payOther}</p>}
+          {!paying && others.length > 0 && <p className="pa-line">{C.payOther}</p>}
         </>}
     </Sheet>
   );
@@ -259,7 +261,7 @@ export default function Sheets({ sheet, onClose }) {
   const is = (k) => !!sheet && sheet.kind === k;
   return (
     <>
-      <MessageSheet open={is('message')} onClose={onClose} prefill={s.kind === 'message' ? s.text || '' : ''} task={s.kind === 'message' && !!s.task} practice={s.kind === 'message' && !!s.practice} />
+      <MessageSheet open={is('message')} onClose={onClose} prefill={s.kind === 'message' ? s.text || '' : ''} task={s.kind === 'message' && !!s.task} onSent={s.kind === 'message' ? s.onSent : undefined} practice={s.kind === 'message' && !!s.practice} />
       <ChangeSheet open={is('change')} onClose={onClose} area={s.kind === 'change' ? s.area || '' : ''} onSent={s.kind === 'change' ? s.onSent : undefined} />
       <PaySheet open={is('pay')} onClose={onClose} invoice={s.kind === 'pay' ? s.invoice : null} otherSheet={!!sheet && sheet.kind !== 'pay'} />
       <TaskSheet open={is('task')} onClose={onClose} practice={s.kind === 'task' && !!s.practice} />

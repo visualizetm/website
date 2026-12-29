@@ -406,6 +406,8 @@ console.log('17. The small cards: three at most, no action in any, and nothing m
   eq([line({ known: true }), line({ known: true, needs: null }), line({ known: true, needs: NaN }), line({ known: true, needs: [] })], ['', '', '', "You're all caught up."], 'an answer with no count in it is not a clear list');
   eq(L.welcomeLine({ needs: 0, known: true, now: t('2026-12-29T04:00:00Z'), call: { at: '2026-12-29T14:00:00Z' }, zone: NY }), "You're all caught up.", 'tomorrow morning is not today, though it is the same day in UTC');
   const pages = (list) => { const w = L.pagesLine(list); said.push(w); return w; };
+  eq([pages(L.pagesOfSteps(['code', 'switch', 'needs', 'task', 'find', 'message'])), pages(L.pagesOfSteps(['code', 'switch', 'approve', 'idea', 'find'])), pages(L.pagesOfSteps(undefined))],
+    ['Your payments, files and anything I need from you are all here.', 'Your posts, payments, files and anything I need from you are all here.', 'Anything I need from you shows up here.'], 'two businesses open on All businesses, whose menu is Home alone: the welcome names what they have between them');
   eq(pages(['home', 'posts', 'project', 'money', 'files']), 'Your posts, payments, files and anything I need from you are all here.', "Damian's pages");
   eq(pages([{ id: 'home' }, { id: 'project' }, { id: 'money' }, { id: 'files' }]), 'Your payments, files and anything I need from you are all here.', "Sharon's");
   eq([pages(['files', 'posts']), pages(['home', 'project']), pages(['home']), pages(null)], ['Your posts, files and anything I need from you are all here.', 'Your project and anything I need from you are all here.', 'Anything I need from you shows up here.', 'Anything I need from you shows up here.'], 'only the pages they have');
@@ -473,7 +475,7 @@ console.log('20. What opens over Home: the icon and the path of each thing, the 
 
   const fed = (text) => { const w = L.feedWords({ id: 'x', text }); said.push(w); return w; };
   eq([fed('I sent Your business card for your OK.'), fed('You approved Home page design.'), fed('You approved Logo, final.'), fed('You asked for changes on The homepage.')], ['I sent your business card for your OK.', 'You approved your home page design.', 'You approved your logo, final.', 'You asked for changes on the homepage.'], 'Latest from me says a thing by the name its ask gives it');
-  eq([fed('Payment received: $1,250.50.'), fed('I started Website.'), fed('Your site is live.'), fed('Round 1 of changes is in.'), L.feedWords({}), L.feedWords(null)], ['I got your payment of $1,250.50. Thank you.', 'I started Website.', 'Your site is live.', 'Round 1 of changes is in.', '', ''], 'a payment gets a thank you, and any other line is said as it came');
+  eq([fed('Payment received: $1,250.50.'), fed('I started Website.'), fed('I started Trucking site.'), fed('Your site is live.'), fed('Round 1 of changes is in.'), L.feedWords({}), L.feedWords(null)], ['I got your payment of $1,250.50. Thank you.', 'I started your website.', 'I started your Trucking site.', 'Your site is live.', 'Round 1 of changes is in.', '', ''], 'a payment gets a thank you, what I started is theirs, and any other line is said as it came');
 
   const doing = (p, r) => { const w = L.doingLine(p, r); said.push(w); return w; };
   eq(doing({ stage: 'revisions', line: 'Revisions, round 2' }, { used: 2, max: 2 }), "I'm on round 2 of your changes now.", 'caught up says the round I am on');
@@ -523,7 +525,7 @@ console.log('22. The screens themselves, run in node (scripts/hook-run.mjs): wha
   const UI = ['Avatar', 'Button', 'Card', 'Chip', 'EmptyState', 'ErrorState', 'Icon', 'IconButton', 'Input', 'Pill', 'ProgressBar', 'Sheet', 'SkeletonBlock', 'SkeletonText', 'Textarea', 'Toggle', 'ConfirmDialog', 'useToast', 'motionReduced', 'durationMs', 'iconFor', 'addIcons'];
   const F = await hooks({ root: ROOT,
     from: { 'src/clientapp/portal/NextThing.jsx': ['default as NextThing', 'useOpenNeed', 'StatusCards'], 'src/clientapp/portal/sheets.jsx': ['default as Sheets'], 'src/clientapp/portal/Files.jsx': ['default as Files'], 'src/clientapp/portal/Money.jsx': ['default as Money'],
-      'src/clientapp/portal/You.jsx': ['default as You'], 'src/clientapp/portal/screens/Alerts.jsx': ['default as Alerts'], 'src/clientapp/memory.js': ['memo'] },
+      'src/clientapp/portal/You.jsx': ['default as You'], 'src/clientapp/portal/screens/Alerts.jsx': ['default as Alerts'], 'src/clientapp/forms/YourRequests.jsx': ['requestRows'], 'src/clientapp/memory.js': ['memo'] },
     stubs: { '/ui$': UI, '/parts$': ['usePortal', 'usePrimary', 'OverrideCtx', 'BizBadge', 'SegBar', 'bpStyle', 'Section', 'BigMoney', 'RowLink', 'TabEmpty', 'EmptyLine', 'PlayMark', 'copyText', 'PortalCtx', 'PrimaryCtx', 'useSpan', 'PartFailed', 'Part', 'Skel'], '/CallCard$': ['useCall', 'OpenTimes', 'useBooking'], '/usePings$': ['usePings'] } });
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
   const dayOff = (n) => new Date(Date.parse(today) + n * 864e5).toISOString().slice(0, 10);
@@ -579,6 +581,9 @@ console.log('22. The screens themselves, run in node (scripts/hook-run.mjs): wha
   eq(new Set(rows.filter(r => r.kind === 'file').map(r => r.key)).size, 2, 'and two projects with the same folder keep their rows apart');
   const spot = (x, k, v) => x.out.findIndex(n => n.props && (v === undefined ? k in n.props : n.props[k] === v)); const firstRow = (x) => x.out.slice(spot(x, 'data-section', 'newest')).find(n => n.props?.row)?.props.row.title;
   ok(spot(f, 'data-section', 'newest') >= 0 && spot(f, 'data-section', 'newest') < spot(f, 'data-files-locked') && spot(f, 'data-files-locked') < spot(f, 'data-section', 'folders') && firstRow(f) === 'Logo pack', 'the logo is the first row on the page, then the locked card, then the folders: nothing is above it');
+  /* One payment is not the whole project: the locked card says what is left in all, and nothing once nothing is. */
+  const left = (paid, line) => { portal({ byId: { files: two, pay: { amountText: '$200' }, invoices: { paid, total: 1280, line } } }); const p = draw(F.Files).out.find(n => n.props?.['data-amount'] === 'left'); return p ? p.props.children : ''; };
+  eq([left(480, '$800 left, due before launch.'), left(1280, 'Paid in full. Thank you!')], ['$800 left, due before launch.', ''], 'and says what is left in all beside Pay $200, only while something is');
   const docs = [1, 2, 3].map(n => ({ id: `d${n}`, label: `Paper ${n}`, url: `https://x.example/${n}.pdf`, kind: 'pdf', addedAt: dayOff(-n) }));
   portal({ byId: { files: two, documents: { items: docs } } });
   const led = draw(F.Files); eq([firstRow(led), led.words.includes('Newest')], ['Logo pack', true], 'and it leads three papers with newer days');
@@ -601,6 +606,9 @@ console.log('22. The screens themselves, run in node (scripts/hook-run.mjs): wha
   portal({ byId: { retainer: RET, home: { delivered: true } } });
   const mo = draw(F.Money); ok(/Site Care is paused\./.test(mo.words) && !mo.at('data-section', 'after') && !mo.out.some(n => Array.isArray(n.props?.plans)), 'Payments says Site Care is paused and does not offer it again');
   portal({ byId: { home: { delivered: true } } }); ok(draw(F.Money).at('data-section', 'after'), 'a delivered client with no plan still sees After launch');
+  /* Work they sent back stands beside their other requests, so it says I have it like they do; an old one says nothing it does not know. */
+  const now = Date.parse('2026-12-28T12:00:00Z'); const back = (days) => F.requestRows({ approvals: [{ id: 'a', label: 'Business card', status: 'changes', said: 'Bigger number', at: new Date(now - days * 864e5).toISOString() }], now });
+  eq([back(1).open.map(r => r.pill), back(20).done.map(r => r.pill)], [['I have it'], ['']], 'an approval they sent back carries I have it for two weeks');
   delete globalThis.__stub;
 }
 

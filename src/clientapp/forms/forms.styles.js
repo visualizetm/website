@@ -57,6 +57,7 @@ export const formStyles = `
 
   .fm-add { min-height: var(--v-tap); }
   .fm-foot { display: grid; gap: var(--v-space-2); }
+  .fm-keeps { margin: 0; color: var(--v-text-2); font-size: var(--v-text-sm); line-height: var(--v-lh-sm); text-align: center; }
 
   /* Your requests. */
   .fm-req-row { display: grid; gap: var(--v-space-2); padding: var(--v-space-3) 0; }

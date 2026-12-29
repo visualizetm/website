@@ -179,9 +179,9 @@ section('7. The words');
   const table = /const CO = (\{.*\});/.exec(src)?.[1] || '';
   const theirs = [...table.matchAll(/'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)"/g)].map(m => m[1] ?? m[2]).filter(x => x.length > 3);
   const said = Object.values(WORDS.say).flatMap(o => Object.values(o).map(v => (typeof v === 'function' ? v('Files') : v)));
-  /* Two lines changed after two people took the walkthrough (decision 127): both looked for the list, and one reached for the red Pay button. */
+  /* Two lines changed after people took the walkthrough (decisions 127 and 144): they looked for the list, and one reached for the red Pay button. */
   const NOW = { "That's your own list. Pick Rob when you add one and it goes to me.": WORDS.say.task.why, 'Tap the red button and write me anything.': WORDS.say.message.go };
-  ok(WORDS.say.task.why === 'Your list is at the end of Needs you. Pick Rob and it goes to me.' && WORDS.say.message.go === 'Tap the round red button and write me anything.' && Object.keys(NOW).every(l => theirs.includes(l)), 'the two lines that changed say where the list is and which red button');
+  ok(WORDS.say.task.why === 'This page opens from the top card on Home. Your list is at the end.' && WORDS.say.message.go === 'Tap the round red button and write me anything.' && Object.keys(NOW).every(l => theirs.includes(l)), 'the two lines that changed say where the list is and which red button');
   const missing = theirs.filter(l => !said.includes(NOW[l] || l));
   ok(theirs.length === 19 && missing.length === 0, `all ${theirs.length} lines of the design's, word for word but those two (${missing.join(' | ') || 'none missing'})`);
   const extra = said.filter(l => !theirs.includes(l) && !Object.values(NOW).includes(l));
