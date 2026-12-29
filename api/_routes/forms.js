@@ -1,6 +1,6 @@
 import { getDb } from '../_lib/mongo.js';
 import { sanitizeForm, formFromTemplate, formTemplateOf, FORM_TEMPLATES, answeredCount, FORM_CAPS } from '../_lib/formFields.js';
-import { idOf, formView, setRequestStatus, firstNameOf, ensureFormIndexes, formSenders, placedFormIds, formOpenToClient } from '../_lib/forms.js';
+import { idOf, formView, setRequestStatus, firstNameOf, ensureFormIndexes, formSenders, tellClient, placedFormIds, formOpenToClient } from '../_lib/forms.js';
 import { CLIENT_APP_BASE } from '../_lib/portalModules.js';
 import { adminForm, shareOp, shareView } from '../_lib/formShare.js';
 
@@ -179,8 +179,7 @@ export async function handler(req, res) {
     const doc = { leadId: String(lead._id), projectId: '', templateId: '', ...base, status: 'sent', sentAt: at, sentVia: 'app', createdAt: at, updatedAt: at, deleted: false };
     const ins = await forms.insertOne(doc);
     const id = String(ins.insertedId);
-    const askUrl = lead.portal?.homeId ? `${CLIENT_APP_BASE}/b/${encodeURIComponent(String(lead._id))}` : `${CLIENT_APP_BASE}/forms/${encodeURIComponent(id)}`;
-    try { await formSenders.client(db, String(lead._id), { title: 'Rob asked you something', body: 'Open the app to answer it.', url: askUrl }); } catch { /* the ask is stored; her Home shows it */ }
+    try { await tellClient(db, lead._id, `/forms/${encodeURIComponent(id)}`, { title: 'Rob asked you something', body: 'Open the app to answer it.' }); } catch { /* the ask is stored; her Home shows it */ }
     return res.status(200).json({ form: { ...doc, _id: ins.insertedId, id } });
   }
 
