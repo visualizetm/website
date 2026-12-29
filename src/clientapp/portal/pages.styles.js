@@ -105,7 +105,7 @@ export const pagesStyles = `
   .pa-cu-t { margin: 0; font-size: var(--v-text-xl); line-height: var(--v-lh-xl); letter-spacing: var(--v-ls-xl); font-weight: var(--v-weight-bold); text-wrap: balance; }
   .pa-cu .pa-line { margin-top: var(--v-space-1); }
   .pa-root .pa-tallrow { min-height: 60px; }
-  .pa-endline { text-align: center; }
+  .pa-endline, .pa-made { text-align: center; text-wrap: balance; font-size: var(--v-text-xs); line-height: var(--v-lh-xs); } /* the line that closes a page: on one line on a phone, never a word alone */
   .pa-root .fm-reqs .fm-reply-send { justify-self: stretch; width: 100%; }
 
   /* You: who they are, then the rows. A screen with its own head says what it asks, large. */
@@ -115,7 +115,7 @@ export const pagesStyles = `
   .pa-shead { display: grid; gap: var(--v-space-2); }
   .pa-shead-t { margin: 0; color: var(--v-text); font-size: var(--v-text-2xl); line-height: var(--v-lh-2xl); letter-spacing: var(--v-ls-2xl); font-weight: var(--v-weight-bold); text-wrap: balance; overflow-wrap: anywhere; }
   .pa-a2hs { padding: 0 0 var(--v-space-3) calc(36px + var(--v-space-3)); }
-  .pa-made { margin-top: var(--v-space-6); text-align: center; font-size: var(--v-text-xs); line-height: var(--v-lh-xs); }
+  .pa-made { margin-top: var(--v-space-6); }
   /* Alerts: this phone's switch, then the three under their heading, a hairline over each. */
   .pa-tell-no { display: grid; gap: var(--v-space-1); }
   .pa-tell-skel { display: grid; gap: var(--v-space-3); }
