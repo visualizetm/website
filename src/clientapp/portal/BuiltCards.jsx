@@ -6,6 +6,7 @@ import { callCardState, callTime, brandPrimary } from '../../lib/portalApp';
 import { needWords } from '../../shared/portalNeeds';
 import { CLIENT_COPY as COPY } from '../../shared/clientCopy';
 import { usePortal, Section, RowLink, BizBadge, bpStyle } from './parts';
+import '../icons';
 
 /* The cards a page Rob built draws itself (portal next, docs/PORTAL-NEXT-DECISIONS.md, decisions 47 to 52): our next call, one row
  * for each thing waiting for their OK, and one row for each thing that has a screen of its own now (Alerts, Order more prints,

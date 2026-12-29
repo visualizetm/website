@@ -8,6 +8,7 @@ import { fileGroups, folderName, isImageUrl } from '../../lib/portalApp';
 import { usePortal, usePrimary, OverrideCtx, RowLink, TabEmpty, copyText } from './parts';
 import { FoldCard, FoldRow, shortDay } from './pageParts';
 import Tip from './Tip';
+import '../icons';
 
 /* Files (portal next, SPEC 6). While the project's files are locked, that card is first, with its Pay (the gate runs on the server:
  * before then the door sends names and no link, so a locked file's one button is a dimmed Soon). A project paid already keeps its

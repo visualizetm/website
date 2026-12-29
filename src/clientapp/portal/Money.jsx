@@ -7,6 +7,7 @@ import { dayWords, monthlyOf } from '../../lib/portalApp';
 import { usePortal, usePrimary, OverrideCtx, Section, BigMoney, SegBar } from './parts';
 import { FoldCard, FoldRow, QuietLink, hasBlock, shortDay } from './pageParts';
 import Tip from './Tip';
+import '../icons';
 
 /* Money (portal next, SPEC 6): what they owe, once, with the page's one filled button; then anything else that is due (each row
  * opens its own Pay sheet), the payment plan, what they paid (the newest five, then Show all), what renews every month or is paused, and, closed,

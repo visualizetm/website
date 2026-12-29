@@ -112,17 +112,27 @@ for (const f of walk('src/clientapp')) if (f !== FRAME) ok(!/\buiStyles\b/.test(
 const APP = 'src/clientapp/portal/PortalApp.jsx';
 const first = closure(['src/clientapp/ClientApp.jsx', APP]);
 const chain = (f) => { const c = []; for (let x = f; x; x = first.get(x)) c.unshift(path.basename(x)); return c.join(' > '); };
-const HEAVY = ['src/shared/copy.js', 'src/shell/nav.js', 'src/shared/portalModules.js', 'src/shared/portalBlocks.js', 'src/shared/pricing.js', 'src/lib/invoices.js', INDEX,
+const HEAVY = ['src/ui/icons.jsx', 'src/shared/semantics.js', 'src/shared/copy.js', 'src/shell/nav.js', 'src/shared/portalModules.js', 'src/shared/portalBlocks.js', 'src/shared/pricing.js', 'src/lib/invoices.js', INDEX,
   ...['Project', 'Money', 'Files', 'You', 'blocks', 'sheets'].map(n => `src/clientapp/portal/${n}.jsx`), 'src/clientapp/forms/FormScreen.jsx', 'src/clientapp/posts/index.jsx', 'src/clientapp/share/SharePage.jsx'];
 for (const f of HEAVY) { ok(fs.existsSync(path.join(ROOT, f)), `${f} is still where this check looks`); ok(!first.has(f), `Home does not wait for ${f}${first.has(f) ? ` (${chain(f)})` : ''}`); }
 ok([...first.keys()].every(f => !/^src\/(pages|room)\//.test(f) && !/^src\/clientapp\/portal\/screens\//.test(f)), 'and for no page of the CRM, the site or the Call Room, and no screen that opens over it');
 ok(first.has('src/clientapp/portal/Home.jsx') && first.has('src/shared/clientCopy.js') && first.has('src/shared/portalCards.js') && first.has('src/ui/appStyles.js'), 'Home, its words, the card maps and its stylesheet come with the shell');
-for (const n of ['Project', 'Money', 'Files', 'You', 'blocks', 'sheets']) ok(new RegExp(`lazy\\(\\(\\) => import\\('\\./${n}\\.jsx'\\)\\)`).test(read(APP)), `${n} is a file of its own`);
+for (const n of ['Project', 'Money', 'Files', 'You', 'blocks', 'sheets']) ok(new RegExp(`later\\(\\(\\) => import\\('\\./${n}\\.jsx'\\)\\)`).test(read(APP)), `${n} is a file of its own`);
 const vite = read('vite.config.js');
 ok(/moduleIds[^\n]*endsWith\('\/src\/pages\/Home\.jsx'\)/.test(vite) && !/\/\^Home-\//.test(vite), "the landing's preload finds its page by the file it holds, not by a name the client app's Home also has");
 ok(/chunk\.imports\.filter/.test(read('vite.config.js')) && /home\.content\.split\(' '\)\.forEach/.test(read('index.html')), "the front page's chunk is asked for with the files it imports, so the headline does not wait a round trip more for them");
 
-console.log('4. The files that hold the words and the maps.');
+console.log('4. Its icons.');
+const namesIn = (f, list) => [...(new RegExp(`${list} = \\{([\\s\\S]*?)\\n\\};`).exec(bare(read(f)))?.[1] || '').matchAll(/(\w+)(?:: \w+)?,/g)].map(m => m[1]);
+const own = new Set(namesIn('src/ui/Icon.jsx', 'ICON_SET')); const late = new Set(/addIcons\(\{([^}]*)\}\)/.exec(read('src/clientapp/icons.js'))[1].split(',').map(x => x.trim()).filter(Boolean)); const every = new Set([...own, ...namesIn('src/ui/icons.jsx', 'ICONS')]);
+ok(own.size > 40 && late.size > 10 && every.size > 110 && [...own, ...late].every(n => every.has(n)), `the first page has ${own.size} icons of ${every.size}, the pages after it ${late.size} more`);
+for (const f of [...walk('src/clientapp').filter(x => x !== FRAME), 'src/shared/portalCards.js', 'src/shared/portalNeeds.js', 'src/lib/portalApp.js']) {
+  const used = [...new Set([...code(f).matchAll(/['"](\w+)['"]/g)].map(m => m[1]).filter(n => every.has(n) && !own.has(n)))]; if (!used.length) continue;
+  ok(used.every(n => late.has(n)) && /^import '(\.\.?\/)+icons';$/m.test(read(f)), `${f} brings the icons it draws that the first page has not: ${used.join(', ')}`);
+}
+for (const f of ['src/pages/AdminApp.jsx', 'src/room/RoomApp.jsx']) ok(/^addIcons\(ICONS\);/m.test(read(f)) && /^addSemantics\(ID_LISTS\);/m.test(read(f)), `${f} has every icon, and what a label's id means, before it draws`);
+
+console.log('5. The files that hold the words and the maps.');
 ok(!importsOf('src/shared/portalCards.js').length && !importsOf('src/shared/clientCopy.js').length, 'neither imports anything');
 const { COPY } = await load('src/shared/copy.js'); const { CLIENT_COPY } = await load('src/shared/clientCopy.js');
 ok(Object.keys(CLIENT_COPY).length > 0 && Object.keys(CLIENT_COPY).every(k => COPY[k] === CLIENT_COPY[k]), `COPY hands on the client's words as they are (${Object.keys(CLIENT_COPY).join(', ')})`);

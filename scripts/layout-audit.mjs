@@ -555,9 +555,11 @@ for (const width of WIDTHS) {
   }
 
   /* AUDIT_ONLY=portalux: only the four portal screens the UX checks cover, with the layout check and both UX checks. AUDIT_ONLY=posts: every
-     state of Posts inside the portal, Rob's preview of it included, with the same checks. AUDIT_ONLY=tour: every state of the walkthrough. */
-  if (only === 'portalux' || only === 'posts' || only === 'tour') {
-    for (const sc of SCREENS.filter(x => (only === 'posts' ? /^mkt-(portal-post|app-preview-posts)/.test(x.id) : only === 'tour' ? x.id.startsWith('mkt-portal-tour') : UX_SCREENS.has(x.id)))) {
+     state of Posts inside the portal, Rob's preview of it included, with the same checks. AUDIT_ONLY=opening: the app being opened.
+     AUDIT_ONLY=tour: every state of the walkthrough. */
+  const GROUP = { posts: /^mkt-(portal-post|app-preview-posts)/, opening: /^mkt-portal-open/, tour: /^mkt-portal-tour/ }[only];
+  if (only === 'portalux' || GROUP) {
+    for (const sc of SCREENS.filter(x => (GROUP ? GROUP.test(x.id) : UX_SCREENS.has(x.id)))) {
       await appSignIn(page, sc.client || '');
       await goto(sc.path);
       await page.waitForSelector('.pa-root', { timeout: 6000 }).catch(() => {});

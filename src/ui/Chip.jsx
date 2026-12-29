@@ -1,4 +1,4 @@
-import { Icon } from './icons';
+import { Icon } from './Icon';
 import Check from '@untitled-ui/icons-react/build/esm/Check';
 /**
  * Chip: the selectable filter chip (label, count, selected).

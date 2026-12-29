@@ -2,6 +2,7 @@ import { Card } from '../../../ui';
 import { CLIENT_COPY as COPY } from '../../../shared/clientCopy';
 import { usePortal } from '../parts';
 import { GoRow, HomeScreenRow, SignOut } from '../pageParts';
+import '../../icons';
 
 /* Settings (/settings, under You): who is signed in, their code (a forgotten one is a message to me, and I reset it), Add to your Home
  * Screen, and Sign out. The switches are on Alerts and nowhere else. A client with only a planner has the same on its own page

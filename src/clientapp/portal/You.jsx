@@ -6,6 +6,7 @@ import { callTime, hasAlerts } from '../../lib/portalApp';
 import { usePortal, OverrideCtx } from './parts';
 import { GoRow, SignOut } from './pageParts';
 import { usePings } from './usePings';
+import '../icons';
 
 /* You (portal next, SPEC 6), a screen under Home: who they are, one card of rows that each open one screen, and Sign out. Nothing is
  * filled in here: Alerts holds the switches, Order more prints the order, Leave a review the one form. A row shows only when this

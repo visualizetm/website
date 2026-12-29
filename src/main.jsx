@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import ReactDOM from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
-import App from './App';
+import App, { appReady } from './App';
 import CrashBoundary from './shell/CrashBoundary';
 import { warm } from './shared/api';
 import { IS_ADMIN_HOST, IS_APP_HOST, IS_DEV_HOST, isRoomPath } from './lib/adminPaths';
@@ -130,11 +130,13 @@ function Root() {
   );
 }
 
-ReactDOM.createRoot(document.getElementById('root')).render(
+const start = () => ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
     <Root />
   </React.StrictMode>
 );
+const first = appReady();
+if (first) first.then(start, start); else start();
 
 // PWA: the service worker handles web push, notification deep links, and the offline shell (public/sw.js).
 // Registered once the first paint is behind us and the browser is idle (Prompt 15): installing the

@@ -470,11 +470,18 @@ console.log('\n11b. Sign out in the app: what is theirs goes with them');
   const files = walk(path.join(repoRoot, 'src/clientapp')).map(f => [path.relative(path.join(repoRoot, 'src/clientapp'), f), fs.readFileSync(f, 'utf8')]);
   ok(files.filter(([, s]) => /appApi\.signOut\(/.test(s)).map(([f]) => f).join() === 'signOut.js', 'no screen signs out by itself: they all go through signOut.js', 'signout-one-way');
   const maps = files.filter(([f, s]) => f !== 'memory.js' && /^(?:export )?(?:const|let) \w+ = new Map\(/m.test(s)).map(([f]) => f).sort();
-  ok(maps.join() === 'portal/Tip.jsx,posts/usePosts.js', `every other Map the app keeps outside a screen is made by memo(), so a review and the prints they picked go too (${maps.join(', ')}: which tips this visit showed, and the screens listening)`, 'forget-everything');
+  ok(maps.join() === 'open.js,portal/Tip.jsx,posts/usePosts.js', `every other Map the app keeps outside a screen is made by memo(), so a review and the prints they picked go too (${maps.join(', ')}: the answers asked for early, which forget() drops, which tips this visit showed, and the screens listening)`, 'forget-everything');
   ok(memo('review') === memo('review') && memo('prints') === kept, 'the prints they picked are one of those');
-  memo('typed').set('a', 'half a message'); memo('portal').set('b', {}); memo('review').set('c', {}); forget(['typed']);
-  ok(memo('typed').get('a') === 'half a message' && !memo('portal').size && !memo('review').size, 'a session that ran out can keep what they typed, and only that', 'forget-keep');
-  forget(); ok(!memo('typed').size, 'Sign out keeps none of it', 'forget-keep');
+  {
+    const early = await import(pathToFileURL(path.join(repoRoot, 'src/clientapp/open.js')).href); const was = globalThis.fetch; const box = new Map([['vz_app_frame', '{}']]);
+    globalThis.localStorage = { getItem: (k) => box.get(k) ?? null, setItem: (k, v) => { box.set(k, v); }, removeItem: (k) => { box.delete(k); } };
+    globalThis.fetch = async () => ({ ok: true, status: 200, json: async () => ({ mine: 1 }) });
+    await early.warm('/api/portal'); const held = !!early.landed('/api/portal');
+    memo('typed').set('a', 'half a message'); memo('portal').set('b', {}); forget();
+    ok(!memo('typed').size && !memo('portal').size, 'Sign out keeps none of it, not even what they typed', 'forget-keep');
+    ok(held && !early.landed('/api/portal') && !box.size, 'nor an answer asked for early, nor the names this phone keeps for the next open', 'forget-early');
+    globalThis.fetch = was; delete globalThis.localStorage;
+  }
 }
 
 console.log('\n12. nothing leaves with the code');

@@ -29,6 +29,7 @@ export function run(fn) {
   return h;
 }
 export const useState = (init) => { const h = host; const c = cell(() => ({ v: typeof init === 'function' ? init() : init })); c.set ??= (n) => { const v = typeof n === 'function' ? n(c.v) : n; if (!Object.is(v, c.v)) { c.v = v; h.bump(); } }; return [c.v, c.set]; };
+export const useReducer = (f, init) => { const [v, set] = useState(init); return [v, (a) => set((x) => f(x, a))]; };
 export const useRef = (v) => cell(() => ({ current: v }));
 export const useMemo = (f, d) => { const c = cell(() => ({})); if (!same(c.d, d)) { c.v = f(); c.d = d; } return c.v; };
 export const useCallback = (f, d) => useMemo(() => f, d);

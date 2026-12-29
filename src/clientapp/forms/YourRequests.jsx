@@ -6,6 +6,7 @@ import { usePortal, RowLink } from '../portal/parts';
 import { FoldCard, FoldRow, QuietLink, shortDay } from '../portal/pageParts';
 import { useFormsList, failLine, forgetFormsList } from './formsData';
 import { formStyles } from './forms.styles';
+import '../icons';
 
 /* What they asked me for, and what they already sent (custom forms job; portal next, SPEC 6). Three cards, on Project and, where I
  * built the page myself, on Needs you:

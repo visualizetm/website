@@ -1,4 +1,4 @@
-import { Icon } from './icons';
+import { Icon } from './Icon';
 import { SkeletonBlock } from './Skeleton';
 /**
  * IconTile: the tinted, glowing rounded icon square used on stat cards and list rows.

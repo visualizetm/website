@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Button, ErrorState, Textarea } from '../../../ui';
 import { CLIENT_COPY as COPY } from '../../../shared/clientCopy';
 import { FORM_CAPS } from '../../../shared/formFields';
-import { usePortal, ScreenSkeleton } from '../parts';
+import { usePortal, Skel } from '../parts';
 import { useFormsList, dueOf } from '../../forms/formsData';
 import { formStyles } from '../../forms/forms.styles';
 import { useAsk, AskChip } from '../AskCard';
@@ -10,6 +10,7 @@ import ScreenBar from '../ScreenBar';
 import DoneScreen from '../DoneScreen';
 import Tip from '../Tip';
 import { Gone } from './Gone';
+import '../../icons';
 
 /* One question from Rob (/ask/<24 hex>, over the page they were on; docs/PORTAL-NEXT-DECISIONS.md, decision 24): the question as the
  * screen's heading, one box that saves as they type, Send to Rob in the frame's bar, then the Done screen. An ask that is not there
@@ -23,7 +24,7 @@ export default function Ask({ id }) {
   const list = useFormsList();
   const [done, setDone] = useState(null); // the door's line, once it is in: the ask is gone from the list by then
   if (done !== null) return <DoneScreen title={B.thanks(client?.firstName)} line={done} icon="Check" />;
-  if (list.status === 'loading') return <ScreenSkeleton blocks={1} />;
+  if (list.status === 'loading') return <Skel only={1} />;
   if (list.status === 'failed') return <ErrorState title={IF.failed} description={IF.failedLine} onRetry={list.retry} className="pa-error" />;
   const f = list.forms.find(x => x.kind === 'ask' && String(x.id) === id);
   return f ? <One f={f} onSent={(r) => setDone(String(r.data?.line || B.askSentLine))} /> : <Gone />;

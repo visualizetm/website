@@ -5,6 +5,7 @@ import { safeHref } from '../../lib/safeUrl';
 import { cloudinaryEnabled, uploadToCloudinary, uploadUrl, validateUploadFile, ACCEPT_ATTR, UPLOAD_PRESET } from '../../lib/cloudinary';
 import { CLIENT_COPY as COPY } from '../../shared/clientCopy';
 import { linkOf } from './formsData';
+import '../icons';
 
 /* Custom forms, one question as the client answers it (custom forms job, subagent C). Each of the ten question types drawn plainly
  * with the kit (and the section heading, a title with no control): short and long text, multiple choice as large options, checkboxes, a date, a link, photos (the uploadToCloudinary

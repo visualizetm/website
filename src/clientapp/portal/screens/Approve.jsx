@@ -9,6 +9,7 @@ import { PartFailed } from '../NextThing';
 import ScreenBar from '../ScreenBar';
 import DoneScreen from '../DoneScreen';
 import { Gone } from './Gone';
+import '../../icons';
 
 /* One thing to approve (/approve/<id>, over Home; SPEC section 5): its name, the picture whole and as big as the screen allows, Front
  * and Back when there are two, and the two answers in the bar. A yes is final, so it asks once more; then Done. Ask for a change opens

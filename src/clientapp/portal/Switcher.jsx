@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Icon, Popover, Sheet } from '../../ui';
+import { Icon, Popover, Sheet, SkeletonBlock } from '../../ui';
 import { CLIENT_COPY as COPY } from '../../shared/clientCopy';
 import { safeHref } from '../../lib/safeUrl';
 import { normalizeBrandColor, luminance } from '../../shared/color';
@@ -84,7 +84,7 @@ function SwitchList({ items, current, onPick, onTab }) {
  * @param {(path: string) => void} props.goApp
  * @param {() => void} [props.onOpen] told when it opens, so a Main read that has not landed can be asked again
  */
-export default function Switcher({ place, businesses = [], current = '', multi = false, mode = 'menu', rail = false, goApp, onOpen, className = '' }) {
+export default function Switcher({ place, businesses = [], current = '', multi = false, mode = 'menu', rail = false, waiting = false, goApp, onOpen, className = '' }) {
   const [open, setOpen] = useState(false);
   const btnRef = useRef(null);
   const items = switcherItems(businesses, { multi, current, place });
@@ -114,6 +114,8 @@ export default function Switcher({ place, businesses = [], current = '', multi =
     goApp(it.all ? '/' : `/b/${it.id}`);
   };
   const tile = rail ? <RailTile place={place} /> : <Tile look={place?.look} all={!!place?.all} size={32} />;
+  /* Nothing on this device knows the place yet: its room, and after half a second its shape (`waiting`). */
+  if (!name) return <div className={`pa-switch pa-switch--plain ${className}`.trim()} data-switcher="waiting" aria-hidden="true">{waiting && <><SkeletonBlock width={32} height={32} radius={8} />{!rail && <SkeletonBlock width={128} height={16} />}</>}</div>;
   if (!multi) {
     return (
       <div className={`pa-switch pa-switch--plain ${className}`.trim()} data-switcher="plain" {...(rail ? { title: name } : {})}>

@@ -1,10 +1,10 @@
-import { useCallback, useContext } from 'react';
+import { useCallback, useContext, useEffect } from 'react';
 import { Button, Card, Icon } from '../../ui';
 import { CLIENT_COPY as COPY } from '../../shared/clientCopy';
 import { needWords, moreLine, newYorkDay } from '../../shared/portalNeeds';
 import { brandPrimary, callNext, doingLine, feedWords, homeCards, needIcon, needPath, ownTasks, payInvoice, payWaiting, shortDate } from '../../lib/portalApp';
 import { memo } from '../memory';
-import { usePortal, usePrimary, OverrideCtx, BizBadge, SegBar, bpStyle } from './parts';
+import { usePortal, usePrimary, OverrideCtx, BizBadge, SegBar, bpStyle, PartFailed } from './parts';
 import { useCall } from './CallCard';
 
 /* The one next thing, and the small pieces around it (portal next, docs/portal-approved/SPEC.md sections 3 and 4). Every Home draws
@@ -61,12 +61,14 @@ export function NeedRow({ item }) {
 }
 
 /** Their own tasks from the foot of a card that has nothing else to lead to: "Your tasks" and "1 left", or "Add one" (decision 20). Not on
- *  All businesses, whose tasks live in each business, and not on a portal whose own blocks already hold the list. The count is
- *  there once the frame's own read of the tasks has landed; Home asks for nothing itself. */
+ *  All businesses, whose tasks live in each business, and not on a portal whose own blocks already hold the list. This row asks
+ *  for them, so only a Home with nothing waiting reads them; the count is there once they have landed. */
 function TasksRow() {
-  const { data, needs, go } = usePortal();
+  const { data, needs, go, askTasks } = usePortal();
   const holds = (data?.layout?.tabs || []).some(t => (t.blocks || []).some(b => b?.type === 'tasks'));
-  if (!data || data.account || holds) return null;
+  const off = !data || !!data.account || holds;
+  useEffect(() => { if (!off) askTasks?.(); }, [off, askTasks]);
+  if (off) return null;
   const mine = Array.isArray(data.tasks?.mine) ? ownTasks(data.tasks.mine, needs) : null;
   const left = mine ? mine.filter(t => !t.done).length : 0;
   return (
@@ -92,17 +94,7 @@ export function CaughtUp({ line = '', foot = true }) {
   );
 }
 
-/** One part of a page that did not load, in its own place, with its own way to try again. */
-export function PartFailed({ title = '' }) {
-  const { reload } = usePortal();
-  return (
-    <Card as="section" className="pa-sec" aria-label={title || C.partFailed} data-part-failed="true">
-      {title && <div className="pa-sec-head"><h2 className="pa-sec-h">{title}</h2></div>}
-      <p className="pa-line" role="status">{C.partFailed}</p>
-      <div className="pa-actions"><Button variant="secondary" onClick={reload}>{C.tryAgain}</Button></div>
-    </Card>
-  );
-}
+export { PartFailed };
 
 export default function NextThing({ items }) {
   const { go, goApp } = usePortal();
@@ -157,15 +149,18 @@ export function StatusCards() {
   );
 }
 
+/** The link in its head, there when the card itself did not load too. */
+export function SeeUpdates() { const { go } = usePortal(); return <button type="button" className="qlink qlink--end" onClick={() => go('/updates')} data-action="see-all">{C.seeAll}</button>; }
+
 export function LatestFromMe() {
-  const { byId, data, go } = usePortal();
+  const { byId, data } = usePortal();
   if (!data || data.account) return null;
-  if (!byId.home) return <PartFailed title={C.latest} />; // the door always sends this part: without it, it broke on its side
+  if (!byId.home) return <PartFailed title={C.latest} more={<SeeUpdates />} />; // the door always sends this part: without it, it broke on its side
   const top = (Array.isArray(byId.home.feed) ? byId.home.feed : [])[0];
   if (!top) return null; // no update yet, no card (SPEC section 4)
   return (
     <Card as="section" className="pa-sec" aria-labelledby="pa-latest-h" data-section="feed">
-      <div className="pa-sec-head"><h2 className="pa-sec-h" id="pa-latest-h">{C.latest}</h2><button type="button" className="qlink qlink--end" onClick={() => go('/updates')} data-action="see-all">{C.seeAll}</button></div>
+      <div className="pa-sec-head"><h2 className="pa-sec-h" id="pa-latest-h">{C.latest}</h2><SeeUpdates /></div>
       <div className="lt"><p className="lt-t">{feedWords(top)}</p>{shortDate(top.at) && <p className="lt-at pa-num">{shortDate(top.at)}</p>}</div>
     </Card>
   );

@@ -12,6 +12,8 @@
  *   .pa-hero       the raised card with the 4px accent bar: the next thing, and what waits on a page Rob built
  *
  * Nothing here moves on its own: the screen arrives as one piece (PortalApp's Reveal). */
+import { skelCss } from '../skelShapes';
+
 export const homeStyles = `
   .pa-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--v-space-4); }
   .pa-lead-grid { margin-bottom: var(--v-space-4); }
@@ -157,4 +159,26 @@ export const homeStyles = `
     .hm > .hm-side { grid-column: 3; grid-row: 1 / span 2; }
     .pa-root .dn { padding-top: var(--v-space-4); }
   }
+  /* A page's own shape while it loads, the line that says why, the page that did not load, and what the menu and the head keep
+     clear before anything is known. */
+  ${skelCss('sk')}
+  .pa-root .sk-slow { text-align: center; padding: var(--v-space-2) 0; }
+  .pf-b { display: grid; gap: var(--v-space-2); justify-items: start; }
+  /* The first welcome: the whole screen, one move up. */
+  .ft { outline: none; position: fixed; inset: 0; display: flex; flex-direction: column; box-sizing: border-box; padding: 0 var(--v-space-6) calc(env(safe-area-inset-bottom, 0px) + 34px); background: var(--v-ground); color: var(--v-text); transition: transform 320ms cubic-bezier(.3, 0, .1, 1); overflow-y: auto; }
+  .ft.is-up { z-index: 390; transform: translateY(-100%); }
+  .ft-in { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; }
+  .pa-root .ft-i { width: 56px; margin-bottom: 28px; }
+  .pa-root .ft-h { margin: 0; font-size: 36px; line-height: 42px; letter-spacing: -.03em; font-weight: 800; text-wrap: balance; overflow-wrap: anywhere; }
+  .pa-root .ft-l { margin: var(--v-space-3) 0 0; min-height: 52px; font-size: 20px; line-height: 28px; color: var(--v-text-2); text-wrap: pretty; }
+  .ft-f { display: grid; gap: var(--v-space-2); }
+  @media (min-width: 1024px) {
+    .ft { align-items: center; }
+    .ft-in, .ft-f { width: 560px; }
+    .ft-f { padding-bottom: 86px; }
+    .pa-root .ft-h { font-size: 52px; line-height: 58px; }
+  }
+  @media (prefers-reduced-motion: reduce) { .ft { transition: none; } }
+  .pa-noicon { display: block; width: 20px; height: 20px; }
+  .pa-head-wait { display: flex; align-items: center; min-height: var(--v-lh-3xl); }
 `;

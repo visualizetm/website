@@ -1,5 +1,5 @@
 import { forwardRef } from 'react';
-import { Icon } from './icons';
+import { Icon } from './Icon';
 /**
  * Fab: the one round action broken out beside the tab bar (Less Clutter, rule 2). 64px, red, a plus unless another icon is given.
  * It is a plain button: the shell decides what it does on each tab (src/shell/QuickAdd.jsx) and may hand it to a Menu as the trigger.

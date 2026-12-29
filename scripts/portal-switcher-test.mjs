@@ -36,7 +36,8 @@ const shot = async (p, name, width) => { if (!SHOTS) return; await wait(p, 700);
 const overflowX = (p) => p.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1).catch(() => true);
 /** Every visible button's label on one line: each run of text in it lays out on one line (a tile or a count beside the
  * label sits at its own top and is not a wrap; a label whose own text breaks onto a second line is). A row is a name, a line and
- * its verb in one control: the verb is the label and keeps to one line, the name and the line may take two and never three. */
+ * its verb in one control: the verb is the label and keeps to one line, the name and the line may take two and never three. So may a
+ * business name in the switcher: a name wraps now, where it was cut with three dots before. */
 const wrappedLabels = (p) => p.evaluate(() => [...document.querySelectorAll('.pa-root button, .pa-root a.v-btn, .v-sheet button, .v-pop button')].filter(b => b.offsetParent !== null && (b.innerText || '').trim()).filter((b) => {
   const walk = document.createTreeWalker(b, NodeFilter.SHOW_TEXT);
   for (let n = walk.nextNode(); n; n = walk.nextNode()) {
@@ -45,7 +46,7 @@ const wrappedLabels = (p) => p.evaluate(() => [...document.querySelectorAll('.pa
     const r = document.createRange(); r.selectNodeContents(n);
     const rects = [...r.getClientRects()].filter(x => x.width > 1 && x.height > 1);
     const tops = new Set(rects.map(x => Math.round(x.top)));
-    if (tops.size > (n.parentElement.closest('.pa-row-title, .pa-row-line') ? 2 : 1)) return true;
+    if (tops.size > (n.parentElement.closest('.pa-row-title, .pa-row-line, .pa-switch-name') ? 2 : 1)) return true;
   }
   return false;
 }).map(b => (b.innerText || '').trim().replace(/\s+/g, ' ').slice(0, 40))).catch(() => ['(could not read)']);
@@ -221,10 +222,12 @@ for (const width of [390, 1440]) {
   await p.route('**/api/portal**', async (r) => { const u = new URL(r.request().url()); if (r.request().method() === 'GET' && !u.searchParams.get('biz') && !u.searchParams.get('view')) { asked++; if (fail) return r.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"down"}' }); } return r.fallback(); });
   await go(p, '/app/b/L41');
   await ready(p, 'business');
+  await wait(p, 600); const before = asked;
   await click(p.locator(`${sel.button}:visible`)); await wait(p, 700);
   const ids = await p.locator(`${sel.menu}:visible [role="menuitemradio"]`).evaluateAll(els => els.map(e => e.getAttribute('data-biz'))).catch(() => []);
   ok(ids.join(',') === 'all,L41', `with the Main read failing the menu still offers All businesses and Thomas Trucking (${ids.join(',')}) [switcher]`);
-  ok(asked >= 2, `opening it asked for the Main read again (${asked} reads) [switcher]`);
+  /* Portal next: nothing on a phone's page needs the other businesses, so there the read waits for the switcher. A computer's side menu asks once the page is up. */
+  ok(before === (width < 1024 ? 0 : 1) && asked > before, `opening it asks for the Main read${width < 1024 ? ', which no phone page asked for before' : ' again'} (${before} before, ${asked} after) [switcher]`);
   fail = false;
   await p.keyboard.press('Escape'); await wait(p, 500);
   await click(p.locator(`${sel.button}:visible`)); await wait(p, 900);

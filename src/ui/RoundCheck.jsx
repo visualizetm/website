@@ -1,4 +1,4 @@
-import { Icon } from './icons';
+import { Icon } from './Icon';
 /**
  * RoundCheck: the round "done" control of a row on the home's Next up cards. One real button with a 44px tap target around a
  * 26px ring; done is a filled red circle with a white check. It is a button, not a checkbox, because the same control also

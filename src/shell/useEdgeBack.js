@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { snapshotFor } from './nav-history';
+import { snapshotFor } from './snaps';
 import { durationMs } from '../ui/motion';
 
 /* Interactive Back (CRM mobile revamp, milestone 3).

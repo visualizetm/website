@@ -3,7 +3,6 @@ import { Button, Card, Icon } from '../../ui';
 import { CLIENT_COPY as COPY } from '../../shared/clientCopy';
 import { newYorkDay } from '../../shared/portalNeeds';
 import { dayWords } from '../../lib/portalApp';
-import { homeCardSeen, markHomeCardSeen } from '../appApi';
 import { signOut } from '../signOut';
 import { isIOS, standalone, installPrompt } from '../device';
 import { usePortal, RowLink } from './parts';
@@ -73,8 +72,7 @@ export function HomeScreenRow({ as: As = 'li' }) {
   useEffect(() => installPrompt.subscribe(setCan), []);
   if (!inert && standalone()) return null;
   const tap = async () => {
-    if (!can || inert) { setOpen(o => !o); if (!inert && !homeCardSeen()) markHomeCardSeen(); return; }
-    markHomeCardSeen();
+    if (!can || inert) { setOpen(o => !o); return; }
     if (await installPrompt.show()) toast.success(P.a2hsDone);
   };
   const steps = isIOS() || inert ? HS.ios : HS.other;

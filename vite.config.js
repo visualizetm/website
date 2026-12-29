@@ -3,6 +3,7 @@ import react from '@vitejs/plugin-react';
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { BOOT_CSS, BOOT_FRAME_HTML } from './src/shell/bootFrame.js';
+import { APP_BOOT_CSS, APP_BOOT_HTML } from './src/clientapp/appBoot.js';
 import { logoSpinnerStyles } from './src/ui/logoSpinner.styles.js';
 
 /* Brand v3: the public site's loading screen before any JS. The Logo spinner (src/ui/LogoSpinner.jsx
@@ -16,13 +17,15 @@ const SPLASH_HTML = '<div class="lspin lspin--screen vz-splash" role="status" ar
 
 /* Prompt 14: inject the admin boot frame (src/shell/bootFrame.js) into
  * index.html at build and dev time, so the parser paints the shell outline
- * before the bundle runs. One source for the markup React renders too. */
+ * before the bundle runs. One source for the markup React renders too. The client app's own first markup
+ * (src/clientapp/appBoot.js) goes in the same way, right before #root, where React does not reach it. */
 function vzBootFrame() {
   return {
     name: 'vz-boot-frame',
     transformIndexHtml(html) {
       return html
-        .replace('<!-- vz-boot-css -->', `<style id="vz-boot-css">${BOOT_CSS}${SPLASH_CSS}</style>`)
+        .replace('<!-- vz-boot-css -->', `<style id="vz-boot-css">${BOOT_CSS}${SPLASH_CSS}${APP_BOOT_CSS}</style>`)
+        .replace('<!-- vz-app -->', APP_BOOT_HTML)
         .replace('<!-- vz-boot -->', BOOT_FRAME_HTML + SPLASH_HTML);
     },
   };
@@ -94,8 +97,41 @@ function vzHomePreload() {
   };
 }
 
+/* Portal next: the files the client app opens with, named in one meta tag the pre-paint script reads on the app host, so they
+ * download beside the entry instead of one round trip after another. "core" is what every page waits for (the app and its shell);
+ * each of the others is a page's own file and what that imports, without what core already brings. Names only: the folder and the
+ * ending are the same for all of them. Found by the file a chunk holds, never by its name. */
+const APP_FILES = {
+  core: ['clientapp/ClientApp.jsx', 'clientapp/portal/PortalApp.jsx'], built: ['clientapp/portal/blocks.jsx'],
+  pieces: ['clientapp/portal/Project.jsx', 'clientapp/portal/Money.jsx', 'clientapp/portal/Files.jsx', 'clientapp/forms/InlineForm.jsx'], // what his blocks may draw from (src/clientapp/portal/pieces.js)
+  posts: ['clientapp/posts/index.jsx'], project: ['clientapp/portal/Project.jsx'], money: ['clientapp/portal/Money.jsx'], files: ['clientapp/portal/Files.jsx'],
+  you: ['clientapp/portal/You.jsx'], needs: ['clientapp/portal/screens/Needs.jsx'], forms: ['clientapp/forms/FormScreen.jsx'],
+};
+function vzAppPreload() {
+  return {
+    name: 'vz-app-preload',
+    apply: 'build',
+    transformIndexHtml: {
+      order: 'post',
+      handler(html, ctx) {
+        const chunks = new Map(Object.values(ctx.bundle || {}).filter(c => c.type === 'chunk').map(c => [c.fileName, c]));
+        const closure = (names, seen = new Set()) => { for (const n of names) if (chunks.has(n) && !seen.has(n)) { seen.add(n); closure(chunks.get(n).imports, seen); } return seen; };
+        const of = (file) => [...chunks.values()].find(c => (c.moduleIds || []).some(id => id.endsWith(`/src/${file}`)))?.fileName;
+        const entry = closure([...chunks.values()].filter(c => c.isEntry).map(c => c.fileName)); // on its way already
+        const core = closure(APP_FILES.core.map(of));
+        const short = (f) => f.replace(/^assets\//, '').replace(/\.js$/, '');
+        const text = Object.entries(APP_FILES).map(([name, files]) => {
+          const own = [...closure(files.map(of))].filter(f => !entry.has(f) && (name === 'core' || !core.has(f)));
+          return `${name}=${own.map(short).join(' ')}`;
+        }).concat(`entry=${[...entry].map(short).join(' ')}`).join(';');
+        return html.replace('<meta name="vz-app-chunks" content="" />', `<meta name="vz-app-chunks" content="${text}" />`);
+      },
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [react(), vzBootFrame(), vzAdminPreload(), vzHomePreload(), vzCspHash()],
+  plugins: [react(), vzBootFrame(), vzAdminPreload(), vzHomePreload(), vzAppPreload(), vzCspHash()],
   base: '/',
   build: {
     // Chunks under 4KB merge into another (Prompt 15): icons shared by several lazy screens were becoming
@@ -106,6 +142,8 @@ export default defineConfig({
     // and 2000 save nothing more on the client app and ask for more files.
     // Screens stay lazy; the marketing pages stay lazy.
     rollupOptions: {
+      // The kit's files do nothing on their own, so a screen takes the parts it draws and not its whole index (a table, a QR code).
+      treeshake: { moduleSideEffects: (id) => !/\/src\/ui\//.test(id) },
       output: {
         experimentalMinChunkSize: 4000,
         /* gsap stays in a chunk of its own (Site Prompt 6): only the client
@@ -113,6 +151,17 @@ export default defineConfig({
          * and the landing never does (the faster landing prompt). */
         manualChunks(id) {
           if (id.includes('node_modules/gsap')) return 'gsap';
+          /* The small pieces half the site draws with, in one file (7 KB). Left to the chunk floor above, each was folded into some screen's
+           * file, and the client's first page then waited for the forms' stylesheet, the share code and the public site's scroll
+           * code to have a chevron: 10 KB and five files, on every host (portal next). */
+          if (/@untitled-ui.*\/(Image01|Edit02|ChevronDown|ChevronUp|ChevronLeft|ChevronRight|XClose|Check|Phone|Mail01|Package|CreditCard02|Send01|CheckCircle|Star01|Calendar|Briefcase01|ArrowRight)\.js$|preload-helper|\/src\/marketing\/useHead\.js$|\/src\/(shared\/(color|portalCards)|lib\/linkSend|clientapp\/oldLinks|lib\/safeUrl|ui\/(useMediaQuery|motion))\.js$/.test(id)) return 'bits';
+          // The rest of what a client's first page draws comes with Icon.jsx, which names it, and the CRM and the Call Room draw it too.
+          if (/\/src\/(ui\/(Icon\.jsx|useScrollFade\.js)|shared\/slides\.js|clientapp\/portal\/routes\.js)$|@untitled-ui.*\/(Minus|Trash01)\.js$/.test(id)) return 'glyphs';
+          // The icons the client's other pages draw (src/clientapp/icons.js), its look, and what its cards are built from: files with no imports of
+          // their own, so naming them brings nothing else along. Fewer files to ask for, and none that comes only for one icon.
+          if (/@untitled-ui.*\/(Camera01|ClockRewind|CursorClick01|Globe01|Lock01|Palette|Printer|Receipt|Settings01|Share01|Type01|Users01)\.js$/.test(id)) return 'glyphs-more';
+          if (/\/src\/clientapp\/(portal\/((portal|home|pages|switcher)\.styles|tipRule|pieces)|app\.styles|skelShapes|nextPath|textSize)\.js$|\/src\/shared\/clientCode\.js$/.test(id)) return 'client-look';
+          if (/\/src\/(shared\/portalNeeds|lib\/(portalApp|portalIcs))\.js$/.test(id)) return 'client-cards';
           return undefined;
         },
       },

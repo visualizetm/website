@@ -118,7 +118,7 @@ export async function startPortalServer({ dist = 'dist', api = 'api', port = 0, 
     let file = fileOf(url.pathname); let extra = null;
     if (!file) for (const rw of rewrites) { const to = rw(url.pathname); if (to) { file = fileOf(to.pathname); extra = to.searchParams; break; } }
     if (!file) return false;
-    const chunks = []; for await (const c of req) chunks.push(c);
+    const chunks = []; try { for await (const c of req) chunks.push(c); } catch { return true; } // the page was left while it sent: nobody is waiting for an answer
     const raw = Buffer.concat(chunks).toString('utf8');
     req.query = { ...Object.fromEntries(url.searchParams), ...(extra ? Object.fromEntries(extra) : {}) };
     try { req.body = raw && /json/.test(req.headers['content-type'] || 'json') ? JSON.parse(raw) : raw || undefined; } catch { req.body = raw; }

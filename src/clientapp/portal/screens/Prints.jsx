@@ -5,6 +5,7 @@ import { usePortal } from '../parts';
 import DoneScreen from '../DoneScreen';
 import { hold, kept, orderNow, seen, subscribe, undo, watch } from '../printOrder';
 import { Gone } from './Gone';
+import '../../icons';
 
 /* Order more prints (/prints, under You): pick, Order, one yes, then thirty seconds to undo before it goes. The order that waits is
  * held outside the screen, in portal/printOrder.js (decision 43): leaving Order more prints, or the whole page, still sends it, an app

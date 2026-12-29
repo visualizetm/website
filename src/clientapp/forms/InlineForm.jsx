@@ -9,6 +9,7 @@ import { chipWord, cachedView, keepView } from './formsData';
 import { useFormState, UploadingNote } from './formCore';
 import Fields, { useSections } from './Sections';
 import { formStyles } from './forms.styles';
+import '../icons';
 
 const IF = COPY.clientApp.inlineForm;
 const A = COPY.clientApp.asks;

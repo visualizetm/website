@@ -23,7 +23,8 @@ No em dashes in copy.
 
 `icon` props accept either an Untitled UI component or an icon name string
 from semantics (`'Phone'`, `'Zap'`, `'CalendarCheck01'`); see
-`src/ui/icons.jsx` for the map.
+`src/ui/icons.jsx` for the map (what the client app draws first is in
+`src/ui/Icon.jsx`; the CRM and the Call Room add the rest before they draw).
 
 ---
 

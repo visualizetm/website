@@ -3,9 +3,9 @@ import { safeHref } from '../../lib/safeUrl';
 import { Button } from '../../ui';
 import { CLIENT_COPY as COPY } from '../../shared/clientCopy';
 import { dueWords } from '../../lib/portalApp';
-import { usePortal, usePrimary, Section } from './parts';
+import { usePortal, usePrimary, Part, Section } from './parts';
 import CallCard from './CallCard';
-import NextThing, { LatestFromMe, StatusCards } from './NextThing';
+import NextThing, { LatestFromMe, SeeUpdates, StatusCards } from './NextThing';
 import { PracticeNext, TourCard } from '../tour/Tour';
 
 /* Home (portal next, docs/portal-approved/SPEC.md section 4). The frame (PortalApp) draws the greeting and the one line under it;
@@ -20,6 +20,7 @@ import { PracticeNext, TourCard } from '../tour/Tour';
  * `only` (the portal builder) draws one module's card inside a page Rob built: needs_you is the next thing in his place, meetings
  * and book are the call card, planner is what waits on Posts. */
 const C = COPY.clientApp.portal;
+const N = COPY.clientApp.now;
 
 /** Urgency in words lives in src/lib/portalApp.js (`dueWords`), shared with Money so a day reads the same everywhere. */
 export { dueWords };
@@ -48,9 +49,9 @@ export default function Home({ only = null }) {
   }
   return (
     <div className="pa-grid pa-home hm" data-home="grid">
-      <div className="pa-gi" data-span="2">{tour?.card && <TourCard />}{tour?.item ? <PracticeNext /> : <NextThing items={needs} />}</div>
-      {!tour?.card && <div className="pa-gi hm-side" data-span="1"><StatusCards /></div>}
-      <div className="pa-gi" data-span="2"><LatestFromMe /></div>
+      <div className="pa-gi" data-span="2">{tour?.card && <TourCard />}<Part title={N.nextThing}>{tour?.item ? <PracticeNext /> : <NextThing items={needs} />}</Part></div>
+      {!tour?.card && <div className="pa-gi hm-side" data-span="1"><Part title={N.atAGlance}><StatusCards /></Part></div>}
+      <div className="pa-gi" data-span="2"><Part title={N.latest} more={<SeeUpdates />}><LatestFromMe /></Part></div>
     </div>
   );
 }

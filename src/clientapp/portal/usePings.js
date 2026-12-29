@@ -20,7 +20,8 @@ const keyBytes = (b64) => { const pad = '='.repeat((4 - (b64.length % 4)) % 4); 
 const worker = () => Promise.race([navigator.serviceWorker.ready, new Promise(r => setTimeout(() => r(null), 3000))]);
 
 export function usePings({ say = 'note' } = {}) {
-  const { post, toast, inert } = usePortal();
+  const { post, toast, inert, reload, byId } = usePortal();
+  const none = Number(byId?.notifications?.devices ?? 1) === 0; // I hold no phone of theirs: a new code signed every one of them out
   const [on, setOn] = useState(false);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState('');
@@ -31,9 +32,9 @@ export function usePings({ say = 'note' } = {}) {
   useEffect(() => {
     if (!supported || inert) return undefined;
     let alive = true;
-    navigator.serviceWorker.ready.then(reg => reg.pushManager.getSubscription()).then(sub => { if (alive && sub) setOn(true); }).catch(() => {});
+    navigator.serviceWorker.ready.then(reg => reg.pushManager.getSubscription()).then(sub => { if (alive && sub && !none) setOn(true); }).catch(() => {});
     return () => { alive = false; };
-  }, [supported, inert]);
+  }, [supported, inert, none]);
   /* Each answers [the switch, the words, whether it is good news]. */
   const turnOn = async () => {
     const perm = await Notification.requestPermission();
@@ -59,7 +60,7 @@ export function usePings({ say = 'note' } = {}) {
     setBusy(true); setNote('');
     const [next, words, good] = await (on ? turnOff() : turnOn()).catch(() => [on, P.failed]);
     if (!live.current) return;
-    setBusy(false); setOn(next);
+    setBusy(false); setOn(next); if (good) reload?.(); // the count of their phones moved with it
     if (say === 'toast') toast[good ? 'success' : 'info'](words); else setNote(words);
   };
   return { on, busy, supported, toggle, note };

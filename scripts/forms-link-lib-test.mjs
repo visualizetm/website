@@ -239,8 +239,8 @@ console.log('plannerSendLink: the link a client opens their posts with');
 /* The form while they answer it: the app's own hooks (useFormState, useDraftSave), run by scripts/hook-run.mjs on a clock run by hand. */
 const F = await hooks({ root: ROOT,
   from: { 'src/clientapp/forms/formCore.jsx': ['useFormState'], 'src/clientapp/forms/formsData.js': ['dueOf', 'chipWord', 'keptDraft', 'keepDraft'], 'src/clientapp/memory.js': ['memo', 'forget'], 'src/clientapp/portal/NextThing.jsx': ['useGoHome'] },
-  stubs: { '/ui$': ['useToast', 'Card', 'SkeletonBlock', 'SkeletonText', 'motionReduced', 'Input', 'Textarea', 'Checkbox', 'Chip', 'Button', 'IconButton', 'Icon'],
-    '(^\\./parts|/portal/parts)$': ['usePortal', 'usePrimary', 'OverrideCtx', 'BizBadge', 'SegBar', 'bpStyle'], '^\\./CallCard$': ['useCall'] } });
+  stubs: { '/ui$': ['useToast', 'Card', 'SkeletonBlock', 'SkeletonText', 'motionReduced', 'Input', 'Textarea', 'Checkbox', 'Chip', 'Button', 'IconButton', 'Icon', 'addIcons'],
+    '(^\\./parts|/portal/parts)$': ['usePortal', 'usePrimary', 'OverrideCtx', 'BizBadge', 'SegBar', 'bpStyle', 'PartFailed', 'Part', 'Skel'], '^\\./CallCard$': ['useCall'] } });
 const Q = (id, type = 'long') => ({ id, type, label: id, required: false });
 const OPEN = () => ({ form: { id: 'f1', mode: 'collect', fields: [Q('a1'), Q('ph', 'file')] }, draft: { groups: [{ a1: 'old' }] } });
 const SENT = () => ({ form: { id: 'f1', mode: 'collect', fields: [Q('a1'), Q('a2')] }, sent: { groups: [{ a1: 'one', a2: 'two' }] } });

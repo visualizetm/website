@@ -1,8 +1,10 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
-import { Avatar, Card, Icon, iconFor, SkeletonBlock, SkeletonText } from '../../ui';
+import { Avatar, Button, Card, ErrorBoundary, Icon, iconFor, SkeletonBlock } from '../../ui';
 import { safeHref } from '../../lib/safeUrl';
 import { normalizeBrandColor, luminance } from '../../shared/color';
 import { initialsOf, splitMoney } from '../../lib/portalApp';
+import { CLIENT_COPY as COPY } from '../../shared/clientCopy';
+import { SHAPES } from '../skelShapes';
 
 /* The portal app's shared pieces (portal revamp): the context every screen reads, the client mark, the section card, the
  * skeletons. Kit pieces only (src/ui), --v-* tokens only (portal.styles.js). */
@@ -103,12 +105,39 @@ export function RowLink({ href, onClick, icon, title, line, trailing, className 
   return <div className={`pa-row pa-row--static ${className}`.trim()} {...rest}>{inner}</div>;
 }
 
-/** A screen's skeleton: the shape of its sections, so nothing jumps when they land. */
-export function ScreenSkeleton({ blocks = 3, hello = false }) {
+/** One part of a page that did not load, in its own place, with its own way to try again. `more` is the link its head always has. */
+export function PartFailed({ title = '', more = null, onRetry }) {
+  const { reload } = usePortal();
   return (
-    <div className="pa-skel" aria-busy="true" aria-label="Loading" role="status">
-      {hello && <><SkeletonBlock width="60%" height={34} /><SkeletonBlock width="80%" height={16} /></>}
-      {Array.from({ length: blocks }, (_, i) => <Card key={i} className="pa-sec"><SkeletonBlock width="40%" height={18} /><SkeletonText lines={2} /><SkeletonBlock width={140} height={44} radius="var(--v-radius-md)" /></Card>)}
+    <Card as="section" className="pa-sec" aria-label={title || COPY.clientApp.now.partFailed} data-part-failed="true">
+      {title && <div className="pa-sec-head"><h2 className="pa-sec-h">{title}</h2>{more}</div>}
+      <p className="pa-line" role="status">{COPY.clientApp.now.partFailed}</p>
+      <div className="pa-actions"><Button variant="secondary" onClick={() => { onRetry?.(); reload(); }}>{COPY.clientApp.now.tryAgain}</Button></div>
+    </Card>
+  );
+}
+
+/** One card on its own feet: if it breaks, it alone says so and the rest of the page stays (SPEC section 8). Try again asks the door
+ *  again, and any new answer draws the card anew. */
+function Broken({ title, more, reset }) {
+  const { door } = usePortal();
+  const on = useRef(door);
+  useEffect(() => { if (on.current !== door) reset(); }, [door, reset]);
+  return <PartFailed title={title} more={more} />;
+}
+export const Part = ({ title = '', more = null, children }) => <ErrorBoundary label={title || 'a part of the page'} fallback={(_, reset) => <Broken title={title} more={more} reset={reset} />}>{children}</ErrorBoundary>;
+
+/** A page's own shape while it loads (src/clientapp/skelShapes.js: home, posts or rows), and after five seconds the line that says why
+ *  it takes long. The page's first markup draws the same boxes before the app is here, so nothing moves when this takes over. */
+const draw = (n, i) => (!n.as ? <SkeletonBlock key={i} width={n.w} height={n.h} radius={n.r} />
+  : n.as === 'c' ? <Card key={i} className="sk-c" style={{ padding: 'var(--v-space-4)' }}>{n.kids.map(draw)}</Card>
+    : <div key={i} className={`sk-${n.as}`}>{n.kids.map(draw)}</div>);
+export function Skel({ shape = 'rows', slow = false, only = 0 }) {
+  const boxes = SHAPES[shape] || SHAPES.rows;
+  return (
+    <div className="pa-stack" data-skeleton={shape}>
+      <div className={`pa-skel sk sk--${shape}`} aria-busy="true" aria-label={COPY.clientApp.waits.loading} role="status">{(only ? boxes.slice(0, only) : boxes).map(draw)}</div>
+      {slow && <p className="pa-line sk-slow" role="status">{COPY.clientApp.waits.slow}</p>}
     </div>
   );
 }
