@@ -380,7 +380,7 @@ export const SCREENS = [
       { ...base, id: 'mkt-portal-open-rows', label: 'Money on its way: its own shape', act: opens(never, '[data-skeleton="rows"]', { path: '/app/money' }), needs: '[data-skeleton="rows"]' },
       { ...base, id: 'mkt-portal-open-slow', label: 'five seconds in: why it takes so long', act: opens(never, 'text=Still loading', { path: '/app/money' }), needs: 'text=Still loading' },
       { ...base, id: 'mkt-portal-open-failed', label: 'a page that did not load: what happened and Try again', act: opens((r) => r.fulfill({ status: 500, contentType: 'application/json', body: '{}' }), '[data-page-failed]', { path: '/app/money' }), needs: '[data-page-failed]' },
-      { ...base, id: 'mkt-portal-open-part', label: 'one part that did not load, the rest of Home fine', act: opens(said(d => { d.feed = [null]; }), '[data-part-failed]'), needs: '[data-part-failed]' },
+      { ...base, id: 'mkt-portal-open-part', label: 'one part that did not load, the rest of Home fine', act: opens(said(d => { d.cards = d.cards.filter(c => c.id !== 'home'); }), '[data-part-failed]'), needs: '[data-part-failed]' },
     ];
   })(),
   { id: 'mkt-portal-needs-main', screen: 'Client portal (marketing)', label: 'Needs you from All businesses', path: '/app/needs', session: false, static: true, marketing: true, app: true, client: 'prtlACCTtoken0123456789abcd' },
