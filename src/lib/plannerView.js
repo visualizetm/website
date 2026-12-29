@@ -328,13 +328,15 @@ export function monthDot(item) {
 }
 /** The dots under Posts and Ads in the month view: the day's items of that segment, at most four. */
 export const monthDots = (items, key, seg = 'posts') => itemsOn(items, key).filter(i => kindOf(i) === (seg === 'ads' ? 'ad' : 'post')).map(monthDot).slice(0, DOT_MAX);
+/** The day of a stamp on their own calendar: marked up at 9 PM in New York is that evening, not the next day in London. */
+const stampDay = (at) => { const d = new Date(at || NaN); return Number.isNaN(d.getTime()) ? '' : dayKey(d); };
 /** What a post's page says at its foot, as one key and the short date when it is one: the words live in COPY.planner.post.foot. */
 export function footOf(item) {
   const s = item?.status || 'making';
   if (kindOf(item) === 'ad' && s !== 'review') return { id: s === 'finished' ? 'adDone' : 'ad', date: '' };
   if (s === 'review') return { id: 'needs', date: '' };
   if (s === 'approved') return { id: 'approved', date: shortDate(item?.date) };
-  if (s === 'posted') return { id: 'posted', date: shortDate(String(item?.postedAt || '').slice(0, 10)) || shortDate(item?.date) };
+  if (s === 'posted') return { id: 'posted', date: shortDate(stampDay(item?.postedAt)) || shortDate(item?.date) };
   return { id: item?.clientNote ? 'changes' : 'making', date: '' };
 }
 /** How a review went: how many got a yes and how many went back, from the answers in order. */

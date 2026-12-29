@@ -211,6 +211,15 @@ export function IgPost({ item, client, draft = null, onSlide, words = true }) {
   );
 }
 
+/** The arrow keys move between the choices of a radio group drawn as rows or chips; Space or Enter picks the one with focus. */
+export const radioKeys = (e) => {
+  const d = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key];
+  const all = d ? [...e.currentTarget.querySelectorAll('[role="radio"]')] : [];
+  const i = all.indexOf(document.activeElement);
+  if (i < 0) return;
+  e.preventDefault();
+  all[(i + d + all.length) % all.length].focus();
+};
 /** The segmented control (the kit's SegmentedControl look): a radio group of 44px options, a `count` after the label, quieter. */
 export function Segmented({ label, options, value, onChange, full = false }) {
   const refs = useRef([]);

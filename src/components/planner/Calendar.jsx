@@ -2,7 +2,7 @@ import { useState } from 'react';
 import DotsHorizontal from '@untitled-ui/icons-react/build/esm/DotsHorizontal';
 import Check from '@untitled-ui/icons-react/build/esm/Check';
 import { COPY } from '../../shared/copy';
-import { Segmented, Sheet, Empty, ErrorBox, Skeleton } from './parts';
+import { Segmented, Sheet, Empty, ErrorBox, Skeleton, radioKeys } from './parts';
 import { MonthBar, MonthGrid, Feed, CalRow } from './Plan';
 import { calendarRows, calendarCounts, kindOf } from '../../lib/plannerView';
 
@@ -61,7 +61,7 @@ export default function CalendarView({ items, month, monthState = 'ready', today
                 )}
       {menu && (
         <Sheet title={K.views} onClose={() => setMenu(false)}>
-          <ul className="pl-setrows" role="radiogroup" aria-label={K.views}>
+          <ul className="pl-setrows" role="radiogroup" aria-label={K.views} onKeyDown={radioKeys}>
             {VIEWS.map(v => (
               <li key={v} role="none"><button type="button" role="radio" aria-checked={picked === v} className="pl-setrow" onClick={() => pick(v)}>
                 <span className="pl-setrow-name">{K.view[v]}</span>{picked === v && <Check width={18} height={18} aria-hidden="true" />}

@@ -140,6 +140,15 @@ function Portal({ api = '/api/portal', base = '', root = base, hasMain = false, 
   /* A screen opened by a tap starts at its top; the browser puts the scroll back itself on a Back. */
   useLayoutEffect(() => { if (navType !== 'POP') window.scrollTo(0, 0); }, [location.key, navType]);
 
+  /* The control they pressed left with its page: focus goes to the new page, so a screen reader says where they are and Tab starts there.
+     A screen that puts the focus somewhere itself has done it by now. */
+  const was = useRef(rel);
+  useEffect(() => {
+    if (was.current === rel) return;
+    was.current = rel;
+    if (!document.activeElement || document.activeElement === document.body) document.querySelector('.pa-main')?.focus({ preventScroll: true });
+  }, [rel]);
+
   /* The session is gone (a 401 from any read or write): nothing this person read stays in memory, then Sign in. */
   const signedOff = useCallback(() => { forget(); if (onSignIn) onSignIn(); else setState('expired'); }, [onSignIn]);
   /* A payment landed since their last visit: thank them as the answer that says so arrives, never from the kept copy on the way
@@ -154,7 +163,7 @@ function Portal({ api = '/api/portal', base = '', root = base, hasMain = false, 
         if (r.status === 401) { signedOff(); return; }
         if (r.status === 404) { LAST.delete(api); setState('expired'); return; }
         if (!r.ok) { if (!had) setState('failed'); return; }
-        const d = await r.json(); if (!readOnly) LAST.set(api, d); LAST_AT.set(api, new Date().toISOString()); setData(d); setState('ready'); thank(d);
+        const d = await r.json(); if (!live) return; if (!readOnly) LAST.set(api, d); LAST_AT.set(api, new Date().toISOString()); setData(d); setState('ready'); thank(d);
       })
       .catch(() => { if (live && !had) setState('failed'); });
     return () => { live = false; };
@@ -170,6 +179,7 @@ function Portal({ api = '/api/portal', base = '', root = base, hasMain = false, 
   useEffect(() => { if (!focused || sheet) return undefined; const k = (e) => { if (e.key === 'Escape' && !e.defaultPrevented) back(); }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, [focused, sheet, back]);
 
   const reload = useCallback(() => setGen(g => g + 1), []);
+  const [pulls, setPulls] = useState(0); // pulls to refresh, for a page that reads a door of its own (Posts)
   /** Rob's preview: the toast a write control shows there (verb from previewVerbKey's keys), naming her by first name. */
   const first = data?.client?.firstName || '';
   const inert = useCallback((verb) => { toast.info(PV.toast(first, PV.verbs[verb] || PV.verbs.send)); }, [toast, first]);
@@ -219,8 +229,8 @@ function Portal({ api = '/api/portal', base = '', root = base, hasMain = false, 
     const next = { ...was, title: String(title || ''), line: line === undefined ? was.line : String(line || '') };
     return was === s && next.title === s.title && next.line === s.line ? s : next;
   }), []);
-  const ctx = useMemo(() => ({ api, plannerApi, bizId, data: view, door: data, client: data?.client || {}, groups, byId: groups.byId, needs: Array.isArray(needs) ? needs : null, counts, readOnly, inert: readOnly ? inert : null, go, goApp, back, post, reload, openSheet, toast, settingsPath, onSignedOut, tasksState, wide, screen: route.screen, setTitle, ready: state === 'ready' && !!data }),
-    [api, plannerApi, bizId, view, data, groups, needs, counts, readOnly, inert, go, goApp, back, post, reload, openSheet, toast, settingsPath, onSignedOut, tasksState, wide, route.screen, setTitle, state]);
+  const ctx = useMemo(() => ({ api, plannerApi, bizId, data: view, door: data, client: data?.client || {}, groups, byId: groups.byId, needs: Array.isArray(needs) ? needs : null, counts, readOnly, inert: readOnly ? inert : null, go, goApp, back, post, reload, openSheet, toast, settingsPath, onSignedOut, tasksState, wide, pulls, screen: route.screen, setTitle, ready: state === 'ready' && !!data }),
+    [api, plannerApi, bizId, view, data, groups, needs, counts, readOnly, inert, go, goApp, back, post, reload, openSheet, toast, settingsPath, onSignedOut, tasksState, wide, pulls, route.screen, setTitle, state]);
 
   /* A computer (1024 and up): the sidebar replaces the pill and the Fab, and a business shows the account's other businesses.
      A business read does not carry them, so the Main portal's read is used (the one already in memory, else one read). */
@@ -244,7 +254,7 @@ function Portal({ api = '/api/portal', base = '', root = base, hasMain = false, 
   const primary = brandPrimary(brand);
   /* Pull to refresh on every page of the menu, in Rob's preview too (it only reads again). */
   const atHome = !focused && tab === tabs[0].id;
-  const pull = usePullRefresh(!focused && state === 'ready', reload);
+  const pull = usePullRefresh(!focused && state === 'ready', () => { reload(); setPulls(n => n + 1); });
   /* The bar at the bottom of a focused screen: under the page on a phone, stuck under the column on a computer. Its height goes on
      the root, so the page's last line and a message stay clear of it whatever the bar holds. */
   const [slot, setSlot] = useState(null);
@@ -333,7 +343,7 @@ function Portal({ api = '/api/portal', base = '', root = base, hasMain = false, 
           )}
           {!online && <p className="pa-offline" role="status">{offlineLine(LAST_AT.get(api))}</p>}
           <BarSlotCtx.Provider value={focused ? slot : null}>
-          <main key={route.replace || rel} className="pa-main" aria-label={pageWord}>
+          <main key={route.replace || rel} className="pa-main" tabIndex={-1} aria-label={pageWord}>
             {focused && wide && (
               <div className="pa-focus-top">
                 <Button variant="ghost" icon="ArrowLeft" onClick={back} className="pa-back pa-back--word">{S.back}</Button>

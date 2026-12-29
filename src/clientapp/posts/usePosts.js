@@ -18,7 +18,10 @@ import { mergeItems, reviewQueue, thisMonth, todayKey, shiftMonth, whenOf, isPos
 const STALE_MS = 60 * 1000; // a page opened again within a minute draws what it has and asks nothing
 const EMPTY = Object.freeze({ state: 'loading', month: '', months: {}, monthAt: {}, failed: {}, gone: {}, client: null, suggestions: [], waiting: null, near: null, rev: 0, ui: {} });
 const SUBS = new Map(); // door -> the screens listening
-const FLIGHT = new Map(); // door and query -> the request under way
+/* What belongs to the person signed in now. forget() empties it with everything else, so a read that comes back after they signed out
+ * finds another key (or none) and is dropped, and the next person never joins a request the last one started. */
+const whose = () => { const m = memo('posts'); if (!m.has(WHO)) m.set(WHO, { flight: new Map() }); return m.get(WHO); };
+const WHO = Symbol('who');
 
 const snap = (door) => memo('posts').get(door) || EMPTY;
 const put = (door, patch) => {
@@ -64,15 +67,16 @@ export default function usePosts({ api = '/api/planner', biz = '', readOnly = fa
   /** One GET, shared while it runs: { ok, status, data }. */
   const ask = useCallback((q) => {
     const key = `${door} ${q}`;
-    if (!FLIGHT.has(key)) {
-      FLIGHT.set(key, (async () => {
+    const me = whose(); const { flight } = me;
+    if (!flight.has(key)) {
+      flight.set(key, (async () => {
         try {
           const r = await fetch(join(door, q), { cache: 'no-store', credentials: 'same-origin' });
           return { ok: r.ok, status: r.status, data: r.ok ? await r.json() : null };
         } catch { return { ok: false, status: 0, data: null }; }
-      })().finally(() => FLIGHT.delete(key)));
+      })().then(r => { flight.delete(key); return whose() === me ? r : { ok: false, status: 0, data: null, gone: true }; }));
     }
-    return FLIGHT.get(key);
+    return flight.get(key);
   }, [door]);
   /* An answer into memory. A decision made while it was on its way wins: that answer is older than what they just did. */
   const keep = useCallback((d, m) => put(door, (was) => ({
@@ -81,18 +85,19 @@ export default function usePosts({ api = '/api/planner', biz = '', readOnly = fa
     months: { ...was.months, [d.month || m]: Array.isArray(d.posts) ? d.posts : [] },
     monthAt: { ...was.monthAt, [d.month || m]: Date.now() }, failed: { ...was.failed, [d.month || m]: false },
   })), [door]);
-  const load = useCallback(async (m = '', again = true) => {
+  const load = useCallback(async (m = '') => {
     const want = m || snap(door).month || thisMonth();
     const rev = snap(door).rev;
     if (snap(door).state !== 'ready') put(door, { state: 'loading' });
     const r = await ask(`month=${encodeURIComponent(want)}`);
+    if (r.gone) return r;
     if (r.status === 401) { now.current.onSignIn?.(); return r; }
     if (r.ok && r.data) {
-      if (snap(door).rev !== rev && again) return load(want, false);
+      if (snap(door).rev !== rev) return load(want);
       keep(r.data, want);
       return r;
     }
-    if (r.status === 404) put(door, { state: 'dead' }); // the planner itself is off: a month is never missing on its own
+    if (r.status === 404) { put(door, { state: 'dead' }); now.current.onChange?.('off'); } // the planner itself is off (a month is never missing on its own): the portal reads again and Posts leaves the menu
     else if (snap(door).state !== 'ready') put(door, { state: 'error' });
     else put(door, (was) => ({ failed: { ...was.failed, [want]: true } }));
     return r;
@@ -100,6 +105,7 @@ export default function usePosts({ api = '/api/planner', biz = '', readOnly = fa
   /** One post nothing here has (a link from a push, any month): its own month comes with it. Gone is a line, never a dead page. */
   const find = useCallback(async (id) => {
     const r = await ask(`post=${encodeURIComponent(id)}`);
+    if (r.gone) return;
     if (r.status === 401) { now.current.onSignIn?.(); return; }
     if (r.ok && r.data) { keep(r.data, String(r.data.month || '')); if (!mergeItems(r.data.posts, r.data.waiting, r.data.near).some(p => p.id === id)) put(door, (was) => ({ gone: { ...was.gone, [id]: true } })); return; }
     if (r.status !== 404) { put(door, (was) => ({ state: was.state === 'ready' ? 'ready' : 'error', failed: { ...was.failed, [`post ${id}`]: true } })); return; }
@@ -122,7 +128,7 @@ export default function usePosts({ api = '/api/planner', biz = '', readOnly = fa
   useEffect(() => {
     if (wantPost) { find(post); return; }
     if (post && s.state === 'ready') return; // a post's page has all it needs
-    if (!failed && Date.now() - at > STALE_MS) load(month);
+    if (Date.now() - at > STALE_MS) load(month); // a read that failed last time is asked again: one bad minute never keeps old posts up
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [door, month, post, wantPost]);
 
@@ -148,7 +154,9 @@ export default function usePosts({ api = '/api/planner', biz = '', readOnly = fa
   /** One decision on a post: 'ok', or why it did not land: 'stale' (it is not waiting any more, or it is gone; the list is read
    *  again), 'limit', 'invalid', 'preview', 'failed'. */
   const decide = useCallback(async (it, action, extra = {}) => {
+    const me = whose();
     const r = await write({ postId: it.id, action, ...extra });
+    if (whose() !== me) return 'failed';
     if (r.preview) return 'preview';
     if (r.ok) {
       const set = DECIDED[action]?.(extra) || {};
@@ -161,7 +169,9 @@ export default function usePosts({ api = '/api/planner', biz = '', readOnly = fa
   }, [door, write, load]);
   /** An idea: true once it is in, 'preview' in Rob's preview, else the status it failed with. */
   const suggest = useCallback(async (fields) => {
+    const me = whose();
     const r = await write({ action: 'suggest', ...fields });
+    if (whose() !== me) return 401;
     if (r.preview) return 'preview';
     if (!r.ok) return r.status || 500;
     const idea = r.data?.suggestion || { id: `tmp${Date.now()}`, kind: fields.kind, subject: fields.subject, goal: fields.goal, status: 'new', note: '', createdAt: new Date().toISOString(), seen: false, made: false };
@@ -171,7 +181,7 @@ export default function usePosts({ api = '/api/planner', biz = '', readOnly = fa
 
   const setMonth = useCallback((m) => put(door, { month: m }), [door]);
   const shift = useCallback((by) => put(door, (was) => ({ month: shiftMonth(was.month || thisMonth(), by) })), [door]);
-  const setUi = useCallback((patch) => put(door, (was) => ({ ui: { ...was.ui, ...patch } })), [door]);
+  const setUi = useCallback((patch) => put(door, (was) => ({ ui: { ...was.ui, ...(typeof patch === 'function' ? patch(was.ui) : patch) } })), [door]);
   const setAlerts = useCallback((alerts) => put(door, (was) => ({ client: was.client ? { ...was.client, alerts } : was.client })), [door]);
 
   const queue = useMemo(() => reviewQueue(all), [all]);

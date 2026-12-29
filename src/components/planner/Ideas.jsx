@@ -5,7 +5,7 @@ import Plus from '@untitled-ui/icons-react/build/esm/Plus';
 import Send01 from '@untitled-ui/icons-react/build/esm/Send01';
 import XClose from '@untitled-ui/icons-react/build/esm/XClose';
 import { COPY } from '../../shared/copy';
-import { Empty, Sheet } from './parts';
+import { Empty, Sheet, radioKeys } from './parts';
 import { ideaProgress, shortDate } from '../../lib/plannerView';
 import { SUGGESTION_GOALS } from '../../shared/semantics';
 import { cloudinaryEnabled, uploadToCloudinary, ACCEPT_ATTR } from '../../lib/cloudinary';
@@ -65,7 +65,7 @@ export function IdeaSheet({ onSend, onClose, onPhotos = null }) {
     )}>
       <label className="v-sr-only" htmlFor="pl-idea-text">{S.title}</label>
       <div className="pl-textbox"><textarea id="pl-idea-text" ref={boxRef} className="pl-textarea pl-idea-text" rows={5} maxLength={1000} value={text} placeholder={S.placeholder} onChange={(e) => { setText(e.target.value.slice(0, 1000)); if (error) setError(''); }} /></div>
-      <div className="pl-chips" role="radiogroup" aria-label={S.what}>
+      <div className="pl-chips" role="radiogroup" aria-label={S.what} onKeyDown={radioKeys}>
         {['post', 'video'].map(k => (
           <button key={k} type="button" role="radio" aria-checked={kind === k} className={`pl-chip${kind === k ? ' is-on' : ''}`} onClick={() => setKind(k)}>
             {kind === k && <Check width={16} height={16} aria-hidden="true" />}{S.kinds[k]}
