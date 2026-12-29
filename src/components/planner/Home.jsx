@@ -9,8 +9,9 @@ import { weekDots, dayTone, readyToPost, rowWhen, shortTitle, shortDate, itemsOn
  * red dot while a day needs them, green when it is approved). Posts inside the portal draws these pieces with the ideas and the
  * calendar beside them; the standalone page's Home draws them under its hello. My welcome is last on either. */
 
-export function ReviewButton({ n, onReview }) {
-  return n > 0 ? <button type="button" className="pl-btn pl-btn--lg pl-btn--full pl-review-now" onClick={onReview}>{COPY.planner.home.reviewN(n)}</button> : null;
+/** quiet: another button on the page is the filled one right now. */
+export function ReviewButton({ n, onReview, quiet = false }) {
+  return n > 0 ? <button type="button" className={`pl-btn pl-btn--lg pl-btn--full pl-review-now${quiet ? ' pl-btn--secondary' : ''}`} onClick={onReview}>{COPY.planner.home.reviewN(n)}</button> : null;
 }
 
 export function ReadyToPost({ items, today, onOpen }) {

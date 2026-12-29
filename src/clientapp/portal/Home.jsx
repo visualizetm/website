@@ -6,6 +6,7 @@ import { dueWords } from '../../lib/portalApp';
 import { usePortal, usePrimary, Section } from './parts';
 import CallCard from './CallCard';
 import NextThing, { LatestFromMe, StatusCards } from './NextThing';
+import { PracticeNext, TourCard } from '../tour/Tour';
 
 /* Home (portal next, docs/portal-approved/SPEC.md section 4). The frame (PortalApp) draws the greeting and the one line under it;
  * Home is, in this order: the one next thing, at most three small cards with no action in any, and Latest from me. Everything else
@@ -13,7 +14,8 @@ import NextThing, { LatestFromMe, StatusCards } from './NextThing';
  * from the portal's one read. A part with nothing to show is not drawn. On a computer the small cards stand to the right of the
  * next thing, and Latest from me is under it.
  *
- * lead is the walkthrough's place: a card above the next thing, whose own button is then the screen's filled one (quiet).
+ * While the walkthrough is offered its card stands above the next thing, whose button is then a quiet one, and the small cards wait
+ * until it is under way. Its practice item takes the next thing's place for as long as that step is on Home.
  *
  * `only` (the portal builder) draws one module's card inside a page Rob built: needs_you is the next thing in his place, meetings
  * and book are the call card, planner is what waits on Posts. */
@@ -38,16 +40,16 @@ function PlannerCard() {
   );
 }
 
-export default function Home({ only = null, lead = null }) {
-  const { needs } = usePortal();
+export default function Home({ only = null }) {
+  const { needs, tour } = usePortal();
   if (only) {
     const show = (...ids) => ids.some(i => only.includes(i));
     return <div className="pa-stack">{show('needs_you') && <NextThing items={needs} />}{show('meetings', 'book') && <CallCard />}{show('planner') && <PlannerCard />}</div>;
   }
   return (
     <div className="pa-grid pa-home hm" data-home="grid">
-      <div className="pa-gi" data-span="2">{lead}<NextThing items={needs} quiet={!!lead} /></div>
-      <div className="pa-gi hm-side" data-span="1"><StatusCards /></div>
+      <div className="pa-gi" data-span="2">{tour?.card && <TourCard />}{tour?.item ? <PracticeNext /> : <NextThing items={needs} />}</div>
+      {!tour?.card && <div className="pa-gi hm-side" data-span="1"><StatusCards /></div>}
       <div className="pa-gi" data-span="2"><LatestFromMe /></div>
     </div>
   );

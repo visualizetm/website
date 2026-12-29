@@ -12,8 +12,9 @@ export const usePortal = () => useContext(PortalCtx);
  *  its own title, the words under its heading; a section with no `mod` keeps its own title. */
 export const OverrideCtx = createContext(null);
 /** One primary per screen (portal UX fixes): a card block draws its filled button only when its block owns the screen's primary
- *  (OverrideCtx's `primary`, set by Blocks); a tab screen outside a layout keeps its own. */
-export const usePrimary = () => { const ov = useContext(OverrideCtx); return !ov || ov.primary !== false; };
+ *  (OverrideCtx's `primary`, set by Blocks); a tab screen outside a layout keeps its own. While the walkthrough has a button of its
+ *  own to tap (its card, Next step), that is the one, on any page. */
+export const usePrimary = () => { const ov = useContext(OverrideCtx); const app = usePortal(); return !app?.tour?.filled && (!ov || ov.primary !== false); };
 /** The business primary for a button group on a business's colour (Join on Main, Needs you's verb): the brand only when white
  *  reads on it at 4.5:1 (brandPrimary), else nothing and the kit's own primary stands. */
 export const bpStyle = (primary) => (primary ? { '--pa-bp': primary } : undefined);

@@ -59,7 +59,7 @@ const Failed = ({ onRetry }) => <ErrorState title={C().fail.title} description={
 
 /** The page itself. */
 function PostsPage({ posts, onSuggest }) {
-  const { go } = usePortal();
+  const { go, tour } = usePortal();
   const P = C().posts;
   const { all, queue, today, ui, setUi } = posts;
   /* An old link to the ads, or to a day, opens the calendar on them, once: what they pick after that stays. */
@@ -76,7 +76,7 @@ function PostsPage({ posts, onSuggest }) {
   return (
     <div className="po-grid">
       <div className="po-l">
-        <ReviewButton n={n} onReview={review} />
+        <ReviewButton n={n} onReview={review} quiet={!!tour?.filled} />
         {!all.length && posts.monthState !== 'loading' && <OnTheWay />}
         <ReadyToPost items={all} today={today} onOpen={open} />
         {all.length > 0 && <ThisWeek items={all} today={today} day={ui.weekDay || ''} onDay={(weekDay) => setUi({ weekDay })} onOpen={open} />}

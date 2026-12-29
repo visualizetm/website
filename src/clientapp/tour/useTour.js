@@ -153,6 +153,7 @@ export function useTour({ data, state, route, rel, tab, tabs, layout, bizId, rea
     const list = steps || [];
     return {
       card, item, active, showing: card || active,
+      filled: card || (active && s.learned), // its own button is then the screen's one filled button
       step: s.step, learned: s.learned, task: active ? s.task : null,
       line: active ? lineOf(s, { wide, onItem, find }) : '', ring: active ? ringOf(s, { onItem, find }) : '',
       n: Math.max(1, list.indexOf(s.step) + 1), of: list.length, last: !left,

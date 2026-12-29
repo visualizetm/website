@@ -16,6 +16,7 @@ import { pageBlocks, frameNeeds, listTasks, isNextBlock, isCallBlock, formOf, ca
 import Tip, { usePageTip, useDid } from './Tip';
 import { tipDone } from './tipRule';
 import InlineForm from '../forms/InlineForm';
+import { PracticeNext, TourCard } from '../tour/Tour';
 
 /* A page Rob built from blocks (portal builder job, docs/PORTAL-DESIGN.md "The builder"; portal next, docs/portal-approved/SPEC.md
  * section 7): All businesses, and a business portal drawn from a layout. Blocks only draw what the door read; nothing here decides
@@ -65,7 +66,7 @@ const GAP = { gap: 'var(--v-space-4)' };
 
 export default function Blocks({ blocks: all = [] }) {
   const ctx = usePortal();
-  const { data, byId, needs } = ctx;
+  const { data, byId, needs, tour } = ctx;
   const { did } = useDid();
   /* His first tab is Home. It is told by the tab's own list, so the frame passes nothing new. */
   const layout = data?.account ? data.main?.layout : data?.layout;
@@ -75,7 +76,7 @@ export default function Blocks({ blocks: all = [] }) {
   const next = lead || blocks.some(isNextBlock);
   const live = next ? callNext(byId.meetings, Date.now()) : null;
   const taken = next && (live ? !!live.join : (needs || []).length > 0);
-  const owner = taken ? '' : (blocks.find(b => wantsPrimary(b, ctx)) || blocks.find(b => b.type === 'form' && formOf(b, data) && formOf(b, data).state !== 'sent'))?.id || '';
+  const owner = taken || tour?.filled ? '' : (blocks.find(b => wantsPrimary(b, ctx)) || blocks.find(b => b.type === 'form' && formOf(b, data) && formOf(b, data).state !== 'sent'))?.id || '';
   /* One tip on the page (tipRule.js), above the block it is about and in that block's own grid item, so the two come and go together. */
   const tips = blocks.map(b => tipOf(b, { data, byId, did })).filter(Boolean);
   const tipAt = usePageTip(tips);
@@ -86,7 +87,8 @@ export default function Blocks({ blocks: all = [] }) {
      rule), so Rob's preview is exactly what they see. */
   return (
     <div className="pa-stack pa-grid" data-blocks="true" style={GAP}>
-      {lead && <div className="pa-gi" data-span={blockSpan({ type: 'needs' })} data-type="next"><NextThing items={frameNeeds(needs, blocks, data?.forms)} /></div>}
+      {tour?.card && <div className="pa-gi" data-span={blockSpan({ type: 'needs' })} data-type="tour"><TourCard /></div>}
+      {lead && <div className="pa-gi" data-span={blockSpan({ type: 'needs' })} data-type="next">{tour?.item ? <PracticeNext /> : <NextThing items={frameNeeds(needs, blocks, data?.forms)} />}</div>}
       {blocks.map(b => (
         <div key={b.id} className="pa-gi" data-span={blockSpan(b)} data-type={b.type} style={GAP}>
           {tip && tip.id === b.id && <Tip id={tip.id} kind={tip.kind} text={tip.text} done={tip.done} />}
@@ -110,14 +112,16 @@ function tipOf(b, { data, byId, did }) {
 }
 
 function Block({ b, primary }) {
-  const { needs } = usePortal();
+  const { needs, tour } = usePortal();
   if (b.type === 'heading') return <h2 className="pa-bh" data-block={b.type}>{b.title}</h2>;
   if (b.type === 'text') return <p className="pa-btext pa-pre" data-block={b.type}>{b.text}</p>;
   if (b.type === 'divider') return <hr className="pa-div" data-block={b.type} />;
   if (b.type === 'picture') { const src = safeHref(b.url); return src ? <figure className="pa-pic" data-block={b.type}><img src={src} alt={b.title || ''} loading="lazy" decoding="async" />{b.title && <figcaption className="pa-row-line">{b.title}</figcaption>}</figure> : null; }
   if (b.type === 'steps') return <StepsBlock b={b} />;
   if (b.type === 'button') return <ButtonBlock b={b} primary={primary} />;
-  /* His own Needs you is the next thing, in his place, with his title and words over it (decision 49). */
+  /* His own Needs you is the next thing, in his place, with his title and words over it (decision 49). The walkthrough's practice
+     item stands there while its step is on Home. */
+  if (isNextBlock(b) && tour?.item) return <PracticeNext />;
   if (isNextBlock(b)) return <OverrideCtx.Provider value={{ ref: 'needs_you', title: b.title, text: b.text, primary: true }}><div className="pa-cardblock" data-block={b.type} data-ref={b.ref || undefined}><NextThing items={needs} /></div></OverrideCtx.Provider>;
   if (b.type === 'card') return <CardBlock b={b} primary={primary} />;
   if (b.type === 'form') return <FormBlock b={b} primary={primary} />;
