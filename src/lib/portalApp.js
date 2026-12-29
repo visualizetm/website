@@ -439,6 +439,15 @@ export function paidLine(pay, plan) {
   return n === of ? `That's all ${of}.` : `That's ${n} of ${of}.${day ? ` The next one is ${plan.nextAmountText} on ${day}.` : ''}`;
 }
 
+/** The payment that waits: the one on their list. The pay card can hold another (a plan's next payment, while an extra round is past
+ *  due), so it is only read when the list has none. */
+export const payWaiting = (needs, card) => (Array.isArray(needs) ? needs : []).find(n => n?.kind === 'pay') || card || null;
+/** The Pay sheet for a payment on the list: its own amount, day and ways to pay, so the sheet says what the button said. */
+export const payInvoice = ({ label, amountText, methods, due, pastDue, short, n, of, biz } = {}) => ({ label, amountText, methods, due, pastDue, short, n, of, biz });
+/** Whether a payment that just landed may open Done by itself: at the Pay sheet, or on Home or the list with nothing open over it. In
+ *  the middle of anything else it stays the message at the bottom (decision 86: never over something they are typing). */
+export const paidMayOpen = ({ atPay = false, otherSheet = false, screen = '' } = {}) => atPay || (!otherSheet && (!screen || screen === 'home' || screen === 'needs'));
+
 /** The payment they went to make is paid on this read, told by its own row: the same name and day, now paid. The door says `paid` once
  *  only, and an answer that a newer read overtook is never used, so the row is what stays true. */
 export function nowPaid(pay, invoices) {
@@ -454,4 +463,27 @@ export function ownTasks(mine, needs) {
   const rows = (Array.isArray(mine) ? mine : []).filter(t => t && (theirs(t) || t.done || !above.has(String(t.itemId))));
   const rank = (t) => (t.done ? 2 : 0) + (theirs(t) ? 0 : 1);
   return rows.map((t, i) => ({ t, i })).sort((a, b) => rank(a.t) - rank(b.t) || a.i - b.i).map(x => x.t);
+}
+
+/** The files by group, each behind its own project's lock: files already paid for stay open while another project's are not. A group
+ *  that does not say goes by the card's own word. A link is only ever there once its group is open. */
+export function fileGroups(files) {
+  return (Array.isArray(files?.groups) ? files.groups : []).filter(Boolean).map(g => {
+    const open = typeof g.unlocked === 'boolean' ? g.unlocked : files.unlocked === true;
+    return { group: g.group, open, items: (Array.isArray(g.items) ? g.items : []).map(it => ({ label: it.label, href: open && it.url ? safeHref(it.url) : '' })) };
+  });
+}
+
+/** Whether they have Alerts: pings for this phone, or Posts, whose three switches are nowhere else. All businesses always does. */
+export const hasAlerts = (byId, main = false) => !!(main || byId?.notifications || byId?.planner);
+/** Whether Tell me when shows under the ping switch: once a phone of theirs gets pings, this one or another. With my Notifications card
+ *  off nothing says how many do, so it shows. */
+export const tellsWhen = (on, card, main = false) => !!on || Number(card?.devices) > 0 || (!card && !main);
+
+/** What renews on Payments: { active, paused, offer }, one at a time. A plan that is paused is still theirs, so it is named and never
+ *  offered as if it were new; `offer` is whether After launch shows (a delivered project and no plan of theirs). */
+export function monthlyOf(ret, delivered = false) {
+  const r = ret && !ret.locked ? ret : null;
+  const active = r?.mode === 'active' ? r : null; const paused = r?.mode === 'paused' ? r : null;
+  return { active, paused, offer: !!delivered && !active && !paused };
 }

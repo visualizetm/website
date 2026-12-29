@@ -3,13 +3,13 @@ import { Button, Card, Icon, Pill } from '../../ui';
 import { CLIENT_COPY as COPY } from '../../shared/clientCopy';
 import { RETAINERS, money } from '../../shared/pricing';
 import { newYorkDay, payName, payOwed } from '../../shared/portalNeeds';
-import { dayWords } from '../../lib/portalApp';
+import { dayWords, monthlyOf } from '../../lib/portalApp';
 import { usePortal, usePrimary, OverrideCtx, Section, BigMoney, SegBar } from './parts';
 import { FoldCard, FoldRow, QuietLink, hasBlock, shortDay } from './pageParts';
 import Tip from './Tip';
 
 /* Money (portal next, SPEC 6): what they owe, once, with the page's one filled button; then anything else that is due (each row
- * opens its own Pay sheet), the payment plan, what they paid (the newest five, then Show all), what renews every month, and, closed,
+ * opens its own Pay sheet), the payment plan, what they paid (the newest five, then Show all), what renews every month or is paused, and, closed,
  * what I can keep running after launch, its prices read from src/shared/pricing.js. Nothing here marks anything paid: there is no
  * "I paid". A paid row says its day only when the door sends one. A block on a page I built draws one card through `only`. */
 const C = COPY.clientApp.portal;
@@ -166,14 +166,13 @@ export default function Money({ only = null }) {
   const inv = byId.invoices && !byId.invoices.locked ? byId.invoices : null;
   const pay = byId.pay && !byId.pay.locked ? byId.pay : null;
   const plan = byId.plan && !byId.plan.locked ? byId.plan : null;
-  const ret = byId.retainer && !byId.retainer.locked ? byId.retainer : null;
+  const ret = byId.retainer;
+  const { active, paused, offer } = monthlyOf(ret, byId.home?.delivered);
   const today = newYorkDay(Date.now());
   const rows = Array.isArray(inv?.rows) ? inv.rows : [];
   const paidRows = rows.filter(r => r.status === 'paid');
   const { lead, also, later } = owedOf(pay, rows, today, plan);
-  const offer = ret?.mode === 'offer' ? ret : null;
-  const active = ret?.mode === 'active' ? ret : null;
-  const plans = byId.home?.delivered && !active ? (offer ? RETAINERS.filter(r => r.label === offer.name) : RETAINERS) : [];
+  const plans = !offer ? [] : ret?.mode === 'offer' && !ret.locked ? RETAINERS.filter(r => r.label === ret.name) : RETAINERS;
   /* The page's own line says where they stand. On a page I built the head is mine. */
   const owed = lead ? [lead, ...also] : [];
   const line = only || !(inv || pay || plan) ? '' : owed.length ? P.due(owed.length, owed.filter(x => lateOf(x, today)).length) : P.paidUp;
@@ -198,6 +197,7 @@ export default function Money({ only = null }) {
           {retainerLine(active) && <p className="pa-line">{retainerLine(active)}</p>}
         </Section>
       )}
+      {show('retainer') && paused && <Section id="after" title={P.monthly} mod="retainer"><p className="pa-line" data-paused="true">{P.paused(paused.name)}</p></Section>}
       {show('retainer') && plans.length > 0 && (only
         ? <Section id="after" title={P.after} mod="retainer"><AfterPlans plans={plans} /></Section>
         : <FoldCard label={P.after} data-section="after"><FoldRow title={P.after}><div className="pa-infold pa-sec"><AfterPlans plans={plans} /></div></FoldRow></FoldCard>)}

@@ -12,7 +12,7 @@ import Money from './Money';
 import Files from './Files';
 import NextThing, { useOpenNeed } from './NextThing';
 import { CallCard, callDraws, callWants, ApprovalsCard, ROW_CARDS, RowCard, rowDraws } from './BuiltCards';
-import { pageBlocks, frameNeeds, listTasks, isNextBlock, isCallBlock } from './blockRule';
+import { pageBlocks, frameNeeds, listTasks, isNextBlock, isCallBlock, formOf, canPay, nextApproval, buttonDraws } from './blockRule';
 import Tip, { usePageTip, useDid } from './Tip';
 import { tipDone } from './tipRule';
 import InlineForm from '../forms/InlineForm';
@@ -38,29 +38,6 @@ const STATE_PILL = { next: ['Up next', 'neutral'], progress: ['In progress', 'pr
 const STEP_STATE = { done: 'Done', now: 'Happening now', next: 'Coming up' };
 
 /* ── The page ────────────────────────────────────────────────────────────────────────────────────────────────────────────── */
-const formOf = (b, data) => (data?.forms || []).find(x => x.id === b.ref);
-const canPay = (byId) => !!(byId.pay && !byId.pay.locked);
-
-/** The one approval a button of his opens: the first in the list, else the first on the card. */
-const nextApproval = ({ needs, byId }) => (needs || []).find(n => n.kind === 'approval')
-  || (byId.approvals?.items || []).filter(a => a.status === 'pending').map(a => ({ kind: 'approval', ref: a.id }))[0] || null;
-
-/** Whether a button block draws at all: ButtonBlock's own conditions. */
-function buttonDraws(b, ctx) {
-  const { byId, data } = ctx;
-  switch (b.action) {
-    case 'calendly': return !!(safeHref(b.url) || safeHref(byId.book?.url) || byId.book?.live);
-    case 'link': return !!safeHref(b.url);
-    case 'form': case 'message': case 'upload': return true;
-    case 'pay': return canPay(byId);
-    case 'call': case 'text': return !!(b.ref || byId.contact?.sms);
-    case 'request': return !!byId.book?.live;
-    case 'review': return !!byId.review;
-    case 'approve': return !!nextApproval(ctx);
-    case 'business': return (data?.account?.businesses || []).some(x => x.id === b.ref);
-    default: return false;
-  }
-}
 /** Whether a block has anything to show right now. A heading or a line alone is not something to show. */
 function blockDraws(b, ctx) {
   const { byId, data } = ctx;

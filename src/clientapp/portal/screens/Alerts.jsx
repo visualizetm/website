@@ -3,6 +3,7 @@ import { Card, ErrorState, SkeletonBlock, Toggle } from '../../../ui';
 import { CLIENT_COPY as COPY } from '../../../shared/clientCopy';
 import { needsHomeScreenForPush } from '../../device';
 import usePosts from '../../posts/usePosts';
+import { hasAlerts, tellsWhen } from '../../../lib/portalApp';
 import { usePortal } from '../parts';
 import { usePings } from '../usePings';
 import { Gone } from './Gone';
@@ -59,10 +60,10 @@ export default function Alerts() {
   const { on, busy, supported, toggle, note } = usePings();
   const card = byId.notifications || null;
   const businesses = data?.account?.businesses || [];
-  if (!card && !data?.account) return <Gone icon="Bell01" line={COPY.clientApp.screens.noAlerts} />;
+  if (!hasAlerts(byId, !!data?.account)) return <Gone icon="Bell01" line={COPY.clientApp.screens.noAlerts} />;
   const ios = !inert && needsHomeScreenForPush();
   /* What to tell them matters once a phone gets pings: this one, or another of theirs. */
-  const tells = on || Number(card?.devices) > 0;
+  const tells = tellsWhen(on, card, !!data?.account);
   return (
     <div className="pa-stack pa-pg" data-page="alerts">
       <Card as="section" className="pa-sec" aria-label={P.pings} data-section="alerts" data-supported={supported}>

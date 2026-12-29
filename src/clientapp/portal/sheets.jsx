@@ -3,7 +3,7 @@ import { Sheet, Button, Textarea, Input, Chip, Avatar, EmptyState } from '../../
 import { safeHref } from '../../lib/safeUrl';
 import { CLIENT_COPY as COPY } from '../../shared/clientCopy';
 import { newYorkDay } from '../../shared/portalNeeds';
-import { changeAreas, roundLine, smsLink, mailLink, nowPaid, paidLine, payLine } from '../../lib/portalApp';
+import { changeAreas, roundLine, smsLink, mailLink, nowPaid, paidLine, paidMayOpen, payLine } from '../../lib/portalApp';
 import { memo } from '../memory';
 import { usePortal, copyText } from './parts';
 import { OpenTimes } from './CallCard';
@@ -156,13 +156,13 @@ const OTHER = ['zelle', 'cashapp', 'venmo'];
 /* A card payment happens on Stripe, outside the app, and the portal learns of it on a later read (decision 65). So a tap on the card
  * button is remembered for half an hour, coming back to the app reads the portal again (three times, because Stripe can take a few
  * seconds to tell me), and the read that says it landed, or whose own row for it is paid now, opens Done: only while they are still at the Pay sheet, on a page or on the
- * list, never over something they are writing. Anywhere else it stays the message at the bottom. */
+ * list with no other sheet open, never over something they are writing. Anywhere else it stays the message at the bottom. */
 const PAID = memo('paid');
 const TRY_MS = 30 * 60e3;
 const AGAIN = [0, 5e3, 15e3];
-function usePaidLanding(atPay, onClose) {
+function usePaidLanding(atPay, otherSheet, onClose) {
   const { door, byId, api, client, screen, reload, go } = usePortal();
-  const calm = atPay || !screen || screen === 'home' || screen === 'needs'; // never over something they are in the middle of
+  const calm = paidMayOpen({ atPay, otherSheet, screen }); // never over something they are in the middle of
   useEffect(() => {
     let timers = [];
     const stop = () => { timers.forEach(clearTimeout); timers = []; };
@@ -192,9 +192,9 @@ function usePaidLanding(atPay, onClose) {
 /* Pay (portal builder, the spec's sheet): the amount at 34px and the invoice line, one primary "Pay with card or Apple Pay",
  * then a row each for Zelle, Cash App and Venmo (Open when there is a link, Copy for the handle) and the line that I mark those
  * paid when they land. There is no "I paid" control. */
-function PaySheet({ open, onClose, invoice }) {
+function PaySheet({ open, onClose, invoice, otherSheet }) {
   const { api, door, byId, toast, data, client, inert } = usePortal();
-  usePaidLanding(open, onClose);
+  usePaidLanding(open, otherSheet, onClose);
   /* Rob's preview: a pay link is a write, so it shows the pay toast and never opens (a middle click included). */
   const payLink = inert ? { onClick: (e) => { e.preventDefault(); inert('pay'); }, onAuxClick: (e) => e.preventDefault() } : {};
   const line = invoice || byId.pay || null;
@@ -254,7 +254,7 @@ export default function Sheets({ sheet, onClose }) {
       <MessageSheet open={is('message')} onClose={onClose} prefill={s.kind === 'message' ? s.text || '' : ''} />
       <ChangeSheet open={is('change')} onClose={onClose} area={s.kind === 'change' ? s.area || '' : ''} onSent={s.kind === 'change' ? s.onSent : undefined} />
       <BookSheet open={is('book')} onClose={onClose} />
-      <PaySheet open={is('pay')} onClose={onClose} invoice={s.kind === 'pay' ? s.invoice : null} />
+      <PaySheet open={is('pay')} onClose={onClose} invoice={s.kind === 'pay' ? s.invoice : null} otherSheet={!!sheet && sheet.kind !== 'pay'} />
       <TaskSheet open={is('task')} onClose={onClose} />
     </>
   );

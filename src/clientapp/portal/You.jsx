@@ -2,7 +2,7 @@ import { useContext } from 'react';
 import { Avatar, Card } from '../../ui';
 import { safeHref } from '../../lib/safeUrl';
 import { CLIENT_COPY as COPY } from '../../shared/clientCopy';
-import { callTime } from '../../lib/portalApp';
+import { callTime, hasAlerts } from '../../lib/portalApp';
 import { usePortal, OverrideCtx } from './parts';
 import { GoRow, SignOut } from './pageParts';
 import { usePings } from './usePings';
@@ -33,7 +33,7 @@ function useRows() {
   return {
     needs: built && !main && { icon: 'CheckCircle', title: COPY.clientApp.portal.needsYou, onClick: () => go('/needs') },
     call: !main && (byId.meetings?.at || asked || book?.live || safeHref(book?.url)) && { icon: 'Calendar', title: P.call, line: call, onClick: () => go('/call') },
-    notifications: (byId.notifications || main) && { id: 'alerts', icon: 'Bell01', title: P.alerts, line: on ? P.on : P.off, onClick: () => go('/alerts') },
+    notifications: hasAlerts(byId, main) && { id: 'alerts', icon: 'Bell01', title: P.alerts, line: on ? P.on : P.off, onClick: () => go('/alerts') },
     reorder: byId.reorder && { icon: 'Printer', title: P.prints, line: printKinds(byId.reorder.picks), onClick: () => go('/prints') },
     referral: safeHref(byId.referral?.url) && { id: 'refer', icon: 'Users01', title: P.refer, onClick: () => go('/refer') },
     review: (byId.review || data?.account?.review) && { icon: 'Star01', title: P.review, onClick: () => go('/review') },

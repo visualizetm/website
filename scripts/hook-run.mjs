@@ -34,6 +34,7 @@ export const useMemo = (f, d) => { const c = cell(() => ({})); if (!same(c.d, d)
 export const useCallback = (f, d) => useMemo(() => f, d);
 export const useEffect = (f, d) => { const h = host; const c = cell(() => ({})); if (!d || !same(c.d, d)) { c.d = d; c.fn = f; h.after.push(c); } };
 export const useLayoutEffect = useEffect;
+export const useSyncExternalStore = (watch, get) => { const h = host; useEffect(() => watch(h.bump), [watch]); return get(); };
 export const useId = () => useRef(':id:').current;
 export const createContext = (v) => ({ v });
 export const useContext = (c) => c.v;

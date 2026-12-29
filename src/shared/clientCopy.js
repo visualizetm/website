@@ -88,7 +88,7 @@ export const CLIENT_COPY = {
       alsoDue: 'Also due', open: 'Due',
       plan: 'Your payment plan', planPaid: (n, of) => `${n} of ${of} paid`, planNext: (amt, when) => `${amt} is next${when ? `, ${when}` : ''}.`, planLate: (amt, day) => (day ? `${amt} was due ${day}.` : `${amt} is past due.`),
       paid: 'Paid', paidOf: (paid, total) => `${paid} paid of ${total}`, showAll: (n) => `Show all ${n}`, showFewer: 'Show fewer',
-      monthly: 'Every month', renewsOn: (day) => `Renews on ${day}.`, cancel: (n) => `Cancel with ${n} days notice.`,
+      monthly: 'Every month', renewsOn: (day) => `Renews on ${day}.`, cancel: (n) => `Cancel with ${n} days notice.`, paused: (name) => `${name} is paused.`,
       after: 'After launch', afterLine: 'Keep it running once it is live. Cancel any time with 30 days notice.', aMonth: 'a month', ask: 'Ask about this',
       /* Files */
       newest: 'Newest', files: 'Your files', inside: 'inside', added: (day) => `Added ${day}`, kit: 'Brand kit', docs: 'Documents',
