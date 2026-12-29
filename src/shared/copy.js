@@ -1143,7 +1143,7 @@ export const COPY = {
       page: { title: 'Practice', heading: 'A practice item', line: 'When I need something from you, it opens like this: what I need, and why. One button does it.', got: 'Got it' },
       taskHint: 'Send Rob my logo', taskFor: 'For Rob',
       post: { kind: 'Practice post', picture: 'A practice picture', caption: 'A practice caption.', one: 'Is this one good to go?', two: 'Pretend something is off here.', approved: 'A real one would be set to go out', noSave: 'This one is practice, so there is nothing to save.' },
-      end: { title: "You're all set.", line: "That's everything. Two things you can do now, or later from You.", one: "That's everything. Here is one thing you can do now, or later from You.", alerts: 'Turn on alerts', on: 'On', off: 'Off', done: 'Done' },
+      end: { bar: 'All done', now: 'Things you can do now', title: "You're all set.", line: "That's everything. Two things you can do now, or later from You.", one: "That's everything. Here is one thing you can do now, or later from You.", none: "That's everything.", alerts: 'Turn on alerts', on: 'On', off: 'Off', done: 'Done' },
       skip: { open: 'Skip the walkthrough', title: 'Skip the walkthrough?', line: "You won't see this again. You can always message me.", yes: 'Skip it', no: 'Keep it', failed: 'That did not go through, so the walkthrough is still here. Try again.' },
       replayFailed: 'That did not open. Check your signal and try again.',
     },

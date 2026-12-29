@@ -92,7 +92,7 @@ export function useTour({ data, state, route, rel, tab, tabs, layout, bizId, rea
       const to = join(placeOf(bizId), find.from.path);
       if (to !== now.current.here) { goApp(to, { replace: true, tour: 'find' }); return; }
     }
-    if (find.to ? tab === find.to.id && !(sent && tab === find.from.id) : sent) tell({ t: 'arrive', key: location.key });
+    if (find.to ? tab === find.to.id : sent) tell({ t: 'arrive', key: location.key });
   }, [state, s.step, s.learned, location, sent, bizId, route.focused, find, tab, goApp]);
   /* 4. A page of the walkthrough with no walkthrough behind it (a reload, an old entry, a typed address) is Home. */
   useEffect(() => {
