@@ -6,6 +6,7 @@ export const appStyles = `
   .ca-door-form { width: min(380px, 100%); }
   .ca-door-card { display: flex; flex-direction: column; gap: var(--v-space-4); padding: var(--v-space-4); border: 0; border-radius: 24px; box-shadow: none; }
   .ca-door .v-btn--primary { box-shadow: none; } /* flat, as every button of the portal behind it */
+  .ca-door .v-btn { border-radius: 14px; } /* and as round */
   .ca-door-mark { display: flex; align-items: center; min-height: 36px; } /* a 17px mark with its clear space, over and under */
   .ca-door-title { margin: 0; font-family: var(--v-font-display); font-size: var(--v-text-2xl); line-height: var(--v-lh-2xl); text-transform: var(--v-title-case, uppercase); font-weight: var(--v-weight-bold); text-align: center; overflow-wrap: anywhere; }
   .ca-door-lead { margin: 0; text-align: center; font-size: var(--v-text-md); line-height: var(--v-lh-md); color: var(--v-text-2); }

@@ -13,7 +13,7 @@ import { WORDS as T } from './practice.js';
 
 /* Alerts on this phone: one tap turns them on. An iPhone in Safari cannot until the app is on its Home Screen, so there it says that. */
 function AlertsRow({ ios }) {
-  const { on, busy, toggle } = usePings({ say: 'toast' });
+  const { on, busy, toggle, note } = usePings({ say: 'toast' });
   const [open, setOpen] = useState(false);
   const id = useId();
   const text = <span className="pa-row-text"><span className="pa-row-title">{T.end.alerts}</span><span className="pa-row-line">{on ? T.end.on : T.end.off}</span></span>;
@@ -25,6 +25,7 @@ function AlertsRow({ ios }) {
         {tile}{text}<Icon icon={open ? 'ChevronDown' : 'ChevronRight'} size={18} className="pa-chev" aria-hidden="true" />
       </button>
       {ios && <p id={id} className="pa-line pa-a2hs" hidden={!open}>{open && COPY.clientApp.pages.pingsIos}</p>}
+      <p className={note ? 'pa-line pa-a2hs' : 'v-sr-only'} role="status" aria-live="polite">{note}</p>
     </li>
   );
 }
