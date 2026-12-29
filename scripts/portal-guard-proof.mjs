@@ -192,18 +192,22 @@ const CUTS = {
   'meet-crm': [[MT, "  const crm = crmMeeting(rec || lead, now);", "  const crm = null;"]],
   'meet-main': [[PP, "meeting: soonestMeeting(per.map(x => x.meeting)) });", "meeting: undefined });"]],
   /* Portal next: a call left the list (SPEC 3), so the fault is the call put back on it. */
-  'meet-needs': [[PA, "  return orderNeeds(out);", "  if (lead.meeting?.date) add({ id: 'call', kind: 'meeting', title: 'Take my call', verb: 'See the call', due: lead.meeting.date, pastDue: false, sentAt: '' });\n  return orderNeeds(out);"], [PP, "const PROJECTION = { business: 1,", "const PROJECTION = { meeting: 1, business: 1,"]],
+  'meet-needs': [[PA, "  return orderNeeds(out)", "  if (lead.meeting?.date) add({ id: 'call', kind: 'meeting', title: 'Take my call', verb: 'See the call', due: lead.meeting.date, pastDue: false, sentAt: '' });\n  return orderNeeds(out)"], [PP, "const PROJECTION = { business: 1,", "const PROJECTION = { meeting: 1, business: 1,"]],
   /* Portal next, the door: the one list and the facts the pages read. */
-  'needs-one-order': [[PA, "  return orderNeeds(out);", "  return out;"]],
+  'needs-one-order': [[PA, "  return orderNeeds(out)", "  return out"]],
   'needs-late-first': [[PN, "const groupOf = (it) => (it.kind === 'review' ? 4 : it.pastDue ? 0", "const groupOf = (it) => (it.kind === 'review' ? 4 : it.kind === 'approval' ? -1 : it.pastDue ? 0"]], // an approval above an overdue payment
   'needs-day': [[PA, "const due = stampDay(v); return { due, pastDue: !!due && due < today };", "const due = String(v || '').slice(0, 10); return { due, pastDue: !!due && !!today && Date.parse(v) < Date.now() };"]],
   'needs-facts': [[PA, "label: pay.label, due: pay.due,", "label: '', due: pay.due,"]],
-  'needs-why': [[PA, "const robTyped = (it) => it.client === true &&", "const robTyped = (it) => it.client === true || it.client === true &&"]],
+  'needs-why': [[PA, "sentAt: '', ...(href ? { href } : {}),", "sentAt: '', ...(it.note ? { why: str(it.note, 300) } : {}), ...(href ? { href } : {}),"]], // the note Rob wrote for himself, sent as the reason
   'needs-own-task': [[PA, "it.done || it.addedBy === 'client' || !str(it.text, 300)", "it.done || !str(it.text, 300)"]],
   'needs-posts': [[PA, "on('planner') && plannerLink(lead) ?", "on('planner') ?"]],
   'needs-placeless': [[PA, ".map(({ biz, initials, color, short, ...n }) => n);", ";"]],
   'needs-off': [[PA, "  if (on('approvals')) for (const a of approvalsOf(lead, now))", "  for (const a of approvalsOf(lead, now))"]],
-  'needs-owed': [[PA, "  if (payOwed(pay, today)) add(", "  if (pay) add("]],
+  'needs-owed': [[PA, "filter(c => c && c._sentAt && payOwed(c, today))", "filter(c => c && c._sentAt)"]],
+  'needs-past-plan': [[PA, "  .flatMap(p => [p, { ...p, plan: null, invoices: invoicesOf(p).filter(l => (!p.plan?.months || l.extra) && Number(l.amount) > 0) }])", "  .flatMap(p => [p])"]], // only the card's own line, so a plan hides an overdue extra round
+  'needs-unsent': [[PA, "filter(c => c && c._sentAt && payOwed(c, today))", "filter(c => c && payOwed(c, today))"]],
+  'needs-count': [[PA, "      needs,\n", "      needs: needs.slice(0, NEEDS_MAX),\n"]], // the pool cut a second time, so Main holds fewer than the counts add up to
+  'needs-old-post': [[PP, "      waitingPosts(db, lead),\n", "      [],\n"], [PP, "status: { $ne: 'review' }, deleted", "deleted"], [PP, "needsFor(db, lead, { projects, settings, waiting })", "needsFor(db, lead, { projects, settings, waiting: others })"]], // the newest four hundred of every post, so an old waiting one drops out of the business's own count
   'needs-review': [[PA, "  if (review) add({ id: 'review', kind: 'review',", "  if (review) add({ id: 'review', kind: 'review', url: review.url,"]],
   'needs-pool': [[PP, "    return { needs: await needsFor(db, b, { projects, settings }),", "    return { needs: (await needsFor(db, b, { projects, settings })).filter(n => n.kind !== 'task'),"]],
   'fact-posts': [[PM, "waiting: postsWaiting(mine), goingOut:", "waiting: c.needYou, goingOut:"]],
