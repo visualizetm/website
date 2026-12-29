@@ -281,13 +281,28 @@ ok(/portalChangeRow\(db, lead, \{ text, image, taskId \}\)/.test(src), 'site_cha
 section('5. the due reminder');
 _reset(); client().length = 0;
 const NOW = Date.parse('2026-12-15T15:00:00Z'); // 10:00 New York
+const dueClient = { _id: 'a1a1a1a1a1a1a1a1a1a1a1a1', business: 'Smith Co', stage: 'client', portal: {} };
+_stores.call_leads = [dueClient];
 _stores.forms = [{ _id: 'f1', leadId: 'a1a1a1a1a1a1a1a1a1a1a1a1', title: 'Brand intake', status: 'sent', deleted: false, dueAt: '2026-12-16T22:00:00.000Z' }, { _id: 'f2', leadId: 'a1a1a1a1a1a1a1a1a1a1a1a1', title: 'Later', status: 'sent', deleted: false, dueAt: '2026-12-20T22:00:00.000Z' }, { _id: 'f3', leadId: 'a1a1a1a1a1a1a1a1a1a1a1a1', title: 'Answered', status: 'answered', deleted: false, dueAt: '2026-12-16T22:00:00.000Z' }];
 ok(await L.formDueTick(db, Date.parse('2026-12-15T12:00:00Z')) === 0, 'before 9:00 New York nothing goes');
 ok(await L.formDueTick(db, NOW) === 1 && client().length === 1 && client()[0].title === 'A form is due tomorrow', 'the day before, one push for the form due tomorrow');
 ok(await L.formDueTick(db, NOW + 60000) === 0 && await L.formDueTick(db, NOW + 3600000) === 0 && client().length === 1, 'never twice');
 _reset(); client().length = 0;
+_stores.call_leads = [dueClient];
 _stores.forms = [...Array.from({ length: 250 }, (_, i) => ({ _id: `old${i}`, leadId: 'a1a1a1a1a1a1a1a1a1a1a1a1', title: 'Old', status: 'sent', deleted: false, dueAt: '2026-11-01T22:00:00.000Z' })), { _id: 'fnew', leadId: 'a1a1a1a1a1a1a1a1a1a1a1a1', title: 'New', status: 'sent', deleted: false, dueAt: '2026-12-16T22:00:00.000Z' }];
 ok(await L.formDueTick(db, NOW) === 1 && client().length === 1, 'past due forms never crowd a form due tomorrow out of the read');
+{ /* The reminder and Rob's question about a second business: they open that business, and a hidden one stays quiet (portal next). */
+  const HM = 'c1c1c1c1c1c1c1c1c1c1c1c1', ON = 'c2c2c2c2c2c2c2c2c2c2c2c2', OFF = 'c3c3c3c3c3c3c3c3c3c3c3c3';
+  const seed = () => { _reset(); client().length = 0; _stores.call_leads = [{ _id: HM, stage: 'client', portal: { businesses: [HM, ON, OFF] } }, { _id: ON, stage: 'client', portal: { homeId: HM, shown: true } }, { _id: OFF, stage: 'client', portal: { homeId: HM, shown: false } }]; };
+  const due = (id, leadId) => ({ _id: id, leadId, title: 'Intake', status: 'sent', deleted: false, dueAt: '2026-12-16T22:00:00.000Z' });
+  seed(); _stores.forms = [due('d1', HM), due('d2', ON), due('d3', OFF)];
+  ok(await L.formDueTick(db, NOW) === 2 && client().map(p => p.url).sort().join() === [`https://app.visualizeclients.com/b/${ON}/forms/d2`, 'https://app.visualizeclients.com/forms/d1'].join(), `the reminder opens the form itself, inside its own business, and a hidden business stays quiet (${client().map(p => p.url).join()})`);
+  for (const [who, want] of [[HM, 'https://app.visualizeclients.com/project'], [ON, `https://app.visualizeclients.com/b/${ON}/project`], [OFF, '']]) {
+    seed(); _stores.form_responses = [{ _id: 'e1e1e1e1e1e1e1e1e1e1e1e1', formId: 'd1', leadId: who, requests: [{ id: 'r1', text: 'A change', status: 'working' }] }];
+    const done = await L.setRequestStatus(db, 'e1e1e1e1e1e1e1e1e1e1e1e1', 'r1', { status: 'need_info', question: 'Which photo?' }, NOW);
+    ok(done.ok === true && client().map(p => p.url).join() === want, `Rob has a question opens ${want || 'nothing while the business is hidden, and the question is still kept'} (${client().map(p => p.url).join()})`);
+  }
+}
 const cron = fs.readFileSync(path.join(apiDst, '_routes/cron-reminders.js'), 'utf8');
 ok(/formDueTick\(db, nowMs\)/.test(cron), 'the reminders cron runs it');
 
