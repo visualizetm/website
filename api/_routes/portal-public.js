@@ -155,9 +155,14 @@ export async function portalAnswer(db, home, biz, { preview = false } = {}) {
  *  and then nothing is read for it. */
 async function tourOf(db, home) {
   if (sanitizeTour(home.portal?.tour)?.finishedAt) return null;
+  return tourRead(home.portal?.tour, await tourPlanOf(db, home));
+}
+/** The walkthrough this account has, as if nobody had begun it: { v, steps, done: ['code'], started: false, on }. What Show me around
+ *  again in You reads (?view=tour, and part=tour in my preview), since a finished one leaves no key behind. It stamps nothing. */
+async function tourPlanOf(db, home) {
   const businesses = await shownBusinesses(db, home, PROJECTION);
   const projects = await db.collection('projects').find({ leadId: { $in: businesses.map(b => String(b._id)) } }).project(PROJECT_PROJECTION).limit(50 * MAX_BUSINESSES).toArray();
-  return tourRead(home.portal?.tour, tourPlan(businesses.map(b => ({ id: String(b._id), ...tourHas(b, projects) }))));
+  return tourRead(null, tourPlan(businesses.map(b => ({ id: String(b._id), ...tourHas(b, projects) }))));
 }
 /** No biz on an account of two or more shown businesses is the Main portal; a biz is that business's own read (accountLead, else
  *  null: the 404); no biz on one business is that business's read. */
@@ -200,11 +205,13 @@ export async function portalTasks(db, home, biz) {
  * function her door answers with, for the business accountLead resolves, stamping nothing and passing no limiter (admin only).
  *   forms  her form_get {}  (formsHome)
  *   form   her form_get { id }  (formView), the same 404 and 409 through formOf
- *   times  her ?view=times  ({ slots }) */
+ *   times  her ?view=times  ({ slots })
+ *   tour   her ?view=tour  (the steps she has, as if not begun) */
 export async function portalPreviewPart(db, home, biz, part, formId) {
   if (part === 'times') { const open = await openTimes(db, await teamDoc(db), Date.now()); return { status: 200, body: { slots: open.slots.slice(0, 80) } }; }
   const lead = await accountLead(db, home, biz, PROJECTION);
   if (!lead) return { status: 404, body: { error: 'not found' } };
+  if (part === 'tour') return { status: 200, body: await tourPlanOf(db, home) };
   if (part === 'forms') return { status: 200, body: await formsHome(db, lead) };
   if (part !== 'form') return { status: 400, body: { error: 'unknown part' } };
   const form = await formOf(db, lead, formId);
@@ -236,6 +243,7 @@ export async function handler(req, res) {
   if (req.method === 'GET') {
     if (req.query?.view === 'times') return times(db, token, res);
     if (req.query?.view === 'tasks') { const t = await portalTasks(db, home, biz); return t ? res.status(200).json(t) : notFound(res); }
+    if (req.query?.view === 'tour') return (await accountLead(db, home, biz, PROJECTION)) ? res.status(200).json(await tourPlanOf(db, home)) : notFound(res);
     const answer = await portalAnswer(db, home, biz);
     return answer ? res.status(200).json(answer) : notFound(res);
   }
