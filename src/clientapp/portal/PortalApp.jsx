@@ -8,9 +8,9 @@ import { useHead } from '../../marketing/useHead';
 import { CLIENT_COPY as COPY } from '../../shared/clientCopy';
 import { needsLine } from '../../shared/portalNeeds';
 import { layoutTabs } from '../../shared/portalCards';
-import { PORTAL_TABS, cardsByTab, brandPrimary, offlineLine, greetingOf, initialsOf, partKey, PAGE_LINES, crumbOf, needsCountOf } from '../../lib/portalApp';
+import { PORTAL_TABS, cardsByTab, brandPrimary, offlineLine, greetingOf, initialsOf, partKey, PAGE_LINES, welcomeLine, crumbOf, needsCountOf } from '../../lib/portalApp';
 import { memo, forget } from '../memory';
-import { frameOf, get, keepFrame, landed, readOnce, useWait, waited, warm } from '../open';
+import { frameOf, get, keepFrame, landed, readOnce, useWait, waited, warm, welcome } from '../open';
 import { later } from '../later';
 import { matchPortal, cleanRel, YOU_SCREENS } from './routes';
 import { BarSlotCtx } from './ScreenBar';
@@ -22,6 +22,7 @@ import { switcherStyles } from './switcher.styles';
 import { homeStyles } from './home.styles';
 import { pagesStyles } from './pages.styles';
 import Home from './Home';
+import FirstTime from './FirstTime';
 import { tipStyles } from './Tip';
 import { previewVerbKey } from '../previewApi';
 
@@ -374,6 +375,18 @@ function Portal({ api = '/api/portal', base = '', root = base, hasMain = false, 
     if (!keep) return;
     keepFrame(frameOf({ first: client.firstName || client.business, place: placeName, initials: place.look?.initials, color: place.look?.color, brand, main: atMain, own: !!data.account?.greet, tabs }));
   });
+  /* The welcome in front of Home (src/clientapp/open.js): the same hello, its one line once the answer is in, and free to go as soon
+     as there is something to read behind it. */
+  const hello = atHome && !readOnly && welcome.on();
+  const line = hello && data ? welcomeLine({ needs: needsN, call: groups.byId.meetings, known: state === 'ready' }) : '';
+  useLayoutEffect(() => { if (hello) welcome.say({ hi: pageTitle, line }); }, [hello, pageTitle, line]);
+  const standing = phase === 'done' || down || state === 'expired';
+  useEffect(() => { if (hello && standing) welcome.ready(); }, [hello, standing]);
+  const firstTime = notWelcomed && !readOnly && !bizId && atHome && state === 'ready';
+  const greeted = useCallback(() => {
+    welcome.mark(partKey());
+    setData((d) => { const n = d?.tour ? { ...d, tour: { ...d.tour, started: true } } : d; if (n) LAST.set(api, n); return n; });
+  }, [api]);
   /* The other pages once this one is up, one after another, so a first tap has nothing to wait for. Not when they asked for less data. */
   const up = phase === 'done' && !!data && state === 'ready';
   useEffect(() => {
@@ -466,6 +479,7 @@ function Portal({ api = '/api/portal', base = '', root = base, hasMain = false, 
         {focused && !wide && barSlot}
         <TabBar tabs={pillTabs} activeId={tab} counts={{}} countsLoading={false} onGo={(id) => { const to = tabs.find(t => t.id === id)?.path; if (to) go(to); }} hidden={focused || wide}
           fab={<Fab label="Message Rob" icon="MessageCircle01" className="pa-fab pa-msg" onClick={() => openSheet('message')} />} />
+        {firstTime && <FirstTime name={client.firstName || client.business} tabs={tabs} onGone={greeted} />}
         {/* The sheets' own chunk is asked for once their portal is in, so it never holds Home up and is there by the first tap. */}
         {(data || sheet) && <ErrorBoundary label="the client's sheets" fallback={() => <SheetFailed open={!!sheet} onClose={closeSheet} />}><Suspense fallback={null}><Sheets sheet={sheet} onClose={closeSheet} /></Suspense></ErrorBoundary>}
         <style>{appUiStyles + edgeBackStyles + tabBarStyles + portalStyles + tipStyles + switcherStyles + homeStyles + pagesStyles}</style>

@@ -2,15 +2,15 @@ import { Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } f
 import { Routes, Route, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { appUiStyles } from '../ui/appStyles';
 import { APP_BASE, appPath } from '../lib/adminPaths';
+import { greetingOf, partKey } from '../lib/portalApp';
 import { useHead } from '../marketing/useHead';
-import { appApi, homeCardSeen } from './appApi';
-import { standalone } from './device';
-import { DoorSkeleton, Expired, Failed, SetCode, SignIn, AddToHome } from './Door';
+import { appApi } from './appApi';
+import { DoorSkeleton, Expired, Failed, SetCode, SignIn } from './Door';
 import { appStyles } from './app.styles';
 import { relOf, rememberNext, safeNext, takeNext } from './nextPath';
 import { postsPathFor, oldPickOf } from './oldLinks';
 import { forget } from './memory';
-import { clearFrame, dropEarly, landed, readFrame, useWait } from './open';
+import { clearFrame, dropEarly, landed, readFrame, useWait, warm, welcome } from './open';
 import { later } from './later';
 import { isPortalPath } from './portal/routes';
 import { useTextSize } from './textSize';
@@ -49,6 +49,12 @@ const BIZ_ID = /^[A-Za-z0-9_-]{1,64}$/;
 const homePath = (me) => appPath(me?.home === 'planner' || (me && !me.portal) ? '/planner' : '/');
 /* Where to go once signed in: the kept path (a form or a tab), else Home. A planner only client's tab falls to the planner. */
 const afterSignIn = (me) => { const n = takeNext(); return n && n !== '/' ? appPath(n) : homePath(me); };
+/* Signed in and on their way to Home: the hello, in front of an app that is already there. The very first one is a screen of its own. */
+const hello = (to) => {
+  const d = landed('/api/portal')?.data;
+  if (to === appPath('/') && d?.client && !(d.tour && !d.tour.started)) welcome.play({ hi: greetingOf(new Date(), d.client, d.account?.greet), part: partKey() });
+  return to;
+};
 /* An old planner address as the screen it became, read before the path is kept or changed, while its query is still there. Any other
  * path is itself. */
 const isPlannerRel = (rel) => /^\/planner(\/|$)/.test(rel);
@@ -73,7 +79,6 @@ function TokenDoor({ me, onSignedIn }) {
   const [linkNext] = useState(() => { try { return safeNext(new URLSearchParams(search).get('next') || ''); } catch { return ''; } });
   const dest = useCallback((who) => { const kept = takeNext(); const n = linkNext || kept; return n && n !== '/' ? appPath(n) : landing(who); }, [linkNext, landing]);
   const [step, setStep] = useState(null); // null loading | { step, lock } | 'expired' | 'failed'
-  const [justSet, setJustSet] = useState(null);
   const ask = useCallback(async () => {
     setStep(null);
     const r = await appApi.token(token);
@@ -82,13 +87,12 @@ function TokenDoor({ me, onSignedIn }) {
     else setStep(r.data);
   }, [token]);
   useEffect(() => { ask(); }, [ask]);
-  const finish = useCallback(async (data) => { const next = await onSignedIn(data); navigate(dest(next || data), { replace: true }); }, [onSignedIn, navigate, dest]);
-  if (justSet) return <AddToHome onDone={() => finish(justSet)} />;
+  const finish = useCallback(async (data) => { const next = await onSignedIn(data); navigate(hello(dest(next || data)), { replace: true }); }, [onSignedIn, navigate, dest]);
   if (step === null) return <DoorSkeleton />;
   if (step === 'expired') return <Expired />;
   if (step === 'failed') return <Failed onRetry={ask} />;
   if (step.step === 'in') return <Navigate to={linkNext && linkNext !== '/' ? appPath(linkNext) : landing(me)} replace />;
-  if (step.step === 'set') return <SetCode token={token} onDone={(data) => (standalone() || homeCardSeen() ? finish(data) : setJustSet(data))} onTaken={ask} onExpired={() => setStep('expired')} />;
+  if (step.step === 'set') return <SetCode token={token} onDone={finish} onTaken={ask} onExpired={() => setStep('expired')} />;
   return <SignIn token={token} lock={step.lock} textRob={me?.textRob || ''} onDone={finish} />;
 }
 
@@ -114,10 +118,12 @@ export default function ClientApp() {
   useHead({ title: 'Your panel | Visualize.', description: 'Your portal and your content planner.', noindex: true });
   /* The names on this device and what was asked for early, not what is in memory: a form's words that a 401 stopped are kept there. */
   const dropKept = useCallback(() => { clearFrame(); dropEarly(); setFrame(null); }, []);
-  const loadMe = useCallback(async () => {
+  /* until: what the page after it needs, waited for before anything changes on screen (a sign in goes straight in, never by a blank). */
+  const loadMe = useCallback(async (until = null) => {
     setFailed(false);
     const r = await appApi.me();
     if (!r.ok) { setFailed(true); return null; }
+    if (until) await until;
     const d = r.data || {};
     const now = d.signedIn ? JSON.stringify([d.firstName || '', !!d.portal, !!d.planner, d.home || '']) : '';
     /* Nobody is signed in (they signed out elsewhere, or the code was reset), or it is someone else: nothing of the last one stays. */
@@ -128,7 +134,7 @@ export default function ClientApp() {
     return r.data;
   }, [dropKept]);
   useEffect(() => { loadMe(); }, [loadMe]);
-  const signedIn = useCallback(() => { dropKept(); return loadMe(); }, [dropKept, loadMe]); // a new sign in never opens on the last one's name
+  const signedIn = useCallback((data) => { dropKept(); return loadMe(data?.portal ? Promise.all([warm('/api/portal'), PortalApp.load()]).catch(() => {}) : null); }, [dropKept, loadMe]); // a new sign in never opens on the last one's name
   /* A data door answered 401: this device's session is gone (signed out elsewhere, or the code was reset). */
   const signInAgain = useCallback(() => { forget(); setFrame(null); rememberNext(hereNext()); setMe(m => (m ? { signedIn: false, textRob: m.textRob || '' } : m)); navigate(appPath('/'), { replace: true }); loadMe(); }, [navigate, loadMe]);
   /* Signed out from a form (Not you? Sign out) keeps it for the right client; from Settings nothing is kept. */
@@ -141,9 +147,9 @@ export default function ClientApp() {
   const early = !me && !!frame && isPortalPath(rel);
   const portalApp = me && !me.portal ? <Navigate to={appPath('/planner')} replace />
     : <PortalApp api="/api/portal" base={APP_BASE} known={!!me} frame={frame} failed={!me && failed} onRetry={loadMe} onSignIn={signInAgain} settingsPath={appPath('/settings')} onSignedOut={signedOut} />;
-  const gate = (el) => (me ? <Drawn>{el}</Drawn> : early ? <Drawn>{biz ? business : portalApp}</Drawn> : failed ? <Drawn><Failed onRetry={loadMe} /></Drawn> : <DoorWait />);
+  const gate = (el) => (me ? <Drawn>{el}</Drawn> : early ? <Drawn>{biz ? business : portalApp}</Drawn> : failed ? <Drawn><Failed onRetry={() => loadMe()} /></Drawn> : <DoorWait />);
   const home = !me?.signedIn
-    ? <SignIn textRob={me?.textRob || ''} onDone={async (data) => { const next = await signedIn(data); navigate(afterSignIn(next || data), { replace: true }); }} />
+    ? <SignIn textRob={me?.textRob || ''} onDone={async (data) => { const next = await signedIn(data); navigate(hello(afterSignIn(next || data)), { replace: true }); }} />
     : portalApp;
   const tabRoute = (el) => gate(me?.signedIn ? el : <ToSignIn />);
   return (

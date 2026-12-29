@@ -86,3 +86,30 @@ export function useWait(pending, key = '') {
   useEffect(() => { if (!next) return undefined; const t = setTimeout(again, Math.max(1, Math.ceil(next))); return () => clearTimeout(t); }, [next]);
   return phase;
 }
+
+/*
+ * The welcome (SPEC section 8): the full page hello when Home is opened, once for each part of the day on this device. index.html
+ * starts it before any of this is here and its CSS animation (vz-up, src/clientapp/appBoot.js) is the only clock: 1200ms, then up in
+ * 320. Here it is told the one line, that the page behind it can be read (so it goes from 700ms on), or that they tapped.
+ */
+const PART_KEY = 'vz_app_part';
+const page = () => (typeof document === 'undefined' ? null : document.documentElement);
+const motion = () => (document.getAnimations?.() || []).find(a => a.animationName === 'vz-up') || null;
+const UP_AT = 1200;
+const LEAST = 700;
+const write = (sel, text) => { const el = document.querySelector(sel); if (el && el.textContent !== text) el.textContent = text; };
+export const welcome = {
+  on: () => page()?.dataset.vzWel === '1',
+  /** Its words: the hello as the page itself will say it, and the line, which stays empty until it is known to be true. */
+  say({ hi = '', line = '' }) { if (!this.on()) return; if (hi) write('.vz-wel-h', hi); write('.vz-wel-l', line); },
+  skip() { const a = motion(); if (a && a.currentTime < UP_AT) a.currentTime = UP_AT; },
+  /** The page behind it is ready. With no animation there is nothing to let go. */
+  ready() { const a = motion(); if (a) setTimeout(() => this.skip(), Math.max(0, LEAST - a.currentTime)); },
+  /** They have been welcomed in this part of the day, whichever way it was. True when it is the first time. */
+  mark(part) { try { if (localStorage.getItem(PART_KEY) === part) return false; localStorage.setItem(PART_KEY, part); } catch { /* storage off */ } return true; },
+  /** After Sign in on Home, where the page was never opened anew. */
+  play({ hi, part }) {
+    if (!page() || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || !this.mark(part)) return;
+    write('.vz-wel-h', hi); write('.vz-wel-l', ''); page().dataset.vzWel = '1';
+  },
+};

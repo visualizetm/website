@@ -60,6 +60,11 @@ section('2. the tap');
   w = worker({ windows: [] });
   await w.fire('notificationclick', { notificationData: undefined });
   ok(w.log.opened.join() === '/', 'a notification with no url opens the home');
+  /* The client app's Home opened from a push says so in its address, so the welcome never plays for it (scripts/portal-open-ui-test.mjs
+     is the page's half). Its other pages, a Home with a query of its own and the CRM's Home are opened as they are. */
+  w = worker({ windows: [] });
+  for (const u of ['https://app.visualizeclients.com/', 'https://app.visualizeclients.com', 'https://app.visualizeclients.com/posts', 'https://app.visualizeclients.com/?thanks=1', 'https://admin.visualizeclients.com/']) await w.fire('notificationclick', { notificationData: { url: u } });
+  ok(w.log.opened.join(' ') === 'https://app.visualizeclients.com/?from=push https://app.visualizeclients.com/?from=push https://app.visualizeclients.com/posts https://app.visualizeclients.com/?thanks=1 https://admin.visualizeclients.com/', "only the client app's Home carries from=push", 'sw-from-push');
 }
 
 section('2b. a tap that cannot drive the window');

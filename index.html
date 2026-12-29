@@ -73,6 +73,25 @@
           if (biz || !(kept.tabs && kept.tabs.length > 1)) de.dataset.vzPill = 'none';
           if (!biz) { put('--vz-place', kept.place); put('--vz-in', kept.main ? '' : kept.initials); if (/^#[0-9a-f]{6}$/i.test(kept.color)) { de.style.setProperty('--vz-mark', kept.color); if (kept.light) de.style.setProperty('--vz-ink', 'var(--v-ground)'); } }
         }
+        // The welcome (src/clientapp/appBoot.js): Home opened by hand on a device they were signed in on, once for each part of the day.
+        // Never on a push (the service worker marks Home with ?from=push), a link with anything after it, Back, a reload or Reduce
+        // motion. A tap, a key or a scroll ends it.
+        var push = rel === '/' && location.search === '?from=push', nav = (window.performance && performance.getEntriesByType ? performance.getEntriesByType('navigation') : [])[0];
+        if (push) history.replaceState(history.state, '', location.pathname);
+        else if (kept && rel === '/' && !location.search && !location.hash && nav && nav.type === 'navigate' && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+          if (hour < 5) day.setDate(day.getDate() - 1);
+          var two = function (n) { return (n < 10 ? '0' : '') + n; }, now = day.getFullYear() + '-' + two(day.getMonth() + 1) + '-' + two(day.getDate()) + ' ' + part;
+          try { if (localStorage.getItem('vz_app_part') !== now) { localStorage.setItem('vz_app_part', now); de.dataset.vzWel = '1'; } } catch (e) {}
+        }
+        var up = function () { if (de.dataset.vzWel) document.getAnimations().forEach(function (a) { if (a.animationName === 'vz-up' && a.currentTime < 1200) a.currentTime = 1200; }); };
+        ['pointerdown', 'keydown', 'wheel', 'touchmove'].forEach(function (n) { addEventListener(n, up, { passive: true }); });
+        addEventListener('animationend', function (e) { if (e.animationName === 'vz-up') delete de.dataset.vzWel; });
+        // The dark screen an iPhone shows while the app starts from its icon: one flat picture for each size of phone (public/launch).
+        '320x568@2 375x667@2 414x736@3 375x812@3 414x896@2 414x896@3 390x844@3 428x926@3 393x852@3 430x932@3 402x874@3 440x956@3 420x912@3'.split(' ').forEach(function (s) {
+          var z = s.split(/[x@]/), n = document.createElement('link'); n.rel = 'apple-touch-startup-image';
+          n.media = '(device-width: ' + z[0] + 'px) and (device-height: ' + z[1] + 'px) and (-webkit-device-pixel-ratio: ' + z[2] + ') and (orientation: portrait)';
+          n.href = '/launch/' + z[0] * z[2] + 'x' + z[1] * z[2] + '.png'; document.head.appendChild(n);
+        });
         if (seg !== 'f') {
           var me = E['/api/app/me'] = get('/api/app/me');
           pre('core'); pre(page);

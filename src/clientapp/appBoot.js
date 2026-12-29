@@ -11,6 +11,10 @@
  * and data-vz-page='home' | 'posts' | 'rows', whose skeleton shows after half a second. A door waits in the sign in card's shape.
  * The words are CSS variables on <html> (--vz-hi, --vz-place, --vz-in, --vz-you), drawn by ::before: the body is not there yet when
  * the script runs. The sizes mirror portal.styles.js and switcher.styles.js, so the real page lands on top without a move.
+ *
+ * Over all of it, the welcome (html[data-vz-wel], SPEC section 8): one CSS animation that is its own clock, so it goes up at 1200ms
+ * whatever the page behind it is doing. src/clientapp/open.js (welcome) writes its one line when the answer is in and lets it go
+ * from 700ms on; the script ends it on a tap.
  */
 import { tokenOf } from '../shell/bootFrame.js';
 import { SHAPES, skelCss } from './skelShapes.js';
@@ -31,11 +35,18 @@ export const APP_BOOT_HTML = [
   '<div class="vz-app-foot"><i class="vz-app-pill"></i><i class="vz-app-fab"></i></div>',
   `<div class="vz-app-door"><div class="vz-app-card">${[box({ w: '112px', h: 28, r: 6 }), box({ w: '180px', h: 32, r: 6 }), box({ w: '100%', h: 72, r: 6 }), box({ w: '100%', h: 48, r: 6 })].join('')}</div></div>`,
   '</div>',
+  '<div class="vz-wel" aria-hidden="true"><svg width="56" height="56" viewBox="0 0 1000 1000"><path d="M987.98 717.26A534.16 534.16 0 0 1 717.26 987.98A83.85 83.85 0 0 1 649.05 834.78A366.46 366.46 0 0 0 834.78 649.05A83.85 83.85 0 0 1 987.98 717.26ZM282.74 987.98A534.16 534.16 0 0 1 12.02 717.26A83.85 83.85 0 0 1 165.22 649.05A366.46 366.46 0 0 0 350.95 834.78A83.85 83.85 0 0 1 282.74 987.98ZM12.02 282.74A534.16 534.16 0 0 1 282.74 12.02A83.85 83.85 0 0 1 350.95 165.22A366.46 366.46 0 0 0 165.22 350.95A83.85 83.85 0 0 1 12.02 282.74ZM717.26 12.02A534.16 534.16 0 0 1 987.98 282.74A83.85 83.85 0 0 1 834.78 350.95A366.46 366.46 0 0 0 649.05 165.22A83.85 83.85 0 0 1 717.26 12.02Z"/><circle cx="500" cy="500" r="192.55"/></svg><b class="vz-wel-h"></b><span class="vz-wel-l"></span></div>',
 ].join('');
 
-const T = Object.fromEntries(['text', 'text-2', 'text-inverse', 'red-hover'].map(n => [n, tokenOf(`--v-${n}`)]));
+const T = Object.fromEntries(['text', 'text-2', 'red', 'red-hover'].map(n => [n, tokenOf(`--v-${n}`)]));
 export const APP_BOOT_CSS = `
-.vz-app{display:none}
+.vz-app,.vz-wel{display:none}
+html[data-vz-wel] .vz-wel{display:flex;flex-direction:column;justify-content:center;align-items:flex-start;position:fixed;inset:0;z-index:400;box-sizing:border-box;padding:0 24px calc(env(safe-area-inset-bottom,0px) + 114px);background:var(--v-ground);color:${T.text};font-family:'Inter',-apple-system,BlinkMacSystemFont,sans-serif;animation:vz-up 320ms cubic-bezier(.3,0,.1,1) 1200ms both}
+@keyframes vz-up{to{transform:translateY(-100%)}}
+.vz-wel svg{fill:${T.text};margin-bottom:28px}.vz-wel circle{fill:${T.red}}
+.vz-wel-h{font-size:36px;line-height:42px;letter-spacing:-.03em;font-weight:800;text-wrap:balance;overflow-wrap:anywhere}
+.vz-wel-h:empty::before{content:var(--vz-hi,"")}
+.vz-wel-l{margin-top:12px;min-height:52px;font-size:20px;line-height:28px;color:${T['text-2']};text-wrap:pretty}
 html[data-vz-app]{color-scheme:dark}
 html[data-vz-app],html[data-vz-app] body{margin:0;background:var(--v-ground)}
 html[data-vz-app] .vz-splash{display:none}
@@ -69,6 +80,7 @@ ${skelCss('vz-sk')}
 html[data-vz-page='home'] .vz-sk.vz-sk--home,html[data-vz-page='posts'] .vz-sk.vz-sk--posts,html[data-vz-page='rows'] .vz-sk.vz-sk--rows{display:grid}
 @media (min-width:768px){.vz-app-col{max-width:600px;padding-top:32px}}
 @media (min-width:1024px){
+html[data-vz-wel] .vz-wel{align-items:center;padding-bottom:0}.vz-wel>*{width:560px}.vz-wel svg{width:56px;margin-right:504px}.vz-wel-h{font-size:52px;line-height:58px}
 html[data-vz-app='frame'] .vz-app,html[data-vz-app='screen'] .vz-app{display:flex}
 html[data-vz-app='frame'] .vz-app-side,html[data-vz-app='screen'] .vz-app-side{display:block;flex:0 0 264px;background:var(--v-surface-1)}
 .vz-app-col{flex:1;max-width:1040px;padding:0 32px}

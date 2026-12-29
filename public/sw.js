@@ -87,9 +87,15 @@ self.addEventListener('pushsubscriptionchange', (event) => {
   })());
 });
 
+/* The client app's Home opened from a push says so in its address: the welcome is for Home opened by hand, never a tap on a message.
+   Every other page of it, and every other host, is opened as it is. */
+function fromPush(url) {
+  try { const u = new URL(url, self.location.origin); if (/^app\./.test(u.hostname) && u.pathname === '/' && !u.search) { u.searchParams.set('from', 'push'); return u.href; } } catch { /* opened as it is */ }
+  return url;
+}
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const url = event.notification.data?.url || '/';
+  const url = fromPush(event.notification.data?.url || '/');
   event.waitUntil((async () => {
     const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     for (const w of wins) {
