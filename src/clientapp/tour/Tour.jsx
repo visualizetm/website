@@ -100,8 +100,8 @@ function useInView(selector, bar, where) {
       clearInterval(timer);
       if (stays(el)) return;
       const r = el.getBoundingClientRect(); const b = bar.current?.getBoundingClientRect();
-      const mid = document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2); const hidden = !!mid && !el.contains(mid) && !mid.contains(el);
-      const under = b && r.right > b.left && r.left < b.right && r.bottom > b.top - 12 && (r.top < b.bottom || hidden); // below the bar is in sight, unless the menu is there
+      const meets = (x, gap = 0) => !!x && r.right > x.left && r.left < x.right && r.bottom > x.top - gap && r.top < x.bottom;
+      const under = meets(b, 12) || meets(document.querySelector('.sh-tabs-row')?.getBoundingClientRect()); // the menu on a phone, off the screen when there is none
       if (r.top < TOP || r.bottom > window.innerHeight || under) el.scrollIntoView({ block: 'center', behavior: 'instant' });
     };
     const timer = setInterval(look, 150);

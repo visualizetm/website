@@ -72,7 +72,7 @@ const BUILT = {
   'ui-write': { what: "a practice approve sent to the door by the planner's write", part: 'plain', expect: /practice, approving a post: only tour reaches the server/,
     edits: CUTS.planner.edits.map(([f, a, b]) => [`src/${f}`, a, b]) },
   'ui-menu': { what: 'the thing it asks for left under the menu on a small phone', part: 'plain', expect: /375 idea: .*the menu and the buttons at the bottom are clear of it/,
-    edits: [['src/clientapp/tour/Tour.jsx', '(r.top < b.bottom || hidden)', 'r.top < b.bottom']] },
+    edits: [['src/clientapp/tour/Tour.jsx', " || meets(document.querySelector('.sh-tabs-row')?.getBoundingClientRect())", '']] },
   'ui-final': { what: 'the finished check removed from the door', part: 'elsewhere', expect: /finished elsewhere while it runs here: .*what was stored does not change/,
     edits: CUTS.final.edits.map(([f, a, b]) => [`api/${f}`, a, b]) },
   'ui-key': { what: 'the tour key still sent after finishing', part: 'over', expect: /finished: the door sends no tour key at all/,
