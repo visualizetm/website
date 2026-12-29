@@ -122,6 +122,7 @@ for (const width of [390, 1280]) {
     await first.fill('1234');
     await page.getByRole('button', { name: 'Next' }).click();
     ok(await until(page, '.v-field-msg--error:has-text("That one is easy to guess")'), 'a weak code is refused with one plain line');
+    ok(await first.inputValue() === '' && await first.evaluate(e => e === document.activeElement), 'and the box is empty again, with the cursor in it, for another one');
     await first.fill('4831');
     await page.getByRole('button', { name: 'Next' }).click();
     await page.getByLabel('Your code again').fill('4832');
