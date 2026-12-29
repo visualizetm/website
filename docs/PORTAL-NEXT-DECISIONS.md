@@ -51,7 +51,7 @@ Paths in the map: a bare file name is in `src/clientapp/portal/`. `Door`, `Clien
 35. **More than one open payment.** The first is the owed card. The rest are rows under it headed "Also due", each opening its own Pay sheet. The All, Paid and Due filter goes, because what is owed is on top and what is paid is below.
 36. **"$X paid of $Y"** is one line at the top of the Paid card, then the server's own line (`invoices.line`): "$X left, due before launch.", "$X left." or "Paid in full. Thank you!" With nothing paid yet there is no Paid card, so both lines sit under the owed card.
 37. **The plans after launch** are a closed row, After launch, last on Money. It opens the plans in place with Ask about this.
-38. **Locked files.** While files are locked, that card is first on Files, above everything, with its Pay.
+38. **Locked files.** While files are locked, that card is right under the first card on Files (what they can open now, their logo first), with its Pay. With nothing ready to open yet it is first. (It used to be first always, which pushed their logo under a scroll; SPEC 6 leads Files with Newest.)
 39. **Newest.** Files carry no date. With no date to sort by, the first card is headed "Your files", the logo first, three rows at most. "Newest" is said only when the rows have real dates.
 40. **The file filter** is replaced by the folders. Soon stays on a file's row inside its folder. Logo, colors and fonts are in Brand kit. Links Rob added are in Documents.
 41. **Your Google reviews** is a row on You, after Leave a review, only when there is a link.
@@ -106,7 +106,7 @@ Paths in the map: a bare file name is in `src/clientapp/portal/`. `Door`, `Clien
 87. **An untouched All businesses is what needs them and their businesses**, no call card. A stored layout equal to the old four blocks reads as untouched; one change of Rob's makes it his and it stays whole. Decided on the server and in the builder, never on the screen.
 88. **On a page Rob built** the next thing leads the first page, and "1 more thing" leaves out what his own blocks on that page already show. You carries a row to Needs you there, because nothing else leads to it when at most one thing waits. A question about a form opens Needs you there too, since that page has no Project.
 89. **The day a form is due stays on the form**, though the picture leaves it out (the map, Q14).
-90. **The logo leads Files, whatever has a newer date**: it is what they come for (the map, L9). The card is only called Newest when three rows have a real day.
+90. **The logo leads Files, whatever has a newer date**: it is what they come for (the map, L9). It is the logo I uploaded, else the first finished file whose name says logo. The card is only called Newest when three rows have a real day.
 91. **A row's name may take two lines and a button's words wrap** before anything is cut, so the largest text on the smallest phone still reads whole. The approved picture draws a form's row on two lines.
 92. **Tell me when** shows only once pings are on for this phone or another of theirs.
 93. **Prints** keep one order in its 30 seconds of Undo at a time; a second one sends the first.
@@ -294,7 +294,7 @@ Taps here count from the link or the icon.
 | What it is | Where it lives now | Where it lives in the new design | Taps, new | Taps, today |
 |---|---|---|---|---|
 | L1 "No files yet" | Files:44 | Files, the same | 1 | 1 |
-| L2 "Your files unlock when you're paid in full" | Files:87 | Files, first card while locked | 1 | 1 |
+| L2 "Your files unlock when you're paid in full" | Files:87 | Files, right under the first card while locked. First when nothing is ready to open | 1 | 1 |
 | L3 Pay on that card | Files:91 | The same card | 2 | 2 |
 | L4 "Everything is yours. Keep a copy somewhere safe." | Files:94 | Files, the last line on the page | 1 | 1 |
 | L5 The filter by kind | Files:95 | The folders, closed, each with its count | 2 | 2 |
