@@ -2,8 +2,8 @@
  * the admin route's GET (api/_routes/client-app.js) with a part, the same function her door answers with, preview on, nothing
  * stamped; every one is cache: 'no-store'. And the build the frame page names. */
 
-/** The admin read for one part of her app: `part` forms (her form_get {}), form (her form_get { id }) or times (her ?view=times),
- *  on the same id and biz as the preview's own portal read. */
+/** The admin read for one part of her app: `part` forms (her form_get {}), form (her form_get { id }), times (her ?view=times)
+ *  or tour (her ?view=tour), on the same id and biz as the preview's own portal read. */
 export function previewPartUrl(api, part, extra = {}) {
   const u = new URL(String(api || ''), 'http://x');
   u.searchParams.set('view', 'portal');

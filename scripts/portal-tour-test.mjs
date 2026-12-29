@@ -8,6 +8,7 @@
  *                    phones at once lose nothing
  *   4. my side       my own portal save keeps it (the real lead PATCH) and cannot forge it, Show it again brings it back, a linked
  *                    business is refused in words, my preview reads the same and writes nothing
+ *   5. again         ?view=tour, which Show me around again reads: the steps as if not begun, whatever is stored, stamping nothing
  *   node scripts/portal-tour-test.mjs        (PORTAL_TOUR_ROOT=<copy> reads the code from a copy, for portal-tour-guard-proof.mjs) */
 import fs from 'fs';
 import path from 'path';
@@ -225,6 +226,24 @@ seed();
   const ghost = [await admin('PATCH', 'call-leads', { body: { action: 'portal', op: 'tour_reset', id: '507f1f77bcf86cd799439099' } }), await admin('PATCH', 'call-leads', { body: { action: 'portal', op: 'tour_reset', id: { $ne: null } } })];
   ok(ghost.every(x => x._status === 404) && !!L(HOME).portal.tour && !!L(SOLO).portal.tour, `a client that is not there, or an operator for an id, is a 404 and clears nobody (${ghost.map(x => x._status).join(', ')})`);
   ok(globalThis.__pushes.length === 0, `not one push from any of it (${globalThis.__pushes.length})`);
+}
+
+section('5. Show me around again');
+seed();
+{
+  const phone = await signIn(TOKEN[HOME]); const fresh = { v: 1, steps: ['code', 'switch', 'needs', 'task', 'find', 'message'], done: ['code'], started: false, on: { task: HOME, find: LINK } };
+  await tour(phone, { step: 'switch' }); await tour(phone, { finish: true });
+  await read(phone); // the one read that may stamp the day, out of the way
+  const whole = () => JSON.stringify([_stores.call_leads, _stores.projects]); const before = whole(); let from = mark();
+  const r = await read(phone, { view: 'tour' });
+  ok(r._status === 200 && JSON.stringify(r._json) === JSON.stringify(fresh) && whole() === before && anyWrites(from).length === 0 && !('tour' in (await read(phone))._json), `after finishing, ?view=tour answers their steps from the first one, writes nothing, and the plain read still has no tour key (${JSON.stringify(r._json)})`);
+  from = mark();
+  const part = (id, biz) => admin('GET', 'client-app', { query: { view: 'portal', part: 'tour', id, ...(biz ? { biz } : {}) } });
+  const mine = [await part(HOME), await part(HOME, LINK)];
+  ok(mine.every(x => x._status === 200 && JSON.stringify(x._json) === JSON.stringify(fresh)) && whole() === before && anyWrites(from).length === 0, `my preview's part=tour answers the same, with a business open too, and writes nothing (${mine.map(x => x._status).join(' ')})`);
+  L(ELSE).portal.homeId = ''; L(LINK).portal.shown = false;
+  const none = [await read(phone, { view: 'tour', biz: ELSE }), await read(phone, { view: 'tour', biz: LINK }), await part(HOME, ELSE), await door('GET', '', { query: { view: 'tour' } })];
+  ok(none.map(x => x._status).join(' ') === '404 404 404 401' && none.every(x => !('steps' in (x._json || {}))), `a business of another client, or one I hid, is the one 404, and no session is the one 401 (${none.map(x => x._status).join(' ')})`);
 }
 
 fs.rmSync(tmp, { recursive: true, force: true });

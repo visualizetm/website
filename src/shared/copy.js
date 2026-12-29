@@ -1122,6 +1122,31 @@ export const COPY = {
       code: 'Your code', codeLine: 'Forgot it? Text me and I will reset it. You set a new one from the link I send.',
       signOut: 'Sign out', signingOut: 'Signing out', link: 'Settings',
     },
+    /* The walkthrough and its practice (portal next, SPEC section 9; src/clientapp/tour/). say holds one step's lines: what to do, in at
+     * most two lines, and why once they have done it, word for word the approved design's (docs/portal-approved/code/logic.js, CO). */
+    tour: {
+      title: 'Complete these steps', line: 'Takes about 3 minutes. Everything you do here is practice.',
+      steps: { code: 'Set your code', switch: 'Switch between businesses', needs: 'See what needs you', task: 'Add a task and tick it', approve: 'Approve a post', idea: 'Suggest an idea', find: 'Find payments and files', message: 'Message me' },
+      count: (n, of) => `${n} of ${of}`, step: (n, of) => `Step ${n} of ${of}`, done: 'Done',
+      start: 'Start', again: 'Continue', next: 'Next step', finish: 'Finish', leave: 'Leave the walkthrough for now', bar: 'The walkthrough',
+      say: {
+        switch: { go: 'Tap the name at the top left, then pick a business.', why: 'Each business has its own pages. All businesses shows everything together.' },
+        needs: { go: 'Anything I need from you shows up here. Open the practice one.', item: 'This is what one looks like. Read it, then tap Got it.', why: 'Anything I need from you shows up here first.' },
+        task: { go: 'Add a task for yourself. Try: Send Rob my logo.', tick: 'Now tick it off.', why: "That's your own list. Pick Rob when you add one and it goes to me." },
+        approve: { go: 'I made this for you. Look it over, then tap Approve.', next: 'That is all it takes. Now the next one.', ask: "Pretend this one isn't right. Tap Ask for a change.", why: 'Nothing goes out without your yes, and I redo what you want changed.' },
+        idea: { go: 'Got an idea for a post? Tap Suggest an idea and type anything.', why: "That's how you ask for a post. I answer it right here." },
+        find: { go: (files) => `This is where you pay. Now open ${files}.`, why: 'Finished files land here, and they are yours to keep.', both: 'You pay here, and your finished files are on this page too.', pay: 'This is where you pay.', none: "When there's something to pay, it's the first thing on Home." },
+        message: { go: 'Tap the red button and write me anything.', wide: 'Tap Message Rob and write me anything.', why: "That's the fastest way to reach me." },
+      },
+      tag: 'Practice', wontSend: "Practice, this won't be sent.",
+      item: { title: 'A practice item from me', line: 'Open it to see how these work', open: 'Open it' },
+      page: { title: 'Practice', heading: 'A practice item', line: 'When I need something from you, it opens like this: what I need, and why. One button does it.', got: 'Got it' },
+      taskHint: 'Send Rob my logo', taskFor: 'For Rob',
+      post: { kind: 'Practice post', picture: 'A practice picture', caption: 'A practice caption.', one: 'Is this one good to go?', two: 'Pretend something is off here.', approved: 'A real one would be set to go out', noSave: 'This one is practice, so there is nothing to save.' },
+      end: { bar: 'All done', now: 'Things you can do now', title: "You're all set.", line: "That's everything. Two things you can do now, or later from You.", one: "That's everything. Here is one thing you can do now, or later from You.", none: "That's everything.", alerts: 'Turn on alerts', on: 'On', off: 'Off', done: 'Done' },
+      skip: { open: 'Skip the walkthrough', title: 'Skip the walkthrough?', line: "You won't see this again. You can always message me.", yes: 'Skip it', no: 'Keep it', failed: 'That did not go through, so the walkthrough is still here. Try again.' },
+      replayFailed: 'That did not open. Check your signal and try again.',
+    },
   },
   /* Billy's Call Room (src/room): this copy speaks to Billy, not to Rob. */
   room: {
