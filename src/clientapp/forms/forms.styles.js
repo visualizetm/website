@@ -125,9 +125,6 @@ export const formStyles = `
   .fm-foot-links > .v-btn { flex: 1 1 auto; min-height: var(--v-tap); }
   .fm-sec-bad { flex: 0 0 auto; color: var(--v-status-danger-text); }
   .fm-upload { font-variant-numeric: tabular-nums; }
-  /* The full screen: the sections' card, and the two buttons in the frame's bar. A long label takes its own line, the filled one first. */
-  .pa-root .fm-sendbar { flex-wrap: wrap-reverse; }
-  .pa-root .fm-sendbar .v-btn { min-width: max-content; }
   /* An ask on its own screen: the question is the screen's heading. */
   .fm-askpage { gap: var(--v-space-5); }
   .fm-askpage-q { margin: 0; font-family: var(--v-font-display); font-size: var(--v-text-2xl); line-height: var(--v-lh-2xl); letter-spacing: var(--v-ls-2xl); font-weight: var(--v-weight-bold); color: var(--v-text); overflow-wrap: anywhere; text-wrap: pretty; }

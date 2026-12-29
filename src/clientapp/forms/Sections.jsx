@@ -28,7 +28,7 @@ const countOf = (s, a) => ({ answered: s.fields.filter(f => answerFilled(a?.[f.i
 
 /** Which section is open, over the form's own state (useFormState): { sections, open, setOpen }. `off` shows every question. */
 export function useSections(st, { off = false } = {}) {
-  const { form, view, rows, focusKey, qidOf } = st;
+  const { form, view, rows, focusKey, qidOf, gidOf } = st;
   const sections = useMemo(() => (form && !off ? sectionsOf(form.fields) : null), [form, off]);
   const [open, setOpen] = useState('');
   useEffect(() => {
@@ -37,9 +37,11 @@ export function useSections(st, { off = false } = {}) {
     const at = sections.findIndex(s => { const c = countOf(s, a); return c.answered < c.total; });
     setOpen(at > -1 ? `0:${at}` : '');
   }, [view]); // eslint-disable-line react-hooks/exhaustive-deps -- once per load: their typing never moves the open section
-  /* A question the check says is missing opens its section first, so the form can scroll to it and focus it. */
+  /* A question the check says is missing opens its section first, so the form can scroll to it and focus it. A group they just added
+     opens on its first section. */
   useEffect(() => {
     if (!focusKey || !sections) return;
+    rows.forEach((r, gi) => { if (gidOf(gi) === focusKey) setOpen(`${gi}:0`); });
     rows.forEach((r, gi) => sections.forEach((s, si) => { if (s.fields.some(x => qidOf(gi, x.id) === focusKey)) setOpen(`${gi}:${si}`); }));
   }, [focusKey]); // eslint-disable-line react-hooks/exhaustive-deps -- only when a new question is asked for
   return { sections, open, setOpen };

@@ -6,7 +6,6 @@ import { appApi } from '../appApi';
 import { previewPartUrl, previewGet } from '../previewApi';
 import { usePortal } from '../portal/parts';
 import { portalStyles } from '../portal/portal.styles';
-import ScreenBar from '../portal/ScreenBar';
 import DoneScreen from '../portal/DoneScreen';
 import { chipWord } from './formsData';
 import { useFormState, FormSkeleton } from './formCore';
@@ -30,7 +29,7 @@ const IF = COPY.clientApp.inlineForm;
  *                 mode the round line the door wrote (never computed here)
  *   the groups    one card per "Change 1" / "Answer 1" when the form lets them add another (Remove, with Undo), at most twenty, each
  *                 in its sections, one open at a time (Sections.jsx, the same as on a page); Rob's form preview shows every question
- *   the bar       Send {n} changes to Rob (sendLabel) and Done for now (saves first, then Home), in the frame's own bar (ScreenBar)
+ *   the foot      Send {n} changes to Rob (sendLabel), then Done for now under it (saves first, then Home), after the last section
  *   after a send  the Done screen with the door's own `line`, and Back to Home
  *
  * The draft saves itself (portal asks job, part 2): form_save on the shared autosave rule (useDraftSave in formsData.js), the chip
@@ -104,12 +103,10 @@ function FormBody({ load, readOnly, preview = false, standalone, done, onSent = 
       {repeat && !readOnly && filled > 1 && <p className="fm-note" aria-live="polite">{B.ready(filled, change)}</p>}
 
       {!readOnly && (
-        <ScreenBar className="fm-sendbar" label={B.barLabel}>
-          {resend
-            ? <Button size="lg" variant="secondary" disabled={!!busy} onClick={() => done.home()}>{A.doneForNow}</Button>
-            : <Button size="lg" variant="secondary" loading={busy === 'save'} disabled={!!busy && busy !== 'save'} onClick={st.later}>{A.doneForNow}</Button>}
-          <Button size="lg" icon="Send01" loading={busy === 'send'} disabled={!!busy && busy !== 'send'} onClick={st.send} data-forms="send">{resend ? A.sendChanges : sendLabel(form, n)}</Button>
-        </ScreenBar>
+        <div className="fm-foot" role="group" aria-label={B.barLabel}>
+          <Button full size="lg" icon="Send01" loading={busy === 'send'} disabled={!!busy && busy !== 'send'} onClick={st.send} data-forms="send">{resend ? A.sendChanges : sendLabel(form, n)}</Button>
+          <Button full variant="secondary" loading={busy === 'save'} disabled={!!busy && busy !== 'save'} onClick={resend ? () => done.home() : st.later}>{A.doneForNow}</Button>
+        </div>
       )}
     </div>
   );
