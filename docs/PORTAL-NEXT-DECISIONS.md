@@ -127,6 +127,17 @@ Paths in the map: a bare file name is in `src/clientapp/portal/`. `Door`, `Clien
 108. **Sign out with no connection** keeps them in and says so. Only the server can end the session, so a page that said signed out would leave it open.
 109. **A phone's push address** has to be at a public name. There is no list of push services, so a new browser's works by itself.
 110. **The first welcome when its save fails** stays away for the rest of that visit and the save goes out again with the next read. If it never got through, the next open shows it once more.
+111. **A session that ends keeps nothing they typed.** Keeping a form's words after a 401 needed a new key in the `me` answer to be sure the same person comes back. The plainer and more private way is to forget them with the rest; the form's own saved draft is on the server.
+112. **A walkthrough step that did not save goes out again** with the next page they open or when the connection is back, and with the next open. They are never told.
+113. **The page takes no tap for 400 ms after each step**, so the second half of a double tap never answers the next screen. The keyboard always works.
+114. **While Next step shows, the page's own filled button is quiet**, so the screen still has one.
+115. **Practice leaves out Text me and Email me** in the message sheet, because a tap there would leave the app.
+116. **No kept frame, no welcome.** With no name on this phone there is nothing to say, so the first open goes straight in. The welcome also plays after Sign in lands on Home.
+117. **The first welcome is a page of its own**, not a box over Home. Home under it is not drawn to a screen reader or the keyboard until they choose. Both buttons count as the first step, so no phone of theirs shows it twice.
+118. **Project waits for the portal and the forms together**, so a request never pushes the page down. A forms read that fails does not hold it.
+119. **What this phone keeps for the next open** is their first name, the place's name, initials and color, the brand color, and the menu's words. The list of businesses is not in it, because a tap there needs an id.
+120. **A business I hid while it is open** says it is not showing right now, with Back to Home. A link that never was theirs still says it expired.
+121. **The app is read again on another tab's Sign out**, so a second tab never goes on with the last person's page.
 
 ## The map
 

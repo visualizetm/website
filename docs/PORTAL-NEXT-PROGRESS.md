@@ -10,18 +10,9 @@ A new session picks up from here. Read docs/PORTAL-NEXT-PROMPT.md (the job), doc
 | 3 Posts in the portal | done: 143 browser checks, every Posts picture matches, a second agent tried to break it and fixed eleven things | e264d80 |
 | 4 Home and what opens over it | merged; every picture matches but one failed card, which milestone 6 builds; fresh reviewers found 36 faults over milestones 2 to 5 and all but the six lines below are fixed | c42aed4 |
 | 5 Project, Money, Files, You, Alerts | merged; every picture matches but You, which waits for the walkthrough's row | 3c40885 |
-| 6 Opening the app | the bundle cuts are in; one wait, the kept frame and the welcome are being built from docs/PORTAL-NEXT-PLAN-OPENING.md | 245e2f6 |
-| 7 The walkthrough | the practice layer, its server read and Rob's side are in; the screens are wired after 6 (docs/PORTAL-NEXT-PLAN-WALKTHROUGH.md) | 7ad9129 |
-| 8 The computer, the match, the gate, the merge | not started | |
-
-## Six lines that wait for milestone 6 (PortalApp.jsx and ClientApp.jsx are being rebuilt there)
-
-1. Sign out keeps only a form for the next sign in, not You (`signedOut` in ClientApp.jsx).
-2. `go(path, { replace })` keeps the in app mark, so Back from a Done screen's next thing returns to where they came from.
-3. Walking into a business by hand clears the "from All businesses" mark (`memo('home').delete('from')`).
-4. A business Rob hid while it is open says it is not showing right now, with Back to Home, in place of "This link expired".
-5. A 401 keeps what they typed: `forget(['typed'])` in the two sign in again paths, ONLY after `me` carries something unique to the account and `loadMe` compares it.
-6. All businesses shows Rob's own line under the greeting when he typed one (`data.account.intro`), else the count.
+| 6 Opening the app | merged: one wait, the kept frame, skeletons, failures, the welcome and the first time screen; a second agent is trying to break it and its first fixes are in | fa12eb9, 78ad2bc |
+| 7 The walkthrough | done: the practice layer, the card, the bar, the steps and Rob's side; 1,942 browser checks by an agent that did not build it | 3ce93a8 |
+| 8 The computer, the match, the gate, the merge | the whole job read against SPEC.md by three fresh reviewers (16 faults, 15 fixed, the last was these notes), nobody reached another client's data; the match loop is running; then the glance test, the first timer, the gate and the merge | 8556f37 |
 
 ## How to measure
 
