@@ -46,10 +46,10 @@ export function usePageTip(list) {
 /** The tip above one block: `text` (Rob's) wins, else the stock line for `kind`; nothing when there is neither. `done` says they
  *  have already done it. */
 export default function Tip({ id, kind = '', text = '', done = false }) {
-  const { data, api, readOnly } = usePortal() || {};
+  const { data, api, readOnly, tour } = usePortal() || {};
   const key = tipKey(id, api, readOnly);
   const words = String(text || '').trim() || T[kind] || '';
-  const may = !!id && !!words && !done && tipsOnOf(data);
+  const may = !!id && !!words && !done && tipsOnOf(data) && !tour?.showing; // shown again from You, the walkthrough has no key in the read
   const [mine, setMine] = useState(false);
   const me = useRef({});
   useLayoutEffect(() => {

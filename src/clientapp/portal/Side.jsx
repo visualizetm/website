@@ -42,7 +42,7 @@ export default function Side({ place, businesses = [], current = '', multi = fal
               const n = Number(t.count) || 0;
               return (
                 <li key={t.id}>
-                  <button type="button" className={`pa-side-link pa-side-tab${on ? ' is-on' : ''}`} aria-current={on ? 'page' : undefined} onClick={() => go(t.path)} {...(n > 0 ? { 'aria-label': t.say || t.label, ...(rail ? { title: t.say || t.label } : {}) } : named(t.label))}>
+                  <button type="button" className={`pa-side-link pa-side-tab${on ? ' is-on' : ''}`} data-tab={t.id} aria-current={on ? 'page' : undefined} onClick={() => go(t.path)} {...(n > 0 ? { 'aria-label': t.say || t.label, ...(rail ? { title: t.say || t.label } : {}) } : named(t.label))}>
                     <Icon icon={t.icon || 'File02'} size={20} aria-hidden="true" /><span className="pa-side-text">{t.label}</span>
                     {n > 0 && <span className="pa-side-n pa-num" aria-hidden="true">{n}</span>}
                   </button>
