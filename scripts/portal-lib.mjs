@@ -989,8 +989,10 @@ export async function runPortal(apiSrc = path.join(repoRoot, 'api')) {
     ok(pay1 && pay1.label === 'Balance' && pay1.amountText === '$350' && pay1.due === day(-8) && pay1.sentAt === '2026-10-01T00:00:00.000Z' && Array.isArray(pay1.methods) && !('n' in pay1), `a payment carries Rob's own label, the amount, its day and when he sent it (${JSON.stringify({ ...pay1, methods: 0 })})`, 'needs-facts');
     const tk1 = it(n, 't-tk1'); const tk2 = it(n, 't-tk2');
     ok(tk1 && tk1.due === today && tk1.pastDue === false && tk2 && tk2.due === today && tk2.pastDue === false, `a day is New York's: ten tonight and half past midnight are both today and neither is late (${tk1?.due}, ${tk2?.due})`, 'needs-day');
-    ok(tk1 && tk1.why === 'The site opens with your van.' && tk1.href === 'https://drive.google.com/x' && tk1.label === 'Send the van photos' && tk1.listId === 'k1' && tk1.itemId === 'tk1', 'a task for them carries the reason and the link Rob typed, under why and href', 'needs-facts');
-    ok(it(n, 't-scmabc123xyz') && !('why' in it(n, 't-scmabc123xyz')) && !('href' in it(n, 't-scmabc123xyz')) && !('href' in it(n, 't-tk4')) && !JSON.stringify(n._json).includes('slow to pay'), 'a note the server wrote stays here, so does a javascript: link, and the note on my own task never leaves', 'needs-why');
+    ok(tk1 && tk1.href === 'https://drive.google.com/x' && tk1.label === 'Send the van photos' && tk1.listId === 'k1' && tk1.itemId === 'tk1', 'a task for them carries its words, where it is and its link, under href', 'needs-facts');
+const notes = ['The site opens with your van.', 'their own words', 'slow to pay'];
+    ok(list.filter(x => x.kind === 'task').length === 4 && list.filter(x => x.kind === 'task').every(x => !('why' in x)) && notes.every(v => !JSON.stringify(n._json).includes(v)), 'a note never leaves: not on my own task, not on one the server wrote, and not on one marked for them, because the box does not say they can read it', 'needs-why');
+    ok(list.filter(x => x.kind === 'task').every(x => (x.href || '') === (card(n, 'needs_you')?.items || []).find(y => `t-${y.id}` === x.id)?.url) && !('href' in it(n, 't-tk4')), 'a task has the link its card already has and no other, never a javascript: one', 'needs-facts');
     ok(!it(n, 't-ctabc') && !JSON.stringify(n._json?.needs).includes('tripod'), 'a task they wrote down for themselves is not something I need', 'needs-own-task');
     const posts = it(n, 'posts');
     ok(posts && posts.count === 3 && posts.sentAt === '2026-12-03T15:00:00.000Z' && list.filter(x => x.kind === 'posts').length === 1, `posts are one item with every post the review queue holds, two months back and an ad included, since the first came up (${JSON.stringify(posts)})`, 'needs-posts');
@@ -1013,6 +1015,14 @@ export async function runPortal(apiSrc = path.join(repoRoot, 'api')) {
     n = await read(); ok(!it(n, 'pay') && card(n, 'pay')?.n === 2 && card(n, 'pay')?.of === 3, `a plan's next payment ten days out is on Money and not on the list (${JSON.stringify({ n: card(n, 'pay')?.n, of: card(n, 'pay')?.of })})`, 'needs-owed');
     P1.invoices[1].dueAt = day(5);
     n = await read(); ok(it(n, 'pay')?.n === 2 && it(n, 'pay')?.of === 3 && it(n, 'pay')?.pastDue === false, 'five days out it is on the list, and says which payment it is', 'needs-facts');
+    /* the pay card only ever shows the next installment; the list may not lose a payment behind it */
+    P1.invoices[1].dueAt = day(10); P1.invoices.push({ id: 'mx', label: 'Extra round 3', amount: 75, dueAt: day(-3), status: 'sent', sentAt: '2026-12-05T00:00:00.000Z', extra: true });
+    n = await read(); ok(card(n, 'pay')?.label === 'Month 2 of 3' && it(n, 'pay')?.label === 'Extra round 3' && it(n, 'pay')?.amountText === '$75' && it(n, 'pay')?.pastDue === true && !('n' in it(n, 'pay')) && n._json.needs[0].id === 'pay', `an extra round past due is on the list while the plan's next payment is not (${JSON.stringify({ label: it(n, 'pay')?.label, pastDue: it(n, 'pay')?.pastDue })})`, 'needs-past-plan');
+    P1.invoices[3].dueAt = day(6); P1.invoices[1].dueAt = day(2);
+    n = await read(); ok(it(n, 'pay')?.label === 'Month 2 of 3' && it(n, 'pay')?.n === 2 && n._json.needs.filter(x => x.kind === 'pay').length === 1, 'with both owed it is the one due first, and only one payment is asked for at a time', 'needs-past-plan');
+    P1.invoices[1].status = 'draft'; P1.invoices[1].sentAt = '';
+    n = await read(); ok(it(n, 'pay')?.label === 'Extra round 3', `an installment I have not sent is never asked for (${it(n, 'pay')?.label})`, 'needs-unsent');
+    P1.invoices[1].status = 'sent'; P1.invoices[1].sentAt = '2026-12-01T00:00:00.000Z'; P1.invoices[1].dueAt = day(5); P1.invoices.pop();
     ok(!JSON.stringify(n._json).includes('_sentAt'), 'the stamp the order needs never leaves on the card', 'card-fields');
     /* the review ask is always last */
     P1.stage = 'delivered'; P1.deliveredAt = '2026-12-20T00:00:00.000Z'; lead().reviews = { visualize: { token: 'myREVIEWtoken0123456789abcdefgh' }, testimonials: [] };
@@ -1049,6 +1059,16 @@ export async function runPortal(apiSrc = path.join(repoRoot, 'api')) {
     ok(JSON.stringify(doneA[1]) === JSON.stringify({ id: 'o1', label: 'Logo', url: 'https://img.example/logo.png', back: '', status: 'approved', said: '', at: '2026-01-01' }) && doneA[0].said === 'Make it red', `each is exactly { id, label, url, back, status, said, at } (${JSON.stringify(doneA[1])})`, 'fact-approved');
     lead().portal.modules = { approvals: 'off' }; n = await read(); ok(!('approvalsDone' in (n._json || {})), 'with Approvals off the list is not sent at all', 'fact-approved');
     delete lead().portal.modules;
+
+    /* the same number everywhere: a business's own list, its count on Main and its share of Main's list, however much there is */
+    const TWO = '507f1f77bcf86cd799439071';
+    lead().portal.approvals = []; lead().portal.businesses = [LEAD, TWO]; lead().checklists = [];
+    _stores.call_leads.push({ _id: TWO, business: 'Second Shop', stage: 'client', askFor: 'Dan', portal: { homeId: LEAD, shown: true }, checklists: [{ id: 'big', name: 'Big', items: Array.from({ length: 55 }, (_, i) => ({ id: `b${i}`, text: `Thing ${i}`, client: true })) }] });
+    _stores.posts = [{ _id: 'old', leadId: LEAD, date: '2024-01-01', kind: 'post', status: 'review' }, ...Array.from({ length: 420 }, (_, i) => ({ _id: `f${i}`, leadId: LEAD, date: day(-(i % 90)), kind: 'post', status: 'posted' }))];
+    const counts = async () => { const main = await pub('GET', { token: tL }); const out = []; for (const b of main._json?.account?.businesses || []) { const own = await pub('GET', { token: tL, biz: b.id }); out.push({ biz: b.id, count: b.needsCount, own: own._json?.needs?.length, share: main._json.account.needs.filter(x => x.biz === b.id).length, json: own }); } return { main, out }; };
+    const c = await counts();
+    ok(c.out.length === 2 && c.out.every(x => x.count > 0 && x.count === x.own && x.count === x.share) && c.out[1].count === 40 && c.main._json.account.needs.length === c.out[0].count + 40, `a business's own list, its count and its share of the pool are one number, at most forty a business (${JSON.stringify(c.out.map(x => [x.count, x.own, x.share]))})`, 'needs-count');
+    ok(c.out[0].json._json.needs.find(x => x.id === 'posts')?.count === 1 && c.main._json.account.needs.find(x => x.id === 'posts')?.count === 1 && card(c.out[0].json, 'planner')?.waiting === 1, 'an old post still waiting is counted the same on Main, on the business and on its posts card, however many posts came after it', 'needs-old-post');
     seed();
   }
 
