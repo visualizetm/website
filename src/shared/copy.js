@@ -899,7 +899,6 @@ export const COPY = {
       concepts: 'Your concepts', showcase: 'Your page on my site', showcaseLine: 'On visualizestudio.org', theirReviews: 'Your Google reviews', theirReviewsLine: 'Opens Google',
       review: 'How did I do?', reviewLine: 'Leave a review', alerts: 'Alerts', alertsLine: 'What I ping you about', prints: 'Order prints', printsLine: 'More of what I printed for you', refer: 'Refer a friend', referLine: 'Your link to share',
       /* A form on the page: one row until it opens. */
-      askedTitle: 'A few questions for you', moreTitle: 'Send me more',
       close: 'Close', go: 'Continue', sent: 'Sent. I have your answers.', addAnother: 'Send another', look: 'Look over', collectedN: (n) => `${n} collected`, goneLine: 'Message me if you think it should be.',
       missingHere: 'needs an answer', full: 'That is twenty, the most one form takes. Send these and I will open another.', ready: (n, change) => `${n} ${change ? 'changes' : 'answers'} ready.`,
       uploading: (pct) => `Uploading ${pct}%`, uploadingOf: (i, n, pct) => `Uploading ${i} of ${n}, ${pct}%`,

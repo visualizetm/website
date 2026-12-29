@@ -2,11 +2,6 @@
  * .lay-root (or the preview's own) with data-v-type="crm". Every target 44px or taller; motion through --v-dur and --v-ease,
  * which the kit sets to zero under Reduce motion. */
 export const formStyles = `
-  /* The Home card: one row per open form, its one button. */
-  .fm-item { display: flex; align-items: center; gap: var(--v-space-3); padding: var(--v-space-3) 0; }
-  .fm-item-text { flex: 1 1 auto; min-width: 0; display: grid; gap: var(--v-space-1); }
-  .fm-item-due { display: flex; }
-  .fm-item-btn { flex: 0 0 auto; }
   .fm-clamp { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
   .fm-home-error { padding: 0; }
 
@@ -84,8 +79,6 @@ export const formStyles = `
   .fm-bar { margin-top: var(--v-space-1); }
   .fm-bar .v-bar-pct { display: none; }
   .fm-bar .v-bar-row { font-weight: var(--v-weight-regular); font-size: var(--v-text-xs); line-height: var(--v-lh-xs); }
-  .fm-ask-q { margin: 0; font-size: var(--v-text-lg); line-height: var(--v-lh-lg); font-weight: var(--v-weight-semibold); color: var(--v-text); overflow-wrap: anywhere; }
-  .fm-ask .v-field-label { text-transform: none; letter-spacing: normal; font-size: var(--v-text-sm); line-height: var(--v-lh-sm); color: var(--v-text); }
 
   /* Inline forms job: a form drawn and answered on her portal page. The questions keep to one column 640px wide on a computer;
      a section is a 44px button row (its title, "2 of 4", the chevron) over its questions, one open at a time. Nothing moves but
