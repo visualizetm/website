@@ -6,6 +6,7 @@ import { CLIENT_COPY as COPY } from '../../shared/clientCopy';
 import { previewPartUrl, previewGet } from '../previewApi';
 import { usePortal } from '../portal/parts';
 import { chipWord, cachedView, keepView } from './formsData';
+import { whose } from './formsList';
 import { useFormState, UploadingNote } from './formCore';
 import Fields, { useSections } from './Sections';
 import { formStyles } from './forms.styles';
@@ -121,8 +122,8 @@ function OpenForm({ b, f, entry, scope, primary, onSent, onClose, onCount }) {
     if (preview) return previewGet(previewPartUrl(api, 'form', { form: id }));
     const hit = cachedView(api, id);
     if (hit) return { ok: true, status: 200, data: hit };
-    const r = await post({ action: 'form_get', id });
-    if (r.ok && r.data?.form) keepView(api, id, r.data);
+    const me = whose(); const r = await post({ action: 'form_get', id });
+    if (r.ok && r.data?.form && whose() === me) keepView(api, id, r.data);
     return r;
   }, [preview, api, post, id]);
   /* home: after a refusal (already answered) the page reads the door again; the screen stays where it is. */

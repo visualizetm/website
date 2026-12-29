@@ -65,7 +65,8 @@ const shape = (f) => {
 export const frameOf = ({ first, place, initials, color, brand, main, own, tabs }) => shape({ first, place, initials, color, brand, main, own, tabs: (tabs || []).map(t => t?.label) });
 export function readFrame() { try { const f = JSON.parse(localStorage.getItem(FRAME_KEY) || 'null'); return f?.v === 1 ? shape(f) : null; } catch { return null; } }
 export function keepFrame(f) { try { localStorage.setItem(FRAME_KEY, JSON.stringify(f)); } catch { /* storage off: the next open waits for the door */ } }
-export function clearFrame() { try { localStorage.removeItem(FRAME_KEY); } catch { /* storage off */ } }
+/** The names go, and what this device keeps about tips and what they have done (portal/tipRule.js) with them: those say a business by its id. */
+export function clearFrame() { try { localStorage.removeItem(FRAME_KEY); Object.keys(localStorage).filter(k => /^vz-(tip|did)/.test(k)).forEach(k => localStorage.removeItem(k)); } catch { /* storage off */ } }
 
 /** What a wait looks like after this long: nothing new, then the page's own shape, then a line about the connection, then what to do. */
 export const waitPhase = (ms) => (ms < 500 ? 'quiet' : ms < 5000 ? 'skeleton' : ms < STOP_MS ? 'slow' : 'late');

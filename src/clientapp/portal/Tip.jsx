@@ -1,6 +1,7 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { Icon, IconButton } from '../../ui';
 import { CLIENT_COPY as COPY } from '../../shared/clientCopy';
+import { onForget } from '../memory';
 import { usePortal } from './parts';
 import { TIP_DAY, tipKey, didKey, tipAllowed, pickTip } from './tipRule';
 
@@ -15,6 +16,7 @@ import { TIP_DAY, tipKey, didKey, tipAllowed, pickTip } from './tipRule';
  * nothing is written to the server. Nothing here moves, so Reduce motion has nothing to stop. */
 const T = COPY.clientApp.tips;
 const visit = new Map(); // what this visit remembers when the phone refuses storage
+onForget(() => visit.clear()); // Sign out takes what the phone keeps of them (clearFrame, ../open.js), so this goes too
 const read = (key) => { if (visit.has(key)) return visit.get(key); try { return window.localStorage.getItem(key) || ''; } catch { return ''; } };
 const write = (key, v) => { visit.set(key, v); try { window.localStorage.setItem(key, v); } catch { /* storage refused: this visit only */ } };
 const dayNow = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };

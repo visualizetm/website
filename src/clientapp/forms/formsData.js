@@ -7,7 +7,7 @@ import { usePortal } from '../portal/parts';
 import { previewPartUrl, previewGet } from '../previewApi';
 import { memo } from '../memory';
 import { newYorkDay } from '../../shared/portalNeeds';
-import { FRESH_MS, askForms, dropForms, formsBody, freshForms, keepForms, keptForms } from './formsList';
+import { FRESH_MS, askForms, dropForms, formsBody, freshForms, keepForms, keptForms, whose } from './formsList';
 
 /** The door's `form_get {}`: { status: 'loading' | 'ready' | 'failed', forms, requests, retry, refresh }. In Rob's preview
  *  (readOnly) the same answer comes from the admin read (`part=forms`, docs/PREVIEW-EXACT-DECISIONS.md), always fresh: no LIST
@@ -23,10 +23,10 @@ export function useFormsList() {
   useEffect(() => {
     if (!post) return undefined;
     if (!preview && !gen && freshForms(key, data)) return undefined;
-    let live = true;
+    let live = true; const me = whose();
     const read = preview ? previewGet(previewPartUrl(key, 'forms')) : gen ? post({ action: 'form_get' }) : askForms(key, post, data);
     read.then((r) => {
-      if (!live) return;
+      if (!live || whose() !== me) return;
       if (r.ok) {
         const body = formsBody(r.data);
         if (!preview) keepForms(key, body, data);

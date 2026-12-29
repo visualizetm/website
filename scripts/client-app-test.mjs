@@ -499,6 +499,17 @@ console.log('\n11b. Sign out in the app: what is theirs goes with them');
     memo('typed').set('a', 'half a message'); memo('portal').set('b', {}); forget();
     ok(!memo('typed').size && !memo('portal').size, 'Sign out keeps none of it, not even what they typed', 'forget-keep');
     ok(held && !early.landed('/api/portal') && !box.size, 'nor an answer asked for early, nor the names this phone keeps for the next open', 'forget-early');
+    /* A read of their forms still on its way when they sign out comes home to nobody: the next person never opens on it. */
+    const { askForms, keptForms } = await app('forms/formsList.js'); let land; const door = '/api/portal';
+    const late = askForms(door, () => new Promise(r => { land = r; }), {}); forget(); land({ ok: true, status: 200, data: { forms: [{ id: 'theirs' }] } }); await late;
+    ok(keptForms(door) === null, 'nor a read that was on its way: it is dropped when it lands', 'forget-late');
+    await askForms(door, async () => ({ ok: true, status: 200, data: { forms: [{ id: 'mine' }] } }), {}); ok(keptForms(door)?.forms[0].id === 'mine', 'and the next one is kept as ever', 'forget-late');
+    /* What this phone keeps about tips names a business by its id, so it goes with the names. What is about the phone itself stays. */
+    const { tipKey, didKey, TIP_DAY } = await app('portal/tipRule.js');
+    const all = { [tipKey('b1', '/api/portal?biz=507f1f77bcf86cd799439071')]: '1', [tipKey('b2', '/api/portal')]: 'seen', [TIP_DAY]: '2026-12-28', [didKey('steps')]: '1', 'vz-ping-asked': '1', vz_app_id: '5552013344', vz_app_frame: '{}' };
+    for (const [k, v] of Object.entries(all)) box.set(k, v);
+    globalThis.localStorage = Object.defineProperties({ ...all }, { getItem: { value: (k) => box.get(k) ?? null }, removeItem: { value: (k) => { box.delete(k); } } });
+    forget(); ok([...box.keys()].sort().join() === 'vz-ping-asked,vz_app_id', `and no business of theirs is named on it any more (left: ${[...box.keys()].join(', ')})`, 'forget-tips');
     globalThis.fetch = was; delete globalThis.localStorage;
   }
 }
