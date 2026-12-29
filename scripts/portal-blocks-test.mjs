@@ -299,5 +299,19 @@ console.log('10. Portal next: Start open, an untouched All businesses, what a pa
   eq([T.tipKey('b1', '/api/portal'), T.tipKey('b1', '/api/portal', true)], ['vz-tip:/api/portal:b1', 'vz-tip:preview:/api/portal:b1'], 'a tip they hid before stays hidden, and Rob\'s preview keeps its own');
 }
 
+/* What the frame's next thing counts above his blocks (SPEC section 7: it drops its own copy of what his blocks already show). */
+{
+  const { frameNeeds } = await load('src/clientapp/portal/blockRule.js');
+  const need = (id, kind, x = {}) => ({ id, kind, ref: id, ...x });
+  const ids = (l) => l.map(n => n.id).join(',');
+  const list = [need('p1', 'pay'), need('f1', 'form'), need('f2', 'form'), need('i1', 'pay'), need('t1', 'task')];
+  const blocks = [{ id: 'b1', type: 'form', ref: 'f1' }, { id: 'b2', type: 'card', ref: 'invoices' }, { id: 'b3', type: 'text' }];
+  eq(ids(frameNeeds(list, blocks, [{ id: 'f1' }, { id: 'f2' }])), 'p1,f2,t1', 'a form and an invoice his blocks show are not counted again; the first thing, another form and a task stay');
+  eq(ids(frameNeeds([need('f1', 'form'), need('t1', 'task')], blocks, [{ id: 'f1' }])), 'f1,t1', 'the first thing always leads, even one a block shows');
+  eq(ids(frameNeeds(list, blocks, [{ id: 'f2' }])), 'p1,f1,f2,t1', 'a form block that draws nothing (her door does not send it) hides nothing');
+  eq(ids(frameNeeds(list.map(n => ({ ...n, biz: 'L41' })), blocks, [{ id: 'f1' }])), 'p1,f1,f2,i1,t1', 'All businesses keeps every one: its things are on other pages');
+  eq(frameNeeds(null, blocks, []), null, 'no list from the door stays no list');
+}
+
 console.log(`\n${passes} passed, ${fails} failed`);
 process.exit(fails ? 1 : 0);

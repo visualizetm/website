@@ -180,4 +180,19 @@ const homeOf = [
  * Any other reason, or none, fails the run. A line nothing needed says so, and goes. What the server does not send is listed in the
  * header of scripts/portal-accounts.mjs (a post's title, an approval's why, a file's type and date, an idea's planned day).
  * A line is added by the milestone that built the screen and can say why: Home and what opens over it is homeOf, above. */
-export const EXCEPT = [...homeOf];
+const COUNTS = 'an open form always waits on them, so Thomas Trucking counts its questions too (SPEC section 3, needsOf): 2 there and 4 in all, where logic.js left the form out and said 1 and 3';
+const TWO = ['6a-TwoBusinesses', '2b-ComputerTwo'];
+const BUILT = ['6c-BuiltPage', 'state-built-form-open', 'state-built-page'];
+export const EXCEPT = [
+  ...homeOf,
+  /* All businesses, the pages Rob built, forms and asks. */
+  { screen: TWO, part: 'things need you.', kind: 'words', why: 'behavior that had to stay', note: COUNTS },
+  { screen: TWO, part: 'more things', kind: 'words', why: 'behavior that had to stay', note: COUNTS },
+  { screen: TWO, part: '1 thing for you', kind: ['words', 'box'], why: 'behavior that had to stay', note: `${COUNTS}; "2 things" is a letter longer, so its pill is wider` },
+  { screen: BUILT, part: '1 thing needs you.', kind: 'words', why: 'behavior that had to stay', note: COUNTS },
+  { screen: ['6b-Switch', '2b-ComputerTwo', 'state-built-page'], part: /^"1"$/, kind: 'words', why: 'behavior that had to stay', note: `${COUNTS}; the same count in the switcher and the side menu` },
+  { screen: '3e-Questions', part: '5 of 12 answered', kind: ['words', 'box'], why: 'behavior that had to stay', note: 'the day it is due stays on the form (the map, Q14), beside the count, so the line is longer' },
+  { screen: 'state-built-form-open', part: 'Open full screen', kind: 'extra', why: 'behavior that had to stay', note: 'the way to the full screen stays at the foot of an open form, beside Close (decision 52)' },
+  { screen: 'state-built-form-open', part: 'Close', kind: 'box', why: 'behavior that had to stay', note: 'Close shares its row with Open full screen (decision 52)' },
+  { screen: 'state-built-form-open', part: 'Skip any you are not sure of.', kind: 'words', why: 'behavior that had to stay', note: "Rob's own line on that form (logic.js, FORMS.truck.line), the same words on the row, the open form and the full screen; the picture wrote another" },
+];

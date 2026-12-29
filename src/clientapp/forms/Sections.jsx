@@ -68,7 +68,7 @@ export default function Fields({ st, secs, r, gi, scope = '', readOnly = false, 
               <span className="fm-sec-title">{s.title}</span>
               {bad && <><Icon icon="AlertTriangle" size="var(--v-icon-sm)" className="fm-sec-bad" aria-hidden="true" /><span className="v-sr-only">{COPY.clientApp.built.missingHere}</span></>}
               <span className="fm-sec-n" data-count={`${c.answered}/${c.total}`}>{IF.section(c.answered, c.total)}</span>
-              <Icon icon={isOpen ? 'ChevronUp' : 'ChevronDown'} size="var(--v-icon-sm)" className="fm-sec-chev" aria-hidden="true" />
+              <Icon icon={isOpen ? 'ChevronUp' : 'ChevronDown'} size={18} className="fm-sec-chev" aria-hidden="true" />
             </button>
             <div id={pid} className="fm-sec-body" hidden={!isOpen} role="group" aria-label={s.title}>{isOpen && draw(s.fields)}</div>
           </div>

@@ -1,5 +1,5 @@
 /* What a page of Rob's blocks draws, and in what order (portal next, docs/PORTAL-NEXT-DECISIONS.md, decisions 30 and 47 to 52): the
- * pure half of blocks.jsx. Nothing but blocks goes in and out, so node tests load it.
+ * pure half of blocks.jsx. Nothing but blocks and the list of what needs them goes in and out, so node tests load it.
  *
  *   his order holds          a block is never moved
  *   the next thing leads     the frame's own copy tops his first tab, unless he put a Needs you there himself: then his draws as the
@@ -36,6 +36,20 @@ export function pageBlocks(all, { first = false, booked = false, callCard = fals
     return true;
   });
   return { lead: first && !blocks.some(isNextBlock), blocks };
+}
+
+/* The card of his that already shows a thing of each kind. */
+const SHOWN_BY = { pay: ['pay', 'invoices'], approval: ['approvals'], posts: ['planner'], review: ['review'] };
+/** What the frame's own next thing counts on his page: the first thing always, and after it only what no block of his on this page shows
+ *  already (SPEC section 7: the frame "drops its own copy of what his blocks already show"). A form he put there is its row, not
+ *  "1 more thing" as well. All businesses keeps every one, since its list is about other pages. */
+export function frameNeeds(needs, blocks, forms) {
+  if (!Array.isArray(needs)) return needs;
+  const list = Array.isArray(blocks) ? blocks : [];
+  const drawn = new Set((Array.isArray(forms) ? forms : []).map(f => String(f?.id)));
+  const shown = (n) => !n.biz && list.some(b => (b.type === 'form' ? (n.kind === 'form' || n.kind === 'ask') && String(n.ref) === String(b.ref) && drawn.has(String(b.ref))
+    : b.type === 'card' && (SHOWN_BY[n.kind] || []).includes(b.ref)));
+  return needs.filter((n, i) => i === 0 || !shown(n));
 }
 
 /** Their own list on a page: what they wrote, and what I gave them that is ticked already. One of mine that still waits is the

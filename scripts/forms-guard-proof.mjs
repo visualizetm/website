@@ -155,7 +155,7 @@ const CUTS = {
 };
 /* The forms link fix's screens: each old behaviour built and served, forms-link-test must fail on the named check. */
 const BUILT = {
-  'wrong-account-closed': { what: 'the old form screen: a 404 reads This form is closed', flag: /wrong account card/, edits: [['src/clientapp/forms/FormScreen.jsx',
+  'wrong-account-closed': { what: 'the old form screen: a 404 reads This form is closed', flag: /wrong account card/, edits: [['src/clientapp/forms/formCore.jsx',
     "      else if (r.status === 404) setStatus(readOnly ? 'gone' : 'elsewhere');", "      else if (r.status === 404) setStatus('gone');"]] },
   'path-dropped': { what: 'the old tab route: a signed out form link drops its path', flag: /after the code it lands on the form/, edits: [['src/clientapp/ClientApp.jsx',
     'const tabRoute = (el) => gate(me?.signedIn ? el : <ToSignIn />);', "const tabRoute = (el) => gate(me?.signedIn ? el : <Navigate to={appPath('/')} replace />);"]] },
