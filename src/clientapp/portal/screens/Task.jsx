@@ -17,7 +17,7 @@ const T = COPY.clientApp.tasks;
 const P = COPY.clientApp.portal;
 
 export default function Task({ id }) {
-  const { needs, client, post, toast, reload, openSheet } = usePortal();
+  const { needs, client, post, toast, reload, openSheet, readOnly } = usePortal();
   const { status, tasks } = useTasksRead();
   const [did, setDid] = useState(null); // the task as it was when they ticked it
   const [undone, setUndone] = useState(null); // the same task after Undo, until the next read has it back
@@ -33,6 +33,7 @@ export default function Task({ id }) {
   const undo = async (t) => { setUndone(t); setDid(null); if (!(await send(t, false))) { setUndone(null); setDid(t); } };
   const tick = async () => {
     const t = item;
+    if (readOnly) { send(t, true); return; } // Rob's preview: the toast, and the task stays as it is
     setDid(t);
     if (await send(t, true)) toast.undo(P.tickedUndo(t.label), () => undo(t));
     else setDid(null);
@@ -47,9 +48,10 @@ export default function Task({ id }) {
   }
   const w = needWords({ ...item, kind: 'task' }, { todayKey: newYorkDay(Date.now()) });
   const href = safeHref(item.href);
+  const who = item.owner && item.owner !== client?.firstName ? item.owner : ''; // their own name says nothing to them
   return (
     <div className="pa-stack" data-page="task" data-task={id}>
-      <div className="ap-h"><h2 className="big-t">{w.title}</h2>{(w.line || item.owner) && <p className={`lead${w.late ? ' is-late' : ''}`}>{[item.owner, w.line].filter(Boolean).join(' · ')}</p>}</div>
+      <div className="ap-h"><h2 className="big-t">{w.title}</h2>{(w.line || who) && <p className={`lead${w.late ? ' is-late' : ''}`}>{[who, w.line].filter(Boolean).join(' · ')}</p>}</div>
       <div className="stackb">
         {href ? <Button size="lg" full href={href} target="_blank" rel="noreferrer" icon="LinkExternal01" data-action="open-link">{C.openLink}</Button>
           : <Button size="lg" full icon="MessageCircle01" onClick={() => openSheet('message', { text: C.about(w.title) })} data-action="message-about">{C.messageAbout}</Button>}
