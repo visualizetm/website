@@ -73,7 +73,7 @@ const HOLD_MS = 300; // a skeleton that shows stays this long, so it never blink
 let opened = false; // the first wait of all began when the page did
 /* and the page's own markup has drawn its skeleton since then, the same boxes (src/clientapp/appBoot.js), so it is not held twice. */
 let boxes = typeof document !== 'undefined' && document.documentElement.dataset.vzApp === 'frame';
-let standing = null; // when the wait on screen began: the page that takes over from the door goes on with it, it does not start over
+let standing = null; // when the door's wait began, while it stands: the page that takes over from it goes on with it, it does not start over
 let lead = 0; // how long a tap already waited for this page before it was opened
 export const waited = (ms) => { lead = ms; };
 /** One wait: 'done' when nothing is pending, else waitPhase of how long it has been. `key` names the wait: a new one starts over. */
@@ -87,7 +87,7 @@ export function useWait(pending, key = '') {
   if (phase !== 'done' && phase !== 'quiet' && !w.drawn) { w.drawn = boxes ? w.since + 500 : now; boxes = false; }
   const next = phase === 'done' ? 0 : !pending ? HOLD_MS - (now - w.drawn) : phase === 'quiet' ? 500 - (now - w.since) : phase === 'skeleton' ? 5000 - (now - w.since) : phase === 'slow' ? STOP_MS - (now - w.since) : 0;
   useEffect(() => { if (!next) return undefined; const t = setTimeout(again, Math.max(1, Math.ceil(next))); return () => clearTimeout(t); }, [next]);
-  useEffect(() => { if (!pending) return undefined; standing = w.since; return () => { standing = null; }; }, [pending, key, w]);
+  useEffect(() => { if (!pending || key !== 'door') return undefined; standing = w.since; return () => { standing = null; }; }, [pending, key, w]);
   return phase;
 }
 
