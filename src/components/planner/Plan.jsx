@@ -6,7 +6,7 @@ import { COPY } from '../../shared/copy';
 import { Empty, Media, FlatRow } from './parts';
 import { adWhen } from './Ads';
 import { slidesOf, carouselAllowed } from '../../shared/slides';
-import { weeksOf, monthDots, itemsOn, DOW, feedOrder, monthName, shortDate, longDate, dowIndex, kindOf, rowDot, rowWhen, shortTitle } from '../../lib/plannerView';
+import { weeksOf, monthDots, itemsOn, DOW, feedOrder, monthName, shortDate, longDate, dowIndex, kindOf, rowDot, rowWhen, rowTitle, shortTitle } from '../../lib/plannerView';
 
 /* The pieces of the calendar (Planner v2's Plan; Less Clutter; portal next): the month's name with Previous and Next, the month as
  * weeks, the feed, and one post as a row. src/components/planner/Calendar.jsx puts them together. */
@@ -28,7 +28,7 @@ export function MonthBar({ month, onShift, as: Heading = 'h2' }) {
 export function CalRow({ item, today, onOpen }) {
   const K = COPY.planner.calendar;
   const dot = rowDot(item);
-  const title = shortTitle(item);
+  const title = rowTitle(item);
   const when = kindOf(item) === 'ad' ? adWhen(item) : rowWhen(item, today);
   const n = slidesOf(item).length;
   const car = carouselAllowed(item) && n > 1 && !item.video?.url ? COPY.carousel.listLine(n) : '';

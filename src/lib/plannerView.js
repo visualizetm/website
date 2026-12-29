@@ -282,6 +282,8 @@ export function shortTitle(item, max = 40) {
   const cut = first.slice(0, max); const sp = cut.lastIndexOf(' ');
   return `${(sp > max * 0.5 ? cut.slice(0, sp) : cut).replace(/[\s,.;:!-]+$/, '')}...`;
 }
+/** The same title for a row, which cuts it itself where its room ends: longer than the widest row, so a wide one is never cut short. */
+export const rowTitle = (item) => shortTitle(item, 100);
 
 /* ── Posts in the portal (portal next, milestone 3; docs/PORTAL-NEXT-DECISIONS.md 53 to 63) ── */
 /** One list from many reads (the month on view, near, waiting), each item once, the first list that has it winning. */

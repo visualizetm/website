@@ -148,6 +148,8 @@ eq([0, 1, 2, 5, 6].map(V.reviewMinutes), [1, 1, 1, 2, 2], 'about half a minute a
   eq(V.shortTitle({ caption: 'Peach dumplings, back on the menu this Friday and every Friday after' }), 'Peach dumplings, back on the menu this...', 'a long caption is cut at a word');
   eq(V.shortTitle({ caption: 'Short one\nsecond line' }), 'Short one', 'only the first line');
   eq(V.shortTitle({ kind: 'ad', ad: { name: 'Winter ad' } }), 'Winter ad', "an ad's name");
+  eq([V.rowTitle({ caption: 'Peach dumplings, back on the menu this Friday and every Friday after' }), V.rowTitle({ caption: 'Short one\nsecond line' }), V.rowTitle({ kind: 'ad', ad: { name: 'Winter ad' } })],
+    ['Peach dumplings, back on the menu this Friday and every Friday after', 'Short one', 'Winter ad'], "a row is given the whole first line, and cuts it where its own room ends");
 }
 
 /* Posts in the portal (portal next, milestone 3): the month's edge, the words, the calendar's rows, the review's order. */
