@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect } from 'react';
+import { later } from './clientapp/later';
 import { Routes, Route, Navigate, useLocation, useParams } from 'react-router-dom';
 import { captureRef } from './lib/referral';
 import LogoSpinner from './ui/LogoSpinner';
@@ -30,7 +31,10 @@ const Concepts = lazy(() => import('./pages/Concepts'));
 const ScrollRoot = lazy(() => import('./marketing/ScrollRoot'));
 const AdminApp = lazy(() => import('./pages/AdminApp'));
 const RoomApp = lazy(() => import('./room/RoomApp'));    // Billy's Call Room: /room on the admin host, its own chunk and its own sign in
-const ClientApp = lazy(() => import('./clientapp/ClientApp'));
+const ClientApp = later(() => import('./clientapp/ClientApp').then(async (m) => { await m.first; return m; }));
+/** What the first draw needs. The client app is drawn once its own files are here (the page's first markup stands meanwhile): React
+ *  holds back whatever follows a fallback for up to half a second, so a first draw with a hole in it is seen later, not sooner. */
+export const appReady = () => (isAppPath(window.location.pathname) ? ClientApp.load() : null);
 const ClientPreview = lazy(() => import('./clientapp/Preview')); // Rob's read only preview of a client's panel, on the admin host // the client app: app.visualizeclients.com (/app on localhost), its own chunk and its own sign in
 
 /* /work/:slug moved to /clients/:slug (Site Prompt 3) and on to /projects/:slug (the Projects prompt); these keep the old

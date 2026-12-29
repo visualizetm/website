@@ -1,0 +1,15 @@
+import { chromium } from 'playwright-core';
+import { startPortalServer, clockInit } from './portal-serve.mjs';
+const [dist, who = 'damian'] = process.argv.slice(2);
+const server = await startPortalServer({ dist });
+const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium', args: ['--no-sandbox', '--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1'] });
+const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true, serviceWorkers: 'block', timezoneId: 'America/New_York' });
+await ctx.addInitScript(clockInit); await ctx.addCookies([server.cookieFor(who)]);
+await ctx.addInitScript(() => { const t = setInterval(() => { const b = [...document.querySelectorAll('button')].find(x => /^Pay \$/.test(x.textContent)); if (b) { window.__at = performance.now(); clearInterval(t); } }, 16); new PerformanceObserver(l => { (window.__lt ||= []).push(...l.getEntries().map(e => [Math.round(e.startTime), Math.round(e.duration)])); }).observe({ type: 'longtask', buffered: true }); });
+const page = await ctx.newPage(); const cdp = await ctx.newCDPSession(page);
+await cdp.send('Network.enable'); await cdp.send('Network.setCacheDisabled', { cacheDisabled: true });
+await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 150, downloadThroughput: 1.6 * 1024 * 1024 / 8, uploadThroughput: 750 * 1024 / 8 }); await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+await page.goto(server.base + '/app'); await page.waitForFunction(() => window.__at, null, { timeout: 20000 }); await page.waitForTimeout(300);
+const r = await page.evaluate(() => ({ at: Math.round(window.__at), lt: window.__lt, res: performance.getEntriesByType('resource').map(e => [Math.round(e.startTime), Math.round(e.responseEnd), Math.round(e.encodedBodySize / 102.4) / 10, e.name.replace(/^.*\/\/[^/]+/, '')]), nav: Math.round(performance.getEntriesByType('navigation')[0].responseEnd), fp: performance.getEntriesByType('paint').map(p => [p.name, Math.round(p.startTime)]) }));
+console.log('usable', r.at, 'html', r.nav, 'paint', JSON.stringify(r.fp)); console.log('long', JSON.stringify(r.lt)); for (const x of r.res) console.log(x.join('  '));
+await browser.close(); await server.close(); process.exit(0);

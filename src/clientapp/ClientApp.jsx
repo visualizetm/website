@@ -40,6 +40,11 @@ const PortalApp = later(() => import('./portal/PortalApp'));
 const Planner = later(() => import('../pages/Planner'));
 const Settings = later(() => import('./Settings'));
 const SharePage = later(() => import('./share/SharePage'));
+/* Opened on a page of the portal by someone this device knows, or whom the door has already named: its file is waited for before the
+ * first draw (src/App.jsx, appReady). */
+const knows = () => !!readFrame() || !!landed('/api/app/me')?.data?.portal;
+export const first = typeof window !== 'undefined' && isPortalPath(relOf(window.location.pathname, APP_BASE))
+  ? Promise.resolve().then(() => (knows() ? PortalApp.load().catch(() => {}) : null)) : null; // a turn later: the early answers are read then
 /* The page's own first markup (src/clientapp/appBoot.js) stands over #root until something of the app is drawn: whatever draws first
  * says so here, in the same paint. A part whose file is still on its way keeps it up. */
 const Drawn = ({ children }) => { useLayoutEffect(() => { document.documentElement.dataset.vzApp = 'done'; }, []); return children; };
