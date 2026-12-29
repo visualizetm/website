@@ -2,7 +2,8 @@
  * goes out as one message (things to do, things to approve, files ready, invoices sent). The keys of what has been pushed
  * live on the record as portal.pushSeen; a new key is a reason to push, a seen one never is. clientPushTick runs after the
  * writes that can add a key (a client task, an approval, an invoice sent, a payment, a project's deliverables) and the
- * reminders cron sweeps every client with a device, so a push held back by the six hour rule goes out on the next sweep.
+ * reminders cron sweeps every client with a device, so a push held back by the six hour rule goes out on the next sweep. The sweep
+ * keeps the client's quiet hours (9 PM to 8 AM New York, plannerPush.js): nobody is waiting on it, so what is new then goes out at 8.
  *
  * Several businesses on one account (the portal builder): the devices are the home lead's, so a linked business the client can see
  * asks the home lead whether there is one to ring and opens its own page, /b/<id>. What was pushed and when stays on the business,
@@ -12,6 +13,7 @@ import { invoicesOf } from './invoices.js';
 import { sendClientPush } from './notify.js';
 import { appBase, deviceLeadId } from './clientDevices.js';
 import { leadKey } from './clientSession.js';
+import { clientQuiet } from './plannerPush.js';
 
 export const CLIENT_PUSH_GAP_MS = 6 * 60 * 60 * 1000;
 export const PUSH_SEEN_KEPT = 200;
@@ -46,7 +48,7 @@ export function clientPushMessage(lead, fresh) {
   const onlyFiles = files && !needs && !appr && !inv;
   const body = parts.length ? parts.join(', ').replace(/^./, c => c.toUpperCase()) + '.' : 'Open your portal.';
   const waiting = needs + appr + inv;
-  return { title: onlyFiles ? 'Your files are ready' : waiting === 1 ? 'One thing needs you' : `${waiting} things need you`, body, url: `${SITE}${appBase(lead) || '/'}` };
+  return { title: onlyFiles ? 'Your files are ready' : `${plural(waiting, 'thing needs', 'things need')} you`, body, url: `${SITE}${appBase(lead) || '/'}` };
 }
 
 /** The lead whose portal and devices a push about this lead goes through: itself, the home lead for a linked business the client
@@ -67,16 +69,20 @@ export async function clientPushTick(db, leadId, { now = Date.now() } = {}) {
   const seen = new Set(Array.isArray(lead.portal.pushSeen) ? lead.portal.pushSeen : []);
   const fresh = keys.filter(k => !seen.has(k));
   if (!fresh.length) return { sent: false, reason: 'nothing new' };
-  const last = Date.parse(lead.portal.lastClientPushAt || '') || 0;
+  const lastAt = lead.portal.lastClientPushAt;
+  const last = Date.parse(lastAt || '') || 0;
   if (now - last < CLIENT_PUSH_GAP_MS) return { sent: false, reason: 'within six hours', pending: fresh.length };
   const msg = clientPushMessage(lead, fresh);
-  try { await senders.client(db, String(lead._id), msg); } catch { /* a dead device must not stop the stamp; the next sweep tries again for new keys only */ }
-  await leads.updateOne({ _id: lead._id }, { $set: { 'portal.pushSeen': [...seen, ...fresh].slice(-PUSH_SEEN_KEPT), 'portal.lastClientPushAt': new Date(now).toISOString() } });
+  /* Stamped before the send and only over the stamp just read, so a write and the cron at the same moment are one push. */
+  const took = await leads.updateOne({ _id: lead._id, 'portal.lastClientPushAt': lastAt === undefined ? { $exists: false } : lastAt }, { $set: { 'portal.pushSeen': [...seen, ...fresh].slice(-PUSH_SEEN_KEPT), 'portal.lastClientPushAt': new Date(now).toISOString() } });
+  if (!took.matchedCount) return { sent: false, reason: 'already pushed' };
+  try { await senders.client(db, String(lead._id), msg); } catch { /* a dead device never earns a repeat; the next sweep carries new keys only */ }
   return { sent: true, fresh: fresh.length, message: msg };
 }
 
 /** The cron's sweep: every client with a device, one tick each, and one for each business linked and shown on their account. */
 export async function clientPushSweep(db, now = Date.now()) {
+  if (clientQuiet(now)) return { checked: 0, sent: 0 };
   const col = db.collection('call_leads');
   const homes = await col.find({ deleted: { $ne: true }, 'portal.pushDevices': { $gt: 0 } }).project({ _id: 1 }).limit(500).toArray();
   const linked = homes.length ? await col.find({ deleted: { $ne: true }, 'portal.homeId': { $in: homes.map(l => String(l._id)) }, 'portal.shown': true }).project({ _id: 1 }).limit(500).toArray() : [];

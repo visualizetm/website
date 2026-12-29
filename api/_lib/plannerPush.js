@@ -1,7 +1,8 @@
 /* The planner's pushes (Planner v2, part 3). What a client gets on the devices they turned on from the planner or the portal, and
  * the one push Rob gets when a month is all approved. Every client push checks its switch (planner.alerts), the client's quiet hours
  * and the device list, never carries a caption, a budget or anything internal, and is best effort: a push that fails never fails the
- * write that caused it. A push that could be wrong in an edge case is skipped, not sent.
+ * write that caused it. A push that could be wrong in an edge case is skipped, not sent. The stamp is made before the send, on the
+ * condition that nobody else made it, so two requests or two crons at once are still one push.
  *
  *   reviewPushTick   posts of a lead moved to review: one push per send, "Rob sent you 3 posts to review", opening Review mode.
  *                    A key per post (rev:<id>) in planner.pushSeen, so a resend of the same post never pushes twice.
@@ -72,8 +73,11 @@ async function blockedFor(db, lead, key, now) {
   return '';
 }
 
+/** Stamps these keys as pushed. False when another request has just stamped one of them. */
+const claim = async (db, lead, keys) => (await db.collection('call_leads').updateOne({ _id: lead._id, 'planner.pushSeen': { $nin: keys } }, { $push: { 'planner.pushSeen': { $each: keys, $slice: -SEEN_KEPT } } })).matchedCount > 0;
+
 /** Posts of this lead waiting for the client: one push for every one not pushed before. */
-export async function reviewPushTick(db, leadId, { now = clock.now() } = {}) {
+export async function reviewPushTick(db, leadId, { now = clock.now(), again = true } = {}) {
   const lead = await plannerLead(db, leadId);
   const why = await blockedFor(db, lead, 'review', now);
   if (why) return { sent: false, reason: why };
@@ -83,7 +87,8 @@ export async function reviewPushTick(db, leadId, { now = clock.now() } = {}) {
   if (!fresh.length) return { sent: false, reason: 'nothing new' };
   const n = fresh.length;
   const msg = { title: `Rob sent you ${n} ${n === 1 ? 'post' : 'posts'} to review`, body: 'Tap to look at them and say yes or ask for a change.', url: postsUrl(lead, 'review'), tag: `planner-review-${String(lead._id)}` };
-  await db.collection('call_leads').updateOne({ _id: lead._id }, { $set: { 'planner.pushSeen': [...seen, ...fresh].slice(-SEEN_KEPT) } });
+  /* Beaten to one of them by another send: look once more, for the posts that one did not carry. */
+  if (!(await claim(db, lead, fresh))) return again ? reviewPushTick(db, leadId, { now, again: false }) : { sent: false, reason: 'already pushed' };
   try { await senders.client(db, String(lead._id), msg); } catch { /* best effort: the keys are stamped so a dead device never earns a repeat */ }
   return { sent: true, fresh: n, message: msg };
 }
@@ -95,13 +100,13 @@ export async function todayPushFor(db, lead, now = Date.now()) {
   if (!plannerOpen(lead)) return { sent: false, reason: 'no planner' };
   if (lead.planner.todayPushedOn === day) return { sent: false, reason: 'already today' };
   if (p.h < TODAY_HOUR) return { sent: false, reason: 'before nine' };
-  const stamp = () => db.collection('call_leads').updateOne({ _id: lead._id }, { $set: { 'planner.todayPushedOn': day } });
+  const stamp = async () => (await db.collection('call_leads').updateOne({ 'planner.todayPushedOn': { $ne: day }, _id: lead._id }, { $set: { 'planner.todayPushedOn': day } })).matchedCount > 0;
   if (p.h >= TODAY_UNTIL) { await stamp(); return { sent: false, reason: 'past noon' }; }
   const why = await blockedFor(db, lead, 'today', now);
   if (why) { await stamp(); return { sent: false, reason: why }; }
   const due = await db.collection('posts').find({ leadId: String(lead._id), status: 'approved', date: day, deleted: { $ne: true }, archived: { $ne: true } }).project({ _id: 1, kind: 1 }).limit(20).toArray();
   const posts = due.filter(x => (x.kind || 'post') === 'post');
-  await stamp();
+  if (!(await stamp())) return { sent: false, reason: 'already today' };
   if (!posts.length) return { sent: false, reason: 'nothing today' };
   const one = posts.length === 1;
   const msg = { title: one ? 'Your post goes up today' : `${posts.length} posts go up today`, body: one ? 'Open it to post it in 4 taps.' : 'Open them to post each one in 4 taps.', url: postsUrl(lead, one ? String(posts[0]._id) : ''), tag: `planner-today-${String(lead._id)}`, kind: 'reminder' };
@@ -130,7 +135,7 @@ export async function ideaAnsweredPush(db, suggestion, { now = clock.now() } = {
   if (seen.includes(key)) return { sent: false, reason: 'already pushed' };
   const subject = String(suggestion.subject || '').trim().slice(0, 60) || 'your idea';
   const msg = { title: `Rob answered your idea: ${subject}`, body: 'Tap to see the answer.', url: postsUrl(lead, 'ideas'), tag: `planner-idea-${String(suggestion._id)}` };
-  await db.collection('call_leads').updateOne({ _id: lead._id }, { $set: { 'planner.pushSeen': [...seen, key].slice(-SEEN_KEPT) } });
+  if (!(await claim(db, lead, [key]))) return { sent: false, reason: 'already pushed' };
   try { await senders.client(db, String(lead._id), msg); } catch { /* best effort */ }
   return { sent: true, message: msg };
 }
@@ -144,7 +149,8 @@ export async function monthApprovedPush(db, lead, month) {
   if (had.includes(month)) return { sent: false, reason: 'already said' };
   const items = await db.collection('posts').find({ leadId: String(lead._id), month, deleted: { $ne: true }, archived: { $ne: true } }).project({ status: 1 }).limit(200).toArray();
   if (!items.length || !items.every(x => DONE.includes(x.status))) return { sent: false, reason: 'not all approved' };
-  await db.collection('call_leads').updateOne({ _id: lead._id }, { $push: { 'planner.approvedMonths': { $each: [month], $slice: -24 } } });
+  const first = await db.collection('call_leads').updateOne({ _id: lead._id, 'planner.approvedMonths': { $ne: month } }, { $push: { 'planner.approvedMonths': { $each: [month], $slice: -24 } } });
+  if (!first.matchedCount) return { sent: false, reason: 'already said' };
   const name = lead.showcase?.displayName || lead.business || 'A client';
   const base = adminOrigin();
   const msg = { title: `${name} approved the whole month`, body: `Everything for ${MONTHS[Number(month.slice(5)) - 1]} is approved.`, url: `${base}/clients/${String(lead._id)}/planner`, category: 'client', tag: `planner-month-${String(lead._id)}-${month}` };

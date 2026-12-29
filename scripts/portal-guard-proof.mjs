@@ -142,7 +142,7 @@ const CUTS = {
   'push-limit': [[CD, "export const PUSH_MAX = 10;", "export const PUSH_MAX = 100;"]],
   'push-keys': [[CP, "  for (const it of clientItems(lead, projects)) keys.push(`needs:${it.id}`);", "  for (const it of clientItems(lead, projects)) if (it.id !== 'ct1') keys.push(`needs:${it.id}`);"]],
   'push-message': [[CP, "  const onlyFiles = files && !needs && !appr && !inv;", "  const onlyFiles = true;"]],
-  'push-batch': [[CP, "  await leads.updateOne({ _id: lead._id }, { $set: { 'portal.pushSeen': [...seen, ...fresh].slice(-PUSH_SEEN_KEPT), 'portal.lastClientPushAt': new Date(now).toISOString() } });", "  await leads.updateOne({ _id: lead._id }, { $set: { 'portal.pushSeen': [...seen, ...fresh].slice(-PUSH_SEEN_KEPT) } });"]],
+  'push-batch': [[CP, " { $set: { 'portal.pushSeen': [...seen, ...fresh].slice(-PUSH_SEEN_KEPT), 'portal.lastClientPushAt': new Date(now).toISOString() } });", " { $set: { 'portal.pushSeen': [...seen, ...fresh].slice(-PUSH_SEEN_KEPT) } });"]],
   'push-seen': [[CP, "  if (!fresh.length) return { sent: false, reason: 'nothing new' };", "  if (!keys.length) return { sent: false, reason: 'nothing new' };"]],
   'push-gap': [[CP, "  if (now - last < CLIENT_PUSH_GAP_MS) return { sent: false, reason: 'within six hours', pending: fresh.length };", "  if (now - last < 0) return { sent: false, reason: 'within six hours', pending: fresh.length };"]],
   'push-hook-lead': [[CL, "    if (allowed.checklists || allowed.portal) { try { await clientPushTick(db, oidOf); } catch { /* the write is done; the sweep tries again */ } }\n", ""]],

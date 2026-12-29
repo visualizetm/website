@@ -103,14 +103,16 @@ function setPath(obj, key, value) {
   for (let i = 0; i < parts.length - 1; i++) { cur[parts[i]] = cur[parts[i]] || {}; cur = cur[parts[i]]; }
   cur[parts[parts.length - 1]] = value;
 }
+/* A read is a copy, as it is from MongoDB: two requests at once each hold what they read, not what the other has written since. */
+function copy(v) { return Array.isArray(v) ? v.map(copy) : v && typeof v === 'object' && v.constructor === Object ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, copy(x)])) : v; }
 /* Only the fields asked for, dotted ones too, and a path beside its own child refused: what MongoDB does, so a key the door forgot
  * to load is missing here as well. */
 function pick(doc, proj) {
   const keys = Object.keys(proj || {});
-  if (!doc || !keys.length) return doc;
+  if (!doc || !keys.length) return copy(doc);
   for (const k of keys) if (keys.some(o => o !== k && o.startsWith(k + '.'))) throw new Error('Path collision at ' + k);
   const out = { _id: doc._id };
-  for (const k of keys) { const v = getPath(doc, k); if (v !== undefined) setPath(out, k, v); }
+  for (const k of keys) { const v = getPath(doc, k); if (v !== undefined) setPath(out, k, copy(v)); }
   return out;
 }
 /* global postsStore, settingsStore, leadsStore, suggestionsStore */ // defined in the fake module this function is serialized into
@@ -132,7 +134,7 @@ function collection(name) {
         },
         limit(n) { items = items.slice(0, n); return api; },
         project(p) { items = items.map(d => pick(d, p)); return api; },
-        async toArray() { return items; },
+        async toArray() { return items.map(copy); },
       };
       return api;
     },
@@ -161,6 +163,7 @@ const suggestionsStore = [{ _id: 'sg-theirs', leadId: '${disabledClient._id}', k
 ${matches.toString()}
 ${getPath.toString()}
 ${setPath.toString()}
+${copy.toString()}
 ${pick.toString()}
 export const _ops = [];
 ${collection.toString()}
@@ -634,7 +637,27 @@ const REFUSED = [['a business that is not shown', HIDDEN], ["another client's bu
   }
   const src = fs.readFileSync(path.join(apiDst, 'planner.js'), 'utf8');
   const updates = src.match(/collection\('posts'\)\.updateOne\(\{[^}]*\}/g) || [];
-  ok(updates.length === 3 && updates.every(u => /\{ _id, leadId: String\(lead\._id\) \}/.test(u)), `every write on a post filters on the business too (got ${updates.length})`);
+  ok(updates.length === 3 && updates.every(u => /\{ _id, leadId: String\(lead\._id\), status: '(review|approved)' \}/.test(u)), `every write on a post filters on the business too, and on the status it needs (got ${updates.length})`);
+  /* An empty biz in the query says nothing: the one in the body still counts, so a write never lands on the home by accident. */
+  seedBiz(); await get(); before = home();
+  const half = await call('POST', { token: HT, biz: '' }, { action: 'alerts', alerts: { today: false }, biz: TRUCK });
+  ok(half._status === 200 && L(TRUCK).planner.alerts?.today === false && home() === before, `an empty biz in the query leaves the body's in charge (got ${half._status}) [biz-empty]`);
+  /* A post in none of their lists cannot be decided on either. */
+  Q(11).archived = true; const put = await act(TRUCK, { postId: PO(11), action: 'approve' });
+  ok(put._status === 404 && Q(11).status === 'review', `an archived post is the 404, as it is in none of their lists (got ${put._status}) [post-archived]`);
+}
+
+/* Two decisions at once: both read the post before either writes. The first stands and the second says so. */
+{
+  const both = (a, b) => { seedBiz(); return Promise.all([a, b].map(x => act(TRUCK, { postId: PO(11), ...x }))).then(rs => rs.map(r => r._status).sort().join()); };
+  const mixed = await both({ action: 'approve' }, { action: 'request-change', note: 'Another photo' });
+  ok(mixed === '200,409' && (Q(11).status === 'approved' ? !Q(11).clientNote && !!Q(11).approvedAt : Q(11).status === 'making' && !Q(11).approvedAt), `an approve and a change at once: one stands whole, the other is not waiting any more (got ${mixed}, ${Q(11).status}) [one-decision]`);
+  const twice = await both({ action: 'approve' }, { action: 'approve' });
+  ok(twice === '200,409', `two approves at once are one (got ${twice}) [one-decision]`);
+  seedBiz(); const up = await Promise.all([1, 2].map(() => act(TRUCK, { postId: PO(12), action: 'posted' })));
+  ok(up.map(r => r._status).sort().join() === '200,404' && _pushes.length === 1, `I posted it twice at once: one write and one push to me (got ${up.map(r => r._status)}, ${_pushes.length}) [one-decision]`);
+  seedBiz(); await Promise.all([11, 13].map(n => act(TRUCK, { postId: PO(n), action: 'approve' })));
+  ok(_pushes.filter(p => /whole month/.test(p.title)).length === 1 && L(TRUCK).planner.approvedMonths.join() === '2026-12', `the month's last two approved at once: I hear about the month once (got ${_pushes.length})`);
 }
 
 /* Two businesses never share a limiter. */
@@ -665,12 +688,16 @@ const REFUSED = [['a business that is not shown', HIDDEN], ["another client's bu
   ]);
   const r = (await get())._json; const ids = (l) => l.map(p => Number(p.id.slice(-2))).join();
   ok(r.month === '2026-12' && !r.posts.some(p => p.date.startsWith('2027')), "posts is still the month's own");
-  ok(ids(r.near) === '51,52,53,57,54,59,55', `near is Monday of this week through 45 days on, an ad by the day it starts, soonest first (got ${ids(r.near)})`);
+  ok(ids(r.near) === '50,51,52,53,57,54,59,55', `near on a Monday is the week before it through 45 days on, an ad by the day it starts, soonest first (got ${ids(r.near)})`);
   const week = r.near.filter(p => { const d = pv.whenOf(p); return d >= '2026-12-28' && d <= '2027-01-03'; });
   ok(ids(week) === '51,52,53,57,54', `so this week, December 28 to January 3, is whole (got ${ids(week)})`);
   ok(ids(r.waiting) === '62,60,64,61,63', `waiting is every post in review in any month, oldest first, one with no day last (got ${ids(r.waiting)})`);
   ok(ids(r.waiting) === ids(pv.reviewQueue(r.waiting)) && ids(r.waiting) === ids(pv.reviewQueue([...r.waiting].reverse().sort((a, b) => a.id.localeCompare(b.id)))), "that is the review queue's own order (src/lib/plannerView.js)");
   ok(!JSON.stringify([r.waiting, r.near]).includes('budget') && !JSON.stringify(r).includes('leadId'), 'a hidden budget stays hidden in both lists');
+  at('2026-12-28T05:30:00Z'); // half past midnight on Monday in New York, 9:30 PM on Sunday December 27 in California
+  ok(ids((await get())._json.near.filter(p => p.date === '2026-12-27')) === '50', 'a client west of New York still has the week they are in [near-west]');
+  at('2026-12-29T17:00:00Z');
+  ok(ids((await get())._json.near) === '51,52,53,57,54,59,55,56', `from Tuesday on it starts on this week's Monday (got ${ids((await get())._json.near)})`);
   at('2027-01-03T17:00:00Z'); // the Sunday that ends that week
   ok(ids((await get())._json.near.filter(p => p.date <= '2027-01-03')) === '51,52,53,54', 'on Sunday January 3 the week still starts on Monday December 28');
   at('2027-01-01T02:00:00Z'); // 9 PM on December 31 in New York, already January in UTC
@@ -687,7 +714,7 @@ const REFUSED = [['a business that is not shown', HIDDEN], ["another client's bu
   const month = async (query, biz) => { const r = await get(biz, query); return r._status === 200 ? r._json.month : r._status; };
   const own = await get(undefined, { post: PO(1) });
   ok(own._json.month === '2027-02' && own._json.posts.map(p => p.id).join() === PO(1), `?post= answers that post's own month, with it in it (got ${own._json.month})`);
-  ok(await month({ post: PO(1), month: '2026-11' }) === '2026-11' && await month({ post: PO(1), month: 'soon' }) === '2027-02', 'a month that was asked for wins, one that is not a month does not');
+  ok(await month({ post: PO(1), month: '2026-11' }) === '2026-11' && await month({ post: PO(1), month: 'soon' }) === '2027-02' && await month({ post: PO(1), month: '2026-13' }) === '2027-02', 'a month that was asked for wins, one that is not a month does not');
   ok(await month({ post: PO(11) }, TRUCK) === '2027-03' && await month({ post: PO(11) }) === '2026-12' && await month({ post: PO(1) }, TRUCK) === '2026-12', "each business finds its own posts only; the other's is today's month");
   const odd = []; for (const p of [PO(31), PO(2), PO(3), PO(99), 'junk', '', [PO(1)], { $ne: '' }]) odd.push(await month({ post: p }));
   ok(odd.every(m => m === '2026-12'), `a post that is not theirs, is deleted, has no month or is no id at all is simply this month (got ${odd.join(', ')})`);

@@ -30,9 +30,11 @@ import { slidesOf } from './_lib/slides.js';
  *        that do not stop at its edge, whole posts through the same whitelist:
  *        waiting, every post in review in any month, soonest first (the review
  *        queue's own rule, src/lib/plannerView.js reviewQueue); near, every
- *        post from Monday of this New York week through 45 days on. ?post=<id>
- *        with no month answers the month that post is in, so a push opens on
- *        the right one; an id that is not theirs is simply today's month.
+ *        post from Monday of this New York week through 45 days on, and on a
+ *        Monday the week before it too, because a client west of New York is
+ *        still in it. ?post=<id> with no month answers the month that post is
+ *        in, so a push opens on the right one; an id that is not theirs is
+ *        simply today's month.
  *
  *   POST /api/planner   { postId, action, note[, biz] }
  *        action 'approve'        review -> approved (a post or an ad)
@@ -40,7 +42,8 @@ import { slidesOf } from './_lib/slides.js';
  *                                (photo, words, date, other; anything else is dropped)
  *        action 'posted'         an approved post (kind post) -> posted, postedBy client,
  *                                and a push to Rob (category client) that never names the caption
- *        Every decision (approve, request-change, posted) stamps decidedAt (Planner v2).
+ *        Every decision (approve, request-change, posted) stamps decidedAt (Planner v2). The status it needs is in the write's
+ *        own filter, so of two decisions sent at once the first stands and the other is told it is not waiting any more.
  *        action 'push_on' | 'push_off'  this device for the client's pushes (api/_lib/clientDevices.js, the portal's own door,
  *                                ten a day per token under the planner's key). The device is the person's, so it always sits on
  *                                the account's home lead, whichever business they are looking at
@@ -54,8 +57,9 @@ import { slidesOf } from './_lib/slides.js';
  *
  * One client, several businesses (docs/PORTAL-DESIGN.md, "The builder"): biz, in the query or the body, names one of the
  * businesses on the signed in account, through accountLead (api/_lib/portalAccount.js) and nothing else. No biz is the home
- * lead, as always. It is resolved before any planner is looked at, so a home with no planner of its own still opens a linked
- * business's. Every read, write and limiter below then belongs to that business and never to the home.
+ * lead, as always. The query wins over the body, and an empty one there says nothing, so the body's still counts. It is
+ * resolved before any planner is looked at, so a home with no planner of its own still opens a linked business's. Every read,
+ * write and limiter below then belongs to that business and never to the home.
  *
  * The session is the credential, so the rules around it are the security
  * model:
@@ -71,8 +75,9 @@ import { slidesOf } from './_lib/slides.js';
  *     check that stops a client with a perfectly valid token from touching
  *     another client's posts, or one of their businesses' from another's.
  *   - Nothing else is writable. There is no path through this file that
- *     creates, deletes, reschedules, or rewrites a post, or that reads any
- *     lead field beyond the three in the response whitelist.
+ *     creates, deletes, reschedules, or rewrites a post, or that answers any
+ *     lead field beyond the ones in the response whitelist (publicClient).
+ *     A post in none of their lists (deleted or archived) is the 404 too.
  */
 
 const HOUR = 60 * 60 * 1000;
@@ -91,7 +96,7 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 /** "the Dec 16 post", or "a post" with no date: a push names the day, never the caption. */
 const postedLabel = (d) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(d || '')); return m ? `the ${MONTHS[Number(m[2]) - 1]} ${Number(m[3])} post` : 'a post'; };
 const notFound = (res) => res.status(404).json({ error: 'not found' });
-const monthStr = (v) => (/^\d{4}-\d{2}$/.test(String(v ?? '').trim()) ? String(v).trim() : '');
+const monthStr = (v) => (/^\d{4}-(0[1-9]|1[0-2])$/.test(String(v ?? '').trim()) ? String(v).trim() : '');
 const tokenStr = (v) => {
   const t = String(v ?? '').trim();
   return /^[A-Za-z0-9_-]{16,64}$/.test(t) ? t : '';
@@ -122,7 +127,8 @@ async function clientFor(db, req) {
   const home = await sessionLead(db, req, PROJECTION);
   if (!home) return { signIn: true };
   if (home.deleted === true) return null;
-  const lead = await businessFor(db, home, req.query?.biz !== undefined ? req.query.biz : req.body?.biz);
+  const asked = req.query?.biz;
+  const lead = await businessFor(db, home, asked === undefined || asked === '' ? req.body?.biz : asked);
   return lead ? { home, lead } : null;
 }
 
@@ -206,7 +212,7 @@ const NEAR_DAYS = 45;
 const isAd = (p) => (p.kind || 'post') === 'ad';
 /* The day a post is on and the order the review queue keeps: src/lib/plannerView.js whenOf and byWhen, asserted by
  * planner-endpoint-test. An ad goes by the day it starts; one with no day at all comes last. */
-const whenOf = (p) => (isAd(p) ? (p.ad?.startDate || p.date || '') : (p.date || ''));
+const whenOf = (p) => String((isAd(p) ? p.ad?.startDate || p.date : p.date) || '');
 const byWhen = (a, b) => (whenOf(a) || '9999').localeCompare(whenOf(b) || '9999') || String(a.time || '').localeCompare(String(b.time || ''));
 
 /** What GET answers for one client's month, exactly (client app job): the signed in client's read, and Rob's read only
@@ -216,7 +222,8 @@ export async function plannerRead(db, lead, month, { preview = false } = {}) {
     const live = { leadId: String(lead._id), deleted: { $ne: true }, archived: { $ne: true } };
     const oldestFirst = { date: 1, order: 1, time: 1 };
     const today = zoneDayKey(Date.now());
-    const from = weekOf(today).fromKey; const to = keyAddDays(today, NEAR_DAYS);
+    /* The week yesterday was in: this week's Monday on every day but a Monday, when it is still Sunday west of New York. */
+    const from = weekOf(keyAddDays(today, -1)).fromKey; const to = keyAddDays(today, NEAR_DAYS);
     const [posts, review, around] = await Promise.all([db.collection('posts').find({
       ...live,
       month,
@@ -356,27 +363,30 @@ async function handler(req, res) {
     /* leadId is part of the query, not checked afterwards: a post that is
      * not theirs is simply not found, which is the same answer a made up id
      * gets. */
-    const post = await db.collection('posts').findOne({ _id, leadId: String(lead._id), deleted: { $ne: true } });
+    const post = await db.collection('posts').findOne({ _id, leadId: String(lead._id), deleted: { $ne: true }, archived: { $ne: true } });
     if (!post) return notFound(res);
+    const stale = () => res.status(409).json({ error: 'That post is not waiting for approval any more.' });
 
     if (action === 'approve') {
-      if (post.status !== 'review') return res.status(409).json({ error: 'That post is not waiting for approval any more.' });
+      if (post.status !== 'review') return stale();
       const at = new Date().toISOString();
-      await db.collection('posts').updateOne({ _id, leadId: String(lead._id) }, { $set: { status: 'approved', approvedAt: at, decidedAt: at, updatedAt: new Date() } });
+      const took = await db.collection('posts').updateOne({ _id, leadId: String(lead._id), status: 'review' }, { $set: { status: 'approved', approvedAt: at, decidedAt: at, updatedAt: new Date() } });
+      if (!took.matchedCount) return stale();
       /* The whole month approved (Planner v2, part 3): Rob's one push, once per month, best effort. */
       try { await monthApprovedPush(db, lead, post.month); } catch { /* the approval is saved */ }
       return res.status(200).json({ ok: true, status: 'approved' });
     }
 
     if (action === 'request-change') {
-      if (post.status !== 'review') return res.status(409).json({ error: 'That post is not waiting for approval any more.' });
+      if (post.status !== 'review') return stale();
       const note = String(req.body?.note ?? '').trim().slice(0, 500);
       if (!note) return res.status(400).json({ error: 'Tell me what to change and I will redo it.' });
       const at = new Date().toISOString();
       const set = { status: 'making', clientNote: note, clientNoteAt: at, decidedAt: at, updatedAt: new Date() };
       /* The reason (Planner v2) is one of four words; anything else is dropped, never an error, and never left over from an older request. */
       set.changeReason = CHANGE_REASONS.includes(req.body?.reason) ? req.body.reason : '';
-      await db.collection('posts').updateOne({ _id, leadId: String(lead._id) }, { $set: set });
+      const took = await db.collection('posts').updateOne({ _id, leadId: String(lead._id), status: 'review' }, { $set: set });
+      if (!took.matchedCount) return stale();
       return res.status(200).json({ ok: true, status: 'making' });
     }
 
@@ -385,7 +395,8 @@ async function handler(req, res) {
     if (action === 'posted') {
       if ((post.kind || 'post') !== 'post' || post.status !== 'approved') return notFound(res);
       const at = new Date().toISOString();
-      await db.collection('posts').updateOne({ _id, leadId: String(lead._id) }, { $set: { status: 'posted', postedAt: at, postedBy: 'client', decidedAt: at, updatedAt: new Date() } });
+      const took = await db.collection('posts').updateOne({ _id, leadId: String(lead._id), status: 'approved' }, { $set: { status: 'posted', postedAt: at, postedBy: 'client', decidedAt: at, updatedAt: new Date() } });
+      if (!took.matchedCount) return notFound(res);
       /* Rob's push, best effort, category client (his switch in Settings decides). It names the date, never the caption. */
       try {
         const base = adminOrigin();

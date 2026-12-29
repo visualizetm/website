@@ -24,17 +24,20 @@ const tmp = fs.mkdtempSync(path.join(tmpBase, 'alerts-'));
 const apiDst = path.join(tmp, 'api');
 fs.cpSync(process.env.API_SRC || path.join(repoRoot, 'api'), apiDst, { recursive: true }); // API_SRC: a cut copy, for scripts/planner-alerts-guard-proof.mjs
 /* The shared fake, reading back only the fields a query asked for, the dotted ones too, so a gate that forgot to load
- * portal.homeId or portal.shown fails here instead of in production. A path beside its own child is refused, as MongoDB does. */
+ * portal.homeId or portal.shown fails here instead of in production. A path beside its own child is refused, and a read is a copy, so
+ * two requests at once each hold what they read, as MongoDB does. */
 fs.copyFileSync(path.join(repoRoot, 'scripts', 'fake-mongo.js'), path.join(apiDst, '_lib', 'fake-mongo.js'));
 fs.writeFileSync(path.join(apiDst, '_lib', 'mongo.js'), `import { getDb as fake } from './fake-mongo.js';
 export { _stores, _log, _reset } from './fake-mongo.js';
+function copy(v) { return Array.isArray(v) ? v.map(copy) : v && typeof v === 'object' && v.constructor === Object ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, copy(x)])) : v; }
 const put = (src, dst, [p, ...rest]) => {
   if (!src || typeof src !== 'object' || !(p in src)) return;
   if (!rest.length || Array.isArray(src[p])) { dst[p] = src[p]; return; }
   if (!src[p] || typeof src[p] !== 'object') return;
   dst[p] = dst[p] || {}; put(src[p], dst[p], rest);
 };
-const pick = (doc, proj) => {
+const pick = (doc, proj) => copy(part(doc, proj));
+const part = (doc, proj) => {
   const keys = Object.keys(proj || {});
   if (!doc || !keys.length) return doc;
   for (const k of keys) for (const o of keys) if (o !== k && o.startsWith(k + '.')) throw new Error('Path collision at ' + o);
@@ -431,7 +434,7 @@ seedBiz();
   task(TRUCK, 1); task(HIDDEN, 2); task(THEIRS, 3); clear();
   const t = await client.clientPushTick(db3, TRUCK, { now: DAY_NY });
   ok(t.sent === true && _sent.client.length === 1 && _sent.client[0].to.join() === HOME_PHONE && _sent.client[0].url === `${APP}/b/${TRUCK}`, `something new in a linked business reaches the home's phone and opens that business (got ${JSON.stringify([t, _sent.client])}) [client-push-home]`);
-  ok(_sent.client[0]?.title === 'One thing needs you' && _sent.client[0]?.body === '1 thing to do.', `it says so in the app's words (got ${JSON.stringify(_sent.client[0])})`);
+  ok(_sent.client[0]?.title === '1 thing needs you' && _sent.client[0]?.body === '1 thing to do.', `it says so in the app's words (got ${JSON.stringify(_sent.client[0])})`);
   ok(byId(TRUCK).portal.pushSeen?.join() === 'needs:t1' && !!byId(TRUCK).portal.lastClientPushAt && lead().portal.pushSeen === undefined && lead().portal.lastClientPushAt === undefined, 'what was pushed and when is kept on the business');
   const h = await client.clientPushTick(db3, HIDDEN, { now: DAY_NY });
   const o = await client.clientPushTick(db3, THEIRS, { now: DAY_NY });
@@ -441,9 +444,33 @@ seedBiz();
   ok(s.checked === 2 && s.sent === 2 && _sent.client.map(x => x.url).sort().join() === [`${APP}/`, `${APP}/b/${TRUCK}`].join() && _sent.client.every(x => x.to.join() === HOME_PHONE), `the sweep finds the home and its shown business, never the hidden one (got ${JSON.stringify([s, _sent.client.map(x => x.url)])}) [client-push-home]`);
   const s2 = await client.clientPushSweep(db3, DAY_NY + 60e3);
   ok(s2.sent === 0, 'a second sweep has nothing new to say');
+  /* The cron keeps their quiet hours: what is new at night goes out at 8:00 AM New York, before and after the clocks change. */
+  for (const [night, morning] of [['2026-12-16T08:00:00Z', '2026-12-16T13:00:00Z'], ['2026-11-01T12:59:00Z', '2026-11-01T13:00:00Z'], ['2027-03-14T11:59:00Z', '2027-03-14T12:00:00Z']]) {
+    seedBiz(); task(LEAD, 4); task(TRUCK, 1); clear();
+    const q = await client.clientPushSweep(db3, Date.parse(night)); const held = _sent.client.length === 0 && lead().portal.pushSeen === undefined;
+    const m = await client.clientPushSweep(db3, Date.parse(morning));
+    ok(q.sent === 0 && held && m.sent === 2, `the sweep at ${night} is quiet and stamps nothing; at ${morning} it sends (got ${q.sent} and ${m.sent}) [sweep-quiet]`);
+  }
+  seedBiz(); task(TRUCK, 1); clear();
+  await Promise.all([1, 2].map(() => client.clientPushTick(db3, TRUCK, { now: DAY_NY })));
+  ok(_sent.client.length === 1, `a write and the cron at the same moment are one push (got ${_sent.client.length}) [client-push-once]`);
   lead().portal.pushDevices = 0; byId(TRUCK).portal.pushSeen = []; byId(TRUCK).portal.lastClientPushAt = ''; clear();
   await client.clientPushTick(db3, TRUCK, { now: DAY_NY });
   ok(_sent.client.length === 0, 'with no phone on the account, nothing');
+}
+
+/* Two requests at once: both read before either stamps, and there is still one push. */
+{
+  const twice = async (f) => { clear(); await Promise.all([f(), f()]); return _sent.client.length; };
+  seedBiz(); _stores.posts = [mk(1, { leadId: TRUCK, status: 'review' })];
+  const rev = await twice(() => push.reviewPushTick(db3, TRUCK, { now: DAY_NY }));
+  seedBiz(); _stores.posts = [mk(16, { leadId: TRUCK, status: 'approved' })];
+  const day = await twice(() => push.todayPushSweep(db3, Date.parse('2026-12-16T14:00:00Z')));
+  seedBiz(); const idea = await twice(() => push.ideaAnsweredPush(db3, { _id: '707f1f77bcf86cd799439081', leadId: TRUCK, subject: 'x', status: 'planned' }, { now: DAY_NY }));
+  ok(rev === 1 && day === 1 && idea === 1, `the same review, morning and answer twice at once: one push each (got ${rev}, ${day}, ${idea}) [push-once]`);
+  seedBiz(); _stores.posts = [mk(1, { leadId: TRUCK, status: 'review' })]; clear();
+  await Promise.all([push.reviewPushTick(db3, TRUCK, { now: DAY_NY }), push.ideaAnsweredPush(db3, { _id: '707f1f77bcf86cd799439081', leadId: TRUCK, subject: 'x', status: 'planned' }, { now: DAY_NY })]);
+  ok(_sent.client.length === 2 && byId(TRUCK).planner.pushSeen.length === 2, `two different pushes at once keep both keys (got ${byId(TRUCK).planner.pushSeen})`);
 }
 
 fs.rmSync(tmp, { recursive: true, force: true });

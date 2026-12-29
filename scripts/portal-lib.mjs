@@ -703,9 +703,11 @@ export async function runPortal(apiSrc = path.join(repoRoot, 'api')) {
   process.env.CRON_SECRET = 'cron-test-secret';
   const cronH = (await load('_routes/cron-reminders.js')).handler;
   _stores.settings = [..._stores.settings.filter(x => x._id !== 'notifications'), { _id: 'notifications', reminders: {}, sentReminderKeys: [] }];
+  const realNow = Date.now; Date.now = () => T0; // 11 AM in New York: the sweep keeps the client's quiet hours, so the clock is not left to chance
   const cres = fakeRes(); await cronH({ method: 'GET', query: {}, headers: { authorization: 'Bearer cron-test-secret' }, url: '/api/cron/reminders', socket: {} }, cres);
   ok(cres._status === 200 && cres._json?.clientPushes === 1 && sentC.length === beforeHook + 3, `the reminders cron sweeps every client with a device and pushes the batch (${cres._status}, ${cres._json?.clientPushes})`, 'push-hook-cron');
   const cres2 = fakeRes(); await cronH({ method: 'GET', query: {}, headers: { authorization: 'Bearer cron-test-secret' }, url: '/api/cron/reminders', socket: {} }, cres2);
+  Date.now = realNow;
   ok(cres2._json?.clientPushes === 0 && sentC.length === beforeHook + 3, 'a second sweep in the same six hours sends nothing');
   /* the lead route carries the push fields forward and never takes them from the body */
   await admin({ id: LEAD, set: { portal: { modules: { book: 'on' }, pushDevices: 9, pushSeen: ['x'], lastClientPushAt: '2020-01-01T00:00:00.000Z' } } });
