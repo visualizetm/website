@@ -21,8 +21,19 @@ const norm = (v) => (v instanceof Date ? v.getTime() : (v && typeof v === 'objec
 const getPath = (o, k) => k.split('.').reduce((x, p) => { if (x == null) return undefined; if (Array.isArray(x) && !/^\d+$/.test(p)) return x.map(e => (e == null ? undefined : e[p])); return x[p]; }, o);
 function setPath(o, k, v) { const parts = k.split('.'); let cur = o; for (let i = 0; i < parts.length - 1; i++) { cur[parts[i]] = cur[parts[i]] || {}; cur = cur[parts[i]]; } cur[parts[parts.length - 1]] = v; }
 function delPath(o, k) { const parts = k.split('.'); let cur = o; for (let i = 0; i < parts.length - 1; i++) { if (!cur[parts[i]]) return; cur = cur[parts[i]]; } delete cur[parts[parts.length - 1]]; }
+/* Two arrays are the same to MongoDB only when every value is, in the same order, and a document inside one only when its keys are
+ * the same in the same order. A write that asks for the list it read (api/_lib/listWrite.js) rests on exactly that. */
+function same(a, b) {
+  const x = norm(a), y = norm(b);
+  if (Array.isArray(x) || Array.isArray(y)) return Array.isArray(x) && Array.isArray(y) && x.length === y.length && x.every((v, i) => same(v, y[i]));
+  if (isPlain(x) && isPlain(y)) { const kx = Object.keys(x), ky = Object.keys(y); return kx.length === ky.length && kx.every((k, i) => k === ky[i] && same(x[k], y[k])); }
+  return x === y || (x == null && y == null);
+}
+/* A read is a copy, as it is from MongoDB: two requests at once each hold what they read, not what the other has written since. */
+const copy = (v) => (Array.isArray(v) ? v.map(copy) : isPlain(v) ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, copy(x)])) : v);
 function cmp(actual, v) {
   const a = norm(actual), b = norm(v);
+  if (Array.isArray(v)) return Array.isArray(actual) && (same(actual, v) || actual.some(x => same(x, v)));
   if (v instanceof RegExp) return v.test(String(actual ?? ''));
   if (isPlain(v)) {
     for (const [op, arg] of Object.entries(v)) {
@@ -41,7 +52,7 @@ function cmp(actual, v) {
     }
     return true;
   }
-  if (Array.isArray(actual) && !Array.isArray(v)) return actual.some(x => String(norm(x)) === String(b));
+  if (Array.isArray(actual)) return actual.some(x => String(norm(x)) === String(b));
   return String(a) === String(b);
 }
 /* Every value a dotted path reaches, walking into arrays the way Mongo does ('invoices.id' is each line's id). */
@@ -104,12 +115,12 @@ function collection(name) {
       sort(spec) { const keys = Object.keys(spec || {}); out.sort((a, b) => { for (const k of keys) { const x = String(norm(getPath(a, k)) ?? ''); const y = String(norm(getPath(b, k)) ?? ''); if (x !== y) return (x < y ? -1 : 1) * (spec[k] < 0 ? -1 : 1); } return 0; }); return api; },
       limit(n) { out = out.slice(0, n); return api; },
       project(p) { proj = p; return api; },
-      async toArray() { if (!proj) return out; const drop = Object.values(proj).every(v => !v); return out.map(d => Object.fromEntries(Object.entries(d).filter(([k]) => (drop ? !(k in proj) : (k === '_id' || proj[k]))))); },
+      async toArray() { if (!proj) return out.map(copy); const drop = Object.values(proj).every(v => !v); return out.map(d => copy(Object.fromEntries(Object.entries(d).filter(([k]) => (drop ? !(k in proj) : (k === '_id' || proj[k])))))); },
     };
     return api;
   };
   return {
-    async findOne(filter, opts) { rec('findOne', filter); projectionGuard(opts?.projection); return list.find(d => matches(d, filter)) || null; },
+    async findOne(filter, opts) { rec('findOne', filter); projectionGuard(opts?.projection); return copy(list.find(d => matches(d, filter)) || null); },
     find(filter, opts) { rec('find', filter); projectionGuard(opts?.projection); const c = cursor(list.filter(d => matches(d, filter))); if (opts?.projection) c.project(opts.projection); return c; },
     async countDocuments(filter) { rec('count', filter); return list.filter(d => matches(d, filter || {})).length; },
     aggregate() { return { async toArray() { return []; } }; },
@@ -119,6 +130,8 @@ function collection(name) {
     _update(filter, update, opts) {
       rec('updateOne', filter, update);
       let doc = list.find(d => matches(d, filter));
+      /* An upsert whose _id is there but whose other conditions are not is the duplicate key error, never a second document. */
+      if (!doc && opts?.upsert && filter._id !== undefined && list.some(d => cmp(d._id, filter._id))) throw Object.assign(new Error('E11000 duplicate key error'), { code: 11000 });
       if (!doc && opts?.upsert) { doc = { _id: filter._id }; for (const [k, v] of Object.entries(update.$setOnInsert || {})) setPath(doc, k, v); list.push(doc); }
       if (!doc) return { matchedCount: 0, modifiedCount: 0 };
       applyUpdate(doc, positional(doc, update, filter)); return { matchedCount: 1, modifiedCount: 1 };
