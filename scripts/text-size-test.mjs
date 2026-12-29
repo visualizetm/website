@@ -177,8 +177,10 @@ eq(tokenStyles.split("data-v-type='crm'] .lay-root").length - 1, 1, 'and there i
 const mine = tokenStyles.indexOf(`  ${CLIENT} {`); const outside = tokenStyles.slice(0, mine);
 const APP = "html[data-v-app='client']"; const SITE = 'font-size: calc(16px * var(--v-text-scale, 1))';
 const FIELDS = `@media (max-width: 768px) { ${APP} .lay-root :is(input, textarea, select) { ${SITE} !important; } }`;
-eq(tokenStyles.slice(mine).trim().split('\n').slice(1).map((l) => l.trim()), [`${APP} body { ${SITE}; }`, FIELDS], 'the client app\'s part is the end of the text: its tokens, the page\'s own size and a phone\'s fields, each under its mark');
-ok(mine > 0 && (tokenStyles.slice(mine).match(/\{/g) || []).length === 4, 'and nothing else is in it');
+/* Five pages in the menu on a phone under 360px: at the largest text two names would touch, so there the label's token stays at its own number (Posts made it five). */
+const FIVE = `@media (max-width: 359px) { ${APP} .lay-root[data-tabs='five'] { --v-text-tab: 11px; } }`;
+eq(tokenStyles.slice(mine).trim().split('\n').slice(1).map((l) => l.trim()), [FIVE, `${APP} body { ${SITE}; }`, FIELDS], 'the client app\'s part is the end of the text: its tokens, a narrow phone\'s five names, the page\'s own size and a phone\'s fields, each under its mark');
+ok(mine > 0 && (tokenStyles.slice(mine).match(/\{/g) || []).length === 6, 'and nothing else is in it');
 /* The two sizes the site sets for every host, which the two rules above answer: the same number, at the same width, and stronger. */
 const site = read('src/index.css').replace(/\/\*[\s\S]*?\*\//g, '');
 ok(/(^|\})\s*body \{[^}]*font-size: 16px;/.test(site), 'src/index.css still sets the page to 16px, what the client app multiplies');

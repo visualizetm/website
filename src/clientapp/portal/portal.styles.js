@@ -319,8 +319,7 @@ export const portalStyles = `
      each page keeps 44px at 320 and its name whole. A name Rob made longer than its page ends in dots. */
   .pa-root[data-tabs='five'] .sh-tab-label { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
   @media (max-width: 359px) { .pa-root[data-tabs='five'] .sh-tabs-glass { padding: 0; } .pa-root[data-tabs='five'] .sh-tab-icon { width: var(--v-tap); } }
-  /* There the names keep the size they ship at: at the largest text two of them would touch. */
-  @media (max-width: 359px) { .pa-root[data-tabs='five'] .sh-tab-label { font-size: var(--v-tab-narrow, var(--v-text-tab)); } }
+  /* There the names also keep the size they ship at (src/ui/tokens.js): at the largest text two of them would touch. */
   @media (max-width: 339px) { .pa-root[data-tabs='five'] .sh-tabs-row { width: calc(100% - 2 * var(--v-space-3)); gap: var(--v-space-2); } }
   /* The number on Posts' icon: how many wait for a yes. The same red circle as the side menu's rail. */
   .pa-tab-n { position: absolute; top: -5px; right: 2px; min-width: 18px; height: 18px; padding: 0 var(--v-space-1); box-sizing: border-box; border-radius: var(--v-radius-pill);
