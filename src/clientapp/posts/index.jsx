@@ -103,7 +103,7 @@ function ReviewPage({ posts, toast, remind }) {
 function OnePost({ posts, id, toast }) {
   const { go } = usePortal();
   const { item, ui, setUi } = posts;
-  useTitle(item?.kind === 'ad' ? item.ad?.name || C().kinds.ad : C().post.title);
+  useTitle(item?.kind === 'ad' ? C().kinds.ad : C().post.title);
   if (posts.itemState === 'loading') return <Skeleton kind="post" />;
   if (posts.itemState === 'error') return <Failed onRetry={posts.retry} />;
   if (!item) return <ErrorBox title={C().toast.stale} body={C().empty.gone} onRetry={() => go('/posts', { replace: true })} action={C().review.backPosts} />;

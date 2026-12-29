@@ -1,7 +1,7 @@
 /* The planner screens' own styles (Planner v2, part 1; portal next, milestone 3): the week, the calendar, a post's page, an ad's facts and
  * the ideas. Read by the standalone page and by Posts inside the portal. Tokens only. */
 export const screenStyles = `
-  .pl-btn--sm { min-height: var(--v-tap); padding: 0 var(--v-space-2); gap: var(--v-space-1); }
+  .pl-btn--sm { min-height: var(--v-tap); padding: 0 var(--v-space-4); gap: var(--v-space-2); }
 
   /* Home */
   .pl-hello { display: flex; flex-direction: column; gap: var(--v-space-2); padding: var(--v-space-2) 0 var(--v-space-1); }

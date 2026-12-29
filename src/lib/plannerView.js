@@ -66,7 +66,7 @@ export function statusKey(item) {
   return item?.clientNote ? 'changes' : 'making';
 }
 /** The --v-status-* tone each status key reads. */
-export const STATUS_TONE = { needs: 'won', approved: 'progress', done: 'booked', changes: 'new', making: 'neutral', finished: 'neutral' };
+export const STATUS_TONE = { needs: 'won', approved: 'booked', done: 'booked', changes: 'new', making: 'neutral', finished: 'neutral' };
 
 /** The dot a day carries for one item (Home's week and the Plan calendar): red needs you, blue an ad, green posted, white a post. */
 export function dotOf(item) {

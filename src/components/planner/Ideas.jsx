@@ -108,8 +108,8 @@ function Idea({ s }) {
         {prog.steps.map(st => <li key={st.id} className={`pl-ideastep${st.done ? ' is-done' : ''}`}><span className="pl-ideastep-bar" aria-hidden="true" /><span className="pl-ideastep-l">{I.steps[st.id]}{st.done && <span className="v-sr-only">, done</span>}</span></li>)}
       </ol>
       <p className="pl-idea-line">{line}</p>
-      {/* What it is, said only when it is more than a post: a video, an ad, what an older idea was for. */}
-      {(s.kind === 'video' || s.kind === 'ad' || (goal && s.goal !== 'other')) && <p className="pl-muted">{[I.kinds[s.kind] || I.kinds.post, goal && s.goal !== 'other' ? goal.label : ''].filter(Boolean).join(', ')}</p>}
+      {/* What an older idea was for: the sheet does not ask any more, so a new one says its own words and nothing else. */}
+      {goal && s.goal !== 'other' && <p className="pl-muted">{[I.kinds[s.kind] || I.kinds.post, goal.label].join(', ')}</p>}
     </li>
   );
 }

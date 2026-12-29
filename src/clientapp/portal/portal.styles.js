@@ -244,7 +244,8 @@ export const portalStyles = `
      page's ground with a line above, the filled one a little wider. It is outside the page's entrance, so it never moves with it. */
   .pa-bar-slot { position: fixed; left: 0; right: 0; bottom: 0; z-index: var(--v-z-tabbar); }
   .pa-bar-slot:not(:empty) { background: var(--v-ground); border-top: 1px solid var(--v-border); }
-  .pa-bar { display: flex; gap: var(--v-space-2); max-width: var(--pa-col); margin: 0 auto; padding: var(--v-space-3) var(--v-space-4) calc(var(--v-inset-bottom) + 22px); box-sizing: border-box; }
+  .pa-bar { display: flex; flex-wrap: wrap; gap: var(--v-space-2); max-width: var(--pa-col); margin: 0 auto; padding: var(--v-space-3) var(--v-space-4) calc(var(--v-inset-bottom) + 22px); box-sizing: border-box; }
+  /* Buttons that do not fit side by side (a narrow phone with the largest text) each take a line of their own, never a cut name. */
   .pa-root .pa-bar .v-btn { flex: 1 1 auto; min-width: 0; padding: 0 var(--v-space-3); }
   .pa-root .pa-bar .v-btn--primary { flex: 1.4 1 auto; }
 
@@ -315,9 +316,11 @@ export const portalStyles = `
   .pa-root .sh-tabs.is-hidden .sh-tabs-row { transform: translate(-50%, calc(100% + var(--v-inset-bottom) + var(--v-space-6))); }
   .pa-root .sh-tab-icon { --v-icon-md: 20px; }
   /* Posts makes it five (Rob's four and Posts at most): on a narrow phone the pill's own padding goes, then its sides and the gap, so
-     each page keeps 44px at 320 and its name whole at the largest text. A name Rob made longer than its page ends in dots. */
+     each page keeps 44px at 320 and its name whole. A name Rob made longer than its page ends in dots. */
   .pa-root[data-tabs='five'] .sh-tab-label { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
   @media (max-width: 359px) { .pa-root[data-tabs='five'] .sh-tabs-glass { padding: 0; } .pa-root[data-tabs='five'] .sh-tab-icon { width: var(--v-tap); } }
+  /* There the names keep the size they ship at: at the largest text two of them would touch. */
+  @media (max-width: 359px) { .pa-root[data-tabs='five'] .sh-tab-label { font-size: calc(var(--v-text-tab) / min(var(--v-text-scale, 1), 1.15)); } }
   @media (max-width: 339px) { .pa-root[data-tabs='five'] .sh-tabs-row { width: calc(100% - 2 * var(--v-space-3)); gap: var(--v-space-2); } }
   /* The number on Posts' icon: how many wait for a yes. The same red circle as the side menu's rail. */
   .pa-tab-n { position: absolute; top: -5px; right: 2px; min-width: 18px; height: 18px; padding: 0 var(--v-space-1); box-sizing: border-box; border-radius: var(--v-radius-pill);
@@ -356,8 +359,9 @@ export const portalStyles = `
     .pa-focus-top, .pa-root.is-focused .pa-main, .pa-col > .pa-bar-slot { width: 100%; max-width: 640px; margin-left: auto; margin-right: auto; }
     .pa-focus-top { padding-top: var(--v-space-6); }
     .pa-root .pa-back--word { padding: 0 var(--v-space-2) 0 0; color: var(--v-text-2); font-weight: var(--v-weight-semibold); }
+    .pa-root .pa-back--word svg { width: 18px; height: 18px; }
     .pa-root .pa-back--word:hover { background: transparent; color: var(--v-text); }
-    .pa-root .pa-focus-title { margin: var(--v-space-1) 0 var(--v-space-6); }
+    .pa-root .pa-page-title.pa-focus-title { margin: var(--v-space-1) 0 var(--v-space-6); }
     .pa-col > .pa-bar-slot { position: sticky; z-index: 5; }
     .pa-col > .pa-bar-slot:not(:empty) { border-top: 0; margin-top: var(--v-space-2); }
     .pa-col:has(> .pa-bar-slot > .pa-bar) { padding-bottom: 0; }
@@ -368,6 +372,8 @@ export const portalStyles = `
     .pa-root.is-focused .v-toasts { bottom: max(var(--v-space-8), calc(var(--pa-bar-h, 0px) + var(--v-space-5))); }
     .pa-bizlist { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .v-sheet.pa-sheet.v-sheet--side { top: 50%; left: 50%; right: auto; bottom: auto; height: auto; max-height: min(88dvh, 760px); width: 520px !important; transform: translate(-50%, -50%); border: 0; border-radius: 20px; animation: pa-dialog var(--v-dur-base) var(--v-ease-out) both; }
+    .v-sheet.pa-sheet.v-sheet--side { overflow: hidden; } /* the foot keeps the dialog's round corners */
+    .v-sheet.pa-sheet.v-sheet--side .v-sheet-head { border-bottom: 0; }
     .v-sheet.pa-sheet.v-sheet--side.is-closing { animation: pa-dialog var(--v-dur-fast) var(--v-ease-out) reverse both; }
     .v-sheet.pa-sheet.v-sheet--side .v-sheet-body { overflow-y: auto; }
     @keyframes pa-dialog { from { opacity: 0; transform: translate(-50%, -48%); } to { opacity: 1; transform: translate(-50%, -50%); } }
