@@ -69,6 +69,9 @@ export const deleteTab = (layout, tabId) => (layout.tabs.length <= 1 ? layout : 
 
 const tabOf = (layout, tabId) => layout?.tabs?.find(t => t.id === tabId) || null;
 export const canAddBlock = (layout, tabId) => (tabOf(layout, tabId)?.blocks?.length || 0) < LAYOUT_CAPS.blocks;
+/** How many blocks a tab holds before the builder says so (portal next): advice, never a limit (LAYOUT_CAPS.blocks is the limit). */
+export const EASY_BLOCKS = 6;
+export const tabIsLong = (layout, tabId) => (tabOf(layout, tabId)?.blocks?.length || 0) > EASY_BLOCKS;
 const onTab = (layout, tabId, fn) => ({ ...layout, tabs: layout.tabs.map(t => (t.id === tabId ? { ...t, blocks: fn(t.blocks) } : t)) });
 
 /** A new block of a type, with what it needs to survive the sanitizer (a heading has words, a button has an action). */

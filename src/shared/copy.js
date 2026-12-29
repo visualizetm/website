@@ -781,6 +781,26 @@ export const COPY = {
 
     /* Portal next: All businesses, the pages Rob built, forms and asks. */
     built: {
+      /* All businesses: a business's line is its project and the stage it is on. */
+      bizStep: (project, stage) => `${project}: ${stage}`, bizOpen: (name, pill) => `${name}, ${pill}. Open`,
+      /* A page Rob built: his cards that are a screen of their own draw as one row each. */
+      call: 'Our next call', icsTitle: 'Call with Rob', phoneTitle: 'Phone call with Rob', bookTitle: 'Book a call', book: 'Book a call', addCal: 'Add to calendar', join: 'Join',
+      waitingOk: 'Waiting for your OK', answeredOk: 'What you told me', youApproved: 'You approved this', youAsked: (note) => (note ? `You asked for changes: ${note}` : 'You asked for changes'),
+      posts: 'Your posts', postsWait: (n) => (n === 1 ? '1 post needs your yes' : `${n} posts need your yes`), postsOut: (n) => `${n} going out this week`,
+      concepts: 'Your concepts', showcase: 'Your page on my site', showcaseLine: 'On visualizestudio.org', theirReviews: 'Your Google reviews', theirReviewsLine: 'Opens Google',
+      review: 'How did I do?', reviewLine: 'Leave a review', alerts: 'Alerts', alertsLine: 'What I ping you about', prints: 'Order prints', printsLine: 'More of what I printed for you', refer: 'Refer a friend', referLine: 'Your link to share',
+      /* A form on the page: one row until it opens. */
+      askedTitle: 'A few questions for you', moreTitle: 'Send me more',
+      close: 'Close', go: 'Continue', sent: 'Sent. I have your answers.', addAnother: 'Send another', look: 'Look over', collectedN: (n) => `${n} collected`, goneLine: 'Message me if you think it should be.',
+      missingHere: 'needs an answer', full: 'That is twenty, the most one form takes. Send these and I will open another.', ready: (n, change) => `${n} ${change ? 'changes' : 'answers'} ready.`,
+      uploading: (pct) => `Uploading ${pct}%`, uploadingOf: (i, n, pct) => `Uploading ${i} of ${n}, ${pct}%`,
+      /* An ask on its own screen, and the last screen of a form. */
+      barLabel: 'Send or finish later', askSentLine: 'I have your answer.', thanks: (first) => (first ? `Sent. Thank you, ${first}.` : 'Sent. Thank you.'), thanksLine: 'I have what I need.',
+      /* Rob's words in the builder: a form block's switch and the quiet note over a long tab. */
+      builder: {
+        startOpen: 'Start open', startOpenOn: 'The questions show right away on their page.', startOpenOff: 'They see one row with how far they are. A tap opens it.',
+        many: 'Clients find things faster with 6 or fewer.',
+      },
     },
 
     /* Inline forms job: a form drawn and answered right on her portal page (src/clientapp/forms/InlineForm.jsx). */

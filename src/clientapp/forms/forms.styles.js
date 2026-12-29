@@ -84,7 +84,6 @@ export const formStyles = `
   .fm-bar { margin-top: var(--v-space-1); }
   .fm-bar .v-bar-pct { display: none; }
   .fm-bar .v-bar-row { font-weight: var(--v-weight-regular); font-size: var(--v-text-xs); line-height: var(--v-lh-xs); }
-  .fm-ask-top { display: flex; align-items: center; justify-content: space-between; gap: var(--v-space-3); }
   .fm-ask-q { margin: 0; font-size: var(--v-text-lg); line-height: var(--v-lh-lg); font-weight: var(--v-weight-semibold); color: var(--v-text); overflow-wrap: anywhere; }
   .fm-ask .v-field-label { text-transform: none; letter-spacing: normal; font-size: var(--v-text-sm); line-height: var(--v-lh-sm); color: var(--v-text); }
 
@@ -93,8 +92,6 @@ export const formStyles = `
      colour, and that through --v-dur, which Reduce motion sets to zero. */
   .fm-inline { scroll-margin-top: var(--v-space-6); }
   .fm-inline-in { display: grid; gap: var(--v-space-3); min-width: 0; }
-  .fm-inline-h:focus { outline: none; }
-  .fm-inline-h:focus-visible { outline: 2px solid var(--v-border-focus); outline-offset: 2px; border-radius: var(--v-radius-sm); }
   .fm-count { margin: 0; color: var(--v-text-2); font-size: var(--v-text-sm); line-height: var(--v-lh-sm); font-variant-numeric: tabular-nums; }
   .fm-qs { display: grid; gap: var(--v-space-4); width: 100%; max-width: 640px; min-width: 0; }
   .fm-igroup { display: grid; gap: var(--v-space-4); min-width: 0; scroll-margin-top: var(--v-space-6); }
@@ -114,7 +111,27 @@ export const formStyles = `
   .fm-sec-body { display: grid; gap: var(--v-space-4); padding: var(--v-space-1) var(--v-space-3) var(--v-space-4); min-width: 0; }
   .fm-sec-body[hidden] { display: none; }
   .fm-inline-foot { max-width: 640px; }
-  .fm-full { justify-self: center; min-height: var(--v-tap); color: var(--v-text-2); }
+  /* Portal next: a form on a page starts as one closed row and opens in its place; what is collected and the team link sit under it
+     while it is open. Closed, it stays in the page but hidden, so its row reads the count as they left it. */
+  .fm-block, .fm-open { display: grid; grid-template-columns: minmax(0, 1fr); gap: inherit; min-width: 0; }
+  .fm-open[hidden] { display: none; }
+  .fm-block:focus { outline: none; }
+  .fm-block:focus-visible { outline: 2px solid var(--v-border-focus); outline-offset: 2px; border-radius: var(--v-radius-lg); }
+  .frow { min-height: 60px; }
+  .frow .pa-row-title { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .frow-go { flex: 0 0 auto; color: var(--v-text); font-size: var(--v-text-sm); line-height: var(--v-lh-sm); font-weight: var(--v-weight-semibold); }
+  .frow .pa-chev { flex: 0 0 auto; }
+  .fm-foot-links { display: flex; flex-wrap: wrap; gap: var(--v-space-2); }
+  .fm-foot-links > .v-btn { flex: 1 1 auto; min-height: var(--v-tap); }
+  .fm-sec-bad { flex: 0 0 auto; color: var(--v-status-danger-text); }
+  .fm-upload { font-variant-numeric: tabular-nums; }
+  /* The full screen: the sections' card, and the two buttons in the frame's bar. A long label takes its own line, the filled one first. */
+  .pa-root .fm-sendbar { flex-wrap: wrap-reverse; }
+  .pa-root .fm-sendbar .v-btn { min-width: max-content; }
+  /* An ask on its own screen: the question is the screen's heading. */
+  .fm-askpage { gap: var(--v-space-5); }
+  .fm-askpage-q { margin: 0; font-family: var(--v-font-display); font-size: var(--v-text-2xl); line-height: var(--v-lh-2xl); letter-spacing: var(--v-ls-2xl); font-weight: var(--v-weight-bold); color: var(--v-text); overflow-wrap: anywhere; text-wrap: pretty; }
+  .fm-askpage .v-field-label { text-transform: none; letter-spacing: normal; font-size: var(--v-text-sm); line-height: var(--v-lh-sm); color: var(--v-text); }
 
   /* Her tasks: what I am on, read only, a circle filled when done; the Add task sheet. */
   .tk-rob { display: flex; align-items: center; gap: var(--v-space-3); min-height: var(--v-tap); padding: var(--v-space-1) 0; }
