@@ -101,6 +101,12 @@ const page = () => (typeof document === 'undefined' ? null : document.documentEl
 const motion = () => (document.getAnimations?.() || []).find(a => a.animationName === 'vz-up') || null;
 const UP_AT = 1200;
 const LEAST = 700;
+const TAPS = ['pointerdown', 'keydown', 'wheel', 'touchmove'];
+/* What my preview frame can play (SPEC section 11): the hello of a part of the day, said at that hour of today, or the first welcome. */
+const PLAYS = { morning: 8, afternoon: 14, evening: 19, first: -1 };
+export const cleanPlay = (v) => (Object.prototype.hasOwnProperty.call(PLAYS, String(v)) ? String(v) : '');
+/** The moment the page greets them at: the hour picked in the preview, else now. */
+export const playedAt = (play, now = new Date()) => { const h = PLAYS[cleanPlay(play)]; const d = new Date(now); if (h >= 0) d.setHours(h, 0, 0, 0); return d; };
 const write = (sel, text) => { const el = document.querySelector(sel); if (el && el.textContent !== text) el.textContent = text; };
 export const welcome = {
   on: () => page()?.dataset.vzWel === '1',
@@ -115,5 +121,14 @@ export const welcome = {
   play({ hi, part }) {
     if (!page() || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || !this.mark(part)) return;
     write('.vz-wel-h', hi); write('.vz-wel-l', ''); page().dataset.vzWel = '1';
+  },
+  /** The one I picked in the preview. It is on my own address, where index.html does not run the welcome, so the tap that ends it and
+   *  its end are heard here, and this device neither asks nor keeps whether it has played. */
+  show(hi) {
+    if (!page() || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    write('.vz-wel-h', hi); write('.vz-wel-l', ''); page().dataset.vzWel = '1';
+    const skip = () => this.skip();
+    const end = (e) => { if (e.animationName !== 'vz-up') return; delete page().dataset.vzWel; window.removeEventListener('animationend', end); TAPS.forEach(n => window.removeEventListener(n, skip)); };
+    TAPS.forEach(n => window.addEventListener(n, skip, { passive: true })); window.addEventListener('animationend', end);
   },
 };

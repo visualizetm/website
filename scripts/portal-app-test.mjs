@@ -589,5 +589,51 @@ console.log('22. The screens themselves, run in node (scripts/hook-run.mjs): wha
   delete globalThis.__stub;
 }
 
+console.log('23. My preview plays the welcome: morning, afternoon, evening, first time (SPEC section 11).');
+{
+  const had = ['window', 'document', 'localStorage'].map(k => [k, Object.getOwnPropertyDescriptor(globalThis, k)]);
+  const heard = new Map(); const kept = []; const els = { '.vz-wel-h': { textContent: '' }, '.vz-wel-l': { textContent: 'old' } }; const anim = { animationName: 'vz-up', currentTime: 100 }; let still = false;
+  const set = (k, v) => Object.defineProperty(globalThis, k, { value: v, configurable: true, writable: true });
+  set('document', { documentElement: { dataset: {} }, querySelector: (q) => els[q] || null, getAnimations: () => [anim] });
+  const O = await import(pathToFileURL(path.join(ROOT, 'src/clientapp/open.js')).href);
+  eq(['morning', 'evening', 'first', 'night', '', null, 'toString', ['morning']].map(O.cleanPlay), ['morning', 'evening', 'first', '', '', '', '', 'morning'], 'the four there are and nothing else');
+  const now = new Date(2026, 11, 28, 3, 20); const said = (p) => L.greetingOf(O.playedAt(p, now), { firstName: 'Damian' });
+  eq([said('morning'), said('afternoon'), said('evening')], ['Good morning, Damian', 'Good afternoon, Damian', 'Good evening, Damian'], 'each says its own hello, whatever the hour is where I sit');
+  eq([O.playedAt('', now).getTime(), O.playedAt('first', now).getTime(), O.playedAt('evening', now).getDate(), now.getHours()], [now.getTime(), now.getTime(), 28, 3], 'with none picked it is now, and nothing moves the clock it was given');
+
+  /* The one I pick runs on my own address, where the page's first script does not: a tap ends it and its end takes it away. */
+  const fire = (n, e = {}) => [...(heard.get(n) || [])].forEach(f => f(e));
+  set('localStorage', { getItem: () => null, setItem: (k) => kept.push(k), removeItem() {} });
+  const events = { addEventListener: (n, f) => heard.set(n, [...(heard.get(n) || []), f]), removeEventListener: (n, f) => heard.set(n, (heard.get(n) || []).filter(x => x !== f)) };
+  set('window', { ...events, matchMedia: () => ({ matches: still }), location: { origin: 'https://x', host: 'x', hostname: 'x', pathname: '/preview/portal/a1', search: '' }, history: { state: null, replaceState: (...x) => kept.push(x[2]) } });
+  still = true; O.welcome.show('Good evening, Damian'); ok(!O.welcome.on(), 'nothing plays with Reduce motion, as on their phone');
+  still = false; O.welcome.show('Good evening, Damian'); O.welcome.say({ line: '5 things need you.' });
+  eq([O.welcome.on(), els['.vz-wel-h'].textContent, els['.vz-wel-l'].textContent, kept.length], [true, 'Good evening, Damian', '5 things need you.', 0], 'it is up with its words, and this device keeps nothing of it');
+  fire('pointerdown'); ok(anim.currentTime === 1200, 'a tap sends it up');
+  fire('animationend', { animationName: 'pa-rise' }); const mid = O.welcome.on(); fire('animationend', { animationName: 'vz-up' });
+  ok(mid && !O.welcome.on() && [...heard.values()].every(l => !l.length), 'its end takes it away with everything that listened for it');
+
+  /* The control in the bar. */
+  const UI = ['uiStyles', 'Button', 'ErrorState', 'SegmentedControl', 'Select', 'SkeletonBlock'];
+  const V = await hooks({ root: ROOT, from: { 'src/clientapp/PreviewFrame.jsx': ['default as Frame'] }, stubs: { '/ui$': UI, '/previewApi$': ['BUILD', 'previewGet'] } });
+  let asked = 0; const acct = { client: { firstName: 'Sharon' }, account: { businesses: [{ id: 'b1', look: { short: 'Legacy' } }, { id: 'b2', look: { short: 'Trucking' } }] }, main: {} };
+  globalThis.__stub = { previewGet: async () => { asked += 1; return { ok: true, status: 200, data: acct }; } };
+  const wait = () => new Promise(r => { setTimeout(r, 5); });
+  const all = (n, out = []) => { if (Array.isArray(n)) n.forEach(x => all(x, out)); else if (n && typeof n === 'object' && 'props' in n) { out.push(n); Object.values(n.props || {}).forEach(v => { if (v && typeof v === 'object') all(v, out); }); } return out; };
+  const h = V.run(() => V.Frame({ id: 'a1', pathBiz: 'b2', pathTab: '/project' })); await wait();
+  const at = (k, v) => all(h.out).find(n => n.props?.[k] === v)?.props; const src = () => at('data-preview-iframe', '').src;
+  const w = at('data-control', 'welcome');
+  eq([w?.label, w?.value, (w?.options || []).map(o => o.label)], ['Welcome', '', ['Morning', 'Afternoon', 'Evening', 'First time']], 'one control, with the four');
+  const first = src(); const urls = [];
+  for (const v of ['evening', 'evening', 'first', 'nope']) { at('data-control', 'welcome').onChange({ target: { value: v } }); await wait(); urls.push(src(), at('data-control', 'welcome').value); }
+  eq([first, ...urls], ['/preview/portal/a1/b/b2/project?bare=1', '/preview/portal/a1?bare=1&play=evening', '', '/preview/portal/a1?bare=1&play=evening', '', '/preview/portal/a1?bare=1&play=first', '', '/preview/portal/a1?bare=1&play=first', ''], "each opens the app's own Home with that welcome, the same one again too, and nothing else plays");
+  ok(!kept.some(u => /play=/.test(u)), "it is never in my own page's address, so a reload of it plays nothing");
+  at('data-control', 'reload').onClick(); await wait(); ok(src() === '/preview/portal/a1?bare=1' && asked > 0, 'Reload is only a reload'); h.unmount();
+  delete globalThis.__stub; had.forEach(([k, d]) => { if (d) Object.defineProperty(globalThis, k, d); else delete globalThis[k]; });
+
+  const app = fs.readFileSync(path.join(ROOT, 'src/clientapp/portal/PortalApp.jsx'), 'utf8'); const pv = fs.readFileSync(path.join(ROOT, 'src/clientapp/Preview.jsx'), 'utf8');
+  ok(/readOnly play=\{PLAY_DOC\}/.test(pv) && /const due = readOnly && !played/.test(app) && /firstTime = \(readOnly \? play === 'first' && !tour\.met : notWelcomed\)/.test(app) && /if \(!readOnly\) welcome\.mark/.test(app), "her app takes it in the preview alone, once a page, and never marks this device as welcomed");
+}
+
 console.log(`\n${passes} passed, ${fails} failed`);
 process.exit(fails ? 1 : 0);

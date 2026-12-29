@@ -6,6 +6,7 @@ import { ADMIN_HOME } from '../lib/adminPaths';
 import { useHead } from '../marketing/useHead';
 import { previewGet } from './previewApi';
 import { postsPathFor } from './oldLinks';
+import { cleanPlay } from './open';
 
 /* Rob's read only preview of a client's panel (client app job), on the admin host at /preview/portal/:id and
  * /preview/planner/:id (/admin/preview/... on localhost). The same screens draw the exact answer the client's door gives
@@ -28,6 +29,8 @@ const PREVIEW = /\/preview\/(portal|planner|forms)\/([A-Za-z0-9_-]{1,64})(\/b\/[
 const inFrame = () => { try { return typeof window !== 'undefined' && window.self !== window.top; } catch { return true; } };
 const bareIn = (search) => { try { return new URLSearchParams(search || '').get('bare') === '1'; } catch { return false; } };
 const BARE_DOC = typeof window !== 'undefined' && bareIn(window.location.search);
+/* The welcome I picked in the frame's bar (?play=evening), read the same way: it plays once, as this document opens. */
+const PLAY_DOC = typeof window !== 'undefined' ? cleanPlay(/[?&]play=([a-z]+)/.exec(window.location.search)?.[1]) : '';
 
 /** The bare route: her app alone, and where she is told to the frame page around it (same origin only). */
 function BarePortal({ pathname, ...props }) {
@@ -84,7 +87,7 @@ export default function ClientPreview() {
   /* Custom forms: the form as the client sees it (GET /api/admin/forms?a=preview), no write control. */
   if (view === 'forms') return <Suspense fallback={<LogoSpinner layout="page" className="client-boot" />}><FormPreview api={`/api/admin/forms?a=preview&id=${encodeURIComponent(id || '')}`} readOnly /></Suspense>;
   /* The portal app draws its own landmarks and its pages under this preview path (portal revamp). */
-  if (view === 'portal' && (BARE_DOC || bareIn(search) || inFrame())) return <Suspense fallback={<LogoSpinner layout="page" className="client-boot" />}><BarePortal key={api} pathname={pathname} api={api} base={base} root={root} hasMain={!!biz} readOnly onSignIn={toCrm} /></Suspense>;
+  if (view === 'portal' && (BARE_DOC || bareIn(search) || inFrame())) return <Suspense fallback={<LogoSpinner layout="page" className="client-boot" />}><BarePortal key={api} pathname={pathname} api={api} base={base} root={root} hasMain={!!biz} readOnly play={PLAY_DOC} onSignIn={toCrm} /></Suspense>;
   /* The frame page: the bar and her app in an iframe at the device's size. An old link's /b/:biz and tab open on Phone. */
   if (view === 'portal') return <Suspense fallback={<LogoSpinner layout="page" className="client-boot" />}><PreviewFrame id={id} prefix={prefix} pathBiz={biz} pathTab={sub} search={search} /></Suspense>;
   return <PlannerPreview key={id} id={id || ''} prefix={prefix} search={search} api={api} toCrm={toCrm} />;

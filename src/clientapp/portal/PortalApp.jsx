@@ -11,7 +11,7 @@ import { layoutTabs } from '../../shared/portalCards';
 import { PORTAL_TABS, cardsByTab, brandPrimary, offlineLine, greetingOf, initialsOf, partKey, PAGE_LINES, welcomeLine, crumbOf, needsCountOf } from '../../lib/portalApp';
 import { memo, forget } from '../memory';
 import { askForms, keptForms } from '../forms/formsList';
-import { frameOf, get, keepFrame, landed, readOnce, useWait, waited, warm, welcome } from '../open';
+import { frameOf, get, keepFrame, landed, playedAt, readOnce, useWait, waited, warm, welcome } from '../open';
 import { later } from '../later';
 import { matchPortal, cleanRel, YOU_SCREENS } from './routes';
 import { piecesOf } from './pieces';
@@ -70,6 +70,7 @@ const W = COPY.clientApp.waits;
 const SILENT = new Set(['form_get', 'share_view_pin']);
 const LAST = memo('portal'); // the last answer per door, in memory: a repeat visit paints at once and reads again (never in Rob's preview)
 let begun = false; // the app has drawn a page since it was opened: from then on a page comes in, the first one is simply there
+let played = false; // the welcome Rob picked in his preview has been shown on this page
 const LAST_AT = memo('portal-at'); // when that answer was read, for the offline line
 /** The Main portal's door for a business read (?biz= dropped): the account's businesses for the sidebar. */
 const mainApiOf = (api) => api.replace(/([?&])biz=[^&]*&?/, '$1').replace(/[?&]$/, '');
@@ -149,8 +150,9 @@ export default function PortalApp(props) {
 
 /* known    the door has said this device is signed in. Until then nothing here reads the portal or draws a word of it: the shell comes
  *          from `frame`, what the device kept of the last open (src/clientapp/open.js), and the page shows its own shape.
- * failed   the door did not answer; onRetry asks it again. */
-function Portal({ api = '/api/portal', base = '', root = base, hasMain = false, readOnly = false, known = true, frame = null, failed = false, onRetry, onSignIn, settingsPath = '', onSignedOut }) {
+ * failed   the door did not answer; onRetry asks it again.
+ * play     Rob's preview only: the welcome he picked in the frame's bar (cleanPlay, src/clientapp/open.js), '' for none. */
+function Portal({ api = '/api/portal', base = '', root = base, hasMain = false, readOnly = false, known = true, frame = null, failed = false, play = '', onRetry, onSignIn, settingsPath = '', onSignedOut }) {
   const location = useLocation();
   const navigate = useNavigate();
   const toast = useToast();
@@ -382,7 +384,7 @@ function Portal({ api = '/api/portal', base = '', root = base, hasMain = false, 
   const tabLabel = tabs.find(t => t.id === tab)?.label || route.title || (data ? 'Home' : '');
   const pageWord = focused ? mine.title || route.title : atHome ? 'Home' : tabLabel;
   /* The hello is right for the part of the day they come back in, and Rob's own words for an account are on All businesses alone. */
-  const pageTitle = !atHome ? tabLabel : data ? greetingOf(new Date(), client, data.account?.greet) : frame?.first && !kept?.own ? greetingOf(new Date(), { firstName: frame.first }) : '';
+  const pageTitle = !atHome ? tabLabel : data ? greetingOf(playedAt(play), client, data.account?.greet) : frame?.first && !kept?.own ? greetingOf(new Date(), { firstName: frame.first }) : '';
   const pageLine = mine.line || (atHome ? (data ? data.account?.intro || needsLine(needsN) : '') : tab === 'posts' ? (waiting ? C.postsLine(waiting) : '') : Object.prototype.hasOwnProperty.call(PAGE_LINES, tab) ? PAGE_LINES[tab] : '');
   useHead({ title: [pageWord, placeName, 'Visualize.'].filter(Boolean).join(' | '), description: 'Everything about your work with Rob, in one place.', noindex: true });
   /* One wait for everything the page needs: who they are, the portal and the page's own file. */
@@ -439,14 +441,17 @@ function Portal({ api = '/api/portal', base = '', root = base, hasMain = false, 
   });
   /* The welcome in front of Home (src/clientapp/open.js): the same hello, its one line once the answer is in, and free to go as soon
      as there is something to read behind it. */
-  const hello = atHome && !readOnly && welcome.on();
+  const due = readOnly && !played && !!play && play !== 'first' && !!data && atHome && !bizId; // his preview has none of its own: the one he picked, once
+  useLayoutEffect(() => { if (due) { played = true; welcome.show(pageTitle); drawn(n => n + 1); } }, [due, pageTitle]);
+  const hello = atHome && (!readOnly || !!play) && welcome.on();
   const line = hello && data ? welcomeLine({ needs: needsN, call: groups.byId.meetings, known: state === 'ready' }) : '';
   useLayoutEffect(() => { if (hello) welcome.say({ hi: pageTitle, line }); }, [hello, pageTitle, line]);
   const standing = phase === 'done' || down || state === 'expired';
   useEffect(() => { if (hello && standing) welcome.ready(); }, [hello, standing]);
-  const firstTime = notWelcomed && !readOnly && !bizId && atHome && state === 'ready';
-  const { meet, start } = tour;
-  const greeted = useCallback((show) => { welcome.mark(partKey()); meet(); if (show) start(); }, [meet, start]);
+  const firstTime = (readOnly ? play === 'first' && !tour.met : notWelcomed) && !bizId && atHome && state === 'ready';
+  const { meet, start, replay } = tour;
+  const ended = !data?.tour; // they finished the walkthrough: only his preview welcomes them again, and then it is shown from its start
+  const greeted = useCallback(async (show) => { if (!readOnly) welcome.mark(partKey()); meet(); if (show && ended) await replay(); if (show) start(); }, [readOnly, ended, meet, start, replay]);
   /* The other pages once this one is up, one after another, so a first tap has nothing to wait for. Not when they asked for less data. */
   const up = phase === 'done' && !!data && state === 'ready';
   useEffect(() => {
