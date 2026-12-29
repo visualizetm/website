@@ -10,9 +10,11 @@
  *   door     Sign in on Home plays the hello once; a door never shows the last person's name
  *   reads    who they are, the portal, forms and tasks: each once at the most, the portal without waiting to hear who they are
  *   waits    nothing new at 300ms, the page's shape at 900ms and for 300ms at least, the line at 5s, what to do at 15s, a failed
- *            read and Try again, one card failing alone, a tap waiting for its page
+ *            read and Try again (once is enough after an open with no signal), one card failing alone, a tap waiting for its page
+ *   files    the app's own files slow or gone: the page says so itself, on the same clock, with Try again
  *   frame    exactly what this device keeps, nothing private in it, nothing read or drawn before the door has said yes, gone after
- *            Sign out, a 401 and a reset code
+ *            Sign out, a 401 and a reset code, in the page's own markup too, and never put back by another tab; storage that is off
+ *            or full of rubbish; Rob's preview reads and writes none of it
  *
  *   PW_CHROME=/opt/pw-browsers/chromium node scripts/portal-open-ui-test.mjs      about a minute and a half; needs a built dist/
  *   OPEN_DIST=<dir>    another build        OPEN_ONLY=hello,frame    only those parts (the guard proof uses it)
@@ -171,6 +173,12 @@ if (doing('waits')) {
   await btn().click(); await later(120); const busy = page.locator('[data-page-failed] button'); ok(await busy.count() === 1 && await busy.getAttribute('aria-busy') === 'true' && Math.abs((await busy.boundingBox()).width - w0) < 0.5, 'Try again keeps the card and its width while it asks');
   await later(700); ok(await btn().count() === 1 && await btn().getAttribute('aria-busy') !== 'true', 'and says so again when it fails again'); reset(); await btn().click(); await page.waitForSelector('.pa-pg'); ok(!(await d.text()).includes(W.failed), 'and is gone when it works');
 
+  /* No signal while it opens: both reads fail in the browser itself, so nothing asks again on its own. */
+  const noSignal = async () => { reset(); let n = 2; await page.unrouteAll(); await page.route(u => ME.test(u.pathname + u.search) || READ.test(u.pathname + u.search), r => (n-- > 0 ? r.abort() : r.continue())); };
+  await noSignal(); await d.go('/money'); await btn().waitFor(); await page.evaluate(() => dispatchEvent(new Event('offline'))); await later(100); ok(await page.locator('.pa-offline').count() === 0, 'nothing to show yet: it never says it is showing what was saved'); await page.evaluate(() => dispatchEvent(new Event('online'))); await btn().click(); await page.waitForSelector('.pa-pg', { timeout: 3000 }).catch(() => {}); ok(await page.locator('.pa-pg').count() === 1, 'opened with no signal, one Try again is enough', await d.text());
+
+  await noSignal(); await d.go('/money'); await btn().waitFor(); await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await page.waitForSelector('.pa-pg', { timeout: 3000 }).catch(() => {}); ok(await page.locator('.pa-pg').count() === 1, 'and coming back to the app tries by itself', await d.text());
+
   /* One card's own fault: the rest of the page is fine. */
   reset(); let bad = true; await page.route(u => READ.test(u.pathname + u.search), async (route) => { const a = await route.fetch(); const j = await a.json(); if (bad) for (const c of j.cards) if (c.id === 'home') c.feed = [{ text: 'x', at: { toString: null, valueOf: null } }]; /* a day nothing can read: that card throws while it draws */ route.fulfill({ response: a, json: j }); });
   await page.evaluate(() => localStorage.setItem('vz_app_part', 'x')); await d.go('/'); await page.waitForSelector('[data-part-failed]', { timeout: 5000 }).catch(() => {}); await later(1600);
@@ -181,6 +189,18 @@ if (doing('waits')) {
   const e = await known('damian'); await e.page.goto('about:blank'); reset(); let hold = 1200; await e.page.route(/\/assets\/Money-/, async (r) => { await later(hold); hold = 0; r.continue(); }); await e.page.addInitScript(() => Object.defineProperty(navigator, 'connection', { value: { saveData: true } }));
   await e.go('/'); await home(e); await e.page.waitForFunction(() => !document.documentElement.dataset.vzWel); await e.page.locator('nav').getByText('Money', { exact: true }).first().click(); await later(250); ok(e.path() === '/', 'a tap keeps the page they are on while the next one comes'); await later(500); ok(e.path() === '/money' && await e.page.locator('[data-skeleton="rows"]').count() === 1, 'half a second later the next page is there in its shape', e.path()); await e.page.waitForSelector('.pa-pg'); ok(true, 'and then the page'); await e.ctx.close();
   ok(!d.errors.filter(x => !/null|primitive/.test(x)).length, 'no error in the page', d.errors[0]); await d.ctx.close();
+}
+
+/* ── The app's own files ── */
+if (doing('files')) {
+  part('files'); const late = async (re, p, ms) => { reset(); const d = await known('damian'); await d.page.goto('about:blank'); let down = true; await d.page.route(re, async (r) => { if (!down) return r.continue(); if (ms) { await later(ms); return r.continue().catch(() => {}); } return r.abort(); }); await d.go(p, { waitUntil: 'commit' }); return { ...d, up: () => { down = false; } }; };
+  /* What an eye sees in the middle of the page: the words are drawn by the style, so they are read from there. */
+  const said = (page, sel) => page.evaluate((q) => [...document.querySelectorAll(q)].filter(e => getComputedStyle(e).visibility === 'visible' && e.getClientRects().length).map(e => getComputedStyle(e, '::before').content).join(' '), sel);
+  const s = await late(/\/assets\/index-/, '/', 7000); await s.page.waitForFunction(() => performance.now() > 4300); ok(!(await said(s.page, '.vz-app-slow')).includes(W.slow), 'the app itself on a slow connection: no line before five seconds'); await s.page.waitForFunction(() => performance.now() > 5500); ok((await said(s.page, '.vz-app-slow')).includes(W.slow), 'at five seconds the page says why'); await s.shot('files-slow'); await home(s); ok(await s.page.locator('.vz-app-slow').first().isVisible() === false, 'and it is gone with the app here'); await s.ctx.close();
+  for (const [what, re] of [['the page', /\/assets\/index-[^/]*\.js/], ['the app', /\/assets\/ClientApp-/], ['the portal', /\/assets\/PortalApp-/]]) {
+    const d = await late(re, '/money', 0); await later(2500); const seen = `${await said(d.page, '.vz-app-late b, .vz-app-late span')} ${await d.text()}`; ok(seen.includes(W.failed) || seen.includes(C.failed.title), `${what}'s file did not come: it says so`, seen.replace(/\s+/g, ' ').slice(0, 160));
+    const on = await d.page.evaluate(() => { const e = document.elementFromPoint(innerWidth / 2, innerHeight / 2); return !!e?.closest('.vz-app-late, .ca-door'); }); ok(on, 'with nothing over it'); await d.shot(`files-${what.slice(4)}`); d.up(); await d.page.locator('.vz-app-late a:visible, .ca-door button').first().click(); await d.page.waitForSelector('.pa-pg', { timeout: 6000 }).catch(() => {}); ok(await d.page.locator('.pa-pg').count() === 1, 'and Try again opens the page they asked for'); await d.ctx.close();
+  }
 }
 
 /* ── What this device keeps ── */
@@ -204,7 +224,20 @@ if (doing('frame')) {
   await d.go('/money'); await page.waitForSelector('.ca-door form', { timeout: 6000 }).catch(() => {}); ok(await page.locator('.ca-door form').count() === 1 && await d.kept() === null, 'a reset code lands on Sign in and the kept frame is gone'); ok(!/Damian|Northside/.test(await d.text()), 'with no name on it'); await d.ctx.close();
   reset(); const x = await known('damian'); await x.go('/money'); await x.page.waitForSelector('.pa-pg'); newCode(); await x.page.evaluate(() => { globalThis.__vzPin.extra += 120000; document.dispatchEvent(new Event('visibilitychange')); }); await x.page.waitForFunction(() => !localStorage.getItem('vz_app_frame'), null, { timeout: 4000 }).catch(() => {}); ok(await x.kept() === null, 'a 401 from a read while the app is open clears it'); await x.ctx.close();
   reset(); const o = await known('damian'); await o.go('/you'); await o.page.getByRole('button', { name: /^Sign out/ }).first().click(); await later(300); const sure = o.page.locator('[role="alertdialog"], [role="dialog"]').getByRole('button', { name: /^Sign out/ }); if (await sure.count()) await sure.first().click();
-  await o.page.waitForSelector('.ca-door form', { timeout: 6000 }).catch(() => {}); ok(await o.kept() === null && await o.page.locator('.ca-door form').count() === 1, 'Sign out clears it'); await o.ctx.close();
+  await o.page.waitForSelector('.ca-door form', { timeout: 6000 }).catch(() => {}); ok(await o.kept() === null && await o.page.locator('.ca-door form').count() === 1, 'Sign out clears it');
+  ok(!/Damian|Northside/.test(await o.page.evaluate(() => document.documentElement.outerHTML)), "and the page's own markup holds no name of theirs either"); await o.ctx.close();
+  /* Two tabs. The one left open never puts back what Sign out cleared, and goes to Sign in itself; the next person's page is theirs alone. */
+  reset(); const t1 = await known('damian'); const p2 = await t1.ctx.newPage(); await p2.goto(`${server.base}/app/posts`); await p2.waitForSelector('[data-tab="posts"]'); await later(600);
+  await t1.page.evaluate(() => fetch('/api/app/signout', { method: 'POST' })); await t1.go('/'); await t1.page.waitForSelector('.ca-door form'); await p2.waitForSelector('.ca-door form', { timeout: 4000 }).catch(() => {});
+  await p2.evaluate(() => { dispatchEvent(new Event('offline')); dispatchEvent(new Event('online')); document.dispatchEvent(new Event('visibilitychange')); }); await later(300); ok(await t1.kept() === null && await p2.locator('.ca-door form').count() === 1 && !/Damian|Northside/.test(await p2.evaluate(() => document.documentElement.outerHTML)), 'signed out in one tab, the other one goes to Sign in and puts nothing back', [await t1.kept(), p2.url()]);
+  await t1.go(`/c/${S.token}`); await t1.page.getByLabel(C.signIn.code).fill(CODE); await t1.page.getByRole('button', { name: C.signIn.submit }).click(); await home(t1); await p2.waitForSelector('.pa-root', { timeout: 6000 }).catch(() => {}); await later(1200); const theirs = await p2.evaluate(() => document.body.innerText); ok(/Sharon/.test(theirs) && !/Damian|Northside/.test(theirs), "and when another person signs in, it is their page there too", theirs.slice(0, 120)); await t1.ctx.close();
+  /* Storage that is not ours, off, or full: the app opens and nothing breaks. */
+  for (const [what, js] of [...['{', '[]', '{"v":1}', '{"v":1,"first":{"a":1},"tabs":"xx"}', '{"v":1,"first":"Ann","tabs":{"length":3}}', JSON.stringify({ v: 1, first: 'A'.repeat(4000), place: 'B'.repeat(4000), color: 'red;}', tabs: Array(40).fill('C'.repeat(200)) })].map(v => [`a kept frame that reads ${v.slice(0, 36)}`, `localStorage.setItem('vz_app_frame', ${JSON.stringify(v)}); localStorage.setItem('vz_app_part', '{}')`]), ['storage that is off', "for (const n of ['localStorage', 'sessionStorage']) Object.defineProperty(window, n, { get() { throw new Error('off'); } })"], ['storage that is full', "Storage.prototype.setItem = () => { throw new Error('full'); }"]]) {
+    reset(); const q = await device('damian'); await q.ctx.addInitScript(`if (!window.name) { window.name = 'x'; ${js} } else if (/off|full/.test(${JSON.stringify(what)})) { ${js} }`); await q.go('/'); await home(q).catch(() => {}); await later(200);
+    ok(/Good evening, Damian/.test(await q.text()) && !q.errors.length && await q.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${what}: Home opens as ever`, [q.errors[0], (await q.text()).slice(0, 60)]); await q.ctx.close();
+  }
+  /* Rob looking at a client's app is not that client: nothing of theirs is kept on his computer, and no hello plays for him. */
+  const rob = await device('rob'); await rob.page.goto(`${server.base}/admin/preview/portal/${D.lead}?bare=1`); await rob.page.waitForSelector('.hm .nx'); await later(400); const his = await rob.page.evaluate(() => Object.keys(localStorage).filter(k => /^vz_app/.test(k))); ok(!his.length && (await rob.see()).wel === null, "Rob's preview keeps nothing and says no hello", his); await rob.ctx.close();
 }
 
 /* ── The doors ── */
@@ -214,6 +247,13 @@ if (doing('door')) {
   await page.getByLabel(C.signIn.who).fill(server.stores.call_leads.find(l => l._id === D.lead).phone || server.stores.call_leads.find(l => l._id === D.lead).email); await page.getByLabel(C.signIn.code).fill(CODE); await page.getByRole('button', { name: C.signIn.submit }).click();
   await page.waitForFunction(() => window.__see.wel, null, { timeout: 6000 }).catch(() => {}); await later(100); let s = await d.see(); ok(s.wel !== null && /Good evening, Damian/.test(s.words), 'after Sign in on Home the hello plays', s); await page.waitForFunction(() => window.__see.gone, null, { timeout: 4000 }).catch(() => {}); await home(d); ok((await d.see()).gone !== null, 'and goes by itself');
   await d.go('/'); await home(d); ok((await d.see()).wel === null, 'once');
+  /* A slow door says so, on a device that knows nobody, on a setup link and on the button they tapped. */
+  await page.evaluate(() => fetch('/api/app/signout', { method: 'POST' })); await page.evaluate(() => localStorage.clear()); reset(); server.setDelay(6500, ME); await d.go('/', { waitUntil: 'commit' }); await later(4300); ok(!(await d.text()).includes(W.slow), 'who they are on a slow connection: no line before five seconds'); await later(1200); ok((await d.text()).includes(W.slow), 'and the line at five'); await page.waitForSelector('.ca-door form'); ok(!(await d.text()).includes(W.slow), 'gone with the answer');
+  reset(); server.setDelay(6500, /\/api\/app\/token/); await d.go(`/c/${D.token}`, { waitUntil: 'commit' }); await later(5700); ok((await d.text()).includes(W.slow), 'a setup link says it too'); await page.waitForSelector('.ca-door form'); await later(5200); /* they take their time over the card */
+  const enter = async () => { await page.getByLabel(C.signIn.code).fill(CODE); await page.getByRole('button', { name: C.signIn.submit }).click(); };
+  reset(); server.setDelay(6500, /\/api\/app\/signin/); await enter(); await later(4000); ok(!(await d.text()).includes(W.slow), 'Sign in: no line before five seconds of its own'); await later(1500); ok((await d.text()).includes(W.slow), 'and the line at five'); await home(d); await page.evaluate(() => fetch('/api/app/signout', { method: 'POST' })); await d.go(`/c/${D.token}`); await page.waitForSelector('.ca-door form');
+  /* The code was right and the door could not say who they are: that is what they read, never Sign in again. */
+  reset(); server.failNext(ME, 500); await enter(); await page.locator('[data-state="failed"]').waitFor({ timeout: 5000 }).catch(() => {}); ok(await page.locator('[data-state="failed"]').count() === 1, 'signed in, and the next read failed: it says so', (await d.text()).slice(0, 80)); await page.locator('[data-state="failed"]').click({ timeout: 2000 }).catch(() => {}); await home(d).catch(() => {}); ok(/Good evening, Damian/.test(await d.text()), 'and Try again takes them in');
   /* Another person's link on this device. */
   await d.go(`/c/${S.token}`); await page.waitForSelector('.ca-door form'); ok(!/Damian|Northside/.test(await d.text()), "another person's link never shows the last one's name"); await page.getByLabel(C.signIn.code).fill(CODE); await page.getByRole('button', { name: C.signIn.submit }).click(); await home(d); await later(200); ok(!/Damian|Northside/.test(await d.text()) && /Sharon/.test(await d.kept()), 'nor does their Home, and it keeps their own'); await d.ctx.close();
 }
@@ -228,6 +268,9 @@ if (doing('first')) {
   ok(s.wel === null, 'and never both welcomes'); await later(5000); ok(await page.locator('[data-first-time]').count() === 1, 'it waits for them: still there after five seconds'); ok(await d.kept() === null, 'and nothing is kept until it is answered');
   await page.keyboard.press('Tab'); await page.keyboard.press('Tab'); ok(await page.evaluate(() => !!document.activeElement.closest('[data-first-time]')), 'the keyboard stays on it');
   const before = server.requests().filter(r => r.action === 'tour').length; await page.getByRole('button', { name: W.look }).click(); await page.waitForSelector('[data-first-time]', { state: 'detached' }); await later(300); ok(server.requests().filter(r => r.action === 'tour').length === before + 1, 'a tap says so once to the server'); await home(d); ok(/Good evening, Damian/.test(await d.text()), 'and Home is behind it');
+  /* A read the server answered before it heard: the screen they just left does not come back over what they are doing. */
+  await page.route(u => READ.test(u.pathname + u.search), async (route) => { if (route.request().method() !== 'GET') return route.continue(); const a = await route.fetch(); const j = await a.json(); j.tour = { ...j.tour, started: false }; return route.fulfill({ response: a, json: j }); });
+  await page.evaluate(() => { globalThis.__vzPin.extra += 120000; document.dispatchEvent(new Event('visibilitychange')); }); await later(900); ok(await page.locator('[data-first-time]').count() === 0, 'and an answer that crossed with it does not bring it back'); await page.unroute(() => true).catch(() => {}); await page.unrouteAll();
   await d.go('/'); await home(d); await later(400); s = await d.see(); ok(s.first === null && s.wel === null, 'it never comes back, and the hello waits for the next part of the day', s); await page.evaluate(() => { localStorage.clear(); }); await d.go('/'); await home(d); await later(300); ok((await d.see()).first === null, 'on any device'); await d.ctx.close();
 }
 

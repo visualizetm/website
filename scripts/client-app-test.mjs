@@ -518,7 +518,7 @@ console.log('\n11c. the code was right and the next read did not come');
 {
   /* The app's own root, run in node (scripts/hook-run.mjs): what stands at / once Sign in or Set your code has answered yes. */
   const { hooks } = await import('./hook-run.mjs');
-  const M = await hooks({ root: repoRoot, from: { 'src/clientapp/ClientApp.jsx': ['default as App'] }, stubs: { '^react-router-dom$': ['Routes', 'Route', 'Navigate', 'useLocation', 'useNavigate', 'useParams'], '/Door$': ['DoorSkeleton', 'Expired', 'Failed', 'SetCode', 'SignIn'], '/useHead$': ['useHead'],
+  const M = await hooks({ root: repoRoot, from: { 'src/clientapp/ClientApp.jsx': ['default as App'] }, stubs: { '^react-router-dom$': ['Routes', 'Route', 'Navigate', 'useLocation', 'useNavigate', 'useParams'], '/Door$': ['DoorSkeleton', 'Expired', 'Failed', 'SetCode', 'SignIn'], '/useHead$': ['useHead'], '^\\.\\./ui$': ['ErrorBoundary'],
     '/(PortalApp|Planner|SharePage|Settings)$': ['default'], '/textSize$': ['useTextSize'], '/appStyles$': ['appUiStyles'], '/app.styles$': ['appStyles'] } });
   const was = globalThis.fetch; let mine = { ok: true, status: 200, json: async () => ({ signedIn: false, textRob: '' }) }; const went = [];
   globalThis.fetch = async (u) => (u === '/api/app/me' ? mine : { ok: false, status: 0, json: async () => ({}) });

@@ -65,7 +65,7 @@
         // are. A door (a setup link, a form shared by link, the planner's old address) uses none of it and never asks for the portal.
         var door = /^(c|f|planner)$/.test(seg), kept = null, page = biz ? biz[2] || '' : seg;
         try { kept = JSON.parse(localStorage.getItem('vz_app_frame') || 'null'); } catch (e) {}
-        if (door || !kept || kept.v !== 1) kept = null;
+        if (door || !kept || kept.v !== 1 || typeof kept.first !== 'string' || !Array.isArray(kept.tabs)) kept = null; // anything else in there is not ours
         // The letters are on this phone already when it has been here before. On a first visit the page asks for them with its first
         // words, after the files it is made of, which it can be used without waiting for.
         if (kept) letters();
@@ -73,6 +73,7 @@
         var part = hour >= 5 && hour < 12 ? 'morning' : hour >= 12 && hour < 17 ? 'afternoon' : 'evening';
         var word = { '': '', posts: 'Posts', project: 'Project', money: 'Money', files: 'Files' }[page];
         de.dataset.vzApp = !kept ? 'door' : word === undefined ? 'screen' : 'frame';
+        addEventListener('error', function (e) { if (e.target && e.target.tagName === 'SCRIPT' && de.dataset.vzApp !== 'done') de.dataset.vzApp = 'late'; }, true); // the app's own script did not come
         de.dataset.vzPage = page === '' ? 'home' : page === 'posts' ? 'posts' : 'rows';
         if (kept) {
           put('--vz-hi', word || (kept.own && !biz ? '' : 'Good ' + part + (kept.first ? ', ' + kept.first : '')));

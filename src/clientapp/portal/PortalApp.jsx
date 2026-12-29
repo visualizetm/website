@@ -432,11 +432,14 @@ function Portal({ api = '/api/portal', base = '', root = base, hasMain = false, 
   }
 
   /* What this device may keep for the next open, from the account's own place and never from a business inside it. Not before the
-     first welcome has been answered: that screen comes before any other. */
+     first welcome has been answered: that screen comes before any other. Once for each answer of the door, so a tab that only draws
+     again never puts back what Sign out in another one cleared. */
   const notWelcomed = !!data?.tour && !data.tour.started && !tour.met;
   const keep = known && !readOnly && state === 'ready' && !!data && !bizId && !notWelcomed;
+  const wrote = useRef(null);
   useEffect(() => {
-    if (!keep) return;
+    if (!keep || wrote.current === data) return;
+    wrote.current = data;
     keepFrame(frameOf({ first: client.firstName || client.business, place: placeName, initials: place.look?.initials, color: place.look?.color, brand, main: atMain, own: !!data.account?.greet, tabs }));
   });
   /* The welcome in front of Home (src/clientapp/open.js): the same hello, its one line once the answer is in, and free to go as soon
@@ -468,15 +471,16 @@ function Portal({ api = '/api/portal', base = '', root = base, hasMain = false, 
      read again with the page still there. Never while they type or a sheet is open. */
   const [, setPart] = useState('');
   useEffect(() => {
-    const onReturn = () => {
-      if (document.visibilityState === 'hidden' || !known) return;
+    const onReturn = (e) => {
+      if (document.visibilityState === 'hidden' || (e.type === 'pageshow' && !e.persisted)) return; // the page's own first show is not a return
       setPart(partKey(new Date()));
+      if (!known) { if (failed) onRetry?.(); return; }
       if (typing() || sheet) return;
       if (state === 'failed') { setState('loading'); reload(); } else if (state === 'ready' && Date.now() - Date.parse(LAST_AT.get(api) || 0) > STALE_MS) reload();
     };
     document.addEventListener('visibilitychange', onReturn); window.addEventListener('pageshow', onReturn);
     return () => { document.removeEventListener('visibilitychange', onReturn); window.removeEventListener('pageshow', onReturn); };
-  }, [known, api, state, sheet, reload]);
+  }, [known, failed, onRetry, api, state, sheet, reload]);
 
   /* The pill draws Posts with its number on the icon; the side menu has room to put it at the row's end. */
   const pillTabs = useMemo(() => (tabs.length < 2 ? [] : tabs.map(t => (t.count ? { ...t, icon: countIcon(t.icon, t.count) } : t))), [tabs]);
@@ -521,7 +525,7 @@ function Portal({ api = '/api/portal', base = '', root = base, hasMain = false, 
               <span className="pa-top-end" aria-hidden="true" />
             </header>
           )}
-          {!online && <p className="pa-offline" role="status">{offlineLine(LAST_AT.get(api))}</p>}
+          {!online && !!data && <p className="pa-offline" role="status">{offlineLine(LAST_AT.get(api))}</p>}
           <BarSlotCtx.Provider value={focused ? slot : null}>
           <main key={route.replace || rel} className="pa-main" tabIndex={-1} aria-label={pageWord}>
             {focused && wide && (

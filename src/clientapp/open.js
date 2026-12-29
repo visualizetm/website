@@ -11,6 +11,7 @@ import { normalizeBrandColor, luminance } from '../shared/color.js';
  * Every answer has the app's one shape, { ok, status, data }. A read that takes 15 seconds is stopped and answers status 0, the
  * same as no connection, so no screen can wait for ever.
  */
+export const SLOW_MS = 5000;
 export const STOP_MS = 15000;
 
 /** One GET: never from a cache, the session's cookie with it, stopped at 15 seconds. */
@@ -63,16 +64,29 @@ const shape = (f) => {
 /** What the next open may be drawn from. first is the name the greeting uses; main is All businesses; own says the greeting is
  *  Rob's own words for this account, so the usual one is not drawn in their place (the words themselves are not kept). */
 export const frameOf = ({ first, place, initials, color, brand, main, own, tabs }) => shape({ first, place, initials, color, brand, main, own, tabs: (tabs || []).map(t => t?.label) });
-export function readFrame() { try { const f = JSON.parse(localStorage.getItem(FRAME_KEY) || 'null'); return f?.v === 1 ? shape(f) : null; } catch { return null; } }
+export function readFrame() { try { const f = JSON.parse(localStorage.getItem(FRAME_KEY) || 'null'); return f?.v === 1 && typeof f.first === 'string' && Array.isArray(f.tabs) ? shape(f) : null; } catch { return null; } }
 export function keepFrame(f) { try { localStorage.setItem(FRAME_KEY, JSON.stringify(f)); } catch { /* storage off: the next open waits for the door */ } }
 /* What this device keeps about tips and what they have done (portal/tipRule.js) says a business by its id, so it goes with the names. */
 const dropTips = () => { try { Object.keys(localStorage).filter(k => /^vz-(tip|did)/.test(k)).forEach(k => localStorage.removeItem(k)); } catch { /* storage off */ } };
-export function clearFrame() { try { localStorage.removeItem(FRAME_KEY); } catch { /* storage off */ } dropTips(); }
+/** Gone from the device and from this page: the words index.html wrote on it before the app was here, and a hello still standing. */
+export function clearFrame() {
+  try { localStorage.removeItem(FRAME_KEY); } catch { /* storage off */ }
+  dropTips();
+  welcome.stop();
+  ['hi', 'you', 'place', 'in', 'mark', 'ink'].forEach(n => page()?.style.removeProperty(`--vz-${n}`));
+}
+/** Another tab of this browser signed out, or signed someone else in: what it keeps changed under this one. Returns the way to stop. */
+export function onFrameChange(fn) {
+  const heard = (e) => { if (e.key === FRAME_KEY || e.key === null) fn(); };
+  window.addEventListener('storage', heard);
+  return () => window.removeEventListener('storage', heard);
+}
 
 /** What a wait looks like after this long: nothing new, then the page's own shape, then a line about the connection, then what to do. */
-export const waitPhase = (ms) => (ms < 500 ? 'quiet' : ms < 5000 ? 'skeleton' : ms < STOP_MS ? 'slow' : 'late');
+export const waitPhase = (ms) => (ms < 500 ? 'quiet' : ms < SLOW_MS ? 'skeleton' : ms < STOP_MS ? 'slow' : 'late');
 const HOLD_MS = 300; // a skeleton that shows stays this long, so it never blinks
-let opened = false; // the first wait of all began when the page did
+let opened = false; // the first wait of all began when the page did, unless something of the app stood first
+export const drew = () => { opened = true; };
 /* and the page's own markup has drawn its skeleton since then, the same boxes (src/clientapp/appBoot.js), so it is not held twice. */
 let boxes = typeof document !== 'undefined' && document.documentElement.dataset.vzApp === 'frame';
 let standing = null; // when the door's wait began, while it stands: the page that takes over from it goes on with it, it does not start over
@@ -87,7 +101,7 @@ export function useWait(pending, key = '') {
   if (!pending && !(w.drawn && now - w.drawn < HOLD_MS)) { w.key = null; boxes = false; }
   const phase = w.key === null ? 'done' : waitPhase(now - w.since);
   if (phase !== 'done' && phase !== 'quiet' && !w.drawn) { w.drawn = boxes ? w.since + 500 : now; boxes = false; }
-  const next = phase === 'done' ? 0 : !pending ? HOLD_MS - (now - w.drawn) : phase === 'quiet' ? 500 - (now - w.since) : phase === 'skeleton' ? 5000 - (now - w.since) : phase === 'slow' ? STOP_MS - (now - w.since) : 0;
+  const next = phase === 'done' ? 0 : !pending ? HOLD_MS - (now - w.drawn) : phase === 'quiet' ? 500 - (now - w.since) : phase === 'skeleton' ? SLOW_MS - (now - w.since) : phase === 'slow' ? STOP_MS - (now - w.since) : 0;
   useEffect(() => { if (!next) return undefined; const t = setTimeout(again, Math.max(1, Math.ceil(next))); return () => clearTimeout(t); }, [next]);
   useEffect(() => { if (!pending || key !== 'door') return undefined; standing = w.since; return () => { standing = null; }; }, [pending, key, w]);
   return phase;
@@ -115,6 +129,8 @@ export const welcome = {
   /** Its words: the hello as the page itself will say it, and the line, which stays empty until it is known to be true. */
   say({ hi = '', line = '' }) { if (!this.on()) return; if (hi) write('.vz-wel-h', hi); write('.vz-wel-l', line); },
   skip() { const a = motion(); if (a && a.currentTime < UP_AT) a.currentTime = UP_AT; },
+  /** It is not theirs any more: gone at once, and its words with it. */
+  stop() { if (!page()) return; if (this.on()) delete page().dataset.vzWel; write('.vz-wel-h', ''); write('.vz-wel-l', ''); },
   /** The page behind it is ready. With no animation there is nothing to let go. */
   ready() { const a = motion(); if (a) setTimeout(() => this.skip(), Math.max(0, LEAST - a.currentTime)); },
   /** They have been welcomed in this part of the day, whichever way it was. True when it is the first time. */

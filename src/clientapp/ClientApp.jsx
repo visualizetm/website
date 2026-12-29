@@ -1,5 +1,6 @@
 import { Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Routes, Route, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { ErrorBoundary } from '../ui';
 import { appUiStyles } from '../ui/appStyles';
 import { APP_BASE, appPath } from '../lib/adminPaths';
 import { greetingOf, partKey } from '../lib/portalApp';
@@ -10,7 +11,7 @@ import { appStyles } from './app.styles';
 import { relOf, rememberNext, safeNext, takeNext } from './nextPath';
 import { postsPathFor, oldPickOf } from './oldLinks';
 import { forget } from './memory';
-import { clearFrame, dropEarly, landed, readFrame, useWait, warm, welcome } from './open';
+import { clearFrame, drew, dropEarly, landed, onFrameChange, readFrame, useWait, warm, welcome } from './open';
 import { later } from './later';
 import { isPortalPath } from './portal/routes';
 import { useTextSize } from './textSize';
@@ -55,7 +56,9 @@ const firstDraw = async () => {
 export const first = typeof window !== 'undefined' && isPortalPath(relOf(window.location.pathname, APP_BASE).replace(/^\/b\/[^/]+/, '') || '/') ? firstDraw().catch(() => {}) : null;
 /* The page's own first markup (src/clientapp/appBoot.js) stands over #root until something of the app is drawn: whatever draws first
  * says so here, in the same paint. A part whose file is still on its way keeps it up. */
-const Drawn = ({ children }) => { useLayoutEffect(() => { document.documentElement.dataset.vzApp = 'done'; }, []); return children; };
+const Drawn = ({ children }) => { useLayoutEffect(() => { document.documentElement.dataset.vzApp = 'done'; drew(); }, []); return children; };
+/* A page's file that did not come, or an app that broke as it opened: said on a card of its own, never a skeleton that stays. */
+const broken = () => <Drawn><Failed onRetry={() => window.location.reload()} /></Drawn>;
 /* The portal and the planner sit in the page's one main landmark, as they did as standalone pages. */
 const InMain = ({ children }) => <main className="page-shell page-fade">{children}</main>;
 const BIZ_ID = /^[A-Za-z0-9_-]{1,64}$/;
@@ -101,7 +104,7 @@ function TokenDoor({ me, onSignedIn }) {
   }, [token]);
   useEffect(() => { ask(); }, [ask]);
   const finish = useCallback(async (data) => { const next = await onSignedIn(data); navigate(hello(dest(next || data)), { replace: true }); }, [onSignedIn, navigate, dest]);
-  if (step === null) return <DoorSkeleton />;
+  if (step === null) return <DoorWait />;
   if (step === 'expired') return <Expired />;
   if (step === 'failed') return <Failed onRetry={ask} />;
   if (step.step === 'in') return <Navigate to={linkNext && linkNext !== '/' ? appPath(linkNext) : landing(me)} replace />;
@@ -116,8 +119,8 @@ function BusinessApp({ signInAgain, signedOut, ...open }) {
   return <PortalApp key={biz} api={`/api/portal?biz=${encodeURIComponent(biz)}`} base={appPath(`/b/${biz}`)} root={APP_BASE} hasMain {...open} onSignIn={signInAgain} settingsPath={appPath(`/b/${biz}/settings`)} onSignedOut={signedOut} />;
 }
 
-/** Nothing is known on this device: nothing for half a second, then the sign in card's shape. */
-function DoorWait() { return useWait(true, 'door') === 'quiet' ? null : <Drawn><DoorSkeleton /></Drawn>; }
+/** Nothing is known on this device: nothing for half a second, then the sign in card's shape, and why when it takes long. */
+function DoorWait() { const phase = useWait(true, 'door'); return phase === 'quiet' ? null : <Drawn><DoorSkeleton slow={phase !== 'skeleton'} /></Drawn>; }
 
 export default function ClientApp() {
   const [me, setMe] = useState(() => (landed('/api/app/me')?.ok ? landed('/api/app/me').data : null)); // null while the door answers, then { signedIn, ... }
@@ -128,6 +131,7 @@ export default function ClientApp() {
   const inside = useRef(false); // signed in on this page: a session ends once, however many reads say so
   const frameRef = useRef(frame); frameRef.current = frame;
   const person = useRef(''); // who this page last answered, so another person never opens on what the last one read
+  const [turn, setTurn] = useState(0); // how many times that changed while the app was open: the portal is drawn anew for the next person
   useTextSize(); // the phone's own text size, on <html> before the first words are painted
   useHead({ title: 'Your panel | Visualize.', description: 'Your portal and your posts.', noindex: true });
   /* The names on this device and what was asked for early, not what is in memory: a form's words that a 401 stopped are kept there. */
@@ -136,19 +140,21 @@ export default function ClientApp() {
   const loadMe = useCallback(async (until = null) => {
     setFailed(false);
     const r = await appApi.me();
-    if (!r.ok) { setFailed(true); return null; }
+    if (!r.ok) { dropEarly(); setFailed(true); return null; } // Try again asks for the portal again too, not for the answer that failed beside this one
     if (until) await until;
     const d = r.data || {};
     const now = d.signedIn ? JSON.stringify([d.firstName || '', !!d.portal, !!d.planner, d.home || '']) : '';
-    /* Nobody is signed in (they signed out elsewhere, or the code was reset), or it is someone else: nothing of the last one stays. */
-    if (!now) dropKept();
-    else if ((person.current && now !== person.current) || (d.firstName && frameRef.current && frameRef.current.first !== d.firstName)) { forget(); setFrame(null); }
+    /* Nobody is signed in (they signed out elsewhere, or the code was reset), or it is someone else: nothing of the last one stays. A
+     * client whose portal is off has no Home here, so nothing of one is kept for them either. */
+    if (!now || !d.portal) dropKept();
+    if (now && ((person.current && now !== person.current) || (d.firstName && frameRef.current && frameRef.current.first !== d.firstName))) { forget(); setFrame(null); setTurn(n => n + 1); }
     if (now) person.current = now;
     inside.current = !!d.signedIn;
     setMe(r.data);
     return r.data;
   }, [dropKept]);
   useEffect(() => { loadMe(); }, [loadMe]);
+  useEffect(() => onFrameChange(() => loadMe()), [loadMe]); // signed out in another tab: this one does not go on with the last person's page
   const signedIn = useCallback(async (data) => {
     dropKept(); // a new sign in never opens on the last one's name
     const who = await loadMe(data?.portal ? Promise.all([warm('/api/portal'), PortalApp.load()]).catch(() => {}) : null);
@@ -162,11 +168,11 @@ export default function ClientApp() {
 
   const rel = relOf(pathname, APP_BASE);
   const biz = /^\/b\//.test(rel);
-  const business = <BusinessApp known={!!me} frame={frame} failed={!me && failed} onRetry={loadMe} signInAgain={signInAgain} signedOut={signedOut} />;
+  const business = <BusinessApp key={turn} known={!!me} frame={frame} failed={!me && failed} onRetry={loadMe} signInAgain={signInAgain} signedOut={signedOut} />;
   /* The portal, before the door has answered on a device that keeps a frame: the same element, so nothing is drawn again when it does. */
   const early = !me && !!frame && isPortalPath(rel);
   const portalApp = me && !me.portal ? <Navigate to={appPath('/planner')} replace />
-    : <PortalApp api="/api/portal" base={APP_BASE} known={!!me} frame={frame} failed={!me && failed} onRetry={loadMe} onSignIn={signInAgain} settingsPath={appPath('/settings')} onSignedOut={signedOut} />;
+    : <PortalApp key={turn} api="/api/portal" base={APP_BASE} known={!!me} frame={frame} failed={!me && failed} onRetry={loadMe} onSignIn={signInAgain} settingsPath={appPath('/settings')} onSignedOut={signedOut} />;
   const gate = (el) => (me ? <Drawn>{el}</Drawn> : early ? <Drawn>{biz ? business : portalApp}</Drawn> : failed ? <Drawn><Failed onRetry={() => loadMe()} /></Drawn> : <DoorWait />);
   const home = !me?.signedIn
     ? <SignIn textRob={me?.textRob || ''} onDone={async (data) => { const next = await signedIn(data); navigate(hello(afterSignIn(next || data)), { replace: true }); }} />
@@ -175,7 +181,7 @@ export default function ClientApp() {
   return (
     <>
       <style>{appUiStyles + appStyles}</style>
-      <Suspense fallback={null}>
+      <ErrorBoundary label="the client's app" fallback={broken}><Suspense fallback={null}>
         <Routes>
           <Route path={appPath('/')} element={gate(home)} />
           {/* The portal builder: one business on a Main portal, with every portal path under it. */}
@@ -189,7 +195,7 @@ export default function ClientApp() {
           {/* Every other path the portal has (src/clientapp/portal/routes.js), the same portal app each time so nothing loads again. */}
           <Route path="*" element={isPortalPath(rel) ? tabRoute(portalApp) : <Navigate to={appPath('/')} replace />} />
         </Routes>
-      </Suspense>
+      </Suspense></ErrorBoundary>
     </>
   );
 }
