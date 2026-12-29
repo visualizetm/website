@@ -85,7 +85,8 @@ function ChangeSheet({ open, onClose, area: start = '', onSent }) {
   const about = a.via === 'message' ? `${a.label} change: ` : ''; // what a plain message says it is for
   const max = a.kind === 'approval' ? NOTE_MAX : a.via === 'site_change' ? SITE_MAX : MESSAGE_MAX - about.length;
   const over = Math.max(0, text.trim().length - max); // written for a longer one, then moved to a shorter: said, never cut
-  const round = a.kind === 'approval' ? roundLine(byId.revisions) : '';
+  const starts = a.kind === 'approval' ? roundLine(byId.revisions) : '';
+  const round = starts && [starts, C.roundExplain, byId.revisions.last ? COPY.clientApp.pages.lastRound : ''].filter(Boolean).join(' '); // what a round is, and that this one is included, said where one is started
   const send = async () => {
     const t = text.trim(); if (!t || over || busy) return;
     const body = a.kind === 'approval' ? { action: 'approve', id: a.approvalId, decision: 'changes', note: t }

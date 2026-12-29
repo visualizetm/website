@@ -145,6 +145,21 @@ if (doing('back')) {
   const inForm = pathOf(s); await s.locator('textarea, input[type="text"]').filter({ visible: true }).first().fill('Open since 2014').catch(() => {});
   await named(s, /^Done for now$/).click().catch(() => {}); const said = await s.getByText(/^Saved\. Finish it any time from Home\.$/).first().waitFor({ timeout: 5000 }).then(() => true).catch(() => false);
   ok(/\/forms\//.test(inForm) && said && pathOf(s) === '/', `Done for now on a form opened from All businesses comes back there and says it saved (${inForm} then ${pathOf(s)}, ${said ? 'said' : 'not said'}) [back]`); if (!said) await fail(s, 'done-for-now'); await both.close();
+  { /* An answer that saved itself while they typed counts as soon as they are back (Back, not Done for now, which reads the portal itself). */
+    const v = await visit('damian', '/', { data: without('pay') }); const p = v.page; const count = async () => (/\d+ of \d+ answered/.exec(await words(p, '[data-section="next"]')) || [''])[0]; const was = await count();
+    await tap(p, '[data-section="next"] [data-action="form"]'); const boxes = p.locator('textarea, input[type="text"]').filter({ visible: true }); let typed = false;
+    for (let i = 0, n = await boxes.count(); i < n && !typed; i++) if (!await boxes.nth(i).inputValue()) { await boxes.nth(i).fill('Every day but Sunday'); typed = true; }
+    const saved = await p.locator('[data-forms="save-chip"]').filter({ hasText: /^Saved/ }).first().waitFor({ timeout: 6000 }).then(() => true).catch(() => false);
+    await barBack(p); const now = await count(); const good = was === '5 of 12 answered' && typed && saved && now === '6 of 12 answered';
+    ok(good, `an answer that saved while they typed is counted when they come back (${was} then ${now || 'nothing'}${saved ? '' : ', never saved'}) [back]`); if (!good) await fail(p, 'answered-count'); await v.close();
+  }
+  { /* What they do inside a business is counted beside its name too. */
+    const v = await visit('sharon', `/b/${sharon.lead}`); const p = v.page;
+    const beside = async () => { await tap(p, '.pa-top-switch'); const n = await words(p, `[data-switcher="menu"] [data-biz="${sharon.lead}"] .pa-switch-n`); await p.keyboard.press('Escape'); await calm(p); return Number(n) || 0; };
+    const was = await beside(); if (!await tap(p, '[data-section="next"] [data-action="approval"]')) { await tap(p, '[data-section="next"] [data-action="more"]'); await tap(p, '[data-need="approval"]'); }
+    await tap(p, '[data-action="approve"]'); await tap(p, named(p, /^Yes, approve it$/)); await tap(p, '[data-action="home"]'); const now = await beside(); const good = was === 2 && now === 1 && pathOf(p) === `/b/${sharon.lead}`;
+    ok(good, `a thing approved inside a business is gone from its number in the switcher (${was} then ${now}, on ${pathOf(p)}) [back]`); if (!good) await fail(p, 'switcher-count'); await v.close();
+  }
   /* A payment they went to make: it says what happens now wherever it waits, and only that payment. */
   const py = await visit('damian'); const q = py.page; await tap(q, '[data-section="next"] [data-action="pay"]'); const before = await has(q, '[data-paying]');
   await tap(q, named(q, /^Open Venmo$/, 'link')); const onSheet = await words(q, '[role="dialog"] [data-paying="true"]'); await tap(q, q.locator('[role="dialog"]').getByRole('button', { name: /^Close$/ }));
@@ -188,7 +203,7 @@ if (doing('map')) {
     await tap(p, named(p, /^Money$/).or(named(p, /^Money$/, 'link'))); await row(p, 'H25', pathOf(p) === '/money', `Money is in the menu (${pathOf(p)})`);
     const money = await words(p, 'main'); await row(p, 'H23', /\$[\d,]+ (paid )?of \$[\d,]+/.test(money), `Money says what is paid of the whole (${(/\$[\d,]+ (paid )?of \$[\d,]+/.exec(money) || ['not there'])[0]})`);
     await row(p, 'H26', await has(p, 'main [data-pay-open], main button:has-text("Pay"), main a:has-text("Pay")'), 'and has its own Pay'); await p.goBack(); await calm(p);
-    await tap(p, '[data-action="see-all"]'); const lines = await p.locator('.pa-feed-i').count(); await row(p, 'H34', pathOf(p) === '/updates' && lines === 5, `See all has the older ones (${lines})`); await p.goBack(); await calm(p);
+    await tap(p, '[data-action="see-all"]'); const lines = await p.locator('.pa-feed-i').count(); await row(p, 'H34', pathOf(p) === '/updates' && lines === 5 && /^What's new, from Rob\./.test(await words(p, '[data-page="updates"]')), `See all has the older ones (${lines}), under a line that says who they are from`); await p.goBack(); await calm(p);
     await tap(p, '[data-card="call"]'); const call = await words(p, 'main');
     await row(p, 'H15', /The Join button shows up 10 minutes before\./.test(call), 'Our call says when Join opens'); await row(p, 'H16', /Add to calendar/.test(call), 'Add to calendar is under the time');
     await tap(p, named(p, /Need another time\?/).or(named(p, /Need another time\?/, 'link'))); await row(p, 'H17', await has(p, '[role="dialog"]') && /time/i.test(await p.locator('[role="dialog"] textarea').inputValue().catch(() => '')), 'Need another time? opens a message that already says so');
@@ -198,7 +213,8 @@ if (doing('map')) {
     await row(p, 'H20', /Your tasks/.test(await words(p, '[data-portal="my-tasks"]')) && /1 left/.test(await words(p, '[data-portal="my-tasks"]')), 'their own list is on Needs you, with what is left');
     const box = p.locator('[data-portal="my-tasks"]').getByRole('checkbox', { name: 'Pick a photo for the About page' }); await box.click().catch(() => {}); await calm(p);
     await row(p, 'H21', await box.getAttribute('aria-checked').catch(() => '') === 'true' && lead(server.stores).checklists.some(c => c.items.some(t => t.id === 'm1' && t.done)), 'and a tick there reaches the record');
-    await tap(p, '[data-need="approval"]'); await row(p, 'H6', /^\/approve\//.test(pathOf(p)) && await has(p, '[data-action="approve"], main button:has-text("Approve"), .pa-root button:has-text("Approve")'), `an approval opens on its own screen (${pathOf(p)})`); await p.goBack(); await calm(p);
+    await tap(p, '[data-need="approval"]'); await row(p, 'H6', /^\/approve\//.test(pathOf(p)) && await has(p, '[data-action="approve"], main button:has-text("Approve"), .pa-root button:has-text("Approve")'), `an approval opens on its own screen (${pathOf(p)})`);
+    await tap(p, '[data-action="ask-change"]'); await row(p, 'H6', await words(p, '[role="dialog"] [data-round]') === 'This starts round 2 of 2. A round is one batch of changes, sent together. This is your last included round.', `asking for a change says which round it starts, what a round is and that it is the last one (${await words(p, '[role="dialog"] [data-round]')})`); await tap(p, p.locator('[role="dialog"]').getByRole('button', { name: /^Close$/ })); await p.goBack(); await calm(p);
     await tap(p, '[data-need="task"]'); await row(p, 'H9', await has(p, '[data-page="task"] [data-action="message-about"]'), 'a task with no link offers a message about it');
     const first = await words(p, '[data-send-files]'); await tap(p, '[data-page="task"] [data-action="message-about"]'); await tap(p, '[data-action="send-message"]');
     await row(p, 'H9', first === 'Photos or files? Tap Message Rob.' && await words(p, '[data-page="task"] [data-send-files]') === 'Sent. When it is all done, tap I did this.' && await has(p, '[data-page="task"] [data-action="did-this"].v-btn--primary') && !await has(p, '[data-page="task"] [data-action="message-about"].v-btn--primary'), `it says how a photo goes, and once they wrote, I did this is the filled one (${first})`); await v.close(); }
