@@ -215,7 +215,9 @@ async function session(dev, { her }) {
   const page = await ctx.newPage();
   /* Both on a device opening her app for the first time (the preview draws the Home Screen card as on her phone the first time);
      Rob's browser as it is on the admin host (vz_boot set). */
-  await page.addInitScript((rob) => { try { localStorage.setItem('vz_theme', 'dark'); if (rob) localStorage.setItem('vz_boot', '1'); } catch { /* none */ } }, !her);
+  /* A new tip a day is hers alone (tipRule.js: nothing is new to him), so each page of hers opens as on a day of its own and both
+   * sides show the page's tip, in the same words. */
+  await page.addInitScript((rob) => { try { localStorage.setItem('vz_theme', 'dark'); if (rob) localStorage.setItem('vz_boot', '1'); else localStorage.removeItem('vz-tip-day'); } catch { /* none */ } }, !her);
   const writes = []; const doorHits = []; const errors = [];
   page.on('request', (q) => {
     const u = new URL(q.url());
