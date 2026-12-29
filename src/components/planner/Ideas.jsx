@@ -21,13 +21,16 @@ export const SuggestButton = ({ onClick }) => <button type="button" className="p
 
 /* Suggest an idea: a sheet with the keyboard already up. The box, Post or Video as one choice, up to three photos, Send to Rob. The
  * same `suggest` write as the old composer (a subject from the first line, the rest as details, goal other). A send that failed keeps
- * every word. `onPhotos` stands in for the upload in Rob's preview, which adds nothing. */
-export function IdeaSheet({ onSend, onClose, onPhotos = null }) {
+ * every word, and in the portal so does closing it: `draft` is what it opens with, `onDraft` is told every change ({ kind, text, photos }).
+ * `onPhotos` stands in for the upload in Rob's preview, which adds nothing. */
+export function IdeaSheet({ onSend, onClose, onPhotos = null, draft = null, onDraft = null }) {
   const I = COPY.planner.ideas;
   const S = COPY.planner.ideaSheet;
-  const [kind, setKind] = useState('post');
-  const [text, setText] = useState('');
-  const [photos, setPhotos] = useState([]);
+  const [kind, setKind] = useState(draft?.kind || 'post');
+  const [text, setText] = useState(draft?.text || '');
+  const [photos, setPhotos] = useState(draft?.photos || []);
+  const keep = useRef(onDraft); keep.current = onDraft;
+  useEffect(() => { keep.current?.({ kind, text, photos }); }, [kind, text, photos]);
   const [uploading, setUploading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');

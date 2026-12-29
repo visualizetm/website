@@ -4,7 +4,10 @@ import ChevronRight from '@untitled-ui/icons-react/build/esm/ChevronRight';
 import MessageTextSquare01 from '@untitled-ui/icons-react/build/esm/MessageTextSquare01';
 import { Card, ErrorState, Sheet, useMediaQuery } from '../../ui';
 import { COPY } from '../../shared/copy';
+import { CLIENT_COPY } from '../../shared/clientCopy';
+import { memo } from '../memory';
 import { usePortal } from '../portal/parts';
+import DoneScreen from '../portal/DoneScreen';
 import ScreenBar from '../portal/ScreenBar';
 import { PlaceCtx, Skeleton, ErrorBox } from '../../components/planner/parts';
 import { ReviewButton, ReadyToPost, ThisWeek, FromMe, OnTheWay } from '../../components/planner/Home';
@@ -16,7 +19,7 @@ import { plannerStyles } from '../../components/planner/styles';
 import { screenStyles } from '../../components/planner/screenStyles';
 import { lcStyles } from '../../components/planner/lc.styles';
 import { postsStyles } from './posts.styles';
-import usePosts from './usePosts';
+import usePosts, { doorOf } from './usePosts';
 
 /*
  * Posts, the planner as a page of the portal (portal next, milestone 3; docs/PORTAL-NEXT-DECISIONS.md 53 to 63). Four screens:
@@ -96,18 +99,26 @@ function PostsPage({ posts, onSuggest }) {
   );
 }
 
-/** Review, one at a time. Nothing waiting goes back to Posts; the last one ends on Back to Home. */
-function ReviewPage({ posts, toast, remind }) {
+/** Review, one at a time. Nothing waiting goes back to Posts; the last one ends on the portal's own Done screen, like every other yes:
+ *  how it went, the next thing that needs them, Back to Home, and the one ask about pings. */
+function ReviewPage({ posts, toast, remind, typed }) {
   const { go } = usePortal();
   const { state: from } = useLocation(); // an old link names the post its review starts on
   const [pos, setPos] = useState(null);
-  useTitle(pos ? C().review.of(pos.i, pos.n) : C().review.title);
-  const home = useCallback(() => go('/'), [go]);
+  const begun = useRef(false); if (pos) begun.current = true;
+  useTitle(pos ? C().review.of(pos.i, pos.n) : begun.current ? CLIENT_COPY.clientApp.now.done : C().review.title);
   const root = useCallback(() => go('/posts', { replace: true }), [go]);
   /* The post a post's page asked to start on is for this review only: the next one, from Home or from here, starts at the first. */
   const { setUi } = posts;
   useEffect(() => { setUi({ startAt: '' }); }, [setUi]);
-  return <ReviewScreen items={posts.all} client={posts.client} decide={posts.decide} onDone={home} onEmpty={root} onPos={setPos} toast={toast} today={posts.today} remind={remind} startAt={from?.startAt || posts.ui.startAt || ''} />;
+  const note = (id) => typed(`post-change|${id}`);
+  const decide = async (it, action, extra) => {
+    const r = await posts.decide(it, action, extra);
+    if (r === 'ok' && action === 'request-change') note(it.id).sent();
+    return r;
+  };
+  const end = ({ approved, changed }) => <DoneScreen title={C().review.doneTitle} line={approved || changed ? C().review.doneLine(approved, changed) : C().review.doneNone} ask={approved + changed > 0} />;
+  return <ReviewScreen items={posts.all} client={posts.client} decide={decide} onEmpty={root} onPos={setPos} toast={toast} today={posts.today} remind={remind} startAt={from?.startAt || posts.ui.startAt || ''} end={end} drafts={{ get: (id) => note(id).draft, set: (id, v) => note(id).onDraft(v) }} />;
 }
 
 /** One post. */
@@ -150,9 +161,14 @@ export default function PostsScreens({ screen = 'posts', id = '', local }) {
   useEffect(() => { if (pulled.current !== pulls) { pulled.current = pulls; load(); } }, [pulls, load]);
   /* "I'll remind you when it's time" is said only while a ping would really come: alerts on for this account, and that switch on. */
   const remind = posts.client?.alerts?.today !== false && Number(byId?.notifications?.devices) > 0;
+  /* What they typed in a sheet here is kept until it is sent, like the portal's own sheets (map row X22): one draft per business, and
+     for a change one per post. */
+  const door = doorOf(plannerApi || plannerOf(api), bizId || bizOf(api));
+  const typed = (name) => { const key = `${door}|${name}`; const m = memo('typed'); return { draft: m.get(key) || null, onDraft: (v) => { m.set(key, v); }, sent: () => { m.delete(key); } }; };
+  const idea = typed('idea');
   const suggest = async (fields) => {
     const r = await posts.suggest(fields);
-    if (r === true) toast(C().toast.ideaSent);
+    if (r === true) { idea.sent(); toast(C().toast.ideaSent); }
     return r;
   };
   const styles = useMemo(() => plannerStyles + screenStyles + reviewStyles + lcStyles + postsStyles, []);
@@ -160,7 +176,7 @@ export default function PostsScreens({ screen = 'posts', id = '', local }) {
   const opened = useRef(false);
   if (posts.state === 'ready' && (posts.queue.length > 0 || posts.fresh)) opened.current = true;
   const ready = posts.state === 'ready' && (screen !== 'posts-review' || opened.current);
-  const props = { posts, toast, remind, id, onSuggest: () => setSuggesting(true) };
+  const props = { posts, toast, remind, id, typed, onSuggest: () => setSuggesting(true) };
   let body;
   if (posts.state === 'error' || posts.state === 'dead') body = <Failed onRetry={posts.retry} />;
   else if (!ready) body = <Skeleton kind={LOADING[screen] || 'posts'} />;
@@ -171,7 +187,7 @@ export default function PostsScreens({ screen = 'posts', id = '', local }) {
   return (
     <PlaceCtx.Provider value={PLACE}>
       <div className="pl pl-in" data-page="posts" data-screen={screen} data-state={posts.state}>{body}</div>
-      {suggesting && <IdeaSheet onSend={suggest} onClose={() => setSuggesting(false)} onPhotos={readOnly ? () => inert?.('upload') : null} />}
+      {suggesting && <IdeaSheet onSend={suggest} onClose={() => setSuggesting(false)} onPhotos={readOnly ? () => inert?.('upload') : null} draft={idea.draft} onDraft={idea.onDraft} />}
       <style>{styles}</style>
     </PlaceCtx.Provider>
   );

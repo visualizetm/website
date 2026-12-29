@@ -331,7 +331,7 @@ export const SCREENS = [
       { ...base, id: 'mkt-portal-posts-review-sent', label: 'the review, sent back to me with why', path: '/app/posts/review', act: async (p) => { await tap('.pa-bar .pl-ask', '.pa-sheet .pl-reason', '.pa-sheet .pl-send-change')(p); }, needs: '.pl-approved[data-sent-back]' },
       { ...base, id: 'mkt-portal-posts-review-approved', label: 'the review, Approved', path: '/app/posts/review', act: answer, needs: '.pl-approved[data-approved]' },
       { ...base, id: 'mkt-portal-posts-review-carousel', label: 'the review, a carousel of four', path: '/app/posts/review', act: async (p) => { await answer(p); await next(p); }, needs: '.pl-rpost .pl-car' },
-      { ...base, id: 'mkt-portal-posts-review-done', label: 'the review, its end after three answers', path: '/app/posts/review', act: async (p) => { for (let i = 0; i < 3; i++) { await answer(p); await next(p); } }, needs: '.pl-review-done .pl-done-title' },
+      { ...base, id: 'mkt-portal-posts-review-done', label: 'the review, its end after three answers', path: '/app/posts/review', act: async (p) => { for (let i = 0; i < 3; i++) { await answer(p); await next(p); } }, needs: '[data-done] [data-action="home"]' },
       { ...base, id: 'mkt-portal-post', label: 'a post page, waiting on them', path: post(1), needs: '.pl-postpage .pl-review-this' },
       { ...base, id: 'mkt-portal-post-today', label: 'a post page, Post it in 4 taps on its day', path: post(4), needs: '.pl-postpage .pl-postit' },
       { ...base, id: 'mkt-portal-post-whole', label: 'a post page, the whole post opened', path: post(4), act: tap('.pl-eye'), needs: '.pl-postpage .pl-ig' },

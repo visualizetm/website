@@ -50,7 +50,7 @@ export async function hooks({ root, from, stubs = {} }) {
     b.onResolve({ filter: /^react(\/jsx-(dev-)?runtime)?$/ }, () => ({ path: 'react', namespace: 'hook-run' }));
     for (const s of list) b.onResolve({ filter: s.filter }, () => ({ path: `stub-${s.i}`, namespace: 'hook-run' }));
     b.onLoad({ filter: /.*/, namespace: 'hook-run' }, (a) => ({ loader: 'js', contents: a.path === 'react' ? REACT
-      : list[Number(a.path.slice(5))].names.map(n => `export const ${n} = (...a) => globalThis.__stub?.${n}?.(...a) ?? null;`).join('\n') }));
+      : list[Number(a.path.slice(5))].names.map(n => `const _${n} = (...a) => globalThis.__stub?.${n}?.(...a) ?? null;\nexport { _${n} as ${n} };`).join('\n') }));
   } };
   const r = await build({ stdin: { contents, resolveDir: path.resolve(root), loader: 'js' }, bundle: true, write: false, format: 'esm', platform: 'node', jsx: 'automatic', define: { 'import.meta.env': '{}' }, logLevel: 'silent', plugins: [plugin] });
   return import(`data:text/javascript;base64,${Buffer.from(r.outputFiles[0].text).toString('base64')}`);

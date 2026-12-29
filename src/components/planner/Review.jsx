@@ -20,7 +20,7 @@ import { saveMedia, saveMany } from '../../lib/share';
  *
  * Approve, once the server answers ok, shows how it goes out: the day, the caption and the hashtags each with Copy, Save, Next. Ask
  * for a change is the sheet; once sent the same place says I am redoing it and what they asked for. After the last one: that's all of
- * them. A failed call keeps the post on screen with the error and Try again, never skips it. A post that stopped waiting is passed over.
+ * them, or what the portal draws there instead (`end`: its own Done screen, given how it went). A failed call keeps the post on screen with the error and Try again, never skips it. A post that stopped waiting is passed over.
  *
  * On the standalone page's preview (decide null) the post shows with a quiet line in place of the bar, and "See what they see after
  * approving" opens the approved state without writing anything. In the portal's preview the controls are drawn and answer with its toast. */
@@ -29,11 +29,14 @@ export const REASONS = ['photo', 'words', 'date', 'other'];
 
 /** The change sheet: what should change (the picture, naming the slide on view; the words; the day or time; something else), an optional
  *  line, Send. The same request-change body as before: { reason, note }, a reason alone is enough and its words become the note. Send
- *  waits for one of the two. A send that failed keeps every word. */
-export function ChangeSheet({ onClose, onSend, slideLine = '' }) {
+ *  waits for one of the two. A send that failed keeps every word. In the portal so does closing it: `draft` is what it opens with, and
+ *  `onDraft` is told every change ({ reason, note }). */
+export function ChangeSheet({ onClose, onSend, slideLine = '', draft = null, onDraft = null }) {
   const T = COPY.planner.change;
-  const [reason, setReason] = useState('');
-  const [note, setNote] = useState('');
+  const [reason, setReason] = useState(draft?.reason || '');
+  const [note, setNote] = useState(draft?.note || '');
+  const keep = useRef(onDraft); keep.current = onDraft;
+  useEffect(() => { keep.current?.({ reason, note }); }, [reason, note]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const ready = !!reason || !!note.trim();
@@ -209,7 +212,7 @@ const askedWords = ({ reason, note }, slideLine) => {
   return [reason === 'photo' && slideLine ? slideLine : reason ? T.rows[reason] : '', note && note !== T.reasons[reason] ? note : ''].filter(Boolean).join('. ');
 };
 
-export default function ReviewScreen({ items, client, decide, onDone, onEmpty, onPos, toast, today, remind = false, startAt = '' }) {
+export default function ReviewScreen({ items, client, decide, onDone, onEmpty, onPos, toast, today, remind = false, startAt = '', end = null, drafts = null }) {
   const R = COPY.planner.review;
   /* The queue, once: the ids in date order at the moment Review opened; a post's own page opens it at that post. */
   const [ids] = useState(() => reviewIds(items, startAt));
@@ -280,6 +283,7 @@ export default function ReviewScreen({ items, client, decide, onDone, onEmpty, o
   );
   if (done) {
     const t = reviewTally(Object.values(answers));
+    if (end) return end(t);
     return (
       <div className="pl-screen pl-review pl-review-done" ref={topRef} tabIndex={-1}>
         {progress}
@@ -323,7 +327,7 @@ export default function ReviewScreen({ items, client, decide, onDone, onEmpty, o
           <button type="button" className="pl-linkbtn pl-preview-approved" onClick={() => setPhase('approved')}>{R.previewApproved}</button>
         </div>
       )}
-      {asking && <ChangeSheet onClose={() => setAsking(false)} onSend={sendChange} slideLine={slideLine} />}
+      {asking && <ChangeSheet onClose={() => setAsking(false)} onSend={sendChange} slideLine={slideLine} draft={drafts?.get(item.id)} onDraft={drafts ? (d) => drafts.set(item.id, d) : null} />}
     </div>
   );
 }

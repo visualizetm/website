@@ -77,7 +77,7 @@ Paths in the map: a bare file name is in `src/clientapp/portal/`. `Door`, `Clien
 61. **Add photos** (three at most) is a secondary button in the Your idea sheet, under Post and Video.
 62. **Asking for a change on a post** needs a reason or a written line, either one, as today.
 63. **"About 1 minute"** is not said. The drawn line is "3 posts need your yes."
-64. **A linked business's old planner link** opens that business's Posts, `/b/<its id>/posts`, after the account's one code (SPEC 2: it lands on the matching Posts screen). Signed in to that account it goes straight there. When the account has no code yet it says "This link expired.", so a link meant for one business can never set the code for all of them. This is a server change: today `tokenLead` (app-public.js:55) checks `portal.homeId` only for a portal token, so this link offers to set a second code on the linked business. Its portal link still says "This link expired.", as today.
+64. **Replaced by decision 78: the link opens nothing by itself.** What this one said: **a linked business's old planner link** opens that business's Posts, `/b/<its id>/posts`, after the account's one code (SPEC 2: it lands on the matching Posts screen). Signed in to that account it goes straight there. When the account has no code yet it says "This link expired.", so a link meant for one business can never set the code for all of them. This is a server change: today `tokenLead` (app-public.js:55) checks `portal.homeId` only for a portal token, so this link offers to set a second code on the linked business. Its portal link still says "This link expired.", as today.
 65. **The Done screen after paying** opens on the read that first says the payment landed, when they paid from the Pay sheet this visit. Any other time it is today's message, "Paid, thank you.", at the bottom.
 66. **The paths of the screens over Home** (an approval, a task, an ask, Our call, Latest from me) and of You's own screens are not named by SPEC.md. Milestone 4 and 5 name them and teach them to the back tree. This map uses their titles. The same paths, `/needs` and the Posts paths have to be added to `PREVIEW` in Preview.jsx and `TAB_PATH` in PreviewFrame.jsx, or Rob's preview opens on Home instead.
 67. **Posts on an account with All businesses.** All businesses has no menu, so `/posts` and its forms with no business in front open the home business's: `/b/<home id>/posts`. The home business is first in `account.businesses` and the doors take its id as `biz`.
@@ -499,8 +499,8 @@ What the server sends, the page it is on, and what a card block of it draws on a
 | W10 "You're all caught up." | blocks:432 | The caught up card, only when posts and the review ask are done too | 0 | 0 |
 | W11 A business and "2 things for you" | blocks:483 | Your businesses, the same card | 1 | 1 |
 | W12 "All set", on a business with nothing waiting | blocks:487 | The same card, "All caught up" | 0 | 0 |
-| W13 Your next call, the soonest, with its badge | Home:185 | The business's own Home. On All businesses, You, Book a call | 1 | 0 |
-| W14 Book a call | blocks:201 | You, Book a call, unless Rob saved the button on this page | 2 | 1 |
+| W13 Your next call, the soonest, with its badge | Home:185 | The business's own Home, and its own You, Book a call. On All businesses only the next thing, from ten minutes before, or a call card Rob saved there (decisions 30 and 87) | 1 | 0 |
+| W14 Book a call | blocks:201 | The business's own You, Book a call, unless Rob saved the button or a call card on this page | 3 | 1 |
 | W15 The call moving up when it is within a week | blocks:92 | Gone: the next thing rule does it from ten minutes before | 0 | 0 |
 
 ### The page a client's team opens, `/f/:token` (E)
@@ -787,7 +787,7 @@ Signed out, every kept path opens after the code. "The code" is Sign in, or Set 
 | `/planner?from=portal` | `/posts`, the rest dropped | The code, then `/posts` |
 | `/planner` and all its forms, for a planner with no portal | The old page, as today | The code, then the old page |
 | `/planner/:token` | `/posts`, or `/planner` with no portal | The code, then `/posts`, or `/planner` with no portal |
-| `/planner/:token` of a linked business | `/b/<its id>/posts` when it is on this account (decision 64) | The account's code, then the same. "This link expired." when the account has no code yet |
+| `/planner/:token` of a linked business | "This link expired." Its posts open through the account, at `/b/<its id>/posts` (decision 78) | The same |
 | `/planner/:token` or `/c/:token` of another client | That client's code screen, as today | The same |
 | `/c/:token` | `/` | Set your code or Sign in, then `/` |
 | `/c/:token?next=<path>` | The path, when `safeNext` knows it, else `/` | The code, then the same |
