@@ -56,9 +56,9 @@ const CUTS = [
     why: "Tasks' Add task hidden in the preview again (readOnly ? null :)",
     only: { PARITY_PORTALS: 'legacy', PARITY_DEVICES: 'phone' },
     edits: [
-      { file: TASKS, from: '  const { needs, openSheet, reload } = usePortal();', to: '  const { needs, openSheet, reload, readOnly } = usePortal();' },
-      { file: TASKS, from: `        <Button full variant="secondary" icon="Plus" onClick={() => openSheet('task')} data-action="task-add">{T.add}</Button>`,
-        to: `        {readOnly ? null : <Button full variant="secondary" icon="Plus" onClick={() => openSheet('task')} data-action="task-add">{T.add}</Button>}` },
+      { file: TASKS, from: '  const { needs, openSheet, reload, tour } = usePortal();', to: '  const { needs, openSheet, reload, tour, readOnly } = usePortal();' },
+      { file: TASKS, from: `        <Button full variant="secondary" icon="Plus" className="pa-task-add" onClick={() => openSheet('task')} data-action="task-add">{T.add}</Button>`,
+        to: `        {readOnly ? null : <Button full variant="secondary" icon="Plus" className="pa-task-add" onClick={() => openSheet('task')} data-action="task-add">{T.add}</Button>}` },
     ],
     expect: /FAIL legacy phone \/tasks: controls differ/,
   },
