@@ -144,7 +144,7 @@ function Cards({ only, list = null }) {
         </Section>
       )}
       {!only && (concepts || showcase) && (
-        <FoldCard label={P.more} data-section="concepts">
+        <FoldCard label={P.showing} data-section="concepts">
           <ul className="pa-list">
             {concepts && <li><RowLink href={concepts.url} external={false} className="pa-trow" icon="Palette" title={P.concepts} line={[concepts.name === P.concepts ? '' : concepts.name, concepts.stateLabel].filter(Boolean).join(', ')} data-ref="concepts" trailing={<Icon icon="ChevronRight" size={18} className="pa-chev" />} /></li>}
             {showcase && <li><RowLink href={showcase} className="pa-trow" icon="Globe01" title={P.show} line={P.showLine} data-ref="showcase" trailing={<Icon icon="LinkExternal01" size={18} className="pa-chev" />} /></li>}
