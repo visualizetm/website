@@ -14,6 +14,8 @@ import { chromium } from 'playwright-core';
 
 const EXE = process.env.PW_CHROME || '/opt/pw-browsers/chromium-1194/chrome-linux/chrome';
 const BASE = process.env.AUDIT_BASE || 'http://127.0.0.1:4330';
+/* What one client state leaves on the device that would change the next: the id kept at the door, the two Home Screen hints, the side menu as a rail. */
+const freshDevice = (page) => page.evaluate(() => { for (const k of ['vz_app_id', 'vz_app_a2hs', 'vz_portal_a2hs', 'vz-portal-side']) { try { localStorage.removeItem(k); } catch { /* no storage */ } } }).catch(() => {});
 const UX_SCREENS = new Set(['mkt-portal-main', 'mkt-portal-biz', 'mkt-portal-collected', 'mkt-portal-biz-money']);
 const WIDTHS = process.env.AUDIT_WIDTHS ? process.env.AUDIT_WIDTHS.split(',').map(Number) : [320, 390, 430, 768, 1280];
 const SHOTS = process.env.AUDIT_SHOTS || ''; // directory: save a screenshot per check
@@ -445,7 +447,7 @@ for (const width of WIDTHS) {
   const goto = (path) => page.goto(BASE + path, { waitUntil: 'domcontentloaded', timeout: 15000 }).catch(() => {});
   /* The record's sections (UI simplification, part A): a tab on a computer, a row button on a phone that opens once. */
   const section = async (t) => { if (width >= 768) { await page.getByRole('tab', { name: new RegExp('^' + t) }).first().click({ timeout: 3000 }).catch(() => {}); return; } await phoneSection(page, t); };
-  const only = process.env.AUDIT_ONLY; // 'settings', 'quotes', 'clients', 'studio', 'design', 'dashboard', 'landing', 'marketing', 'room', or 'a11y' reruns just that block
+  const only = process.env.AUDIT_ONLY; // 'settings', 'quotes', 'clients', 'studio', 'design', 'dashboard', 'landing', 'marketing', 'room', or 'a11y' reruns just that block; the client app's groups and the client states by id are below
   if (only === 'a11y') {
     /* Prompt 15: 200 percent zoom and the WCAG text spacing overrides on the
      * Dashboard, Leads, and the call room. Browser zoom at 200 percent is a
@@ -556,17 +558,22 @@ for (const width of WIDTHS) {
 
   /* AUDIT_ONLY=portalux: only the four portal screens the UX checks cover, with the layout check and both UX checks. AUDIT_ONLY=posts: every
      state of Posts inside the portal, Rob's preview of it included, with the same checks. AUDIT_ONLY=opening: the app being opened.
-     AUDIT_ONLY=tour: every state of the walkthrough. */
-  const GROUP = { posts: /^mkt-(portal-post|app-preview-posts)/, opening: /^mkt-portal-open/, tour: /^mkt-portal-tour/ }[only];
+     AUDIT_ONLY=tour: every state of the walkthrough. AUDIT_ONLY=mkt-portal, mkt-app or mkt-share, or any longer start of a client screen's id:
+     those states alone, each checked as the marketing walk checks it (the UX checks on the four screens they cover). */
+  const NAMED = { posts: /^mkt-(portal-post|app-preview-posts)/, opening: /^mkt-portal-open/, tour: /^mkt-portal-tour/ }[only];
+  const GROUP = NAMED || (/^mkt-(portal|app|share)[a-z0-9-]*$/.test(only) ? new RegExp(`^${only}`) : null);
   if (only === 'portalux' || GROUP) {
-    for (const sc of SCREENS.filter(x => (GROUP ? GROUP.test(x.id) : UX_SCREENS.has(x.id)))) {
+    const states = SCREENS.filter(x => (GROUP ? GROUP.test(x.id) : UX_SCREENS.has(x.id)));
+    if (!states.length) { failures++; console.log(`  FAIL [${width}px] AUDIT_ONLY=${only}: no client screen's id starts so`); }
+    for (const sc of states) {
       await appSignIn(page, sc.client || '');
+      if (GROUP && !NAMED) { await page.goto(`${BASE}/app`).catch(() => {}); await freshDevice(page); }
       await goto(sc.path);
-      await page.waitForSelector('.pa-root', { timeout: 6000 }).catch(() => {});
+      await page.waitForSelector('.pa-root, .ca-door, .ca-page, .pl, .sh-root, .pvf-root', { timeout: 6000 }).catch(() => {});
       await page.waitForTimeout(500);
       if (sc.act) await sc.act(page, width).catch((e) => { if (sc.needs) { failures++; console.log(`  FAIL [${width}px] ${sc.id}: ${String(e?.message || e).split('\n')[0]}`); } });
       await check(`marketing: ${sc.screen.replace(' (marketing)', '')} (${sc.label})`);
-      await portalUx(page, width, sc.id);
+      if (!GROUP || NAMED || UX_SCREENS.has(sc.id)) await portalUx(page, width, sc.id);
     }
     await ctx.close(); continue;
   }
@@ -638,12 +645,12 @@ for (const width of WIDTHS) {
       await steps(sc);
       await check(`marketing: ${sc.screen.replace(' (marketing)', '')} (${sc.label})`);
       if (UX_SCREENS.has(sc.id)) await portalUx(page, width, sc.id);
-      await page.evaluate(() => localStorage.removeItem('vz_portal_a2hs')).catch(() => {});
+      await freshDevice(page);
     }
     // The client app (client app job): every state of app.visualizeclients.com, served here under /app, at every width.
     for (const sc of SCREENS.filter(x => x.id.startsWith('mkt-app'))) {
       await appSignIn(page, sc.client || '');
-      await page.goto(BASE + '/app').catch(() => {}); await page.evaluate(() => { try { localStorage.removeItem('vz_app_id'); localStorage.removeItem('vz_app_a2hs'); } catch { /* fresh device */ } }).catch(() => {});
+      await page.goto(BASE + '/app').catch(() => {}); await freshDevice(page);
       await goto(sc.path);
       await page.waitForSelector('.ca-door, .ca-page, .pl, .pa-root', { timeout: 6000 }).catch(() => {});
       await page.waitForTimeout(500);
