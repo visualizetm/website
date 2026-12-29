@@ -4,7 +4,7 @@ import { smsHref } from '../../lib/linkSend';
 import { safeHref } from '../../lib/safeUrl';
 import { CLIENT_COPY as COPY } from '../../shared/clientCopy';
 import { teamLinkText, blockSpan, callNext } from '../../lib/portalApp';
-import { TAB_ICON_GLYPH, tipKeyOf } from '../../shared/portalBlocks';
+import { tipKeyOf } from '../../shared/portalCards';
 import { usePortal, OverrideCtx, BizBadge, EmptyLine, copyText } from './parts';
 import { MyTasks } from './Tasks';
 import Project, { StageProgress } from './Project';
@@ -36,9 +36,6 @@ const CARD_SCREEN = { progress: Project, revisions: Project, site_changes: Proje
 const STATE_PILL = { next: ['Up next', 'neutral'], progress: ['In progress', 'progress'], done: ['Done', 'booked'] };
 /* Preview exact job: the Steps block's state for a tapped step (client copy, Rob as I). */
 const STEP_STATE = { done: 'Done', now: 'Happening now', next: 'Coming up' };
-
-/** The tab bar's tabs for a layout: the first at the root, the rest at /t/:id, each with its icon. */
-export const layoutTabs = (layout) => (layout?.tabs || []).map((t, i) => ({ id: t.id, label: t.name, icon: TAB_ICON_GLYPH[t.icon] || 'Home02', path: i === 0 ? '/' : `/t/${t.id}` }));
 
 /* ── The page ────────────────────────────────────────────────────────────────────────────────────────────────────────────── */
 const formOf = (b, data) => (data?.forms || []).find(x => x.id === b.ref);

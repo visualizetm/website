@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { uiStyles, ToastProvider, useToast, Card, Button, Input, EmptyState, ErrorState, SkeletonBlock, SkeletonText, Reveal } from '../../ui';
+import { ToastProvider, useToast, Card, Button, Input, EmptyState, ErrorState, SkeletonBlock, SkeletonText, Reveal } from '../../ui';
+import { appUiStyles } from '../../ui/appStyles';
 import { CLIENT_COPY as COPY } from '../../shared/clientCopy';
 import { useHead } from '../../marketing/useHead';
 import { appApi } from '../appApi';
@@ -72,7 +73,7 @@ function Share() {
       <main className="sh-main" aria-label={view?.title || 'Form'}>
         <Card className="sh-card"><Reveal key={state} className="sh-screen">{body}</Reveal></Card>
       </main>
-      <style>{uiStyles + formStyles + shareStyles}</style>
+      <style>{appUiStyles + formStyles + shareStyles}</style>
     </div>
   );
 }

@@ -1,11 +1,13 @@
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useNavigationType } from 'react-router-dom';
-import { uiStyles, ToastProvider, useToast, Button, Fab, IconButton, ErrorBoundary, ErrorState, Card, EmptyState, Reveal, Spinner, useMediaQuery } from '../../ui';
+import { ToastProvider, useToast, Button, Fab, IconButton, ErrorBoundary, ErrorState, Card, EmptyState, Reveal, Sheet, Spinner, useMediaQuery } from '../../ui';
+import { appUiStyles } from '../../ui/appStyles';
 import TabBar, { tabBarStyles } from '../../shell/TabBar';
 import { useEdgeBack, edgeBackStyles } from '../../shell/useEdgeBack';
 import { useHead } from '../../marketing/useHead';
 import { CLIENT_COPY as COPY } from '../../shared/clientCopy';
 import { needsLine } from '../../shared/portalNeeds';
+import { layoutTabs } from '../../shared/portalCards';
 import { PORTAL_TABS, cardsByTab, brandPrimary, offlineLine, greetingOf, initialsOf, PAGE_LINES, crumbOf, needsCountOf } from '../../lib/portalApp';
 import { memo, forget } from '../memory';
 import { matchPortal, cleanRel, YOU_SCREENS } from './routes';
@@ -19,13 +21,6 @@ import { homeStyles } from './home.styles';
 import { pagesStyles } from './pages.styles';
 import Home from './Home';
 import { tipStyles } from './Tip';
-import Project from './Project';
-import Money from './Money';
-import Files from './Files';
-import You from './You';
-import FormScreen from '../forms/FormScreen';
-import Sheets from './sheets';
-import Blocks, { layoutTabs } from './blocks';
 import { previewVerbKey } from '../previewApi';
 
 /* The client portal as an app: the one shell every page of it sits in (docs/portal-approved/SPEC.md, docs/PORTAL-DESIGN.md). Dark
@@ -76,10 +71,14 @@ const plannerApiOf = (api, bizId, readOnly) => (readOnly ? api.replace(/([?&])vi
 /** What follows the finger on the edge swipe back: the page's column, and a screen's own bar with it (src/shell/useEdgeBack.js). */
 const FRAME = { col: '.pa-root', content: '.pa-col', along: '.pa-bar-slot' };
 
-/* Every screen by the name routes.js gives it. What opens over a page is its own chunk; a page of cards is drawn below. */
+/* Every screen by the name routes.js gives it. Only Home comes with the shell, so the first open waits for nothing else; every other
+ * page, what opens over a page, the pages Rob built and the sheets are each a chunk of their own (docs/PORTAL-NEXT-PLAN-OPENING.md). */
+const PAGES = { project: lazy(() => import('./Project.jsx')), money: lazy(() => import('./Money.jsx')), files: lazy(() => import('./Files.jsx')) };
+const Blocks = lazy(() => import('./blocks.jsx'));
+const Sheets = lazy(() => import('./sheets.jsx'));
 const Posts = lazy(() => import('../posts/index.jsx'));
 const SCREENS = {
-  form: FormScreen, you: You,
+  form: lazy(() => import('../forms/FormScreen.jsx')), you: lazy(() => import('./You.jsx')),
   posts: Posts, 'posts-review': Posts, post: Posts, 'posts-ideas': Posts,
   needs: lazy(() => import('./screens/Needs.jsx')), approve: lazy(() => import('./screens/Approve.jsx')), task: lazy(() => import('./screens/Task.jsx')),
   ask: lazy(() => import('./screens/Ask.jsx')), call: lazy(() => import('./screens/Call.jsx')), updates: lazy(() => import('./screens/Updates.jsx')),
@@ -89,6 +88,14 @@ const SCREENS = {
 /** A screen that did not load, or broke, says so in its own place; the menu and Back stay. Try again loads the page again, which is
  *  the only way to ask for a chunk that failed. */
 const broken = () => <ErrorState title={C.failed} description={C.failedLine} onRetry={() => window.location.reload()} className="pa-error" />;
+
+/** The same for the sheets: the one they asked for says it did not load, over the page they are on. */
+const SheetFailed = ({ open, onClose }) => (
+  <Sheet open={open} onClose={onClose} title={C.failed} className="pa-sheet">
+    <p className="pa-line">{C.failedLine}</p>
+    <Button size="lg" full onClick={() => window.location.reload()}>{COPY.clientApp.now.tryAgain}</Button>
+  </Sheet>
+);
 
 export default function PortalApp(props) {
   return <ToastProvider max={1}><Portal {...props} /></ToastProvider>;
@@ -275,12 +282,12 @@ function Portal({ api = '/api/portal', base = '', root = base, hasMain = false, 
   if (state === 'expired') body = <Card className="pa-sec" data-state="expired"><EmptyState icon="Link01" title={C.expired} description={C.expiredLine} /></Card>;
   else if (state === 'failed') body = <ErrorState title={C.failed} description={C.failedLine} onRetry={() => { setState('loading'); reload(); }} className="pa-error" />;
   else if (state === 'loading' || !data) body = <ScreenSkeleton hello={atHome && cleanRel(rel) === '/'} blocks={3} />;
-  else if (Screen) body = <ErrorBoundary label="the client's app" fallback={broken}><Suspense fallback={<ScreenSkeleton blocks={2} />}><Screen screen={route.screen} id={route.id} /></Suspense></ErrorBoundary>;
-  else if (layout) body = <Blocks key={lTab.id} blocks={lTab.blocks} />;
-  else if (tab === 'project') body = <Project />;
-  else if (tab === 'money') body = <Money />;
-  else if (tab === 'files') body = <Files />;
-  else body = <Home />;
+  else if (!Screen && !layout && !PAGES[tab]) body = <Home />;
+  else {
+    const Page = PAGES[tab];
+    const inner = Screen ? <Screen screen={route.screen} id={route.id} /> : layout ? <Blocks key={lTab.id} blocks={lTab.blocks} /> : <Page />;
+    body = <ErrorBoundary label="the client's app" fallback={broken}><Suspense fallback={<ScreenSkeleton blocks={Screen ? 2 : 3} />}>{inner}</Suspense></ErrorBoundary>;
+  }
 
   /* The pill draws Posts with its number on the icon; the side menu has room to put it at the row's end. */
   const pillTabs = useMemo(() => (tabs.length < 2 ? [] : tabs.map(t => (t.count ? { ...t, icon: countIcon(t.icon, t.count) } : t))), [tabs]);
@@ -347,8 +354,9 @@ function Portal({ api = '/api/portal', base = '', root = base, hasMain = false, 
         {focused && !wide && barSlot}
         <TabBar tabs={pillTabs} activeId={tab} counts={{}} countsLoading={false} onGo={(id) => go(tabs.find(t => t.id === id)?.path || '/')} hidden={focused || wide}
           fab={<Fab label="Message Rob" icon="MessageCircle01" className="pa-fab pa-msg" onClick={() => openSheet('message')} />} />
-        <Sheets sheet={sheet} onClose={closeSheet} />
-        <style>{uiStyles + edgeBackStyles + tabBarStyles + portalStyles + tipStyles + switcherStyles + homeStyles + pagesStyles}</style>
+        {/* The sheets' own chunk is asked for once their portal is in, so it never holds Home up and is there by the first tap. */}
+        {(data || sheet) && <ErrorBoundary label="the client's sheets" fallback={() => <SheetFailed open={!!sheet} onClose={closeSheet} />}><Suspense fallback={null}><Sheets sheet={sheet} onClose={closeSheet} /></Suspense></ErrorBoundary>}
+        <style>{appUiStyles + edgeBackStyles + tabBarStyles + portalStyles + tipStyles + switcherStyles + homeStyles + pagesStyles}</style>
       </div>
     </PortalCtx.Provider>
   );

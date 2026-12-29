@@ -1,6 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { Routes, Route, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { uiStyles, LogoSpinner } from '../ui';
+import { LogoSpinner } from '../ui';
+import { appUiStyles } from '../ui/appStyles';
 import { APP_BASE, appPath } from '../lib/adminPaths';
 import { useHead } from '../marketing/useHead';
 import { appApi, homeCardSeen } from './appApi';
@@ -131,7 +132,7 @@ export default function ClientApp() {
   const rel = relOf(pathname, APP_BASE);
   return (
     <>
-      <style>{uiStyles + appStyles}</style>
+      <style>{appUiStyles + appStyles}</style>
       <Suspense fallback={<Boot />}>
         <Routes>
           <Route path={appPath('/')} element={gate(home)} />

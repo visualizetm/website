@@ -13,8 +13,8 @@ export const PORTAL_TABS = [
 ];
 export const PORTAL_TAB_IDS = PORTAL_TABS.map(t => t.id);
 
-/* Where each module's card lives: src/shared/portalBlocks.js holds the one map (the builder's default layout reads it too). */
-import { CARD_TAB } from '../shared/portalBlocks.js';
+/* Where each module's card lives: src/shared/portalCards.js holds the one map (the builder's default layout reads it too). */
+import { CARD_TAB } from '../shared/portalCards.js';
 export { CARD_TAB };
 /** The tab a card belongs to; a card this page does not know goes to You, never dropped. */
 export const tabOfCard = (id) => CARD_TAB[id] || 'you';

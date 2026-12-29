@@ -13,7 +13,7 @@ import ShortcutsSheet, { shortcutsSheetStyles } from './ShortcutsSheet';
 import CommandBar, { commandBarStyles } from './CommandBar';
 import NotificationsDrawer, { notificationsStyles } from './NotificationsDrawer';
 import QuickAdd, { quickAddStyles } from './QuickAdd';
-import { navById, workspaceOf, WORKSPACES, navWorkspace, tabOf } from './nav';
+import { navById, workspaceOf, WORKSPACES, navWorkspace, tabOf, TAB_NAV } from './nav';
 import { nextUpItems } from '../lib/nextAction';
 import { OverviewStrip } from '../ui';
 import { buildNotifications } from './notifications';
@@ -304,7 +304,7 @@ export default function AppShell({
           {/* One polite region for the connection state; it stays in the tree so the change is announced (Prompt 15). */}
           <div className={`sh-offline${online ? ' is-hidden' : ''}`} role="status" aria-live="polite">{!online && <><Icon icon="WifiOff" size="var(--v-icon-sm)" /><span>{COPY.offline.banner}</span></>}</div>
           <main key={activeNavId} className={`aa-app sh-content lay-view${hasDetail ? ' has-detail' : ''}`} aria-label={title || undefined}>{children}</main>
-          <TabBar activeId={tabId} counts={counts} countsLoading={countsLoading} onGo={go} hidden={focused} fab={<QuickAdd action={fabAction} />} onSwipeUp={() => setCmdOpen(true)} />
+          <TabBar tabs={TAB_NAV} activeId={tabId} counts={counts} countsLoading={countsLoading} onGo={go} hidden={focused} fab={<QuickAdd action={fabAction} />} onSwipeUp={() => setCmdOpen(true)} />
         </div>
         {overlay}
         <ShortcutsSheet open={keysOpen} onClose={() => setKeysOpen(false)} />
