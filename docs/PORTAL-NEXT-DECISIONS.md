@@ -138,6 +138,7 @@ Paths in the map: a bare file name is in `src/clientapp/portal/`. `Door`, `Clien
 119. **What this phone keeps for the next open** is their first name, the place's name, initials and color, the brand color, and the menu's words. The list of businesses is not in it, because a tap there needs an id.
 120. **A business I hid while it is open** says it is not showing right now, with Back to Home. A link that never was theirs still says it expired.
 121. **The app is read again on another tab's Sign out**, so a second tab never goes on with the last person's page.
+122. **My own line on All businesses** shows under the greeting when I typed one, in place of the count. The count of things is still on the first card and on each business.
 
 ## The map
 
