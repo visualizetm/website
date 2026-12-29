@@ -120,7 +120,7 @@ export const plannerStyles = `
   .pl-textbox { padding: var(--v-space-3); border: 1px solid var(--v-border); border-radius: var(--v-radius-md); background: var(--v-surface-2); }
   .pl-textbox:focus-within { border-color: var(--v-border-focus); box-shadow: 0 0 0 3px var(--v-red-soft); }
   .pl-textarea { display: block; box-sizing: border-box; width: 100%; padding: 0; border: 0; border-radius: 0; background: none; color: var(--v-text); font-family: var(--v-font-body); font-size: var(--v-text-md); line-height: var(--v-lh-md); }
-  .pl-textarea { resize: none; }
+  .pl-textarea { resize: vertical; }
   .pl-textarea:focus { outline: 0; }
   .pl-textarea::placeholder { color: var(--v-text-3); }
   .pl-formerr { margin: 0; color: var(--v-status-danger-text); font-size: var(--v-text-sm); line-height: var(--v-lh-sm); }

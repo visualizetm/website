@@ -93,7 +93,7 @@ export function Media({ item, crop = '', src: srcOverride }) {
     return (
       <span className={`pl-media pl-media--${ratio} img-fit`}>
         <img className="pl-media-el" src={src} alt="" loading="lazy" decoding="async" onError={() => setBroken(true)} />
-        {crop && isVideo(item) && <span className="pl-media-play" aria-hidden="true"><Play width={12} height={12} /></span>}
+        {crop && isVideo(item) && <span className="pl-media-play" aria-hidden="true"><Play width={14} height={14} /></span>}
         {crop && srcOverride === undefined && isCarousel(item) && <span className="pl-media-stack" role="img" aria-label={COPY.carousel.stack(slidesOf(item).length)}><LayersThree01 width={12} height={12} aria-hidden="true" /><span aria-hidden="true">{slidesOf(item).length}</span></span>}
       </span>
     );
