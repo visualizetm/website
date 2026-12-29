@@ -174,6 +174,13 @@ export async function runPortal(apiSrc = path.join(repoRoot, 'api')) {
   rm = await pub('GET', { token: tP }); pay = card(rm, 'pay'); const plan = card(rm, 'plan');
   ok(pay?.plan === true && pay?.label === 'Payment 3 of 6' && pay?.amount === 200, `a payment plan: the pay card is the next installment, not the oldest line (${pay?.label})`, 'pay-schedule');
   ok(plan && plan.n === 3 && plan.of === 6 && plan.dots.join('') === 'paidpaidopenopenopenopen' && plan.nextAmountText === '$200' && /unlock after the last payment/.test(plan.line), `the plan card: payment 3 of 6, the dots, the unlock line (${JSON.stringify(plan)})`, 'plan-next');
+  /* The next one not sent yet is never asked for (decision 71): the extra round I did send is on the card, then, with that one paid, the month I did send. */
+  const pp = _stores.projects.find(p => p._id === 'pp'); const third = pp.invoices.find(l => l.id === 'pl3'); const extraLine = pp.invoices.find(l => l.extra); third.sentAt = '';
+  rm = await pub('GET', { token: tP }); pay = card(rm, 'pay');
+  ok(pay?.label === 'Extra round' && pay?.plan === false && !('n' in pay), `a plan's next payment not sent yet is not on the pay card: the round I sent is (${JSON.stringify({ label: pay?.label, plan: pay?.plan, n: pay?.n })})`, 'pay-unsent');
+  extraLine.status = 'paid'; rm = await pub('GET', { token: tP }); pay = card(rm, 'pay');
+  ok(pay?.label === 'Payment 4 of 6' && pay?.n === 4 && pay?.of === 6 && pay?.plan === true, `nor when a later month went out first: that month is, by its own number (${JSON.stringify({ label: pay?.label, n: pay?.n, of: pay?.of })})`, 'pay-unsent');
+  third.sentAt = '2026-08-01T00:00:00.000Z'; extraLine.status = 'sent';
   _stores.projects.find(p => p._id === 'pp').invoices.forEach(l => { if (!l.extra) { l.status = 'paid'; l.paidAt = '2026-09-01T00:00:00.000Z'; } });
   rm = await pub('GET', { token: tP });
   ok(!card(rm, 'plan'), 'every installment paid: no plan card', 'plan-next');

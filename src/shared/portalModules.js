@@ -326,18 +326,19 @@ export const PORTAL_MODULES = [
   },
   {
     id: 'pay', title: 'Pay', order: 20, sensitive: true, defaultState: 'auto',
-    auto: 'Shows the oldest open invoice I have sent (a payment plan shows its next installment); gone once it is paid.',
+    auto: 'Shows the oldest open invoice I have sent (a payment plan shows its next installment, once I sent it); gone once it is paid.',
     fields: ['label', 'amountText', 'amount', 'due', 'pastDue', 'plan', 'n', 'of', 'methods', 'hint'],
     resolve(client, projects, settings) {
       const hit = oldestOpenInvoice(client, projects);
       if (!hit) return null;
-      let { line, project } = hit; let place = null;
-      if (project.plan?.months) { const next = planLines(project).find(l => !isPaid(l)); if (next) line = next; }
-      const plan = project.plan?.months ? planLines(project) : []; if (plan.some(l => !isPaid(l))) place = { n: plan.filter(l => isPaid(l)).length + 1, of: plan.length }; // which payment of the plan this is, as the plan card counts it
+      let { line, project } = hit;
+      const plan = planLines(project); const next = plan.find(l => !isPaid(l));
+      if (next?.sentAt) line = next; // one I have not sent yet is never asked for: the one I did send stays
+      const at = plan.findIndex(l => l === line || (!!line.id && l.id === line.id)); const place = at < 0 ? null : { n: line === next ? plan.filter(l => isPaid(l)).length + 1 : at + 1, of: plan.length }; // which payment of the plan this is, as the plan card counts it
       const methods = payMethods(settings?.profile, line.amount, line.label, line.payUrl);
       return {
         label: str(line.label, 120) || 'Invoice', amountText: money(line.amount), amount: Number(line.amount) || 0, due: dateOf(line.dueAt),
-        pastDue: invoiceStatus(line) === 'past-due', plan: !!project.plan?.months, ...place, methods,
+        pastDue: invoiceStatus(line) === 'past-due', plan: at >= 0, ...place, methods,
         hint: methods.some(m => m.id !== 'card') ? 'Sent one of these? It shows as paid once I see it.' : '',
         _id: str(line.id, 40), _sentAt: str(line.sentAt, 40), // which line and when I sent it, for what needs them (needsOf) and its push; cardOf drops both, so they never leave
       };
