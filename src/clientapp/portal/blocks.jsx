@@ -7,15 +7,12 @@ import { teamLinkText, blockSpan, callNext } from '../../lib/portalApp';
 import { tipKeyOf } from '../../shared/portalCards';
 import { usePortal, OverrideCtx, BizBadge, EmptyLine, copyText, Part } from './parts';
 import { MyTasks } from './Tasks';
-import Project, { StageProgress } from './Project';
-import Money from './Money';
-import Files from './Files';
+import { CARD_PAGE } from './pieces';
 import NextThing, { useOpenNeed } from './NextThing';
 import { CallCard, callDraws, callWants, ApprovalsCard, ROW_CARDS, RowCard, rowDraws } from './BuiltCards';
 import { pageBlocks, frameNeeds, listTasks, isNextBlock, isCallBlock } from './blockRule';
 import Tip, { usePageTip, useDid } from './Tip';
 import { tipDone } from './tipRule';
-import InlineForm from '../forms/InlineForm';
 
 /* A page Rob built from blocks (portal builder job, docs/PORTAL-DESIGN.md "The builder"; portal next, docs/portal-approved/SPEC.md
  * section 7): All businesses, and a business portal drawn from a layout. Blocks only draw what the door read; nothing here decides
@@ -32,7 +29,6 @@ import InlineForm from '../forms/InlineForm';
 const C = COPY.clientApp.portal;
 const T = COPY.clientApp.tasks;
 const B = COPY.clientApp.built;
-const CARD_SCREEN = { progress: Project, revisions: Project, site_changes: Project, pay: Money, invoices: Money, plan: Money, retainer: Money, files: Files, brand_kit: Files, documents: Files };
 const STATE_PILL = { next: ['Up next', 'neutral'], progress: ['In progress', 'progress'], done: ['Done', 'booked'] };
 /* Preview exact job: the Steps block's state for a tapped step (client copy, Rob as I). */
 const STEP_STATE = { done: 'Done', now: 'Happening now', next: 'Coming up' };
@@ -223,7 +219,8 @@ function ButtonBlock({ b, primary }) {
 /** One module's card with Rob's title and words over it: the next call, what waits for their OK, the row that opens its own screen,
  *  or the card from the page it lives on. */
 function CardBlock({ b, primary }) {
-  const Screen = CARD_SCREEN[b.ref];
+  const { pieces } = usePortal();
+  const Screen = pieces[CARD_PAGE[b.ref]];
   const card = isCallBlock(b) ? <CallCard b={b} primary={primary} />
     : b.ref === 'approvals' ? <ApprovalsCard b={b} />
       : ROW_CARDS.includes(b.ref) ? <RowCard b={b} />
@@ -236,7 +233,7 @@ function CardBlock({ b, primary }) {
  *  manage it, the team link (decision 51). */
 const isCollected = (f) => !!(f?.collect && f.collected && (f.share || f.collected.team > 0 || f.repeat));
 function FormBlock({ b, primary }) {
-  const { data } = usePortal();
+  const { data, pieces: { form: InlineForm } } = usePortal();
   const f = formOf(b, data);
   if (!f) return null;
   if (!isCollected(f)) return <InlineForm b={b} f={f} primary={primary && f.state !== 'sent'} />;
@@ -380,7 +377,7 @@ export function TasksBlock({ b }) {
 const projectOfRow = (r) => ({ name: r.name, line: r.line, stages: Array.isArray(r.stages) ? r.stages : [], stage: r.stageId });
 const hasStages = (r) => Array.isArray(r?.stages) && r.stages.some(x => x && x.id);
 function ProjectsBlock({ b }) {
-  const { data } = usePortal();
+  const { data, pieces: { stages: StageProgress } } = usePortal();
   const [open, setOpen] = useState(-1);
   const uid = useId();
   const { mark } = useDid();

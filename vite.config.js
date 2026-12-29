@@ -103,6 +103,7 @@ function vzHomePreload() {
  * ending are the same for all of them. Found by the file a chunk holds, never by its name. */
 const APP_FILES = {
   core: ['clientapp/ClientApp.jsx', 'clientapp/portal/PortalApp.jsx'], built: ['clientapp/portal/blocks.jsx'],
+  pieces: ['clientapp/portal/Project.jsx', 'clientapp/portal/Money.jsx', 'clientapp/portal/Files.jsx', 'clientapp/forms/InlineForm.jsx'], // what his blocks may draw from (src/clientapp/portal/pieces.js)
   posts: ['clientapp/posts/index.jsx'], project: ['clientapp/portal/Project.jsx'], money: ['clientapp/portal/Money.jsx'], files: ['clientapp/portal/Files.jsx'],
   you: ['clientapp/portal/You.jsx'], needs: ['clientapp/portal/screens/Needs.jsx'], forms: ['clientapp/forms/FormScreen.jsx'],
 };
@@ -141,6 +142,8 @@ export default defineConfig({
     // and 2000 save nothing more on the client app and ask for more files.
     // Screens stay lazy; the marketing pages stay lazy.
     rollupOptions: {
+      // The kit's files do nothing on their own, so a screen takes the parts it draws and not its whole index (a table, a QR code).
+      treeshake: { moduleSideEffects: (id) => !/\/src\/ui\//.test(id) },
       output: {
         experimentalMinChunkSize: 4000,
         /* gsap stays in a chunk of its own (Site Prompt 6): only the client

@@ -13,6 +13,7 @@ import { memo, forget } from '../memory';
 import { frameOf, get, keepFrame, landed, readOnce, useWait, waited, warm, welcome } from '../open';
 import { later } from '../later';
 import { matchPortal, cleanRel, YOU_SCREENS } from './routes';
+import { piecesOf } from './pieces';
 import { BarSlotCtx } from './ScreenBar';
 import { PortalCtx, Skel, usePullRefresh, PULL_COMMIT, YouButton, countIcon } from './parts';
 import Side from './Side';
@@ -89,8 +90,17 @@ const SCREENS = {
   alerts: later(() => import('./screens/Alerts.jsx')), prints: later(() => import('./screens/Prints.jsx')), refer: later(() => import('./screens/Refer.jsx')),
   review: later(() => import('./screens/Review.jsx')), settings: later(() => import('./screens/Settings.jsx')),
 };
+/** What a page of his blocks may draw from another file (pieces.js); blocks.jsx takes them from usePortal(). */
+const PIECES = { ...PAGES, form: later(() => import('../forms/InlineForm.jsx')), stages: later(() => import('./Project.jsx').then(m => ({ default: m.StageProgress }))) };
+/** One of his pages as one part: here when its blocks and the files they draw from are. One for each page, so it is the same one again. */
+const BUILT = new WeakMap();
+const builtOf = (tab) => {
+  if (!BUILT.has(tab)) { const all = [Blocks, ...piecesOf(tab.blocks).map(n => PIECES[n])]; BUILT.set(tab, { here: () => all.every(p => p.here()), load: () => Promise.all(all.map(p => p.load())) }); }
+  return BUILT.get(tab);
+};
+const tabOf = (layout, page) => layout.tabs.find(t => t.id === page) || layout.tabs[0];
 /** The file a place is drawn from, or null when it came with the shell (Home). */
-const partOf = (route, layout) => SCREENS[route.screen] || (layout ? Blocks : PAGES[route.page] || null);
+const partOf = (route, layout) => SCREENS[route.screen] || (layout ? builtOf(tabOf(layout, route.page)) : PAGES[route.page] || null);
 
 /** What a page says when it did not load: what happened, that nothing was lost, and Try again, which keeps its place and its width
  *  while it asks (SPEC section 8). The menu and Back stay. */
@@ -163,7 +173,7 @@ function Portal({ api = '/api/portal', base = '', root = base, hasMain = false, 
   const route = data && asked.page === 'posts' && !planner ? matchPortal('/', { layout }) : asked;
   const focused = route.focused;
   const tab = !data || tabs.some(t => t.id === route.page) ? route.page : tabs[0].id;
-  const lTab = layout ? layout.tabs.find(t => t.id === tab) || layout.tabs[0] : null;
+  const lTab = layout ? tabOf(layout, tab) : null;
   const atYou = YOU_SCREENS.includes(route.screen);
   /* All businesses has no Posts of its own: the path opens the person's own business, the first one the account lists (decision 67). */
   const postsAt = data?.account && asked.page === 'posts' ? data.account.businesses?.[0]?.id || '' : '';
@@ -275,7 +285,7 @@ function Portal({ api = '/api/portal', base = '', root = base, hasMain = false, 
     const next = { ...was, title: String(title || ''), line: line === undefined ? was.line : String(line || '') };
     return was === s && next.title === s.title && next.line === s.line ? s : next;
   }), []);
-  const ctx = useMemo(() => ({ api, plannerApi, bizId, data: view, door: data, client: data?.client || {}, groups, byId: groups.byId, needs: Array.isArray(needs) ? needs : null, counts, readOnly, inert: readOnly ? inert : null, go, goApp, back, post, reload, openSheet, toast, settingsPath, onSignedOut, tasksState, askTasks, wide, screen: route.screen, setTitle, ready: state === 'ready' && !!data }),
+  const ctx = useMemo(() => ({ api, plannerApi, bizId, data: view, door: data, client: data?.client || {}, pieces: PIECES, groups, byId: groups.byId, needs: Array.isArray(needs) ? needs : null, counts, readOnly, inert: readOnly ? inert : null, go, goApp, back, post, reload, openSheet, toast, settingsPath, onSignedOut, tasksState, askTasks, wide, screen: route.screen, setTitle, ready: state === 'ready' && !!data }),
     [api, plannerApi, bizId, view, data, groups, needs, counts, readOnly, inert, go, goApp, back, post, reload, openSheet, toast, settingsPath, onSignedOut, tasksState, askTasks, wide, route.screen, setTitle, state]);
 
   /* A computer (1024 and up): the sidebar replaces the pill and the Fab, and a business shows the account's other businesses.
@@ -394,7 +404,7 @@ function Portal({ api = '/api/portal', base = '', root = base, hasMain = false, 
     let live = true;
     const t = setTimeout(async () => {
       if (!data.account) askTasks();
-      for (const P of [SCREENS.needs, planner && Posts, layout ? Blocks : PAGES.project, !layout && PAGES.money, !layout && PAGES.files, SCREENS.you]) if (live && P && !P.here()) await P.load().catch(() => {});
+      for (const P of [SCREENS.needs, planner && Posts, ...(layout ? layout.tabs.map(builtOf) : [PAGES.project, PAGES.money, PAGES.files]), SCREENS.you]) if (live && P && !P.here()) await P.load().catch(() => {});
     }, IDLE_MS);
     return () => { live = false; clearTimeout(t); };
   // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the first page is up
