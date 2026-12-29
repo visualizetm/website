@@ -26,17 +26,20 @@ const viewOf = (api) => `${api}${api.includes('?') ? '&' : '?'}view=tour`;
 const settled = (location) => typeof window === 'undefined' || window.location.pathname === location.pathname;
 
 /* One save at a time for the whole app, whichever business is open: the first step done that the server has not heard of, until there
-   is none or one fails. */
-let saving = null;
+   is none or one fails. It is over the moment it returns: a step done in the same breath as a look that found nothing owed is sent. */
+let saving = false;
 const send = async (post) => {
-  for (;;) {
-    const s = tourNow();
-    const id = s.replay ? '' : s.done.find(x => !s.saved.includes(x));
-    if (!id) return;
-    const r = await post({ action: 'tour', step: id });
-    if (!r?.ok) return;
-    tell({ t: 'saved', id });
-  }
+  saving = true;
+  try {
+    for (;;) {
+      const s = tourNow();
+      const id = s.replay ? '' : s.done.find(x => !s.saved.includes(x));
+      if (!id) return;
+      const r = await post({ action: 'tour', step: id });
+      if (!r?.ok) return;
+      tell({ t: 'saved', id });
+    }
+  } finally { saving = false; }
 };
 
 /**
@@ -67,7 +70,7 @@ export function useTour({ data, state, route, rel, tab, tabs, layout, bizId, rea
   const now = useRef({});
   now.current = { active, readOnly, post, focused: route.focused, here: join(placeOf(bizId), String(rel || '/').replace(/\/+$/, '') || '/') };
   const quiet = () => now.current.readOnly || tourNow().replay;
-  const save = useCallback(() => { if (quiet()) return null; saving = saving || send((b) => now.current.post(b)).finally(() => { saving = null; }); return saving; }, []);
+  const save = useCallback(() => { if (!quiet() && !saving) send((b) => now.current.post(b)); }, []);
   /* The finish does not wait for a step still on its way: the door takes them in either order, and this one must not be lost. */
   const finish = useCallback(async () => { if (quiet()) return; save(); const r = await now.current.post({ action: 'tour', finish: true }); tell({ t: 'owe', is: !r?.ok && r?.status !== 401 }); }, [save]);
 
