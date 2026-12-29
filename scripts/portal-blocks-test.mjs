@@ -316,6 +316,14 @@ console.log('10. Portal next: Start open, an untouched All businesses, what a pa
   eq(ids(frameNeeds(list, blocks, [{ id: 'f2' }])), 'p1,f1,f2,t1', 'a form block that draws nothing (her door does not send it) hides nothing');
   eq(ids(frameNeeds(list.map(n => ({ ...n, biz: 'L41' })), blocks, [{ id: 'f1' }])), 'p1,f1,f2,i1,t1', 'All businesses keeps every one: its things are on other pages');
   eq(frameNeeds(null, blocks, []), null, 'no list from the door stays no list');
+
+  /* A button of his with nothing behind it is not drawn, so it is never the page's one red button either. */
+  const { buttonDraws } = await load('src/clientapp/portal/blockRule.js');
+  const draws = (action, ctx = {}, x = {}) => buttonDraws({ type: 'button', action, ...x }, { byId: {}, data: {}, needs: [], ...ctx });
+  const forms = { data: { forms: [{ id: 'f1', state: 'new' }, { id: 'f2', state: 'sent' }] } };
+  eq([draws('form', forms, { ref: 'f1' }), draws('form', forms, { ref: 'f2' }), draws('form', forms, { ref: 'gone' }), draws('form', { data: { forms: [] } }, { ref: 'f1' })], [true, true, false, false], 'Open a form draws while the form is theirs to open, and goes once it is closed or deleted');
+  eq(draws('form', { data: { account: { businesses: [] } } }, { ref: 'f1' }), true, 'on All businesses, which is sent no forms, it stays');
+  eq([draws('pay'), draws('pay', { byId: { pay: {} } }), draws('pay', { byId: { pay: { locked: true } } }), draws('link', {}, { url: 'javascript:alert(1)' }), draws('link', {}, { url: 'https://x.example' }), draws('message'), draws('nope'), draws('approve', { byId: { approvals: { items: [{ id: 'a', status: 'approved' }] } } }), draws('approve', { needs: [{ kind: 'approval', ref: 'a' }] })], [false, true, false, false, true, true, false, false, true], 'and the others as before: a payment, a safe link, something to approve');
 }
 
 console.log(`\n${passes} passed, ${fails} failed`);

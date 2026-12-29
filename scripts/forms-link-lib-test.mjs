@@ -1,10 +1,13 @@
 /* Forms link fix, the pure half: the next path allowlist (src/clientapp/nextPath.js) and the Send sheet's link
  * (formSendLink in src/lib/formLink.js). Portal next adds the Needs you, Posts and Alerts paths, the old planner's addresses
- * (src/clientapp/oldLinks.js) and the link a client opens their posts with (src/shared/plannerLinks.js and its mirror).
+ * (src/clientapp/oldLinks.js) and the link a client opens their posts with (src/shared/plannerLinks.js and its mirror). And the form
+ * itself while they answer it, the app's own hooks run in node (scripts/hook-run.mjs): what is kept, what is saved, what Send waits
+ * for, the Due words in New York's day, and the way back Home.
  *   node scripts/forms-link-lib-test.mjs */
 import fs from 'fs';
 import path from 'path';
 import { pathToFileURL } from 'url';
+import { hooks, clock } from './hook-run.mjs';
 
 /* FORMS_ROOT reads a copy of the tree (scripts/forms-guard-proof.mjs puts a fault back in one). */
 const ROOT = process.env.FORMS_ROOT || path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
@@ -231,6 +234,127 @@ console.log('plannerSendLink: the link a client opens their posts with');
   const asShown = (l) => ({ ...l, portal: { ...l.portal, shown: true } }); const tucked = lead({ portal: { homeId: HOME, shown: false } });
   ok(page.includes('const hidden = !account && !!postsAccount({ ...lead, portal: { ...lead.portal, shown: true } }, home);') && /hidden from their app\. Show it under Business details/.test(page), 'a business only hidden from the app is told to show it, not to turn a portal on that is on already');
   ok(postsAccount(tucked, home()) === null && postsAccount(asShown(tucked), home())?._id === HOME && [[lead(), null], [tucked, null], [tucked, { _id: HOME, portal: {} }]].every(([l, h]) => postsAccount(asShown(l), h) === null), 'and only that one: no portal, no home or a home with no portal is still told to turn it on');
+}
+
+/* The form while they answer it: the app's own hooks (useFormState, useDraftSave), run by scripts/hook-run.mjs on a clock run by hand. */
+const F = await hooks({ root: ROOT,
+  from: { 'src/clientapp/forms/formCore.jsx': ['useFormState'], 'src/clientapp/forms/formsData.js': ['dueOf', 'chipWord', 'keptDraft', 'keepDraft'], 'src/clientapp/memory.js': ['memo', 'forget'], 'src/clientapp/portal/NextThing.jsx': ['useGoHome'] },
+  stubs: { '/ui$': ['useToast', 'Card', 'SkeletonBlock', 'SkeletonText', 'motionReduced', 'Input', 'Textarea', 'Checkbox', 'Chip', 'Button', 'IconButton', 'Icon'],
+    '(^\\./parts|/portal/parts)$': ['usePortal', 'usePrimary', 'OverrideCtx', 'BizBadge', 'SegBar', 'bpStyle'], '^\\./CallCard$': ['useCall'] } });
+const Q = (id, type = 'long') => ({ id, type, label: id, required: false });
+const OPEN = () => ({ form: { id: 'f1', mode: 'collect', fields: [Q('a1'), Q('ph', 'file')] }, draft: { groups: [{ a1: 'old' }] } });
+const SENT = () => ({ form: { id: 'f1', mode: 'collect', fields: [Q('a1'), Q('a2')] }, sent: { groups: [{ a1: 'one', a2: 'two' }] } });
+/** A form open on a phone: what the door is asked, what they are told, and the door's own answers (answer(body)). */
+async function formOpen(view, { answer = () => ({ ok: true, status: 200, data: {} }), preview = false } = {}) {
+  const t = { asked: [], told: [], home: 0, c: clock() };
+  globalThis.__stub = { useToast: () => ({ info: (m) => t.told.push(m), error: (m) => t.told.push(m), success: (m) => t.told.push(m), undo: () => {} }) };
+  const toastOf = globalThis.__stub.useToast(); globalThis.__stub.useToast = () => toastOf;
+  const done = { post: async (b) => { t.asked.push(b); return answer(b, t); }, home: () => { t.home += 1; }, refresh: () => {}, signOut: null, inert: preview ? () => {} : null };
+  const load = async () => ({ ok: true, status: 200, data: view });
+  const h = F.run(() => F.useFormState({ load, preview, done }));
+  await t.c.go(0);
+  t.type = async (fid, v) => { h.out.setAnswer(h.out.rows[0].k, 0, fid, v); await t.c.go(0); };
+  t.close = async () => { h.unmount(); await t.c.go(0); t.c.stop(); };
+  t.st = () => h.out; t.saves = () => t.asked.filter(b => b.action === 'form_save');
+  return t;
+}
+const later = (c, ms, r) => new Promise(ok2 => { setTimeout(() => ok2(r), ms); });
+
+console.log('a form they sent already: what they change is kept, never thrown away and never sent by itself');
+{
+  F.forget();
+  let t = await formOpen(SENT());
+  await t.type('a1', 'one, fixed'); await t.c.go(20000);
+  ok(!t.saves().length, 'typing in it saves nothing to Rob');
+  await t.st().later();
+  ok(t.home === 1 && t.told.join() === 'Not sent yet. I kept your changes on this phone. Open this again to send them.', `Done for now says they are kept and not sent (${t.told.join()})`);
+  await t.close();
+  t = await formOpen(SENT());
+  ok(t.st().rows[0].a.a1 === 'one, fixed' && t.st().rows[0].a.a2 === 'two', 'the next open has what they changed');
+  await t.type('a2', 'two, fixed'); await t.close();
+  t = await formOpen(SENT());
+  ok(t.st().rows[0].a.a1 === 'one, fixed' && t.st().rows[0].a.a2 === 'two, fixed' && !t.asked.length, 'Back keeps it too, with nothing asked of the door');
+  await t.st().send(); await t.c.go(0);
+  ok(t.asked.length === 1 && t.asked[0].action === 'form_submit' && t.asked[0].resend === true && t.asked[0].groups[0].a1 === 'one, fixed', 'Send changes sends them');
+  await t.close();
+  ok(F.keptDraft('f1') === null, 'and nothing is kept once they are in');
+  t = await formOpen(SENT()); await t.type('a1', 'x'); await t.close(); t = await formOpen(SENT()); await t.type('a1', 'one'); await t.close();
+  ok(F.keptDraft('f1') === null, 'changed back to what they sent, there is nothing to keep');
+  t = await formOpen(SENT()); await t.st().later(); ok(t.home === 1 && !t.told.length, 'Done for now on a form they only read says nothing'); await t.close();
+  t = await formOpen(SENT(), { preview: true }); await t.type('a1', 'Rob typing'); await t.close();
+  ok(F.keptDraft('f1') === null, "Rob's preview keeps nothing");
+}
+
+console.log('a send that fails: the words typed just before it are still saved');
+{
+  F.forget();
+  const slowFail = (b) => (b.action === 'form_submit' ? later(null, 5000, { ok: false, status: 0, data: {} }) : { ok: true, status: 200, data: {} });
+  let t = await formOpen(OPEN(), { answer: slowFail });
+  await t.type('a1', 'the last words'); await t.c.go(500);
+  const sending = t.st().send(); await t.c.go(3000);
+  ok(!t.saves().length && F.chipWord(t.st().draftSave.status) === 'Saving...', 'no save lands while the send is out, and the chip does not say it did');
+  await t.c.go(2000); await sending; await t.c.go(0);
+  ok(t.saves().length === 1 && t.saves()[0].groups[0].a1 === 'the last words', 'the send failed after five seconds: the words are saved at once');
+  ok(F.chipWord(t.st().draftSave.status) === 'Saved', `and the chip says so (${F.chipWord(t.st().draftSave.status)})`);
+  await t.close();
+  t = await formOpen(OPEN(), { answer: () => later(null, 5000, { ok: false, status: 0, data: {} }) });
+  await t.type('a1', 'more words'); await t.c.go(500); const again = t.st().send(); await t.c.go(5000); await again; await t.c.go(12000);
+  ok(F.chipWord(t.st().draftSave.status) !== 'Saved' && t.saves().length >= 2, `with no signal it keeps trying, and never says Saved (${F.chipWord(t.st().draftSave.status)}, ${t.saves().length} tries)`);
+  await t.close();
+  F.forget(); t = await formOpen(OPEN()); await t.type('a1', 'sent words'); await t.st().send(); await t.c.go(9000);
+  ok(!t.saves().length && t.asked.length === 1, 'a send that landed is never followed by a save of the same words'); await t.close();
+}
+
+console.log('photos on their way up: Send waits for them');
+{
+  F.forget();
+  const t = await formOpen(OPEN());
+  t.st().onUploading?.(1); await t.c.go(0);
+  ok(t.st().uploading === true, 'the form knows a photo is going up');
+  await t.st().send(); await t.st().later();
+  ok(!t.asked.length && !t.home && t.told.length === 2 && t.told.every(m => /^Your photos are still going up\./.test(m)), `Send and Done for now wait, and say why (${t.told[0]})`);
+  await t.type('ph', ['https://res.cloudinary.com/x/image/upload/p1.jpg']); t.st().onUploading?.(-1); await t.c.go(0);
+  await t.st().send();
+  ok(t.asked.length === 1 && t.asked[0].groups[0].ph?.length === 1, 'and once it is up the photo goes with the rest');
+  await t.close();
+  const src = (f) => fs.readFileSync(path.join(ROOT, 'src/clientapp/forms', f), 'utf8');
+  ok(/onUploading\?\.\(1\);[\s\S]*onChange\(\[\.\.\.list, \.\.\.got\][^\n]*\n\s*onUploading\?\.\(-1\);/.test(src('fields.jsx')) && /onUploading=\{st\.onUploading\}/.test(src('Sections.jsx')), 'the photo question tells the form as it starts, and again only once its answer holds them');
+  ok(['FormScreen.jsx', 'InlineForm.jsx'].every(f => /disabled=\{st\.uploading \|\|[^}]*\} onClick=\{st\.send\}/.test(src(f)) && /<UploadingNote on=\{st\.uploading\} \/>/.test(src(f))), 'and Send is off meanwhile, with the line over it, full screen and on a page');
+}
+
+console.log('a save the door refuses: 404 keeps the words, only an answered form lets them go');
+{
+  for (const [status, kept, why] of [[404, true, 'a business Rob hid for a moment'], [400, true, 'an answer the door did not take'], [409, false, 'a form that is in already']]) {
+    F.forget(); const t = await formOpen(OPEN(), { answer: () => ({ ok: false, status, data: {} }) });
+    await t.type('a1', 'typed before it'); await t.c.go(1600);
+    ok((F.keptDraft('f1')?.[0]?.a1 === 'typed before it') === kept, `${status}, ${why}: ${kept ? 'kept for the next open' : 'nothing to keep'}`); await t.close();
+  }
+}
+
+console.log("dueOf: New York's day, on a phone anywhere");
+{
+  const words = { today: '2026-12-30T12:00:00-05:00', due: '2026-12-30T22:00:00.000Z' }; // due Wednesday at 5 PM in New York
+  const zone = process.env.TZ;
+  for (const tz of ['Asia/Dubai', 'America/Los_Angeles', 'America/New_York', 'Pacific/Auckland']) {
+    process.env.TZ = tz;
+    const at = (now, due = words.due) => F.dueOf(due, Date.parse(now))?.label;
+    const got = [at('2026-12-29T23:30:00-05:00'), at('2026-12-30T00:30:00-05:00'), at(words.today), at('2026-12-30T23:30:00-05:00'), at('2026-12-31T00:30:00-05:00'), at('2026-12-27T09:00:00-05:00'), at('2026-12-20T09:00:00-05:00'), at(words.today, '2026-12-31')];
+    ok(got.join() === 'Due tomorrow,Due today,Due today,Due today,Past due,Due Wed,Due Dec 30,Due tomorrow', `${tz}: the same words as its row in Needs you (${got.join(', ')})`);
+  }
+  if (zone === undefined) delete process.env.TZ; else process.env.TZ = zone;
+  ok(F.dueOf('') === null && F.dueOf('soon') === null && F.dueOf(null) === null && F.dueOf(undefined) === null, 'no day, no words');
+}
+
+console.log('Back to Home from a form or a question goes where they came from');
+{
+  F.forget(); const went = [];
+  globalThis.__stub = { usePortal: () => ({ go: (p, o) => went.push(`go ${p}${o?.replace ? ' replace' : ''}`), goApp: (p) => went.push(`app ${p}`) }) };
+  const h = F.run(() => F.useGoHome());
+  h.out(); F.memo('home').set('from', 'main'); h.out();
+  ok(went.join() === 'go / replace,app /', `the business's own Home, or All businesses when it was opened from there (${went.join()})`);
+  const files = ['forms/FormScreen.jsx', 'portal/screens/Ask.jsx', 'portal/DoneScreen.jsx'].map(f => fs.readFileSync(path.join(ROOT, 'src/clientapp', f), 'utf8'));
+  ok(files.every(s => !/onHome/.test(s)) && /home: \(\) => \{ reload\(\); goHome\(\); \}/.test(files[0]) && /const home = useGoHome\(\);/.test(files[2]), 'and the form, the question and the Done screen take that one way, none of their own');
+  h.unmount(); delete globalThis.__stub;
 }
 
 console.log(`\n${passes} passed, ${fails} failed`);

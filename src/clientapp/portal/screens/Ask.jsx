@@ -19,10 +19,10 @@ const A = COPY.clientApp.asks;
 const B = COPY.clientApp.built;
 
 export default function Ask({ id }) {
-  const { client, go } = usePortal();
+  const { client } = usePortal();
   const list = useFormsList();
   const [done, setDone] = useState(null); // the door's line, once it is in: the ask is gone from the list by then
-  if (done !== null) return <DoneScreen title={B.thanks(client?.firstName)} line={done} icon="Check" onHome={() => go('/', { replace: true })} />;
+  if (done !== null) return <DoneScreen title={B.thanks(client?.firstName)} line={done} icon="Check" />;
   if (list.status === 'loading') return <ScreenSkeleton blocks={1} />;
   if (list.status === 'failed') return <ErrorState title={IF.failed} description={IF.failedLine} onRetry={list.retry} className="pa-error" />;
   const f = list.forms.find(x => x.kind === 'ask' && String(x.id) === id);

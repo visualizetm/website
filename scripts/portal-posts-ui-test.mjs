@@ -186,9 +186,9 @@ await part('review', async () => {
   await p.goBack(); await ready(p, 'posts');
   ok(await until(() => menuSays(p), v => v === COPY.clientApp.side.postsWaiting(1)) === COPY.clientApp.side.postsWaiting(1) && await text(p, '.pl-review-now') === P.home.reviewN(1), 'Back is Posts, and the menu and the button both say 1', await menuSays(p));
   await tap(p, '.pl-review-now'); await ready(p, 'posts-review'); await tap(p, '.pl-approve'); await sees(p, '.pl-approved[data-approved]');
-  ok(await text(p, '.pl-next') === P.approved.done, 'the last one says Finish'); await tap(p, '.pl-next'); await sees(p, '.pl-review-done');
-  ok(await text(p, '.pl-done-title') === R.doneTitle && (await look(p)).filled.length === 1, 'then the end, with one way on', await text(p, '.pl-review-done'));
-  await tap(p, '.pl-back-home');
+  ok(await text(p, '.pl-next') === P.approved.done, 'the last one says Finish'); await tap(p, '.pl-next'); await sees(p, '[data-done]');
+  ok(await text(p, '[data-done] h2') === R.doneTitle && await text(p, '[data-done] .lead') === R.doneLine(1, 0) && (await look(p)).filled.length === 1 && await count(p, '.pl-review-done') === 0, "then the portal's own Done screen: how this review went, one way on", await text(p, '[data-done]'));
+  await tap(p, '[data-action="home"]');
   ok(await lands(p, '/app') && await until(() => menuSays(p), v => v === 'Posts') === 'Posts', 'Back to Home, and the menu has no number left', [at(p), await menuSays(p)]);
   await go(p, '/app/posts/review');
   ok(await lands(p, '/app/posts') && await until(() => text(p, '.pa-page-line'), v => v === P.posts.noneLine) === P.posts.noneLine && await count(p, '.pl-review-now') === 0, 'a review link with nothing waiting is Posts, and it says so', [at(p), await text(p, '.pa-page-line')]);
@@ -345,8 +345,8 @@ await part('reader', async () => {
     const picked = await p.locator('.pl-reason').nth(1).getAttribute('aria-checked'); await press(p, '.pl-send-change'); await sees(p, '.pl-approved[data-sent-back]'); heard.push(await until(() => on(p), v => /Sent/.test(v)));
     ok(/^group 1 of 3/.test(heard[0]) && heard[1] === `group ${P.approved.approved}, 1 of 3` && /^group 2 of 3/.test(heard[2]) && heard[3] === `group ${P.approved.sent}, 2 of 3`, `${width}: the focus and its words follow the review: the place, Approved, the next one, Sent`, heard);
     ok(inside && down === 'radio The words' && picked === 'true', `${width}: the sheet takes the focus, the arrows move in its reasons and Space picks`, [inside, down, picked]);
-    await press(p, '.pl-next'); await wait(p, 450); await press(p, '.pl-approve'); await sees(p, '.pl-approved[data-approved]'); await press(p, '.pl-next'); await sees(p, '.pl-review-done'); const end = await until(() => on(p), v => v.includes(R.doneTitle));
-    await press(p, '.pl-back-home'); await lands(p, '/app'); const home = await until(() => on(p), v => v !== 'nothing');
+    await press(p, '.pl-next'); await wait(p, 450); await press(p, '.pl-approve'); await sees(p, '.pl-approved[data-approved]'); await press(p, '.pl-next'); await sees(p, '[data-done]'); const end = await until(() => on(p), v => v.includes(R.doneTitle));
+    await press(p, '[data-action="home"]'); await lands(p, '/app'); const home = await until(() => on(p), v => v !== 'nothing');
     ok(end.includes(R.doneTitle) && /^main /.test(home), `${width}: the end is said, and Back to Home puts the focus on Home, not nowhere`, [end, home]); await p.done();
   }
 });
@@ -364,7 +364,7 @@ await part('business', async () => {
   const words = await text(p, '.pa-root'); ok(/Hiring one driver/.test(words) && !/New hours/.test(words) && await text(p, '.pl-review-now') === P.home.reviewN(1), "a business shows its own posts, never the other one's", words.slice(0, 200));
   await tap(p, '.pl-review-now'); ok(await lands(p, `${base}/posts/review`), 'its review is under its own address', at(p)); await ready(p, 'posts-review'); await tap(p, '.pl-approve'); await sees(p, '.pl-approved[data-approved]');
   ok(postOf(pid(2, '5a')).status === 'approved' && postOf(pid(1, '5a')).status === 'review', "the approve is on that business's post and no other", s.stores.posts.filter(x => String(x._id).startsWith('5a')).map(x => [x._id, x.status]));
-  await tap(p, '.pl-next'); await sees(p, '.pl-back-home'); await tap(p, '.pl-back-home'); ok(await lands(p, base), "Back to Home is that business's Home", at(p));
+  await tap(p, '.pl-next'); await sees(p, '[data-done]'); await tap(p, '[data-action="home"]'); ok(await lands(p, base), "Back to Home is that business's Home", at(p));
   await go(p, `/app/b/${S.lead}/posts`); await ready(p, 'posts'); ok(/Review 1 post/.test(await text(p, '.pl-review-now')) && !/Hiring/.test(await text(p, '.pa-root')), "the other business has its own");
   for (const [from, screen] of [['/posts', 'posts'], ['/posts/review', 'posts-review'], [`/posts/${pid(1, '5a')}`, 'post']]) { await go(p, `/app${from}`); ok(await lands(p, `/app/b/${S.lead}${from}`) && await ready(p, screen), `All businesses has no Posts of its own: ${from.replace(/[a-f0-9]{24}/, '<id>')} opens the person's own business`, at(p)); }
   await p.done();

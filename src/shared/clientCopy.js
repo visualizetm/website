@@ -88,7 +88,7 @@ export const CLIENT_COPY = {
       alsoDue: 'Also due', open: 'Due',
       plan: 'Your payment plan', planPaid: (n, of) => `${n} of ${of} paid`, planNext: (amt, when) => `${amt} is next${when ? `, ${when}` : ''}.`, planLate: (amt, day) => (day ? `${amt} was due ${day}.` : `${amt} is past due.`),
       paid: 'Paid', paidOf: (paid, total) => `${paid} paid of ${total}`, showAll: (n) => `Show all ${n}`, showFewer: 'Show fewer',
-      monthly: 'Every month', renewsOn: (day) => `Renews on ${day}.`, cancel: (n) => `Cancel with ${n} days notice.`,
+      monthly: 'Every month', renewsOn: (day) => `Renews on ${day}.`, cancel: (n) => `Cancel with ${n} days notice.`, paused: (name) => `${name} is paused.`,
       after: 'After launch', afterLine: 'Keep it running once it is live. Cancel any time with 30 days notice.', aMonth: 'a month', ask: 'Ask about this',
       /* Files */
       newest: 'Newest', files: 'Your files', inside: 'inside', added: (day) => `Added ${day}`, kit: 'Brand kit', docs: 'Documents',
@@ -178,6 +178,8 @@ export const CLIENT_COPY = {
       doneForNow: 'Done for now',
       doneSaved: 'Saved. Finish it any time from Home.',
       doneKept: 'Not saved yet. I kept your answers on this phone and will try again.',
+      doneUnsent: 'Not sent yet. I kept your changes on this phone. Open this again to send them.',
+      uploading: 'Your photos are still going up. They need to finish first.',
       sendChanges: 'Send changes',
       sentLine: 'You sent this already. Change anything, then tap Send changes.',
       lookOver: 'Look over your answers',

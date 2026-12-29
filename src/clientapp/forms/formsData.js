@@ -6,6 +6,7 @@ import { useAutoSave, SAVE_CHIP_LABEL } from '../../lib/useAutoSave';
 import { usePortal } from '../portal/parts';
 import { previewPartUrl, previewGet } from '../previewApi';
 import { memo } from '../memory';
+import { newYorkDay } from '../../shared/portalNeeds';
 
 /* The last answer per door, in memory: a tab change paints at once and only reads again when the portal reloaded or the
  * answer is older than half a minute (form_get is 120 an hour, and every tab change remounts the screen). */
@@ -54,17 +55,17 @@ export const keepView = (api, id, data) => { VIEWS.set(`${api}|${id}`, { data, a
 /** Drop the cached list and the cached forms (after a send, a save or a reply) so the next screen reads the door again. */
 export const forgetFormsList = () => { LIST.clear(); VIEWS.clear(); };
 
-const dayOf = (ms) => { const d = new Date(ms); return Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5); };
-/** The Due pill: { label, tone } or null. Past due, Due today, Due tomorrow, Due Fri within the week, else Due Dec 22. */
+/** The Due pill: { label, tone } or null. Past due, Due today, Due tomorrow, Due Fri within the week, else Due Dec 22. Both days are New
+ *  York's, wherever the phone is, so a form says the same day as its row in Needs you (src/shared/portalNeeds.js). */
 export function dueOf(dueAt, now = Date.now()) {
-  const t = Date.parse(dueAt || '');
-  if (Number.isNaN(t)) return null;
-  const diff = dayOf(t) - dayOf(now);
+  if (Number.isNaN(Date.parse(dueAt || ''))) return null;
+  const t = Date.parse(/^\d{4}-\d{2}-\d{2}$/.test(dueAt) ? dueAt : newYorkDay(dueAt)); // the due day at midnight UTC, read back in UTC
+  const diff = Math.round((t - Date.parse(newYorkDay(now))) / 864e5);
   if (diff < 0) return { label: 'Past due', tone: 'danger' };
   if (diff === 0) return { label: 'Due today', tone: 'callback' };
   if (diff === 1) return { label: 'Due tomorrow', tone: 'callback' };
-  if (diff < 7) return { label: `Due ${new Date(t).toLocaleDateString(undefined, { weekday: 'short' })}`, tone: 'neutral' };
-  return { label: `Due ${new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`, tone: 'neutral' };
+  if (diff < 7) return { label: `Due ${new Date(t).toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' })}`, tone: 'neutral' };
+  return { label: `Due ${new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })}`, tone: 'neutral' };
 }
 
 /** A group with anything in it. */
@@ -90,14 +91,17 @@ export const dropDraft = (id) => { KEPT.delete(String(id)); };
  *    id, groups   the form and what she has typed, already cleaned (the payload form_save takes)
  *    on           false in Rob's preview (typing saves nothing there), on a sent form she is looking over, and before the form
  *                 has loaded
+ *    keepOnly     a sent form she is looking over: nothing saves to Rob until Send changes, but what she changed is kept on this
+ *                 phone when she leaves, for the next open
  *    post         the door's write
  *    onRefused    a 400, 404 or 409: the door said no and retrying cannot change it (the screen decides what to say)
  *    onLeft       a save made as the screen closed has landed (the Home list reads again)
- *  Returns { status, shown, flush, base, settle }: base(groups) says what the door already holds (nothing saves until it differs),
+ *  Returns { status, changed, flush, base, settle, hold, release }: changed is whether what is typed differs from what the door holds,
+ *  base(groups) says what the door already holds (nothing saves until it differs),
  *  flush() saves now and answers true when everything typed is stored ('signedout' when the session is gone: the door has
  *  already sent the device to Sign in with this form as its next path; 'refused' when the door said no and onRefused has chosen
  *  the screen), settle() marks the current text as handled (a send). */
-export function useDraftSave({ id, groups, on, post, onRefused, onLeft }) {
+export function useDraftSave({ id, groups, on, keepOnly = false, post, onRefused, onLeft }) {
   const key = JSON.stringify(groups);
   const [saved, setSaved] = useState(null); // the key the door holds; null until base() says
   const [saving, setSaving] = useState(false);
@@ -109,14 +113,15 @@ export function useDraftSave({ id, groups, on, post, onRefused, onLeft }) {
   const paused = useRef(false); // a send is going out: no save may land after it and make a draft of what was sent
   const signedOut = useRef(false); // a 401 sent the device to Sign in: no save on the way out (it would 401 again and lose the form's next path)
   const live = useRef({});
-  live.current = { id, groups, key, post, onRefused, onLeft, on };
+  live.current = { id, groups, key, post, onRefused, onLeft, on, keepOnly };
   const dirty = !!on && saved !== null && key !== saved && key !== halted;
   useEffect(() => { if (dirty) setShown(true); }, [dirty]);
 
   const save = useCallback(async () => {
     while (inflight.current) { try { await inflight.current; } catch { /* the next one tries */ } }
     const cur = live.current;
-    if (paused.current || cur.key === savedRef.current) return true;
+    if (cur.key === savedRef.current) return true;
+    if (paused.current) return 'held'; // a send is out: release() saves these words if it fails
     const job = (async () => {
       setSaving(true);
       const r = await cur.post({ action: 'form_save', id: cur.id, groups: cur.groups });
@@ -124,7 +129,7 @@ export function useDraftSave({ id, groups, on, post, onRefused, onLeft }) {
       if (r.ok) { savedRef.current = cur.key; setSaved(cur.key); if (live.current.key === cur.key) dropDraft(cur.id); forgetFormsList(); return true; } // Home's cached list holds the old answer
       if (r.status === 401 || r.status === 403) { keepDraft(cur.id, cur.groups); signedOut.current = true; return 'signedout'; }
       if (r.status === 400 || r.status === 404 || r.status === 409) {
-        if (r.status === 400) keepDraft(cur.id, cur.groups); else dropDraft(cur.id);
+        if (r.status === 409) dropDraft(cur.id); else keepDraft(cur.id, cur.groups); // a 404 can be a business hidden for a moment
         halted_.current = cur.key; setHalted(cur.key); live.current.onRefused?.(r); return 'refused';
       }
       keepDraft(cur.id, cur.groups);
@@ -149,17 +154,22 @@ export function useDraftSave({ id, groups, on, post, onRefused, onLeft }) {
   /* Leaving with text not yet stored (Back, the edge swipe): keep it here and save it on the way out. */
   useEffect(() => () => {
     const cur = live.current;
-    if (!cur.on || savedRef.current === null || cur.key === savedRef.current) return;
+    if (!(cur.on || cur.keepOnly) || savedRef.current === null) return;
+    if (cur.key === savedRef.current) { if (cur.keepOnly) dropDraft(cur.id); return; } // changed back to what she sent
     keepDraft(cur.id, cur.groups);
-    if (signedOut.current || paused.current || cur.key === halted_.current) return;
+    if (cur.keepOnly || signedOut.current || paused.current || cur.key === halted_.current) return;
     save().then((ok) => { if (ok === true) { forgetFormsList(); cur.onLeft?.(); } });
   }, [save]);
 
   /* A send: hold() stops the autosave and waits for a save already out, so nothing lands after form_submit; release() after
-     a send that failed lets it save again. */
+     a send that failed lets it save again, and saves at once what came due while the send was out. */
   const hold = useCallback(async () => { paused.current = true; while (inflight.current) { try { await inflight.current; } catch { /* done */ } } }, []);
-  const release = useCallback(() => { paused.current = false; }, []);
-  return { status, flush, base, settle, hold, release };
+  const release = useCallback(() => {
+    paused.current = false;
+    const cur = live.current;
+    if (cur.on && savedRef.current !== null && cur.key !== savedRef.current && cur.key !== halted_.current) save();
+  }, [save]);
+  return { status, changed: saved !== null && key !== saved, flush, base, settle, hold, release };
 }
 
 /** The chip's words: the editors' own (Saving..., Saved, Not saved, retrying); nothing before the first change. */

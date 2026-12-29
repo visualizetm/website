@@ -5,12 +5,13 @@
  * stage alone (never another stage's date, never today) and the side menu's kept choice (readSide and writeSide). And (portal
  * next, SPEC sections 3, 4 and 8) what needs them: src/shared/portalNeeds.js and its mirror byte for byte, the one order, every
  * sentence a row says, the counts of posts; the greeting by the device's clock, the small cards, the call as the next thing, the
- * welcome's one line. The whole file runs twice, in New York and in Tokyo, because the greeting reads the process's own clock.
+ * welcome's one line. Then the screens themselves, run in node (scripts/hook-run.mjs). The whole file runs twice, in New York and in Tokyo, because the greeting reads the process's own clock.
  *   node scripts/portal-app-test.mjs */
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { hooks } from './hook-run.mjs';
 const SELF = fileURLToPath(import.meta.url);
 if (!process.env.PORTAL_APP_ZONE) {
   let bad = 0; let passed = 0; let failed = 0;
@@ -509,6 +510,83 @@ console.log('21. The words they never see, in every sentence above.');
   const NEVER = /\b(modules?|blocks?|assets?|pending|submit\w*|simply|oops|please note|we|our team|rob needs|undefined|null|NaN)\b|\u2014|\u2013|\s{2,}|\s[.,]|· ·|^·|·$/i;
   const bad = [...new Set(said)].filter(x => typeof x !== 'string' || NEVER.test(x));
   eq(bad, [], `${new Set(said).size} sentences read`);
+}
+
+console.log('22. The screens themselves, run in node (scripts/hook-run.mjs): what a tap opens, what a card says, what may open by itself.');
+{
+  const UI = ['Avatar', 'Button', 'Card', 'Chip', 'EmptyState', 'ErrorState', 'Icon', 'IconButton', 'Input', 'Pill', 'ProgressBar', 'Sheet', 'SkeletonBlock', 'SkeletonText', 'Textarea', 'Toggle', 'ConfirmDialog', 'useToast', 'motionReduced', 'durationMs', 'iconFor'];
+  const F = await hooks({ root: ROOT,
+    from: { 'src/clientapp/portal/NextThing.jsx': ['default as NextThing', 'useOpenNeed', 'StatusCards'], 'src/clientapp/portal/sheets.jsx': ['default as Sheets'], 'src/clientapp/portal/Files.jsx': ['default as Files'], 'src/clientapp/portal/Money.jsx': ['default as Money'],
+      'src/clientapp/portal/You.jsx': ['default as You'], 'src/clientapp/portal/screens/Alerts.jsx': ['default as Alerts'], 'src/clientapp/memory.js': ['memo'] },
+    stubs: { '/ui$': UI, '/parts$': ['usePortal', 'usePrimary', 'OverrideCtx', 'BizBadge', 'SegBar', 'bpStyle', 'Section', 'BigMoney', 'RowLink', 'TabEmpty', 'EmptyLine', 'PlayMark', 'copyText', 'PortalCtx', 'PrimaryCtx', 'useSpan'], '/CallCard$': ['useCall', 'OpenTimes', 'useBooking'], '/usePings$': ['usePings'] } });
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+  const dayOff = (n) => new Date(Date.parse(today) + n * 864e5).toISOString().slice(0, 10);
+  const gone = []; let ctx = {};
+  const portal = (x = {}) => { ctx = { api: '/api/portal', byId: {}, data: {}, client: {}, needs: [], go: (p) => gone.push(`go ${p}`), goApp: (p) => gone.push(`app ${p}`), openSheet: (k, o) => gone.push([k, o]), reload: () => {}, toast: {}, setTitle: () => {}, ...x }; gone.length = 0; };
+  globalThis.document ??= { visibilityState: 'visible', addEventListener() {}, removeEventListener() {} };
+  let clockWas = Date.now(); let pings = { on: false, supported: true };
+  globalThis.__stub = { usePortal: () => ctx, useCall: () => ({ meet: null, now: clockWas }), usePings: () => pings };
+  const nodes = (n, out = []) => { if (Array.isArray(n)) n.forEach(x => nodes(x, out)); else if (n && typeof n === 'object') { out.push(n); if (n.props) Object.values(n.props).forEach(v => { if (v && typeof v === 'object' && (Array.isArray(v) || 'props' in v)) nodes(v, out); }); } return out; };
+  const words = (n) => (Array.isArray(n) ? n.map(words).join('') : n && typeof n === 'object' ? words(n.props?.children) : n === null || n === undefined || typeof n === 'boolean' ? '' : String(n));
+  const draw = (C, props = {}) => { const h = F.run(() => C(props)); const out = nodes(h.out); h.unmount(); return { out, words: words(h.out), at: (k, v) => out.find(n => n.props && (v === undefined ? k in n.props : n.props[k] === v)) }; };
+
+  /* A plan with an extra round past due: the list says $75, the pay card says $200. */
+  const extra = { kind: 'pay', label: 'Extra revision round', amountText: '$75', due: dayOff(-5), pastDue: true, methods: [{ id: 'card', url: 'https://buy.stripe.com/x' }] };
+  const planPay = { label: 'Payment 2 of 3', amountText: '$200', due: dayOff(14), pastDue: false, plan: true, n: 2, of: 3, methods: [] };
+  portal({ needs: [extra], byId: { pay: planPay } });
+  draw(F.NextThing, { items: [extra] }).at('data-action', 'pay').props.onClick();
+  eq(gone.map(([k, o]) => [k, o?.invoice?.label, o?.invoice?.amountText, o?.invoice?.methods?.length, o?.invoice?.pastDue]), [['pay', 'Extra revision round', '$75', 1, true]], 'Pay $75 opens the sheet on that $75, with its own ways to pay');
+  portal({ needs: [{ kind: 'task', label: 'Send photos', due: dayOff(-9), pastDue: true }, extra], byId: { pay: planPay } });
+  const st = draw(F.StatusCards); ok(/\$75 past due/.test(st.words) && /Extra revision round/.test(st.words), `and with an overdue task leading, the Payments card says it too (${st.words})`);
+  portal({ needs: [], byId: { pay: { ...planPay, due: dayOff(3) } } });
+  ok(/\$200 due/.test(draw(F.StatusCards).words), 'with no payment on the list it is still the pay card');
+
+  /* The app left open overnight: with no call booked its clock stands still at the day it was opened. */
+  clockWas = Date.now() - 864e5; const dep = { kind: 'pay', label: 'Deposit', amountText: '$150', due: today, pastDue: false, methods: [] };
+  portal({ needs: [dep] }); const big = draw(F.NextThing, { items: [dep] }).words;
+  ok(/Due today/.test(big) && !/tomorrow/i.test(big), `the day after, the big card says today's day (${big})`);
+  portal({ needs: [], byId: { pay: { ...planPay, due: dayOff(-1), pastDue: false } } });
+  ok(/\$200 past due/.test(draw(F.StatusCards).words), 'and so do the small ones');
+  clockWas = Date.now();
+
+  /* A card payment lands while Message Rob is open over Home. */
+  const lands = (sheet, screen = 'home') => {
+    const d1 = {}; portal({ door: d1, screen, client: { firstName: 'Dana' } });
+    F.memo('paid').clear(); F.memo('paid').set('tried', { api: '/api/portal', door: d1, at: Date.now(), pay: { label: 'Deposit' } });
+    let closed = 0; const onClose = () => { closed += 1; };
+    const pay = nodes(F.run(() => F.Sheets({ sheet, onClose })).out).find(n => n.props && 'invoice' in n.props);
+    const h = F.run(() => pay.type(pay.props)); ctx = { ...ctx, door: { paid: true } }; h.render();
+    const r = [closed, gone.join(), F.memo('paid').has('done'), F.memo('paid').has('tried')]; h.unmount(); return r;
+  };
+  eq(lands(null), [1, 'go /needs', true, false], 'paid, on Home with nothing open: Done opens');
+  eq(lands({ kind: 'pay' }), [1, 'go /needs', true, false], 'and at the Pay sheet');
+  eq([lands({ kind: 'message' }), lands({ kind: 'task' }), lands(null, 'ask')], [[0, '', false, false], [0, '', false, false], [0, '', false, false]], 'never over Message Rob, Add a task or a question they are answering: nothing closes and they stay where they are');
+
+  /* Files: a logo paid in June, a website that is not. */
+  const two = { unlocked: false, line: 'x', drive: 'https://drive.google.com/logo', groups: [{ group: 'files', unlocked: false, items: [{ label: 'Website login' }] }, { group: 'files', unlocked: true, items: [{ label: 'Logo pack', url: 'https://x.example/logo.zip' }] }] };
+  eq(L.fileGroups(two).map(x => [x.open, x.items.map(i => [i.label, i.href])]), [[false, [['Website login', '']]], [true, [['Logo pack', 'https://x.example/logo.zip']]]], 'a project paid already keeps its links while another one is locked');
+  eq(L.fileGroups({ unlocked: true, groups: [{ group: 'logo', items: [{ label: 'A', url: 'https://x.example/a' }, { label: 'B', url: 'javascript:alert(1)' }] }] }).map(x => [x.open, x.items.map(i => i.href)]), [[true, ['https://x.example/a', '']]], 'a group that does not say goes by the card, and a link is checked again');
+  eq([L.fileGroups({ unlocked: false, groups: [{ group: 'logo', items: [{ label: 'A', url: 'https://x.example/a' }] }] })[0].items[0].href, L.fileGroups(null), L.fileGroups({ groups: [null] })], ['', [], []], 'a locked one shows no link even if one came, and nothing is no groups');
+  portal({ byId: { files: two, pay: { amountText: '$750' } } });
+  const f = draw(F.Files); const rows = f.out.filter(n => n.props?.row).map(n => n.props.row);
+  ok(!!f.at('data-files-locked') && rows.some(r => r.title === 'Logo pack' && r.ready && !r.locked) && rows.some(r => r.title === 'Website login' && r.locked) && f.at('href', two.drive), 'so the page has the locked card, the logo pack to open, a dimmed website file and the Drive folder');
+  eq(new Set(rows.filter(r => r.kind === 'file').map(r => r.key)).size, 2, 'and two projects with the same folder keep their rows apart');
+
+  /* Posts with my Notifications card off: the three switches are nowhere else. */
+  eq([L.hasAlerts({ planner: {} }), L.hasAlerts({ notifications: {} }), L.hasAlerts({}, true), L.hasAlerts({}), L.hasAlerts(null)], [true, true, true, false, false], 'Alerts is theirs with pings or with Posts, and on All businesses');
+  eq([L.tellsWhen(false, null), L.tellsWhen(false, { devices: 0 }), L.tellsWhen(false, { devices: 2 }), L.tellsWhen(true, { devices: 0 }), L.tellsWhen(false, null, true)], [true, false, true, true, false], 'Tell me when shows once a phone gets pings, or when nothing says how many do');
+  portal({ byId: { planner: { url: 'x' } }, data: {}, bizId: 'b1' });
+  const al = draw(F.Alerts); ok(al.at('data-page', 'alerts') && al.at('biz', 'b1'), 'the screen opens with its switches for that business');
+  ok(draw(F.You).at('id', 'alerts'), 'and You has its row');
+  portal({}); ok(!draw(F.Alerts).at('data-page', 'alerts') && !draw(F.You).at('id', 'alerts'), 'with neither, no row and no switches');
+
+  /* A plan I paused for them is theirs still. */
+  const RET = { mode: 'paused', name: 'Site Care' };
+  eq([L.monthlyOf(RET, true), L.monthlyOf({ mode: 'active' }, true).offer, L.monthlyOf({ mode: 'offer', name: 'Site Care' }, true).offer, L.monthlyOf(null, true).offer, L.monthlyOf(null).offer, L.monthlyOf({ mode: 'active', locked: true }).active], [{ active: null, paused: RET, offer: false }, false, true, true, false, null], 'one at a time: theirs, paused, or what I can offer');
+  portal({ byId: { retainer: RET, home: { delivered: true } } });
+  const mo = draw(F.Money); ok(/Site Care is paused\./.test(mo.words) && !mo.at('data-section', 'after') && !mo.out.some(n => Array.isArray(n.props?.plans)), 'Payments says Site Care is paused and does not offer it again');
+  portal({ byId: { home: { delivered: true } } }); ok(draw(F.Money).at('data-section', 'after'), 'a delivered client with no plan still sees After launch');
+  delete globalThis.__stub;
 }
 
 console.log(`\n${passes} passed, ${fails} failed`);

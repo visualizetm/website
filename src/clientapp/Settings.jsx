@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Card, Stack, Button, Reveal, IconButton, Icon } from '../ui';
 import { CLIENT_COPY as COPY } from '../shared/clientCopy';
 import { appPath } from '../lib/adminPaths';
-import { appApi } from './appApi';
+import { signOut } from './signOut';
 import { pushSupported, needsHomeScreenForPush } from './device';
 
 /* The app's own settings, for a client who has a planner and no portal (portal/screens/Settings.jsx is the same inside the portal):
@@ -22,7 +22,7 @@ const Line = ({ icon, title, line, note = false }) => (
 export default function Settings({ me, onSignedOut }) {
   const navigate = useNavigate();
   const [busy, setBusy] = useState(false);
-  const signOut = async () => { setBusy(true); await appApi.signOut(); setBusy(false); onSignedOut(); };
+  const leave = async () => { setBusy(true); const out = await signOut('/api/planner'); setBusy(false); if (out) onSignedOut(); };
   const back = () => { if (window.history.state?.idx > 0) navigate(-1); else navigate(appPath(me?.portal ? '/you' : '/planner'), { replace: true }); };
   return (
     <main className="lay-root ca-page" data-v-type="crm" aria-label={C.title}>
@@ -36,7 +36,7 @@ export default function Settings({ me, onSignedOut }) {
           <p className="ca-who">{P.who(me?.firstName)}</p>
           <Line icon="Bell01" title={P.pings} line={needsHomeScreenForPush() ? C.pingsIos : pushSupported() ? P.plannerPings : P.pingsNo} note />
           <Line icon="Lock01" title={P.code} line={P.codeLine} />
-          <Button variant="ghost" className="ca-signout" onClick={signOut} loading={busy}>{busy ? P.signingOut : P.signOut}</Button>
+          <Button variant="ghost" className="ca-signout" onClick={leave} loading={busy}>{busy ? P.signingOut : P.signOut}</Button>
           <p className="ca-made">{P.made}</p>
         </Stack>
       </Reveal>

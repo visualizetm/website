@@ -1,8 +1,8 @@
-import { useContext } from 'react';
+import { useCallback, useContext } from 'react';
 import { Button, Card, Icon } from '../../ui';
 import { CLIENT_COPY as COPY } from '../../shared/clientCopy';
 import { needWords, moreLine, newYorkDay } from '../../shared/portalNeeds';
-import { brandPrimary, callNext, doingLine, feedWords, homeCards, needIcon, needPath, ownTasks, shortDate } from '../../lib/portalApp';
+import { brandPrimary, callNext, doingLine, feedWords, homeCards, needIcon, needPath, ownTasks, payInvoice, payWaiting, shortDate } from '../../lib/portalApp';
 import { memo } from '../memory';
 import { usePortal, usePrimary, OverrideCtx, BizBadge, SegBar, bpStyle } from './parts';
 import { useCall } from './CallCard';
@@ -17,6 +17,7 @@ import { useCall } from './CallCard';
  *   NeedRow({ item })            one thing as a row, the whole row its one button. The list and the item around it are the caller's
  *   StatusCards()                at most three small cards, no action in any: each opens its page
  *   LatestFromMe()               the newest update and See all, or that this part did not load
+ *   useGoHome()                  home(): Back to Home from whatever they finished
  *   useOpenNeed()                open(item): a payment opens the Pay sheet right here, anything else its own screen over the page,
  *                                inside its business on All businesses, so Back returns here
  * Everything is said by needWords (src/shared/portalNeeds.js); nothing here reads the door. */
@@ -24,14 +25,18 @@ const C = COPY.clientApp.now;
 
 /** Where "Back to Home" goes when something opened from All businesses is finished: back there, not to that business's Home. */
 export const cameFromMain = () => memo('home').get('from') === 'main';
+/** That way home, the one every Done screen and every form takes. */
+export function useGoHome() {
+  const { go, goApp } = usePortal();
+  return useCallback(() => (cameFromMain() ? goApp('/') : go('/', { replace: true })), [go, goApp]);
+}
 
 export function useOpenNeed() {
   const { go, goApp, openSheet } = usePortal();
   return (item, { replace = false } = {}) => {
     if (!item) return;
     if (item.kind === 'pay') {
-      /* Another business's payment carries its own words; this one's own is the pay card, which the sheet reads itself. */
-      openSheet('pay', item.biz ? { invoice: { label: item.label, amountText: item.amountText, methods: item.methods, due: item.due, pastDue: item.pastDue, short: item.short, n: item.n, of: item.of, biz: item.biz } } : {});
+      openSheet('pay', { invoice: payInvoice(item) }); // its own words, never the pay card's: that one can be another payment
       return;
     }
     if (item.biz) { memo('home').set('from', 'main'); goApp(needPath(item)); return; }
@@ -110,7 +115,7 @@ export default function NextThing({ items, quiet = false }) {
   const call = callNext(meet, now);
   const item = call ? { ...meet, ...call } : items[0];
   if (!item) return <CaughtUp />;
-  const w = call || needWords(item, { todayKey: newYorkDay(now), place: item.biz ? item.short : '' });
+  const w = call || needWords(item, { todayKey: newYorkDay(Date.now()), place: item.biz ? item.short : '' });
   const more = items.length - (call ? 0 : 1);
   const variant = quiet || !mayPrimary ? 'secondary' : 'primary';
   const toCall = () => (item.biz ? goApp(`/b/${item.biz}/call`) : go('/call'));
@@ -136,7 +141,7 @@ export function StatusCards() {
   const { byId, needs, go } = usePortal();
   const { meet, now } = useCall();
   const nextKind = callNext(meet, now) ? 'call' : (needs || [])[0]?.kind || '';
-  const cards = homeCards({ nextKind, progress: byId.progress, call: meet, posts: byId.planner?.goingOut, pay: byId.pay, now });
+  const cards = homeCards({ nextKind, progress: byId.progress, call: meet, posts: byId.planner?.goingOut, pay: payWaiting(needs, byId.pay), now: Date.now() });
   if (!cards.length) return null;
   return (
     <div className="sts" role="group" aria-label={C.atAGlance}>

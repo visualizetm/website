@@ -1,12 +1,14 @@
 /* What a page of Rob's blocks draws, and in what order (portal next, docs/PORTAL-NEXT-DECISIONS.md, decisions 30 and 47 to 52): the
- * pure half of blocks.jsx. Nothing but blocks and the list of what needs them goes in and out, so node tests load it.
+ * pure half of blocks.jsx. Nothing but blocks and what the door sent goes in and out, so node tests load it.
  *
  *   his order holds          a block is never moved
  *   the next thing leads     the frame's own copy tops his first tab, unless he put a Needs you there himself: then his draws as the
  *                            next thing, in his place (pageBlocks' `lead`)
  *   nothing twice            the same card, form or list a second time on a tab is left out. The next call and Book a call are one
  *                            card, so of the two the one that is true now stays
- *   the call card books      his Book a call button goes when a call card on the same tab already covers it */
+ *   the call card books      his Book a call button goes when a call card on the same tab already covers it
+ *   no dead button           a button with nothing behind it is not drawn (buttonDraws) */
+import { safeHref } from '../../lib/safeUrl.js';
 export const isNextBlock = (b) => !!b && (b.type === 'needs' || (b.type === 'card' && b.ref === 'needs_you'));
 export const isCallBlock = (b) => !!b && b.type === 'card' && (b.ref === 'meetings' || b.ref === 'book');
 const isBookButton = (b) => b.type === 'button' && (b.action === 'calendly' || b.action === 'request');
@@ -57,4 +59,30 @@ export function frameNeeds(needs, blocks, forms) {
 export function listTasks(mine, needs) {
   const above = new Set((Array.isArray(needs) ? needs : []).filter(n => n?.kind === 'task').map(n => String(n.itemId)));
   return (Array.isArray(mine) ? mine : []).filter(t => t && (t.addedBy === 'client' || t.done || !above.has(String(t.itemId))));
+}
+
+/** The form a form block or an Open a form button names, as the door sent it. */
+export const formOf = (b, data) => (data?.forms || []).find(x => x.id === b.ref);
+export const canPay = (byId) => !!(byId.pay && !byId.pay.locked);
+/** The one approval a button of his opens: the first in the list, else the first on the card. */
+export const nextApproval = ({ needs, byId }) => (needs || []).find(n => n.kind === 'approval')
+  || (byId.approvals?.items || []).filter(a => a.status === 'pending').map(a => ({ kind: 'approval', ref: a.id }))[0] || null;
+
+/** Whether a button block draws at all: ButtonBlock's own conditions. A form that is closed or deleted is not among the page's forms, so
+ *  its button goes. All businesses is sent no forms at all: there the button stays, and the form screen says it when it is not open. */
+export function buttonDraws(b, ctx) {
+  const { byId, data } = ctx;
+  switch (b.action) {
+    case 'calendly': return !!(safeHref(b.url) || safeHref(byId.book?.url) || byId.book?.live);
+    case 'link': return !!safeHref(b.url);
+    case 'form': return !Array.isArray(data?.forms) || !!formOf(b, data);
+    case 'message': case 'upload': return true;
+    case 'pay': return canPay(byId);
+    case 'call': case 'text': return !!(b.ref || byId.contact?.sms);
+    case 'request': return !!byId.book?.live;
+    case 'review': return !!byId.review;
+    case 'approve': return !!nextApproval(ctx);
+    case 'business': return (data?.account?.businesses || []).some(x => x.id === b.ref);
+    default: return false;
+  }
 }

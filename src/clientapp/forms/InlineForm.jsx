@@ -6,7 +6,7 @@ import { CLIENT_COPY as COPY } from '../../shared/clientCopy';
 import { previewPartUrl, previewGet } from '../previewApi';
 import { usePortal } from '../portal/parts';
 import { chipWord, cachedView, keepView } from './formsData';
-import { useFormState } from './formCore';
+import { useFormState, UploadingNote } from './formCore';
 import Fields, { useSections } from './Sections';
 import { formStyles } from './forms.styles';
 
@@ -205,9 +205,12 @@ function OpenForm({ b, f, entry, scope, primary, onSent, onClose, onCount }) {
             : <p className="fm-note">{B.full}</p>)}
         </div>
         {foot(
-          <Button full size="lg" icon="Send01" variant={primary ? 'primary' : 'secondary'} loading={busy === 'send'} disabled={!!busy && busy !== 'send'} onClick={st.send} data-forms="send">
-            {resend ? A.sendChanges : sendLabel(form, st.n)}
-          </Button>,
+          <>
+            <UploadingNote on={st.uploading} />
+            <Button full size="lg" icon="Send01" variant={primary ? 'primary' : 'secondary'} loading={busy === 'send'} disabled={st.uploading || (!!busy && busy !== 'send')} onClick={st.send} data-forms="send">
+              {resend ? A.sendChanges : sendLabel(form, st.n)}
+            </Button>
+          </>,
         )}
       </div>
     </Card>

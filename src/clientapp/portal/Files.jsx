@@ -4,13 +4,14 @@ import { safeHref } from '../../lib/safeUrl';
 import { normalizeBrandColor } from '../../shared/color';
 import { saveMedia } from '../../lib/share';
 import { CLIENT_COPY as COPY } from '../../shared/clientCopy';
-import { folderName, isImageUrl } from '../../lib/portalApp';
+import { fileGroups, folderName, isImageUrl } from '../../lib/portalApp';
 import { usePortal, usePrimary, OverrideCtx, RowLink, TabEmpty, copyText } from './parts';
 import { FoldCard, FoldRow, shortDay } from './pageParts';
 import Tip from './Tip';
 
-/* Files (portal next, SPEC 6). While the files are locked, that card is first, with its Pay (the gate runs on the server: before
- * then the door sends names and no link, so a locked file's one button is a dimmed Soon). Then a card of three: Newest, said only
+/* Files (portal next, SPEC 6). While the project's files are locked, that card is first, with its Pay (the gate runs on the server:
+ * before then the door sends names and no link, so a locked file's one button is a dimmed Soon). A project paid already keeps its
+ * files open under it (fileGroups). Then a card of three: Newest, said only
  * when three rows carry a real day, else Your files with the logo first. Then every folder, closed, with its count: the files by
  * folder, Brand kit (a color copies its code, the logo saves through src/lib/share.js, the fonts by name) and Documents. Last, the
  * Drive folder. A block on a page I built draws its own folder through `only`. */
@@ -51,7 +52,7 @@ export default function Files({ only = null }) {
   const tip = !only && !files ? <Tip id="files" kind="files" /> : null; // it says when the files come, so it goes once they are here
   if (!files && !kit && !docs.length) return only ? null : <div className="pa-stack pa-pg" data-page="files">{tip}<TabEmpty icon="Folder" title={C.filesEmpty} /></div>;
   const unlocked = !!files?.unlocked;
-  const drive = unlocked ? safeHref(files?.drive) : '';
+  const drive = safeHref(files?.drive); // the door sends it only for a project that is paid
   const colors = Array.isArray(kit?.colors) ? kit.colors.map(c => ({ ...c, hex: normalizeBrandColor(c.hex).hex.toUpperCase() })).filter(c => c.hex) : [];
   const fonts = Array.isArray(kit?.fonts) ? kit.fonts : [];
   const logo = safeHref(kit?.logoUrl);
@@ -67,16 +68,15 @@ export default function Files({ only = null }) {
   /* The folders in order, each { id, title, rows }; two groups that read as the same name are one folder. */
   const folders = [];
   const into = (id, title, row) => { let f = folders.find(x => x.id === id); if (!f) { f = { id, title, rows: [] }; folders.push(f); } f.rows.push({ ...row, cat: id }); };
-  for (const g of files?.groups || []) {
+  fileGroups(files).forEach((g, gi) => {
     const own = sentence(folderName(g.group));
-    const brand = unlocked && own === P.brandFiles; // open brand files and the kit are one folder, Brand kit; locked, the kit stays apart and usable
+    const brand = g.open && own === P.brandFiles; // open brand files and the kit are one folder, Brand kit; locked, the kit stays apart and usable
     const name = brand ? P.kit : own;
-    (g.items || []).forEach((it, i) => {
-      const href = unlocked && it.url ? safeHref(it.url) : '';
-      into(brand ? 'kit' : `f:${name}`, name, { key: `${g.group}-${i}`, kind: 'file', group: g.group, title: it.label, folder: name, icon: !unlocked ? 'Lock01' : !brand && href && isImageUrl(href) ? 'Image01' : 'File06', locked: !href, ready: !!href, href,
-        action: href ? openBtn(href, it.label) : <Button size="md" variant="secondary" className="pa-soon" disabled aria-label={`${it.label}: ${unlocked ? P.notReady : P.locked}`}>{P.soon}</Button> });
+    g.items.forEach(({ label, href }, i) => {
+      into(brand ? 'kit' : `f:${name}`, name, { key: `${gi}-${g.group}-${i}`, kind: 'file', group: g.group, title: label, folder: name, icon: !g.open ? 'Lock01' : !brand && href && isImageUrl(href) ? 'Image01' : 'File06', locked: !href, ready: !!href, href,
+        action: href ? openBtn(href, label) : <Button size="md" variant="secondary" className="pa-soon" disabled aria-label={`${label}: ${g.open ? P.notReady : P.locked}`}>{P.soon}</Button> });
     });
-  }
+  });
   const has = (url) => folders.some(f => f.id === 'kit' && f.rows.some(r => r.href === url)); // the same picture is one row
   if (logo && !has(logo)) into('kit', P.kit, { key: 'logo', kind: 'logo', title: P.logo, folder: P.kit, icon: 'File06', ready: true, action: <Act verb={P.save} what={P.logo.toLowerCase()} onClick={saveLogo} /> });
   for (const c of colors) into('kit', P.kit, { key: `c-${c.hex}`, kind: 'color', title: c.hex, hex: c.hex, line: c.name || P.color, action: <Act verb={P.copy} what={c.name ? `${c.name}, ${c.hex}` : c.hex} onClick={() => copyHex(c.hex)} /> });
