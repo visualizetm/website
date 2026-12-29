@@ -1,13 +1,13 @@
 /*
  * The walkthrough on screen (portal next, SPEC section 9; docs/portal-approved/phone/1c-Walk.png and walk-01 to walk-21). Everything
- * it says and knows comes from the context's `tour` (useTour.js); nothing here decides anything.
+ * it says and knows comes from the context's `tour` (useTour.js); nothing here decides anything. The last screen is TourEnd.jsx, a
+ * file of its own, so the app's first open does not wait for it.
  *
  *   TourCard       Complete these steps, on Home above the next thing while there is a step left
  *   PracticeNext   the practice item as the next thing, only during See what needs you
  *   PracticeTask   its own screen, /task/practice-item: Got it
  *   TourBar        what to do now, over the page: the step, its line, the X, and Next step once it is done. It rings the control it
  *                  talks about and brings it into view. It stands back while a sheet is open or they are typing
- *   TourEnd        You're all set, /all-set
  *   PracticeTag    the grey Practice pill;  PracticeLine  "Practice, this won't be sent.", at the top of a practice sheet
  *   tourStyles     joins the portal's one style block. has-coach is the portal's own class while the bar shows (tour.active)
  */
@@ -16,10 +16,7 @@ import { useLocation } from 'react-router-dom';
 import { Button, Card, ConfirmDialog, Icon, IconButton } from '../../ui';
 import { CLIENT_COPY as COPY } from '../../shared/clientCopy';
 import { moreLine } from '../../shared/portalNeeds';
-import { needsHomeScreenForPush, standalone } from '../device';
 import { usePortal, SegBar } from '../portal/parts';
-import { HomeScreenRow } from '../portal/pageParts';
-import { usePings } from '../portal/usePings';
 import { PRACTICE, WORDS as T, selectorOf } from './practice.js';
 
 export const PracticeTag = () => <span className="tw-tag">{T.tag}</span>;
@@ -103,8 +100,9 @@ function useInView(selector, bar, where) {
       clearInterval(timer);
       if (stays(el)) return;
       const r = el.getBoundingClientRect(); const b = bar.current?.getBoundingClientRect();
-      const foot = b && r.right > b.left && r.left < b.right ? b.top - 12 : window.innerHeight - 12;
-      if (r.top < TOP || r.bottom > foot) el.scrollIntoView({ block: 'center', behavior: 'instant' });
+      const meets = (x, gap = 0) => !!x && r.right > x.left && r.left < x.right && r.bottom > x.top - gap && r.top < x.bottom;
+      const under = meets(b, 12) || meets(document.querySelector('.sh-tabs-row')?.getBoundingClientRect()); // the menu on a phone, off the screen when there is none
+      if (r.top < TOP || r.bottom > window.innerHeight || under) el.scrollIntoView({ block: 'center', behavior: 'instant' });
     };
     const timer = setInterval(look, 150);
     return () => clearInterval(timer);
@@ -126,51 +124,25 @@ export function TourBar() {
   const say = T.step(tour.n, tour.of);
   useEffect(() => { since.current = performance.now(); }, [tour.learned, tour.step]);
   useInView(selector, bar, pathname);
+  /* A screen reader only says a line that changes in a status that was already there, so this one is there from the card on, and empty. */
+  const words = tour.active ? `${say}. ${tour.line}` : '';
+  const [said, setSaid] = useState('');
+  useEffect(() => { const t = setTimeout(() => setSaid(words), 100); return () => clearTimeout(t); }, [words]);
+  /* The control they pressed went with its step: the focus goes to the page, where the next one is. */
+  useEffect(() => { if (words && (!document.activeElement || document.activeElement === document.body)) document.querySelector('.pa-main')?.focus({ preventScroll: true }); }, [words]);
   const next = () => { if (performance.now() - since.current >= 400) tour.next(); };
   return (
-    <section className="tw-coach" ref={bar} aria-label={T.bar} data-tour="bar" data-step={tour.step} data-learned={tour.learned || undefined}>
-      <div className="tw-top"><p className="tw-k pa-num" aria-hidden="true">{say}</p><IconButton icon="XClose" label={T.leave} onClick={tour.leave} data-action="tour-leave" /></div>
-      <p className="tw-say" role="status" aria-live="polite" aria-atomic="true"><span className="v-sr-only">{say}. </span>{tour.line}</p>
-      {tour.learned && <Button full className="tw-next" onClick={next} data-action="tour-next">{tour.last ? T.finish : T.next}</Button>}
-      {selector && <style>{ringCss(selector, typeof tour.ring === 'object')}</style>}
-    </section>
-  );
-}
-
-/* Alerts on this phone: one tap turns them on. An iPhone in Safari cannot until the app is on its Home Screen, so there it says that. */
-function AlertsRow({ ios }) {
-  const { on, busy, toggle } = usePings({ say: 'toast' });
-  const [open, setOpen] = useState(false);
-  const id = useId();
-  const text = <span className="pa-row-text"><span className="pa-row-title">{T.end.alerts}</span><span className="pa-row-line">{on ? T.end.on : T.end.off}</span></span>;
-  const tile = <span className="pa-row-icon" aria-hidden="true"><Icon icon="Bell01" size={18} /></span>;
-  if (on) return <li data-section="alerts"><div className="pa-row pa-trow" role="group" aria-label={`${T.end.alerts}, ${T.end.on}`}>{tile}{text}<Icon icon="Check" size={18} className="tw-on" aria-hidden="true" /></div></li>;
-  return (
-    <li data-section="alerts">
-      <button type="button" className="pa-row pa-trow" onClick={ios ? () => setOpen(o => !o) : toggle} aria-disabled={busy || undefined} {...(ios ? { 'aria-expanded': open, 'aria-controls': id } : {})} data-action="pings">
-        {tile}{text}<Icon icon={open ? 'ChevronDown' : 'ChevronRight'} size={18} className="pa-chev" aria-hidden="true" />
-      </button>
-      {ios && <p id={id} className="pa-line pa-a2hs" hidden={!open}>{open && COPY.clientApp.pages.pingsIos}</p>}
-    </li>
-  );
-}
-
-/** The last screen: two things that are worth doing now. A row whose thing cannot be done here, or is done, is not drawn. */
-export function TourEnd() {
-  const { goApp, inert, setTitle } = usePortal();
-  const { supported } = usePings({ say: 'toast' });
-  const head = useRef(null);
-  const ios = !inert && needsHomeScreenForPush();
-  const [home] = useState(() => !!inert || !standalone());
-  const alerts = supported || ios;
-  const n = (alerts ? 1 : 0) + (home ? 1 : 0);
-  useEffect(() => { setTitle(T.end.bar); head.current?.focus({ preventScroll: true }); return () => setTitle(''); }, [setTitle]);
-  return (
-    <div className="pa-stack dn" data-page="all-set" data-tour="end">
-      <div className="dn-h"><span className="dn-i" aria-hidden="true"><Icon icon="Check" size={30} /></span><h2 className="big-t" ref={head} tabIndex={-1}>{T.end.title}</h2><p className="lead">{n === 2 ? T.end.line : n ? T.end.one : T.end.none}</p></div>
-      {n > 0 && <Card as="section" className="pa-sec" aria-label={T.end.now}><ul className="pa-list">{alerts && <AlertsRow ios={ios} />}{home && <HomeScreenRow />}</ul></Card>}
-      <div className="stackb"><Button size="lg" full onClick={() => goApp('/', { replace: true })} data-action="tour-done">{T.end.done}</Button></div>
-    </div>
+    <>
+      <p className="v-sr-only" style={{ position: 'fixed', top: 0 }} role="status" aria-live="polite" aria-atomic="true">{said}</p>
+      {tour.active && (
+        <section className="tw-coach" ref={bar} aria-label={T.bar} data-tour="bar" data-step={tour.step} data-learned={tour.learned || undefined}>
+          <div className="tw-top"><p className="tw-k pa-num">{say}</p><IconButton icon="XClose" label={T.leave} onClick={tour.leave} data-action="tour-leave" /></div>
+          <p className="tw-say">{tour.line}</p>
+          {tour.learned && <Button full className="tw-next" onClick={next} data-action="tour-next">{tour.last ? T.finish : T.next}</Button>}
+          {selector && <style>{ringCss(selector, typeof tour.ring === 'object')}</style>}
+        </section>
+      )}
+    </>
   );
 }
 
@@ -180,7 +152,7 @@ export const tourStyles = `
   .tw-h { margin: 0; font-family: var(--v-font-display); font-size: var(--v-text-2xl); line-height: var(--v-lh-2xl); letter-spacing: var(--v-ls-2xl); font-weight: var(--v-weight-bold); color: var(--v-text); text-wrap: balance; }
   .tw-prog { display: flex; align-items: center; gap: var(--v-space-3); margin: var(--v-space-2) 0 var(--v-space-1); }
   .tw-prog .pa-segbar { flex: 1 1 auto; }
-  .tw-n { font-size: var(--v-text-sm); line-height: var(--v-lh-sm); color: var(--v-text-2); white-space: nowrap; }
+  .tw-n { font-size: var(--v-text-sm); line-height: var(--v-lh-md); color: var(--v-text-2); white-space: nowrap; }
   .tw-list { list-style: none; margin: 0; padding: 0; }
   .tw-row { display: flex; align-items: center; gap: var(--v-space-3); min-height: 48px; font-size: var(--v-text-md); line-height: var(--v-lh-md); color: var(--v-text-2); }
   .tw-row.is-now { min-height: 60px; color: var(--v-text); font-weight: var(--v-weight-semibold); }
@@ -188,13 +160,14 @@ export const tourStyles = `
   .tw-row .v-btn { flex: none; }
   .tw-t { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
   .tw-check { flex: none; width: 24px; height: 24px; box-sizing: border-box; border: 1.5px solid var(--v-border-strong); border-radius: 12px; display: inline-grid; place-items: center; }
-  .tw-row.is-now .tw-check { border: 2px solid var(--v-red); }
+  .tw-row.is-now .tw-check { border: 2px solid var(--pa-accent, var(--v-red)); }
   .tw-row.is-done .tw-check { border-color: transparent; background: var(--v-status-booked-soft); color: var(--v-status-booked-text); }
   .pa-root .tw-skip { justify-self: start; }
 
   /* What says a thing is practice. */
   .tw-tag { flex: none; display: inline-flex; align-items: center; min-height: 24px; box-sizing: border-box; padding: 0 10px; border-radius: 12px; background: var(--v-surface-3); color: var(--v-text-2); font-size: var(--v-text-xs); line-height: var(--v-lh-xs); font-weight: var(--v-weight-semibold); white-space: nowrap; }
   .tw-pline { margin: 0 0 var(--v-space-2); font-size: var(--v-text-sm); line-height: var(--v-lh-sm); color: var(--v-text-2); text-align: center; }
+  .v-sheet-foot:has(> .tw-pline) { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; } /* over its button, not beside it */
   .tw-on { flex: none; color: var(--v-status-booked-text); }
 
   /* The bar: over the page, above the menu, or above a screen's own bar. */
@@ -204,7 +177,7 @@ export const tourStyles = `
   @media (prefers-reduced-motion: reduce) { .tw-coach { animation: none; } }
   [data-v-motion='reduce'] .tw-coach { animation: none; }
   .tw-top { display: flex; align-items: center; justify-content: space-between; min-height: var(--v-tap); margin-right: -10px; }
-  .tw-k { margin: 0; font-size: var(--v-text-sm); line-height: var(--v-lh-sm); font-weight: var(--v-weight-semibold); color: var(--v-text-2); }
+  .tw-k { margin: 0; font-size: var(--v-text-sm); line-height: var(--v-lh-md); font-weight: var(--v-weight-semibold); color: var(--v-text-2); }
   .tw-say { margin: 0; font-size: var(--v-text-md); line-height: var(--v-lh-md); text-wrap: pretty; overflow-wrap: anywhere; }
   .tw-coach .tw-next { margin-top: var(--v-space-3); }
   /* It stands back while a sheet asks for something, and while they type on the page. */
@@ -214,6 +187,7 @@ export const tourStyles = `
   .pa-root.has-coach .v-toasts { top: calc(var(--v-inset-top) + var(--v-space-4)); bottom: auto; }
   @media (min-width: 1024px) {
     .tw-coach { left: auto; right: var(--v-space-8); bottom: var(--v-space-8); width: 320px; margin: 0; }
+    .tw-coach[data-step='switch'] { width: 360px; } /* its reason is the longest line: two lines, not three */
     .pa-root.is-focused .tw-coach { bottom: max(var(--v-space-8), calc(var(--pa-bar-h, 0px) + var(--v-space-5))); }
   }
 `;

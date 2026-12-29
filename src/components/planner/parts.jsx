@@ -66,6 +66,17 @@ export const platformNames = (item) => (Array.isArray(item?.platforms) && item.p
 export const pictureOf = (item) => slidesOf(item)[0]?.url || item?.video?.poster || '';
 const isVideo = (item) => formatOf(item) === 'video';
 
+/* The picture of a practice post (the portal's walkthrough): a neutral one drawn here, a circle or a square over two lines, so there is
+ * no file and no link behind it. */
+const Shape = ({ n, ratio }) => (
+  <span className={`pl-media pl-media--${ratio} pl-shape`} role="img" aria-label={COPY.clientApp.tour.post.picture}>
+    <svg viewBox="0 0 350 438" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
+      {n === 1 ? <circle cx="175" cy="185" r="73" /> : <rect x="73" y="112" width="204" height="146" rx="16" />}
+      <rect className="pl-shape-line" x="97" y="287" width="156" height="12" rx="6" /><rect x="122" y="312" width="106" height="9" rx="4.5" />
+    </svg>
+  </span>
+);
+
 /** The creative at its own format (4:5 for a feed post, 9:16 for a story or a video). A video with a file plays inline; a missing or
  *  broken picture is a labelled tile, never an empty box. `crop` draws a square glance instead (thumbnails, the feed). */
 export function Media({ item, crop = '', src: srcOverride }) {
@@ -74,6 +85,7 @@ export function Media({ item, crop = '', src: srcOverride }) {
   useEffect(() => { setBroken(false); }, [src]);
   const P = C().post;
   const ratio = crop || (formatOf(item) === 'portrait' ? '4x5' : '9x16');
+  if (item?.shape) return <Shape n={item.shape} ratio={ratio} />;
   if (!crop && srcOverride === undefined && isVideo(item) && item?.video?.url) {
     return <span className="pl-media pl-media--9x16 img-fit"><video className="pl-media-el" src={item.video.url} poster={item.video.poster || undefined} controls playsInline preload="metadata" /></span>;
   }

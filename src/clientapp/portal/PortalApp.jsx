@@ -22,6 +22,9 @@ import { pagesStyles } from './pages.styles';
 import Home from './Home';
 import { tipStyles } from './Tip';
 import { previewVerbKey } from '../previewApi';
+import { answerPractice, isPractice } from '../tour/practice';
+import { useTour } from '../tour/useTour';
+import { PracticeTask, TourBar, tourStyles } from '../tour/Tour';
 
 /* The client portal as an app: the one shell every page of it sits in (docs/portal-approved/SPEC.md, docs/PORTAL-DESIGN.md). Dark
  * only, the CRM's look and type (--v-* tokens under this .lay-root with data-v-type="crm"), Rob in the first person.
@@ -84,6 +87,7 @@ const SCREENS = {
   ask: lazy(() => import('./screens/Ask.jsx')), call: lazy(() => import('./screens/Call.jsx')), updates: lazy(() => import('./screens/Updates.jsx')),
   alerts: lazy(() => import('./screens/Alerts.jsx')), prints: lazy(() => import('./screens/Prints.jsx')), refer: lazy(() => import('./screens/Refer.jsx')),
   review: lazy(() => import('./screens/Review.jsx')), settings: lazy(() => import('./screens/Settings.jsx')),
+  'posts-practice': Posts, 'tour-end': lazy(() => import('../tour/TourEnd.jsx')),
 };
 /** A screen that did not load, or broke, says so in its own place; the menu and Back stay. Try again loads the page again, which is
  *  the only way to ask for a chunk that failed. */
@@ -139,6 +143,7 @@ function Portal({ api = '/api/portal', base = '', root = base, hasMain = false, 
   useEffect(() => { if (route.replace) navigate(`${base}${route.replace}`, { replace: true, state: location.state }); }, [route.replace, navigate, base, location.state]);
   /* A screen opened by a tap starts at its top; the browser puts the scroll back itself on a Back. */
   useLayoutEffect(() => { if (navType !== 'POP') window.scrollTo(0, 0); }, [location.key, navType]);
+  useEffect(() => { if (navType === 'POP') setSheet(null); }, [location.key, navType]); // Back leaves a page with the sheet that was open on it
 
   /* The control they pressed left with its page: focus goes to the new page, so a screen reader says where they are and Tab starts there.
      A screen that puts the focus somewhere itself has done it by now. */
@@ -170,8 +175,12 @@ function Portal({ api = '/api/portal', base = '', root = base, hasMain = false, 
   }, [api, gen, signedOff, thank, readOnly]);
 
   const go = useCallback((to, { replace = false } = {}) => navigate(`${base}${to === '/' ? (base ? '' : '/') : to}` || '/', { replace, state: replace ? null : { pa: true } }), [navigate, base]);
-  /** Out of this portal to another place in the app: the Main portal ('/') or another business ('/b/:id'). */
-  const goApp = useCallback((to) => navigate(`${root}${to === '/' ? (root ? '' : '/') : to}` || '/', { state: { pa: true } }), [navigate, root]);
+  /** Out of this portal to another place in the app: the Main portal ('/') or another business ('/b/:id'). A step of the walkthrough
+   *  travels in the entry it opens (`tour`), and only there. */
+  const goApp = useCallback((to, { replace = false, tour: step = '' } = {}) => {
+    const keep = { ...(replace ? {} : { pa: true }), ...(step ? { tour: step } : {}) };
+    navigate(`${root}${to === '/' ? (root ? '' : '/') : to}` || '/', { replace, state: replace && !step ? null : keep });
+  }, [navigate, root]);
   const parent = route.parent;
   const back = useCallback(() => { if (location.state?.pa && window.history.length > 1) navigate(-1); else go(parent || '/', { replace: true }); }, [location.state, navigate, go, parent]);
   useEdgeBack({ enabled: focused, onBack: back, idx: 0, locKey: location.key, frame: FRAME });
@@ -187,18 +196,21 @@ function Portal({ api = '/api/portal', base = '', root = base, hasMain = false, 
    *  preview toast, and { preview: true } for the caller to return quietly on. A read made through the door's POST (form_get,
    *  share_view_pin) answers the same with no toast. */
   const post = useCallback(async (body) => {
+    const mine = answerPractice(body); if (mine) return mine; // the walkthrough's practice is answered here and never leaves the browser
     if (readOnly) {
       if (!SILENT.has(String(body?.action || ''))) inert(previewVerbKey(body?.action));
       return { ok: false, status: 0, data: {}, preview: true };
     }
     try {
-      const r = await fetch(api, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      const r = await fetch(api, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), keepalive: body?.action === 'tour' });
       const d = await r.json().catch(() => ({}));
       if (r.status === 401) { signedOff(); return { ok: false, status: 401, data: d }; }
       return { ok: r.ok, status: r.status, data: d };
     } catch { return { ok: false, status: 0, data: {} }; }
   }, [api, readOnly, signedOff, inert]);
-  const openSheet = useCallback((kind, opts = {}) => setSheet({ kind, ...opts }), []);
+  /* The walkthrough says whether the sheet opened this moment is its practice one; opened any other way it is real. */
+  const tourRef = useRef(null);
+  const openSheet = useCallback((kind, opts = {}) => setSheet({ kind, ...opts, practice: !!tourRef.current?.opens(kind, opts) }), []);
   const closeSheet = useCallback(() => setSheet(null), []);
 
   /* Her tasks (portal asks job): their own read, so the door's answer keeps its exact keys; merged into the data every screen reads.
@@ -231,6 +243,11 @@ function Portal({ api = '/api/portal', base = '', root = base, hasMain = false, 
   }), []);
   const ctx = useMemo(() => ({ api, plannerApi, bizId, data: view, door: data, client: data?.client || {}, groups, byId: groups.byId, needs: Array.isArray(needs) ? needs : null, counts, readOnly, inert: readOnly ? inert : null, go, goApp, back, post, reload, openSheet, toast, settingsPath, onSignedOut, tasksState, wide, pulls, screen: route.screen, setTitle, ready: state === 'ready' && !!data }),
     [api, plannerApi, bizId, view, data, groups, needs, counts, readOnly, inert, go, goApp, back, post, reload, openSheet, toast, settingsPath, onSignedOut, tasksState, wide, pulls, route.screen, setTitle, state]);
+
+  /* The walkthrough (src/clientapp/tour/): it joins what every screen reads. `showAround` starts it again from You. */
+  const tour = useTour({ data, state, route, rel, tab, tabs, layout, bizId, readOnly, wide, location, api, post, goApp, reload, toast });
+  tourRef.current = tour;
+  const shared = useMemo(() => ({ ...ctx, tour, showAround: tour.replay }), [ctx, tour]);
 
   /* A computer (1024 and up): the sidebar replaces the pill and the Fab, and a business shows the account's other businesses.
      A business read does not carry them, so the Main portal's read is used (the one already in memory, else one read). */
@@ -292,6 +309,7 @@ function Portal({ api = '/api/portal', base = '', root = base, hasMain = false, 
   if (state === 'expired') body = <Card className="pa-sec" data-state="expired"><EmptyState icon="Link01" title={C.expired} description={C.expiredLine} /></Card>;
   else if (state === 'failed') body = <ErrorState title={C.failed} description={C.failedLine} onRetry={() => { setState('loading'); reload(); }} className="pa-error" />;
   else if (state === 'loading' || !data) body = <ScreenSkeleton hello={atHome && cleanRel(rel) === '/'} blocks={3} />;
+  else if (route.id && isPractice({ id: route.id })) body = <PracticeTask />;
   else if (!Screen && !layout && !PAGES[tab]) body = <Home />;
   else {
     const Page = PAGES[tab];
@@ -304,8 +322,8 @@ function Portal({ api = '/api/portal', base = '', root = base, hasMain = false, 
   const barSlot = <div className="pa-bar-slot" ref={setSlot} />;
   const rootStyle = { ...(brand ? { '--pa-brand': brand } : {}), ...(primary ? { '--pa-primary': primary } : {}) };
   return (
-    <PortalCtx.Provider value={ctx}>
-      <div className={`lay-root pa-root${focused ? ' is-focused' : ''}`} data-v-type="crm" data-v-theme="dark" data-chrome={focused ? 'focused' : 'tabs'} data-screen={route.screen} data-tab={atYou ? 'you' : tab} data-preview={readOnly ? 'true' : undefined}
+    <PortalCtx.Provider value={shared}>
+      <div className={`lay-root pa-root${focused ? ' is-focused' : ''}${tour.active ? ' has-coach' : ''}`} data-v-type="crm" data-v-theme="dark" data-chrome={focused ? 'focused' : 'tabs'} data-screen={route.screen} data-tab={atYou ? 'you' : tab} data-preview={readOnly ? 'true' : undefined}
         data-portal={data?.account ? 'main' : look ? 'business' : undefined} data-tabs={tabs.length < 2 ? 'one' : tabs.length > 4 ? 'five' : undefined} data-brand={brand ? 'true' : undefined} data-primary={primary ? 'brand' : 'kit'} style={rootStyle}>
         {wide && (
           <Side place={place} businesses={account?.businesses || []} current={current} multi={multi} onSwitchOpen={retryAcct} atYou={atYou} tabs={tabs} tab={tab} go={go} goApp={goApp} onMessage={() => openSheet('message')} />
@@ -364,9 +382,10 @@ function Portal({ api = '/api/portal', base = '', root = base, hasMain = false, 
         {focused && !wide && barSlot}
         <TabBar tabs={pillTabs} activeId={tab} counts={{}} countsLoading={false} onGo={(id) => go(tabs.find(t => t.id === id)?.path || '/')} hidden={focused || wide}
           fab={<Fab label="Message Rob" icon="MessageCircle01" className="pa-fab pa-msg" onClick={() => openSheet('message')} />} />
+        {tour.showing && <TourBar />}
         {/* The sheets' own chunk is asked for once their portal is in, so it never holds Home up and is there by the first tap. */}
         {(data || sheet) && <ErrorBoundary label="the client's sheets" fallback={() => <SheetFailed open={!!sheet} onClose={closeSheet} />}><Suspense fallback={null}><Sheets sheet={sheet} onClose={closeSheet} /></Suspense></ErrorBoundary>}
-        <style>{appUiStyles + edgeBackStyles + tabBarStyles + portalStyles + tipStyles + switcherStyles + homeStyles + pagesStyles}</style>
+        <style>{appUiStyles + edgeBackStyles + tabBarStyles + portalStyles + tipStyles + switcherStyles + homeStyles + pagesStyles + tourStyles}</style>
       </div>
     </PortalCtx.Provider>
   );

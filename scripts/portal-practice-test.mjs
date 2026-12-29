@@ -5,15 +5,14 @@
  * practice may never leave the browser, so answerPractice stands first in both doors and nothing in the tour's folder makes a write
  * of its own or keeps anything on the phone.
  *   node scripts/portal-practice-test.mjs     (PRACTICE_ROOT=<copy> reads the code from a copy, for portal-tour-guard-proof.mjs)
- * A door that does not name answerPractice at all is not wired yet: it is told as waiting, never as passed. Once it does, its
- * checks run and must hold. PRACTICE_WIRED=1 makes a door that still waits a failure: the wiring's own commit turns that on for good. */
+ * Both doors are wired, so WIRED stays true: a door that does not name answerPractice fails here, it is never told as waiting. */
 import fs from 'fs';
 import path from 'path';
 import { pathToFileURL } from 'url';
 
 const repoRoot = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 const ROOT = process.env.PRACTICE_ROOT ? path.resolve(process.env.PRACTICE_ROOT) : repoRoot;
-const WIRED = process.env.PRACTICE_WIRED === '1';
+const WIRED = true;
 let fails = 0; let passes = 0; const waits = [];
 const ok = (c, m) => { if (c) { passes++; console.log(`  ok   ${m}`); } else { fails++; console.log(`  FAIL ${m}`); } };
 const eq = (a, b, m) => ok(JSON.stringify(a) === JSON.stringify(b), `${m} (${JSON.stringify(a)})`);

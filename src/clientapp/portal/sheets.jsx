@@ -8,6 +8,8 @@ import { memo } from '../memory';
 import { usePortal, copyText } from './parts';
 import { OpenTimes } from './CallCard';
 import { formStyles } from '../forms/forms.styles';
+import { PRACTICE, WORDS as TOUR } from '../tour/practice';
+import { PracticeLine } from '../tour/Tour';
 
 /* The portal's sheets (portal next, SPEC sections 4 and 5): the kit's Sheet (drag to close, Escape, focus kept), never a back stack
  * entry. Each has one filled button.
@@ -19,6 +21,9 @@ import { formStyles } from '../forms/forms.styles';
  *   Pay              the amount, one card button (Stripe, Apple Pay), then Zelle, Cash App and Venmo, each with Copy. There is no
  *                    "I paid" control: I mark those paid when they land
  *   Add a task       what needs doing and who is doing it, Me or Rob, to the door's `task_add`
+ * Message Rob and Add a task are the walkthrough's practice ones when they open from its own step (`practice`): they say so over the
+ * button, what they send is answered in the browser, what is typed in them is kept apart from a real one, and Text me and Email me, which
+ * would be real, are not there.
  * What was typed is kept in memory until it is sent, so a sheet closed by a tap outside, or a send that failed, loses nothing.
  * Rob's preview (docs/PREVIEW-EXACT-DECISIONS.md) opens every sheet as for her: the open times come from the admin read
  * (`part=times`), each send goes through the portal's post (the preview toast, nothing sent, the sheet stays as typed), and a pay
@@ -44,19 +49,20 @@ function useTyped(open, name, empty) {
   return [value, set, sent];
 }
 
-function MessageSheet({ open, onClose, prefill = '' }) {
+function MessageSheet({ open, onClose, prefill = '', practice = false }) {
   const { post, toast, reload, byId } = usePortal();
-  const [text, setText, sent] = useTyped(open, `message|${prefill}`, prefill);
+  const [text, setText, sent] = useTyped(open, practice ? PRACTICE.message : `message|${prefill}`, prefill);
   const [busy, setBusy] = useState(false);
-  const sms = smsLink(byId.contact?.sms); const mail = mailLink(byId.contact?.mailto);
+  const sms = !practice && smsLink(byId.contact?.sms); const mail = !practice && mailLink(byId.contact?.mailto);
   const send = async () => {
     const t = text.trim(); if (!t || busy) return;
-    setBusy(true); const r = await post({ action: 'message', text: t.slice(0, MESSAGE_MAX) }); setBusy(false);
+    setBusy(true); const r = await post({ action: 'message', text: t.slice(0, MESSAGE_MAX), ...(practice ? { id: PRACTICE.message } : {}) }); setBusy(false);
     if (r.preview || r.status === 401) return;
+    if (r.practice) { sent(); onClose(); return; } // the walkthrough says what it was for
     if (r.ok) { sent(); toast.success(N.sent); onClose(); reload(); } else toast.error(failLine(r));
   };
   return (
-    <Sheet open={open} onClose={onClose} title="Message Rob" className="pa-sheet" footer={<Button size="lg" full onClick={send} loading={busy} disabled={!text.trim()} icon="Send01" data-action="send-message">Send</Button>}>
+    <Sheet open={open} onClose={onClose} title="Message Rob" className="pa-sheet" footer={<>{practice && <PracticeLine />}<Button size="lg" full onClick={send} loading={busy} disabled={!text.trim()} icon="Send01" data-action="send-message">Send</Button></>}>
       <div className="pa-who"><Avatar name="Rob" size="md" /><span className="pa-row-text"><span className="pa-row-title">Rob</span><span className="pa-row-line">{N.readEvery}</span></span></div>
       <Textarea label="Your message" rows={5} maxLength={MESSAGE_MAX} value={text} onChange={(e) => setText(e.target.value.slice(0, MESSAGE_MAX))} hint={N.hintOf(text.length, MESSAGE_MAX)} />
       {(sms || mail) && (
@@ -108,9 +114,9 @@ function ChangeSheet({ open, onClose, area: start = '', onSent }) {
 const BookSheet = ({ open, onClose }) => <Sheet open={open} onClose={onClose} title={C.askTime} className="pa-sheet"><OpenTimes on={open} onAsked={onClose} /></Sheet>;
 
 const NEW_TASK = { title: '', who: 'me' };
-function TaskSheet({ open, onClose }) {
+function TaskSheet({ open, onClose, practice = false }) {
   const { post, toast, reload } = usePortal();
-  const [typed, setTyped, sent] = useTyped(open, 'task', NEW_TASK);
+  const [typed, setTyped, sent] = useTyped(open, practice ? PRACTICE.task : 'task', NEW_TASK);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   useEffect(() => { if (open) setErr(''); }, [open]);
@@ -118,8 +124,9 @@ function TaskSheet({ open, onClose }) {
   const add = async () => {
     const t = title.replace(/\s+/g, ' ').trim().slice(0, TASK_MAX);
     if (!t || busy) return;
-    setBusy(true); const r = await post({ action: 'task_add', title: t, who }); setBusy(false);
+    setBusy(true); const r = await post({ action: 'task_add', title: t, who, ...(practice ? { id: PRACTICE.task } : {}) }); setBusy(false);
     if (r.preview) return;
+    if (r.practice) { sent(); onClose(); return; } // it is on their list already, with its tag
     if (r.ok) { sent(); toast.success(who === 'rob' ? N.addedForMe : T.added); onClose(); reload(); return; }
     if (r.status === 400) { setErr(r.data?.error ? failLine(r) : T.badTitle); return; }
     if (r.status !== 401) toast.error(failLine(r));
@@ -127,7 +134,7 @@ function TaskSheet({ open, onClose }) {
   return (
     <Sheet open={open} onClose={onClose} title={T.sheetTitle} className="pa-sheet">
       <div className="tk-sheet" data-sheet="task-add">
-        <Input label={T.what} maxLength={TASK_MAX} value={title} error={err || undefined} onChange={(e) => { setTyped({ title: e.target.value.slice(0, TASK_MAX), who }); setErr(''); }}
+        <Input label={T.what} placeholder={practice ? TOUR.taskHint : undefined} maxLength={TASK_MAX} value={title} error={err || undefined} onChange={(e) => { setTyped({ title: e.target.value.slice(0, TASK_MAX), who }); setErr(''); }}
           onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } }} />
         <fieldset className="tk-who">
           <legend className="fm-q-label" id="tk-who-l">{T.who}</legend>
@@ -142,6 +149,7 @@ function TaskSheet({ open, onClose }) {
           </div>
         </fieldset>
         <p className="pa-line">{N.taskHelp}</p>
+        {practice && <PracticeLine />}
         {/* The button sits inside the sheet's own body so the whole sheet is one [data-sheet] (the kit's Sheet takes no data attribute). */}
         <Button size="lg" full onClick={add} loading={busy} disabled={!title.trim()} icon="Plus">{T.addTask}</Button>
       </div>
@@ -251,11 +259,11 @@ export default function Sheets({ sheet, onClose }) {
   const is = (k) => !!sheet && sheet.kind === k;
   return (
     <>
-      <MessageSheet open={is('message')} onClose={onClose} prefill={s.kind === 'message' ? s.text || '' : ''} />
+      <MessageSheet open={is('message')} onClose={onClose} prefill={s.kind === 'message' ? s.text || '' : ''} practice={s.kind === 'message' && !!s.practice} />
       <ChangeSheet open={is('change')} onClose={onClose} area={s.kind === 'change' ? s.area || '' : ''} onSent={s.kind === 'change' ? s.onSent : undefined} />
       <BookSheet open={is('book')} onClose={onClose} />
       <PaySheet open={is('pay')} onClose={onClose} invoice={s.kind === 'pay' ? s.invoice : null} otherSheet={!!sheet && sheet.kind !== 'pay'} />
-      <TaskSheet open={is('task')} onClose={onClose} />
+      <TaskSheet open={is('task')} onClose={onClose} practice={s.kind === 'task' && !!s.practice} />
     </>
   );
 }

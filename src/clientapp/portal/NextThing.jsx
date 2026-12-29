@@ -10,10 +10,10 @@ import { useCall } from './CallCard';
 /* The one next thing, and the small pieces around it (portal next, docs/portal-approved/SPEC.md sections 3 and 4). Every Home draws
  * these: a business's own, All businesses, and a page Rob built.
  *
- *   NextThing({ items, quiet })  the first thing that needs them as one card with one filled button, then "4 more things" into
+ *   NextThing({ items })         the first thing that needs them as one card with one filled button, then "4 more things" into
  *                                Needs you. Our call takes its place from ten minutes before. With nothing waiting, the caught up
- *                                card. items is the door's ordered list; quiet draws the button as a secondary one (a card above
- *                                it owns the screen's filled button: the walkthrough's)
+ *                                card. items is the door's ordered list. The button is a quiet one while another on the screen is
+ *                                the filled one (usePrimary: a block of Rob's, or the walkthrough's own)
  *   NeedRow({ item })            one thing as a row, the whole row its one button. The list and the item around it are the caller's
  *   StatusCards()                at most three small cards, no action in any: each opens its page
  *   LatestFromMe()               the newest update and See all, or that this part did not load
@@ -104,7 +104,7 @@ export function PartFailed({ title = '' }) {
   );
 }
 
-export default function NextThing({ items, quiet = false }) {
+export default function NextThing({ items }) {
   const { go, goApp } = usePortal();
   const ov = useContext(OverrideCtx); // a Needs you block of Rob's: his title and words over the same card (decision 49)
   const mine = ov && [].concat(ov.ref).includes('needs_you') ? ov : null;
@@ -117,7 +117,7 @@ export default function NextThing({ items, quiet = false }) {
   if (!item) return <CaughtUp />;
   const w = call || needWords(item, { todayKey: newYorkDay(Date.now()), place: item.biz ? item.short : '' });
   const more = items.length - (call ? 0 : 1);
-  const variant = quiet || !mayPrimary ? 'secondary' : 'primary';
+  const variant = mayPrimary ? 'primary' : 'secondary';
   const toCall = () => (item.biz ? goApp(`/b/${item.biz}/call`) : go('/call'));
   return (
     <Card as="section" className="pa-sec pa-hero nx" aria-label={C.nextThing} data-section="next" data-kind={item.kind} data-biz={item.biz || undefined} style={{ padding: 'var(--v-space-5) var(--v-space-4) var(--v-space-2)' }}>

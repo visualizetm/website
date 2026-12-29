@@ -14,7 +14,7 @@
  * findPages (where payments and files are on a portal Rob arranged). useTour.js runs it, Tour.jsx draws it.
  */
 import { CLIENT_COPY as COPY } from '../../shared/clientCopy.js';
-import { CARD_TAB } from '../../shared/portalBlocks.js';
+import { CARD_TAB } from '../../shared/portalCards.js';
 import { memo } from '../memory.js';
 
 /** Every word of it. The other files here read the words from this one place. */
@@ -39,8 +39,8 @@ export const practicePosts = (today) => [[PRACTICE.one, 1, WORDS.post.one], [PRA
  * step     the one running, '' for none, 'end' for the last screen;  at  how far into it;  learned  done, the reason is showing
  * key      the history entry a step was finished on when they got there by themselves (location.key)
  * task     the practice task they wrote, { text, who, done }
- * replay   Show me around again: nothing of it is saved;  over  not again in this visit */
-export const EMPTY = Object.freeze({ plan: null, done: Object.freeze(['code']), saved: Object.freeze(['code']), step: '', at: 0, learned: false, key: '', task: null, replay: false, over: false });
+ * replay   Show me around again: nothing of it is saved;  over  not again in this visit;  owe  the server has not heard of the end */
+export const EMPTY = Object.freeze({ plan: null, done: Object.freeze(['code']), saved: Object.freeze(['code']), step: '', at: 0, learned: false, key: '', task: null, replay: false, over: false, owe: false });
 const IDLE = { step: '', at: 0, learned: false, key: '', task: null };
 
 const with_ = (list, more) => { const add = more.filter(x => !list.includes(x)); return add.length ? [...list, ...add] : list; };
@@ -72,6 +72,7 @@ function practised(s, b) {
  *   practice {body}  a practice write                        look {n}  the nth practice post is on screen
  *   arrive {key}     they got where the step wanted          saved {id} the server has it
  *   end              the last screen                         over      not again in this visit
+ *   owe {is}         whether the end still has to reach the server
  *   replay {tour}    Show me around again, from the first step */
 export function turn(s, ev) {
   switch (ev?.t) {
@@ -88,8 +89,9 @@ export function turn(s, ev) {
     case 'look': return s.step === 'approve' && s.at === 1 && !s.learned && ev.n === 2 ? { ...s, at: 2 } : s;
     case 'arrive': return (s.step === 'switch' || s.step === 'find') && !s.learned ? learn(s, { key: String(ev.key || '') }) : s;
     case 'saved': return s.plan && ev.id && !s.saved.includes(ev.id) ? { ...s, saved: with_(s.saved, [ev.id]) } : s;
-    case 'end': return { ...EMPTY, over: true, step: 'end' };
-    case 'over': return { ...EMPTY, over: true };
+    case 'end': return { ...EMPTY, over: true, owe: s.owe, step: 'end' };
+    case 'over': return { ...EMPTY, over: true, owe: s.owe };
+    case 'owe': return s.owe === !!ev.is ? s : { ...s, owe: !!ev.is };
     case 'replay': return ev.tour ? { ...EMPTY, plan: planOf(ev.tour), done: doneOf(ev.tour), saved: doneOf(ev.tour), replay: true } : s;
     default: return s;
   }

@@ -22,16 +22,21 @@ import { saveMedia, saveMany } from '../../lib/share';
  * for a change is the sheet; once sent the same place says I am redoing it and what they asked for. After the last one: that's all of
  * them, or what the portal draws there instead (`end`: its own Done screen, given how it went). A failed call keeps the post on screen with the error and Try again, never skips it. A post that stopped waiting is passed over.
  *
+ * A practice post (`item.shape`: the portal's walkthrough) is this same screen. It says it is practice beside the name and over Send, its
+ * day is "a real one would be set to go out", Save only says there is nothing to save, and once the last one is answered there is no bar:
+ * the walkthrough's Next step is then the one button.
+ *
  * On the standalone page's preview (decide null) the post shows with a quiet line in place of the bar, and "See what they see after
  * approving" opens the approved state without writing anything. In the portal's preview the controls are drawn and answer with its toast. */
 
 export const REASONS = ['photo', 'words', 'date', 'other'];
+const TOUR = COPY.clientApp.tour;
 
 /** The change sheet: what should change (the picture, naming the slide on view; the words; the day or time; something else), an optional
  *  line, Send. The same request-change body as before: { reason, note }, a reason alone is enough and its words become the note. Send
  *  waits for one of the two. A send that failed keeps every word. In the portal so does closing it: `draft` is what it opens with, and
- *  `onDraft` is told every change ({ reason, note }). */
-export function ChangeSheet({ onClose, onSend, slideLine = '', draft = null, onDraft = null }) {
+ *  `onDraft` is told every change ({ reason, note }). `practice` says over Send that it won't be sent. */
+export function ChangeSheet({ onClose, onSend, slideLine = '', draft = null, onDraft = null, practice = false }) {
   const T = COPY.planner.change;
   const [reason, setReason] = useState(draft?.reason || '');
   const [note, setNote] = useState(draft?.note || '');
@@ -47,14 +52,13 @@ export function ChangeSheet({ onClose, onSend, slideLine = '', draft = null, onD
     setBusy(false);
     if (r !== true && r !== 'preview') setError(typeof r === 'string' ? r : COPY.planner.review.failed);
   };
+  const sendIt = <button type="button" className="pl-btn pl-btn--lg pl-btn--full pl-send-change" onClick={send} disabled={busy || !ready} aria-busy={busy ? 'true' : undefined}>{busy ? T.sending : T.send}</button>;
   return (
-    <Sheet title={T.title} onClose={onClose} busy={busy} className="pl-changesheet" foot={(
-      <button type="button" className="pl-btn pl-btn--lg pl-btn--full pl-send-change" onClick={send} disabled={busy || !ready} aria-busy={busy ? 'true' : undefined}>{busy ? T.sending : T.send}</button>
-    )}>
+    <Sheet title={T.title} onClose={onClose} busy={busy} className="pl-changesheet" foot={practice ? <><p className="tw-pline" role="note">{TOUR.wontSend}</p>{sendIt}</> : sendIt}>
       <ul className="pl-setrows" role="radiogroup" aria-label={T.title} onKeyDown={radioKeys}>
         {REASONS.map(id => (
           <li key={id} role="none">
-            <button type="button" role="radio" aria-checked={reason === id} className={`pl-setrow pl-reason${reason === id ? ' is-on' : ''}`} data-reason={id} onClick={() => { setReason(reason === id ? '' : id); setError(''); }}>
+            <button type="button" role="radio" aria-checked={reason === id} className={`pl-setrow pl-reason${reason === id ? ' is-on' : ''}`} data-reason={id} onClick={(e) => { if (e?.detail > 1) return; /* the second tap of a double tap on the button that opened this */ setReason(reason === id ? '' : id); setError(''); }}>
               <span className="pl-setrow-name">{id === 'photo' && slideLine ? slideLine : T.rows[id]}</span>
               {reason === id && <Check width={18} height={18} aria-hidden="true" />}
             </button>
@@ -102,6 +106,7 @@ export function DraftWords({ item, asked }) {
 export const NoteLine = ({ text }) => (text ? <p className="pl-robnote-line"><span className="pl-fromrob-who">{COPY.planner.review.fromMe}</span> {text}</p> : null);
 
 const kindLine = (item) => {
+  if (item.shape) return TOUR.post.kind;
   const n = slidesOf(item).length;
   return carouselAllowed(item) && n > 1 && !item.video?.url ? COPY.planner.review.carouselLine(n) : kindWord(item);
 };
@@ -116,6 +121,7 @@ function ReviewPost({ item, client, onSlide }) {
       <header className="pl-rpost-head">
         <Avatar client={client} size={32} />
         <span className="pl-rpost-who"><span className="pl-rpost-handle">{nameOf(client)}</span><span className="pl-rpost-kind">{kindLine(item)}</span></span>
+        {item.shape && <span className="tw-tag">{TOUR.tag}</span>}
       </header>
       <div className="pl-rpost-media">{carousel ? <Carousel key={item.id} slides={pics} onIndex={onSlide} /> : <Media item={item} />}</div>
       {carousel && <p className="pl-rpost-swipe">{R.swipe(pics.length)}</p>}
@@ -152,6 +158,8 @@ export function CopyBlock({ id, label, text, action, className, said, toast, qui
     </section>
   );
 }
+/* Nothing left to practise on: no bar, the walkthrough goes on from here. */
+const practised = (item, left) => !!item.shape && left < 1;
 const NextButton = ({ left, onNext }) => <button type="button" className="pl-btn pl-btn--lg pl-next" onClick={(e) => onNext(e)}>{left > 0 ? COPY.planner.approved.next(left) : COPY.planner.approved.done}</button>;
 
 /** Approved: how it goes out. The day and time in words; the reminder line while a ping would really come (`remind`); the caption and
@@ -165,10 +173,11 @@ export function ApprovedCard({ item, client, today, left, onNext, toast, remind 
   const pics = slidesOf(item);
   const many = carouselAllowed(item) && pics.length > 1 && !item.video?.url;
   const media = item.video?.url ? { url: item.video.url, kind: 'video' } : pics[0]?.url ? { url: pics[0].url, kind: 'image' } : null;
-  const canSave = !ad && !preview && !!media && item.allowDownload !== false;
+  const canSave = !!item.shape || (!ad && !preview && !!media && item.allowDownload !== false);
   const [saving, setSaving] = useState(false);
   const save = async () => {
     if (saving) return;
+    if (item.shape) { toast?.(TOUR.post.noSave, 'info'); return; }
     setSaving(true);
     const r = many
       ? await saveMany({ urls: pics.map(x => x.url), business: client?.displayName || '', date: item.date })
@@ -181,14 +190,14 @@ export function ApprovedCard({ item, client, today, left, onNext, toast, remind 
   const when = ad ? longDate(whenOf(item)) : whenInLine(item, today);
   return (
     <div className="pl-approved" data-approved={item.id}>
-      <Answered item={item} icon={Check} word={A.approved} line={ad ? A.adFrom(when) : A.setFor(when)} />
+      <Answered item={item} icon={Check} word={A.approved} line={item.shape ? TOUR.post.approved : ad ? A.adFrom(when) : A.setFor(when)} />
       {!ad && remind && <p className="pl-approved-remind"><Bell01 width={18} height={18} aria-hidden="true" />{A.remind}</p>}
       {!ad && caption && <CopyBlock id={`pl-cap-${item.id}`} label={A.caption} text={caption} action={A.copyCaption} className="pl-copy-caption" said={T.captionCopied} toast={toast} />}
       {!ad && tags && <CopyBlock id={`pl-tags-${item.id}`} label={A.hashtags} text={tags} action={A.copyTags} className="pl-copy-tags" said={T.tagsCopied} toast={toast} />}
-      <ActionBar label={A.approved}>
+      {!practised(item, left) && <ActionBar label={A.approved}>
         {canSave && <button type="button" className="pl-btn pl-btn--secondary pl-btn--lg pl-save" onClick={save} disabled={saving} aria-busy={saving ? 'true' : undefined}><Download01 width={18} height={18} aria-hidden="true" />{many ? A.saveN(pics.length) : A.saveOne}</button>}
         <NextButton left={left} onNext={onNext} />
-      </ActionBar>
+      </ActionBar>}
     </div>
   );
 }
@@ -200,7 +209,7 @@ export function SentBackCard({ item, asked, left, onNext }) {
     <div className="pl-approved" data-sent-back={item.id}>
       <Answered item={item} tone="sent" icon={Send01} word={A.sent} line={A.sentTitle} />
       {asked && <section className="pl-approved-block" aria-labelledby={`pl-asked-${item.id}`}><h3 className="pl-label" id={`pl-asked-${item.id}`}>{A.asked}</h3><p className="pl-approved-text">{asked}</p></section>}
-      <ActionBar label={A.sent}><NextButton left={left} onNext={onNext} /></ActionBar>
+      {!practised(item, left) && <ActionBar label={A.sent}><NextButton left={left} onNext={onNext} /></ActionBar>}
     </div>
   );
 }
@@ -327,7 +336,7 @@ export default function ReviewScreen({ items, client, decide, onDone, onEmpty, o
           <button type="button" className="pl-linkbtn pl-preview-approved" onClick={() => setPhase('approved')}>{R.previewApproved}</button>
         </div>
       )}
-      {asking && <ChangeSheet onClose={() => setAsking(false)} onSend={sendChange} slideLine={slideLine} draft={drafts?.get(item.id)} onDraft={drafts ? (d) => drafts.set(item.id, d) : null} />}
+      {asking && <ChangeSheet onClose={() => setAsking(false)} onSend={sendChange} slideLine={slideLine} draft={drafts?.get(item.id)} onDraft={drafts ? (d) => drafts.set(item.id, d) : null} practice={!!item.shape} />}
     </div>
   );
 }

@@ -10,7 +10,7 @@
  * and Show me around again run the same code and write nothing. A save that fails waits here and goes out with the next one, with the
  * finish, or on the next read; a finish that fails is sent again the next time the app is opened, and they do not see it in between.
  */
-import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import { previewPartUrl, previewGet } from '../previewApi';
 import { PRACTICE, WORDS as T, isPractice, tourNow, tell, onTour, nextOf, findPages, lineOf, ringOf } from './practice.js';
 
@@ -69,7 +69,7 @@ export function useTour({ data, state, route, rel, tab, tabs, layout, bizId, rea
   const quiet = () => now.current.readOnly || tourNow().replay;
   const save = useCallback(() => { if (quiet()) return null; saving = saving || send((b) => now.current.post(b)).finally(() => { saving = null; }); return saving; }, []);
   /* The finish does not wait for a step still on its way: the door takes them in either order, and this one must not be lost. */
-  const finish = useCallback(async () => { if (quiet()) return; save(); await now.current.post({ action: 'tour', finish: true }); }, [save]);
+  const finish = useCallback(async () => { if (quiet()) return; save(); const r = await now.current.post({ action: 'tour', finish: true }); tell({ t: 'owe', is: !r?.ok && r?.status !== 401 }); }, [save]);
 
   /* 1. Every answer of the door: what is done on any device. Everything done and never finished means the finish did not get through:
         it goes out again now, and nothing of it shows. */
@@ -77,6 +77,7 @@ export function useTour({ data, state, route, rel, tab, tabs, layout, bizId, rea
     if (!data) return;
     tell({ t: 'read', tour: data.tour || null });
     const is = tourNow();
+    if (is.owe && is.over) { finish(); return; } // the end that did not get through, now that something does
     if (is.plan && !is.over && !quiet() && !nextOf(is) && !now.current.active) { finish(); tell({ t: 'over' }); return; }
     save();
   }, [data, finish, save]);
@@ -101,6 +102,16 @@ export function useTour({ data, state, route, rel, tab, tabs, layout, bizId, rea
     const lost = route.screen === 'posts-practice' || isPractice({ id: route.id }) ? !running : route.screen === 'tour-end' && s.step !== 'end';
     if (lost) goApp('/', { replace: true });
   }, [state, location, route.screen, route.id, s.step, goApp]);
+  /* 5. The second tap of a double tap lands on a screen that was not there for the first one, so it answers nothing: each time the
+        walkthrough moves, the page takes no tap for 400ms. The keyboard always works. */
+  const ran = useRef(false); const ending = route.screen === 'tour-end';
+  useLayoutEffect(() => {
+    if (!active && !ran.current) return undefined;
+    ran.current = true;
+    const page = document.querySelector('.pa-root'); if (!page) return undefined;
+    page.style.pointerEvents = 'none'; const t = setTimeout(() => { page.style.pointerEvents = ''; }, 400);
+    return () => { clearTimeout(t); page.style.pointerEvents = ''; };
+  }, [active, ending, s.step, s.at, s.learned, onItem]);
 
   /** Begin a step, the next one when none is named: always from its own beginning. */
   const start = useCallback((step) => {
@@ -139,10 +150,11 @@ export function useTour({ data, state, route, rel, tab, tabs, layout, bizId, rea
     tell({ t: 'replay', tour: r.data });
     goApp('/');
   }, [api, readOnly, goApp, reload, toast]);
-  /** Whether a sheet opened this very moment is the practice one: only from the step that asks for it. When unsure it is real. */
+  /** Whether a sheet opened this very moment is the practice one: only from the step that asks for it, and the message only from the red
+   *  button (any other one carries its own words, or says it is real). When unsure it is real. */
   const opens = useCallback((kind, opts = {}) => {
     const is = tourNow();
-    if (!now.current.active || is.learned) return false;
+    if (!now.current.active || is.learned || opts.real) return false;
     return (kind === 'message' && is.step === 'message' && !opts.text) || (kind === 'task' && is.step === 'task' && is.at === 0) || (kind === 'idea' && is.step === 'idea');
   }, []);
   /** The nth practice post is on screen. */
@@ -153,6 +165,7 @@ export function useTour({ data, state, route, rel, tab, tabs, layout, bizId, rea
     const list = steps || [];
     return {
       card, item, active, showing: card || active,
+      filled: card || (active && s.learned), // its own button is then the screen's one filled button
       step: s.step, learned: s.learned, task: active ? s.task : null,
       line: active ? lineOf(s, { wide, onItem, find }) : '', ring: active ? ringOf(s, { onItem, find }) : '',
       n: Math.max(1, list.indexOf(s.step) + 1), of: list.length, last: !left,
