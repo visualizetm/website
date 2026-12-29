@@ -702,7 +702,7 @@ Nothing here is invented. Each says what is drawn instead.
 | The day a payment was made ("Dec 15"), newest first | `paidAt` on the invoice line | The name and the amount, in due order |
 | The day a document was added | `addedAt` on the document | The name alone |
 | "I put 3 new posts up for you to look at. Dec 27" | `reviewAt` on the post | Left out of Latest from me |
-| Why, on a task ("To finish your Services page") | `note` on the task. Send it only for a task marked for them, because Rob writes private notes there too | The due day, else nothing |
+| Why, on a task ("To finish your Services page") | Not sent. `note` on the task is Rob's own ("they are slow to pay"): the box never says they can read it, and Portal tasks hands them a task that already has one. A reason needs words Rob knows they read, which nothing stored can tell apart today | The due day, else nothing |
 | Things you approved from longer ago, and when | The approval's answer day. Today they go after seven days, and all of them go once nothing is waiting | What is sent, with its day |
 | "6 of 12 answered" on a closed form row of a built page | The count is worked out for the form's own read | The form's own read, never the flat 50 percent the built read sends |
 
