@@ -760,7 +760,7 @@ for (const width of WIDTHS) {
       await appSignIn(page, SAMPLE.damian);
       await goto(path);
       await page.locator('.pl[data-page="posts"][data-state="ready"]').first().waitFor({ timeout: 8000 }).catch(() => {});
-      const frame = await page.evaluate(() => ({ posts: document.querySelectorAll('.pa-root .pl[data-page="posts"][data-state="ready"]').length, own: [...document.querySelectorAll('.pa-root :is(.pl-tabs, .pl-top, .pl-gear, .pl-fab, .pl-actionbar)')].map(el => el.className) }));
+      const frame = await page.evaluate(() => ({ posts: document.querySelectorAll('.pa-root .pl[data-page="posts"][data-state="ready"]').length, own: [...document.querySelectorAll('.pl-tabs, .pl-top, .pl-gear, .pl-fab, .pl-actionbar')].map(el => el.className) }));
       if (frame.posts !== 1 || frame.own.length) { failures++; console.log(`  FAIL [${width}px] Posts, ${what}: ${frame.posts ? `the planner's own frame is inside the portal (${frame.own.join(', ')})` : 'the posts never loaded'}`); }
       else console.log(`  ok   [${width}px] Posts, ${what}: one frame, the portal's`);
     }

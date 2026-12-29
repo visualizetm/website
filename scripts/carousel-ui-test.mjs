@@ -150,17 +150,17 @@ for (const width of [390, 1280]) {
     ok(/x/.test(css.snap) && /mandatory/.test(css.snap) && css.over === 'contain' && /start|center/.test(css.align) && /auto|scroll/.test(css.ox), `native scroll snap, no library (${css.snap}, overscroll ${css.over})`);
     const boxes = await slides.evaluateAll(els => els.map(e => { const r = e.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)]; }));
     ok(boxes.every(([w, h]) => w > 0 && Math.abs(h - w * 1.25) <= 2), `every slide's 4:5 box is reserved before it loads (${boxes[0]})`);
-    const btnShown = await page.locator('.pl-car-next').isVisible();
-    if (width >= 768) {
-      const bb = await page.locator('.pl-car-btn').evaluateAll(els => els.map(e => { const r = e.getBoundingClientRect(); return Math.min(r.width, r.height); }));
-      ok(btnShown && bb.every(x => x >= 44) && await page.locator('.pl-car-prev').isDisabled(), `Previous and Next at 44px on a wider screen, Previous off on slide 1 (${bb})`);
+    /* Portal next: the arrows show on a phone too, and the one with nowhere to go is not drawn. */
+    {
+      const nb = await page.locator('.pl-car-next').boundingBox();
+      ok(nb && Math.min(nb.width, nb.height) >= 44 && await page.locator('.pl-car-prev').isDisabled() && !await page.locator('.pl-car-prev').isVisible(), `Next at 44px at every width, no Previous on slide 1 (${nb && [nb.width, nb.height]})`);
       await page.locator('.pl-car-next').click();
       await page.waitForTimeout(700);
       ok(await count(page) === '2 / 4' && await page.locator('.pl-car-dot').nth(1).evaluate(e => e.classList.contains('is-on')), 'Next moves to slide 2, the counter and the dot follow');
       await page.locator('.pl-car-prev').click(); await page.waitForTimeout(700);
       ok(await count(page) === '1 / 4', 'Previous comes back');
-    } else {
-      ok(!btnShown && !(await page.locator('.pl-car-prev').isVisible()), 'no Previous and Next buttons on a phone: a swipe');
+    }
+    if (width < 768) {
       const box = await page.locator('.pl-car-track').boundingBox();
       const cdp = await ctx.newCDPSession(page);
       const t = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y, id: 1 }] });
@@ -185,6 +185,12 @@ for (const width of [390, 1280]) {
     await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowRight'); await page.waitForTimeout(700);
     const cls = await page.evaluate(() => window.__cls);
     ok(cls < 0.05, `nothing shifts while the slides load and move (CLS ${cls.toFixed(4)})`);
+    /* Portal next: a waiting post's page has one button, Review this post; the answer is given there. */
+    ok(await page.locator('.pl-approve, .pl-ask').count() === 0, "a waiting post's page asks nothing itself: one button, Review this post");
+    await page.locator('.pl-review-this').click();
+    await until(page, '.pl-review .pl-car');
+    await page.locator('.pl-car-track').focus();
+    await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowRight'); await page.waitForTimeout(700);
     await page.locator('.pl-ask').click();
     await until(page, '[role="dialog"]');
     await page.locator('#pl-change-note').fill('Brighter please');
@@ -204,7 +210,7 @@ for (const width of [390, 1280]) {
     await page.locator('.pl-ask').click();
     await until(page, '[role="dialog"]');
     /* Less Clutter: the change sheet's rows; The picture names the slide on view. */
-    ok(/Picture 2 of 4/.test(await page.locator('[data-reason="photo"]').innerText()), 'the change sheet names the picture on view (Picture 2 of 4)');
+    ok(/The picture \(2 of 4\)/.test(await page.locator('[data-reason="photo"]').innerText()), 'the change sheet names the picture on view (The picture (2 of 4))');
     await page.locator('[data-reason="photo"]').click().catch(() => {});
     await page.locator('.pl-send-change').click();
     await page.waitForTimeout(800);

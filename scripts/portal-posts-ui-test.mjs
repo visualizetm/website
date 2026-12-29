@@ -85,7 +85,7 @@ const look = (p) => p.evaluate(() => {
   const pill = all('.sh-tab').map((b) => { const r = b.getBoundingClientRect(); const l = b.querySelector('.sh-tab-label'); const q = l.getBoundingClientRect(); return { name: l.textContent, w: r.width, h: r.height, left: q.left, right: q.right, cut: l.scrollWidth > l.clientWidth + 1 }; });
   const col = document.querySelector('.pa-main')?.getBoundingClientRect(); const bar = all('.pa-bar')[0]?.getBoundingClientRect();
   return {
-    tops: names(all('.pa-phone-top, .pa-top, .pa-desk-top')), menus: names(all('.sh-tabs, .pa-side')), own: names([...document.querySelectorAll('.pa-root :is(.pl-tabs, .pl-top, .pl-gear, .pl-fab, .pl-actionbar, .pl-toast)')]),
+    tops: names(all('.pa-phone-top, .pa-top, .pa-desk-top')), menus: names(all('.sh-tabs, .pa-side')), own: names([...document.querySelectorAll('.pl-tabs, .pl-top, .pl-gear, .pl-fab, .pl-actionbar, .pl-toast')]),
     filled: all(':is(.pa-col, .pa-bar-slot) :is(.v-btn--primary:not(.pa-msg), .pl-btn:not(.pl-btn--secondary))').map(b => b.textContent.trim()),
     off: document.documentElement.scrollWidth - window.innerWidth,
     out: all('.pa-root .pl *').filter(e => { const r = e.getBoundingClientRect(); return (r.right > window.innerWidth + 1 || r.left < -1) && !e.closest('.pl-car-track'); }).slice(0, 3).map(e => String(e.className)),

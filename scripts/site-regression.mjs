@@ -26,6 +26,7 @@
 import { chromium } from 'playwright-core';
 import { PACKAGES, ADDONS, money } from '../src/shared/pricing.js';
 import { mockRoutes } from './audit-fixtures.mjs';
+import { COPY } from '../src/shared/copy.js';
 
 const EXE = process.env.PW_CHROME || '/opt/pw-browsers/chromium-1194/chrome-linux/chrome';
 const BASE = process.env.AUDIT_BASE || 'http://127.0.0.1:4330';
@@ -521,22 +522,26 @@ await step('13. Planner: Home, Review (approve one into Approved, ask for a chan
   await page.locator('.pl-ask').click();
   await page.waitForTimeout(400);
   await panelOnScreen(page, 'asking for a change');
+  /* Portal next: Send to Rob waits for a reason or a line, instead of answering a tap with an error. */
   const before = bodies.length;
-  await page.locator('.pl-send-change').click();
-  await page.waitForTimeout(300);
-  if (!await page.locator('.pl-sheet .pl-formerr').count()) throw new Error('a change with no reason and no note was not refused on the page');
+  if (!await page.locator('.pl-send-change').isDisabled()) throw new Error('a change with no reason and no note can be sent');
   if (bodies.length !== before) throw new Error('an empty change reached the endpoint');
   await page.locator('.pl-sheet [data-reason="words"]').click();
   await page.fill('#pl-change-note', 'Can we shoot this one outside instead?');
   await page.locator('.pl-send-change').click();
-  await page.waitForSelector('.pl-review-done', { timeout: 4000 });
+  /* What happens now, with their own words, then Finish (it was the last one). */
+  await page.waitForSelector('.pl-approved[data-sent-back]', { timeout: 4000 });
+  if (!/Can we shoot this one outside instead\?/.test(await page.locator('.pl-approved[data-sent-back]').innerText())) throw new Error('the Sent screen does not say what they asked for');
+  if ((await page.locator('.pl-next').innerText()).trim() !== 'Finish') throw new Error('the last answer does not end on Finish');
   const sent = bodies.at(-1);
   if (sent?.action !== 'request-change' || sent?.postId !== 'RG2' || sent?.reason !== 'words' || sent?.note !== 'Can we shoot this one outside instead?') throw new Error(`the change body was ${JSON.stringify(sent)}`);
+  await page.locator('.pl-next').click();
+  await page.waitForSelector('.pl-review-done', { timeout: 4000 });
   const done = await page.locator('.pl-review-done').innerText();
-  if (!/All caught up/i.test(done) || !/1 approved, 1 change asked/.test(done)) throw new Error(`All caught up does not sum up the two answers (${done.replace(/\s+/g, ' ').slice(0, 120)})`);
+  if (!done.includes(COPY.planner.review.doneTitle) || !done.includes(COPY.planner.review.doneLine(1, 1))) throw new Error(`the end does not sum up the two answers (${done.replace(/\s+/g, ' ').slice(0, 120)})`);
   await page.locator('.pl-back-home').click();
   await page.waitForSelector('.pl-hey', { timeout: 4000 });
-  if (!/all set for this week/i.test(await page.locator('.pl-lead').first().innerText())) throw new Error('Home did not settle on You\'re all set after the last answer');
+  if ((await page.locator('.pl-lead').first().innerText()).trim() !== COPY.planner.posts.noneLine) throw new Error('Home did not settle on nothing needing their yes after the last answer');
   if (await page.locator('.pl-tab[data-tab="review"] .pl-tab-badge').count()) throw new Error('the red count stayed with nothing waiting');
 
   // Calendar, the list: the three posts of the month as flat rows.
@@ -544,20 +549,18 @@ await step('13. Planner: Home, Review (approve one into Approved, ask for a chan
   await page.waitForSelector('.pl-frow', { timeout: 4000 });
   if (await page.locator('.pl-frow').count() !== 3) throw new Error(`${await page.locator('.pl-frow').count()} rows on Calendar, wanted 3`);
 
-  // Suggest an idea: the + opens the sheet, an empty one is refused, then one is sent with the same suggest write.
+  // Suggest an idea: the + opens the sheet, an empty one can not be sent, then one is sent with the same suggest write.
   await page.locator('.pl-fab').click();
   await page.waitForSelector('.pl-ideasheet', { timeout: 4000 });
-  await page.locator('.pl-sheet-ok').click();
-  await page.waitForTimeout(300);
-  if (!await page.locator('.pl-ideasheet .pl-formerr').count()) throw new Error('an empty idea was not refused on the page');
+  if (!await page.locator('.pl-send-idea').isDisabled()) throw new Error('an empty idea can be sent');
   if (bodies.some(b => b.action === 'suggest')) throw new Error('an empty idea reached the endpoint');
   await page.fill('#pl-idea-text', 'The headlight restoration');
   await page.locator('.pl-ideasheet .pl-chip', { hasText: 'Video' }).click();
-  await page.locator('.pl-sheet-ok').click();
+  await page.locator('.pl-send-idea').click();
   await page.waitForSelector('.pl-ideasheet', { state: 'detached', timeout: 4000 });
   const idea = bodies.at(-1);
   if (idea?.action !== 'suggest' || idea?.kind !== 'video' || idea?.subject !== 'The headlight restoration') throw new Error(`the idea body was ${JSON.stringify(idea)}`);
-  return 'Home with the line, Review 2 posts and the red count, Review approving one into the Approved screen and sending the other back with a reason, All caught up, Home all set, the Calendar\'s three rows, and an idea refused empty then sent from the + sheet';
+  return 'Home with the line, Review 2 posts and the red count, Review approving one into the Approved screen and sending the other back with a reason and their words, the end adding up both, Home with nothing waiting, the Calendar\'s three rows, and an idea sent from the + sheet once it has words';
 });
 
 /* The Concepts rebuild: the presentation a client opens with their token,
