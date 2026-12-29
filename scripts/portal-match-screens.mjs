@@ -291,7 +291,7 @@ const tourOf = [
   { screen: 'walk-19', part: /^(button |icon in )?"(Text me|Email me)"$/, kind: 'missing', why: STAYS, note: 'a practice message has no way out of the app: a tap on either would open Messages or Mail for real' },
   { screen: 'walk-19', part: /"(Message Rob|Practice, this won't be sent\.|Send)"$/, kind: 'box', why: STAYS, note: 'the sheet is shorter by those two buttons' },
 ];
-/* What two people taking it for the first time changed (docs/PORTAL-NEXT-DECISIONS.md, decisions 123 to 136): each is a word that stopped one of them. */
+/* What four people taking it for the first time changed (docs/PORTAL-NEXT-DECISIONS.md, decisions 123 to 152): each is a word that stopped one of them. */
 const TWICE = ['words', 'box'];
 const firstTimeOf = [
   { screen: '3d', part: 'button "Open the artwork: Your business card, Front"', kind: 'extra', why: STAYS, note: 'decision 132: the picture opens full size with a tap' },
@@ -299,9 +299,10 @@ const firstTimeOf = [
   { screen: ['state-post-approved', 'walk-09'], part: "\"I'll remind you when it's time\"", kind: TWICE, why: STAYS, note: 'decision 125: who posts it is said first' },
   { screen: '4d', part: 'It lands in your photos.', kind: TWICE, why: STAYS, note: 'the browser that takes these pictures has no share sheet, so its file is a download and it says so; a phone says the words of the picture' },
   { screen: '4d', part: 'I made it. You said yes. It goes out Dec 28.', kind: TWICE, why: STAYS, note: 'decision 125: who posts it, and when it is today' },
-  { screen: ['walk-05', 'walk-3-sheet'], part: 'I see the ones for me on my list.', kind: TWICE, why: STAYS, note: 'decision 127: both read "me" as themselves, one line under a choice called Me' },
-  { screen: 'walk-07', part: "That's your own list. Pick Rob when you add one", kind: TWICE, why: STAYS, note: 'decision 127: where the list is; one of them looked for it' },
+  { screen: ['walk-05', 'walk-3-sheet'], part: 'I see the ones for me on my list.', kind: TWICE, why: STAYS, note: 'decisions 127 and 142: all four read "me" and "my" as themselves, one line under a choice called Me' },
+  { screen: 'walk-07', part: "That's your own list. Pick Rob when you add one", kind: TWICE, why: STAYS, note: 'decisions 127 and 143: where the list is, and how to get to it; three of them looked for it' },
   { screen: 'walk-18', part: 'Tap the red button and write me anything.', kind: TWICE, why: STAYS, note: 'decision 127: Pay is red too, right behind it' },
-  { screen: ['walk-21', '1e'], part: "That's everything. Two things you can do now, or later", kind: TWICE, why: STAYS, note: 'decision 127: where You is' },
+  { screen: ['walk-21', '1e'], part: "That's everything. Two things you can do now, or later", kind: TWICE, why: STAYS, note: 'decisions 127 and 144: where You is' },
+  { screen: '3e', part: '"It saves as you type."', kind: 'extra', why: STAYS, note: 'decision 146: both people in the second round stopped at Done for now, not knowing if it keeps their words' },
 ];
 export const EXCEPT = [...homeOf, ...builtOf, ...postsOf, ...pagesOf, ...openOf, ...tourOf, ...firstTimeOf];
