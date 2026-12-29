@@ -39,8 +39,9 @@ export const practicePosts = (today) => [[PRACTICE.one, 1, WORDS.post.one], [PRA
  * step     the one running, '' for none, 'end' for the last screen;  at  how far into it;  learned  done, the reason is showing
  * key      the history entry a step was finished on when they got there by themselves (location.key)
  * task     the practice task they wrote, { text, who, done }
- * replay   Show me around again: nothing of it is saved;  over  not again in this visit;  owe  the server has not heard of the end */
-export const EMPTY = Object.freeze({ plan: null, done: Object.freeze(['code']), saved: Object.freeze(['code']), step: '', at: 0, learned: false, key: '', task: null, replay: false, over: false, owe: false });
+ * replay   Show me around again: nothing of it is saved;  over  not again in this visit;  owe  the server has not heard of the end
+ * met      they answered the first welcome in this visit, so it does not come back while its one save has still to get through */
+export const EMPTY = Object.freeze({ plan: null, done: Object.freeze(['code']), saved: Object.freeze(['code']), step: '', at: 0, learned: false, key: '', task: null, replay: false, over: false, owe: false, met: false });
 const IDLE = { step: '', at: 0, learned: false, key: '', task: null };
 
 const with_ = (list, more) => { const add = more.filter(x => !list.includes(x)); return add.length ? [...list, ...add] : list; };
@@ -70,6 +71,7 @@ function practised(s, b) {
  *   read {tour}      the portal's answer: their plan and what is done, or null once it is finished
  *   start {step}     begin a step at its beginning           leave     the X, or away from it: the step waits
  *   practice {body}  a practice write                        look {n}  the nth practice post is on screen
+ *   met              the first welcome was answered: its step, the code, is to be saved now (nobody began means it was not)
  *   arrive {key}     they got where the step wanted          saved {id} the server has it
  *   end              the last screen                         over      not again in this visit
  *   owe {is}         whether the end still has to reach the server
@@ -80,19 +82,21 @@ export function turn(s, ev) {
       if (s.replay || s.over) return s;
       if (!ev.tour) return s.plan ? { ...EMPTY, over: true } : s; // finished on another phone, or never shown here
       const plan = planOf(ev.tour); const had = doneOf(ev.tour);
-      const next = { plan: same(plan, s.plan) ? s.plan : plan, saved: with_(s.saved, had), done: with_(s.done, had) };
+      const kept = s.met && ev.tour.started === false ? had.filter(x => x !== 'code') : had; // the door counts the code as done before it was ever told
+      const next = { plan: same(plan, s.plan) ? s.plan : plan, saved: with_(s.saved, kept), done: with_(s.done, had) };
       return next.plan === s.plan && next.saved === s.saved && next.done === s.done ? s : { ...s, ...next };
     }
+    case 'met': return s.met ? s : { ...s, met: true, saved: s.saved.filter(x => x !== 'code') };
     case 'start': return { ...s, ...IDLE, step: ev.step };
     case 'leave': return s.step ? { ...s, ...IDLE } : s;
     case 'practice': return practised(s, ev.body);
     case 'look': return s.step === 'approve' && s.at === 1 && !s.learned && ev.n === 2 ? { ...s, at: 2 } : s;
     case 'arrive': return (s.step === 'switch' || s.step === 'find') && !s.learned ? learn(s, { key: String(ev.key || '') }) : s;
     case 'saved': return s.plan && ev.id && !s.saved.includes(ev.id) ? { ...s, saved: with_(s.saved, [ev.id]) } : s;
-    case 'end': return { ...EMPTY, over: true, owe: s.owe, step: 'end' };
-    case 'over': return { ...EMPTY, over: true, owe: s.owe };
+    case 'end': return { ...EMPTY, over: true, owe: s.owe, met: s.met, step: 'end' };
+    case 'over': return { ...EMPTY, over: true, owe: s.owe, met: s.met };
     case 'owe': return s.owe === !!ev.is ? s : { ...s, owe: !!ev.is };
-    case 'replay': return ev.tour ? { ...EMPTY, plan: planOf(ev.tour), done: doneOf(ev.tour), saved: doneOf(ev.tour), replay: true } : s;
+    case 'replay': return ev.tour ? { ...EMPTY, plan: planOf(ev.tour), done: doneOf(ev.tour), saved: doneOf(ev.tour), replay: true, met: s.met } : s;
     default: return s;
   }
 }

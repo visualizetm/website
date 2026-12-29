@@ -113,6 +113,9 @@ export function useTour({ data, state, route, rel, tab, tabs, layout, bizId, rea
     return () => { clearTimeout(t); page.style.pointerEvents = ''; };
   }, [active, ending, s.step, s.at, s.learned, onItem]);
 
+  /** Their answer to the first welcome, saved as the walkthrough's first step. When it does not get through it waits here like any
+   *  other step, and the welcome stays away meanwhile. */
+  const meet = useCallback(() => { tell({ t: 'met' }); save(); }, [save]);
   /** Begin a step, the next one when none is named: always from its own beginning. */
   const start = useCallback((step) => {
     const is = tourNow(); const id = typeof step === 'string' && step ? step : nextOf(is);
@@ -171,7 +174,7 @@ export function useTour({ data, state, route, rel, tab, tabs, layout, bizId, rea
       n: Math.max(1, list.indexOf(s.step) + 1), of: list.length, last: !left,
       rows: list.map(id => ({ id, title: T.steps[id] || '', done: s.done.includes(id), now: id === left })),
       doneN: list.filter(id => s.done.includes(id)).length, started: list.some(id => id !== 'code' && s.done.includes(id)),
-      start, next, leave, skip, got, replay, opens, look,
+      met: s.met, meet, start, next, leave, skip, got, replay, opens, look,
     };
-  }, [steps, s, card, item, active, wide, onItem, find, left, start, next, leave, skip, got, replay, opens, look]);
+  }, [steps, s, card, item, active, wide, onItem, find, left, meet, start, next, leave, skip, got, replay, opens, look]);
 }

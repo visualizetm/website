@@ -431,7 +431,7 @@ function Portal({ api = '/api/portal', base = '', root = base, hasMain = false, 
 
   /* What this device may keep for the next open, from the account's own place and never from a business inside it. Not before the
      first welcome has been answered: that screen comes before any other. */
-  const notWelcomed = !!data?.tour && !data.tour.started;
+  const notWelcomed = !!data?.tour && !data.tour.started && !tour.met;
   const keep = known && !readOnly && state === 'ready' && !!data && !bizId && !notWelcomed;
   useEffect(() => {
     if (!keep) return;
@@ -445,10 +445,8 @@ function Portal({ api = '/api/portal', base = '', root = base, hasMain = false, 
   const standing = phase === 'done' || down || state === 'expired';
   useEffect(() => { if (hello && standing) welcome.ready(); }, [hello, standing]);
   const firstTime = notWelcomed && !readOnly && !bizId && atHome && state === 'ready';
-  const greeted = useCallback(() => {
-    welcome.mark(partKey());
-    setData((d) => { const n = d?.tour ? { ...d, tour: { ...d.tour, started: true } } : d; if (n) LAST.set(api, n); return n; });
-  }, [api]);
+  const { meet, start } = tour;
+  const greeted = useCallback((show) => { welcome.mark(partKey()); meet(); if (show) start(); }, [meet, start]);
   /* The other pages once this one is up, one after another, so a first tap has nothing to wait for. Not when they asked for less data. */
   const up = phase === 'done' && !!data && state === 'ready';
   useEffect(() => {

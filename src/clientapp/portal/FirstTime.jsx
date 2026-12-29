@@ -2,25 +2,23 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { Button, useFocusTrap, useScrollLock } from '../../ui';
 import { pagesLine } from '../../lib/portalApp';
 import { CLIENT_COPY as COPY } from '../../shared/clientCopy';
-import { usePortal } from './parts';
 
 /* The first welcome (portal next, docs/portal-approved/SPEC.md section 8, the picture 1a-Main): once an account, right after the code
- * is set, over Home. It says what is here and waits for a tap. Both buttons slide it up and stamp the walkthrough's first step, so it
- * never comes back on any device; Show me around starts the walkthrough when the page has one. It is a page of its own and not a
- * box over one: Home is there and ready but neither drawn nor reachable until they leave, and a keyboard starts at its top. */
+ * is set, over Home. It says what is here and waits for a tap. Both buttons slide it up, then say which one it was (onGone): the
+ * portal stamps the walkthrough's first step, so it never comes back on any device, and Show me around starts the walkthrough. It is a
+ * page of its own and not a box over one: Home is there and ready but neither drawn nor reachable until they leave, and a keyboard
+ * starts at its top. */
 const W = COPY.clientApp.waits;
 const UP_MS = 320;
 
 export default function FirstTime({ name, tabs, onGone }) {
-  const { tour, post } = usePortal();
   const [up, setUp] = useState(false);
   const ref = useRef(null);
   const leave = (show) => {
     if (up) return;
     setUp(true);
-    post({ action: 'tour', step: 'code' });
     const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    setTimeout(() => { onGone(); if (show) tour?.start?.(); }, still ? 0 : UP_MS);
+    setTimeout(() => onGone(show), still ? 0 : UP_MS);
   };
   useFocusTrap(ref, !up, { onEscape: () => leave(false), initialFocus: ref });
   useLayoutEffect(() => {

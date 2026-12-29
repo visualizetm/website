@@ -9,6 +9,7 @@
 import fs from 'fs';
 import path from 'path';
 import { pathToFileURL } from 'url';
+import { hooks } from './hook-run.mjs';
 
 const repoRoot = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 const ROOT = process.env.PRACTICE_ROOT ? path.resolve(process.env.PRACTICE_ROOT) : repoRoot;
@@ -189,7 +190,37 @@ section('7. The words');
   ok(COPY.clientApp.tour === WORDS, 'they are read from the client\'s own words, in one place');
 }
 
-section('8. Practice never leaves the browser');
+section('8. The first welcome: a save that fails is sent again, and the welcome does not come back meanwhile');
+{
+  const NEW = { ...DAMIAN, started: false, done: ['code'] }; const hear = (s, tour) => turn(s, { t: 'read', tour });
+  const fresh = hear(EMPTY, NEW); const met = turn(fresh, { t: 'met' });
+  ok(fresh.met === false && fresh.saved.join() === 'code' && met.met === true && !met.saved.includes('code') && met.done.includes('code') && turn(met, { t: 'met' }) === met, 'their tap: the code is still to be saved, once');
+  ok(hear(met, NEW) === met && hear(met, { ...NEW, started: true }).saved.includes('code') && turn(met, { t: 'saved', id: 'code' }).saved.includes('code'), 'an answer that says nobody began does not count it as saved, one that says they did does');
+  ok([{ t: 'over' }, { t: 'end' }, { t: 'replay', tour: NEW }].every(ev => turn(met, ev).met === true), 'and it stays answered whatever comes after it in this visit');
+  const H = await hooks({ root: ROOT, from: { 'src/clientapp/tour/useTour.js': ['useTour'] } });
+  const visit = async (readOnly) => {
+    const sent = []; let online = false; const loc = { pathname: '/', key: 'k', state: null };
+    const o = { data: { tour: NEW }, state: 'ready', route: { screen: 'home', id: '', focused: false }, rel: '/', tab: 'home', tabs, layout: null, bizId: '', readOnly, wide: false, location: loc, api: '/api/portal',
+      post: async (b) => { sent.push(b.step); return online ? { ok: true, status: 200 } : { ok: false, status: 0 }; }, goApp() {}, reload() {}, toast: { error() {} } };
+    const wait = () => new Promise(r => { setTimeout(r, 5); });
+    const h = H.run(() => H.useTour({ ...o })); await wait(); const before = [h.out.met, sent.length];
+    h.out.meet(); await wait(); const off = [h.out.met, sent.join()];
+    o.data = { tour: { ...NEW } }; h.bump(); await wait(); const again = [h.out.met, sent.join()]; // the app read the door again, still offline
+    online = true; o.data = { tour: { ...NEW } }; h.bump(); await wait(); const on = [h.out.met, sent.join()];
+    o.data = { tour: { ...NEW, started: true } }; h.bump(); await wait(); const last = sent.join(); h.unmount();
+    return [before, off, again, on, last];
+  };
+  eq(await visit(false), [[false, 0], [true, 'code'], [true, 'code,code'], [true, 'code,code,code'], 'code,code,code'], 'the save goes out at the tap and again on each read until it gets through, then never again');
+}
+{
+  const H = await hooks({ root: ROOT, from: { 'src/clientapp/tour/useTour.js': ['useTour'] } }); // a store of its own
+  let posts = 0; const h = H.run(() => H.useTour({ data: { tour: { ...DAMIAN, started: false } }, state: 'ready', route: { screen: 'home', id: '', focused: false }, rel: '/', tab: 'home', tabs, layout: null, bizId: '', readOnly: true, location: { pathname: '/', key: 'k', state: null }, api: '/x', post: async () => { posts += 1; return { ok: true }; }, goApp() {}, reload() {}, toast: {} }));
+  h.out.meet(); await new Promise(r => { setTimeout(r, 5); }); ok(h.out.met === true && posts === 0, 'and in my preview it goes nowhere'); h.unmount();
+  const app = read('src/clientapp/portal/PortalApp.jsx');
+  ok(/const notWelcomed = !!data\?\.tour && !data\.tour\.started && !tour\.met;/.test(app) && !/useCallback|post\(/.test(read('src/clientapp/portal/FirstTime.jsx')), 'the portal asks the visit too, and the welcome has no save of its own');
+}
+
+section('9. Practice never leaves the browser');
 {
   /* The body of the function a door opens with, its comments aside. */
   const bodyOf = (file, open) => { const src = read(file); const i = src.indexOf(open); return i < 0 ? '' : src.slice(i + open.length).replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '').trim(); };
