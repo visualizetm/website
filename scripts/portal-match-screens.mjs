@@ -176,6 +176,7 @@ const postsOf = [
   { screen: ['4b', 'state-review'], part: '"From Rob"', kind: ['words', 'box'], why: 'behavior that had to stay', note: 'SPEC 1d and row J2 of the decisions: one name, From me' },
   { screen: ['4b', 'state-review'], part: '"Happy with this one?"', kind: 'box', why: 'behavior that had to stay', note: 'it follows From me on the same line' },
   { screen: ['4b', 'state-review'], part: '"northsidedetailing"', kind: ['words', 'box'], why: 'the server does not send it', note: 'their Instagram name: the business name is there' },
+  { screen: '4e', part: 'box in "Your idea"', kind: ['border', 'ring'], why: 'behavior that had to stay', note: 'the sheet opens with the cursor in the box, as today, so the box is lit' },
   { screen: 'state-your-ideas', part: "Yes. It's in the plan for Sat, Jan 9.", kind: ['words', 'box'], why: 'the server does not send it', note: 'an idea has no planned day' },
   { screen: 'state-your-ideas', part: '"A video, Show my work"', kind: 'extra', why: 'behavior that had to stay', note: 'what an older idea was for stays said (row U1); the sheet does not ask any more' },
   { screen: 'state-your-ideas', part: /A video of the ceramic coat going on|Suggest an idea/, kind: 'box', why: 'behavior that had to stay', note: 'one line taller, and lower, by that line' },
