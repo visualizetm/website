@@ -122,7 +122,7 @@ function vzAppPreload() {
         const text = Object.entries(APP_FILES).map(([name, files]) => {
           const own = [...closure(files.map(of))].filter(f => !entry.has(f) && (name === 'core' || !core.has(f)));
           return `${name}=${own.map(short).join(' ')}`;
-        }).join(';');
+        }).concat(`entry=${[...entry].map(short).join(' ')}`).join(';');
         return html.replace('<meta name="vz-app-chunks" content="" />', `<meta name="vz-app-chunks" content="${text}" />`);
       },
     },
