@@ -158,6 +158,7 @@ Two people who had never seen the app were given a phone, the sample clients, an
 134. **Late and "due before launch" are never said together** on Money. With something late the line is only what is left.
 135. **The code page's box is lit white, not red,** before anything is typed. Red read as a mistake. A wrong code is still red.
 136. **Your own list on Home** reads "1 on your own list", because "1 left" beside "You're all caught up" said two things. "Add one" opens Add a task at once.
+137. **A step done in the same moment as an empty look** at what is still to be saved was not sent until the next page (seen on a computer, on Files): someone who closed the app there was asked to do it again. It goes out at once now. portal-tour-ui-test's back part holds it.
 
 ## The map
 
