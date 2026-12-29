@@ -341,6 +341,52 @@ export const SCREENS = [
       { ...base, id: 'mkt-portal-posts-failed', label: 'the posts did not load: what happened and Try again', path: '/app/posts', client: 'prtlTESTtoken0123456789abcd', needs: '.pl[data-page="posts"] .pa-error' },
     ];
   })(),
+  /* The walkthrough (src/clientapp/tour/): Damian and Sharon have finished theirs, so it opens again from You, which runs the same steps
+     and saves nothing. Each state is reached by its own taps, from the first; every answer in it is practice. */
+  ...(() => {
+    const base = { screen: 'Client portal, the walkthrough (marketing)', path: '/app/you', session: false, static: true, marketing: true, app: true, client: SAMPLE.damian };
+    const tap = (...sels) => async (p) => { for (const sel of sels) { const e = p.locator(`${sel}:visible`).first(); await e.waitFor({ timeout: 8000 }); await e.click({ timeout: 4000 }); await p.waitForTimeout(500); } }; // Next step takes no tap for its first 400ms
+    const write = (sel, text) => async (p) => { await p.locator(sel).last().fill(text, { timeout: 4000 }); };
+    const run = (...parts) => async (p) => { for (const f of parts) await f(p); };
+    const NEXT = '.tw-next'; const MENU = (id) => `:is(.sh-tab, .pa-side-tab)[data-tab="${id}"]`; const MSG = ':is(.pa-fab, .pa-side-msg)';
+    const card = run(async (p) => { await p.getByRole('button', { name: /^Show me around again/ }).first().click({ timeout: 8000 }); }, async (p) => { await p.waitForSelector('[data-tour="card"]', { timeout: 8000 }); });
+    const start = run(card, tap('[data-action="tour-start"]'));
+    const needs = run(start, tap('.tw-open', '.tw-got'));
+    const task = run(needs, tap(NEXT));
+    const added = run(task, tap('[data-action="task-add"]'), write('.pa-sheet input[type="text"]', 'Send Rob my logo'), tap('.pa-sheet [data-sheet="task-add"] > .v-btn'));
+    const ticked = run(added, tap('[data-task="practice-task"] .pa-task-hit'));
+    const approve = run(ticked, tap(NEXT));
+    const asked = run(approve, tap('.pl-approve', '.pl-next', '.pl-ask', '.pa-sheet .pl-reason', '.pa-sheet .pl-send-change'));
+    const idea = run(asked, tap(NEXT));
+    const told = run(idea, tap('.pl-suggest'), write('.pa-sheet .pl-idea-text', 'A before and after'), tap('.pa-sheet .pl-send-idea'));
+    const find = run(told, tap(NEXT));
+    const message = run(find, tap(MENU('files'), NEXT));
+    const wrote = run(message, tap(MSG), write('.pa-sheet textarea', 'Hi Rob'), tap('[data-action="send-message"]'));
+    const sharon = run(card, tap('[data-action="tour-start"]'));
+    return [
+      { ...base, id: 'mkt-portal-tour-card', label: 'Home: Complete these steps, the next thing quiet under it', act: card, needs: '.tw [data-action="tour-start"]' },
+      { ...base, id: 'mkt-portal-tour-skip', label: 'Skip the walkthrough, asked first', act: run(card, tap('[data-action="tour-skip"]')), needs: '.pa-dialog' },
+      { ...base, id: 'mkt-portal-tour-needs', label: 'step 2: the practice item on Home, its button ringed, the bar', act: start, needs: '.tw-coach[data-step="needs"]' },
+      { ...base, id: 'mkt-portal-tour-item', label: "step 2: the practice item's own screen", act: run(start, tap('.tw-open')), needs: '[data-tour="page"] .tw-got' },
+      { ...base, id: 'mkt-portal-tour-needs-done', label: 'step 2 done: why, Next step the one filled button', act: needs, needs: '.tw-coach[data-step="needs"] .tw-next' },
+      { ...base, id: 'mkt-portal-tour-task', label: 'step 3: Needs you, Add a task ringed', act: task, needs: '.tw-coach[data-step="task"]' },
+      { ...base, id: 'mkt-portal-tour-task-sheet', label: 'step 3: the Add a task sheet, says it is practice', act: run(task, tap('[data-action="task-add"]')), needs: '.pa-sheet .tw-pline' },
+      { ...base, id: 'mkt-portal-tour-task-tick', label: 'step 3: the practice task on their list, its box ringed', act: added, needs: '[data-task="practice-task"] .tw-tag' },
+      { ...base, id: 'mkt-portal-tour-paused', label: 'left after step 3: the card again, three done, Continue', act: run(ticked, tap('[data-action="tour-leave"]')), needs: '.tw-row.is-now[data-step="approve"]' },
+      { ...base, id: 'mkt-portal-tour-approve', label: 'step 4: a practice post, Approve ringed', act: approve, needs: '.tw-coach[data-step="approve"]' },
+      { ...base, id: 'mkt-portal-tour-approved', label: 'step 4: the practice post approved', act: run(approve, tap('.pl-approve')), needs: '.pl-approved[data-approved]' },
+      { ...base, id: 'mkt-portal-tour-change', label: 'step 4: what should change, says it is practice', act: run(approve, tap('.pl-approve', '.pl-next', '.pl-ask')), needs: '.pa-sheet .tw-pline' },
+      { ...base, id: 'mkt-portal-tour-approve-done', label: 'step 4 done: sent back, Next step where the bar was', act: asked, needs: '.tw-coach[data-step="approve"] .tw-next' },
+      { ...base, id: 'mkt-portal-tour-idea', label: 'step 5: Posts, Suggest an idea ringed', act: idea, needs: '.tw-coach[data-step="idea"]' },
+      { ...base, id: 'mkt-portal-tour-idea-sheet', label: 'step 5: the idea sheet, says it is practice', act: run(idea, tap('.pl-suggest')), needs: '.pa-sheet .tw-pline' },
+      { ...base, id: 'mkt-portal-tour-find', label: 'step 6: Money, the Files page ringed in the menu', act: find, needs: '.tw-coach[data-step="find"]' },
+      { ...base, id: 'mkt-portal-tour-message', label: 'step 7: Home, Message Rob ringed', act: message, needs: '.tw-coach[data-step="message"]' },
+      { ...base, id: 'mkt-portal-tour-message-sheet', label: 'step 7: the Message Rob sheet, says it is practice', act: run(message, tap(MSG)), needs: '.pa-sheet .tw-pline' },
+      { ...base, id: 'mkt-portal-tour-end', label: "You're all set: alerts and the Home Screen, Done", act: run(wrote, tap(NEXT)), needs: '[data-tour="end"]' },
+      { ...base, client: SAMPLE.sharon, id: 'mkt-portal-tour-switch', label: 'All businesses, step 2: the switcher ringed', act: sharon, needs: '.tw-coach[data-step="switch"]' },
+      { ...base, client: SAMPLE.sharon, id: 'mkt-portal-tour-switch-done', label: 'step 2 done: inside one business', act: run(sharon, tap(':is(.pa-top-switch, .pa-side-switch)'), async (p) => { await p.getByText('Thomas Trucking', { exact: true }).last().click({ timeout: 4000 }); }), needs: '.tw-coach[data-step="switch"] .tw-next' },
+    ];
+  })(),
   /* Every screen that opens over a page (src/clientapp/portal/routes.js): each its own path, with Back and its title in place of the
      menu. */
   ...[

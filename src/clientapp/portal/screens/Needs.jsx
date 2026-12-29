@@ -36,7 +36,7 @@ function TasksTip() {
 }
 
 export default function Needs() {
-  const { data, needs } = usePortal();
+  const { data, needs, tour } = usePortal();
   const paid = usePaid();
   if (paid) return <DoneScreen title={paid.title} line={paid.line} fresh />;
   const own = !data?.account;
@@ -46,7 +46,7 @@ export default function Needs() {
         : needs.length ? <Card as="section" className="pa-sec" aria-label={COPY.clientApp.portal.needsYou} data-section="needs"><ul className="pa-list nlist">{needs.map(n => <li key={`${n.biz || ''}-${n.id}`}><NeedRow item={n} /></li>)}</ul></Card>
           : <CaughtUp line={C.willShow} foot={false} />}
       {own && <><TasksTip /><TaskCards /></>}
-      {own && data?.layout && <>{YourRequests && <YourRequests />}{ThingsYouApproved && <ThingsYouApproved />}{YourAnswers && <YourAnswers />}</>}
+      {own && data?.layout && <>{YourRequests && <YourRequests primary={!tour?.filled} />}{ThingsYouApproved && <ThingsYouApproved />}{YourAnswers && <YourAnswers />}</>}
     </div>
   );
 }

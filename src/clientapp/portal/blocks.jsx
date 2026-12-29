@@ -190,7 +190,7 @@ function ButtonBlock({ b, primary }) {
     case 'link': return out(safeHref(b.url));
     case 'form': return tap(() => go(`/${formOf(b, data)?.kind === 'ask' ? 'ask' : 'forms'}/${b.ref}`), 'ClipboardCheck');
     case 'pay': return tap(() => openSheet('pay'), 'CreditCard01');
-    case 'message': return tap(() => openSheet('message'), 'MessageCircle01');
+    case 'message': return tap(() => openSheet('message', { real: true }), 'MessageCircle01'); // never the walkthrough's: that one is the red button
     case 'upload': return tap(() => openSheet('message', { text: C.fileAsk }), 'Upload01');
     case 'call': return <Button {...look} href={`tel:${phone}`} icon="Phone">{b.label}</Button>;
     case 'text': return <Button {...look} href={`sms:${phone}`} icon="MessageCircle01">{b.label}</Button>;

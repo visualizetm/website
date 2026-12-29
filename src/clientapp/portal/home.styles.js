@@ -143,6 +143,7 @@ export const homeStyles = `
   /* A computer: three columns, 16px apart, each item spanning its type's columns. A card keeps its own height, top aligned: a long
      form beside a short card never stretches the short one into an empty slab. */
   @media (min-width: 1024px) {
+    .pa-sec > .pa-task-add.v-btn { width: auto; justify-self: start; } /* as wide as its words, clear of the walkthrough's bar */
     /* Dense: a one column card rises into the gap a wider one before it left (Main's next call beside Needs you, above the
        businesses), so no row ends in a hole; reading and focus keep Rob's order (the markup). */
     .pa-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-flow: row dense; gap: 16px; }

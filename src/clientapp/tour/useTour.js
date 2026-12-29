@@ -139,10 +139,11 @@ export function useTour({ data, state, route, rel, tab, tabs, layout, bizId, rea
     tell({ t: 'replay', tour: r.data });
     goApp('/');
   }, [api, readOnly, goApp, reload, toast]);
-  /** Whether a sheet opened this very moment is the practice one: only from the step that asks for it. When unsure it is real. */
+  /** Whether a sheet opened this very moment is the practice one: only from the step that asks for it, and the message only from the red
+   *  button (any other one carries its own words, or says it is real). When unsure it is real. */
   const opens = useCallback((kind, opts = {}) => {
     const is = tourNow();
-    if (!now.current.active || is.learned) return false;
+    if (!now.current.active || is.learned || opts.real) return false;
     return (kind === 'message' && is.step === 'message' && !opts.text) || (kind === 'task' && is.step === 'task' && is.at === 0) || (kind === 'idea' && is.step === 'idea');
   }, []);
   /** The nth practice post is on screen. */

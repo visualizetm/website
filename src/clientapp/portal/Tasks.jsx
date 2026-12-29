@@ -117,7 +117,7 @@ export default function TaskCards() {
         </div>
         <p className="pa-line">{mine.length ? N.ownList : T.mineEmpty}</p>
         {mine.length > 0 && <MyTasks list={mine} label={N.yourTasks} onTicked={() => { ticked.current = true; }} onLeft={setLeftNow} />}
-        <Button full variant="secondary" icon="Plus" onClick={() => openSheet('task')} data-action="task-add">{T.add}</Button>
+        <Button full variant="secondary" icon="Plus" className="pa-task-add" onClick={() => openSheet('task')} data-action="task-add">{T.add}</Button>
       </Card>
       {tasks.rob.length > 0 && (
         <Card as="section" className="pa-sec" aria-labelledby="tk-rob-h" data-portal="rob-tasks">

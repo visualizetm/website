@@ -100,8 +100,8 @@ function useInView(selector, bar, where) {
       clearInterval(timer);
       if (stays(el)) return;
       const r = el.getBoundingClientRect(); const b = bar.current?.getBoundingClientRect();
-      const foot = b && r.right > b.left && r.left < b.right ? b.top - 12 : window.innerHeight - 12;
-      if (r.top < TOP || r.bottom > foot) el.scrollIntoView({ block: 'center', behavior: 'instant' });
+      const under = b && r.right > b.left && r.left < b.right && r.bottom > b.top - 12 && r.top < b.bottom; // below the bar is in sight
+      if (r.top < TOP || r.bottom > window.innerHeight || under) el.scrollIntoView({ block: 'center', behavior: 'instant' });
     };
     const timer = setInterval(look, 150);
     return () => clearInterval(timer);
@@ -155,7 +155,7 @@ export const tourStyles = `
   /* What says a thing is practice. */
   .tw-tag { flex: none; display: inline-flex; align-items: center; min-height: 24px; box-sizing: border-box; padding: 0 10px; border-radius: 12px; background: var(--v-surface-3); color: var(--v-text-2); font-size: var(--v-text-xs); line-height: var(--v-lh-xs); font-weight: var(--v-weight-semibold); white-space: nowrap; }
   .tw-pline { margin: 0 0 var(--v-space-2); font-size: var(--v-text-sm); line-height: var(--v-lh-sm); color: var(--v-text-2); text-align: center; }
-  .v-sheet.pa-sheet .v-sheet-foot:has(> .tw-pline) { display: grid; gap: 0; } /* over its button, not beside it */
+  .v-sheet-foot:has(> .tw-pline) { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; } /* over its button, not beside it */
   .tw-on { flex: none; color: var(--v-status-booked-text); }
 
   /* The bar: over the page, above the menu, or above a screen's own bar. */
