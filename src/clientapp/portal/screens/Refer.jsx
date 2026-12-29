@@ -4,6 +4,7 @@ import { safeHref } from '../../../lib/safeUrl';
 import { usePortal, copyText } from '../parts';
 import { ScreenHead } from '../pageParts';
 import { Gone } from './Gone';
+import '../../icons';
 
 /* Refer someone (/refer, under You): their own link, Copy my link, and Share, which opens the phone's own share sheet with my words
  * on it. A browser with no share sheet copies the words instead. */

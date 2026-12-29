@@ -7,6 +7,7 @@ import { usePortal, Part, Section, RowLink, TabEmpty, SegBar } from './parts';
 import { FoldCard, hasBlock, shortDay } from './pageParts';
 import { useFormsList } from '../forms/formsData';
 import YourRequests, { ThingsYouApproved, YourAnswers } from '../forms/YourRequests';
+import '../icons';
 
 /* Project (portal next, SPEC 6): where we are and what happens next, then Your requests, What you get, Your website, Concepts and
  * their page on my site, and, closed, Things you approved and Your answers. What waits for their yes is not here: it is the next

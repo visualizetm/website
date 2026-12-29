@@ -1,4 +1,4 @@
-import { Icon } from './icons';
+import { Icon } from './Icon';
 import Spinner from './Spinner';
 /**
  * Button.

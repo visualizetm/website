@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Icon } from './icons';
+import { Icon } from './Icon';
 import Badge from './Badge';
 /**
  * Tabs: underline style, scrolls sideways on narrow screens, arrow keys move.

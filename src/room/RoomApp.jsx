@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { uiStyles, ToastProvider, PageHeader, IconButton, Icon, useToast, useOnline } from '../ui';
+import { uiStyles, ToastProvider, PageHeader, IconButton, Icon, useToast, useOnline, ICONS, addIcons } from '../ui';
 import TabBar, { tabBarStyles } from '../shell/TabBar';
 import { topBarStyles } from '../shell/TopBar';
 import { shellFrameStyles } from '../shell/frame.styles';
@@ -25,6 +25,8 @@ import Booking, { Booked } from './Booking';
 import Callbacks from './Callbacks';
 import Summary from './Summary';
 import Me from './Me';
+
+addIcons(ICONS); // every icon there is, before anything here draws (src/ui/Icon.jsx)
 
 /* Billy's Call Room (part 1 of 2): its own app at /room on the admin host, its own lazy chunk, its own cookie (vz_caller).
  *

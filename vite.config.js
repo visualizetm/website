@@ -154,7 +154,9 @@ export default defineConfig({
           /* The small pieces half the site draws with, in one file (7 KB). Left to the chunk floor above, each was folded into some screen's
            * file, and the client's first page then waited for the forms' stylesheet, the share code and the public site's scroll
            * code to have a chevron: 10 KB and five files, on every host (portal next). */
-          if (/@untitled-ui.*\/(Image01|Edit02|ChevronDown|ChevronUp|ChevronRight|XClose|Check|Phone|Mail01|Package|CreditCard02|Send01|CheckCircle)\.js$|\/src\/(shared\/(color|portalCards)|lib\/linkSend|clientapp\/oldLinks|ui\/useMediaQuery)\.js$/.test(id)) return 'bits';
+          if (/@untitled-ui.*\/(Image01|Edit02|ChevronDown|ChevronUp|ChevronLeft|ChevronRight|XClose|Check|Phone|Mail01|Package|CreditCard02|Send01|CheckCircle|Star01|Calendar|Briefcase01|ArrowRight)\.js$|preload-helper|\/src\/marketing\/useHead\.js$|\/src\/(shared\/(color|portalCards)|lib\/linkSend|clientapp\/oldLinks|ui\/(useMediaQuery|motion))\.js$/.test(id)) return 'bits';
+          // The rest of what a client's first page draws comes with Icon.jsx, which names it, and the CRM and the Call Room draw it too.
+          if (/\/src\/ui\/Icon\.jsx$/.test(id)) return 'glyphs';
           return undefined;
         },
       },

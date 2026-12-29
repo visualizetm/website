@@ -1,4 +1,4 @@
-import { Icon } from './icons';
+import { Icon } from './Icon';
 import Button from './Button';
 /**
  * EmptyState: warm and specific. Say what will appear here and how to make it happen.

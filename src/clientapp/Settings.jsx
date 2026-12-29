@@ -5,6 +5,7 @@ import { CLIENT_COPY as COPY } from '../shared/clientCopy';
 import { appPath } from '../lib/adminPaths';
 import { appApi } from './appApi';
 import { pushSupported, needsHomeScreenForPush } from './device';
+import './icons';
 
 /* The app's own settings, for a client who has a planner and no portal (portal/screens/Settings.jsx is the same inside the portal):
  * who is signed in, where pings are turned on (the planner's Settings has the switch; an iPhone in Safari needs the Home Screen app

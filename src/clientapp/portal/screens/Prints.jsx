@@ -4,6 +4,7 @@ import { CLIENT_COPY as COPY } from '../../../shared/clientCopy';
 import { usePortal } from '../parts';
 import DoneScreen from '../DoneScreen';
 import { Gone } from './Gone';
+import '../../icons';
 
 /* Order more prints (/prints, under You): pick, Order, one yes, then thirty seconds to undo before it goes. The order that waits is
  * held here, outside the screen (decision 43): leaving Order more prints, or the whole page, still sends it, and an app closed inside

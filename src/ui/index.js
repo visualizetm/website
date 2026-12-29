@@ -78,7 +78,8 @@ import useOptimisticPatch from './useOptimisticPatch';
 import useMediaQuery, { DESKTOP_QUERY, HOVER_QUERY } from './useMediaQuery';
 import useFocusTrap from './useFocusTrap';
 import useScrollLock from './useScrollLock';
-import { Icon, ICONS, iconFor } from './icons';
+import { Icon, iconFor, addIcons, loadIcons } from './Icon';
+import { ICONS } from './icons';
 import { entryOf, toneOf, resolveSemantic, TONES } from './semantic';
 
 export const uiStyles = [
@@ -99,5 +100,5 @@ export {
   Sheet, FilterSheet, filterCount, HoldMenu, ListBar, LogoTile, Modal, ConfirmDialog, useConfirm, ToastProvider, ToastHost, useToast, Tooltip, Popover, Menu,
   SkeletonBlock, SkeletonText, SkeletonCircle, RecordSkeleton, Stagger, Reveal, ProgressRing, ProgressBar, Spinner, Logo, LogoSpinner, logoSrc, logoSize, LOGO_VARIANTS, durationMs, motionReduced,
   useDelayedLoading, useOptimisticPatch, useMediaQuery, DESKTOP_QUERY, HOVER_QUERY, useFocusTrap, useScrollLock, useRetry, useOnline,
-  Icon, ICONS, iconFor, entryOf, toneOf, resolveSemantic, TONES,
+  Icon, ICONS, iconFor, addIcons, loadIcons, entryOf, toneOf, resolveSemantic, TONES,
 };

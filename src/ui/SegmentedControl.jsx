@@ -1,4 +1,4 @@
-import { Icon } from './icons';
+import { Icon } from './Icon';
 /**
  * SegmentedControl: Kanban / Table, Week / Day. Radio semantics, arrow keys move.
  * @param {object} props

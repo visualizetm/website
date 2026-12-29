@@ -65,6 +65,7 @@ const W = COPY.clientApp.waits;
 /** Reads her app makes through the door's POST: in Rob's preview they answer { preview: true } with no toast. */
 const SILENT = new Set(['form_get', 'share_view_pin']);
 const LAST = memo('portal'); // the last answer per door, in memory: a repeat visit paints at once and reads again (never in Rob's preview)
+let begun = false; // the app has drawn a page since it was opened: from then on a page comes in, the first one is simply there
 const LAST_AT = memo('portal-at'); // when that answer was read, for the offline line
 /** The Main portal's door for a business read (?biz= dropped): the account's businesses for the sidebar. */
 const mainApiOf = (api) => api.replace(/([?&])biz=[^&]*&?/, '$1').replace(/[?&]$/, '');
@@ -175,6 +176,8 @@ function Portal({ api = '/api/portal', base = '', root = base, hasMain = false, 
   const asked = matchPortal(rel, { layout });
   const route = data && asked.page === 'posts' && !planner ? matchPortal('/', { layout }) : asked;
   const focused = route.focused;
+  const opening = useRef(begun ? null : route.replace || rel); if (opening.current !== (route.replace || rel)) opening.current = null;
+  useEffect(() => { begun = true; }, []);
   const tab = !data || tabs.some(t => t.id === route.page) ? route.page : tabs[0].id;
   const lTab = layout ? tabOf(layout, tab) : null;
   const atYou = YOU_SCREENS.includes(route.screen);
@@ -484,7 +487,7 @@ function Portal({ api = '/api/portal', base = '', root = base, hasMain = false, 
                 {pageLine && <p className={`pa-page-line${atHome ? ' pa-status' : ''}`}>{pageLine}</p>}
               </div>
             )}
-            {readOnly ? <div className="pa-screen">{body}</div> : <Reveal className="pa-screen">{body}</Reveal>}
+            {readOnly ? <div className="pa-screen">{body}</div> : <Reveal className="pa-screen" style={opening.current ? { animation: 'none' } : undefined}>{body}</Reveal>}
           </main>
           </BarSlotCtx.Provider>
           {focused && wide && barSlot}

@@ -8,7 +8,7 @@ import AdminHome from './AdminHome';
 import { rememberRecent } from '../lib/recents';
 import AdminNotifications from './AdminNotifications';
 import { invoiceRows, chipCount } from '../lib/invoiceList';
-import { uiStyles, ToastProvider, Card, Stack, Input, Button, Reveal, ErrorBoundary, Logo, LogoSpinner } from '../ui';
+import { uiStyles, ToastProvider, Card, Stack, Input, Button, Reveal, ErrorBoundary, Logo, LogoSpinner, ICONS, addIcons } from '../ui';
 import { wireClientLog } from '../shared/log';
 
 import AppShell, { shellStyles } from '../shell/AppShell';
@@ -46,6 +46,8 @@ import StickyComposer from '../components/StickyComposer';
 import { addTask, normalizeChecklists } from '../shared/taskRules';
 import { checklistsPatch } from '../lib/taskWrite';
 import { moveTargets } from '../lib/formMove';
+
+addIcons(ICONS); // every icon there is, before anything here draws (src/ui/Icon.jsx)
 
 /* Code split by screen (Prompt 15): the entry chunk is the shell plus the
  * Dashboard; every other screen is its own chunk, loaded on first visit.

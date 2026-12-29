@@ -12,6 +12,7 @@ import { chipWord } from './formsData';
 import { useFormState, FormSkeleton } from './formCore';
 import Fields, { useSections } from './Sections';
 import { formStyles } from './forms.styles';
+import '../icons';
 
 const FC = COPY.clientApp.form;
 const A = COPY.clientApp.asks;

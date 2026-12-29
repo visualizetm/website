@@ -8,6 +8,7 @@ import { memo } from '../memory';
 import { usePortal, copyText } from './parts';
 import { OpenTimes } from './CallCard';
 import { formStyles } from '../forms/forms.styles';
+import '../icons';
 
 /* The portal's sheets (portal next, SPEC sections 4 and 5): the kit's Sheet (drag to close, Escape, focus kept), never a back stack
  * entry. Each has one filled button.

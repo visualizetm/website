@@ -10,6 +10,7 @@ import ScreenBar from '../ScreenBar';
 import DoneScreen from '../DoneScreen';
 import Tip from '../Tip';
 import { Gone } from './Gone';
+import '../../icons';
 
 /* One question from Rob (/ask/<24 hex>, over the page they were on; docs/PORTAL-NEXT-DECISIONS.md, decision 24): the question as the
  * screen's heading, one box that saves as they type, Send to Rob in the frame's bar, then the Done screen. An ask that is not there

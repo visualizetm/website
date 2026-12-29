@@ -1,4 +1,4 @@
-import { Icon } from './icons';
+import { Icon } from './Icon';
 import { resolveSemantic } from './semantic';
 import { SkeletonBlock } from './Skeleton';
 /**

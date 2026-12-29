@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Icon } from './icons';
+import { Icon } from './Icon';
 import { durationMs } from './motion';
 /**
  * SwipeRow (CRM mobile revamp, milestone 5): a row with a fast action under each thumb direction, and a long press.
