@@ -13,8 +13,10 @@
  *   walked        the entry on the record and Back to it (and Back from a cold open); the meta line; the three views and their
  *                 counts; groups by checklist; the Filter sheet (Business, Whose, Show done); a search across every view and one
  *                 with no results naming it; From them (hers read only, Rob's own tickable); a switch on through the Who sheet as
- *                 Sharon (client true, share false) and as Me (client false, share true), then her app showing the first as a box
- *                 she can tick and the second read only under what Rob is on; off with no confirm and Undo putting it back; the
+ *                 Sharon (client true, share false) and as Me (client false, share true), then her app showing the first on the list
+ *                 of what needs her, its own screen with I did this (portal next, decision 23: what Rob gives her waits there, not
+ *                 as a box in her own list), and once she did it a ticked box in Your tasks, and the second read only under what
+ *                 Rob is on; off with no confirm and Undo putting it back; the
  *                 composer (one Portal checklist with the stable id portal, the task first in On their portal, the right
  *                 business); the mini preview moving on a computer; the HoldMenu on a long press and its visible twin, the row's
  *                 own menu; See what they see; the empty, no results and error (Retry) states.
@@ -308,21 +310,27 @@ for (const width of [390, 1440]) {
       await shot(p, 'preview', width);
     }
 
-    /* her app: the first as a box she can tick, the second read only */
+    /* her app: the first needs her and is hers to tick, the second read only */
     {
       const H = await herSession(width); const hp = H.page;
       await go(hp, `/app/b/${HOME}`); await hp.locator('.pa-root').first().waitFor({ timeout: 10000 }).catch(() => {}); await wait(hp, 1000);
-      await click(hp.locator('[data-portal="tasks-row"]'));
+      await click(hp.locator('[data-section="next"] [data-action="more"]'));
       await hp.locator('[data-portal="tasks"]').waitFor({ timeout: 8000 }).catch(() => {}); await wait(hp, 800);
       const scr = hp.locator('[data-portal="tasks"]');
-      const hersBox = scr.getByRole('checkbox', { name: /Order business cards/ });
-      ok(await count(hersBox) === 1 && await hersBox.first().getAttribute('aria-checked').catch(() => '') === 'false', 'in her app the task turned on as Sharon\'s is a box she can tick [her app]');
+      const hers = scr.locator('[data-section="needs"]').getByRole('button', { name: /Order business cards/ });
+      const box = scr.locator('[data-portal="my-tasks"]').getByRole('checkbox', { name: /Order business cards/ });
+      ok(await count(hers) === 1 && await count(box) === 0, 'in her app the task turned on as Sharon\'s is on the list of what needs her, once [her app]');
       const robList = hp.locator('[data-portal="rob-tasks"]');
       ok(/Write the about page copy/.test(await text(robList)) && await count(robList.getByRole('checkbox')) === 0 && await count(scr.getByRole('checkbox', { name: /Write the about page copy/ })) === 0, 'the one turned on as Rob\'s shows read only under what Rob is on [her app]');
       ok(!/Pick the truck wrap colours|Send the bakery menu/.test(await text(scr)), 'nothing that is not on her portal, and nothing of another client\'s [her app]');
       await shot(hp, 'her-tasks', width);
-      await click(hersBox); await wait(hp, 900);
+      await click(hers); await wait(hp, 900);
+      const did = hp.locator('[data-page="task"]').getByRole('button', { name: 'I did this' });
+      ok(await count(did) === 1 && /Order business cards/.test(await text(hp.locator('[data-page="task"]'))) && taskOf(HOME, 't3')?.done !== true, 'it opens as its own screen, hers to say done [her app]');
+      await click(did); await wait(hp, 900);
       ok(taskOf(HOME, 't3')?.done === true, 'and she ticks it through her door [her app]');
+      await click(hp.getByRole('button', { name: /^Back$/ })); await wait(hp, 900);
+      ok(await box.first().getAttribute('aria-checked').catch(() => '') === 'true' && await count(hers) === 0, 'after that it is a ticked box in Your tasks, and off the list of what needs her [her app]');
       ok(H.errors.length === 0, `no page errors in her app (${H.errors.join('; ').slice(0, 120)}) [her app]`);
       await H.ctx.close();
     }
