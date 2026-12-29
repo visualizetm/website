@@ -266,7 +266,7 @@ for (const width of [390, 1280]) {
     ok(await page.locator('.pa-quick').count() === 0 && await nextBtn.count() === 1 && await nextBtn.isEnabled().catch(() => false), `the preview draws the next thing with its one button, as the client sees it (${(await nextBtn.first().innerText().catch(() => 'no button')).trim()})`);
     await go(page, `${sample}/needs?bare=1`);
     await until(page, '[data-page="needs"] [data-section="needs"]');
-    await page.locator('[data-section="needs"]').getByRole('button', { name: /Business card/ }).first().click().catch(() => {});
+    await page.locator('[data-section="needs"]').getByRole('button', { name: /business card/i }).first().click().catch(() => {});
     ok(await until(page, '[data-page="approve"]') && await page.getByRole('button', { name: 'Approve', exact: true }).count() === 1 && await page.getByRole('button', { name: 'Ask for a change' }).count() === 1, "the preview's Needs you opens the approval on its own screen with Approve and Ask for a change, as the client sees it");
     await page.getByRole('button', { name: 'Approve', exact: true }).first().click().catch(() => {});
     await page.getByRole('button', { name: 'Yes, approve it' }).first().click({ timeout: 3000 }).catch(() => {});

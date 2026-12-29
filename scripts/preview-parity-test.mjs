@@ -99,12 +99,15 @@ _stores.call_leads[1].portal.layout = { tabs: [
   ] },
   { id: 'money', name: 'Money', icon: 'money', blocks: [{ id: 'p6', type: 'card', title: '', text: '', label: '', action: '', url: '', ref: 'invoices' }] },
 ] };
-/* Her tasks and the ones Rob shared, on both businesses. */
+/* Her tasks and the ones Rob shared, on both businesses. What Rob gave her waits in the list on Needs you and opens on its own screen;
+   what she wrote down herself (the list From Sharon) is a box under it. */
 _stores.call_leads[0].checklists = [{ id: 'pl', name: 'Getting started', items: [
   { id: 'pt1', text: 'Upload your license card', client: true }, { id: 'pt2', text: 'Send the insurance card', client: true },
-  { id: 'pr1', text: 'Set up the supervision page', share: true }] }];
+  { id: 'pr1', text: 'Set up the supervision page', share: true }] },
+  { id: 'fromclient', name: 'From Sharon', items: [{ id: 'pm1', text: 'Buy a tripod', client: true, addedBy: 'client' }] }];
 _stores.call_leads[1].checklists = [{ id: 'tl', name: 'Trucking', items: [
-  { id: 'tt1', text: 'Send me your DOT number', client: true }, { id: 'tr1', text: 'Order the trailer wrap', share: true }] }];
+  { id: 'tt1', text: 'Send me your DOT number', client: true }, { id: 'tr1', text: 'Order the trailer wrap', share: true }] },
+{ id: 'fromclient', name: 'From Sharon', items: [{ id: 'tm1', text: 'Wash the truck', client: true, addedBy: 'client' }] }];
 /* A delivered website (the review ask on Legacy and on Main) and the trucking project with Rob's own stage line. */
 _stores.call_leads[0].reviews = { visualize: { token: 'rvwPARITYlegacyaaaaaaaaa' } };
 _stores.projects.push({ _id: 'parityp1', leadId: HOME, name: 'Supervision site', kind: 'website', stage: 'delivered', createdAt: '2026-09-02T12:00:00.000Z', deliveredAt: '2026-12-12T17:00:00.000Z', invoices: [] });
@@ -125,7 +128,7 @@ if (!setupOk) { console.log('setup failed, nothing to compare'); finish(); }
 /* The portals and their tabs. Her paths sit under /app; the preview's under /admin/preview/portal/<home>, bare. */
 const PORTALS = pick('PARITY_PORTALS', [
   { id: 'main', her: '/app', pv: `/admin/preview/portal/${HOME}`, tabs: ['', '/needs', '/you'] },
-  { id: 'legacy', her: `/app/b/${HOME}`, pv: `/admin/preview/portal/${HOME}/b/${HOME}`, tabs: ['', '/project', '/money', '/files', '/tasks', '/updates', '/you', '/alerts', '/settings', '/review', `/forms/${intake?.id}`, `/forms/${askForm?.id}`] },
+  { id: 'legacy', her: `/app/b/${HOME}`, pv: `/admin/preview/portal/${HOME}/b/${HOME}`, tabs: ['', '/project', '/money', '/files', '/tasks', '/updates', '/you', '/alerts', '/settings', '/review', `/ask/${askForm?.id}`, `/forms/${intake?.id}`, `/forms/${askForm?.id}`] },
   { id: 'trucking', her: `/app/b/${TRUCK}`, pv: `/admin/preview/portal/${HOME}/b/${TRUCK}`, tabs: ['', '/t/money', '/tasks', '/you'] },
 ]);
 const DEVICES = pick('PARITY_DEVICES', [
@@ -311,7 +314,7 @@ for (const portal of PORTALS) {
     if (portal.id === 'legacy') {
       await go(P.page, bare(`${portal.pv}/needs`)); await settle(P.page); // Home draws the one next thing; everything waiting is on Needs you
       const t = await text(P.page.locator(ROOT));
-      ok(t.includes(ASK_Q) && t.includes(intake?.title || 'Brand intake') && /\b1 of \d+ answered\b/.test(t), `${tag}: the preview lists her forms: the ask, ${intake?.title} and 1 of n answered`);
+      ok(t.includes(ASK_Q) && t.toLowerCase().includes((intake?.title || 'Brand intake').toLowerCase()) && /\b1 of \d+ answered\b/.test(t), `${tag}: the preview lists her forms: the ask, ${intake?.title} and 1 of n answered`);
     }
     if (portal.id === 'trucking') {
       for (const [who, S, url] of [['hers', H, portal.her], ['the preview', P, bare(portal.pv)]]) {
@@ -353,6 +356,19 @@ for (const portal of PORTALS) {
       }
     }
     if (portal.id !== 'main') {
+      /* A task Rob gave her: its row on Needs you opens its own screen, and I did this there is the tick. */
+      const [taskId, taskText] = portal.id === 'legacy' ? ['pt1', 'Upload your license card'] : ['tt1', 'Send me your DOT number'];
+      await go(P.page, bare(portal.pv + '/tasks')); await settle(P.page);
+      await P.page.locator('[data-section="needs"]').getByRole('button', { name: new RegExp(taskText) }).first().click({ timeout: 3000 }).catch(() => {});
+      const did = P.page.locator(`[data-page="task"][data-task="${taskId}"] [data-action="did-this"]`);
+      await did.first().waitFor({ timeout: 5000 }).catch(() => {});
+      if (ok(await count(did) === 1, `${tag}: the preview's list opens the task Rob gave her, with I did this`)) {
+        await did.click({ timeout: 3000 }).catch(() => {});
+        ok(await toastFor(P.page, 'tick this task'), `${tag}: I did this shows "${TOAST('tick this task')}"`);
+        await P.page.waitForTimeout(600);
+        ok(await count(did) === 1, `${tag}: the task is still there after the toast`);
+        stats.taps++;
+      }
       await go(P.page, bare(portal.pv + '/tasks')); await settle(P.page);
       const box = P.page.locator('[data-portal="tasks"]').getByRole('checkbox').first();
       if (ok(await count(box) >= 1, `${tag}: the preview's Tasks screen draws her boxes`)) {

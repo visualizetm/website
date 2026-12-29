@@ -8,7 +8,8 @@
  * code changed shape, so update the cut; a cut that would change nothing fails the same way.
  *
  *   P1 control   a write control hidden in the preview again: Tasks' Add task behind `readOnly ? null :`
- *   P2 forms     her forms list turned off in the preview (useFormsList answers status 'off' when readOnly)
+ *   P2 forms     her forms list turned off in the preview (useFormsList answers status 'off' when readOnly): her question's screen
+ *                reads it
  *   P3 post      the preview's post() calling fetch (a write leaving the page) before it answers { preview: true }
  *   P4 projects  the Projects block back to a static ProgressBar per project (nothing to tap, no stages, no line)
  *
