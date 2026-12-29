@@ -228,8 +228,10 @@ export async function handler(req, res) {
   const token = home.portal.token; // the per client limiter keys and the unlock token: the account's, whichever business is open
   const b = req.body && typeof req.body === 'object' ? req.body : {};
   /* The portal builder: every read and action may name a business (biz) on this account; accountLead resolves it or it is the
-   * same 404 as a client with no portal. Every action below then runs on that business's own record. */
-  const biz = req.query?.biz !== undefined ? req.query.biz : b.biz;
+   * same 404 as a client with no portal. Every action below then runs on that business's own record. The address wins; an empty
+   * ?biz= names nothing, so the body's still counts and a write can never land on the home by a blank. */
+  const asked = req.query?.biz;
+  const biz = asked === undefined || asked === '' ? (b.biz ?? asked) : asked;
 
   if (req.method === 'GET') {
     if (req.query?.view === 'times') return times(db, token, res);

@@ -16,10 +16,20 @@ import { sendPush, sendClientPush } from './notify.js';
 import { adminOrigin } from './config.js';
 import { CLIENT_APP_BASE } from './portalModules.js';
 import { accountLead, shownBusinesses } from './portalAccount.js';
+import { appBase, deviceLeadId } from './clientDevices.js';
 import { layoutOf, sanitizeMain } from './portalBlocks.js';
 
 /* Swappable so a test can watch every push; nothing else sends from here. */
 export const formSenders = { rob: sendPush, client: sendClientPush };
+
+/** One push to a client about this business. It opens that business's own page (/b/<id> for a linked one), and it goes nowhere
+ *  while Rob keeps the business hidden from them: what it would open is not theirs to see yet. */
+export async function tellClient(db, leadId, path, message) {
+  const _id = idOf(leadId);
+  const lead = _id ? await db.collection('call_leads').findOne({ _id, deleted: { $ne: true } }, { projection: { _id: 1, 'portal.homeId': 1, 'portal.shown': 1 } }) : null;
+  if (!lead || !deviceLeadId(lead)) return null;
+  return formSenders.client(db, String(lead._id), { ...message, url: `${CLIENT_APP_BASE}${appBase(lead)}${path}` });
+}
 
 export const RESPONSES_PER_FORM = 200;
 export const oid = (v) => { if (v instanceof ObjectId) return v; try { return new ObjectId(String(v)); } catch { return null; } };
@@ -254,7 +264,7 @@ export async function setRequestStatus(db, responseId, requestId, body, now = Da
     const task = normalizeChecklists(lead.checklists).flatMap(l => l.items).find(t => t.id === next.taskId);
     if (task && task.done !== (next.status === 'done')) await db.collection('call_leads').updateOne({ _id: lead._id }, { $set: { checklists: setTaskDone(lead.checklists, next.taskId, next.status === 'done', now), updatedAt: new Date(now) } });
   }
-  if (next.status === 'need_info') { try { await formSenders.client(db, String(hit.response.leadId), { title: 'Rob has a question', body: 'Open the app to answer it.', url: `${CLIENT_APP_BASE}/project` }); } catch { /* the question is stored */ } }
+  if (next.status === 'need_info') { try { await tellClient(db, hit.response.leadId, '/project', { title: 'Rob has a question', body: 'Open the app to answer it.' }); } catch { /* the question is stored */ } }
   return { ok: true, request: next };
 }
 /** The client's reply (the door). Back to Working on it, and one push to Rob with no text. */
@@ -310,7 +320,7 @@ export async function formDueTick(db, now = Date.now()) {
     if (!f.dueAt || zoneDayKey(Date.parse(f.dueAt)) !== tomorrow) continue;
     const claim = await db.collection('forms').updateOne({ _id: f._id, dueRemindedAt: { $exists: false } }, { $set: { dueRemindedAt: new Date(now).toISOString() } });
     if (!claim.modifiedCount) continue;
-    try { await formSenders.client(db, String(f.leadId), { title: 'A form is due tomorrow', body: 'Open the app to finish it.', url: `${CLIENT_APP_BASE}/` }); sent++; } catch { /* stamped; never twice */ }
+    try { if (await tellClient(db, f.leadId, `/forms/${encodeURIComponent(String(f._id))}`, { title: 'A form is due tomorrow', body: 'Open the app to finish it.' }) !== null) sent++; } catch { /* stamped; never twice */ }
   }
   return sent;
 }
