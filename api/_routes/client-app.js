@@ -10,7 +10,7 @@ import { plannerRead, plannerLeadById, plannerMonth } from '../planner.js';
  *        is signed out on its next request. The client sets a new code from the link Rob sends. Answers the code's status
  *        (codeStatus: set, setAt, locked, lockedUntil, fails), never the hash, the salt or the version. Nothing sends.
  *   GET  /api/admin/client-app?view=portal&id=x[&biz=y] Rob's read only preview: exactly what the client's /api/portal answers,
- *   GET  /api/admin/client-app?view=planner&id=x&month=YYYY-MM   and /api/planner, for that client, read the same way and
+ *   GET  /api/admin/client-app?view=planner&id=x[&biz=y][&month=YYYY-MM][&post=z] and /api/planner, for that client, read the same way and
  *        stamping nothing (no view, no activity, no lastViewedAt, no paid thanks moved). No client cookie is ever made for Rob.
  *   GET  /api/admin/client-app?view=portal&part=forms|form|times&id=x[&biz=y][&form=f] the rest of her app's reads, the same way
  *        (preview exact job: formsHome, formView, open times; no limiter, no stamp).
@@ -47,9 +47,10 @@ export async function handler(req, res) {
       const answer = await portalAnswer(db, lead, req.query?.biz === undefined ? undefined : String(req.query.biz), { preview: true });
       return answer ? res.status(200).json(answer) : res.status(404).json({ error: 'not found' });
     }
-    const lead = await plannerLeadById(db, leadKey(id));
+    /* The planner's own rules for biz, the month and ?post=, the query handed over as it came. */
+    const lead = await plannerLeadById(db, leadKey(id), req.query?.biz);
     if (!lead) return res.status(404).json({ error: 'not found' });
-    return res.status(200).json(await plannerRead(db, lead, plannerMonth(req.query?.month), { preview: true }));
+    return res.status(200).json(await plannerRead(db, lead, await plannerMonth(db, lead, req.query), { preview: true }));
   }
   if (req.method === 'POST' && b.action === 'reset-code') {
     const id = idStr(b.id);
