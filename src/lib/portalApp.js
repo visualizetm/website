@@ -157,12 +157,16 @@ export function statusLine(byId = {}, next = nextUpFrom(byId)) {
   return byId.home?.status ? `${byId.home.status}.` : 'All set.';
 }
 
-/** The change sheet's areas: each pending approval by name, Website when a site change can be asked, and Something else. */
+/** An area's name on its chip: "Your business card" is "Business card" there, a name with nothing after its "Your" stays whole. */
+const areaName = (label) => { const t = String(label || '').replace(/^(your|the|my)\s+(?=\S)/i, ''); return t ? t[0].toUpperCase() + t.slice(1) : ''; };
+/** The change sheet's areas: each pending approval by name, Website when a site change can be asked, Posts when their posts are on, and
+ *  Something else. A change to one post is asked for on that post; this one is a message about posts in general. */
 export function changeAreas(byId = {}) {
   const out = [];
-  for (const a of Array.isArray(byId.approvals?.items) ? byId.approvals.items : []) if (a && a.status === 'pending') out.push({ id: `ap:${a.id}`, label: a.label, kind: 'approval', approvalId: a.id });
+  for (const a of Array.isArray(byId.approvals?.items) ? byId.approvals.items : []) if (a && a.status === 'pending') out.push({ id: `ap:${a.id}`, label: areaName(a.label), kind: 'approval', approvalId: a.id });
   if (byId.site_changes) out.push({ id: 'website', label: 'Website', kind: 'website', via: 'site_change' });
   else if (byId.progress?.site) out.push({ id: 'website', label: 'Website', kind: 'website', via: 'message' });
+  if (byId.planner) out.push({ id: 'posts', label: 'Posts', kind: 'posts', via: 'message' });
   out.push({ id: 'else', label: 'Something else', kind: 'else' });
   return out;
 }
@@ -384,8 +388,20 @@ const lowerFirst = (t) => (/^[A-Z][a-z]/.test(t) ? t[0].toLowerCase() + t.slice(
  *  too long for a button is "one more thing", never half a sentence. words is what needWords answers. */
 export function nextVerb(item, words) {
   const own = ['pay', 'review'].includes(item?.kind) || (item?.kind === 'posts' && /\d/.test(String(words?.verb || '')));
-  const t = item?.kind === 'ask' ? 'answer my question' : lowerFirst(String((own ? words?.verb : words?.title) || '').replace(/[.!]+$/, ''));
+  const t = item?.kind === 'ask' ? 'answer my question' : item?.kind === 'form' && Number(item.answered) > 0 ? 'finish your questions' : lowerFirst(String((own ? words?.verb : words?.title) || '').replace(/[.!]+$/, ''));
   return `Next: ${t && t.length <= 44 ? t : 'one more thing'}`;
+}
+
+/** One line of Latest from me as I would say it. The door builds its lines around the names I typed, so "I sent Your business card for
+ *  your OK." and "You approved Home page design." become "your business card" and "your home page design" (the name the ask itself
+ *  gives it), and money that landed gets a thank you. Any line that is not one of these is said as it came. */
+export function feedWords(e) {
+  const t = lineOf(e?.text);
+  const paid = /^Payment received: (\$[\d,.]*\d)\.$/.exec(t);
+  if (paid) return `I got your payment of ${paid[1]}. Thank you.`;
+  const said = /^(I sent|You approved|You asked for changes on) (.+?)( for your OK)?\.$/.exec(t);
+  const name = said && /^Approve (\S.*)$/.exec(needWords({ kind: 'approval', label: said[2] }).title);
+  return name ? `${said[1]} ${name[1]}${said[3] || ''}.` : t;
 }
 
 /** An approval's own name over its picture: "Approve your business card" says "Your business card". */
@@ -394,11 +410,11 @@ export const approvalName = (title) => { const t = String(title || '').replace(/
 export const approveAsk = (title) => { const t = String(title || '').replace(/[.!?]+$/, ''); return /^Approve\s+\S/.test(t) ? `${t}?` : 'Approve this one?'; };
 
 const DOING = new Set(['kickoff', 'design', 'build', 'delivery']); // the stages whose own line says what I am on
-/** What I am on now, for the caught up card: "I'm on round 2 of your changes now.", "I'm building it out." '' when the project is
+/** What I am on now, for the caught up card: "I'm on round 2 of your website changes now.", "I'm building it out." '' when the project is
  *  delivered, when the round is not counted yet and when the stage is not one I know: a line that is not true is not said. */
 export function doingLine(progress, revisions) {
   const stage = progress?.stage;
-  if (stage === 'revisions') { const used = Number(revisions?.used); return Number.isInteger(used) && used > 0 ? `I'm on round ${used} of your changes now.` : ''; }
+  if (stage === 'revisions') { const used = Number(revisions?.used); const site = (Array.isArray(progress.stages) ? progress.stages : []).some(s => s?.id === 'build') ? 'website ' : ''; return Number.isInteger(used) && used > 0 ? `I'm on round ${used} of your ${site}changes now.` : ''; } // only a website has pages to build
   const line = String(progress?.line || '').trim().replace(/[.\s]+$/, '');
   return DOING.has(stage) && line ? `${line}.` : '';
 }
@@ -414,11 +430,13 @@ export function payLine(pay, todayKey = '') {
   const when = !day ? (late ? 'Past due' : '') : late ? `Was due ${days === 0 ? 'today' : day}` : days === 0 ? 'Due today' : days === 1 ? 'Due tomorrow' : `Due ${day}`;
   return [payName(pay), when].filter(Boolean).map(t => `${t}.`).join(' ');
 }
-/** What a payment that just landed was, on a plan only: "That's 3 of 6.", and on the last one "That's all 6." */
-export function paidLine(pay) {
+/** What a payment that just landed was, on a plan only: "That's 3 of 6. The next one is $200 on Thu, Jan 28.", and on the last one
+ *  "That's all 6." The next one is said only when plan (the read that says it landed) names it: the one after this, with its day. */
+export function paidLine(pay, plan) {
   const n = Number(pay?.n); const of = Number(pay?.of);
   if (!Number.isInteger(n) || !Number.isInteger(of) || n < 1 || of < 2 || n > of) return '';
-  return n === of ? `That's all ${of}.` : `That's ${n} of ${of}.`;
+  const day = Number(plan?.n) === n + 1 && Number(plan?.of) === of && plan.nextAmountText ? dayWords(plan.nextDue) : '';
+  return n === of ? `That's all ${of}.` : `That's ${n} of ${of}.${day ? ` The next one is ${plan.nextAmountText} on ${day}.` : ''}`;
 }
 
 const theirs = (t) => t?.addedBy === 'client';

@@ -76,14 +76,15 @@ function ChangeSheet({ open, onClose, area: start = '', onSent }) {
   const [busy, setBusy] = useState(false);
   const a = areas.find(x => x.id === typed.area) || areas.find(x => x.id === start) || areas[0];
   const { text } = typed;
-  const max = a.kind === 'approval' ? NOTE_MAX : a.via === 'site_change' ? SITE_MAX : MESSAGE_MAX;
+  const about = a.via === 'message' ? `${a.label} change: ` : ''; // what a plain message says it is for
+  const max = a.kind === 'approval' ? NOTE_MAX : a.via === 'site_change' ? SITE_MAX : MESSAGE_MAX - about.length;
   const over = Math.max(0, text.trim().length - max); // written for a longer one, then moved to a shorter: said, never cut
   const round = a.kind === 'approval' ? roundLine(byId.revisions) : '';
   const send = async () => {
     const t = text.trim(); if (!t || over || busy) return;
     const body = a.kind === 'approval' ? { action: 'approve', id: a.approvalId, decision: 'changes', note: t }
       : a.via === 'site_change' ? { action: 'site_change', text: t, image: '' }
-      : { action: 'message', text: a.kind === 'website' ? `Website change: ${t}`.slice(0, MESSAGE_MAX) : t };
+      : { action: 'message', text: `${about}${t}` };
     setBusy(true); const r = await post(body); setBusy(false);
     if (r.preview || r.status === 401) return;
     if (!r.ok) { toast.error(r.status === 429 && a.kind === 'approval' ? N.tooManyAnswers : failLine(r)); if (r.status === 409 || r.status === 404) { onClose(); reload(); } return; }
@@ -160,8 +161,8 @@ const PAID = memo('paid');
 const TRY_MS = 30 * 60e3;
 const AGAIN = [0, 5e3, 15e3];
 function usePaidLanding(atPay, onClose) {
-  const { door, api, client, screen, reload, go } = usePortal();
-  const calm = atPay || !screen || screen === 'needs';
+  const { door, byId, api, client, screen, reload, go } = usePortal();
+  const calm = atPay || !screen || screen === 'home' || screen === 'needs'; // never over something they are in the middle of
   useEffect(() => {
     let timers = [];
     const stop = () => { timers.forEach(clearTimeout); timers = []; };
@@ -183,7 +184,7 @@ function usePaidLanding(atPay, onClose) {
     if (!door?.paid || !tried || tried.api !== api || tried.door === door) return;
     PAID.delete('tried');
     if (!calm) return;
-    PAID.set('done', { title: N.paid(String(client?.firstName || '').trim()), line: tried.line });
+    PAID.set('done', { title: N.paid(String(client?.firstName || '').trim()), line: paidLine(tried.pay, byId.plan) });
     onClose(); go('/needs');
   }, [door]); // eslint-disable-line react-hooks/exhaustive-deps
 }
@@ -197,7 +198,7 @@ function PaySheet({ open, onClose, invoice }) {
   /* Rob's preview: a pay link is a write, so it shows the pay toast and never opens (a middle click included). */
   const payLink = inert ? { onClick: (e) => { e.preventDefault(); inert('pay'); }, onAuxClick: (e) => e.preventDefault() } : {};
   const line = invoice || byId.pay || null;
-  const tried = () => { PAID.set('tried', { api, door, at: Date.now(), line: paidLine(line) }); PAID.set('ready', true); };
+  const tried = () => { PAID.set('tried', { api, door, at: Date.now(), pay: line }); PAID.set('ready', true); };
   /* Zelle (portal UX fixes): Copy amount, and the note that lets me match the payment to the business. */
   const short = line?.short || data?.look?.short || client?.business || 'Your business';
   const zelleNote = C.zelleNote(short, /deposit/i.test(String(line?.label || '')) ? 'deposit' : 'invoice');

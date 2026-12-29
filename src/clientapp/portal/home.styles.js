@@ -47,7 +47,10 @@ export const homeStyles = `
   /* What they read or tap on these screens and in the sheets: 17, and 15 under it. */
   .pa-root :is(.hm, .hm-t, .dn) .pa-row-title, .pa-sheet .pa-row-title, .pa-sheet .fm-opt-text { font-size: var(--v-text-md); line-height: var(--v-lh-md); }
   .pa-root :is(.hm, .hm-t, .dn) .pa-row-line, .pa-sheet .pa-row-line { font-size: var(--v-text-sm); line-height: var(--v-lh-sm); }
-  .pa-root :is(.hm, .hm-t, .dn) .pa-sec, .pa-root .pa-sec.hm-t { padding: var(--v-space-4); }
+  .pa-root :is(.hm, .hm-t, .dn) .pa-sec:not(.nx), .pa-root .pa-sec.hm-t { padding: var(--v-space-4); gap: var(--v-space-4); } /* said here, because the kit's own sheet is drawn after this one */
+  /* An icon beside words keeps its shape however long they are; in a button and a row here it is 16. */
+  .pa-root :is(.hm, .hm-t, .dn, [data-page]), .v-sheet.pa-sheet { --v-icon-sm: 16px; }
+  .pa-root :is(.hm, .hm-t) :is(.pa-row, .pa-task-box) > svg, .v-sheet.pa-sheet .v-btn svg { flex: none; }
   .pa-root .lead { margin: 0; font-size: var(--v-text-md); line-height: var(--v-lh-md); color: var(--v-text-2); text-wrap: pretty; overflow-wrap: anywhere; }
   .pa-root .lead.is-late { color: var(--v-status-danger-text); }
   .pa-root .big-t { margin: 0; font-family: var(--v-font-display); font-size: var(--v-text-2xl); line-height: var(--v-lh-2xl); letter-spacing: var(--v-ls-2xl); font-weight: var(--v-weight-bold); color: var(--v-text); text-wrap: balance; overflow-wrap: anywhere; }
@@ -75,6 +78,7 @@ export const homeStyles = `
   /* Nothing waits. */
   .cu { display: flex; align-items: flex-start; gap: var(--v-space-4); }
   .cu > div { min-width: 0; }
+  .pa-root :is(.hm, .hm-t) .pa-sec.cu-card:has(> .nx-more) { gap: 0; padding-bottom: var(--v-space-2); } /* Your tasks sits in it the way the way to the rest sits in the card above */
   .pa-root .pa-ftile.cu-i { width: 44px; height: 44px; border-radius: 14px; }
   .cu .pa-line { margin-top: var(--v-space-1); }
 
@@ -100,8 +104,8 @@ export const homeStyles = `
 
   /* What an approval and a task are, and the picture at its own shape: a 16 by 10 place holds it until it is there. */
   .ap-h { display: grid; gap: var(--v-space-2); }
-  .pa-root .ap-art { margin: 0; border-radius: 20px; overflow: hidden; background: var(--v-surface-1); aspect-ratio: 16 / 10; }
-  .pa-root .ap-art.is-in { aspect-ratio: auto; }
+  .pa-root [data-page] .pa-art.ap-art { margin: 0; border-radius: 20px; overflow: hidden; background: var(--v-surface-1); aspect-ratio: 16 / 10; }
+  .pa-root [data-page] .pa-art.ap-art.is-in { aspect-ratio: auto; }
   .ap-art img { display: block; position: static; width: 100%; height: auto; }
 
   /* Done. */
@@ -110,11 +114,14 @@ export const homeStyles = `
   .dn-i { width: 64px; height: 64px; margin-bottom: var(--v-space-3); border-radius: 20px; display: grid; place-items: center; background: var(--v-status-booked-soft); color: var(--v-status-booked-text); }
   .pingrow { display: flex; align-items: center; gap: var(--v-space-3); }
 
-  /* Our call: the time and what it runs on as one thing; the open times under their line. */
-  .cl-when { display: grid; gap: var(--v-space-1); }
+  /* Our call: what it runs on and when Join opens as one thing; the open times under their line. */
+  .cl-line { display: grid; gap: var(--v-space-1); }
   .cl-times { display: grid; gap: var(--v-space-3); }
 
-  /* The sheets: one button the whole width at the foot, on a computer as on a phone. */
+  /* The sheets: one button the whole width at the foot, on a computer as on a phone. There the box has its own edge and no line
+     under its name. */
+  .v-sheet.pa-sheet.v-sheet--side.v-sheet--side { border: 1px solid var(--v-border-strong); border-bottom: 0; border-radius: 24px; }
+  .v-sheet.pa-sheet.v-sheet--side .v-sheet-head { border-bottom: 0; padding-top: var(--v-space-3); }
   .v-sheet.pa-sheet .v-sheet-foot > .v-btn { flex: 1 1 auto; }
 
   /* A business card: its tile and the arrow on top, the name and status, then what waits there in words. */

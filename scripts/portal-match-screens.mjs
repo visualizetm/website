@@ -38,10 +38,14 @@ const nothingWaiting = (stores) => {
   for (const p of stores.projects) if (p.leadId === damian.lead) for (const v of p.invoices) if (v.dueAt.slice(0, 10) <= '2026-12-28' && v.status !== 'paid') Object.assign(v, { status: 'paid', paidAt: at });
   for (const f of stores.forms) if (f.leadId === damian.lead && f.mode === 'collect') f.status = 'answered'; for (const r of stores.form_responses) if (r.leadId === damian.lead && r.draft) Object.assign(r, { draft: false, submittedAt: at });
   for (const p of stores.posts) if (p.leadId === damian.lead && p.status === 'review') Object.assign(p, { status: 'approved', approvedAt: at, decidedAt: at });
-  for (const l of stores.call_leads) if (l._id === damian.lead) { for (const a of l.portal.approvals) if (a.status === 'pending') Object.assign(a, { status: 'approved', respondedAt: at }); for (const c of l.checklists) if (c.id === 'photos') for (const t of c.items) Object.assign(t, { done: true, doneAt: at }); }
+  for (const l of stores.call_leads) if (l._id === damian.lead) { l.portal.lastPaidSeenAt = at; for (const a of l.portal.approvals) if (a.status === 'pending') Object.assign(a, { status: 'approved', respondedAt: at }); for (const c of l.checklists) if (c.id === 'photos') for (const t of c.items) Object.assign(t, { done: true, doneAt: at }); }
 };
 const noCode = (stores) => { for (const l of stores.call_leads) if (l._id === damian.lead) delete l.portal.code; };
-const paid = (stores) => { for (const p of stores.projects) if (p.leadId === damian.lead) for (const v of p.invoices) if (v.label === 'Payment 3 of 6') Object.assign(v, { status: 'paid', paidAt: at }); };
+/* The payment lands while they are in the app: it reads as paid from the moment they tick their own task, which is what makes the app read the door again. */
+const paidLater = (stores) => {
+  const went = () => stores.call_leads.some(l => l._id === damian.lead && l.checklists.some(c => c.items.some(t => t.id === 'm1' && t.done)));
+  for (const p of stores.projects) if (p.leadId === damian.lead) for (const v of p.invoices) if (v.label === 'Payment 3 of 6') { const was = v.status; Object.defineProperties(v, { status: { enumerable: true, get: () => (went() ? 'paid' : was) }, paidAt: { enumerable: true, get: () => (went() ? at : '') } }); }
+};
 
 export const SCREENS = [
   /* Home and what opens over it (milestone 4). */
@@ -57,7 +61,7 @@ export const SCREENS = [
   phone('state-approve-confirm', 4, '/needs', [tap('Approve your business card'), tap('Approve')]),
   phone('3e-Questions', 4, `/forms/${damian.form}`),
   phone('3e-Questions-scrolled', 4, `/forms/${damian.form}`, [bottom], { from: 'phone/3e-Questions', sameAs: 'phone/3e-Questions' }),
-  phone('3f-Finished', 4, '/?paid=1', [], { serve: { data: paid }, wait: 'Paid. Thank you' }), // where they land after paying is milestone 4's to name
+  phone('3f-Finished', 4, '/', [tap('Pay $200'), tap('Pay with card or Apple Pay'), tap('Close'), tap('4 more things'), tick('Pick a photo for the About page'), tap('Back')], { serve: { data: paidLater } }), // the card's page opens in its own tab; the read that says it landed opens Done (decision 65)
   phone('3g-CaughtUp', 4, '/', [], { serve: { data: nothingWaiting }, wait: "You're all caught up" }),
   phone('5f-Message', 4, '/', [tap('Message Rob')]),
   phone('6a-TwoBusinesses', 4, '/', [], { account: 'sharon' }),
@@ -150,10 +154,30 @@ export const SCREENS = [
   computer('walk-4-post', 8, '/', [tap('Add task'), tick('Send Rob my logo'), tap('Next step')], { serve: first, from: 'computer/walk-3-sheet' }),
 ];
 
+/* The two reasons, and the parts that only moved because of one of the lines above them. */
+const SENT = 'the server does not send it'; const STAYS = 'behavior that had to stay';
+const POSTS_UP = 'when I put posts up is stored and not sent, so Latest from me starts with the approval I sent (docs/PORTAL-NEXT-DECISIONS.md, Left out of Latest from me)';
+const homeOf = [
+  { screen: ['3a-Home', '1a-Computer'], part: '"I put 3 new posts up for you to look at."', kind: 'words', why: SENT, note: POSTS_UP },
+  { screen: '3g-CaughtUp', part: /I put 3 new posts up|You approved your business card/, kind: ['missing', 'extra', 'words', 'box'], why: SENT, note: `${POSTS_UP}; with nothing waiting it is their own yes, on the day they gave it` },
+  { screen: '3g-CaughtUp', part: '"Dec 27"', kind: 'words', why: SENT, note: 'the day of that line' },
+  { screen: '3g-CaughtUp', part: /^(button |icon in )?"(Your tasks|1 left)/, kind: 'extra', why: STAYS, note: 'decision 20: with nothing waiting the card still leads to their own list' },
+  { screen: '3g-CaughtUp', part: /You're all caught up|Project|Revisions|Step 3 of 6|Our call|Thu, 3:00 PM|Dec 31|Posts|going out|This week|Latest from me|See all|Dec 27/, kind: 'box', why: STAYS, note: 'lower by the row to their own list (decision 20); 3a measures the same cards in their places' },
+  { screen: ['3c-Pay', 'state-pay'], part: 'in the note so I can match it.', kind: ['words', 'box'], why: SENT, note: 'the note says the business by its full name; a short name for it is not sent (it is said when the page has one)' },
+  { screen: 'state-our-call', part: '"Join opens 10 minutes before."', kind: 'extra', why: STAYS, note: 'decision 28: why there is no Join yet' },
+  { screen: 'state-our-call', part: /"Our next call"|"Add to calendar"|"Need another time\? Message me"/, kind: 'box', why: STAYS, note: 'lower by that line' },
+  { screen: '3b-Needs', part: /"Then I print it"|"To finish your Services page"/, kind: 'missing', why: SENT, note: 'why it waits is not sent (decision 74)' },
+  { screen: '3b-Needs', part: /Payment 3 of 6 is due today|Approve your business card|Send me the photos|Your tasks|1 left|Your own list|Pick a photo|Due Wed, Dec 30|Tell the crew|Add a task/, kind: 'box', why: SENT, note: 'higher by the two lines that are not sent' },
+  { screen: '3d-Approve', part: /^"Check the name and number/, kind: 'missing', why: SENT, note: 'what happens after a yes is not sent (decision 74)' },
+  { screen: '3d-Approve', part: /after "Check the name and number|"Front"|"Back"/, kind: 'box', why: SENT, note: 'higher by that line' },
+  { screen: 'state-latest-from-me', part: /I finished your logo files|I got your payment of \$100|I started your website|Nov 28|is delivered|for your OK|You approved your logo|Dec 11/, kind: ['missing', 'extra'], why: SENT, note: 'five lines are sent, newest first; files have no day of their own, so older lines are the ones left out' },
+  { screen: 'state-latest-from-me', part: /I put 3 new posts up|You approved the home page design|Dec (15|18)/, kind: ['words', 'box'], why: SENT, note: POSTS_UP },
+];
+
 /* THE DIFFERENCES THAT ARE ALLOWED, printed on every run. One line each:
  *   { screen: '4a' (or ['4a', '1b-ComputerPosts'], or '*'), part: 'words of the part' (or a pattern), kind: 'missing' (or a list, or left out
  *     for any), why: 'the server does not send it' or 'behavior that had to stay', note: 'which fact, or which behavior' }
  * Any other reason, or none, fails the run. A line nothing needed says so, and goes. What the server does not send is listed in the
  * header of scripts/portal-accounts.mjs (a post's title, an approval's why, a file's type and date, an idea's planned day).
- * Empty on purpose: a line is added by the milestone that built the screen and can say why. */
-export const EXCEPT = [];
+ * A line is added by the milestone that built the screen and can say why: Home and what opens over it is homeOf, above. */
+export const EXCEPT = [...homeOf];

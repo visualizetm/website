@@ -110,7 +110,7 @@ function damian(stores, base, name) {
     ],
     portal: portal(token, {
       approvals: [
-        { id: 'card', label: 'Your business card', url: pic('cardf.jpg'), back: pic('cardb.jpg'), status: 'pending', note: '', requestedAt: at('2026-12-26'), respondedAt: '' },
+        { id: 'card', label: 'Your business card', url: pic('cardf.jpg'), back: pic('cardb.jpg'), status: 'pending', note: '', requestedAt: at('2026-12-27', '15:00'), respondedAt: '' },
         { id: 'home', label: 'Home page design', url: pic('site.jpg'), back: '', status: 'approved', note: '', requestedAt: at('2026-12-17'), respondedAt: at('2026-12-18') },
         { id: 'logo', label: 'Logo, final', url: pic('logo.png'), back: '', status: 'approved', note: '', requestedAt: at('2026-12-10'), respondedAt: at('2026-12-11') }],
       documents: [

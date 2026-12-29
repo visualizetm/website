@@ -64,13 +64,13 @@ export default function CallCard({ inPlace = false }) {
   return (
     <Section id="call" title={C.ourCall} mod={['meetings', 'book']} className="pa-call">
       {meet?.biz && <p className="pa-meet-biz" data-biz={meet.biz}><BizBadge look={{ initials: meet.initials, color: meet.color }} size={24} /><span>{meet.short}</span></p>}
-      {meet && <div className="cl-when"><p className="pa-call-when" data-call-when="true">{card.when}</p><p className="pa-line" data-phone={meet.phoneCall ? 'true' : undefined} data-call-line="true">{card.line}</p></div>}
+      {meet && <p className="pa-call-when" data-call-when="true">{card.when}</p>}
+      {meet && <div className="cl-line"><p className="pa-line" data-phone={meet.phoneCall ? 'true' : undefined} data-call-line="true">{card.line}</p>{card.join && !card.joinOpen && card.phase === 'early' && <p className="pa-line" id="pa-join-note" data-join-note="true">{C.joinSoon}</p>}</div>}
       {!meet && !asked && !times && <p className="pa-line">{C.noCall}</p>}
       {asked && <p className="pa-line" data-request="true">{C.asked(callTime(asked))}</p>}
       {meet ? (
         <div className="stackb" data-call-phase={card.phase}>
           {card.join && card.joinOpen && <span className="pa-bp" style={bpStyle(meet.color ? brandPrimary(meet.color) : '')}><Button size="lg" full variant={variant} href={meet.join} target="_blank" rel="noreferrer" data-action="join">{joinLabel(card.kind)}</Button></span>}
-          {card.join && !card.joinOpen && card.phase === 'early' && <p className="pa-line" id="pa-join-note" data-join-note="true">{C.joinSoon}</p>}
           {(card.phase === 'early' || card.phase === 'live') && <Button full variant="secondary" icon="Calendar" onClick={() => { if (saveIcs(meet)) toast.success(C.calendarAdded); }} className="pa-ics" data-action="ics">{C.addCalendar}</Button>}
           {card.another && <Button full variant="ghost" onClick={() => openSheet('message', { text: P.anotherTimeText })} data-action="another-time">{P.anotherTime}</Button>}
         </div>

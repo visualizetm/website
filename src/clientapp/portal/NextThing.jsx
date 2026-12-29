@@ -2,7 +2,7 @@ import { useContext } from 'react';
 import { Button, Card, Icon } from '../../ui';
 import { COPY } from '../../shared/copy';
 import { needWords, moreLine, newYorkDay } from '../../shared/portalNeeds';
-import { brandPrimary, callNext, doingLine, homeCards, needIcon, needPath, ownTasks, shortDate } from '../../lib/portalApp';
+import { brandPrimary, callNext, doingLine, feedWords, homeCards, needIcon, needPath, ownTasks, shortDate } from '../../lib/portalApp';
 import { memo } from '../memory';
 import { usePortal, usePrimary, OverrideCtx, BizBadge, SegBar, bpStyle } from './parts';
 import { useCall } from './CallCard';
@@ -50,7 +50,7 @@ export function NeedRow({ item }) {
     <button type="button" className="pa-row nrow" onClick={() => open(item)} data-need={item.kind} data-biz={item.biz || undefined}>
       <Mark item={item} />
       <span className="pa-row-text"><span className="pa-row-title">{w.title}</span>{w.line && <span className={`pa-row-line${w.late ? ' is-late' : ''}`}>{w.line}</span>}</span>
-      <Icon icon="ChevronRight" size="var(--v-icon-sm)" className="pa-chev" />
+      <Icon icon="ChevronRight" size="var(--v-icon-md)" className="pa-chev" />
     </button>
   );
 }
@@ -68,7 +68,7 @@ function TasksRow() {
     <button type="button" className="pa-row nx-more" onClick={() => go('/needs')} data-portal="tasks-row">
       <span className="pa-row-text"><span className="pa-row-title">{C.yourTasks}</span></span>
       {mine && <span className="pa-row-line pa-num">{left ? C.tasksLeft(left) : C.addOne}</span>}
-      <Icon icon="ChevronRight" size="var(--v-icon-sm)" className="pa-chev" />
+      <Icon icon="ChevronRight" size="var(--v-icon-md)" className="pa-chev" />
     </button>
   );
 }
@@ -125,7 +125,7 @@ export default function NextThing({ items, quiet = false }) {
             : <Button size="lg" full variant="secondary" onClick={toCall} data-action="call">{C.openCall}</Button>}
       </span>
       {more > 0 ? (
-        <button type="button" className="pa-row nx-more" onClick={() => go('/needs')} data-action="more"><span className="pa-row-text"><span className="pa-row-title">{moreLine(more)}</span></span><Icon icon="ChevronRight" size="var(--v-icon-sm)" className="pa-chev" /></button>
+        <button type="button" className="pa-row nx-more" onClick={() => go('/needs')} data-action="more"><span className="pa-row-text"><span className="pa-row-title">{moreLine(more)}</span></span><Icon icon="ChevronRight" size="var(--v-icon-md)" className="pa-chev" /></button>
       ) : <><TasksRow /><span className="nx-pad" aria-hidden="true" /></>}
     </Card>
   );
@@ -161,7 +161,7 @@ export function LatestFromMe() {
   return (
     <Card as="section" className="pa-sec" aria-labelledby="pa-latest-h" data-section="feed">
       <div className="pa-sec-head"><h2 className="pa-sec-h" id="pa-latest-h">{C.latest}</h2><button type="button" className="qlink qlink--end" onClick={() => go('/updates')} data-action="see-all">{C.seeAll}</button></div>
-      <div className="lt"><p className="lt-t">{top.text}</p>{shortDate(top.at) && <p className="lt-at pa-num">{shortDate(top.at)}</p>}</div>
+      <div className="lt"><p className="lt-t">{feedWords(top)}</p>{shortDate(top.at) && <p className="lt-at pa-num">{shortDate(top.at)}</p>}</div>
     </Card>
   );
 }

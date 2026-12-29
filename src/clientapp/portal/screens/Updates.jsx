@@ -1,6 +1,6 @@
 import { Card } from '../../../ui';
 import { COPY } from '../../../shared/copy';
-import { shortDate } from '../../../lib/portalApp';
+import { feedWords, shortDate } from '../../../lib/portalApp';
 import { usePortal, EmptyLine } from '../parts';
 import { PartFailed } from '../NextThing';
 
@@ -13,7 +13,7 @@ export default function Updates() {
   return (
     <Card as="section" className="pa-sec hm-t" aria-label={C.everything} data-section="feed">
       {feed.length
-        ? <ul className="pa-feed">{feed.map(e => <li key={e.id} className="pa-feed-i"><span className="pa-dot" aria-hidden="true" /><span className="pa-feed-text">{e.text}</span><span className="pa-feed-at">{shortDate(e.at)}</span></li>)}</ul>
+        ? <ul className="pa-feed">{feed.map(e => <li key={e.id} className="pa-feed-i"><span className="pa-dot" aria-hidden="true" /><span className="pa-feed-text">{feedWords(e)}</span><span className="pa-feed-at">{shortDate(e.at)}</span></li>)}</ul>
         : <EmptyLine icon="MessageCircle01" line={C.noUpdates} />}
     </Card>
   );

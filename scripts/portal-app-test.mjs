@@ -70,6 +70,7 @@ eq(L.doneLine([{ done: true }, { done: false }, { done: true }]), '2 of 3 done',
 console.log('4. Ask for a change: the areas, and the round line.');
 eq(L.changeAreas(byId).map(a => a.id), ['ap:a1', 'else'], 'a pending approval by name, then Something else');
 eq(L.changeAreas({ site_changes: {} }).map(a => `${a.id}:${a.via || ''}`), ['website:site_change', 'else:'], 'Website goes through the site change door on Site Care');
+eq(L.changeAreas({ approvals: { items: [{ id: 'c', status: 'pending', label: 'Your business card' }, { id: 'd', status: 'pending', label: 'the menu' }, { id: 'e', status: 'pending', label: 'Your' }] }, site_changes: {}, planner: {} }).map(a => `${a.label}:${a.via || a.kind}`), ['Business card:approval', 'Menu:approval', 'Your:approval', 'Website:site_change', 'Posts:message', 'Something else:else'], 'the chips say the thing itself, and Posts is one when their posts are on');
 eq(L.changeAreas({ progress: { site: { url: 'https://x.example' } } }).map(a => `${a.id}:${a.via || ''}`), ['website:message', 'else:'], 'a live site without Site Care asks as a message');
 eq(L.roundLine({ used: 1, max: 2 }), 'This starts round 2 of 2.', 'the round line');
 eq(L.roundLine({ used: 2, max: 2 }), '', 'no rounds left, no line');
@@ -460,7 +461,8 @@ console.log('20. What opens over Home: the icon and the path of each thing, the 
 
   const next = (it) => { const v = L.nextVerb(it, words(it)); said.push(v); return v; };
   eq(next({ kind: 'pay', label: 'Payment 3 of 6', amountText: '$200', n: 3, of: 6, due: '2026-12-28' }), 'Next: pay $200', 'the Done button says the amount');
-  eq([next({ kind: 'posts', count: 3 }), next({ kind: 'approval', label: 'Business card' }), next({ kind: 'form', label: 'Business questions', answered: 5, total: 12 })], ['Next: review 3 posts', 'Next: approve your business card', 'Next: finish your business questions'], 'and what the next thing is, in the middle of a line');
+  eq([next({ kind: 'posts', count: 3 }), next({ kind: 'approval', label: 'Business card' }), next({ kind: 'form', label: 'Business questions', answered: 5, total: 12 })], ['Next: review 3 posts', 'Next: approve your business card', 'Next: finish your questions'], 'and what the next thing is, in the middle of a line');
+  eq(next({ kind: 'form', label: 'Business questions', answered: 0, total: 12 }).startsWith('Next: ') && next({ kind: 'form', label: 'Business questions', answered: 0, total: 12 }) !== 'Next: finish your questions', true, 'questions not started are not finished');
   eq([next({ kind: 'ask', label: 'What do you haul?' }), next({ kind: 'review', delivered: true }), next({ kind: 'task', label: 'NFC card names' })], ['Next: answer my question', 'Next: leave a review', 'Next: NFC card names'], 'a question of mine is not repeated on a button, and a name keeps its capitals');
   eq(next({ kind: 'task', label: 'Send me every photo from the shoot on Saturday at the yard' }), 'Next: one more thing', 'a long one is never cut');
 
@@ -468,8 +470,13 @@ console.log('20. What opens over Home: the icon and the path of each thing, the 
   eq(approval('Business card'), ['Your business card', 'Approve your business card?'], 'the picture has its name and the last question asks for a yes');
   eq([approval('The homepage'), approval('Pick a logo'), approval('')], [['The homepage', 'Approve the homepage?'], ['Pick a logo', 'Approve this one?'], ['What I made', 'Approve what I made?']], 'any label reads as English');
 
+  const fed = (text) => { const w = L.feedWords({ id: 'x', text }); said.push(w); return w; };
+  eq([fed('I sent Your business card for your OK.'), fed('You approved Home page design.'), fed('You approved Logo, final.'), fed('You asked for changes on The homepage.')], ['I sent your business card for your OK.', 'You approved your home page design.', 'You approved your logo, final.', 'You asked for changes on the homepage.'], 'Latest from me says a thing by the name its ask gives it');
+  eq([fed('Payment received: $1,250.50.'), fed('I started Website.'), fed('Your site is live.'), fed('Round 1 of changes is in.'), L.feedWords({}), L.feedWords(null)], ['I got your payment of $1,250.50. Thank you.', 'I started Website.', 'Your site is live.', 'Round 1 of changes is in.', '', ''], 'a payment gets a thank you, and any other line is said as it came');
+
   const doing = (p, r) => { const w = L.doingLine(p, r); said.push(w); return w; };
   eq(doing({ stage: 'revisions', line: 'Revisions, round 2' }, { used: 2, max: 2 }), "I'm on round 2 of your changes now.", 'caught up says the round I am on');
+  eq(doing({ stage: 'revisions', stages: [{ id: 'revisions' }, { id: 'build' }] }, { used: 1, max: 2 }), "I'm on round 1 of your website changes now.", 'and says website when the project is one');
   eq([doing({ stage: 'revisions' }, { used: 0, max: 2 }), doing({ stage: 'revisions' }), doing({ stage: 'build', line: "I'm building it out" }), doing({ stage: 'delivered', line: 'Delivered' }), doing({ stage: 'odd', line: 'Odd' }), doing(null)], ['', '', "I'm building it out.", '', '', ''], 'a round not started, a project that is done and a stage I do not know say nothing');
 
   const pay = (x) => { const w = L.payLine(x, '2026-12-28'); said.push(w); return w; };
@@ -479,6 +486,8 @@ console.log('20. What opens over Home: the icon and the path of each thing, the 
   eq([pay({ label: 'Balance' }), pay({}), L.payLine(null), L.payLine({ label: 'Balance', due: '2026-12-30' })], ['Balance.', 'Invoice.', '', 'Balance. Due Wed, Dec 30.'], 'no day, no label, no payment, no today');
   eq([L.payLine({ ...plan, due: '2026-03-08' }, '2026-03-07'), L.payLine({ ...plan, due: '2026-11-02' }, '2026-11-01')], ['Payment 3 of 6. Due tomorrow.', 'Payment 3 of 6. Due tomorrow.'], 'a clock change moves no day');
   eq([L.paidLine({ n: 3, of: 6 }), L.paidLine({ n: 6, of: 6 }), L.paidLine({ n: 1, of: 1 }), L.paidLine({ n: 7, of: 6 }), L.paidLine({ label: 'Deposit' }), L.paidLine(null)], ["That's 3 of 6.", "That's all 6.", '', '', '', ''], 'Done after a payment counts a plan and nothing else');
+  const after = { n: 4, of: 6, nextAmountText: '$200', nextDue: '2027-01-28' };
+  eq([L.paidLine({ n: 3, of: 6 }, after), L.paidLine({ n: 2, of: 6 }, after), L.paidLine({ n: 3, of: 6 }, { ...after, nextDue: '' }), L.paidLine({ n: 6, of: 6 }, null)], ["That's 3 of 6. The next one is $200 on Thu, Jan 28.", "That's 2 of 6.", "That's 3 of 6.", "That's all 6."], 'and the next one only when it is the very next, with its day');
 
   const mine = [{ itemId: 'r1', text: 'Mine from Rob, open' }, { itemId: 'c1', text: 'Theirs, done', addedBy: 'client', done: true }, { itemId: 'r2', text: 'From Rob, done', done: true }, { itemId: 'c2', text: 'Theirs, open', addedBy: 'client' }];
   eq(L.ownTasks(mine, [{ kind: 'task', itemId: 'r1' }]).map(t => t.itemId), ['c2', 'c1', 'r2'], 'Your tasks: theirs first, the done ones last, never one that is in the list above');
