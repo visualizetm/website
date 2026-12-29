@@ -14,7 +14,7 @@
  * findPages (where payments and files are on a portal Rob arranged). useTour.js runs it, Tour.jsx draws it.
  */
 import { CLIENT_COPY as COPY } from '../../shared/clientCopy.js';
-import { CARD_TAB } from '../../shared/portalBlocks.js';
+import { CARD_TAB } from '../../shared/portalCards.js';
 import { memo } from '../memory.js';
 
 /** Every word of it. The other files here read the words from this one place. */

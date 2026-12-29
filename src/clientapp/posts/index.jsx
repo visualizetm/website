@@ -148,14 +148,13 @@ const LOADING = { posts: 'posts', 'posts-review': 'review', post: 'post', 'posts
  * @param {object} p
  * @param {'posts'|'posts-review'|'post'|'posts-ideas'} [p.screen]
  * @param {string} [p.id] the post, for the 'post' screen
- * @param {Function} [p.local] answers a practice item's write without the door (usePosts's `local`; milestone 7)
  */
-export default function PostsScreens({ screen = 'posts', id = '', local }) {
+export default function PostsScreens({ screen = 'posts', id = '' }) {
   const { api, plannerApi, bizId, readOnly = false, inert, toast: kit, reload, signIn, byId, pulls = 0 } = usePortal();
   const [suggesting, setSuggesting] = useState(false);
   const toast = useCallback((text, tone = '') => (tone === 'error' ? kit.error : tone === 'info' ? kit.info : kit.success)(text), [kit]);
   /* A decision landed: the count in the menu and on Home follow, quietly. */
-  const posts = usePosts({ api: plannerApi || plannerOf(api), biz: bizId || bizOf(api), readOnly, inert, onSignIn: signIn || reload, onChange: reload, local, post: screen === 'post' ? id : '' });
+  const posts = usePosts({ api: plannerApi || plannerOf(api), biz: bizId || bizOf(api), readOnly, inert, onSignIn: signIn || reload, onChange: reload, post: screen === 'post' ? id : '' });
   /* A pull on the page reads the posts again too, not only the portal around them. */
   const pulled = useRef(pulls); const { load } = posts;
   useEffect(() => { if (pulled.current !== pulls) { pulled.current = pulls; load(); } }, [pulls, load]);

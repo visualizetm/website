@@ -22,6 +22,7 @@ import { pagesStyles } from './pages.styles';
 import Home from './Home';
 import { tipStyles } from './Tip';
 import { previewVerbKey } from '../previewApi';
+import { answerPractice } from '../tour/practice';
 
 /* The client portal as an app: the one shell every page of it sits in (docs/portal-approved/SPEC.md, docs/PORTAL-DESIGN.md). Dark
  * only, the CRM's look and type (--v-* tokens under this .lay-root with data-v-type="crm"), Rob in the first person.
@@ -187,12 +188,13 @@ function Portal({ api = '/api/portal', base = '', root = base, hasMain = false, 
    *  preview toast, and { preview: true } for the caller to return quietly on. A read made through the door's POST (form_get,
    *  share_view_pin) answers the same with no toast. */
   const post = useCallback(async (body) => {
+    const mine = answerPractice(body); if (mine) return mine; // the walkthrough's practice is answered here and never leaves the browser
     if (readOnly) {
       if (!SILENT.has(String(body?.action || ''))) inert(previewVerbKey(body?.action));
       return { ok: false, status: 0, data: {}, preview: true };
     }
     try {
-      const r = await fetch(api, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      const r = await fetch(api, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), keepalive: body?.action === 'tour' });
       const d = await r.json().catch(() => ({}));
       if (r.status === 401) { signedOff(); return { ok: false, status: 401, data: d }; }
       return { ok: r.ok, status: r.status, data: d };

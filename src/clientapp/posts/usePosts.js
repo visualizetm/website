@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import { memo } from '../memory';
+import { answerPractice } from '../tour/practice';
 import { mergeItems, reviewQueue, thisMonth, todayKey, shiftMonth, whenOf, isPostId } from '../../lib/plannerView';
 
 /*
@@ -48,13 +49,12 @@ const swap = (list, id, set) => (Array.isArray(list) ? list.map(p => (p.id === i
  * @param {Function} [o.inert]   what a write says in the preview (the portal's own toast), given the door action
  * @param {Function} [o.onSignIn] this device is not signed in any more
  * @param {Function} [o.onChange] a decision landed: the counts elsewhere should follow
- * @param {Function} [o.local]   answers a write without the door (a practice item): (body) => { ok, status, data } or nothing
  * @param {string} [o.post]      the post a link opened: read with its own month when nothing here has it
  */
-export default function usePosts({ api = '/api/planner', biz = '', readOnly = false, inert, onSignIn, onChange, local, post = '' }) {
+export default function usePosts({ api = '/api/planner', biz = '', readOnly = false, inert, onSignIn, onChange, post = '' }) {
   const door = doorOf(api, biz);
   const now = useRef({}); // the newest callbacks, so a read or a write under way calls the ones on screen now
-  now.current = { inert, onSignIn, onChange, local };
+  now.current = { inert, onSignIn, onChange };
 
   const subscribe = useCallback((fn) => {
     if (!SUBS.has(door)) SUBS.set(door, new Set());
@@ -138,12 +138,11 @@ export default function usePosts({ api = '/api/planner', biz = '', readOnly = fa
     return wantPost ? find(post) : load(month);
   }, [door, post, month, wantPost, find, load]);
 
-  /** Every write goes through this one function: Rob's preview answers with its toast, a practice item is answered by `local`
-   *  (milestone 7 passes it), anything else goes to the door with the business on it. */
+  /** Every write goes through this one function: the walkthrough's practice is answered first, right here, and never leaves the
+   *  browser; Rob's preview answers with its toast; anything else goes to the door with the business on it. */
   const write = useCallback(async (body) => {
+    const mine = answerPractice(body); if (mine) return mine;
     if (readOnly) { now.current.inert?.(body?.action); return { ok: false, status: 0, data: {}, preview: true }; }
-    const mine = now.current.local?.(body);
-    if (mine) return { ok: true, status: 200, data: {}, ...mine };
     try {
       const r = await fetch(door, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(biz ? { ...body, biz } : body) });
       const data = await r.json().catch(() => ({}));
@@ -158,6 +157,7 @@ export default function usePosts({ api = '/api/planner', biz = '', readOnly = fa
     const r = await write({ postId: it.id, action, ...extra });
     if (whose() !== me) return 'failed';
     if (r.preview) return 'preview';
+    if (r.practice) return 'ok'; // nothing of it is in memory to change, and no count follows it
     if (r.ok) {
       const set = DECIDED[action]?.(extra) || {};
       put(door, (was) => ({ rev: was.rev + 1, waiting: swap(was.waiting, it.id, set), near: swap(was.near, it.id, set), months: Object.fromEntries(Object.entries(was.months).map(([m, list]) => [m, swap(list, it.id, set)])) }));
@@ -167,12 +167,13 @@ export default function usePosts({ api = '/api/planner', biz = '', readOnly = fa
     if (r.status === 409 || r.status === 404) { load(); return 'stale'; }
     return r.status === 429 ? 'limit' : r.status === 400 ? 'invalid' : 'failed';
   }, [door, write, load]);
-  /** An idea: true once it is in, 'preview' in Rob's preview, else the status it failed with. */
+  /** An idea: true once it is in, 'preview' in Rob's preview, 'practice' for the walkthrough's, else the status it failed with. */
   const suggest = useCallback(async (fields) => {
     const me = whose();
     const r = await write({ action: 'suggest', ...fields });
     if (whose() !== me) return 401;
     if (r.preview) return 'preview';
+    if (r.practice) return 'practice';
     if (!r.ok) return r.status || 500;
     const idea = r.data?.suggestion || { id: `tmp${Date.now()}`, kind: fields.kind, subject: fields.subject, goal: fields.goal, status: 'new', note: '', createdAt: new Date().toISOString(), seen: false, made: false };
     put(door, (was) => ({ rev: was.rev + 1, suggestions: [idea, ...was.suggestions] }));

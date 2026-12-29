@@ -3,8 +3,8 @@
  * action, the carry in the lead PATCH). For every cut: copy api/ to a temp tree under .tmp-verify/, put that one fault back (exact
  * string replacements, each must be found), run scripts/portal-tour-test.mjs against the copy (PORTAL_TOUR_ROOT) and require the
  * named check to FAIL. A cut whose source text is missing is a failure itself, and so is a copy that throws.
- * A cut with `src: true` is on the practice layer (src/clientapp/tour/practice.js): its copy is of src/, and the test is
- * scripts/portal-practice-test.mjs (PRACTICE_ROOT).
+ * A cut with `src: true` is on the practice layer (src/clientapp/tour/practice.js) or on one of the two doors that ask it first:
+ * its copy is of src/, and the test is scripts/portal-practice-test.mjs (PRACTICE_ROOT).
  *   node scripts/portal-tour-guard-proof.mjs
  *   GUARD_ONLY=final,carry node scripts/portal-tour-guard-proof.mjs */
 import fs from 'fs';
@@ -17,6 +17,8 @@ const LEADS = '_routes/call-leads.js';
 const TOUR = '_lib/portalTour.js';
 const ACC = '_lib/portalAccount.js';
 const PRACTICE = 'clientapp/tour/practice.js';
+const SHELL = 'clientapp/portal/PortalApp.jsx';
+const POSTS = 'clientapp/posts/usePosts.js';
 
 const CUTS = {
   final: { what: 'the finished check removed, so a skip or a step after the end writes again', expect: /after that a skip, a finish and a step all answer ok and write nothing anywhere/,
@@ -51,6 +53,12 @@ const CUTS = {
     edits: [[PRACTICE, "typeof v === 'string' && v.startsWith(OURS)", 'false']] },
   words: { src: true, what: 'a real task taken for practice because of its words', expect: /a real one never is, whatever its words say/,
     edits: [[PRACTICE, '[b?.id, b?.itemId, b?.postId].some(', '[b?.id, b?.itemId, b?.postId, b?.title, b?.text].some(']] },
+  door: { src: true, what: 'the portal\'s post going to the door with a practice write', expect: /answerPractice is the first thing the portal's post does/,
+    edits: [[SHELL, "    const mine = answerPractice(body); if (mine) return mine; // the walkthrough's practice is answered here and never leaves the browser\n", '']] },
+  planner: { src: true, what: 'the planner\'s write going to the door with a practice answer', expect: /answerPractice is the first thing the planner's write does/,
+    edits: [[POSTS, '    const mine = answerPractice(body); if (mine) return mine;\n', '']] },
+  order: { src: true, what: 'the preview\'s check moved ahead of the practice answer', expect: /answerPractice is the first thing the planner's write does/,
+    edits: [[POSTS, '    const mine = answerPractice(body); if (mine) return mine;\n', ''], [POSTS, "data: {}, preview: true }; }\n", "data: {}, preview: true }; }\n    const mine = answerPractice(body); if (mine) return mine;\n"]] },
   late: { src: true, what: 'a practice write with no step running let through to the door', expect: /with no step running a practice write is still answered here/,
     edits: [[PRACTICE, '  if (!isPractice(body)) return null;', '  if (!isPractice(body) || !tourNow().step) return null;']] },
 };
