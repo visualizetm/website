@@ -162,7 +162,7 @@ const read = (v) => v.p.evaluate(() => {
   const shown = (e) => { const r = e.getBoundingClientRect(); const c = getComputedStyle(e); return r.width > 0 && r.height > 0 && c.visibility !== 'hidden' && c.display !== 'none' && !e.closest('[aria-hidden="true"], [inert], .is-hidden'); };
   const named = (e) => flat_(e.getAttribute('aria-label') || e.innerText);
   const groupOf = (e) => { const g = e.closest('.sh-tabbar, .sh-tabs, .sh-tabs-glass, .pa-bar, .pa-side'); return g ? String(g.className).split(' ')[0] : ''; }; // one bar's own buttons never cover each other
-  const rgb = (c) => (c.match(/[\d.]+/g) || []).map(Number);
+  const rgb = (c) => { const n = (c.match(/[\d.]+/g) || []).map(Number); return c.startsWith('color(srgb') ? n.map((v, i) => (i < 3 ? v * 255 : v)) : n; }; // a button under the pointer is a mixed color (decision 139), which the browser says from 0 to 1
   const dialogs = [...document.querySelectorAll('[role="dialog"], [role="alertdialog"]')].filter(shown); const dialog = dialogs[dialogs.length - 1] || null;
   const bar = document.querySelector('[data-tour="bar"]'); const status = [...document.querySelectorAll('[role="status"][aria-live="polite"]')].map(e => flat_(e.textContent)).filter(Boolean);
   const [step, line] = bar ? [...bar.querySelectorAll('p')].map(e => e.firstChild) : []; let lines = 0;
