@@ -61,7 +61,7 @@ export function ReviewFields({ r, ask = R.ask, hideAsk = false, line = '', words
         {[1, 2, 3, 4, 5].map(n => (
           <label key={n} className={`pa-rask-star${n <= r.stars ? ' is-on' : ''}`}>
             <input type="radio" name={`${uid}-stars`} value={n} checked={r.stars === n} onChange={() => r.set({ stars: n })} aria-label={R.star(n)} />
-            <Icon icon="Star01" size="28px" aria-hidden="true" />
+            <Icon icon="Star01" size={30} aria-hidden="true" />
           </label>
         ))}
       </fieldset>

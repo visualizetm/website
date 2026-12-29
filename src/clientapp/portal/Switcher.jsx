@@ -129,7 +129,7 @@ export default function Switcher({ place, businesses = [], current = '', multi =
       <button ref={btnRef} type="button" className={`pa-switch pa-switch-btn ${className}`.trim()} data-switcher="button" aria-haspopup={mode === 'sheet' ? 'dialog' : 'menu'} aria-expanded={open}
         onClick={() => { if (!open) onOpen?.(); setOpen(o => !o); }} {...(rail ? { 'aria-label': name, title: name } : {})}>
         {tile}
-        {!rail && <><span className="pa-switch-name">{name}</span><Icon icon="ChevronSelectorVertical" size={18} className="pa-switch-chev" /></>}
+        {!rail && <><span className="pa-switch-name">{name}</span><Icon icon="ChevronSelectorVertical" size={16} className="pa-switch-chev" /></>}
       </button>
       {mode === 'menu'
         ? <Popover open={open} onClose={close} anchorRef={btnRef} align="start" width={280} className="pa-switch-pop">{list}</Popover>

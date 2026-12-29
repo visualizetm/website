@@ -89,7 +89,7 @@ export const portalStyles = `
   .pa-prog-stage:focus-visible { outline: 2px solid var(--v-border-focus); outline-offset: 2px; }
   .pa-prog-dot { width: 12px; height: 12px; border-radius: var(--v-radius-pill); background: var(--v-status-neutral-solid); justify-self: center; }
   .pa-prog-stage.is-done .pa-prog-dot { background: var(--v-status-booked-solid); }
-  .pa-prog-stage.is-now .pa-prog-dot { background: var(--v-red); box-shadow: 0 0 0 4px var(--v-red-soft); }
+  .pa-prog-stage.is-now .pa-prog-dot { background: var(--v-red); }
   .pa-prog-label { min-width: 0; font-size: var(--v-text-sm); line-height: var(--v-lh-sm); overflow-wrap: anywhere; }
   .pa-prog-stage.is-next .pa-prog-label { color: var(--v-text-2); }
   .pa-prog-stage.is-now .pa-prog-label { font-weight: var(--v-weight-semibold); }
@@ -121,7 +121,6 @@ export const portalStyles = `
 
   /* Files: folders, the brand kit. */
   .pa-swatch-chip { height: 40px; border-radius: var(--v-radius-sm); background: var(--pa-swatch); border: 1px solid var(--v-border); }
-  .pa-swatch-hex { font-size: var(--v-text-xs); line-height: var(--v-lh-xs); font-variant-numeric: tabular-nums; }
 
   /* You. */
   .pa-pick { display: flex; align-items: center; gap: var(--v-space-3); padding: var(--v-space-2) 0; }
@@ -132,6 +131,7 @@ export const portalStyles = `
   .pa-who { display: flex; align-items: center; gap: var(--v-space-3); }
   .pa-chips { display: flex; flex-wrap: wrap; gap: var(--v-space-2); }
   .pa-chips .v-chip { min-height: var(--v-tap); }
+  .pa-chips .v-chip svg { width: 14px; height: 14px; }
   .pa-slots { display: grid; grid-template-columns: 1fr 1fr; gap: var(--v-space-2); align-content: start; }
   .pa-slot-day { display: block; color: var(--v-text-2); font-size: var(--v-text-xs); line-height: var(--v-lh-xs); }
   .pa-slot-time { display: block; font-weight: var(--v-weight-semibold); }
@@ -328,8 +328,7 @@ export const portalStyles = `
        window's foot while the page is longer than it. */
     .pa-root.is-focused .pa-main, .pa-col > .pa-bar-slot { width: 100%; max-width: 640px; margin-left: auto; margin-right: auto; }
     .pa-root.is-focused .pa-col { padding-top: var(--v-space-6); }
-    .pa-root .pa-back--word { padding: 0 var(--v-space-2) 0 0; color: var(--v-text-2); font-weight: var(--v-weight-semibold); letter-spacing: 0; }
-    .pa-root .pa-back--word svg { width: 18px; height: 18px; }
+    .pa-root .pa-back--word { --v-icon-sm: var(--v-icon-md); border: 0; padding: 0 var(--v-space-2) 0 0; color: var(--v-text-2); font-weight: var(--v-weight-semibold); letter-spacing: 0; }
     .pa-root .pa-back--word:hover { background: transparent; color: var(--v-text); }
     .pa-root .pa-page-title.pa-focus-title { margin: var(--v-space-1) 0 var(--v-space-6); }
     .pa-col > .pa-bar-slot { position: sticky; z-index: 5; }
@@ -341,12 +340,13 @@ export const portalStyles = `
     .pa-root .v-toasts { left: auto; right: var(--v-space-8); bottom: var(--v-space-8); width: 360px; align-items: flex-end; }
     .pa-root.is-focused .v-toasts { bottom: max(var(--v-space-8), calc(var(--pa-bar-h, 0px) + var(--v-space-5))); }
     .pa-bizlist { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .v-sheet.pa-sheet.v-sheet--side { top: 50%; left: 50%; right: auto; bottom: auto; height: auto; max-height: min(88dvh, 760px); width: 520px !important; transform: translate(-50%, -50%); border: 0; border-radius: 20px; animation: pa-dialog var(--v-dur-base) var(--v-ease-out) both; }
+    /* Centered by its margins, not a transform: half a pixel then rounds once for the box and all that is in it. */
+    .v-sheet.pa-sheet.v-sheet--side { inset: 0; margin: auto; height: fit-content; max-height: min(88dvh, 760px); width: 520px !important; border: 0; border-radius: 20px; animation: pa-dialog var(--v-dur-base) var(--v-ease-out) both; }
     .v-sheet.pa-sheet.v-sheet--side { overflow: hidden; } /* the foot keeps the dialog's round corners */
     .v-sheet.pa-sheet.v-sheet--side .v-sheet-head { border-bottom: 0; }
     .v-sheet.pa-sheet.v-sheet--side.is-closing { animation: pa-dialog var(--v-dur-fast) var(--v-ease-out) reverse both; }
     .v-sheet.pa-sheet.v-sheet--side .v-sheet-body { overflow-y: auto; }
-    @keyframes pa-dialog { from { opacity: 0; transform: translate(-50%, -48%); } to { opacity: 1; transform: translate(-50%, -50%); } }
+    @keyframes pa-dialog { from { opacity: 0; transform: translateY(2%); } to { opacity: 1; transform: none; } }
   }
   @media (min-width: 1024px) and (prefers-reduced-motion: reduce) { .v-sheet.pa-sheet.v-sheet--side { animation: none; } }
   @media (prefers-reduced-motion: reduce) { .pa-root .sh-tabs-row { transition: none; } }
@@ -396,7 +396,7 @@ export const portalStyles = `
   .pa-root .v-btn-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   @media (max-width: 767px) { .pa-actions > .v-btn { flex: 1 1 auto; } }
   /* Codes, IDs and numbers: tabular, slashed zeros. */
-  .pa-num, .pa-team-pin, .pa-swatch-hex, .pa-cnum, .pa-feed-at, .pa-count { font-variant-numeric: tabular-nums slashed-zero; }
+  .pa-num, .pa-team-pin, .pa-cnum, .pa-feed-at, .pa-count { font-variant-numeric: tabular-nums slashed-zero; }
   /* A testimonial hangs its opening mark outside the text column. */
   .pa-quote-text { padding-left: 0.42em; text-indent: -0.42em; }
   .pa-quote-text::before { content: '\\201C'; }

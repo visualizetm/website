@@ -92,7 +92,7 @@ export const pagesStyles = `
   .pa-fold-title { margin: 0; }
   .pa-fold-words { padding-top: var(--v-space-3); }
   /* The small underlined button under a list. */
-  .pa-qlink { justify-self: start; min-height: var(--v-tap); padding: 0; border: 0; background: transparent; color: var(--v-text-2); font: inherit; font-size: var(--v-text-sm); line-height: var(--v-lh-sm);
+  .pa-qlink { justify-self: start; min-height: var(--v-tap); padding: 0; border: 0; background: transparent; color: var(--v-text-2); font: inherit; font-size: var(--v-text-sm); line-height: normal;
     font-weight: var(--v-weight-semibold); text-align: left; text-decoration: underline; text-decoration-color: var(--v-border-strong); text-underline-offset: 4px; cursor: pointer; }
   .pa-qlink:hover { color: var(--v-text); }
   .pa-qlink:focus-visible { outline: 2px solid var(--v-border-focus); outline-offset: 2px; border-radius: var(--v-radius-sm); }

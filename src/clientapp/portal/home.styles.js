@@ -43,15 +43,15 @@ export const homeStyles = `
   .pa-root :is(.hm, .hm-t, .dn) .pa-row-title, .pa-sheet .pa-row-title, .pa-sheet .fm-opt-text { font-size: var(--v-text-md); line-height: var(--v-lh-md); }
   .pa-root :is(.hm, .hm-t, .dn) .pa-row-line, .pa-sheet .pa-row-line { font-size: var(--v-text-sm); line-height: var(--v-lh-sm); }
   .pa-root :is(.hm, .hm-t, .dn) .pa-sec:not(.nx), .pa-root .pa-sec.hm-t { padding: var(--v-space-4); gap: var(--v-space-4); } /* said here, because the kit's own sheet is drawn after this one */
-  /* An icon beside words keeps its shape however long they are; in a button and a row here it is 16. */
-  .pa-root :is(.hm, .hm-t, .dn, [data-page]), .v-sheet.pa-sheet { --v-icon-sm: 16px; }
+  /* An icon beside words keeps its shape however long they are; in a button and a row it is 16 all over the portal. */
+  .lay-root.pa-root, .v-sheet.pa-sheet { --v-icon-sm: 16px; }
   .pa-root :is(.hm, .hm-t) :is(.pa-row, .pa-task-box) > svg, .v-sheet.pa-sheet .v-btn svg { flex: none; }
   .pa-root .lead { margin: 0; font-size: var(--v-text-md); line-height: var(--v-lh-md); color: var(--v-text-2); text-wrap: pretty; overflow-wrap: anywhere; }
   .pa-root .lead.is-late { color: var(--v-status-danger-text); }
   .pa-root .big-t { margin: 0; font-family: var(--v-font-display); font-size: var(--v-text-2xl); line-height: var(--v-lh-2xl); letter-spacing: var(--v-ls-2xl); font-weight: var(--v-weight-bold); color: var(--v-text); text-wrap: balance; overflow-wrap: anywhere; }
   .pa-root .big-t:focus { outline: none; } /* it only takes the reader's place on Done, never a tap */
-  /* A quiet link in words: 44px tall, underlined, as far right as its card's edge. */
-  .pa-root .qlink { appearance: none; border: 0; background: none; padding: 0; min-height: var(--v-tap); min-width: var(--v-tap); color: var(--v-text-2); font: inherit; font-size: var(--v-text-sm); line-height: var(--v-lh-sm); font-weight: var(--v-weight-semibold); text-align: left; cursor: pointer;
+  /* A quiet link in words: 44px tall, underlined, as far right as its card's edge. Its line is as tall as its letters, so they sit where the picture has them. */
+  .pa-root .qlink { appearance: none; border: 0; background: none; padding: 0; min-height: var(--v-tap); min-width: var(--v-tap); color: var(--v-text-2); font: inherit; font-size: var(--v-text-sm); line-height: normal; font-weight: var(--v-weight-semibold); text-align: left; cursor: pointer;
     text-decoration: underline; text-decoration-color: var(--v-border-strong); text-underline-offset: 4px; border-radius: var(--v-radius-sm); }
   .pa-root .qlink:hover { color: var(--v-text); }
   .pa-root .qlink:focus-visible { outline: 2px solid var(--v-border-focus); outline-offset: 2px; }
@@ -139,6 +139,7 @@ export const homeStyles = `
      form beside a short card never stretches the short one into an empty slab. */
   @media (min-width: 1024px) {
     .pa-sec > .pa-task-add.v-btn { width: auto; justify-self: start; } /* as wide as its words, clear of the walkthrough's bar */
+    .pa-root .pa-actions > .v-btn--full { width: auto; }
     /* Dense: a one column card rises into the gap a wider one before it left (Main's next call beside Needs you, above the
        businesses), so no row ends in a hole; reading and focus keep Rob's order (the markup). */
     .pa-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-flow: row dense; gap: 16px; }
