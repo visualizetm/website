@@ -33,7 +33,7 @@ export const APP_BOOT_HTML = [
   `<div class="vz-app-wait">${Object.keys(SHAPES).map(shape).join('')}</div>`,
   '</div>',
   '<div class="vz-app-foot"><i class="vz-app-pill"></i><i class="vz-app-fab"></i></div>',
-  `<div class="vz-app-door"><div class="vz-app-card">${[box({ w: '112px', h: 28, r: 6 }), box({ w: '180px', h: 32, r: 6 }), box({ w: '100%', h: 72, r: 6 }), box({ w: '100%', h: 48, r: 6 })].join('')}</div></div>`,
+  `<div class="vz-app-door"><div class="vz-app-card">${[box({ w: '112px', h: 34, r: 6 }), box({ w: '156px', h: 32, r: 6 }), box({ w: '100%', h: 68, r: 6 }), box({ w: '100%', h: 56, r: 6 })].join('')}</div></div>`,
   '</div>',
   '<div class="vz-wel" aria-hidden="true"><svg width="56" height="56" viewBox="0 0 1000 1000"><path d="M987.98 717.26A534.16 534.16 0 0 1 717.26 987.98A83.85 83.85 0 0 1 649.05 834.78A366.46 366.46 0 0 0 834.78 649.05A83.85 83.85 0 0 1 987.98 717.26ZM282.74 987.98A534.16 534.16 0 0 1 12.02 717.26A83.85 83.85 0 0 1 165.22 649.05A366.46 366.46 0 0 0 350.95 834.78A83.85 83.85 0 0 1 282.74 987.98ZM12.02 282.74A534.16 534.16 0 0 1 282.74 12.02A83.85 83.85 0 0 1 350.95 165.22A366.46 366.46 0 0 0 165.22 350.95A83.85 83.85 0 0 1 12.02 282.74ZM717.26 12.02A534.16 534.16 0 0 1 987.98 282.74A83.85 83.85 0 0 1 834.78 350.95A366.46 366.46 0 0 0 649.05 165.22A83.85 83.85 0 0 1 717.26 12.02Z"/><circle cx="500" cy="500" r="192.55"/></svg><b class="vz-wel-h"></b><span class="vz-wel-l"></span></div>',
 ].join('');
@@ -74,7 +74,7 @@ html[data-vz-pill='none'] .vz-app-pill{visibility:hidden}
 html[data-vz-app='screen'] .vz-app-top,html[data-vz-app='screen'] .vz-app-hi,html[data-vz-app='screen'] .vz-app-foot,html[data-vz-app='door'] .vz-app-col,html[data-vz-app='door'] .vz-app-foot{display:none}
 html[data-vz-app='screen'] .vz-app-bar{display:block}
 html[data-vz-app='door'] .vz-app-door{display:flex;align-items:center;justify-content:center;position:absolute;inset:0;padding:16px;visibility:hidden;animation:vz-app-in 0s linear 500ms forwards}
-.vz-app-card{width:min(400px,100%);box-sizing:border-box;display:flex;flex-direction:column;align-items:center;gap:16px;padding:24px 20px;border-radius:24px;background:var(--v-surface-1)}
+.vz-app-card{width:min(380px,100%);box-sizing:border-box;display:flex;flex-direction:column;align-items:center;gap:16px;padding:16px;border-radius:24px;background:var(--v-surface-1)}
 ${skelCss('vz-sk')}
 .vz-sk-c{padding:20px;border-radius:24px;background:var(--v-surface-1)}
 html[data-vz-page='home'] .vz-sk.vz-sk--home,html[data-vz-page='posts'] .vz-sk.vz-sk--posts,html[data-vz-page='rows'] .vz-sk.vz-sk--rows{display:grid}

@@ -18,7 +18,7 @@ function DoorCard({ label, title, lead, children, as = 'div', onSubmit }) {
       <Reveal as={as} onSubmit={onSubmit} className="ca-door-form" noValidate={as === 'form' ? true : undefined}>
         <Card className="ca-door-card">
           <Stack gap={2} align="center">
-            <Logo width={112} tone="auto" clearSpace />
+            <Logo width={96} tone="auto" clearSpace />
             <h1 className="ca-door-title">{title}</h1>
             {lead && <p className="ca-door-lead">{lead}</p>}
           </Stack>
@@ -35,8 +35,8 @@ export function DoorSkeleton() {
     <main className="lay-root ca-door" data-v-type="crm" aria-label={C.loading} aria-busy="true">
       <div className="ca-door-form">
         <Card className="ca-door-card">
-          <Stack gap={2} align="center"><SkeletonBlock width={112} height={28} /><SkeletonBlock width={180} height={32} /><SkeletonText lines={2} /></Stack>
-          <SkeletonBlock height={72} /><SkeletonBlock height={48} />
+          <Stack gap={2} align="center"><SkeletonBlock width={112} height={34} /><SkeletonBlock width={156} height={32} /><SkeletonText lines={2} /></Stack>
+          <SkeletonBlock height={68} /><SkeletonBlock height={56} />
         </Card>
       </div>
     </main>

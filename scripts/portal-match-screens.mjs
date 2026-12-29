@@ -46,8 +46,8 @@ const nothingWaiting = (stores) => {
 const keeps = () => { const f = { v: 1, first: 'Damian', place: 'Northside Detailing', initials: 'ND', color: '#1d4ed8', light: false, brand: '', main: false, own: false, tabs: ['Home', 'Posts', 'Project', 'Money', 'Files'] }; localStorage.setItem('vz_app_frame', JSON.stringify(f)); };
 const beenIn = `(${keeps})();{const d=new Date();localStorage.setItem('vz_app_part',d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()+(d.getHours()<12?' morning':d.getHours()<17?' afternoon':' evening'))}`;
 const held = `(${keeps})();localStorage.removeItem('vz_app_part');document.addEventListener('DOMContentLoaded',()=>{const s=document.createElement('style');s.textContent='.vz-wel{animation:none!important}';document.head.append(s)});`;
-/* Latest from me breaks on its own: one of its rows comes back empty. */
-const oneBroken = `(${keeps})();{const f=window.fetch;window.fetch=async(u,o)=>{const r=await f(u,o);if(!/\\/api\\/portal(\\?(?!view=)|$)/.test(String(u))||(o&&o.method==='POST'))return r;const d=await r.json();d.feed=[null];return new Response(JSON.stringify(d),{status:r.status,headers:{'Content-Type':'application/json'}})}}`;
+/* Latest from me breaks on its own: its newest line comes back with a day nothing can read. */
+const oneBroken = `(${keeps})();{const f=window.fetch;window.fetch=async(u,o)=>{const r=await f(u,o);if(!/\\/api\\/portal(\\?(?!view=)|$)/.test(String(u))||(o&&o.method==='POST'))return r;const d=await r.json();for(const c of d.cards||[])if(c.id==='home')c.feed=[{text:'x',at:{toString:null,valueOf:null}}];return new Response(JSON.stringify(d),{status:r.status,headers:{'Content-Type':'application/json'}})}}`;
 const noCode = (stores) => { for (const l of stores.call_leads) if (l._id === damian.lead) delete l.portal.code; };
 /* The payment lands while they are in the app: it reads as paid from the moment they tick their own task, which is what makes the app read the door again. */
 const paidLater = (stores) => {
@@ -124,7 +124,7 @@ export const SCREENS = [
   phone('2b-Afternoon', 6, '/', [], { hour: 14, hold: '5 things need you.', browser: { content: held } }),
   phone('2c-Evening', 6, '/', [], { hour: 18, hold: '5 things need you.', browser: { content: held } }),
   phone('2d-RealSpeed', 6, '/', [], { demo: "the demo's own controls" }),
-  phone('2e-Loading', 6, '/', [], { serve: { delay: [[12000, READ]] }, wait: 'Still loading', motion: true, browser: { content: beenIn } }),
+  phone('2e-Loading', 6, '/', [], { serve: { delay: [[20000, READ]] }, wait: 'Still loading', motion: true, browser: { content: beenIn } }),
   phone('2f-Failed', 6, '/', [], { serve: { fail: [[READ, 500]] }, wait: "I couldn't load this page", browser: { content: beenIn } }),
 
   /* The walkthrough, one visit from the first open to the end (milestone 7). */
@@ -260,4 +260,11 @@ const pagesOf = [
   { screen: 'state-you-refer', part: 'visualizestudio.org/?ref=northside', kind: ['words', 'box'], why: NOT_SENT, note: 'the word is in the link only once a showcase is published' },
   { screen: 'state-you-review', part: /^button "[1-5] stars?"$/, kind: 'missing', why: STAYS, note: 'the five stars are real radios, one choice for a keyboard and a screen reader; drawn the same' },
 ];
-export const EXCEPT = [...homeOf, ...builtOf, ...postsOf, ...pagesOf];
+/* Opening the app (milestone 6). */
+const openOf = [
+  { screen: ['2a-Morning', '2b-Afternoon', '2c-Evening'], part: /^(button|picture in) "Good (morning|afternoon|evening), Damian 5 things need you\."$|^icon in the cover$/, kind: ['missing', 'extra'], why: STAYS, note: "the welcome is the page's own first markup, there before any button could work: a tap, a key or a scroll anywhere skips it, and its mark is drawn in the page so it waits for no file; pixel for pixel the same" },
+  { screen: ['2e-Loading', '2f-Failed'], part: /^picture in the top$|^"ND"$|^box in the top$/, kind: ['missing', 'extra', 'padding'], why: STAYS, note: 'before the portal answers the badge has their initials and color: a phone never keeps a link, and the logo is one' },
+  { screen: ['2e-Loading', '2f-Failed'], part: /^(box )?"3"$/, kind: 'missing', why: STAYS, note: 'nor a count: how many posts wait is known when the portal answers' },
+  { screen: '1b-Code', part: /^the page$|"(Set your code|Pick four digits you will remember\. This is how you get in\.|YOUR CODE|Your code|Next)"$/, kind: ['start', 'missing', 'extra'], why: STAYS, note: 'the code is a page of its own, with no app under it to cover: the same card, 17px lower, because the last line in the picture is about the demo; the box is lit, the cursor is in it' },
+];
+export const EXCEPT = [...homeOf, ...builtOf, ...postsOf, ...pagesOf, ...openOf];

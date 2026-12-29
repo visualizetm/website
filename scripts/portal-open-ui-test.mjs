@@ -160,7 +160,7 @@ if (doing('waits')) {
   await later(700); ok(await btn().count() === 1 && await btn().getAttribute('aria-busy') !== 'true', 'and says so again when it fails again'); reset(); await btn().click(); await page.waitForSelector('.pa-pg'); ok(!(await d.text()).includes(W.failed), 'and is gone when it works');
 
   /* One card's own fault: the rest of the page is fine. */
-  reset(); let bad = true; await page.route(u => READ.test(u.pathname + u.search), async (route) => { const a = await route.fetch(); const j = await a.json(); if (bad) j.feed = [null]; route.fulfill({ response: a, json: j }); });
+  reset(); let bad = true; await page.route(u => READ.test(u.pathname + u.search), async (route) => { const a = await route.fetch(); const j = await a.json(); if (bad) for (const c of j.cards) if (c.id === 'home') c.feed = [{ text: 'x', at: { toString: null, valueOf: null } }]; /* a day nothing can read: that card throws while it draws */ route.fulfill({ response: a, json: j }); });
   await page.evaluate(() => localStorage.setItem('vz_app_part', 'x')); await d.go('/'); await page.waitForSelector('[data-part-failed]', { timeout: 5000 }).catch(() => {}); await later(1600);
   ok(await page.locator('[data-part-failed]').count() === 1 && (await page.locator('[data-part-failed]').innerText()).includes(C.now.partFailed), 'one failed card says so in its own place'); ok(await page.locator('.nx').count() === 1 && await page.locator('.sts, .st').count() > 0 && await page.locator('[data-page-failed]').count() === 0, 'and everything else is there'); await page.evaluate(() => scrollTo(0, 9999)); await d.shot('one-card-failed');
   bad = false; await page.locator('[data-part-failed] button').click(); await page.waitForSelector('[data-part-failed]', { state: 'detached', timeout: 5000 }).catch(() => {}); ok(await page.locator('[data-part-failed]').count() === 0, 'its Try again brings it back'); await page.unroute(() => true).catch(() => {});
@@ -168,7 +168,7 @@ if (doing('waits')) {
   /* A tap on a page whose file is not here yet: the page they are on stays, then the next one's shape. */
   const e = await known('damian'); await e.page.goto('about:blank'); reset(); let hold = 1200; await e.page.route(/\/assets\/Money-/, async (r) => { await later(hold); hold = 0; r.continue(); }); await e.page.addInitScript(() => Object.defineProperty(navigator, 'connection', { value: { saveData: true } }));
   await e.go('/'); await home(e); await e.page.waitForFunction(() => !document.documentElement.dataset.vzWel); await e.page.locator('nav').getByText('Money', { exact: true }).first().click(); await later(250); ok(e.path() === '/', 'a tap keeps the page they are on while the next one comes'); await later(500); ok(e.path() === '/money' && await e.page.locator('[data-skeleton="rows"]').count() === 1, 'half a second later the next page is there in its shape', e.path()); await e.page.waitForSelector('.pa-pg'); ok(true, 'and then the page'); await e.ctx.close();
-  ok(!d.errors.filter(x => !/null/.test(x)).length, 'no error in the page', d.errors[0]); await d.ctx.close();
+  ok(!d.errors.filter(x => !/null|primitive/.test(x)).length, 'no error in the page', d.errors[0]); await d.ctx.close();
 }
 
 /* ── What this device keeps ── */
