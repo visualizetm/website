@@ -321,7 +321,7 @@ for (const width of [390, 1280]) {
     await go(page, '/admin/preview/portal/L12/you?bare=1');
     /* Portal next: You is a list of rows; the switch is on Alerts and the review form on Leave a review, each a screen under it. */
     const you = page.locator('.pa-main');
-    ok(await until(page, '.pa-root[data-tab="you"]') && await you.getByRole('button', { name: /^Alerts/ }).count() === 1 && await you.getByRole('button', { name: 'Leave a review' }).count() === 1 && await page.locator('[data-section="settings"]').count() === 1 && await page.getByRole('button', { name: 'Sign out' }).count() >= 1, "the preview's You draws Alerts, Leave a review, Settings and Sign out, as the client sees them");
+    ok(await until(page, '.pa-root[data-tab="you"] [data-section="settings"]') && await you.getByRole('button', { name: /^Alerts/ }).count() === 1 && await you.getByRole('button', { name: 'Leave a review' }).count() === 1 && await page.locator('[data-section="settings"]').count() === 1 && await page.getByRole('button', { name: 'Sign out' }).count() >= 1, "the preview's You draws Alerts, Leave a review, Settings and Sign out, as the client sees them");
     await you.getByRole('button', { name: /^Alerts/ }).click().catch(() => {});
     ok(await until(page, '[data-page="alerts"] .pa-push') && await page.locator('.pa-push').count() === 1, "Alerts in the preview draws the switch, as on the client's own phone");
     await go(page, '/admin/preview/portal/L12/review?bare=1');

@@ -373,7 +373,7 @@ await part('business', async () => {
     ok(await lands(q, path) && await sees(q, '.pl[data-page="posts"][data-state="ready"]'), `signed out, ${what} opens on its own post after the code`, at(q)); await q.done();
   }
   /* The planner's old link for the business opens that business. */
-  const o = await open('sharon'); await go(o, '/app/planner/plnrSAMPLEtrucks0000000001'); ok(await sees(o, '.ca-door') && /This link expired/.test(await text(o, 'body')) && await count(o, '.pl') === 0, "a business's old planner link opens nothing by itself: its posts open through the account", await text(o, 'body')); await o.done();
+  const o = await open('sharon'); await go(o, '/app/planner/plnrSAMPLEtrucks0000000001'); ok(await sees(o, '.ca-door:has-text("This link expired")') && await count(o, '.pl') === 0, "a business's old planner link opens nothing by itself: its posts open through the account", await text(o, 'body')); await o.done();
 });
 
 await part('preview', async () => {
