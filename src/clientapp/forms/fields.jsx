@@ -116,7 +116,7 @@ export function Question({ f, gi, value, onChange, error, pages = [], readOnly =
     return <div className="fm-q" id={id} data-field={f.id}><Input {...common} maxLength={f.type === 'page' ? FORM_CAPS.page : FORM_CAPS.short} value={str} onChange={(e) => onChange(e.target.value)} placeholder={f.type === 'page' ? 'Home page, Contact page...' : undefined} /></div>;
   }
   if (f.type === 'long') {
-    return <div className="fm-q" id={id} data-field={f.id}><Textarea {...common} rows={4} maxLength={FORM_CAPS.long} value={str} onChange={(e) => onChange(e.target.value)} /></div>;
+    return <div className="fm-q" id={id} data-field={f.id}><Textarea {...common} rows={3} maxLength={FORM_CAPS.long} value={str} onChange={(e) => onChange(e.target.value)} /></div>;
   }
   if (f.type === 'date') {
     return <div className="fm-q" id={id} data-field={f.id}><Input {...common} type="date" value={str} onChange={(e) => onChange(e.target.value)} /></div>;

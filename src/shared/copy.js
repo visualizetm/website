@@ -891,7 +891,7 @@ export const COPY = {
     /* Portal next: All businesses, the pages Rob built, forms and asks. */
     built: {
       /* All businesses: a business's line is its project and the stage it is on. */
-      bizStep: (project, stage) => `${project}: ${stage}`, bizOpen: (name, pill) => `${name}, ${pill}. Open`,
+      bizStep: (project, stage) => `${project}: ${stage}`, bizOpen: (name) => `Open ${name}`,
       /* A page Rob built: his cards that are a screen of their own draw as one row each. */
       call: 'Our next call', icsTitle: 'Call with Rob', phoneTitle: 'Phone call with Rob', bookTitle: 'Book a call', book: 'Book a call', addCal: 'Add to calendar', join: 'Join',
       waitingOk: 'Waiting for your OK', tasks: 'Your tasks', tasksLeft: (n) => (n > 0 ? `${n} left` : 'All done'), emptyPage: "Nothing here yet. I'll put things here as they come.",

@@ -67,7 +67,7 @@ export default function Tip({ id, kind = '', text = '', done = false }) {
   if (!may || !mine) return null;
   return (
     <div className="pa-tip" role="note" data-tip={kind || 'own'} data-tip-id={id}>
-      <Icon icon="InfoCircle" size="var(--v-icon-sm)" className="pa-tip-i" aria-hidden="true" />
+      <Icon icon="InfoCircle" size={16} className="pa-tip-i" aria-hidden="true" />
       <span className="pa-tip-t">{words}</span>
       <IconButton icon="XClose" label={T.hide} tooltip={false} className="pa-tip-x" onClick={() => { write(key, '1'); setMine(false); }} />
     </div>

@@ -12,7 +12,7 @@ import Money from './Money';
 import Files from './Files';
 import NextThing, { useOpenNeed } from './NextThing';
 import { CallCard, callDraws, callWants, ApprovalsCard, ROW_CARDS, RowCard, rowDraws } from './BuiltCards';
-import { pageBlocks, listTasks, isNextBlock, isCallBlock } from './blockRule';
+import { pageBlocks, frameNeeds, listTasks, isNextBlock, isCallBlock } from './blockRule';
 import Tip, { usePageTip, useDid } from './Tip';
 import { tipDone } from './tipRule';
 import InlineForm from '../forms/InlineForm';
@@ -86,6 +86,9 @@ function wantsPrimary(b, ctx) {
   return (b.ref === 'pay' || b.ref === 'invoices') && canPay(ctx.byId);
 }
 
+/* 16 between his cards, and from a tip to its card, at every width (the approved 6a and 6c). */
+const GAP = { gap: 'var(--v-space-4)' };
+
 export default function Blocks({ blocks: all = [] }) {
   const ctx = usePortal();
   const { data, byId, needs } = ctx;
@@ -108,10 +111,10 @@ export default function Blocks({ blocks: all = [] }) {
      three columns a computer draws; a phone is one column). A block that draws nothing leaves no wrapper behind (.pa-gi's :empty
      rule), so Rob's preview is exactly what they see. */
   return (
-    <div className="pa-stack pa-grid" data-blocks="true">
-      {lead && <div className="pa-gi" data-span={blockSpan({ type: 'needs' })} data-type="next"><NextThing items={needs} /></div>}
+    <div className="pa-stack pa-grid" data-blocks="true" style={GAP}>
+      {lead && <div className="pa-gi" data-span={blockSpan({ type: 'needs' })} data-type="next"><NextThing items={frameNeeds(needs, blocks, data?.forms)} /></div>}
       {blocks.map(b => (
-        <div key={b.id} className="pa-gi" data-span={blockSpan(b)} data-type={b.type}>
+        <div key={b.id} className="pa-gi" data-span={blockSpan(b)} data-type={b.type} style={GAP}>
           {tip && tip.id === b.id && <Tip id={tip.id} kind={tip.kind} text={tip.text} done={tip.done} />}
           <Block b={b} primary={b.id === owner} />
         </div>
@@ -171,10 +174,10 @@ function StepsBlock({ b }) {
       <ol className="pa-steps-bar" aria-label={C.stepsAria(now + 1, steps.length, steps[now])}>
         {steps.map((st, i) => (
           <li key={i} className={`pa-step${i <= now ? ' is-done' : ''}${i === now ? ' is-now' : ''}${i === shown ? ' is-open' : ''}`} aria-current={i === now ? 'step' : undefined}>
-            <button type="button" className="pa-step-hit" data-step={i} aria-expanded={i === shown} aria-controls={panelId} onClick={() => { mark('steps'); setOpen(o => (o === i ? -1 : i)); }}>
+            <button type="button" className="pa-step-hit" data-step={i} aria-label={st} aria-describedby={`${panelId}-s${i}`} aria-expanded={i === shown} aria-controls={panelId} onClick={() => { mark('steps'); setOpen(o => (o === i ? -1 : i)); }}>
               <span className="pa-step-seg" aria-hidden="true" />
-              <span className="v-sr-only">{`${st}, ${STEP_STATE[stateOf(i)]}`}</span>
             </button>
+            <span id={`${panelId}-s${i}`} hidden>{STEP_STATE[stateOf(i)]}</span>
           </li>
         ))}
       </ol>
@@ -434,11 +437,11 @@ function BusinessesBlock({ b }) {
           return (
             <li key={x.id}>
               <Card className="pa-biz" data-biz={x.id}>
-                <button type="button" className="pa-biz-btn v-stretch" onClick={() => goApp(`/b/${x.id}`)} aria-label={B.bizOpen(x.look.short, pill)} />
+                <button type="button" className="pa-biz-btn v-stretch" onClick={() => goApp(`/b/${x.id}`)} aria-label={B.bizOpen(x.look.short)} aria-describedby={`${hid}-${x.id}`} />
                 <BizBadge look={x.look} size={40} />
                 <span className="pa-arrow-dot pa-biz-go" aria-hidden="true"><Icon icon="ArrowRight" size="var(--v-icon-sm)" /></span>
                 <span className="pa-row-text"><span className="pa-biz-title">{x.look.short}</span>{line && <span className="pa-row-line">{line}</span>}</span>
-                <span className={`pa-bizpill ${x.needsCount > 0 ? 'is-needs' : 'is-set'}`}>{pill}</span>
+                <span className={`pa-bizpill ${x.needsCount > 0 ? 'is-needs' : 'is-set'}`} id={`${hid}-${x.id}`}>{pill}</span>
               </Card>
             </li>
           );

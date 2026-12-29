@@ -49,6 +49,12 @@ function FormBody({ load, readOnly, preview = false, standalone, done, onSent = 
   const [leaving, setLeaving] = useState(false);
   const { status, view, form, rows, busy, draftSave, resend, change, repeat, filled, n, due, hasRequired, count, rootRef } = st;
 
+  /* When it is due sits beside how far they are, as its row in Needs you says it ("5 of 12 answered · Due Wed"). Past due, and a form with
+     nothing to count, keep the pill. */
+  const beside = due && due.tone !== 'danger' && !readOnly && count.total > 0;
+  const progress = [IF.answered(count.answered, count.total), beside ? due.label : ''].filter(Boolean).join(' \u00b7 ');
+  const pill = beside ? null : due;
+
   const Title = standalone ? 'h1' : 'h2';
   const Sub = standalone ? 'h2' : 'h3';
   let body;
@@ -76,10 +82,10 @@ function FormBody({ load, readOnly, preview = false, standalone, done, onSent = 
         </div>
         {resend && !readOnly && <p className="pa-line" data-forms="sent-line">{A.sentLine}</p>}
         {form.intro && <p className="pa-line">{form.intro}</p>}
-        {!readOnly && count.total > 0 && <ProgressBar className="fm-bar" size="sm" tone="progress" value={(count.answered / count.total) * 100} label={IF.answered(count.answered, count.total)} />}
-        {(due || (change && view.round?.line)) && (
+        {!readOnly && count.total > 0 && <ProgressBar className="fm-bar" size="sm" tone="progress" value={(count.answered / count.total) * 100} label={progress} />}
+        {(pill || (change && view.round?.line)) && (
           <div className="fm-meta">
-            {due && <Pill tone={due.tone} label={due.label} icon="Calendar" size="sm" />}
+            {pill && <Pill tone={due.tone} label={due.label} icon="Calendar" size="sm" />}
             {change && view.round?.line && <p className={`fm-round${view.round.over ? ' is-over' : ''}`} data-round>{view.round.line}</p>}
           </div>
         )}
@@ -88,10 +94,10 @@ function FormBody({ load, readOnly, preview = false, standalone, done, onSent = 
 
       {rows.map((r, gi) => (
         <Card as="section" key={r.k} className={`pa-sec fm-group${secs.sections ? ' fm-inline' : ''}`} id={`fm-g-${gi}`} data-group={gi} aria-labelledby={`fm-g-${gi}-h`}>
-          <div className="pa-sec-head">
-            <Sub className={`pa-sec-h${repeat ? '' : ' v-sr-only'}`} id={`fm-g-${gi}-h`}>{repeat ? `${change ? 'Change' : 'Answer'} ${gi + 1}` : 'Your answers'}</Sub>
-            {repeat && rows.length > 1 && !readOnly && <Button variant="ghost" icon="Trash01" className="fm-remove" onClick={() => st.remove(gi)} aria-describedby={`fm-g-${gi}-h`}>Remove</Button>}
-          </div>
+          {!repeat ? <Sub className="pa-sec-h v-sr-only" id={`fm-g-${gi}-h`}>Your answers</Sub> : <div className="pa-sec-head">
+            <Sub className="pa-sec-h" id={`fm-g-${gi}-h`}>{`${change ? 'Change' : 'Answer'} ${gi + 1}`}</Sub>
+            {rows.length > 1 && !readOnly && <Button variant="ghost" icon="Trash01" className="fm-remove" onClick={() => st.remove(gi)} aria-describedby={`fm-g-${gi}-h`}>Remove</Button>}
+          </div>}
           <Fields st={st} secs={secs} r={r} gi={gi} readOnly={readOnly} inert={preview ? done.inert : null} headingLevel={standalone ? 'h3' : 'h4'} />
         </Card>
       ))}
