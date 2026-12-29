@@ -3,67 +3,25 @@ import { Button, Card, ConfirmDialog, Icon, Textarea } from '../../../ui';
 import { CLIENT_COPY as COPY } from '../../../shared/clientCopy';
 import { usePortal } from '../parts';
 import DoneScreen from '../DoneScreen';
+import { hold, kept, orderNow, seen, subscribe, undo, watch } from '../printOrder';
 import { Gone } from './Gone';
 
 /* Order more prints (/prints, under You): pick, Order, one yes, then thirty seconds to undo before it goes. The order that waits is
- * held here, outside the screen (decision 43): leaving Order more prints, or the whole page, still sends it, and an app closed inside
- * the thirty seconds sends it on the way out. No money moves here: I send a payment link. */
+ * held outside the screen, in portal/printOrder.js (decision 43): leaving Order more prints, or the whole page, still sends it, an app
+ * closed inside the thirty seconds sends it on the way out, and Sign out sends it first. No money moves here: I send a payment link. */
 const P = COPY.clientApp.pages;
-const UNDO_S = 30;
 const NOTE_MAX = 600;
 const money = (n) => `$${n.toLocaleString()}`;
-const kept = new Map(); // what they picked, by business, so an order that did not go through is still picked
-
-/* { api, body, list, state: 'waiting' | 'sending' | 'sent', go } or null. One at a time. */
-let held = null;
-const seen = new Set();
-let watching = ''; // the business whose Order more prints is on screen
-const put = (next) => { held = next; seen.forEach(f => f()); };
-const subscribe = (f) => { seen.add(f); return () => seen.delete(f); };
-/** The app is closing: an order inside its thirty seconds goes now. */
-function onClose() {
-  if (held?.state !== 'waiting') return;
-  const { api, body, timer } = held;
-  clearTimeout(timer);
-  try { navigator.sendBeacon(api, new Blob([JSON.stringify(body)], { type: 'application/json' })); } catch { /* nothing more to do */ }
-  put(null);
-}
-function hold({ api, body, list, post, toast }) {
-  if (held?.state === 'waiting') held.go(); // one from another business is still waiting: it goes first
-  const mine = { api, body, list, state: 'waiting' };
-  mine.go = async () => {
-    clearTimeout(mine.timer);
-    if (held === mine) put({ ...mine, state: 'sending' });
-    const r = await post(body);
-    const here = held?.body === body; // no newer order took its place
-    if (r.ok) {
-      kept.delete(api);
-      if (here && watching === api) put({ ...mine, state: 'sent' });
-      else { if (here) put(null); toast.success(P.orderDone, { description: P.orderDoneLine }); }
-      return;
-    }
-    if (here) put(null);
-    toast.error(r.status === 429 ? P.orderMany : P.failed);
-  };
-  mine.timer = setTimeout(mine.go, UNDO_S * 1000);
-  put(mine);
-  window.addEventListener('pagehide', onClose); // the same function each time, so it is there once
-  toast.undo(P.orderUndo(list), () => undo(mine, toast), { seconds: UNDO_S });
-}
-function undo(mine, toast) {
-  if (held !== mine) return;
-  clearTimeout(mine.timer); put(null); toast.info(P.orderUndone);
-}
 
 export default function Prints() {
   const { api, byId, post, toast, inert } = usePortal();
   const card = byId.reorder;
-  const now = useSyncExternalStore(subscribe, () => held, () => held);
+  const now = useSyncExternalStore(subscribe, orderNow, orderNow);
   const [form, setForm] = useState(() => kept.get(api) || { qty: {}, note: '' });
   const [asking, setAsking] = useState(false);
   const mine = now?.api === api ? now : null;
   /* Done was read: the next visit starts a new order. */
-  useEffect(() => { watching = api; return () => { watching = ''; if (held?.state === 'sent') held = null; }; }, [api]);
+  useEffect(() => { watch(api); return () => { watch(''); seen(); }; }, [api]);
   if (mine?.state === 'sent') return <DoneScreen title={P.orderDone} line={P.orderDoneLine} icon="Printer" />;
   if (!card) return <Gone icon="Printer" line={COPY.clientApp.screens.noPrints} />;
   const change = (patch) => setForm(f => { const next = { ...f, ...patch }; kept.set(api, next); return next; });

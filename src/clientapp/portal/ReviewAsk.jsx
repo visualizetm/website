@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { Button, Card, Checkbox, Icon, Textarea } from '../../ui';
 import { safeHref } from '../../lib/safeUrl';
 import { CLIENT_COPY as COPY } from '../../shared/clientCopy';
+import { memo } from '../memory';
 import { usePortal, copyText } from './parts';
 
 /* The one review form (decision 25). useReview holds it and sends it, ReviewFields draws it: five real radios as 44px stars, their
@@ -13,7 +14,7 @@ import { usePortal, copyText } from './parts';
 const R = COPY.clientApp.reviewAsk;
 const MAX = 800;
 const MIN = 20;
-const DRAFTS = new Map();
+const DRAFTS = memo('review');
 const EMPTY = { stars: 0, text: '', consent: false };
 
 /** useReview({ card, biz }) -> { stars, text, consent, set, ready, busy, sent, google, send, paste }. `sent` is their words once the

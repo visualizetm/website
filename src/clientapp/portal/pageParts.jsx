@@ -3,7 +3,8 @@ import { Button, Card, Icon } from '../../ui';
 import { CLIENT_COPY as COPY } from '../../shared/clientCopy';
 import { newYorkDay } from '../../shared/portalNeeds';
 import { dayWords } from '../../lib/portalApp';
-import { appApi, homeCardSeen, markHomeCardSeen } from '../appApi';
+import { homeCardSeen, markHomeCardSeen } from '../appApi';
+import { signOut } from '../signOut';
 import { isIOS, standalone, installPrompt } from '../device';
 import { usePortal, RowLink } from './parts';
 
@@ -93,6 +94,6 @@ export function HomeScreenRow({ as: As = 'li' }) {
 export function SignOut() {
   const { inert, onSignedOut } = usePortal();
   const [busy, setBusy] = useState(false);
-  const go = async () => { if (inert) { inert('signOut'); return; } setBusy(true); await appApi.signOut(); setBusy(false); onSignedOut?.(); };
+  const go = async () => { if (inert) { inert('signOut'); return; } setBusy(true); const out = await signOut(); setBusy(false); if (out) onSignedOut?.(); };
   return <Button variant="ghost" full onClick={go} loading={busy} data-action="sign-out">{busy ? P.signingOut : P.signOut}</Button>;
 }

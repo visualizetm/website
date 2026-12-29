@@ -4,7 +4,8 @@
  * link, a phone or an email, the one 401 for no match, two matches and a wrong code, the lockouts at five and ten and
  * Rob's one push, the per IP limiter, the vz_client cookie (its attributes, its signature over the version, tampering,
  * expiry), Rob's Reset code signing every device out, and no response carrying any part of portal.code. The CRM reads
- * the code's status only, a save carries the code forward, and the backup holds no hash.
+ * the code's status only, a save carries the code forward, and the backup holds no hash. And the app's own Sign out: a waiting
+ * print order goes first, this phone's pings stop, and nothing they typed stays for the next person.
  *
  *   node scripts/client-app-test.mjs
  *   API_SRC=/a/cut/copy/of/api node scripts/client-app-test.mjs   (scripts/client-app-guard-proof.mjs) */
@@ -388,6 +389,53 @@ console.log('\n11. links, pushes and Rob\'s previews (milestone 5)');
   ok(JSON.stringify(_stores.settings.filter(d => /^rate:(pfget|ptimes):/.test(String(d._id)))) === rateBefore && JSON.stringify({ v: L().portal.views, a: L().portal.activity, last: L().portal.lastViewedAt, paid: L().portal.lastPaidSeenAt, pl: L().planner.lastViewedAt }) === stamp, 'the preview parts stamp nothing and touch no limiter', 'preview-parts-no-stamp');
   ok((await viaAdmin({ view: 'portal', part: 'forms', id: LEAD }, ''))._status === 401, "the preview parts need the admin's cookie", 'preview-parts-admin');
   ok((await viaAdmin({ view: 'portal', id: PLAN }))._status === 404 && (await viaAdmin({ view: 'planner', id: TWIN_A }))._status === 404 && (await viaAdmin({ view: 'other', id: LEAD }))._status === 400, "a client with no portal, or no planner, is the door's own 404; an unknown view is a 400");
+}
+
+console.log('\n11b. Sign out in the app: what is theirs goes with them');
+{
+  /* The app's own files, no React in them: the waiting print order, Sign out and what the app remembers. */
+  const app = (f) => import(pathToFileURL(path.join(repoRoot, 'src/clientapp', f)).href);
+  const { memo, forget } = await app('memory.js');
+  const { hold, orderNow, kept } = await app('portal/printOrder.js');
+  const { signOut } = await app('signOut.js');
+  const did = []; const said = []; const timers = new Map(); let tick = 0; let sub = null; let slow = false;
+  const real = { setTimeout: globalThis.setTimeout, clearTimeout: globalThis.clearTimeout, fetch: globalThis.fetch, navigator: Object.getOwnPropertyDescriptor(globalThis, 'navigator') };
+  /* The thirty seconds are run by hand; the one second the pings get is the clock's own. */
+  globalThis.setTimeout = (f, ms, ...a) => { if (ms < 30000) return real.setTimeout(f, ms, ...a); const id = `t${++tick}`; timers.set(id, f); return id; };
+  globalThis.clearTimeout = (id) => { if (!timers.delete(id)) real.clearTimeout(id); };
+  const thirty = async () => { for (const [id, f] of [...timers]) { timers.delete(id); await f(); } };
+  globalThis.window = { addEventListener() {} };
+  Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { serviceWorker: { getRegistration: async () => ({ pushManager: { getSubscription: async () => sub } }) } } });
+  globalThis.fetch = (url, init) => { const b = JSON.parse(init.body); did.push(`${url} ${b.action || ''}${b.endpoint ? ` ${b.endpoint}` : ''}`.trim()); return slow && b.action ? new Promise(() => {}) : Promise.resolve({ ok: true, status: 200, json: async () => ({}) }); };
+  const toast = { undo: () => said.push('undo'), success: () => said.push('went in'), error: () => said.push('did not go'), info: () => {} };
+  const order = (who, answer = { ok: true, status: 200 }) => { kept.set('/api/portal', { qty: { 'cards-250': 1 } }); hold({ api: '/api/portal', body: { action: 'reorder', who }, list: '250 cards', post: async (b) => { did.push(`reorder ${b.who}`); return answer; }, toast }); };
+
+  order('A'); let out = await signOut();
+  ok(out && did.join(', ') === 'reorder A, /api/app/signout' && said.includes('went in'), `an order inside its thirty seconds goes before the sign out, while the door still knows them (${did.join(', ')})`, 'signout-order');
+  await thirty();
+  ok(did.length === 2 && !orderNow(), 'and it goes once: nothing is left on a timer');
+  did.length = 0; order('A'); forget(); await thirty();
+  ok(!did.length && !orderNow() && !kept.size, 'a 401 or another person empties the memory, and the order with it: it can never go out on the next session', 'signout-order-dropped');
+  did.length = 0; order('A', { ok: false, status: 0 }); out = await signOut();
+  ok(out === false && did.join() === 'reorder A' && said.at(-1) === 'did not go' && kept.size === 1, 'an order that did not go stops the sign out: they are told, and what they picked is still there');
+  did.length = 0; out = await signOut();
+  ok(out === true && did.join() === '/api/app/signout', 'and the next tap signs out');
+
+  let gone = 0; did.length = 0; sub = { endpoint: 'https://push.example/this-phone', unsubscribe: async () => { gone++; } };
+  await signOut('/api/planner'); await signOut();
+  ok(did.join(', ') === '/api/planner push_off https://push.example/this-phone, /api/app/signout, /api/portal push_off https://push.example/this-phone, /api/app/signout' && gone === 2, `pings on this phone stop before the session does, at the door that holds them (${did.join(', ')})`, 'signout-pings');
+  did.length = 0; slow = true; const from = Date.now(); await signOut(); const took = Date.now() - from;
+  ok(did.at(-1) === '/api/app/signout' && took < 2500, `a door that does not answer about pings holds Sign out for a second at most (${took} ms)`, 'signout-pings-slow');
+  globalThis.setTimeout = real.setTimeout; globalThis.clearTimeout = real.clearTimeout; globalThis.fetch = real.fetch; delete globalThis.window;
+  if (real.navigator) Object.defineProperty(globalThis, 'navigator', real.navigator); else delete globalThis.navigator;
+
+  /* Everywhere they can sign out goes through that one way, and nothing they typed sits where forget() cannot reach it. */
+  const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap(e => (e.isDirectory() ? walk(path.join(d, e.name)) : /\.jsx?$/.test(e.name) ? [path.join(d, e.name)] : []));
+  const files = walk(path.join(repoRoot, 'src/clientapp')).map(f => [path.relative(path.join(repoRoot, 'src/clientapp'), f), fs.readFileSync(f, 'utf8')]);
+  ok(files.filter(([, s]) => /appApi\.signOut\(/.test(s)).map(([f]) => f).join() === 'signOut.js', 'no screen signs out by itself: they all go through signOut.js', 'signout-one-way');
+  const maps = files.filter(([f, s]) => f !== 'memory.js' && /^(?:export )?(?:const|let) \w+ = new Map\(/m.test(s)).map(([f]) => f).sort();
+  ok(maps.join() === 'portal/Tip.jsx,posts/usePosts.js', `every other Map the app keeps outside a screen is made by memo(), so a review and the prints they picked go too (${maps.join(', ')}: which tips this visit showed, and the screens listening)`, 'forget-everything');
+  ok(memo('review') === memo('review') && memo('prints') === kept, 'the prints they picked are one of those');
 }
 
 console.log('\n12. nothing leaves with the code');

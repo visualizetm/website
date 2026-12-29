@@ -3,7 +3,7 @@ import { ToastProvider, Card, Button, Pill, EmptyState, ErrorState, ProgressBar,
 import { appUiStyles } from '../../ui/appStyles';
 import { FORM_CAPS, sendLabel } from '../../shared/formFields';
 import { CLIENT_COPY as COPY } from '../../shared/clientCopy';
-import { appApi } from '../appApi';
+import { signOut } from '../signOut';
 import { previewPartUrl, previewGet } from '../previewApi';
 import { usePortal } from '../portal/parts';
 import { portalStyles } from '../portal/portal.styles';
@@ -64,13 +64,13 @@ function FormBody({ load, readOnly, preview = false, standalone, done, onSent = 
   /* The kit's EmptyState takes { label, onClick }: the closed card used to pass a Button element, which drew an empty button. */
   else if (status === 'gone') body = <Card className="pa-sec" data-forms="closed"><EmptyState size="sm" icon="ClipboardCheck" title={FC.closed.title} description={FC.closed.lead} action={done.home && !readOnly ? { label: FC.closed.home, onClick: done.home } : null} /></Card>;
   else if (status === 'elsewhere') {
-    const signOut = async () => { if (leaving) return; if (preview) { done.inert?.('signOut'); return; } setLeaving(true); await appApi.signOut(); done.signOut(); };
+    const leave = async () => { if (leaving) return; if (preview) { done.inert?.('signOut'); return; } setLeaving(true); if (await signOut()) done.signOut(); else setLeaving(false); };
     const live = done.home && !readOnly;
     body = (
       <Card className="pa-sec" data-forms="wrong-account">
         <EmptyState size="sm" icon="User01" title={FC.elsewhere.title} description={FC.elsewhere.lead}
           action={live ? { label: FC.elsewhere.home, onClick: done.home } : null}
-          secondary={live && done.signOut ? { label: leaving ? FC.elsewhere.signingOut : FC.elsewhere.signOut, onClick: signOut } : null} />
+          secondary={live && done.signOut ? { label: leaving ? FC.elsewhere.signingOut : FC.elsewhere.signOut, onClick: leave } : null} />
       </Card>
     );
   }
