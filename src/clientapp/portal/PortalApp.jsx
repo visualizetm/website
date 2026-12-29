@@ -438,14 +438,15 @@ function Portal({ api = '/api/portal', base = '', root = base, hasMain = false, 
   const [, setPart] = useState('');
   useEffect(() => {
     const onReturn = () => {
-      if (document.visibilityState === 'hidden' || !known) return;
+      if (document.visibilityState === 'hidden') return;
       setPart(partKey(new Date()));
+      if (!known) { if (failed) onRetry?.(); return; }
       if (typing() || sheet) return;
       if (state === 'failed') { setState('loading'); reload(); } else if (state === 'ready' && Date.now() - Date.parse(LAST_AT.get(api) || 0) > STALE_MS) reload();
     };
     document.addEventListener('visibilitychange', onReturn); window.addEventListener('pageshow', onReturn);
     return () => { document.removeEventListener('visibilitychange', onReturn); window.removeEventListener('pageshow', onReturn); };
-  }, [known, api, state, sheet, reload]);
+  }, [known, failed, onRetry, api, state, sheet, reload]);
 
   /* The pill draws Posts with its number on the icon; the side menu has room to put it at the row's end. */
   const pillTabs = useMemo(() => (tabs.length < 2 ? [] : tabs.map(t => (t.count ? { ...t, icon: countIcon(t.icon, t.count) } : t))), [tabs]);
@@ -490,7 +491,7 @@ function Portal({ api = '/api/portal', base = '', root = base, hasMain = false, 
               <span className="pa-top-end" aria-hidden="true" />
             </header>
           )}
-          {!online && <p className="pa-offline" role="status">{offlineLine(LAST_AT.get(api))}</p>}
+          {!online && !!data && <p className="pa-offline" role="status">{offlineLine(LAST_AT.get(api))}</p>}
           <BarSlotCtx.Provider value={focused ? slot : null}>
           <main key={route.replace || rel} className="pa-main" aria-label={pageWord}>
             {focused && wide && (
