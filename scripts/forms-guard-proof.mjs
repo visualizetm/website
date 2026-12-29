@@ -40,6 +40,8 @@ const CUTS = {
   /* Two sends at once, and a list written over what landed in between. */
   'send-twice': { what: 'a form taken once not claimed before a send is written', flag: /sent from two phones at the same moment/, edits: [[LIB, "    if (!mine?.matchedCount) return { ok: false, status: 409, error: 'I already have your answers. Message me to change one.' };\n", '']] },
   'send-lost': { what: 'a send that was never saved keeping the form', flag: /a send whose task never saved is a 503/, edits: [[LIB, '    if (!r.ok) await giveBack();\n', '']] },
+  'send-stuck': { what: 'the form marked answered before her answers are stored', flag: /a send that dies half way/, edits: [[LIB, "{ $set: { sendingAt: at } }", "{ $set: { sendingAt: at, status: 'answered', answeredAt: at } }"]] },
+  'send-hold': { what: 'a send or a save beside one that is being written', flag: /a send that dies half way/, edits: [[DOOR, '  if (sendIsOut(form)) return notSaved(res);\n', '']] },
   'lists-over': { what: "the lead's lists written without asking for the ones that were read", flag: /land while her send is being written/, edits: [['api/_lib/listWrite.js', "{ _id, ...asRead(doc, ['checklists', ...also]) }", '{ _id }']] },
   'done-alone': { what: 'a Done kept when its task could not be saved', flag: /a Done whose task never saved is a 503/, edits: [[LIB, "    if (!saved.ok && !saved.stop) return { ok: false, status: 503, error: NOT_SAVED };\n", '']] },
   /* b. a collect form making requests (both copies of the schema) */

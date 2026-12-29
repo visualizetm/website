@@ -18,7 +18,7 @@ import { CLIENT_APP_BASE } from './portalModules.js';
 import { accountLead, shownBusinesses } from './portalAccount.js';
 import { appBase, deviceLeadId } from './clientDevices.js';
 import { layoutOf, sanitizeMain } from './portalBlocks.js';
-import { writeLists, NOT_SAVED } from './listWrite.js';
+import { writeLists, asRead, NOT_SAVED } from './listWrite.js';
 
 /* Swappable so a test can watch every push; nothing else sends from here. */
 export const formSenders = { rob: sendPush, client: sendClientPush };
@@ -184,15 +184,19 @@ export async function saveDraft(db, lead, form, groups, now = Date.now()) {
   const at = new Date(now).toISOString();
   const col = db.collection('form_responses');
   const had = await col.findOne({ formId: String(form._id), leadId: String(lead._id), draft: true });
-  if (had) await col.updateOne({ _id: had._id }, { $set: { answers: clean, updatedAt: at } });
+  if (had) await col.updateOne({ _id: had._id, draft: true }, { $set: { answers: clean, updatedAt: at } }); // never over answers sent a moment ago
   else await col.insertOne({ formId: String(form._id), leadId: String(lead._id), formTitle: form.title, mode: form.mode, answers: clean, draft: true, submittedAt: '', roundUsed: null, requests: [], createdAt: at, updatedAt: at });
   return { groups: clean, savedAt: at };
 }
 
+/** Is a send of this form being written right now? One send holds it fifteen seconds at most (it takes well under one), so a send
+ *  that died half way lets go by itself. The door asks before a save and a send: nobody knows yet whether that one was stored. */
+export const sendIsOut = (form, now = Date.now()) => !form.allowRepeat && now - (Date.parse(form.sendingAt || '') || 0) < 15e3;
 /** A send: { ok, status, error, missing, requests, line }. Change mode writes the requests and their tasks in one lead write,
  *  and the round on the project in one project write; collect mode writes one Read answers task and nothing else.
- *  A form taken once is claimed before anything else is written, so two phones sending at the same moment are one send and the
- *  other is told I have it. The tasks are saved next: when they are not, the form is given back and she is told nothing was saved. */
+ *  A form taken once is claimed before anything else is written (sendingAt), so two phones sending at the same moment are one send and
+ *  the other is told I have it. The tasks are saved next: when they are not, the form is given back and she is told nothing was saved.
+ *  It turns answered only once her answers are stored: a send that dies half way leaves it hers to send again a moment later. */
 export async function submitForm(db, lead, form, groups, now = Date.now(), { resend = false } = {}) {
   const a = sanitizeAnswers(form, groups, { strict: true, check: ANSWER_CHECK });
   if (!a.ok) return { ok: false, status: 400, error: 'answer the questions marked required', missing: a.missing };
@@ -211,10 +215,10 @@ export async function submitForm(db, lead, form, groups, now = Date.now(), { res
   const forms = db.collection('forms');
   const once = !form.allowRepeat;
   if (once) {
-    const mine = await forms.updateOne({ _id: form._id, status: { $ne: 'answered' } }, { $set: { status: 'answered', answeredAt: at, updatedAt: at } });
+    const mine = await forms.updateOne({ _id: form._id, status: { $ne: 'answered' }, ...asRead(form, ['sendingAt']) }, { $set: { sendingAt: at } });
     if (!mine?.matchedCount) return { ok: false, status: 409, error: 'I already have your answers. Message me to change one.' };
   }
-  const giveBack = () => (once ? forms.updateOne({ _id: form._id }, { $set: { status: form.status, answeredAt: form.answeredAt || '', updatedAt: at } }) : null);
+  const giveBack = async () => { try { if (once) await forms.updateOne({ _id: form._id }, { $set: { sendingAt: '' } }); } catch { /* it lets go by itself (sendIsOut) */ } };
   try {
     const r = await writeSend(db, lead, form, a.groups, now, at, leadId);
     if (!r.ok) await giveBack();
@@ -249,7 +253,7 @@ async function writeSend(db, lead, form, groups, now, at, leadId) {
   let responseId;
   if (had) { await col.updateOne({ _id: had._id }, { $set: doc }); responseId = String(had._id); }
   else { const ins = await col.insertOne({ ...doc, createdAt: at }); responseId = String(ins.insertedId); }
-  if (form.allowRepeat) await db.collection('forms').updateOne({ _id: form._id }, { $set: { status: 'answered', answeredAt: at, updatedAt: at } });
+  await db.collection('forms').updateOne({ _id: form._id }, { $set: { status: 'answered', answeredAt: at, updatedAt: at, ...(form.allowRepeat ? {} : { sendingAt: '' }) } });
   const n = requests.length;
   const title = form.mode === 'change' ? `${n} ${n === 1 ? 'change' : 'changes'} from ${business(lead)}` : `${business(lead)} answered ${form.title}`.slice(0, 120);
   try { await formSenders.rob(db, { title, body: extra ? 'An extra round. Open the record to read them.' : 'Open the record to read them.', url: `${adminOrigin()}/clients/${encodeURIComponent(leadId)}/requests`, category: 'client' }); } catch { /* the answers are stored */ }

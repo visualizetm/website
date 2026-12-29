@@ -35,8 +35,10 @@ A required `checks` question with one option is a consent: it must be ticked (Te
 ## Collections (additive)
 
 **forms** `{ _id, leadId, projectId, templateId, title, intro, mode, usesRound, allowRepeat, dueAt, fields: [{ id, type,
-label, hint, required, options?, prefill? }], status, sentAt, sentVia, answeredAt?, dueRemindedAt?, createdAt, updatedAt,
-deleted, deletedAt? }`. Index `{ leadId, deleted }`.
+label, hint, required, options?, prefill? }], status, sentAt, sentVia, answeredAt?, sendingAt?, dueRemindedAt?, createdAt, updatedAt,
+deleted, deletedAt? }`. Index `{ leadId, deleted }`. `sendingAt` is the hold one send of a form taken once has while it is
+written (fifteen seconds at most): the form turns answered only when the answers are stored, and a
+save or a send that meets the hold is a 503 That did not save. Try again.
 
 **form_responses** `{ _id, formId, leadId, formTitle, mode, source?, answers: [ { fieldId: value } ], draft, submittedAt,
 roundUsed (number or null), extraRound, requests: [request], createdAt, updatedAt }`. One draft per form and client at most.

@@ -700,9 +700,16 @@ section('8. two at once: one send of a form taken once, and no list lost');
   s = await seed();
   undo = beforeWrite((l, n) => { l.checklists = [{ id: `z${n}`, name: 'Rob', items: [] }]; }, { every: true });
   r = await s.send('Bigger logo'); undo();
-  ok(r._status === 503 && r._json.error === 'That did not save. Try again.' && !_stores.form_responses?.length && s.row.status === 'sent' && !s.row.answeredAt && _stores.projects[0].revisions.used === 0 && !rob().length, `a send whose task never saved is a 503, with no response, no round, no push, and the form still open (${r._status} ${JSON.stringify(r._json)}, ${s.row.status}) [send-lost]`);
+  ok(r._status === 503 && r._json.error === 'That did not save. Try again.' && !_stores.form_responses?.length && s.row.status === 'sent' && !s.row.answeredAt && !s.row.sendingAt && _stores.projects[0].revisions.used === 0 && !rob().length, `a send whose task never saved is a 503, with no response, no round, no push, and the form still open (${r._status} ${JSON.stringify(r._json)}, ${s.row.status}) [send-lost]`);
   r = await s.send('Bigger logo');
   ok(r._status === 200 && _stores.form_responses.length === 1, `and sending it again goes through once (${r._status}) [send-lost]`);
+  /* The database goes away in the middle of a send, right after it took the form: nothing can be written, not even giving it back. */
+  s = await seed(); await door({ action: 'form_save', id: s.row._id, groups: [{}] }, s.cT); rob().length = 0;
+  const gone = () => _log.slice(-3).some(x => x.collection === 'forms' && x.op === 'updateOne'); let dead = false; const stores = ['call_leads', 'forms'].map(n => _stores[n]);
+  for (const st of stores) st.find = function find(...a) { if (dead) throw new Error('connection lost'); const hit = Array.prototype.find.apply(this, a); if (gone()) dead = true; return hit; };
+  const quiet = console.error; console.error = () => {}; r = await s.send('Bigger logo'); console.error = quiet; for (const st of stores) delete st.find;
+  const held = s.row.sendingAt; const shows = await door({ action: 'form_get', id: s.row._id }, s.cT); const again = await s.send('Bigger logo'); const kept = await door({ action: 'form_save', id: s.row._id, groups: [{}] }, s.cT); s.row.sendingAt = new Date(Date.now() - 16e3).toISOString(); const later = await s.send('Bigger logo');
+  ok(r._status === 500 && !!held && shows._json?.form?.status === 'sent' && !JSON.stringify(shows._json).includes('sendingAt') && again._status === 503 && kept._status === 503 && later._status === 200 && _stores.form_responses.filter(x => !x.draft).length === 1 && s.row.status === 'answered' && s.row.sendingAt === '', `a send that dies half way never says I have her answers: the form stays open, and a moment later it goes through once (${r._status}, ${shows._json?.form?.status}, ${again._status}, ${later._status}) [send-stuck]`);
   /* My Done on a request also finishes its task: her tick beside it stays, and when the task cannot be saved neither is the Done. */
   s = await seed(); await s.send('Bigger logo');
   const resp = () => _stores.form_responses[0]; const q = resp().requests[0];
@@ -710,8 +717,8 @@ section('8. two at once: one send of a form taken once, and no list lost');
   undo = beforeWrite((l) => { l.checklists = l.checklists.map(x => (x.id === 'l1' ? { ...x, items: [{ ...x.items[0], done: true }] } : x)); });
   r = await done(); undo();
   ok(r._status === 200 && tasks().find(t => t.id === 'k1')?.done === true && tasks().find(t => t.id === q.taskId)?.done === true, `a tick of hers that lands while my Done is being written stays (${r._status} ${tasks().map(t => `${t.id}:${t.done}`).join()}) [request-lists]`);
-  s = await seed(); await s.send('Bigger logo'); q.id = resp().requests[0].id; const held = lead().checklists;
-  undo = beforeWrite((l, n) => { l.checklists = held.map(x => ({ ...x, templateId: `y${n}` })); }, { every: true });
+  s = await seed(); await s.send('Bigger logo'); q.id = resp().requests[0].id; const lists = lead().checklists;
+  undo = beforeWrite((l, n) => { l.checklists = lists.map(x => ({ ...x, templateId: `y${n}` })); }, { every: true });
   r = await done(); undo();
   ok(r._status === 503 && resp().requests[0].status !== 'done', `a Done whose task never saved is a 503 and the request stays as it was, so the two never part (${r._status}, ${resp().requests[0].status}) [request-lists]`);
 }

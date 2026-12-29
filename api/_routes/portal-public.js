@@ -16,7 +16,7 @@ import { openTimes, slotBusyNow } from '../_lib/openTimes.js';
 import { teamDoc } from '../_lib/team.js';
 import { whenLine } from '../_lib/booking.js';
 import { reviewLeadFor, submitReview } from './review-public.js';
-import { formView, formsHome, saveDraft, submitForm, replyToRequest, portalChangeRow, firstNameOf, idOf as formIdOf, formOpenToClient, openFormsOf } from '../_lib/forms.js';
+import { formView, formsHome, saveDraft, submitForm, sendIsOut, replyToRequest, portalChangeRow, firstNameOf, idOf as formIdOf, formOpenToClient, openFormsOf } from '../_lib/forms.js';
 import { accountLead, shownBusinesses, needsOf, ownNeeds, projectNow, accountRead, blockData, holdsClientItem, clientTick, CHECK, tasksOf, hidesRob, MAX_BUSINESSES } from '../_lib/portalAccount.js';
 import { TOUR_STEPS, sanitizeTour, tourPlan, tourRead } from '../_lib/portalTour.js';
 import { layoutOf, lookOf } from '../_lib/portalBlocks.js';
@@ -559,6 +559,7 @@ async function formAction(db, lead, token, b, res) {
      says so (resend: true). A plain second send stays the 409 (docs/FORMS-CONTRACT.md); a change form never resends. */
   const resend = b.action === 'form_submit' && b.resend === true && form.mode === 'collect' && form.status === 'answered' && !form.allowRepeat;
   if (form.status === 'answered' && !form.allowRepeat && !resend) return res.status(409).json({ error: 'I already have your answers. Message me to change one.' });
+  if (sendIsOut(form)) return notSaved(res);
   if (b.action === 'form_save') return res.status(200).json({ ok: true, ...(await saveDraft(db, who, form, groups)) });
   const r = await submitForm(db, who, form, groups, Date.now(), { resend });
   return r.ok ? res.status(200).json(r) : res.status(r.status).json({ error: r.error, missing: r.missing || [] });
