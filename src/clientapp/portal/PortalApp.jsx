@@ -8,7 +8,7 @@ import { useHead } from '../../marketing/useHead';
 import { CLIENT_COPY as COPY } from '../../shared/clientCopy';
 import { needsLine } from '../../shared/portalNeeds';
 import { layoutTabs } from '../../shared/portalCards';
-import { PORTAL_TABS, cardsByTab, brandPrimary, offlineLine, greetingOf, initialsOf, partKey, PAGE_LINES, welcomeLine, crumbOf, needsCountOf } from '../../lib/portalApp';
+import { PORTAL_TABS, cardsByTab, brandPrimary, offlineLine, greetingOf, initialsOf, partKey, PAGE_LINES, welcomeLine, crumbOf, needsCountOf, pagesOfSteps } from '../../lib/portalApp';
 import { memo, forget } from '../memory';
 import { askForms, keptForms } from '../forms/formsList';
 import { frameOf, get, keepFrame, landed, playedAt, readOnce, useWait, waited, warm, welcome } from '../open';
@@ -551,7 +551,7 @@ function Portal({ api = '/api/portal', base = '', root = base, hasMain = false, 
         <TabBar tabs={pillTabs} activeId={tab} counts={{}} countsLoading={false} onGo={(id) => { const to = tabs.find(t => t.id === id)?.path; if (to) go(to); }} hidden={focused || wide}
           fab={<Fab label="Message Rob" icon="MessageCircle01" className="pa-fab pa-msg" onClick={() => openSheet('message')} />} />
         {tour.showing && <TourBar />}
-        {firstTime && <FirstTime name={client.firstName || client.business} tabs={tabs} onGone={greeted} />}
+        {firstTime && <FirstTime name={client.firstName || client.business} tabs={data?.account ? pagesOfSteps(data.tour?.steps) : tabs} onGone={greeted} />}
         {/* The sheets' own chunk is asked for once their portal is in, so it never holds Home up and is there by the first tap. */}
         {(data || sheet) && <ErrorBoundary label="the client's sheets" fallback={() => <SheetFailed open={!!sheet} onClose={closeSheet} />}><Suspense fallback={null}><Sheets sheet={sheet} onClose={closeSheet} /></Suspense></ErrorBoundary>}
         <style>{appUiStyles + edgeBackStyles + tabBarStyles + portalStyles + tipStyles + switcherStyles + homeStyles + pagesStyles + tourStyles}</style>

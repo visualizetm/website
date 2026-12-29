@@ -12,7 +12,7 @@ import Tip from '../Tip';
 
 /* Needs you (/needs, over Home; /tasks is its old name; docs/portal-approved/SPEC.md section 4): everything that needs them, the most
  * urgent first, each row its one button; then Your tasks with Add a task; then what I am working on, read only. On All businesses the
- * list alone, each row with its business's badge (decision 21). On a page Rob built, which has no Project page, Your requests, Your
+ * list alone, each row with its business's badge (decision 21), and a line that says where their own lists are. On a page Rob built, which has no Project page, Your requests, Your
  * answers and Things you approved are here too (decision 47).
  *
  * A payment that landed is thanked here (decision 65): the Pay sheet leaves what they paid in memory, and the read that says it landed
@@ -45,7 +45,7 @@ export default function Needs() {
       {!Array.isArray(needs) ? <PartFailed />
         : needs.length ? <Card as="section" className="pa-sec" aria-label={COPY.clientApp.portal.needsYou} data-section="needs"><ul className="pa-list nlist">{needs.map(n => <li key={`${n.biz || ''}-${n.id}`}><NeedRow item={n} /></li>)}</ul></Card>
           : <CaughtUp line={C.willShow} foot={false} />}
-      {own && <><TasksTip /><TaskCards /></>}
+      {own ? <><TasksTip /><TaskCards /></> : <p className="pa-line" data-lists="inside">{C.listsInside}</p>}
       {own && data?.layout && <>{YourRequests && <YourRequests primary={!tour?.filled} />}{ThingsYouApproved && <ThingsYouApproved />}{YourAnswers && <YourAnswers />}</>}
     </div>
   );

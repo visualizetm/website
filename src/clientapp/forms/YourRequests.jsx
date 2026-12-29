@@ -79,7 +79,7 @@ export function requestRows({ requests = [], siteChanges = [], approvals = [], n
   const rows = [
     ...requests.map(q => ({ ...q, kind: 'form', line: [q.page, q.formTitle, shortDay(q.createdAt)].filter(Boolean).join(', '), pill: P.reqStatus[q.status] || P.reqStatus.new, sort: stampOf(q.updatedAt || q.createdAt) })),
     ...siteChanges.map(s => ({ id: s.id, kind: 'site', title: s.text, status: s.done ? 'done' : 'new', line: P.siteAsk(shortDay(s.at), !!s.image), pill: s.done ? P.reqStatus.done : P.siteOpen, sort: stampOf(s.at) })),
-    ...approvals.map(a => ({ id: a.id, kind: 'approval', title: a.label, status: now - stampOf(a.at) < SENT_BACK_FRESH ? 'working' : 'done', line: [P.sentBack(a.said), shortDay(a.at)].filter(Boolean).join(', '), pill: '', sort: stampOf(a.at) })),
+    ...approvals.map(a => ({ a, fresh: now - stampOf(a.at) < SENT_BACK_FRESH })).map(({ a, fresh }) => ({ id: a.id, kind: 'approval', title: a.label, status: fresh ? 'working' : 'done', line: [P.sentBack(a.said), shortDay(a.at)].filter(Boolean).join(', '), pill: fresh ? P.reqStatus.new : '', sort: stampOf(a.at) })),
   ].sort((a, b) => (RANK[a.status] ?? 1) - (RANK[b.status] ?? 1) || b.sort - a.sort);
   return { open: rows.filter(q => q.status !== 'done'), done: rows.filter(q => q.status === 'done') };
 }

@@ -116,6 +116,7 @@ function FormBody({ load, readOnly, preview = false, standalone, done, onSent = 
           <UploadingNote on={st.uploading} />
           <Button full size="lg" icon="Send01" loading={busy === 'send'} disabled={st.uploading || (!!busy && busy !== 'send')} onClick={st.send} data-forms="send">{resend ? A.sendChanges : sendLabel(form, n)}</Button>
           <Button full variant="secondary" loading={busy === 'save'} disabled={!!busy && busy !== 'save'} onClick={st.later}>{A.doneForNow}</Button>
+          <p className="fm-keeps">{A.keeps}</p>
         </div>
       )}
     </div>

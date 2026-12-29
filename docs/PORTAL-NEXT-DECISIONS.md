@@ -36,7 +36,7 @@ Paths in the map: a bare file name is in `src/clientapp/portal/`. `Door`, `Clien
 20. **Your tasks when little is waiting.** The design's way in is the "4 more things" row, which draws only with two or more. With one thing or none, the same row says "Your tasks" and "1 left" (or "Add one"), at the foot of the next thing card or the caught up card. A page whose blocks already hold a tasks list does not get it.
 21. **Needs you on All businesses** is the list alone. Your tasks and Add a task belong to one business, so they are on that business's Needs you.
 22. **A task from Rob that is for them** is in the list. Their own tasks are under Your tasks. A task they ticked stays ticked at the foot of Your tasks, so a wrong tick can be undone. `needs_you` sends both kinds with nothing to tell them apart. `view=tasks` does tell them (`addedBy`), so on one business split by that read. For All businesses see "Stored, not sent".
-23. **A task's one button.** With a link it is "Open the link". Without one it is "Message me about this", the Message Rob sheet with today's start of the message. Nothing sent says which verb fits, so the sample's "Text me the photos" is not guessed.
+23. **A task's one button.** With a link it is "Open the link". Without one it is "Message Rob about this" (decision 145), the Message Rob sheet with today's start of the message. Nothing sent says which verb fits, so the sample's "Text me the photos" is not guessed.
 24. **An ask** is one row in Needs you that opens its own screen: the question, one box that saves as they type, Send to Rob.
 25. **One review form, not two.** The last row of Needs you and You, Leave a review open the same screen. Twenty characters at least and the consent stay as they are.
 26. **Paste it on Google** sits on the Done screen after a review is sent.
@@ -148,7 +148,7 @@ Two people who had never seen the app were given a phone, the sample clients, an
 124. **A note I sign says From Rob,** on a post, on Review and on Posts, as the approved pictures have it. "From me" over a note read as the client's own. Latest from me keeps its name.
 125. **Who posts it is said every time.** One of them thought I would post it, and nearly missed one due that day. After a yes: "You post it on its day. I'll remind you." only while a ping would come, else "You post it on its day, in 4 taps." The list is headed Approved, ready for you to post. The line at the foot says "You post it Wed, Dec 30." or "You post it today." The end of a review says the same.
 126. **Posts says when one is due today.** With nothing waiting for a yes and an approved post dated today, the line under the title is "Nothing needs your yes. You have a post to put up today."
-127. **Two lines of the walkthrough.** "Your list is at the end of Needs you. Pick Rob and it goes to me." because one looked for the list, and "Tap the round red button" because the page behind it has another red one. The last card says where You is: "You, the circle at the top." In Add a task, "Pick Rob and it goes on my list." replaces a line where both read "me" as themselves.
+127. **Two lines of the walkthrough.** (Decisions 142 to 144 word three of these again.) "Your list is at the end of Needs you. Pick Rob and it goes to me." because one looked for the list, and "Tap the round red button" because the page behind it has another red one. The last card says where You is: "You, the circle at the top." In Add a task, "Pick Rob and it goes on my list." replaces a line where both read "me" as themselves.
 128. **A locked file says when it opens.** It had a dimmed Soon, which one of them kept tapping. Now its row says "Opens when the project is paid in full" and has no button.
 129. **Photos for a task.** Message me, opened from a task, says "Photos or files? Text or email them to me." over those two buttons, because one of them looked for a way to attach. What I hear back says how to finish: "Sent. When it is all done, tap I did this."
 130. **How to turn alerts back on, and how to add the app, are written out,** with the menus named, because one of them stopped at each.
@@ -161,6 +161,22 @@ Two people who had never seen the app were given a phone, the sample clients, an
 137. **A step done in the same moment as an empty look** at what is still to be saved was not sent until the next page (seen on a computer, on Files): someone who closed the app there was asked to do it again. It goes out at once now. portal-tour-ui-test's back part holds it.
 138. **The line that closes Files** (Everything is yours. Keep a copy somewhere safe.) is 13px and one line, like the design's other closing line, Made by Visualize. No picture draws it.
 139. **A client's filled button goes darker under the pointer.** White on the kit's lighter hover red is 4.27:1, under the 4.5:1 every client word has. The CRM keeps the kit's hover.
+
+Decisions 140 to 152 are from the second round: twenty screens shown for five seconds, and two new people in the app from their text message.
+
+140. **A payment they went to make says so everywhere it shows** (it was the sheet, Home and Money): Needs you and Files too, first in the sheet and not last, and the Pay button beside the words is the quiet one. Both had paid, then saw a big red Pay under "You're done". Past due stays in red until it lands, because it is still true.
+141. **A code that is too easy to guess empties the box** and puts the cursor back in it, as the approved code page does. The four dots stayed, so one of them tapped Next on the same code again. A real bug, fixed; client-app-ui-test holds it.
+142. **"Pick Rob to send it to Rob."** under Me and Rob, and "Sent. I have it." after. "It goes on my list" was read as their own list by both.
+143. **Where the walkthrough's list is.** "This page opens from the top card on Home. Your list is at the end." Both knew the page and not the way to it. On All businesses, Needs you ends with "Your own task list is inside each business.", because it has none and the walkthrough had said it did.
+144. **The last card says "or later: tap your initials at the top."** Neither knew what "You, the circle at the top" was.
+145. **A task with no link** has the button Message Rob about this (it said Message me, and one of them asked who messages whom), over "Photos or files? Tap Message Rob.", because one of them had photos to send and saw no place for them. Once they have written, the line is "Sent. When it is all done, tap I did this." and I did this is the filled button.
+146. **A form says "It saves as you type."** under Done for now. Both stopped there, not sure it kept their words.
+147. **Latest from me on You** has a second line, "What I sent and did, newest first". One of them opened it to look for a post.
+148. **"I started your website."** The line said "I started Website." The approved picture has it this way.
+149. **Work they sent back carries "I have it"** beside their other requests, for the two weeks it stands there. It was the one row with no word on it.
+150. **Files says what is left in all** over the Pay button: "$800 left, due before launch." The card says the files open when the project is paid in full, and the button said only $200.
+151. **The welcome with two businesses** names what is inside, as with one: "Your payments, files and anything I need from you are all here." All businesses has only Home in its menu, so it said less.
+152. **What stays, for Rob to say if he wants it changed.** A post due today and a question of mine are not counted in Needs you (SPEC section 3 has the list; Posts and Project say them). "This starts round 2 of 2" is the approved line, and rounds are counted only when Rob logs one. Review shows the post alone, with no day or words. A request's name and the picture of the design are the sample's.
 
 ## The map
 
@@ -250,7 +266,7 @@ Taps here count from the link or the icon.
 | H6 Review, on an approval | Home:137, jumps to Project | The Approve screen over Home | 1 or 2 | 1 |
 | H7 Pay $X, on the first card | Home:138 | The same button on the next thing card, opens the Pay sheet | 1 or 2 | 1 |
 | H8 Open, on a task with a link | Home:139 | The task's screen, Open the link | 2 or 3 | 1 |
-| H9 Reply, on a task with no link | Home:140 | The task's screen, Message me about this | 2 or 3 | 1 |
+| H9 Reply, on a task with no link | Home:140 | The task's screen, Message Rob about this | 2 or 3 | 1 |
 | H10 "You're all set" when the work is delivered | Home:175 | The caught up card | 0 | 0 |
 | H11 Open your files | Home:179 | Files in the menu | 1 | 1 |
 | H12 Leave a review, on that card | Home:180, goes to You's own form | You, Leave a review | 2 | 1 |
@@ -462,7 +478,7 @@ Taps here count from the link or the icon.
 | X18 "No way to pay here yet." | sheets:197 | The same sheet, with "Message me and I'll send you a link." | 1 or 2 | 1 |
 | X19 "For Zelle, Cash App or Venmo, I mark it paid as soon as it lands." | sheets:222 | The same sheet, last line | 1 or 2 | 1 |
 | X20 Add a task: what, Me or Rob, Add task | sheets:131 | The same sheet, from Needs you or a tasks block | 3 | 2 on a built page, no way with one business |
-| X21 "Rob sees the ones for him on his list." | sheets:164 | The same sheet, "Pick Rob and it goes on my list." | 2 | 1 |
+| X21 "Rob sees the ones for him on his list." | sheets:164 | The same sheet, "Pick Rob to send it to Rob." | 2 | 1 |
 | X22 Close, drag down, Escape | the kit's Sheet | The same. What they typed is kept until it is sent | 2 | 2 |
 
 ### What Rob can put on a page he built: the 12 block types (B)
@@ -766,7 +782,7 @@ Nothing here is invented. Each says what is drawn instead.
 | Typed words under What happens next | The next stage's own line: Rob's, else the plain default |
 | What is going on in each business, "Website: Build", on its card | What Rob typed as that business's status. With none, the line is left out |
 | A due day on a task they added themselves | Left out unless Rob set one |
-| Which verb fits a task ("Text me the photos") | "Open the link" or "Message me about this" (decision 23) |
+| Which verb fits a task ("Text me the photos") | "Open the link" or "Message Rob about this" (decisions 23 and 145) |
 | "I got round 1 of your changes" as a round number before any round was used | The status line without a number |
 | Latest from me on All businesses | Not drawn there. The design does not draw it either |
 | That a card payment went through, while the Pay sheet is open | Stripe opens outside the app and the payment is known only on a later read (decision 65) |

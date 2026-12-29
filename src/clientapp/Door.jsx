@@ -78,13 +78,15 @@ export function SetCode({ token, onDone, onTaken, onExpired }) {
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const againRef = useRef(null);
+  const firstRef = useRef(null);
   useEffect(() => { if (step === 'again') againRef.current?.focus(); }, [step]);
-  const restart = (why) => { setStep('first'); setFirst(''); setAgain(''); setErr(why); };
+  /* Another code starts from an empty box with the cursor in it: the four dots of the one refused looked like they were still wanted. */
+  const restart = (why) => { setStep('first'); setFirst(''); setAgain(''); setErr(why); firstRef.current?.focus(); };
   const submit = async (e) => {
     e.preventDefault();
     if (step === 'first') {
       if (!codeShape(first)) { setErr(C.set.shape); return; }
-      if (isWeakCode(first)) { setErr(C.set.weak); return; }
+      if (isWeakCode(first)) { restart(C.set.weak); return; }
       setErr(''); setStep('again'); return;
     }
     if (again !== first) { restart(C.set.mismatch); return; }
@@ -103,7 +105,7 @@ export function SetCode({ token, onDone, onTaken, onExpired }) {
   return (
     <DoorCard as="form" onSubmit={submit} label={C.set.title} title={step === 'first' ? C.set.title : C.set.titleAgain} lead={step === 'first' ? C.set.lead : C.set.leadAgain}>
       {step === 'first' ? (
-        <Input key="first" label={C.set.first} type="password" inputMode="numeric" pattern="[0-9]*" maxLength={4} autoComplete="new-password" name="new-code"
+        <Input key="first" ref={firstRef} label={C.set.first} type="password" inputMode="numeric" pattern="[0-9]*" maxLength={4} autoComplete="new-password" name="new-code"
           value={first} onChange={(e) => { setFirst(digits(e.target.value)); setErr(''); }} error={err || undefined} autoFocus />
       ) : (
         <Input key="again" ref={againRef} label={C.set.again} type="password" inputMode="numeric" pattern="[0-9]*" maxLength={4} autoComplete="new-password" name="new-code-again"

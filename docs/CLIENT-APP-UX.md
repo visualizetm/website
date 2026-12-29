@@ -54,7 +54,8 @@ The walkthrough does not describe the task list. It opens it, puts a ring on Add
 - A working button keeps its width and ignores more taps. Uploads show a real percent.
 - A tick shows at once, and undoes itself with a message if it fails.
 - Approve, pay and send wait for the real answer before saying it is done.
-- A failed send keeps every word they typed.
+- A failed send keeps every word they typed. A form says that it saves as they type.
+- After they go out to pay, every place that shows that payment says "Already paid? You're done. It says paid here as soon as it lands." and its Pay button is a quiet one.
 - Messages sit at the bottom, above the menu or the screen's own bar, never over Back.
 
 ## One name for each thing

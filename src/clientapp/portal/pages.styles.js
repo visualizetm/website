@@ -79,6 +79,7 @@ export const pagesStyles = `
     .pa-pg--full > .pa-tip, .pa-pg--full > .pa-endline { grid-column: 1 / -1; } /* the last line is under both columns, never a place in one */
   }
   .pa-lead { margin: 0; color: var(--v-text-2); font-size: var(--v-text-md); line-height: var(--v-lh-md); text-wrap: pretty; }
+  .pa-paid:empty { position: absolute; } /* there from the start, so a reader hears it filled; empty it takes no gap in the sheet */
   .pa-say { margin: 0; color: var(--v-text); font-size: var(--v-text-md); line-height: var(--v-lh-md); overflow-wrap: anywhere; }
   .pa-stackb { display: grid; gap: var(--v-space-2); }
 
