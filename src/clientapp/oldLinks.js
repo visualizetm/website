@@ -21,3 +21,10 @@ export function postsPathFor(pathname, search = '') {
   if (q.get('ideas') === '1' || q.get('tab') === 'ideas') return '/posts/ideas';
   return '/posts';
 }
+
+/** What the old address had picked on its calendar: 'ads', or '' for posts. A path can not carry it, so a signed in client's comes along
+ *  as the page opens and is dropped at sign in, where the calendar opens on posts. */
+export function oldSegOf(search = '') {
+  const q = new URLSearchParams(typeof search === 'string' ? search : '');
+  return q.get('tab') === 'ads' || q.get('seg') === 'ads' ? 'ads' : '';
+}

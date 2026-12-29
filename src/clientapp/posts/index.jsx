@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import ChevronRight from '@untitled-ui/icons-react/build/esm/ChevronRight';
 import MessageTextSquare01 from '@untitled-ui/icons-react/build/esm/MessageTextSquare01';
 import { Card, ErrorState, Sheet, useMediaQuery } from '../../ui';
@@ -58,6 +59,10 @@ function PostsPage({ posts, onSuggest }) {
   const { go } = usePortal();
   const P = C().posts;
   const { all, queue, today, ui, setUi } = posts;
+  /* An old link to the ads opens the calendar on them, once: what they pick after that stays. */
+  const { key, state: from } = useLocation();
+  const wantAds = from?.seg === 'ads' && ui.adsFrom !== key;
+  useLayoutEffect(() => { if (wantAds) setUi({ seg: 'ads', adsFrom: key }); }, [wantAds, key, setUi]);
   const wide = useMediaQuery('(min-width: 1024px)');
   const n = queue.length;
   useTitle(P.title, n ? P.needLine(n) : P.noneLine);
