@@ -98,7 +98,7 @@ export const SCREENS = [
 
   /* Posts (milestone 3). */
   phone('4a-Posts', 3, '/posts'),
-  phone('state-posts-views-sheet', 3, '/posts', [down(368), tap('Other views')], { from: 'phone/4a-Posts' }), // scrolled to it first: a tap that scrolls by itself leaves the page gliding under the picture
+  phone('state-posts-views-sheet', 3, '/posts', [down(342), tap('Other views')], { from: 'phone/4a-Posts' }), // scrolled to it first: a tap that scrolls by itself leaves the page gliding under the picture
   phone('4a-Posts-scrolled', 3, '/posts', [bottom], { sameAs: 'phone/4a-Posts' }),
   phone('state-posts-month-scrolled', 3, '/posts', [tap('Other views'), pick('Month'), bottom]),
   phone('4e-Idea', 3, '/posts', [tap('Suggest an idea')]),
@@ -149,7 +149,7 @@ export const SCREENS = [
   phone('walk-11-post-change-sheet', 7, '/', [tap('Ask for a change'), pick('The words')], { serve: first, from: 'phone/walk-10-post-change' }),
   phone('walk-12-post-learned', 7, '/', [tap('Send to Rob')], { serve: first, from: 'phone/walk-11-post-change-sheet' }),
   phone('walk-13-idea', 7, '/', [tap('Next step'), down(260)], { serve: first, from: 'phone/walk-12-post-learned' }),
-  phone('walk-14-idea-sheet', 7, '/', [tap('Suggest an idea'), type('Your idea', 'A before and after'), down(190)], { serve: first, from: 'phone/walk-13-idea' }),
+  phone('walk-14-idea-sheet', 7, '/', [tap('Suggest an idea'), type('Your idea', 'A before and after'), down(192)], { serve: first, from: 'phone/walk-13-idea' }),
   phone('walk-15-idea-learned', 7, '/', [tap('Send to Rob'), down(192)], { serve: first, from: 'phone/walk-14-idea-sheet' }),
   phone('walk-16-money', 7, '/', [tap('Next step')], { serve: first, from: 'phone/walk-15-idea-learned' }),
   phone('walk-17-files-learned', 7, '/', [tap('Files')], { serve: first, from: 'phone/walk-16-money' }),
@@ -158,7 +158,7 @@ export const SCREENS = [
   phone('walk-20-message-learned', 7, '/', [tap('Send')], { serve: first, from: 'phone/walk-19-message-sheet' }),
   phone('walk-21-all-set', 7, '/', [tap('Finish')], { serve: first, from: 'phone/walk-20-message-learned' }),
   phone('1e-AllSet', 7, '/', [], { serve: first, from: 'phone/walk-21-all-set', sameAs: 'phone/walk-21-all-set' }),
-  phone('walk-skip-confirm', 7, '/', [down(252), tap('Skip the walkthrough')], { serve: first, from: 'phone/1c-Walk' }),
+  phone('walk-skip-confirm', 7, '/', [down(254), tap('Skip the walkthrough')], { serve: first, from: 'phone/1c-Walk' }),
 
   /* On a computer (milestone 8). */
   computer('1a-Computer', 8, '/'),
@@ -174,7 +174,7 @@ export const SCREENS = [
   computer('state-built-page', 8, TRUCKS, [], { account: 'sharon' }),
   computer('2a-ComputerFirst', 8, '/', [], { serve: first, wait: 'Show me around' }),
   computer('walk-1-needs', 8, '/', [tap('Show me around')], { serve: first, from: 'computer/2a-ComputerFirst' }),
-  computer('walk-2-tasks', 8, '/', [tap('Open it'), tap('Got it'), tap('Next step')], { serve: first, from: 'computer/walk-1-needs' }),
+  computer('walk-2-tasks', 8, '/', [tap('Open it'), tap('Got it'), tap('Next step'), down(2)], { serve: first, from: 'computer/walk-1-needs' }),
   computer('walk-3-sheet', 8, '/', [tap('Add a task'), type('What needs doing?', 'Send Rob my logo')], { serve: first, from: 'computer/walk-2-tasks' }),
   computer('walk-4-post', 8, '/', [tap('Add task'), tick('Send Rob my logo'), tap('Next step')], { serve: first, from: 'computer/walk-3-sheet' }),
 ];
@@ -200,8 +200,9 @@ const homeOf = [
   { screen: ['3b-Needs', ...ON_TASKS], part: /Payment 3 of 6 is due today|Approve your business card|Send me the photos|Your tasks|1 left|Your own list|Pick a photo|Due Wed, Dec 30|Tell the crew|Add a task/, kind: 'box', why: SENT, note: 'higher by the two lines that are not sent' },
   { screen: '3d-Approve', part: /^"Check the name and number/, kind: 'missing', why: SENT, note: 'what happens after a yes is not sent (decision 74)' },
   { screen: '3d-Approve', part: /after "Check the name and number|"Front"|"Back"/, kind: 'box', why: SENT, note: 'higher by that line' },
-  { screen: 'state-latest-from-me', part: /I finished your logo files|I got your payment of \$100|I started your website|Nov 28|is delivered|for your OK|You approved your logo|Dec 11/, kind: ['missing', 'extra'], why: SENT, note: 'five lines are sent, newest first; files have no day of their own, so older lines are the ones left out' },
-  { screen: 'state-latest-from-me', part: /I put 3 new posts up|You approved the home page design|Dec (15|18)/, kind: ['words', 'box'], why: SENT, note: POSTS_UP },
+  { screen: 'state-latest-from-me', part: /I finished your logo files|I got your payment of \$100|I started your website|Nov 28|is delivered|for your OK|You approved your logo|Dec 11/, kind: ['missing', 'extra'], why: SENT, note: 'five lines are sent, newest first; files have no day of their own (a delivery is said by its project\'s name) and a Site Care payment is not among the updates, so older lines are the ones that differ' },
+  { screen: 'state-latest-from-me', part: /I put 3 new posts up|Dec (15|18)/, kind: ['words', 'box'], why: SENT, note: POSTS_UP },
+  { screen: 'state-latest-from-me', part: /You approved the home page design/, kind: ['words', 'box'], why: STAYS, note: 'an update says a thing by the name its ask gave it, "Approve your home page design" (feedWords)' },
 ];
 
 /* THE DIFFERENCES THAT ARE ALLOWED, printed on every run. One line each:
