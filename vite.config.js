@@ -103,7 +103,7 @@ function vzHomePreload() {
  * ending are the same for all of them. Found by the file a chunk holds, never by its name. */
 const APP_FILES = {
   core: ['clientapp/ClientApp.jsx', 'clientapp/portal/PortalApp.jsx'], built: ['clientapp/portal/blocks.jsx'],
-  pieces: ['clientapp/portal/Project.jsx', 'clientapp/portal/Money.jsx', 'clientapp/portal/Files.jsx', 'clientapp/forms/InlineForm.jsx'], // what his blocks may draw from (src/clientapp/portal/pieces.js)
+  pieces: ['clientapp/portal/Project.jsx', 'clientapp/portal/Money.jsx', 'clientapp/portal/Files.jsx', 'clientapp/portal/TasksBlock.jsx', 'clientapp/forms/InlineForm.jsx'], tour: ['clientapp/tour/Tour.jsx'], // what his blocks may draw from (src/clientapp/portal/pieces.js)
   posts: ['clientapp/posts/index.jsx'], project: ['clientapp/portal/Project.jsx'], money: ['clientapp/portal/Money.jsx'], files: ['clientapp/portal/Files.jsx'],
   you: ['clientapp/portal/You.jsx'], needs: ['clientapp/portal/screens/Needs.jsx'], forms: ['clientapp/forms/FormScreen.jsx'],
 };

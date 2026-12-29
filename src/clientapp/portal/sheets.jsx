@@ -5,11 +5,10 @@ import { CLIENT_COPY as COPY } from '../../shared/clientCopy';
 import { newYorkDay } from '../../shared/portalNeeds';
 import { changeAreas, roundLine, smsLink, mailLink, nowPaid, paidLine, paidMayOpen, payLine } from '../../lib/portalApp';
 import { memo } from '../memory';
-import { usePortal, copyText } from './parts';
+import { usePortal, copyText, PracticeLine } from './parts';
 import { usePaying, wentToPay } from './paying';
 import { formStyles } from '../forms/forms.styles';
 import { PRACTICE, WORDS as TOUR } from '../tour/practice';
-import { PracticeLine } from '../tour/Tour';
 import '../icons';
 
 /* The portal's sheets (portal next, SPEC sections 4 and 5): the kit's Sheet (drag to close, Escape, focus kept), never a back stack

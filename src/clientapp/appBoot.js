@@ -47,6 +47,9 @@ export const APP_BOOT_HTML = [
 
 const say = (words) => `content:${JSON.stringify(words)}`;
 const W = CLIENT_COPY.clientApp.waits;
+/* The two lines that wait their turn are in the phone's own letters: words nobody sees yet still send for their font, and Inter then took
+ * the line from the app's own files on a phone's first visit. */
+const OWN = `font-family:-apple-system,BlinkMacSystemFont,system-ui,sans-serif;`;
 const T = Object.fromEntries(['text', 'text-2', 'red', 'red-hover'].map(n => [n, tokenOf(`--v-${n}`)]));
 export const APP_BOOT_CSS = `
 .vz-app,.vz-wel{display:none}
@@ -85,9 +88,9 @@ html[data-vz-app='screen'] .vz-app-top,html[data-vz-app='screen'] .vz-app-hi,htm
 html[data-vz-app='screen'] .vz-app-bar{display:block}
 html[data-vz-app='door'] .vz-app-door{display:flex;align-items:center;justify-content:center;flex-direction:column;position:absolute;inset:0;padding:16px;visibility:hidden;animation:vz-app-in 0s linear 500ms forwards}
 .vz-app-card{width:min(380px,100%);box-sizing:border-box;display:flex;flex-direction:column;align-items:center;gap:16px;padding:16px;border-radius:24px;background:var(--v-surface-1)}
-.vz-app-slow{margin:0;padding:16px 0 0;text-align:center;font-size:15px;line-height:22px;color:${T['text-2']};visibility:hidden;animation:vz-app-in 0s linear 5s forwards}
+.vz-app-slow{${OWN}margin:0;padding:16px 0 0;text-align:center;font-size:15px;line-height:22px;color:${T['text-2']};visibility:hidden;animation:vz-app-in 0s linear 5s forwards}
 .vz-app-slow::before{${say(W.slow)}}
-.vz-app-late{position:absolute;inset:0;z-index:1;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;background:var(--v-ground);text-align:center;visibility:hidden;animation:vz-app-in 0s linear 15s forwards}
+.vz-app-late{position:absolute;inset:0;z-index:1;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;background:var(--v-ground);${OWN}text-align:center;visibility:hidden;animation:vz-app-in 0s linear 15s forwards}
 html[data-vz-app='late'] .vz-app-late{animation:none;visibility:visible}
 .vz-app-late div{max-width:340px;display:grid;gap:8px}
 .vz-app-late b{font-size:20px;line-height:28px}.vz-app-late b::before{${say(W.failed)}}

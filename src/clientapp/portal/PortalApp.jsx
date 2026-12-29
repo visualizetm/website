@@ -29,7 +29,6 @@ import { tipStyles } from './Tip';
 import { previewVerbKey } from '../previewApi';
 import { answerPractice, isPractice } from '../tour/practice';
 import { useTour } from '../tour/useTour';
-import { PracticeTask, TourBar, tourStyles } from '../tour/Tour';
 
 /* The client portal as an app: the one shell every page of it sits in (docs/portal-approved/SPEC.md, docs/PORTAL-DESIGN.md). Dark
  * only, the CRM's look and type (--v-* tokens under this .lay-root with data-v-type="crm"), Rob in the first person.
@@ -97,20 +96,26 @@ const SCREENS = {
   review: later(() => import('./screens/Review.jsx')), settings: later(() => import('./screens/Settings.jsx')),
   'posts-practice': Posts, 'tour-end': later(() => import('../tour/TourEnd.jsx')),
 };
+/** The walkthrough's look (src/clientapp/tour/Tour.jsx): a file only a client who still has it waits for. If it does not come, the app
+ *  is simply without it. */
+const TourLook = later(() => import('../tour/Tour.jsx'));
+const Tour = (props) => <ErrorBoundary label="the walkthrough" fallback={() => null}><Suspense fallback={null}><TourLook {...props} /></Suspense></ErrorBoundary>;
 /** What a page of his blocks may draw from another file (pieces.js); blocks.jsx takes them from usePortal(). */
-const PIECES = { ...PAGES, form: later(() => import('../forms/InlineForm.jsx')), stages: later(() => import('./Project.jsx').then(m => ({ default: m.StageProgress }))) };
+const PIECES = { ...PAGES, tour: Tour, tasks: later(() => import('./TasksBlock.jsx')), icons: later(() => import('../icons').then(() => ({ default: () => null }))), form: later(() => import('../forms/InlineForm.jsx')), stages: later(() => import('./Project.jsx').then(m => ({ default: m.StageProgress }))) };
 /** One of his pages as one part: here when its blocks and the files they draw from are. One for each page, so it is the same one again. */
 const BUILT = new WeakMap();
+const together = (all) => ({ here: () => all.every(p => p.here()), load: () => Promise.all(all.map(p => p.load())) });
 const builtOf = (tab) => {
-  if (!BUILT.has(tab)) { const all = [Blocks, ...piecesOf(tab.blocks).map(n => PIECES[n])]; BUILT.set(tab, { here: () => all.every(p => p.here()), load: () => Promise.all(all.map(p => p.load())) }); }
+  if (!BUILT.has(tab)) BUILT.set(tab, together([Blocks, ...piecesOf(tab.blocks).map(n => PIECES[n])]));
   return BUILT.get(tab);
 };
 const tabOf = (layout, page) => layout.tabs.find(t => t.id === page) || layout.tabs[0];
 /** The file a place is drawn from, or null when it came with the shell (Home). */
 const partOf = (route, layout) => SCREENS[route.screen] || (layout ? builtOf(tabOf(layout, route.page)) : PAGES[route.page] || null);
-/** The same for a whole path, by what the door answered: the first draw of all waits for it (ClientApp's `first`). */
+/** The same for a whole path, by what the door answered, and the walkthrough's look while they have it: the first draw of all waits
+ *  for it (ClientApp's `first`). */
 const layoutOf = (data) => (data?.account ? data.main?.layout : data?.layout) || null;
-export const fileFor = (rel, data) => { const layout = layoutOf(data); return partOf(matchPortal(rel.replace(/^\/b\/[^/]+/, '') || '/', { layout }), layout); };
+export const fileFor = (rel, data) => { const layout = layoutOf(data); return together([partOf(matchPortal(rel.replace(/^\/b\/[^/]+/, '') || '/', { layout }), layout), data?.tour && TourLook].filter(Boolean)); };
 
 /** What a page says when it did not load: what happened, that nothing was lost, and Try again, which keeps its place and its width
  *  while it asks (SPEC section 8). The menu and Back stay. */
@@ -330,7 +335,9 @@ function Portal({ api = '/api/portal', base = '', root = base, hasMain = false, 
   /* The walkthrough (src/clientapp/tour/): it joins what every screen reads. `showAround` starts it again from You. */
   const tour = useTour({ data, state, route, rel, tab, tabs, layout, bizId, readOnly, wide, location, api, post, goApp, reload, toast });
   tourRef.current = tour;
-  const shared = useMemo(() => ({ ...ctx, tour, showAround: tour.replay }), [ctx, tour]);
+  const { meet, start, replay: restart } = tour;
+  const replay = useCallback(async () => { await TourLook.load().catch(() => {}); await restart(); }, [restart]); // its look is here before its card is
+  const shared = useMemo(() => ({ ...ctx, tour, showAround: replay }), [ctx, tour, replay]);
 
   /* A computer (1024 and up): the sidebar replaces the pill and the Fab, and a business shows the account's other businesses.
      A business read does not carry them, so the Main portal's read is used (the one already in memory, else one read). */
@@ -426,7 +433,7 @@ function Portal({ api = '/api/portal', base = '', root = base, hasMain = false, 
   else if (down || phase === 'late' || (pending && wasDown.current)) body = <PageFailed onRetry={phase === 'late' ? reloadPage : again} busy={!down && phase !== 'late'} />;
   else if (phase === 'quiet') body = null; // nothing new for half a second
   else if (phase !== 'done') body = <Skel shape={atHome ? 'home' : tab === 'posts' && !focused ? 'posts' : 'rows'} slow={phase === 'slow'} />;
-  else if (route.id && isPractice({ id: route.id })) body = <PracticeTask />;
+  else if (route.id && isPractice({ id: route.id })) body = <Tour part="task" />;
   else if (!Part) body = <Home />;
   else {
     const inner = Screen ? <Screen screen={route.screen} id={route.id} /> : layout ? <Blocks key={lTab.id} blocks={lTab.blocks} /> : <Part />;
@@ -454,7 +461,6 @@ function Portal({ api = '/api/portal', base = '', root = base, hasMain = false, 
   const standing = phase === 'done' || down || state === 'expired';
   useEffect(() => { if (hello && standing) welcome.ready(); }, [hello, standing]);
   const firstTime = (readOnly ? play === 'first' && !tour.met : notWelcomed) && !bizId && atHome && state === 'ready';
-  const { meet, start, replay } = tour;
   const ended = !data?.tour; // they finished the walkthrough: only his preview welcomes them again, and then it is shown from its start
   const greeted = useCallback(async (show) => { if (!readOnly) welcome.mark(partKey()); meet(); if (show && ended) await replay(); if (show) start(); }, [readOnly, ended, meet, start, replay]);
   /* The other pages once this one is up, one after another, so a first tap has nothing to wait for. Not when they asked for less data. */
@@ -550,11 +556,12 @@ function Portal({ api = '/api/portal', base = '', root = base, hasMain = false, 
         {focused && !wide && barSlot}
         <TabBar tabs={pillTabs} activeId={tab} counts={{}} countsLoading={false} onGo={(id) => { const to = tabs.find(t => t.id === id)?.path; if (to) go(to); }} hidden={focused || wide}
           fab={<Fab label="Message Rob" icon="MessageCircle01" className="pa-fab pa-msg" onClick={() => openSheet('message')} />} />
-        {tour.showing && <TourBar />}
+        {tour.showing && <Tour part="bar" />}
         {firstTime && <FirstTime name={client.firstName || client.business} tabs={data?.account ? pagesOfSteps(data.tour?.steps) : tabs} onGone={greeted} />}
         {/* The sheets' own chunk is asked for once their portal is in, so it never holds Home up and is there by the first tap. */}
         {(data || sheet) && <ErrorBoundary label="the client's sheets" fallback={() => <SheetFailed open={!!sheet} onClose={closeSheet} />}><Suspense fallback={null}><Sheets sheet={sheet} onClose={closeSheet} /></Suspense></ErrorBoundary>}
-        <style>{appUiStyles + edgeBackStyles + tabBarStyles + portalStyles + tipStyles + switcherStyles + homeStyles + pagesStyles + tourStyles}</style>
+        <style>{appUiStyles + edgeBackStyles + tabBarStyles + portalStyles + tipStyles + switcherStyles + homeStyles + pagesStyles}</style>
+        {(tour.showing || !!data?.tour || route.screen === 'tour-end') && <Tour part="look" />}
       </div>
     </PortalCtx.Provider>
   );

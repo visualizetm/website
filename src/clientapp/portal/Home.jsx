@@ -1,7 +1,6 @@
 import { CLIENT_COPY as COPY } from '../../shared/clientCopy';
 import { usePortal, Part } from './parts';
 import NextThing, { LatestFromMe, SeeUpdates, StatusCards } from './NextThing';
-import { PracticeNext, TourCard } from '../tour/Tour';
 
 /* Home (portal next, docs/portal-approved/SPEC.md section 4). The frame (PortalApp) draws the greeting and the one line under it;
  * Home is, in this order: the one next thing, at most three small cards with no action in any, and Latest from me. Everything else
@@ -14,10 +13,10 @@ import { PracticeNext, TourCard } from '../tour/Tour';
 const N = COPY.clientApp.now;
 
 export default function Home() {
-  const { needs, tour } = usePortal();
+  const { needs, tour, pieces: { tour: Tour } } = usePortal();
   return (
     <div className="pa-grid pa-home hm" data-home="grid">
-      <div className="pa-gi" data-span="2">{tour?.card && <TourCard />}<Part title={N.nextThing}>{tour?.item ? <PracticeNext /> : <NextThing items={needs} />}</Part></div>
+      <div className="pa-gi" data-span="2">{tour?.card && <Tour part="card" />}<Part title={N.nextThing}>{tour?.item ? <Tour part="next" /> : <NextThing items={needs} />}</Part></div>
       {!tour?.card && <div className="pa-gi hm-side" data-span="1"><Part title={N.atAGlance}><StatusCards /></Part></div>}
       <div className="pa-gi" data-span="2"><Part title={N.latest} more={<SeeUpdates />}><LatestFromMe /></Part></div>
     </div>

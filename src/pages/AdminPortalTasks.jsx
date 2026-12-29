@@ -9,7 +9,7 @@ import { previewPath } from '../lib/adminPaths';
 import { dueAtFor, taskDueLabel, isOverdue } from '../lib/taskWrite';
 import { PT_VIEWS, PT_VIEW_IDS, PORTAL_TASK_MAX, portalTasksModel, viewOf, passesFilters, ptViews, ptRows, ptGroups, ptFilterGroups, seesCount, whoPatch, canTick, tickPatch, newPortalTaskPatch, previewTasks } from '../lib/portalTasks';
 import { PortalCtx } from '../clientapp/portal/parts';
-import { TasksBlock } from '../clientapp/portal/blocks';
+import TasksBlock from '../clientapp/portal/TasksBlock';
 import { portalStyles } from '../clientapp/portal/portal.styles';
 import { formStyles } from '../clientapp/forms/forms.styles';
 

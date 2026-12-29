@@ -8,22 +8,22 @@
  *   PracticeTask   its own screen, /task/practice-item: Got it
  *   TourBar        what to do now, over the page: the step, its line, the X, and Next step once it is done. It rings the control it
  *                  talks about and brings it into view. It stands back while a sheet is open or they are typing
- *   PracticeTag    the grey Practice pill;  PracticeLine  "Practice, this won't be sent.", at the top of a practice sheet
- *   tourStyles     joins the portal's one style block. has-coach is the portal's own class while the bar shows (tour.active)
+ *   (PracticeTag, the grey Practice pill, and PracticeLine, over a practice sheet's button, are in portal/parts.jsx: other pages draw them)
+ *   its look       the styles of all of it, under the portal's own. has-coach is the portal's class while the bar shows (tour.active)
+ *
+ * PortalApp draws each of these as <Tour part="card" /> (card, next, task, bar, look). Only a client who still has the walkthrough
+ * loads this file, and Home waits for it then, so the card is there from the first draw; everyone else opens without it.
  */
 import { useEffect, useId, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { Button, Card, ConfirmDialog, Icon, IconButton } from '../../ui';
 import { CLIENT_COPY as COPY } from '../../shared/clientCopy';
 import { moreLine } from '../../shared/portalNeeds';
-import { usePortal, SegBar } from '../portal/parts';
+import { usePortal, SegBar, PracticeTag } from '../portal/parts';
 import { PRACTICE, WORDS as T, selectorOf } from './practice.js';
 
-export const PracticeTag = () => <span className="tw-tag">{T.tag}</span>;
-export const PracticeLine = () => <p className="tw-pline" role="note">{T.wontSend}</p>;
-
 /** Every step they have, what is done, and the one to do with its button. */
-export function TourCard() {
+function TourCard() {
   const { tour } = usePortal();
   const [asking, setAsking] = useState(false);
   const id = useId();
@@ -52,7 +52,7 @@ export function TourCard() {
 }
 
 /** The practice item where the next thing stands, with the way to their real ones under it. */
-export function PracticeNext() {
+function PracticeNext() {
   const { goApp, go, needs } = usePortal();
   const more = moreLine((needs || []).length);
   const id = useId();
@@ -71,7 +71,7 @@ export function PracticeNext() {
 }
 
 /** What one looks like when it opens: what I need, why, and one button. */
-export function PracticeTask() {
+function PracticeTask() {
   const { tour, setTitle } = usePortal();
   useEffect(() => { setTitle(T.page.title); return () => setTitle(''); }, [setTitle]);
   return (
@@ -117,7 +117,7 @@ const ringCss = (selector, tab) => `
   ${tab ? `.pa-root:not(:has(${OPEN_SHEET})) .sh-tab:is(${selector}) { border-radius: 24px; outline-offset: -3px !important; }` : ''}`;
 
 /** The bar. Next step takes no tap for its first moment: it lands where they were tapping. */
-export function TourBar() {
+function TourBar() {
   const { tour } = usePortal();
   const { pathname } = useLocation();
   const bar = useRef(null);
@@ -148,7 +148,7 @@ export function TourBar() {
   );
 }
 
-export const tourStyles = `
+const tourStyles = `
   /* The card of steps. */
   .pa-root .pa-sec.tw:not(.nx) { gap: var(--v-space-2); }
   .tw-h { margin: 0; font-family: var(--v-font-display); font-size: var(--v-text-2xl); line-height: var(--v-lh-2xl); letter-spacing: var(--v-ls-2xl); font-weight: var(--v-weight-bold); color: var(--v-text); text-wrap: balance; }
@@ -195,3 +195,6 @@ export const tourStyles = `
     .pa-root.is-focused .tw-coach { bottom: max(var(--v-space-8), calc(var(--pa-bar-h, 0px) + var(--v-space-5))); }
   }
 `;
+
+const PARTS = { card: TourCard, next: PracticeNext, task: PracticeTask, bar: TourBar, look: () => <style>{tourStyles}</style> };
+export default function Tour({ part }) { const Part = PARTS[part]; return <Part />; }

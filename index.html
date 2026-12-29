@@ -110,7 +110,7 @@
           if (!door) {
             var P = '/api/portal' + (biz ? '?biz=' + biz[1] : '');
             E[P] = kept ? get(P) : me.then(function (m) { return m.data.signedIn && m.data.portal ? get(P) : null; });
-            E[P].then(function (r) { var d = r && r.ok && r.data; if (d && (d.account || d.layout)) pre('built'); if (d && d.layout) pre('pieces'); });
+            E[P].then(function (r) { var d = r && r.ok && r.data; if (d && (d.account || d.layout)) pre('built'); if (d && d.layout) pre('pieces'); if (d && d.tour) pre('tour'); });
           }
         }
       }

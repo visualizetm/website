@@ -526,7 +526,7 @@ console.log('22. The screens themselves, run in node (scripts/hook-run.mjs): wha
   const F = await hooks({ root: ROOT,
     from: { 'src/clientapp/portal/NextThing.jsx': ['default as NextThing', 'useOpenNeed', 'StatusCards'], 'src/clientapp/portal/sheets.jsx': ['default as Sheets'], 'src/clientapp/portal/Files.jsx': ['default as Files'], 'src/clientapp/portal/Money.jsx': ['default as Money'],
       'src/clientapp/portal/You.jsx': ['default as You'], 'src/clientapp/portal/screens/Alerts.jsx': ['default as Alerts'], 'src/clientapp/forms/YourRequests.jsx': ['requestRows'], 'src/clientapp/memory.js': ['memo'] },
-    stubs: { '/ui$': UI, '/parts$': ['usePortal', 'usePrimary', 'OverrideCtx', 'BizBadge', 'SegBar', 'bpStyle', 'Section', 'BigMoney', 'RowLink', 'TabEmpty', 'EmptyLine', 'PlayMark', 'copyText', 'PortalCtx', 'PrimaryCtx', 'useSpan', 'PartFailed', 'Part', 'Skel'], '/CallCard$': ['useCall', 'OpenTimes', 'useBooking'], '/usePings$': ['usePings'] } });
+    stubs: { '/ui$': UI, '/parts$': ['usePortal', 'usePrimary', 'OverrideCtx', 'BizBadge', 'SegBar', 'bpStyle', 'Section', 'BigMoney', 'RowLink', 'TabEmpty', 'EmptyLine', 'PlayMark', 'copyText', 'PortalCtx', 'PrimaryCtx', 'useSpan', 'PartFailed', 'Part', 'Skel', 'PracticeLine', 'PracticeTag'], '/CallCard$': ['useCall', 'OpenTimes', 'useBooking'], '/usePings$': ['usePings'] } });
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
   const dayOff = (n) => new Date(Date.parse(today) + n * 864e5).toISOString().slice(0, 10);
   const gone = []; let ctx = {};

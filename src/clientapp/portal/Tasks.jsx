@@ -3,10 +3,9 @@ import { Button, Card, Icon, ErrorState, SkeletonBlock, SkeletonText } from '../
 import { CLIENT_COPY as COPY } from '../../shared/clientCopy';
 import { dayWords, ownTasks } from '../../lib/portalApp';
 import { newYorkDay } from '../../shared/portalNeeds';
-import { usePortal } from './parts';
+import { usePortal, PracticeTag } from './parts';
 import { formStyles } from '../forms/forms.styles';
 import { PRACTICE, WORDS as TOUR } from '../tour/practice';
-import { PracticeTag } from '../tour/Tour';
 
 /* Their tasks (portal next, docs/PORTAL-NEXT-DECISIONS.md decision 22): two cards under the list on Needs you, and the pieces a tasks
  * block of Rob's shares.

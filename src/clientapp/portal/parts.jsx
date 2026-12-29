@@ -186,3 +186,7 @@ export function countIcon(icon, n) {
   const text = n > 99 ? '99+' : String(n);
   return function CountIcon(props) { return <><Glyph {...props} /><span className="pa-tab-n pa-num" aria-hidden="true">{text}</span></>; };
 }
+
+/** What says a thing is practice (the walkthrough): the grey pill, and the line over a practice sheet's button. */
+export const PracticeTag = () => <span className="tw-tag">{COPY.clientApp.tour.tag}</span>;
+export const PracticeLine = () => <p className="tw-pline" role="note">{COPY.clientApp.tour.wontSend}</p>;

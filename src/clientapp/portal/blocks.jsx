@@ -1,19 +1,17 @@
 import { useEffect, useId, useState } from 'react';
-import { Button, Card, Icon, ProgressBar, Pill, Toggle, ConfirmDialog } from '../../ui';
+import { Button, Card, Icon, ProgressBar, Toggle, ConfirmDialog } from '../../ui';
 import { smsHref } from '../../lib/linkSend';
 import { safeHref } from '../../lib/safeUrl';
 import { CLIENT_COPY as COPY } from '../../shared/clientCopy';
 import { teamLinkText, blockSpan, callNext } from '../../lib/portalApp';
 import { tipKeyOf } from '../../shared/portalCards';
 import { usePortal, OverrideCtx, BizBadge, EmptyLine, copyText, Part } from './parts';
-import { MyTasks } from './Tasks';
 import { CARD_PAGE } from './pieces';
 import NextThing, { useOpenNeed } from './NextThing';
 import { CallCard, callDraws, callWants, ApprovalsCard, ROW_CARDS, RowCard, rowDraws } from './BuiltCards';
-import { pageBlocks, frameNeeds, listTasks, isNextBlock, isCallBlock, formOf, canPay, nextApproval, buttonDraws } from './blockRule';
+import { pageBlocks, frameNeeds, isNextBlock, isCallBlock, formOf, canPay, nextApproval, buttonDraws } from './blockRule';
 import Tip, { usePageTip, useDid } from './Tip';
 import { tipDone } from './tipRule';
-import { PracticeNext, TourCard } from '../tour/Tour';
 
 /* A page Rob built from blocks (portal builder job, docs/PORTAL-DESIGN.md "The builder"; portal next, docs/portal-approved/SPEC.md
  * section 7): All businesses, and a business portal drawn from a layout. Blocks only draw what the door read; nothing here decides
@@ -28,9 +26,7 @@ import { PracticeNext, TourCard } from '../tour/Tour';
  * His first tab leads with the next thing, drawn once: above his blocks, or where he put his own Needs you (blockRule.js). While it
  * has the filled button, every other block's buttons are quiet ones. */
 const C = COPY.clientApp.portal;
-const T = COPY.clientApp.tasks;
 const B = COPY.clientApp.built;
-const STATE_PILL = { next: ['Up next', 'neutral'], progress: ['In progress', 'progress'], done: ['Done', 'booked'] };
 /* Preview exact job: the Steps block's state for a tapped step (client copy, Rob as I). */
 const STEP_STATE = { done: 'Done', now: 'Happening now', next: 'Coming up' };
 
@@ -62,7 +58,7 @@ const GAP = { gap: 'var(--v-space-4)' };
 
 export default function Blocks({ blocks: all = [] }) {
   const ctx = usePortal();
-  const { data, byId, needs, tour } = ctx;
+  const { data, byId, needs, tour, pieces: { tour: Tour } } = ctx;
   const { did } = useDid();
   /* His first tab is Home. It is told by the tab's own list, so the frame passes nothing new. */
   const layout = data?.account ? data.main?.layout : data?.layout;
@@ -83,8 +79,8 @@ export default function Blocks({ blocks: all = [] }) {
      rule), so Rob's preview is exactly what they see. */
   return (
     <div className="pa-stack pa-grid" data-blocks="true" style={GAP}>
-      {tour?.card && <div className="pa-gi" data-span={blockSpan({ type: 'needs' })} data-type="tour"><TourCard /></div>}
-      {lead && <div className="pa-gi" data-span={blockSpan({ type: 'needs' })} data-type="next">{tour?.item ? <PracticeNext /> : <NextThing items={frameNeeds(needs, blocks, data?.forms)} />}</div>}
+      {tour?.card && <div className="pa-gi" data-span={blockSpan({ type: 'needs' })} data-type="tour"><Tour part="card" /></div>}
+      {lead && <div className="pa-gi" data-span={blockSpan({ type: 'needs' })} data-type="next">{tour?.item ? <Tour part="next" /> : <NextThing items={frameNeeds(needs, blocks, data?.forms)} />}</div>}
       {blocks.map(b => (
         <div key={b.id} className="pa-gi" data-span={blockSpan(b)} data-type={b.type} style={GAP}>
           {tip && tip.id === b.id && <Tip id={tip.id} kind={tip.kind} text={tip.text} done={tip.done} />}
@@ -108,7 +104,7 @@ function tipOf(b, { data, byId, did }) {
 }
 
 function Block({ b, primary }) {
-  const { needs, tour } = usePortal();
+  const { needs, tour, pieces } = usePortal();
   if (b.type === 'heading') return <h2 className="pa-bh" data-block={b.type}>{b.title}</h2>;
   if (b.type === 'text') return <p className="pa-btext pa-pre" data-block={b.type}>{b.text}</p>;
   if (b.type === 'divider') return <hr className="pa-div" data-block={b.type} />;
@@ -117,11 +113,11 @@ function Block({ b, primary }) {
   if (b.type === 'button') return <ButtonBlock b={b} primary={primary} />;
   /* His own Needs you is the next thing, in his place, with his title and words over it (decision 49). The walkthrough's practice
      item stands there while its step is on Home. */
-  if (isNextBlock(b) && tour?.item) return <PracticeNext />;
+  if (isNextBlock(b) && tour?.item) { const Tour = pieces.tour; return <Tour part="next" />; }
   if (isNextBlock(b)) return <OverrideCtx.Provider value={{ ref: 'needs_you', title: b.title, text: b.text, primary: true }}><div className="pa-cardblock" data-block={b.type} data-ref={b.ref || undefined}><NextThing items={needs} /></div></OverrideCtx.Provider>;
   if (b.type === 'card') return <CardBlock b={b} primary={primary} />;
   if (b.type === 'form') return <FormBlock b={b} primary={primary} />;
-  if (b.type === 'tasks') return <TasksBlock b={b} />;
+  if (b.type === 'tasks') { const Tasks = pieces.tasks; return <Tasks b={b} />; }
   if (b.type === 'projects') return <ProjectsBlock b={b} />;
   if (b.type === 'businesses') return <BusinessesBlock b={b} />;
   return null;
@@ -317,38 +313,6 @@ function TeamLinkCard({ f, primary }) {
       <ConfirmDialog className="pa-dialog" open={ask} onClose={() => setAsk(false)} onConfirm={newPin} title={C.newPinAsk} body={C.newPinBody} confirmLabel={C.newPin} icon="RefreshCw01" />
     </Card>
     </>
-  );
-}
-
-/** Their own list (a real checkbox each, task_done, Undo) and what I am on, read only. A task of mine that still waits on them is the
- *  next thing or a row in Needs you, so it is not in this list too. Exported for the CRM's Portal tasks page, which draws it read
- *  only as its live mini preview, with every task in it. */
-export function TasksBlock({ b }) {
-  const { data, needs, openSheet } = usePortal();
-  const [leftNow, setLeftNow] = useState(null); // MyTasks' count, ticks included
-  const mine = listTasks(data?.tasks?.mine, needs);
-  const rob = data?.tasks?.rob || [];
-  /* Empty, it keeps its Add a task (portal asks job), their one way to add on a page Rob built; Rob's preview draws it exactly the
-     same (preview exact job), and the sheet's send goes to post, which saves nothing there. */
-  const left = leftNow ?? mine.filter(t => !t.done).length;
-  const hid = `pa-t-${b.id}`;
-  const add = <div className="pa-actions"><Button size="md" variant="secondary" icon="Plus" onClick={() => openSheet('task')} data-action="task-add">{T.add}</Button></div>;
-  return (
-    <Card as="section" className="pa-sec" aria-labelledby={hid} data-block="tasks">
-      {(mine.length > 0 || !rob.length) && <>
-        <div className="pa-sec-head"><h2 className="pa-sec-h" id={hid}>{b.title || B.tasks}</h2>{mine.length > 0 && <span className="pa-row-line pa-num" aria-live="polite">{B.tasksLeft(left)}</span>}</div>
-        {b.text && <p className="pa-line pa-pre">{b.text}</p>}
-        {mine.length ? <MyTasks list={mine} label={b.title || B.tasks} onLeft={setLeftNow} /> : <p className="pa-line">{T.mineEmpty}</p>}
-        {add}
-      </>}
-      {rob.length > 0 && <>
-        <div className="pa-sec-head"><h2 className="pa-sec-h" id={mine.length ? undefined : hid}>{C.working}</h2></div>
-        <ul className="pa-list">
-          {rob.map(t => { const [word, tone] = STATE_PILL[t.state] || STATE_PILL.next; return <li key={t.id} className="pa-row pa-row--static"><span className="pa-row-text"><span className="pa-row-title">{t.text}</span>{t.addedBy === 'client' && <span className="pa-row-line">{T.youAdded}</span>}</span><Pill tone={tone}>{word}</Pill></li>; })}
-        </ul>
-        {!mine.length && add}
-      </>}
-    </Card>
   );
 }
 
