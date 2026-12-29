@@ -22,7 +22,7 @@ const CUTS = {
   'amount-kept': { what: 'an amount in the kept frame', only: 'frame', flag: /the kept frame holds no amount/, edits: [
     [APP, 'keepFrame(frameOf(', 'keepFrame({ due: groups.byId.pay?.amountText || JSON.stringify(data.cards || data.account || {}), ...(frameOf('], [APP, 'own: !!data.account?.greet, tabs }));', 'own: !!data.account?.greet, tabs })) });']] },
   'before-the-door': { what: 'the portal drawn before the door has said who this is', only: 'frame', flag: /nothing of the portal is drawn before the door says who this is/, edits: [
-    [APP, 'readOnly = false, known = true, frame = null', 'readOnly = false, known: said = true, frame = null'], [APP, "settingsPath = '', onSignedOut }) {", "settingsPath = '', onSignedOut }) {\n  const known = said || true;"]] },
+    [APP, 'readOnly = false, known = true, frame = null', 'readOnly = false, known: heard = true, frame = null'], [APP, "settingsPath = '', onSignedOut }) {", "settingsPath = '', onSignedOut }) {\n  const known = heard || true;"]] },
   'kept-after-sign-out': { what: 'the kept frame staying after Sign out', only: 'frame', flag: /Sign out clears it/, edits: [
     [OPEN, 'export function clearFrame() { try { localStorage.removeItem(FRAME_KEY); }', 'export function clearFrame() { try { localStorage.getItem(FRAME_KEY); }']] },
   'no-first-wait': { what: 'the first welcome leaving by itself', only: 'first', flag: /still there after five seconds/, edits: [
