@@ -436,6 +436,9 @@ console.log('\n11b. Sign out in the app: what is theirs goes with them');
   const maps = files.filter(([f, s]) => f !== 'memory.js' && /^(?:export )?(?:const|let) \w+ = new Map\(/m.test(s)).map(([f]) => f).sort();
   ok(maps.join() === 'portal/Tip.jsx,posts/usePosts.js', `every other Map the app keeps outside a screen is made by memo(), so a review and the prints they picked go too (${maps.join(', ')}: which tips this visit showed, and the screens listening)`, 'forget-everything');
   ok(memo('review') === memo('review') && memo('prints') === kept, 'the prints they picked are one of those');
+  memo('typed').set('a', 'half a message'); memo('portal').set('b', {}); memo('review').set('c', {}); forget(['typed']);
+  ok(memo('typed').get('a') === 'half a message' && !memo('portal').size && !memo('review').size, 'a session that ran out can keep what they typed, and only that', 'forget-keep');
+  forget(); ok(!memo('typed').size, 'Sign out keeps none of it', 'forget-keep');
 }
 
 console.log('\n12. nothing leaves with the code');

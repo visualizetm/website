@@ -13,5 +13,6 @@ export function memo(name) {
 const WAITING = new Set();
 /** f runs each time the memory is emptied. */
 export const onForget = (f) => { WAITING.add(f); };
-/** Empty every Map. The next screen reads again, and nobody sees the last person's page. */
-export function forget() { for (const m of MAPS.values()) m.clear(); for (const f of WAITING) f(); }
+/** Empty every Map. The next screen reads again, and nobody sees the last person's page. A session that only ran out can keep Maps by
+ *  name (forget(['typed'])), so what they typed is there after the code; Sign out and another person keep nothing. */
+export function forget(keep = []) { for (const [name, m] of MAPS) if (!keep.includes(name)) m.clear(); for (const f of WAITING) f(); }
