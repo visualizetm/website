@@ -172,7 +172,9 @@ export const SCREENS = [
 const SENT = 'the server does not send it'; const STAYS = 'behavior that had to stay';
 const POSTS_UP = 'when I put posts up is stored and not sent, so Latest from me starts with the approval I sent (docs/PORTAL-NEXT-DECISIONS.md, Left out of Latest from me)';
 const homeOf = [
-  { screen: ['3a-Home', '1a-Computer'], part: '"I put 3 new posts up for you to look at."', kind: ['words', 'box'], why: SENT, note: POSTS_UP },
+  { screen: ['3a-Home', '1a-Computer', 'state-menu-folded'], part: '"I put 3 new posts up for you to look at."', kind: ['words', 'box'], why: SENT, note: POSTS_UP },
+  { screen: 'state-menu-folded', part: '""', kind: 'words', why: STAYS, note: 'every icon button has a name: the drawing has none on the folded menu\'s You' },
+  { screen: 'state-menu-folded', part: 'button "Message Rob"', kind: ['border', 'padding'], why: STAYS, note: 'the drawing leaves room for the words it hides, so its icon sits 4px off the middle; the button is the same size and its icon is centred' },
   { screen: '3g-CaughtUp', part: /I put 3 new posts up|You approved your business card/, kind: ['missing', 'extra', 'words', 'box'], why: SENT, note: `${POSTS_UP}; with nothing waiting it is their own yes, on the day they gave it` },
   { screen: '3g-CaughtUp', part: '"Dec 27"', kind: 'words', why: SENT, note: 'the day of that line' },
   { screen: '3g-CaughtUp', part: /^(button |icon in )?"(Your tasks|1 left)/, kind: 'extra', why: STAYS, note: 'decision 20: with nothing waiting the card still leads to their own list' },
@@ -204,7 +206,7 @@ const builtOf = [
   { screen: TWO, part: 'more things', kind: 'words', why: 'behavior that had to stay', note: COUNTS },
   { screen: TWO, part: '1 thing for you', kind: ['words', 'box'], why: 'behavior that had to stay', note: `${COUNTS}; "2 things" is a letter longer, so its pill is wider` },
   { screen: BUILT, part: '1 thing needs you.', kind: 'words', why: 'behavior that had to stay', note: COUNTS },
-  { screen: ['6b-Switch', '2b-ComputerTwo', 'state-built-page'], part: /^"1"$/, kind: 'words', why: 'behavior that had to stay', note: `${COUNTS}; the same count in the switcher and the side menu` },
+  { screen: ['6b-Switch', '2b-ComputerTwo', 'state-switcher', 'state-built-page'], part: /^"1"$/, kind: 'words', why: 'behavior that had to stay', note: `${COUNTS}; the same count in the switcher and the side menu` },
   { screen: '3e-Questions', part: '5 of 12 answered', kind: ['words', 'box'], why: 'behavior that had to stay', note: 'the day it is due stays on the form (the map, Q14), beside the count, so the line is longer' },
   { screen: 'state-built-form-open', part: 'Open full screen', kind: 'extra', why: 'behavior that had to stay', note: 'the way to the full screen stays at the foot of an open form, beside Close (decision 52)' },
   { screen: 'state-built-form-open', part: 'Close', kind: 'box', why: 'behavior that had to stay', note: 'Close shares its row with Open full screen (decision 52)' },

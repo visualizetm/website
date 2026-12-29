@@ -29,7 +29,8 @@ export const switcherStyles = `
   .pa-switch-iname { flex: 1 1 auto; min-width: 0; font-size: var(--v-text-md); line-height: var(--v-lh-md); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .pa-switch-n { flex: 0 0 auto; color: var(--v-text-2); font-weight: var(--v-weight-semibold); font-variant-numeric: tabular-nums slashed-zero; text-align: right; }
   .pa-switch-check { flex: 0 0 auto; width: 18px; height: 18px; display: inline-grid; place-items: center; color: var(--v-text); }
-  .v-pop.pa-switch-pop { padding: var(--v-space-2) var(--v-space-3); border-radius: 20px; background: var(--v-surface-2); border: 1px solid var(--v-border-strong); box-shadow: none; }
+  .v-pop.pa-switch-pop { padding: var(--v-space-2) 0; border-radius: 20px; background: var(--v-surface-2); border: 1px solid var(--v-border-strong); box-shadow: none; }
+  .v-pop.pa-switch-pop .pa-switch-item { border-radius: 0; } /* the rows run the menu's width, as the picture: their own 12px is the inset */
   .v-sheet.pa-switch-sheet .pa-switch-item:hover { background: var(--v-surface-2); }
   /* In the sheet the tiles sit on the title's edge: the rows' own padding is pulled back. */
   .v-sheet.pa-switch-sheet .pa-switch-menu { margin: 0 calc(-1 * var(--v-space-3)); }
