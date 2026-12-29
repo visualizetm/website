@@ -170,7 +170,7 @@ const baseTokens = `
     --v-text-2xl: 24px; --v-lh-2xl: 30px; --v-ls-2xl: -0.02em;
     --v-text-3xl: 30px; --v-lh-3xl: 36px; --v-ls-3xl: -0.02em;
     --v-ls-display-sm: -0.02em; --v-ls-display-md: -0.02em; --v-ls-display-lg: -0.02em;
-    --v-text-tab: 11px; --v-lh-tab: 14px;
+    --v-text-tab: 11px; --v-lh-tab: 14px; --v-tab-narrow: 11px;
     --v-text-tile: 16px;        /* a client's name under its logo tile */
     --v-tabbar-h: 64px;
     --v-fab: 64px;
@@ -254,7 +254,7 @@ const TAB_SCALE = `min(${SCALE}, 1.15)`;
 const clientType = () => [...new Map([...baseTokens.matchAll(TYPE_PX)].map((m) => [m[1], m[2]]))]
   .map(([name, px]) => `${name}: calc(${px}px * ${/-tab$/.test(name) ? TAB_SCALE : SCALE});`).join(' ');
 const SITE_SIZE = `font-size: calc(16px * ${SCALE})`;
-export const tokenStyles = `${baseTokens}  html[data-v-app='client'] .lay-root { ${clientType()} --v-tab-narrow: 11px; }
+export const tokenStyles = `${baseTokens}  html[data-v-app='client'] .lay-root { ${clientType()} }
   html[data-v-app='client'] body { ${SITE_SIZE}; }
   @media (max-width: 768px) { html[data-v-app='client'] .lay-root :is(input, textarea, select) { ${SITE_SIZE} !important; } }
 `;
