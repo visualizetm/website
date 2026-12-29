@@ -104,6 +104,9 @@ function ReviewPage({ posts, toast, remind }) {
   useTitle(pos ? C().review.of(pos.i, pos.n) : C().review.title);
   const home = useCallback(() => go('/'), [go]);
   const root = useCallback(() => go('/posts', { replace: true }), [go]);
+  /* The post a post's page asked to start on is for this review only: the next one, from Home or from here, starts at the first. */
+  const { setUi } = posts;
+  useEffect(() => { setUi({ startAt: '' }); }, [setUi]);
   return <ReviewScreen items={posts.all} client={posts.client} decide={posts.decide} onDone={home} onEmpty={root} onPos={setPos} toast={toast} today={posts.today} remind={remind} startAt={from?.startAt || posts.ui.startAt || ''} />;
 }
 

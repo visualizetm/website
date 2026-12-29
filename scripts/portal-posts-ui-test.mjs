@@ -14,12 +14,18 @@
  *   ideas      an idea sent, and where it stands
  *   moves      Back from everything, the edge swipe and never on a carousel, Escape once, a message over the menu and over a bar,
  *              nothing moves under reduced motion
- *   trouble    a read that failed and Try again, a send that failed and Try again
+ *   trouble    a read that failed and Try again, a send that failed and Try again, a send that fails after Back, one bad read and then
+ *              good ones, a pull that reads the posts again, the planner turned off while they are in it
+ *   hurry      a double tap on Next post never says yes to the post behind it, a double click on Approve is one yes, a post answered on
+ *              another phone is passed over
+ *   people     Sign out with a read on its way, then another client on the same page; a session that ends in the middle of a review
+ *   reader     390 and 1440 by keyboard: focus and its words after Review, Approve, Next post, Send and Back to Home; arrows in the
+ *              reasons
  *   business   a business on Sharon's account shows its own posts and an approve lands on it (read from the database)
  *   preview    Rob's preview writes nothing
  *   alone      a client with a planner and no portal keeps the planner's own page
  *
- *   PW_CHROME=/opt/pw-browsers/chromium node scripts/portal-posts-ui-test.mjs        about a minute and a half; needs a built dist/
+ *   PW_CHROME=/opt/pw-browsers/chromium node scripts/portal-posts-ui-test.mjs        about two and a half minutes; needs a built dist/
  *   POSTS_DIST=<dir>    another build          POSTS_ONLY=frame,links   only those parts (the guard proof uses it)
  *   POSTS_SHOTS=<dir>   saves a picture of every screen in the frame part */
 import fs from 'node:fs';
@@ -278,7 +284,71 @@ await part('trouble', async () => {
   await tap(p, '.pl-review-now'); await ready(p, 'posts-review'); s.failNext(/^\/api\/planner/, 500); await tap(p, '.pl-approve');
   ok(await sees(p, '.pl-review [role="alert"]') && postOf(WAIT[0]).status === 'review' && await count(p, '.pl-approve') === 1, 'an approve that did not land says so and leaves the post there', await text(p, '.pl-review [role="alert"]'));
   await p.locator('.pl-review [role="alert"] button').first().click().catch(() => {}); ok(await sees(p, '.pl-approved[data-approved]') && postOf(WAIT[0]).status === 'approved', 'and Try again sends it once', postOf(WAIT[0]).status);
+  /* Back while it is on its way, and it fails: Posts says so. */
+  await tap(p, '.pl-next'); await sees(p, '.pl-ask'); await tap(p, '.pl-ask'); await sees(p, '.po-sheet textarea'); await p.fill('.po-sheet textarea', 'Brighter');
+  s.setDelay(900, /^\/api\/planner/); s.failNext(/^\/api\/planner/, 500); await tap(p, '.pl-send-change'); await wait(p, 120); await p.goBack(); await ready(p, 'posts');
+  ok(await sees(p, `.v-toast:has-text("${P.toast.failed}")`) && postOf(WAIT[1]).status === 'review' && await count(p, '[role="dialog"]') === 0, 'a change that fails after they went Back says so on Posts', [at(p), postOf(WAIT[1]).status]); s.setDelay(0, /^\/api\/planner/);
+  /* One bad read a while later, then good ones: what they see catches up by itself. */
+  const later = async () => { await tap(p, '.sh-tab >> nth=2'); await lands(p, '/app/project'); await p.evaluate(() => { window.__vzPin.off += 120000; }); await tap(p, '.sh-tab >> nth=1'); await ready(p, 'posts'); await wait(p, 300); };
+  s.failNext(/^\/api\/planner/, 500); await later(); const kept = await text(p, '.pl-review-now'); postOf(WAIT[1]).status = 'approved'; await later();
+  ok(kept === P.home.reviewN(2) && await until(() => text(p, '.pl-review-now'), v => v === P.home.reviewN(1)) === P.home.reviewN(1), 'a read that failed keeps what was there, and the next visit reads again', [kept, await text(p, '.pl-review-now')]);
+  /* A pull reads the posts, not only the portal around them. */
+  postOf(WAIT[2]).status = 'approved'; const cdp = await p.context().newCDPSession(p); await p.evaluate(() => window.scrollTo(0, 0)); await swipe(cdp, p, 200, 100, 202, 340);
+  ok(await until(() => text(p, '.pa-page-line'), v => v === P.posts.noneLine) === P.posts.noneLine && await count(p, '.pl-review-now') === 0, 'a pull on Posts reads the posts again', await text(p, '.pa-page-line'));
+  /* Rob turns the planner off while they are in it: no page that only fails. */
+  leadOf(D.lead).planner.enabled = false; await later(); await until(() => count(p, '.pl[data-page="posts"]'), v => v === 0);
+  ok(await count(p, '.pl[data-page="posts"]') === 0 && await menuSays(p) === '' && await count(p, '.pa-error') === 0, 'the planner turned off meanwhile: Posts leaves the menu and Home is there', await text(p, '.pa-col'));
   await p.done();
+});
+
+await part('hurry', async () => {
+  const states = () => WAIT.map(id => postOf(id).status).join();
+  const p = await open('damian'); await go(p, '/app/posts/review'); await ready(p, 'posts-review'); await tap(p, '.pl-approve'); await sees(p, '.pl-approved[data-approved]'); await wait(p, 300);
+  const b = await box(p, '.pl-next'); const [x, y] = [b.x + b.width / 2, b.y + b.height / 2];
+  await p.touchscreen.tap(x, y); await wait(p, 120); await p.touchscreen.tap(x, y); await wait(p, 700);
+  ok(states() === 'approved,review,review' && await text(p, '.pa-top-title') === '2 of 3' && await count(p, '.pl-approve') === 1, 'a double tap on Next post shows the next one and approves nothing', [states(), await text(p, '.pa-top-title')]);
+  await tap(p, '.pl-approve'); await sees(p, '.pl-approved[data-approved]'); ok(states() === 'approved,approved,review', 'and Approve there works as ever', states()); await p.done();
+  s.reset(); const d = await open('damian', 1440); await go(d, '/app/posts/review'); await ready(d, 'posts-review'); s.setDelay(250, /^\/api\/planner/); await d.locator('.pl-approve').dblclick(); await sees(d, '.pl-approved[data-approved]'); await wait(d, 400); s.setDelay(0, /^\/api\/planner/);
+  ok(states() === 'approved,review,review' && wrote() === 1, 'a double click on Approve is one yes, on one post', [states(), wrote()]); await d.done();
+  /* Answered on another phone: the memory here is old, the read on its way knows. */
+  s.reset(); const o = await open('damian'); await go(o, '/app/posts'); await ready(o, 'posts'); await wait(o, 300);
+  Object.assign(postOf(WAIT[0]), { status: 'approved', approvedAt: new Date().toISOString() }); await o.evaluate(() => { window.__vzPin.off += 120000; }); await tap(o, '.pl-review-now'); await ready(o, 'posts-review');
+  ok(await sees(o, '.pl-review .pl-car') && await sees(o, `.v-toast:has-text("${P.toast.stale}")`) && wrote() === 0, 'a post answered on another phone is passed over in the review, and it says so', [await text(o, '.pa-top-title'), await text(o, '.pl-rpost-kind')]);
+  await o.done();
+});
+
+await part('people', async () => {
+  /* Two people, one phone: a read the first one started comes back after they signed out. */
+  for (const x of s.stores.posts) if (String(x._id).startsWith('ee')) x.caption = `Second shop. ${x.caption}`;
+  const p = await open('damian'); await go(p, '/app'); await sees(p, '.sh-tab'); s.setDelay(5000, /^\/api\/planner/);
+  await tap(p, '.sh-tab >> nth=1'); await lands(p, '/app/posts'); await tap(p, '.sh-tab >> nth=0'); await lands(p, '/app'); await tap(p, '.pa-you-btn'); await p.getByText('Sign out', { exact: true }).last().click();
+  const sure = p.locator('[role="dialog"] button', { hasText: 'Sign out' }); if (await sure.count()) await sure.first().click();
+  await sees(p, 'input[name="password"]'); await p.fill('input[name="username"]', 'everything@example.com'); await p.fill('input[name="password"]', CODE); await tap(p, 'button[type="submit"]'); await sees(p, '.sh-tab'); await wait(p, 5200); s.setDelay(0, /^\/api\/planner/);
+  if (await count(p, '.pa-back')) await tap(p, '.pa-back'); await tap(p, '.sh-tab >> nth=1'); await ready(p, 'posts'); const mine = await text(p, '.po-grid');
+  ok(/Second shop/.test(mine) && await p.locator('.po-l .pl-frow').evaluateAll(els => els.every(e => /Second shop/.test(e.innerText))), "a read still on its way at Sign out never fills the next client's Posts", mine.slice(0, 200)); await p.done();
+  /* The session ends in the middle of a review: the code, then the review again. */
+  s.reset(); const q = await open('damian'); await go(q, '/app/posts'); await ready(q, 'posts'); await tap(q, '.pl-review-now'); await ready(q, 'posts-review'); await q.context().clearCookies(); await tap(q, '.pl-approve');
+  ok(await sees(q, 'input[name="password"]') && await count(q, '.pl') === 0 && postOf(WAIT[0]).status === 'review', 'a session that ended asks for the code and shows none of their posts', at(q));
+  if (await count(q, 'input[name="username"]')) await q.fill('input[name="username"]', 'damian@example.com'); await q.fill('input[name="password"]', CODE); await tap(q, 'button[type="submit"]');
+  ok(await lands(q, '/app/posts/review') && await ready(q, 'posts-review') && await text(q, '.pa-top-title') === '1 of 3', 'and the review is there again after it, with nothing said for them', at(q)); await q.done();
+});
+
+await part('reader', async () => {
+  const on = (p) => p.evaluate(() => { const a = document.activeElement; return a && a !== document.body ? `${a.getAttribute('role') || a.tagName.toLowerCase()} ${a.getAttribute('aria-label') || a.textContent.replace(/\s+/g, ' ').trim()}` : 'nothing'; });
+  const press = async (p, sel, key = 'Enter') => { await p.locator(sel).first().focus(); await p.keyboard.press(key); };
+  for (const width of [390, 1440]) {
+    s.reset(); const p = await open('damian', width); await go(p, '/app/posts'); await ready(p, 'posts'); await press(p, '.pl-review-now'); await ready(p, 'posts-review');
+    const heard = [await until(() => on(p), v => /1 of 3/.test(v))];
+    await wait(p, 450); await press(p, '.pl-approve'); await sees(p, '.pl-approved[data-approved]'); heard.push(await until(() => on(p), v => /Approved/.test(v)));
+    await press(p, '.pl-next'); heard.push(await until(() => on(p), v => /2 of 3/.test(v))); await press(p, '.pl-ask'); await sees(p, '.po-sheet'); await wait(p, 350);
+    const inside = await p.evaluate(() => !!document.activeElement.closest('[role="dialog"]')); await p.locator('.pl-reason').first().focus(); await p.keyboard.press('ArrowDown'); const down = await on(p); await p.keyboard.press('Space');
+    const picked = await p.locator('.pl-reason').nth(1).getAttribute('aria-checked'); await press(p, '.pl-send-change'); await sees(p, '.pl-approved[data-sent-back]'); heard.push(await until(() => on(p), v => /Sent/.test(v)));
+    ok(/^group 1 of 3/.test(heard[0]) && heard[1] === `group ${P.approved.approved}, 1 of 3` && /^group 2 of 3/.test(heard[2]) && heard[3] === `group ${P.approved.sent}, 2 of 3`, `${width}: the focus and its words follow the review: the place, Approved, the next one, Sent`, heard);
+    ok(inside && down === 'radio The words' && picked === 'true', `${width}: the sheet takes the focus, the arrows move in its reasons and Space picks`, [inside, down, picked]);
+    await press(p, '.pl-next'); await wait(p, 450); await press(p, '.pl-approve'); await sees(p, '.pl-approved[data-approved]'); await press(p, '.pl-next'); await sees(p, '.pl-review-done'); const end = await until(() => on(p), v => v.includes(R.doneTitle));
+    await press(p, '.pl-back-home'); await lands(p, '/app'); const home = await until(() => on(p), v => v !== 'nothing');
+    ok(end.includes(R.doneTitle) && /^main /.test(home), `${width}: the end is said, and Back to Home puts the focus on Home, not nowhere`, [end, home]); await p.done();
+  }
 });
 
 /* A business on Sharon's account with a planner of its own: Rob's board writes a planner and its posts on that business's record. */

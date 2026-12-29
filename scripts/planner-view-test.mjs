@@ -177,6 +177,11 @@ eq([0, 1, 2, 5, 6].map(V.reviewMinutes), [1, 1, 1, 2, 2], 'about half a minute a
   eq([V.monthDots(month, '2026-12-28'), V.monthDots(month, '2026-12-20'), V.monthDots(month, '2026-12-20', 'ads')], [['ok'], [], ['ad']], 'the month draws the segment on view only');
   eq(['review', 'approved', 'posted', 'making'].map(st => V.footOf(P('p', '2026-12-28', st, { postedAt: '2026-12-29T01:00:00.000Z' })).id), ['needs', 'approved', 'posted', 'making'], "the line at a post's foot");
   eq(V.footOf(P('p', '2026-12-28', 'approved')), { id: 'approved', date: 'Dec 28' }, 'approved says the day it goes out');
+  { /* The day it went up is theirs: 8 PM in New York is already tomorrow in London, and the server's stamp is London's. */
+    const evening = new Date(2026, 11, 28, 20, 0); const early = new Date(2026, 11, 28, 0, 30);
+    eq([evening, early].map(d => V.footOf(P('p', '2026-12-28', 'posted', { postedAt: d.toISOString() })).date), ['Dec 28', 'Dec 28'], 'posted says the day it was where they are, late at night too');
+    eq(V.footOf(P('p', '2026-12-28', 'posted', { postedAt: 'soon' })).date, 'Dec 28', 'a stamp that is not a time says the day it was planned for');
+  }
   eq([V.footOf(P('p', '', 'making', { clientNote: 'Brighter' })).id, V.footOf({ kind: 'ad', status: 'live' }).id, V.footOf({ kind: 'ad', status: 'finished' }).id, V.footOf({ kind: 'ad', status: 'review' }).id], ['changes', 'ad', 'adDone', 'needs'], 'a change being made, an ad running, an ad done, an ad waiting');
   eq(V.reviewTally(['approved', 'changed', 'approved', undefined]), { approved: 2, changed: 1 }, 'how the review went');
   eq([V.reviewIds(all), V.reviewIds(all, 'e'), V.reviewIds(all, 'gone')], [['b', 'e'], ['e', 'b'], ['b', 'e']], 'Review starts at the post they came from and still walks them all, any month');

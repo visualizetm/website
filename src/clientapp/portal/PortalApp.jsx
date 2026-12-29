@@ -156,7 +156,7 @@ function Portal({ api = '/api/portal', base = '', root = base, hasMain = false, 
         if (r.status === 401) { signedOff(); return; }
         if (r.status === 404) { LAST.delete(api); setState('expired'); return; }
         if (!r.ok) { if (!had) setState('failed'); return; }
-        const d = await r.json(); if (!readOnly) LAST.set(api, d); LAST_AT.set(api, new Date().toISOString()); setData(d); setState('ready'); thank(d);
+        const d = await r.json(); if (!live) return; if (!readOnly) LAST.set(api, d); LAST_AT.set(api, new Date().toISOString()); setData(d); setState('ready'); thank(d);
       })
       .catch(() => { if (live && !had) setState('failed'); });
     return () => { live = false; };

@@ -4,7 +4,7 @@
  * scripts/portal-posts-ui-test.mjs over that build (POSTS_DIST) and only the part that holds the check (POSTS_ONLY). The test must
  * FAIL on the named check, not merely on some check. A cut whose source text is not found is itself a failure, so a renamed guard
  * can not make this pass quietly.
- *   PW_CHROME=/opt/pw-browsers/chromium node scripts/portal-posts-guard-proof.mjs       both cuts (a vite build each, slow)
+ *   PW_CHROME=/opt/pw-browsers/chromium node scripts/portal-posts-guard-proof.mjs       every cut (a vite build each, slow)
  *   GUARD_ONLY=own-tab-bar node scripts/portal-posts-guard-proof.mjs */
 import fs from 'node:fs';
 import os from 'node:os';
@@ -12,7 +12,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 
 const repoRoot = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
-const POSTS = 'src/clientapp/posts/index.jsx'; const APP = 'src/clientapp/ClientApp.jsx';
+const POSTS = 'src/clientapp/posts/index.jsx'; const APP = 'src/clientapp/ClientApp.jsx'; const STORE = 'src/clientapp/posts/usePosts.js'; const REVIEW = 'src/components/planner/Review.jsx';
 
 /* cut id -> { what, part, flag (the check that must fail), edits: [[file, exact source, the fault]] } */
 const CUTS = {
@@ -21,6 +21,12 @@ const CUTS = {
     [POSTS, 'data-state={posts.state}>{body}</div>', 'data-state={posts.state}>{body}<TabBar tab="home" onPick={() => {}} needs={0} onAdd={() => setSuggesting(true)} /></div>']] },
   'query-lost': { what: 'an old planner link losing its query at sign in', part: 'links', flag: /signed out, an old review push, its query read before the code/, edits: [
     [APP, '  rememberNext(nowOf(relOf(pathname, APP_BASE), search));\n  return <Navigate', "  rememberNext(nowOf(relOf(pathname, APP_BASE), ''));\n  return <Navigate"]] },
+  'last-person': { what: 'a read on its way at Sign out kept for the next client', part: 'people', flag: /a read still on its way at Sign out never fills the next client's Posts/, edits: [
+    [STORE, 'return whose() === me ? r : { ok: false, status: 0, data: null, gone: true };', 'return r;']] },
+  'next-twice': { what: 'a double tap on Next post approving the post behind it', part: 'hurry', flag: /a double tap on Next post shows the next one and approves nothing/, edits: [
+    [REVIEW, "if (e.timeStamp - nextAt.current > 400) run('approve');", "run('approve');"]] },
+  'other-phone': { what: 'a post answered on another phone still asked about', part: 'hurry', flag: /a post answered on another phone is passed over/, edits: [
+    [REVIEW, "const lost = !done && !empty && (!item || settled);", 'const lost = !done && !empty && !item;']] },
 };
 
 const only = (process.env.GUARD_ONLY || '').split(',').map(s => s.trim()).filter(Boolean);

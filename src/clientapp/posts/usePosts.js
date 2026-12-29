@@ -97,7 +97,7 @@ export default function usePosts({ api = '/api/planner', biz = '', readOnly = fa
       keep(r.data, want);
       return r;
     }
-    if (r.status === 404) put(door, { state: 'dead' }); // the planner itself is off: a month is never missing on its own
+    if (r.status === 404) { put(door, { state: 'dead' }); now.current.onChange?.('off'); } // the planner itself is off (a month is never missing on its own): the portal reads again and Posts leaves the menu
     else if (snap(door).state !== 'ready') put(door, { state: 'error' });
     else put(door, (was) => ({ failed: { ...was.failed, [want]: true } }));
     return r;
