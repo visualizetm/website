@@ -229,7 +229,7 @@ const builtOf = [
 ];
 const postsOf = [
   /* Posts. A post has no title of its own, so its first words stand in for one; the row under them says them too. */
-  { screen: ['4a', 'state-posts-month', '4d', '1b-ComputerPosts', ...ON_POSTS], part: /Before and after, same truck|Saturday slots are open|60 seconds on the black truck|Salt season is here/, kind: ['words', 'box'], why: 'the server does not send it', note: 'a post has no title: the first words of its caption are its name' },
+  { screen: ['4a', 'state-posts-month', '4d', '1b-ComputerPosts', ...ON_POSTS], part: /Before and after, same truck|Saturday slots are open|60 seconds on the black truck|Salt season is here/, kind: ['words', 'box'], why: 'the server does not send it', note: 'a post has no title: the first line of its caption is its name, cut where the row ends' },
   { screen: ['4a', 'state-posts-month', '1b-ComputerPosts', ...ON_POSTS], part: /^"(7|2|3 need your yes|3 approved)"$|^mark in "December 2026"$/, kind: ['words', 'box'], why: 'behavior that had to stay', note: 'the calendar counts the month it shows, as today; the picture counts every month' },
   { screen: ['4b', 'state-review', ...ON_POST], part: '"From Rob"', kind: ['words', 'box'], why: 'behavior that had to stay', note: 'SPEC 1d and row J2 of the decisions: one name, From me' },
   { screen: ['4b', 'state-review', ...ON_POST], part: /^"(Happy with this one\?|Is this one good to go\?|Pretend something is off here\.)"$/, kind: 'box', why: 'behavior that had to stay', note: 'it follows From me on the same line' },
@@ -247,7 +247,7 @@ const pagesOf = [
   { screen: ['5a', 'state-project'], part: /^box "(Where we are|What happens next)"$/, kind: 'box', why: NOT_SENT, note: 'one line of words, not two' },
   { screen: '5a', part: /"(Your requests|Make the logo bigger|Your feedback, Dec 26|I need more info|I asked:|Bigger on phones only, or on computers too\?|Your answer|Send my answer|Make the tagline shorter|Done|What you get|3 of 6 done|Logo, full color|Logo, one color|Home page|Services page|Contact page|Launch|Your website|northsidedetailing\.example|Visit site|Request a change|Things you approved( 2)?|2)"$/, kind: 'box', why: NOT_SENT, note: 'the 24px above' },
   /* Money. Site Care's months are on a retainer project, which the invoices card leaves out, so the list is four rows, not five of seven. */
-  { screen: ['5b', 'state-money', 'walk-16'], part: /"(Paid|Site Care, (December|November)|Dec 15|Nov 15|\$100|Payment 2 of 6|Show all 7)"$/, kind: 'missing', why: NOT_SENT, note: "Site Care's months" },
+  { screen: ['5b', 'state-money', 'walk-16'], part: /"(Paid|Site Care, (December|November)|Dec 15|Nov 15|\$100|Payment 2 of 6|Show all 7)"$/, kind: 'missing', why: NOT_SENT, note: "Site Care's months; without them the list is under six rows, so nothing is behind Show all" },
   { screen: ['5b', 'state-money', 'walk-16'], part: /"(Business cards, 250|Oct 9|\$35)"$/, kind: 'extra', why: NOT_SENT, note: "the fifth place in the picture is behind Site Care's months" },
   { screen: ['5b', 'state-money', 'walk-16'], part: '$480 paid of $1,280. $800 left, due before launch.', kind: 'extra', why: STAYS, note: 'decision 36: the one place the whole amount is said' },
   { screen: ['5b', 'state-money', 'walk-16'], part: 'Your website files unlock after the last payment.', kind: ['words', 'box'], why: NOT_SENT, note: "the plan card's own line has no project in it, and it fits on one line" },
@@ -258,12 +258,12 @@ const pagesOf = [
   { screen: ['5c', 'state-files', 'walk-17'], part: /"(Social post templates|Brand guide|Added Dec (22|18|11))"$/, kind: ['words', 'icon', 'box'], why: NOT_SENT, note: 'only a document has the day it was added: the logo is first, with its folder for a day, and the newest after it are documents' },
   { screen: ['5c', 'state-files', 'walk-17'], part: /"(Social posts( 2)?|2)"$/, kind: 'missing', why: NOT_SENT, note: 'no such folder' },
   { screen: ['5c', 'state-files', 'walk-17'], part: /^"5"$/, kind: 'words', why: NOT_SENT, note: 'Brand kit holds the two files of Social posts' },
-  { screen: ['5c', 'state-files', 'walk-17'], part: 'Everything is yours. Keep a copy somewhere safe.', kind: 'extra', why: STAYS, note: 'line L4 of the decisions: the last line on Files' },
+  { screen: ['5c', 'state-files', 'walk-17'], part: 'Everything is yours. Keep a copy somewhere safe.', kind: 'extra', why: STAYS, note: 'line L4 of the decisions: the last line on Files, under both columns on a computer' },
   { screen: ['5c', 'state-files', 'walk-17'], part: /"(Brand kit|(Print files|Documents)( [23])?|[23]|Everything in one folder( Opens your Google Drive)?|Opens your Google Drive)"$/, kind: 'box', why: NOT_SENT, note: 'one folder fewer above' },
   { screen: 'state-files-folder-open', part: '"PNG and SVG"', kind: 'missing', why: NOT_SENT, note: 'a file is one link, with no type' },
   { screen: 'state-files-folder-open', part: '"Logo, full color"', kind: 'box', why: NOT_SENT, note: 'its name alone in the row, without that second line under it' },
   { screen: 'state-files-folder-open', part: /^"(Your blue|Your dark|Brand color)"$/, kind: ['missing', 'extra'], why: NOT_SENT, note: 'a brand color is a plain hex with no name' },
-  { screen: 'state-files-folder-open', part: /"(Post templates|Profile picture|Open)"$/, kind: 'extra', why: NOT_SENT, note: 'the two files of Social posts, in Brand kit' },
+  { screen: 'state-files-folder-open', part: /"(Social post templates|Profile picture|Open)"$/, kind: 'extra', why: NOT_SENT, note: 'the two files of Social posts, in Brand kit' },
   { screen: 'state-files-folder-open', part: /"(Logo, one color|Open|Copy|#1D4ED8|#0B1020|Inter|Your font)"$/, kind: 'box', why: NOT_SENT, note: 'a row without its type, and the two more files' },
   /* You. */
   { screen: '5d', part: /"(Book a call( Thu, Dec 31 at 3:00 PM)?|Thu, Dec 31 at 3:00 PM)"$/, kind: 'extra', why: STAYS, note: 'decision 29: the call keeps a row on You' },
@@ -278,7 +278,7 @@ const openOf = [
   { screen: ['2a-Morning', '2b-Afternoon', '2c-Evening'], part: /^(button|picture in) "Good (morning|afternoon|evening), Damian 5 things need you\."$|^icon in the cover$/, kind: ['missing', 'extra'], why: STAYS, note: "the welcome is the page's own first markup, there before any button could work: a tap, a key or a scroll anywhere skips it, and its mark is drawn in the page so it waits for no file; pixel for pixel the same" },
   { screen: ['2e-Loading', '2f-Failed'], part: /^picture in the top$|^"ND"$|^box in the top$/, kind: ['missing', 'extra', 'padding'], why: STAYS, note: 'before the portal answers the badge has their initials and color: a phone never keeps a link, and the logo is one' },
   { screen: ['2e-Loading', '2f-Failed'], part: /^(box )?"3"$/, kind: 'missing', why: STAYS, note: 'nor a count: how many posts wait is known when the portal answers' },
-  { screen: '1b-Code', part: /^the page$|"(Set your code|Pick four digits you will remember\. This is how you get in\.|YOUR CODE|Your code|Next)"$/, kind: ['start', 'missing', 'extra'], why: STAYS, note: 'the code is a page of its own, with no app under it to cover: the same card, 17px lower, because the last line in the picture is about the demo; the box is lit, the cursor is in it' },
+  { screen: '1b-Code', part: /^the page$|"(Set your code|Pick four digits you will remember\. This is how you get in\.|YOUR CODE|Your code|Next)"$/, kind: ['start', 'missing', 'extra'], why: STAYS, note: 'the code is a page of its own, with no app under it to cover: the same card, 18px lower as one piece, because the last line in the picture is about the demo; the box is lit, the cursor is in it' },
 ];
 /* The walkthrough (milestone 7). What it stands on is in the lines above; these are its own. */
 const DRAWN = 'SPEC 9: a practice post is a neutral shape made from the tokens, so it is drawn on the page and no file is behind it; the same shape in the same place';

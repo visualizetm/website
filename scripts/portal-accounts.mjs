@@ -31,7 +31,7 @@
  *   Files      a deliverable has no date added and no file type ("PNG and SVG", "Dec 22"); a file is one link, so PNG and SVG are
  *              one row. Folders are 01 to 04 (brand, web, print, source): there is no Social posts and no Documents folder (documents
  *              are portal.documents). Brand colours are plain hexes with no names ("Your blue"). The design calls one file two
- *              names (Social post templates and Post templates; Logo files and Logo, full color): the second box's name is used.
+ *              names (Social post templates and Post templates: the first, the one a picture shows; Logo files and Logo, full color: the second).
  *              The files door reads ONE project, the newest active one with deliverables, and locks its links until every line on it
  *              is paid, so the finished, paid brand project's files (linked here) are not sent while the website is under way.
  *   Money      Site Care's months are lines on a retainer project, which the invoices card leaves out, so three of Damian's seven
@@ -123,7 +123,7 @@ function damian(stores, base, name) {
   stores.projects.push(
     project(oid(tag, 0xc1), id, '2026-10-05', { name: 'Logo and brand', kind: 'brand', stage: 'delivered', deliveredAt: at('2026-12-22'), links: { drive: 'https://drive.google.com/drive/folders/sample-northside' },
       invoices: [line('b1', 'Business cards, 250', 35, '2026-10-09', '2026-10-09', { kind: 'custom' }), line('b2', 'Stickers, 50 pack', 45, '2026-10-20', '2026-10-20', { kind: 'custom' })],
-      deliverables: gets([['Logo, full color', 1, '01', pic('logo.png')], ['Logo, one color', 1, '01', file('logo-one-color.png')], ['Post templates', 1, '01', 'https://www.canva.com/design/sample-templates'], ['Profile picture', 1, '01', pic('logo.png')], ['Business card, front', 1, '03', file('card-front.pdf')], ['Business card, back', 1, '03', file('card-back.pdf')]]) }),
+      deliverables: gets([['Logo, full color', 1, '01', pic('logo.png')], ['Logo, one color', 1, '01', file('logo-one-color.png')], ['Social post templates', 1, '01', 'https://www.canva.com/design/sample-templates'], ['Profile picture', 1, '01', pic('logo.png')], ['Business card, front', 1, '03', file('card-front.pdf')], ['Business card, back', 1, '03', file('card-back.pdf')]]) }),
     project(oid(tag, 0xc2), id, '2026-11-28', { name: 'Website', kind: 'web', packageId: 'launch-plan', stage: 'revisions', stageNotes: STAGE_NOTES, total: 1200, plan: { months: 6, monthly: 200, stripeCancelled: false, stripeSubscriptionId: '', stripeCancelledAt: '' }, revisions: { max: 2, used: 1, log: [] },
       invoices: ['2026-10-28', '2026-11-28', '2026-12-28', '2027-01-28', '2027-02-28', '2027-03-28'].map((due, i) => line(`w${i + 1}`, `Payment ${i + 1} of 6`, 200, due, i < 2 ? due : '', { kind: 'plan', ...(i < 2 ? {} : { sentAt: at('2026-11-28'), payUrl: `https://pay.example.com/northside-${i + 1}` }) })),
       deliverables: gets([['Logo, full color', 1, '01', pic('logo.png')], ['Logo, one color', 1, '01', file('logo-one-color.png')], ['Home page', 1, '02', 'https://northsidedetailing.example'], ['Services page', 0, '02'], ['Contact page', 0, '02'], ['Launch', 0, '02']]) }),
