@@ -514,6 +514,27 @@ console.log('\n11b. Sign out in the app: what is theirs goes with them');
   }
 }
 
+console.log('\n11c. the code was right and the next read did not come');
+{
+  /* The app's own root, run in node (scripts/hook-run.mjs): what stands at / once Sign in or Set your code has answered yes. */
+  const { hooks } = await import('./hook-run.mjs');
+  const M = await hooks({ root: repoRoot, from: { 'src/clientapp/ClientApp.jsx': ['default as App'] }, stubs: { '^react-router-dom$': ['Routes', 'Route', 'Navigate', 'useLocation', 'useNavigate', 'useParams'], '/Door$': ['DoorSkeleton', 'Expired', 'Failed', 'SetCode', 'SignIn'], '/useHead$': ['useHead'],
+    '/(PortalApp|Planner|SharePage|Settings)$': ['default'], '/textSize$': ['useTextSize'], '/appStyles$': ['appUiStyles'], '/app.styles$': ['appStyles'] } });
+  const was = globalThis.fetch; let mine = { ok: true, status: 200, json: async () => ({ signedIn: false, textRob: '' }) }; const went = [];
+  globalThis.fetch = async (u) => (u === '/api/app/me' ? mine : { ok: false, status: 0, json: async () => ({}) });
+  globalThis.__stub = { useLocation: () => ({ pathname: '/app', search: '' }), useNavigate: () => (to) => went.push(to) };
+  const all = (n, out = []) => { if (Array.isArray(n)) n.forEach(x => all(x, out)); else if (n && typeof n === 'object' && 'props' in n) { out.push(n); Object.values(n.props || {}).forEach(v => { if (v && typeof v === 'object') all(v, out); }); } return out; };
+  const wait = () => new Promise(r => { setTimeout(r, 5); });
+  const h = M.run(() => M.App({})); await wait();
+  /* What the first page's route holds, by the props only it is given: Sign in takes onDone, the page that did not load takes a bare onRetry. */
+  const at = () => { const el = all(h.out).filter(n => n.props.path && n.props.element)[0].props.element; const on = all(el); const door = on.find(n => n.props.onDone); const app = on.find(n => n.props.api === '/api/portal'); const bad = !app && on.find(n => n.props.onRetry); return { what: door ? 'sign in' : app ? 'the app' : bad ? 'did not load' : 'waiting', p: (door || app || bad)?.props }; };
+  const seenAt = [at().what]; const { p } = at();
+  mine = { ok: false, status: 500, json: async () => ({}) }; await p.onDone({ ok: true, firstName: 'Kim', portal: true, planner: false, home: 'portal' }); await wait(); seenAt.push(at().what);
+  const again = at().p; mine = { ok: true, status: 200, json: async () => ({ signedIn: true, firstName: 'Kim', portal: true, planner: false, home: 'portal' }) }; await again.onRetry?.(); await wait(); seenAt.push(at().what);
+  ok(seenAt.join(', ') === 'sign in, did not load, the app' && went.length === 1, `they are told it did not load, with Try again, never asked for the code again (${seenAt.join(', ')})`, 'signin-then-fail');
+  h.unmount(); globalThis.fetch = was; delete globalThis.__stub;
+}
+
 console.log('\n12. nothing leaves with the code');
 {
   const secret = ['hash', 'salt', 'version', 'fails', 'lockedUntil', 'locked'];

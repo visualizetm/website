@@ -42,6 +42,7 @@ export const useContext = (c) => c.v;
 export const jsx = (type, props) => ({ type, props });
 export const jsxs = jsx;
 export const Fragment = 'fragment';
+export const Suspense = 'suspense';
 `;
 
 export async function hooks({ root, from, stubs = {} }) {

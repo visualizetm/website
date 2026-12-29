@@ -149,7 +149,12 @@ export default function ClientApp() {
     return r.data;
   }, [dropKept]);
   useEffect(() => { loadMe(); }, [loadMe]);
-  const signedIn = useCallback((data) => { dropKept(); return loadMe(data?.portal ? Promise.all([warm('/api/portal'), PortalApp.load()]).catch(() => {}) : null); }, [dropKept, loadMe]); // a new sign in never opens on the last one's name
+  const signedIn = useCallback(async (data) => {
+    dropKept(); // a new sign in never opens on the last one's name
+    const who = await loadMe(data?.portal ? Promise.all([warm('/api/portal'), PortalApp.load()]).catch(() => {}) : null);
+    if (!who) setMe(null); // the code was right and this read did not come: the page says so with Try again, and never asks for the code again
+    return who;
+  }, [dropKept, loadMe]);
   /* A data door answered 401: this device's session is gone (signed out elsewhere, or the code was reset). */
   const signInAgain = useCallback(() => { forget(); setFrame(null); if (!inside.current) return; inside.current = false; rememberNext(hereNext()); setMe(m => (m ? { signedIn: false, textRob: m.textRob || '' } : m)); navigate(appPath('/'), { replace: true }); loadMe(); }, [navigate, loadMe]);
   /* Signed out from a form (Not you? Sign out) keeps it for the right client; from You or Settings nothing is kept, so they come back to Home. */
