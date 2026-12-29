@@ -125,7 +125,7 @@ if (doing('hello')) {
 if (doing('reads')) {
   part('reads');
   const FORMS = /^\/api\/portal.*form_get/;
-  const count = () => { const rs = server.requests().filter(r => r.api); const n = (f) => rs.filter(f).length; return { me: n(r => ME.test(r.url)), portal: n(r => READ.test(r.url)), forms: n(r => r.action === 'form_get' || FORMS.test(r.url)), tasks: n(r => /view=tasks/.test(r.url)) }; };
+  const count = () => { const rs = server.requests().filter(r => r.api); const n = (f) => rs.filter(f).length; return { me: n(r => ME.test(r.url)), portal: n(r => READ.test(r.url) && !/view=tasks/.test(r.url)), forms: n(r => r.action === 'form_get' || FORMS.test(r.url)), tasks: n(r => /view=tasks/.test(r.url)) }; };
   for (const [name, who, p, first] of [['a first open of Home', 'damian', '/', true], ['Home', 'damian', '/', false], ['All businesses', 'sharon', '/', false], ['the page I built for a business', 'sharon', `/b/${S.linked}`, false]]) {
     const d = first ? await device(who) : await known(who); await d.page.goto('about:blank'); await later(100); reset(); await d.go(p); await home(d); await later(2500); const n = count();
     ok(n.me === 1 && n.portal === 1 && n.forms <= 1 && n.tasks <= 1, `${name}: who they are 1, the portal 1, forms and tasks 1 at the most`, n); await d.ctx.close();
@@ -187,9 +187,10 @@ if (doing('frame')) {
   /* Before the door has said yes: their name and the menu, and not a word of the portal. */
   reset(); server.setDelay(2000, ME); await page.evaluate(() => localStorage.setItem('vz_app_part', 'x')); await d.go('/', { waitUntil: 'commit' }); await later(1300); const t = await d.text(); ok(/Good evening, Damian/.test(t) && !/\$|need you|Pay |Revisions/.test(t), 'nothing of the portal is drawn before the door says who this is', t.replace(/\s+/g, ' ').slice(0, 160)); await home(d);
   /* The session is gone. */
-  reset(); server.failNext(READ, 401); server.failNext(ME, 401); for (const l of server.stores.call_leads) if (l._id === D.lead) l.portal.code = { ...l.portal.code, version: (l.portal.code.version || 1) + 1 };
+  const newCode = () => { for (const l of server.stores.call_leads) if (l._id === D.lead) l.portal.code = { ...l.portal.code, version: (l.portal.code.version || 1) + 1 }; };
+  reset(); newCode();
   await d.go('/money'); await page.waitForSelector('.ca-door form', { timeout: 6000 }).catch(() => {}); ok(await page.locator('.ca-door form').count() === 1 && await d.kept() === null, 'a reset code lands on Sign in and the kept frame is gone'); ok(!/Damian|Northside/.test(await d.text()), 'with no name on it'); await d.ctx.close();
-  reset(); const x = await known('damian'); await x.go('/money'); await x.page.waitForSelector('.pa-pg'); server.failNext(/view=tasks|^\/api\/portal/, 401); await x.page.evaluate(() => { globalThis.__vzPin.extra += 120000; document.dispatchEvent(new Event('visibilitychange')); }); await x.page.waitForFunction(() => !localStorage.getItem('vz_app_frame'), null, { timeout: 4000 }).catch(() => {}); ok(await x.kept() === null, 'a 401 from any read clears it'); await x.ctx.close();
+  reset(); const x = await known('damian'); await x.go('/money'); await x.page.waitForSelector('.pa-pg'); newCode(); await x.page.evaluate(() => { globalThis.__vzPin.extra += 120000; document.dispatchEvent(new Event('visibilitychange')); }); await x.page.waitForFunction(() => !localStorage.getItem('vz_app_frame'), null, { timeout: 4000 }).catch(() => {}); ok(await x.kept() === null, 'a 401 from a read while the app is open clears it'); await x.ctx.close();
   reset(); const o = await known('damian'); await o.go('/you'); await o.page.getByRole('button', { name: /^Sign out/ }).first().click(); await later(300); const sure = o.page.locator('[role="alertdialog"], [role="dialog"]').getByRole('button', { name: /^Sign out/ }); if (await sure.count()) await sure.first().click();
   await o.page.waitForSelector('.ca-door form', { timeout: 6000 }).catch(() => {}); ok(await o.kept() === null && await o.page.locator('.ca-door form').count() === 1, 'Sign out clears it'); await o.ctx.close();
 }
