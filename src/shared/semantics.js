@@ -411,3 +411,6 @@ export const PRIORITY_IDS = PRIORITIES.map(p => p.id);
 export const CONTACT_TYPE_IDS = CONTACT_TYPES.map(t => t.id);
 export const MEETING_TYPE_IDS = MEETING_TYPES.map(t => t.id);
 export const PLAN_IDS = PLANS.map(p => p.id);
+
+/** The sets a label is looked up in when only its id is given (src/ui/semantic.js), in the pipeline's order. */
+export const ID_LISTS = [CALL_STATUSES, PRIORITIES, STAGES, LEAD_STATUSES, CONTACT_TYPES];

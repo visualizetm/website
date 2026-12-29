@@ -8,7 +8,8 @@ import AdminHome from './AdminHome';
 import { rememberRecent } from '../lib/recents';
 import AdminNotifications from './AdminNotifications';
 import { invoiceRows, chipCount } from '../lib/invoiceList';
-import { uiStyles, ToastProvider, Card, Stack, Input, Button, Reveal, ErrorBoundary, Logo, LogoSpinner, ICONS, addIcons } from '../ui';
+import { uiStyles, ToastProvider, Card, Stack, Input, Button, Reveal, ErrorBoundary, Logo, LogoSpinner, ICONS, addIcons, addSemantics } from '../ui';
+import { ID_LISTS } from '../shared/semantics';
 import { wireClientLog } from '../shared/log';
 
 import AppShell, { shellStyles } from '../shell/AppShell';
@@ -48,6 +49,7 @@ import { checklistsPatch } from '../lib/taskWrite';
 import { moveTargets } from '../lib/formMove';
 
 addIcons(ICONS); // every icon there is, before anything here draws (src/ui/Icon.jsx)
+addSemantics(ID_LISTS); // and what a label's id means (src/ui/semantic.js)
 
 /* Code split by screen (Prompt 15): the entry chunk is the shell plus the
  * Dashboard; every other screen is its own chunk, loaded on first visit.

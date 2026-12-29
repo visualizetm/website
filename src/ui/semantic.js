@@ -1,8 +1,7 @@
 /* Lookups over src/shared/semantics.js so kit components can be driven by an
- * id alone: <Pill id="booked" /> resolves label, tone, and icon itself. */
-import {
-  CALL_STATUSES, PRIORITIES, STAGES, LEAD_STATUSES, CONTACT_TYPES,
-} from '../shared/semantics';
+ * id alone: <Pill id="booked" /> resolves label, tone, and icon itself. The
+ * lists are the CRM's words, so the CRM and the Call Room hand them over
+ * before they draw (addSemantics(ID_LISTS)); a client's phone never loads them. */
 
 export const TONES = ['new', 'progress', 'callback', 'booked', 'won', 'danger', 'neutral'];
 
@@ -12,7 +11,8 @@ export function toneOf(entry) {
   return m ? m[1] : 'neutral';
 }
 
-const LISTS = [CALL_STATUSES, PRIORITIES, STAGES, LEAD_STATUSES, CONTACT_TYPES];
+const LISTS = [];
+export function addSemantics(lists) { for (const l of lists) if (!LISTS.includes(l)) LISTS.push(l); }
 
 /** First semantics entry with this id, searched in pipeline order. Pass a
  *  list to disambiguate ids shared across sets ('new' is a submission AND an

@@ -156,7 +156,7 @@ export default defineConfig({
            * code to have a chevron: 10 KB and five files, on every host (portal next). */
           if (/@untitled-ui.*\/(Image01|Edit02|ChevronDown|ChevronUp|ChevronLeft|ChevronRight|XClose|Check|Phone|Mail01|Package|CreditCard02|Send01|CheckCircle|Star01|Calendar|Briefcase01|ArrowRight)\.js$|preload-helper|\/src\/marketing\/useHead\.js$|\/src\/(shared\/(color|portalCards)|lib\/linkSend|clientapp\/oldLinks|lib\/safeUrl|ui\/(useMediaQuery|motion))\.js$/.test(id)) return 'bits';
           // The rest of what a client's first page draws comes with Icon.jsx, which names it, and the CRM and the Call Room draw it too.
-          if (/\/src\/(ui\/(Icon\.jsx|useScrollFade\.js)|shared\/(semantics|slides)\.js|clientapp\/portal\/routes\.js)$|@untitled-ui.*\/(Minus|Trash01)\.js$/.test(id)) return 'glyphs';
+          if (/\/src\/(ui\/(Icon\.jsx|useScrollFade\.js)|shared\/slides\.js|clientapp\/portal\/routes\.js)$|@untitled-ui.*\/(Minus|Trash01)\.js$/.test(id)) return 'glyphs';
           // The icons the client's other pages draw (src/clientapp/icons.js), its look, and what its cards are built from: files with no imports of
           // their own, so naming them brings nothing else along. Fewer files to ask for, and none that comes only for one icon.
           if (/@untitled-ui.*\/(Camera01|ClockRewind|CursorClick01|Globe01|Lock01|Palette|Printer|Receipt|Settings01|Share01|Type01|Users01)\.js$/.test(id)) return 'glyphs-more';
