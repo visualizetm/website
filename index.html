@@ -37,9 +37,14 @@
       }
       // One manifest per host: the pack's site.webmanifest on the public site, the admin's own on the admin host, the client app's on the app host.
       if (admin || app) { var mf = document.querySelector('link[rel="manifest"]'); if (mf) mf.setAttribute('href', admin ? '/manifest.webmanifest' : '/app.webmanifest'); }
-      var font = function (f) { var l = document.createElement('link'); l.rel = 'preload'; l.as = 'font'; l.type = 'font/woff2'; l.crossOrigin = 'anonymous'; l.href = '/fonts/' + f + '.woff2'; document.head.appendChild(l); };
-      if (admin) font('barlow-condensed-700');
-      if (!app) font('inter-latin');
+      var fonts = admin ? ['barlow-condensed-700', 'inter-latin'] : ['inter-latin'];
+      var letters = function () {
+        for (var i = 0; i < fonts.length; i++) {
+          var l = document.createElement('link'); l.rel = 'preload'; l.as = 'font'; l.type = 'font/woff2'; l.crossOrigin = 'anonymous'; l.href = '/fonts/' + fonts[i] + '.woff2';
+          document.head.appendChild(l);
+        }
+      };
+      if (!app) letters(); // the client app asks further down, once it knows whether this phone has been here before
       // The client app's opening (portal next): who this is and the portal are asked for here, before any of the app's code, and its
       // files download beside the entry, so Home waits for one trip and not five. src/clientapp/open.js hands each answer out once.
       // The meta tag names the files: "core=a b;posts=c". A signed out device asks who it is and nothing else.
@@ -63,7 +68,7 @@
         if (door || !kept || kept.v !== 1) kept = null;
         // The letters are on this phone already when it has been here before. On a first visit the page asks for them with its first
         // words, after the files it is made of, which it can be used without waiting for.
-        if (kept) font('inter-latin');
+        if (kept) letters();
         var put = function (k, v) { if (v) de.style.setProperty(k, JSON.stringify(String(v))); }, day = new Date(), hour = day.getHours();
         var part = hour >= 5 && hour < 12 ? 'morning' : hour >= 12 && hour < 17 ? 'afternoon' : 'evening';
         var word = { '': '', posts: 'Posts', project: 'Project', money: 'Money', files: 'Files' }[page];
