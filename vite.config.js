@@ -154,9 +154,14 @@ export default defineConfig({
           /* The small pieces half the site draws with, in one file (7 KB). Left to the chunk floor above, each was folded into some screen's
            * file, and the client's first page then waited for the forms' stylesheet, the share code and the public site's scroll
            * code to have a chevron: 10 KB and five files, on every host (portal next). */
-          if (/@untitled-ui.*\/(Image01|Edit02|ChevronDown|ChevronUp|ChevronLeft|ChevronRight|XClose|Check|Phone|Mail01|Package|CreditCard02|Send01|CheckCircle|Star01|Calendar|Briefcase01|ArrowRight)\.js$|preload-helper|\/src\/marketing\/useHead\.js$|\/src\/(shared\/(color|portalCards)|lib\/linkSend|clientapp\/oldLinks|ui\/(useMediaQuery|motion))\.js$/.test(id)) return 'bits';
+          if (/@untitled-ui.*\/(Image01|Edit02|ChevronDown|ChevronUp|ChevronLeft|ChevronRight|XClose|Check|Phone|Mail01|Package|CreditCard02|Send01|CheckCircle|Star01|Calendar|Briefcase01|ArrowRight)\.js$|preload-helper|\/src\/marketing\/useHead\.js$|\/src\/(shared\/(color|portalCards)|lib\/linkSend|clientapp\/oldLinks|lib\/safeUrl|ui\/(useMediaQuery|motion))\.js$/.test(id)) return 'bits';
           // The rest of what a client's first page draws comes with Icon.jsx, which names it, and the CRM and the Call Room draw it too.
-          if (/\/src\/ui\/Icon\.jsx$/.test(id)) return 'glyphs';
+          if (/\/src\/(ui\/(Icon\.jsx|useScrollFade\.js)|shared\/(semantics|slides)\.js|clientapp\/portal\/routes\.js)$|@untitled-ui.*\/(Minus|Trash01)\.js$/.test(id)) return 'glyphs';
+          // The icons the client's other pages draw (src/clientapp/icons.js), its look, and what its cards are built from: files with no imports of
+          // their own, so naming them brings nothing else along. Fewer files to ask for, and none that comes only for one icon.
+          if (/@untitled-ui.*\/(Camera01|ClockRewind|CursorClick01|Globe01|Lock01|Palette|Printer|Receipt|Settings01|Share01|Type01|Users01)\.js$/.test(id)) return 'glyphs-more';
+          if (/\/src\/clientapp\/(portal\/((portal|home|pages|switcher)\.styles|tipRule|pieces)|app\.styles|skelShapes|nextPath|textSize)\.js$|\/src\/shared\/clientCode\.js$/.test(id)) return 'client-look';
+          if (/\/src\/(shared\/portalNeeds|lib\/(portalApp|portalIcs))\.js$/.test(id)) return 'client-cards';
           return undefined;
         },
       },

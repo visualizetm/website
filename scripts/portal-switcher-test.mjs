@@ -36,7 +36,8 @@ const shot = async (p, name, width) => { if (!SHOTS) return; await wait(p, 700);
 const overflowX = (p) => p.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1).catch(() => true);
 /** Every visible button's label on one line: each run of text in it lays out on one line (a tile or a count beside the
  * label sits at its own top and is not a wrap; a label whose own text breaks onto a second line is). A row is a name, a line and
- * its verb in one control: the verb is the label and keeps to one line, the name and the line may take two and never three. */
+ * its verb in one control: the verb is the label and keeps to one line, the name and the line may take two and never three. So may a
+ * business name in the switcher: a name wraps now, where it was cut with three dots before. */
 const wrappedLabels = (p) => p.evaluate(() => [...document.querySelectorAll('.pa-root button, .pa-root a.v-btn, .v-sheet button, .v-pop button')].filter(b => b.offsetParent !== null && (b.innerText || '').trim()).filter((b) => {
   const walk = document.createTreeWalker(b, NodeFilter.SHOW_TEXT);
   for (let n = walk.nextNode(); n; n = walk.nextNode()) {
@@ -45,7 +46,7 @@ const wrappedLabels = (p) => p.evaluate(() => [...document.querySelectorAll('.pa
     const r = document.createRange(); r.selectNodeContents(n);
     const rects = [...r.getClientRects()].filter(x => x.width > 1 && x.height > 1);
     const tops = new Set(rects.map(x => Math.round(x.top)));
-    if (tops.size > (n.parentElement.closest('.pa-row-title, .pa-row-line') ? 2 : 1)) return true;
+    if (tops.size > (n.parentElement.closest('.pa-row-title, .pa-row-line, .pa-switch-name') ? 2 : 1)) return true;
   }
   return false;
 }).map(b => (b.innerText || '').trim().replace(/\s+/g, ' ').slice(0, 40))).catch(() => ['(could not read)']);
