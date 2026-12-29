@@ -33,7 +33,7 @@ process.env.SESSION_SECRET = 'test-secret-not-real';
 delete process.env.VERCEL;
 
 const load = async (rel) => import(pathToFileURL(path.join(apiDst, rel)).href);
-const { _stores, _reset } = await load('_lib/mongo.js');
+const { _stores, _reset, _log } = await load('_lib/mongo.js');
 const { _sent } = await load('_lib/notify.js');
 const door = (await load('_routes/app-public.js')).handler;
 const showcase = (await load('showcase.js')).default;
@@ -268,6 +268,33 @@ console.log('\n7. the per IP limiter');
   ok(_stores.settings.filter(d => /^rate:app(set|sign):/.test(String(d._id))).every(d => !JSON.stringify(d).includes('198.51.100')), 'the limiter keys hold a hash of the address, never the address');
 }
 
+/* Guesses sent at the same moment see each other: each one is counted as it is answered, so a burst gets no more than one after another
+ * does. (The fake's reads are copies and every request here is in flight at once, so they really cross.) */
+console.log('\n7b. many at once');
+{
+  const wrongCodes = Array.from({ length: 60 }, (_, i) => String(6000 + i * 7)); const code = () => lead(LEAD).portal.code;
+  seed(); await setCode(PORTAL, '4831', freshIp());
+  let ip = freshIp(); const by = (rs, n) => rs.filter(r => r._status === n).length;
+  let rs = (await Promise.all(Array.from({ length: 60 }, (_, i) => app('POST', 'signin', { body: { identifier: `555 300 ${1000 + i}`, code: '7359' }, ip })))).map(keep);
+  ok(by(rs, 401) === 20 && by(rs, 429) === 40 && rs.filter(r => r._status === 429).every(r => Number(r._headers['Retry-After']) > 3500), `sixty tries at once from one address: twenty are answered, the rest are a 429 with Retry-After (${by(rs, 401)}, ${by(rs, 429)})`, 'burst-ip');
+  /* From sixty addresses, the right code the last of them: five are compared, then it is locked, and nobody is let in or told more. */
+  rs = (await Promise.all([...wrongCodes.slice(0, 59), '4831'].map(c => app('POST', 'signin', { body: { identifier: '5552013344', code: c }, ip: freshIp() })))).map(keep);
+  ok(code().fails === 5 && !code().locked && Date.parse(code().lockedUntil) > Date.now() && rs.every(r => r._status === 401 && !r._headers['Set-Cookie'] && JSON.stringify(r._json) === '{"error":"did not match"}'), `sixty codes at once by phone: five are counted, the code locks, and the right one among the rest is the same 401 (${code().fails}, ${[...new Set(rs.map(r => r._status))].join()})`, 'burst-code');
+  code().lockedUntil = new Date(Date.now() - 1000).toISOString();
+  rs = (await Promise.all(wrongCodes.map(c => app('POST', 'signin', { body: { token: PORTAL, code: c }, ip: freshIp() })))).map(keep);
+  ok(code().fails === 10 && code().locked === true && by(rs, 401) + by(rs, 423) === 60 && by(rs, 200) === 0, `the next sixty: ten in all are counted and it is locked until I reset it (${code().fails}, ${code().locked})`, 'burst-hard');
+  ok(_sent.rob.length === 1 && /locked/.test(_sent.rob[0].title), `and I hear about it once (${_sent.rob.length})`, 'burst-push');
+  /* The right code beside wrong ones, under the limit: in, and the count is clear for whoever comes after. */
+  seed(); await setCode(PORTAL, '4831', freshIp());
+  rs = await Promise.all(['7359', '4831', '7360'].map(c => app('POST', 'signin', { body: { identifier: '5552013344', code: c }, ip: freshIp() })));
+  ok(by(rs, 200) === 1 && by(rs, 401) === 2 && code().fails < 2 && !code().lockedUntil, `her own code beside two wrong ones still signs her in and clears the count (${rs.map(r => r._status).join()}, ${code().fails})`, 'burst-right');
+  ip = freshIp();
+  /* A reset in the middle: a code being checked while I reset it opens nothing. */
+  { const L = _stores.call_leads; let n = 0; L.find = function find(...a) { if (!n && _log.at(-1)?.op === 'updateOne' && _log.at(-1).collection === 'call_leads') { n = 1; const l = Array.prototype.find.call(this, x => x._id === LEAD); l.portal.code = { ...l.portal.code, hash: '', salt: '', version: l.portal.code.version + 1, fails: 0 }; } return Array.prototype.find.apply(this, a); }; }
+  const late = await app('POST', 'signin', { body: { token: PORTAL, code: '4831' }, ip }); delete _stores.call_leads.find;
+  ok(late._status === 401 && !late._headers['Set-Cookie'], `a code being checked while I reset it opens nothing (${late._status})`, 'burst-reset');
+}
+
 console.log('\n8. Reset code');
 {
   seed();
@@ -290,6 +317,15 @@ console.log('\n8. Reset code');
   const [id, , exp, sig] = ck1.slice('vz_client='.length).split('.');
   const relabelled = await app('GET', 'me', { cookie: `vz_client=${id}.3.${exp}.${sig}` });
   ok(relabelled._json?.signedIn === false, 'an old cookie with its version changed to the stored one does not verify (the version is signed)', 'cookie-version');
+  /* A phone that is signed out gets no more pushes: her devices go with the code, and nobody else's do. */
+  const row = (role, leadId, n) => ({ _id: n, role, leadId, subscription: { endpoint: `https://push.example/${n}` } });
+  _stores.push_subscriptions = [row('client', LEAD, 'hers1'), row('client', LEAD, 'hers2'), row('client', PLAN, 'theirs'), { _id: 'robs', subscription: { endpoint: 'https://push.example/robs' } }];
+  lead(LEAD).portal.pushDevices = 2; lead(PLAN).portal = { ...(lead(PLAN).portal || {}), pushDevices: 1 }; delete lead(LEAD).planner;
+  await call(reset, 'POST', { body: { action: 'reset-code', id: LEAD } });
+  ok(_stores.push_subscriptions.map(x => x._id).join() === 'theirs,robs' && lead(LEAD).portal.pushDevices === 0 && lead(PLAN).portal.pushDevices === 1 && !('planner' in lead(LEAD)), `Reset code forgets the phones that got her pushes, only hers, and makes no planner of its own (${_stores.push_subscriptions.map(x => x._id).join()}, ${lead(LEAD).portal.pushDevices})`, 'reset-pushes');
+  lead(LEAD).planner = { token: 'planTOKEN0123456789abcdefgh', enabled: true, pushDevices: 1 };
+  await call(reset, 'POST', { body: { action: 'reset-code', id: LEAD } });
+  ok(lead(LEAD).planner.pushDevices === 0 && lead(LEAD).planner.enabled === true, "and her planner's count goes to none with it", 'reset-pushes');
   ok((await call(reset, 'POST', { body: { action: 'reset-code', id: 'nope' } }))._status === 404 && (await call(reset, 'POST', { body: { action: 'reset-code' } }))._status === 400, 'Reset code on no client is a 404, with no id a 400');
 }
 

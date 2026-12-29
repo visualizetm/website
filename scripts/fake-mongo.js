@@ -72,7 +72,8 @@ function matches(doc, filter) {
     if (k.startsWith('$')) throw new Error('fake mongo: unsupported top level ' + k);
     const direct = getPath(doc, k);
     if (direct !== undefined || !k.includes('.')) return cmp(direct, v);
-    return getPathAll(doc, k).some(x => cmp(x, v));
+    const all = getPathAll(doc, k);
+    return all.length ? all.some(x => cmp(x, v)) : cmp(undefined, v); // a path that leads nowhere is a missing field
   });
 }
 /* The positional operator: 'invoices.$.number' writes the element the filter's 'invoices.id' matched. */
@@ -97,7 +98,7 @@ function applyUpdate(doc, update) {
   for (const [k, v] of Object.entries(update.$set || {})) setPath(doc, k, v);
   for (const [k, v] of Object.entries(update.$inc || {})) setPath(doc, k, (Number(getPath(doc, k)) || 0) + v);
   for (const k of Object.keys(update.$unset || {})) delPath(doc, k);
-  for (const [k, v] of Object.entries(update.$pull || {})) { const cur = getPath(doc, k); if (Array.isArray(cur)) setPath(doc, k, cur.filter(x => String(x) !== String(v))); }
+  for (const [k, v] of Object.entries(update.$pull || {})) { const cur = getPath(doc, k); if (Array.isArray(cur)) setPath(doc, k, cur.filter(x => (isPlain(v) ? !cmp(x, v) : String(x) !== String(v)))); }
   for (const [k, v] of Object.entries(update.$push || {})) {
     const cur = getPath(doc, k); const arr = Array.isArray(cur) ? cur : [];
     const items = v && typeof v === 'object' && '$each' in v ? v.$each : [v];

@@ -133,6 +133,11 @@ r = asResponder(await app('share_pin', 'POST', { body: { token: TOKEN1, pin: PIN
 const C1 = formCookieOf(r);
 ok(r._status === 200 && C1 && Array.isArray(r._json.form?.fields) && r._json.pin === false, 'the lock is per address: the right PIN from another address opens the form and sets vz_form');
 ok(!r._json.form.fields.some(f => f.type === 'file') && r._json.form.fields.every(f => !('prefill' in f) || true), 'a responder\'s form has no upload question');
+/* Twenty PINs at the same moment, the right one last: five are compared, then that address waits, as it does one after another. */
+{ const ips = '198.18.0.61'; const pins = Array.from({ length: 19 }, (_, i) => String(1300 + i * 11)).filter(p => p !== PIN);
+  const all = (await Promise.all([...pins, PIN].map(p => app('share_pin', 'POST', { body: { token: TOKEN1, pin: p }, ip: ips })))).map(asResponder);
+  const n = (s) => all.filter(x => x._status === s).length;
+  ok(n(200) === 0 && n(401) <= 5 && n(401) + n(423) === all.length && all.every(x => !x._headers['Set-Cookie']), `twenty PINs at once from one address, the right one last: no more than five are compared and none opens it (${n(200)}, ${n(401)}, ${n(423)}) [pin-burst]`); }
 const many = [];
 for (let i = 0; i < 21; i++) many.push((await app('share_pin', 'POST', { body: { token: S.mintShareToken(), pin: '4071' }, ip: '198.18.0.99' }))._status);
 ok(many.slice(0, 20).every(s => s === 404) && many[20] === 429, `twenty tries an hour per address through the shared limiter, the twenty first is 429 (${many.slice(18).join(',')})`);

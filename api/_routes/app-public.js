@@ -1,7 +1,8 @@
 import { getDb } from '../_lib/mongo.js';
 import { adminOrigin } from '../_lib/config.js';
 import { route, clientIp } from '../_lib/handler.js';
-import { rateKey, rateState, rateHit, rateClear } from '../_lib/limit.js';
+import { rateKey, rateTake, rateClear } from '../_lib/limit.js';
+import { asRead } from '../_lib/listWrite.js';
 import { sendPush } from '../_lib/notify.js';
 import { codeShape, isWeakCode, identifierOf, phoneKey, emailKey } from '../_lib/clientCode.js';
 import { signClient, clientCookie, verifyClient, sessionLead, hashCode, codeMatches, SOFT_LOCK_AT, SOFT_LOCK_MS, HARD_LOCK_AT } from '../_lib/clientSession.js';
@@ -38,6 +39,7 @@ import { shareTarget, shareOpenView, shareSubmit, pinMatches, signForm, formCook
 
 const HOUR = 60 * 60 * 1000;
 const TRIES_PER_HOUR = 20;
+const CODE_TURNS = 8; // more than a lock needs: every turn lost is a try somebody else had counted
 const tokenStr = (v) => { const t = String(v ?? '').trim(); return /^[A-Za-z0-9_-]{16,64}$/.test(t) ? t : ''; };
 const PROJECTION = { business: 1, askFor: 1, phone: 1, email: 1, 'showcase.displayName': 1, 'portal.token': 1, 'portal.code': 1, 'portal.homeId': 1, 'planner.token': 1, 'planner.enabled': 1 };
 /* The phone and email lookup reads whole top level fields, so the shape is the same under every driver. */
@@ -81,11 +83,11 @@ function signIn(res, lead, version) {
   return res.status(200).json({ ok: true, home: homeOf(lead), portal: hasPortal(lead), planner: hasPlanner(lead) });
 }
 async function limited(db, req, res, scope, max = TRIES_PER_HOUR) {
-  const key = rateKey(scope, clientIp(req));
-  const st = await rateState(db, key, { max, windowMs: HOUR });
-  if (st.exceeded) { res.setHeader('Retry-After', String(st.retryAfter)); res.status(429).json({ error: 'That is a lot of tries. Give it an hour.' }); return true; }
-  await rateHit(db, key, st.hits);
-  return false;
+  const st = await rateTake(db, rateKey(scope, clientIp(req)), { max, windowMs: HOUR });
+  if (st.ok) return false;
+  res.setHeader('Retry-After', String(st.retryAfter));
+  res.status(429).json({ error: 'That is a lot of tries. Give it an hour.' });
+  return true;
 }
 
 export async function handler(req, res) {
@@ -132,13 +134,13 @@ export async function handler(req, res) {
     if (await limited(db, req, res, 'appfpin')) return undefined;
     const target = await shareTarget(db, b.token);
     if (!target) return notOpen(res);
-    /* The lock is per link and per address: five wrong in fifteen minutes and that address waits, whatever it types. */
+    /* The lock is per link and per address: five wrong in fifteen minutes and that address waits, whatever it types. The try is taken
+     * before it is compared, so a handful sent at once are five as well; a right one clears the count. */
     const lockKey = rateKey('appfpinlock', `${shareTokenStr(b.token)}|${clientIp(req)}`);
-    const st = await rateState(db, lockKey, { max: PIN_WRONG_LOCK, windowMs: PIN_LOCK_MS });
-    if (st.exceeded) return res.status(423).json({ error: 'locked', minutes: Math.max(1, Math.ceil(st.retryAfter / 60)) });
+    const st = await rateTake(db, lockKey, { max: PIN_WRONG_LOCK, windowMs: PIN_LOCK_MS });
+    if (!st.ok) return res.status(423).json({ error: 'locked', minutes: Math.max(1, Math.ceil(st.retryAfter / 60)) });
     if (!pinMatches(target.form.share.pinEnc, b.pin)) {
-      await rateHit(db, lockKey, st.hits);
-      const left = PIN_WRONG_LOCK - st.hits.length - 1;
+      const left = PIN_WRONG_LOCK - st.hits.length;
       return left > 0 ? res.status(401).json({ error: 'did not match', left }) : res.status(423).json({ error: 'locked', minutes: Math.round(PIN_LOCK_MS / 60000) });
     }
     await rateClear(db, lockKey);
@@ -180,30 +182,31 @@ export async function handler(req, res) {
     const now = Date.now();
     const lock = lockOf(code, now);
     if (lock) return viaToken || right ? lockedAnswer(res, lock) : noMatch(res); // a try during a lock is not counted
+    /* A try is counted in the same write that answers it, over exactly the count it saw, so guesses sent at the same moment are
+     * counted one after another: whoever finds a lock that was not there when they came in is the plain 401, the right code too. */
     const col = db.collection('call_leads');
-    if (right) {
-      await col.updateOne({ _id: lead._id }, { $set: { 'portal.code.fails': 0, 'portal.code.lockedUntil': '', 'portal.code.lastSignInAt': new Date(now).toISOString() } });
-      return signIn(res, lead, code.version);
-    }
-    await col.updateOne({ _id: lead._id }, { $inc: { 'portal.code.fails': 1 } });
-    const after = await col.findOne({ _id: lead._id }, { projection: { 'portal.code.fails': 1 } });
-    const fails = Math.round(Number(after?.portal?.code?.fails)) || 0;
-    let started = null;
-    if (fails >= HARD_LOCK_AT) {
-      await col.updateOne({ _id: lead._id }, { $set: { 'portal.code.locked': true, 'portal.code.lockedUntil': '' } });
-      started = { hard: true, minutes: 0 };
-      if (fails === HARD_LOCK_AT) {
+    for (let turn = 0, held = code; turn < CODE_TURNS; turn += 1) {
+      if (turn) held = (await col.findOne({ _id: lead._id }, { projection: { 'portal.code': 1 } }))?.portal?.code;
+      if (!held?.hash || held.version !== code.version) return noMatch(res); // reset while it was being checked
+      const shut = lockOf(held, now);
+      if (shut) return viaToken ? lockedAnswer(res, shut) : noMatch(res);
+      const fails = right ? 0 : (Math.round(Number(held.fails)) || 0) + 1;
+      const hard = fails >= HARD_LOCK_AT; const soft = !hard && fails > 0 && fails % SOFT_LOCK_AT === 0;
+      const set = { 'portal.code.fails': fails, ...(right ? { 'portal.code.lockedUntil': '', 'portal.code.lastSignInAt': new Date(now).toISOString() } : {}),
+        ...(hard ? { 'portal.code.locked': true, 'portal.code.lockedUntil': '' } : soft ? { 'portal.code.lockedUntil': new Date(now + SOFT_LOCK_MS).toISOString() } : {}) };
+      const took = await col.updateOne({ _id: lead._id, ...asRead({ portal: { code: held } }, ['portal.code.version', 'portal.code.fails']) }, { $set: set });
+      if (!took.matchedCount) continue;
+      if (right) return signIn(res, lead, code.version);
+      if (hard) {
         try {
           const base = adminOrigin();
           const name = String(lead.showcase?.displayName || lead.business || 'A client').slice(0, 120);
           await sendPush(db, { title: `${name}: their code is locked`, body: '10 wrong tries in a row. Reset the code from their record when they ask.', url: `${base}/clients/${encodeURIComponent(String(lead._id))}`, category: 'client', tag: `client-code-locked-${String(lead._id)}` });
         } catch { /* the lock holds; the push is a convenience */ }
       }
-    } else if (fails % SOFT_LOCK_AT === 0) {
-      await col.updateOne({ _id: lead._id }, { $set: { 'portal.code.lockedUntil': new Date(now + SOFT_LOCK_MS).toISOString() } });
-      started = { hard: false, minutes: Math.round(SOFT_LOCK_MS / 60000) };
+      return viaToken && (hard || soft) ? lockedAnswer(res, hard ? { hard: true, minutes: 0 } : { hard: false, minutes: Math.round(SOFT_LOCK_MS / 60000) }) : noMatch(res);
     }
-    return viaToken && started ? lockedAnswer(res, started) : noMatch(res);
+    return noMatch(res);
   }
 
   return notFound(res);
