@@ -1,10 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
+import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Home02 from '@untitled-ui/icons-react/build/esm/Home02';
 import CalendarDate from '@untitled-ui/icons-react/build/esm/CalendarDate';
 import CheckCircle from '@untitled-ui/icons-react/build/esm/CheckCircle';
 import Plus from '@untitled-ui/icons-react/build/esm/Plus';
-import Check from '@untitled-ui/icons-react/build/esm/Check';
 import ChevronLeft from '@untitled-ui/icons-react/build/esm/ChevronLeft';
 import XClose from '@untitled-ui/icons-react/build/esm/XClose';
 import Play from '@untitled-ui/icons-react/build/esm/Play';
@@ -15,7 +14,7 @@ import { slidesOf, carouselAllowed, isCarousel } from '../../shared/slides';
 import { viewing } from '../../lib/carousel';
 import { motionReduced } from '../../ui/motion';
 import { COPY } from '../../shared/copy';
-import { statusKey, STATUS_TONE, kindOf, shortDate } from '../../lib/plannerView';
+import { statusKey, STATUS_TONE, kindOf, shortDate, timeWords } from '../../lib/plannerView';
 import { formatOf } from '../../lib/posts';
 
 /* The client planner's own small kit (Planner v2, part 1). The planner is a
@@ -25,6 +24,17 @@ import { formatOf } from '../../lib/posts';
  * planner's .lay-root. Every value in plannerStyles reads var(--v-...). */
 
 const C = () => COPY.planner;
+
+/* Where these screens are drawn (portal next, milestone 3). On the standalone page nothing is given, so a sheet and the bar of
+ * actions are the planner's own (below). Inside the portal src/clientapp/posts/ gives the portal's: the kit's sheet and the
+ * shell's ScreenBar, so there is one of each on the screen. */
+export const PlaceCtx = createContext({});
+/** The bar at the bottom of a focused screen: the place's own, else the planner's, fixed to the screen. */
+export function ActionBar({ label, children }) {
+  const Bar = useContext(PlaceCtx).Bar;
+  if (Bar) return <Bar label={label}>{children}</Bar>;
+  return <Layer><div className="pl-actionbar" role="group" aria-label={label}>{children}</div></Layer>;
+}
 
 /* Every layer that means "the screen" (the tab bar, a sheet, the toast) is portaled to the body, inside its own .lay-root so it keeps the
  * tokens: main.page-fade animates a transform for half a second, and a fixed layer inside a transformed ancestor is fixed to that
@@ -42,26 +52,16 @@ export function StatusPill({ item }) {
   return <span className={`pl-pill pl-pill--${STATUS_TONE[key]}`}><span className="pl-pill-dot" aria-hidden="true" />{label}</span>;
 }
 
-/** Post, Reel, Story or Ad: what kind of thing it is. */
-export function KindPill({ item }) {
+/** Post, Reel, Story or Ad: what kind of thing it is, in one word. */
+export function kindWord(item) {
   const k = C().kinds;
   const f = formatOf(item);
-  const label = kindOf(item) === 'ad' ? k.ad : f === 'video' ? k.reel : f === 'story' ? k.story : k.post;
-  return <span className="pl-pill pl-pill--outline">{label}</span>;
+  return kindOf(item) === 'ad' ? k.ad : f === 'video' ? k.reel : f === 'story' ? k.story : k.post;
 }
 
 const PLATFORM_LABEL = { instagram: 'Instagram', facebook: 'Facebook', tiktok: 'TikTok', other: 'Other' };
 /** Where it goes, in words. */
 export const platformNames = (item) => (Array.isArray(item?.platforms) && item.platforms.length ? item.platforms : ['instagram']).map(id => PLATFORM_LABEL[id] || 'Other');
-/** What to call an item: an ad's name, a post's first line, else the post's day. */
-export function titleOf(item) {
-  if (kindOf(item) === 'ad') return item?.ad?.name || C().kinds.ad;
-  const first = String(item?.caption || '').trim().split('\n')[0].trim();
-  if (first) return first;
-  const d = shortDate(item?.date);
-  return d ? `${C().kinds.post}, ${d}` : C().kinds.post;
-}
-
 /* The cover (carousel job): a carousel's first slide, a single picture, else a video's poster. */
 export const pictureOf = (item) => slidesOf(item)[0]?.url || item?.video?.poster || '';
 const isVideo = (item) => formatOf(item) === 'video';
@@ -106,11 +106,11 @@ export function Avatar({ client, size = 36 }) {
   return <span className="pl-avatar" style={style} aria-hidden="true">{(name.trim()[0] || 'V').toUpperCase()}</span>;
 }
 
-/** A handle for the preview: the business name, lowercase, letters and digits only. A picture of their profile, not their real handle. */
-export const handleOf = (client) => (String(client?.displayName || 'yourbusiness').toLowerCase().replace(/[^a-z0-9]+/g, '').slice(0, 30) || 'yourbusiness');
+/** The name over a post: the business's own, as they know it. Their real handle is not something the planner is told. */
+export const nameOf = (client) => String(client?.displayName || '').trim() || 'Your business';
 
 /** A carousel (carousel job): the pictures side by side on native scroll snap, no library and no autoplay. A finger swipes; the 44px
- *  Previous and Next show on wider screens; the arrow keys move it once it has focus. "3 / 7" sits in a live region beside the
+ *  Previous and Next show at every width, each gone at its end; the arrow keys move it once it has focus. "3 / 7" sits in a live region beside the
  *  dots. Every slide's box is reserved at 4:5 and the ones after the first load lazily, so nothing shifts. The track keeps its
  *  sideways drag to itself (overscroll contained), so a swipe at its edge is never taken for Back. onIndex hears the slide on
  *  view (a change note names it). */
@@ -155,8 +155,9 @@ export function Carousel({ slides, onIndex }) {
 }
 
 /** The post drawn as it will look on Instagram: the avatar and handle, the date and kind, the creative at its format, the caption and
- *  the hashtags. `draft` swaps in an earlier version's picture and words. A carousel draws as one (carousel job). */
-export function IgPost({ item, client, draft = null, onSlide }) {
+ *  the hashtags. `draft` swaps in an earlier version's picture and words; `words` false leaves the text to the block under it. A
+ *  carousel draws as one (carousel job). */
+export function IgPost({ item, client, draft = null, onSlide, words = true }) {
   const caption = draft ? draft.caption : item.caption;
   const tags = draft ? '' : item.hashtags;
   const pics = draft ? slidesOf(draft) : slidesOf(item);
@@ -166,18 +167,17 @@ export function IgPost({ item, client, draft = null, onSlide }) {
       <header className="pl-ig-head">
         <Avatar client={client} size={32} />
         <span className="pl-ig-who">
-          <span className="pl-ig-handle">{handleOf(client)}</span>
-          <span className="pl-ig-date">{shortDate(item.date) || C().post.noDate}{item.time ? `, ${item.time}` : ''}</span>
+          <span className="pl-ig-handle">{nameOf(client)}</span>
+          <span className="pl-ig-date">{[shortDate(item.date) || C().post.noDate, timeWords(item.time), kindOf(item) === 'ad' || formatOf(item) !== 'portrait' ? kindWord(item) : ''].filter(Boolean).join(', ')}</span>
         </span>
-        <KindPill item={item} />
       </header>
       {carousel ? <Carousel key={draft ? 'first' : 'new'} slides={pics} onIndex={onSlide} /> : draft ? <Media item={item} src={draft.imageUrl || ''} /> : <Media item={item} />}
       {isVideo(item) && !item.video?.url && item.video?.concept && !draft && (
         <p className="pl-ig-concept"><span className="pl-label">{C().post.concept}</span>{item.video.concept}</p>
       )}
-      {(caption || tags) && (
+      {words && (caption || tags) && (
         <div className="pl-ig-body">
-          {caption && <p className="pl-ig-caption"><strong>{handleOf(client)}</strong> {caption}</p>}
+          {caption && <p className="pl-ig-caption"><strong>{nameOf(client)}</strong> {caption}</p>}
           {tags && <p className="pl-ig-tags">{tags}</p>}
         </div>
       )}
@@ -185,7 +185,7 @@ export function IgPost({ item, client, draft = null, onSlide }) {
   );
 }
 
-/** The segmented control (the kit's SegmentedControl look): a radio group of 44px options. */
+/** The segmented control (the kit's SegmentedControl look): a radio group of 44px options, a `count` after the label, quieter. */
 export function Segmented({ label, options, value, onChange, full = false }) {
   const refs = useRef([]);
   const onKey = (e, i) => {
@@ -200,21 +200,31 @@ export function Segmented({ label, options, value, onChange, full = false }) {
     <div className={`pl-seg${full ? ' pl-seg--full' : ''}`} role="radiogroup" aria-label={label}>
       {options.map((o, i) => (
         <button key={o.id} ref={el => { refs.current[i] = el; }} type="button" role="radio" aria-checked={value === o.id} tabIndex={value === o.id ? 0 : -1}
-          className={`pl-seg-opt${value === o.id ? ' is-on' : ''}`} onClick={() => onChange(o.id)} onKeyDown={(e) => onKey(e, i)}>{o.label}</button>
+          className={`pl-seg-opt${value === o.id ? ' is-on' : ''}`} onClick={() => onChange(o.id)} onKeyDown={(e) => onKey(e, i)} data-seg={o.id}>
+          <span>{o.label}</span>{typeof o.count === 'number' && <span className="pl-seg-n">{o.count}</span>}
+        </button>
       ))}
     </div>
   );
 }
 
-/** A sheet: a dialog from the bottom on a phone, centred on a computer. Labelled, focus held inside, Escape closes, focus goes back. */
-export function Sheet({ title, onClose, children, foot, busy = false, confirm = null, className = '' }) {
+/** A sheet: the place's own (the kit's, inside the portal), else the planner's: a dialog from the bottom on a phone, centred on a
+ *  computer. Labelled, focus held inside, Escape closes, focus goes back. */
+export function Sheet(props) {
+  const Place = useContext(PlaceCtx).Sheet;
+  return Place ? <Place {...props} /> : <PlSheet {...props} />;
+}
+function PlSheet({ title, onClose, children, foot, busy = false, className = '' }) {
   const ref = useRef(null);
+  /* Read through a ref: a page that draws again while the sheet is up must not take the focus out of what they are typing in. */
+  const now = useRef({});
+  now.current = { onClose, busy };
   useEffect(() => {
     const back = document.activeElement;
     const first = ref.current?.querySelector('button, input, textarea, a[href]');
     first?.focus();
     const onKey = (e) => {
-      if (e.key === 'Escape' && !busy) { e.stopPropagation(); onClose(); return; }
+      if (e.key === 'Escape') { e.stopPropagation(); if (!now.current.busy) now.current.onClose(); return; }
       if (e.key !== 'Tab') return;
       const f = ref.current?.querySelectorAll('button:not(:disabled), input, textarea, a[href]');
       if (!f?.length) return;
@@ -224,19 +234,15 @@ export function Sheet({ title, onClose, children, foot, busy = false, confirm = 
     };
     window.addEventListener('keydown', onKey, true);
     return () => { window.removeEventListener('keydown', onKey, true); try { back?.focus?.(); } catch { /* gone */ } };
-  }, [onClose, busy]);
+  }, []);
   return (
     <Layer>
       <div className="pl-sheet-wrap" role="dialog" aria-modal="true" aria-label={title}>
         <button type="button" className="pl-scrim" aria-label={C().post.close} onClick={() => { if (!busy) onClose(); }} tabIndex={-1} />
         <div className={`pl-sheet ${className}`.trim()} ref={ref}>
-          {/* With `confirm` (Less Clutter's sheet): the X on the left, the title, the check or send on the right. */}
-          <div className={`pl-sheet-head${confirm ? ' pl-sheet-head--confirm' : ''}`}>
-            {confirm && <button type="button" className="pl-iconbtn" onClick={onClose} disabled={busy} aria-label={C().post.close}><XClose width={18} height={18} aria-hidden="true" /></button>}
+          <div className="pl-sheet-head">
             <h2 className="pl-sheet-title">{title}</h2>
-            {confirm
-              ? <button type="button" className="pl-iconbtn pl-sheet-ok" onClick={confirm.onClick} disabled={busy || confirm.disabled} aria-label={confirm.label}>{confirm.icon || <Check width={20} height={20} aria-hidden="true" />}</button>
-              : <button type="button" className="pl-iconbtn" onClick={onClose} disabled={busy} aria-label={C().post.close}><XClose width={18} height={18} aria-hidden="true" /></button>}
+            <button type="button" className="pl-iconbtn" onClick={onClose} disabled={busy} aria-label={C().post.close}><XClose width={18} height={18} aria-hidden="true" /></button>
           </div>
           <div className="pl-sheet-body">{children}</div>
           {foot && <div className="pl-sheet-foot">{foot}</div>}
@@ -308,12 +314,19 @@ export function Toast({ text }) {
   return <Layer><p className={`pl-toast${text ? ' is-on' : ''}`} role="status" aria-live="polite">{text}</p></Layer>;
 }
 
-/** A screen's skeleton: the shape it is about to draw. */
+/** A screen's skeleton: the shape it is about to draw. 'posts' is the page itself (the button, then three rows), 'home' the same
+ *  under the standalone page's hello, 'review' the segments and the picture, 'post' a post's head and its four steps. */
+const SKEL = {
+  posts: ['bar', 'frow', 'frow', 'frow'], home: ['title', 'line', 'bar', 'frow', 'frow', 'frow'], review: ['segs', 'line', 'media'],
+  post: ['frow', 'row', 'row', 'row', 'row'], list: ['bar', 'frow', 'frow', 'frow', 'frow'], ideas: ['row', 'row'],
+};
 export function Skeleton({ kind = 'list' }) {
-  const rows = kind === 'home' ? ['title', 'line', 'card', 'card', 'strip'] : kind === 'review' ? ['line', 'media', 'line'] : kind === 'grid' ? ['seg', 'grid'] : ['seg', 'row', 'row', 'row', 'row'];
+  const rows = SKEL[kind] || SKEL.list;
   return (
-    <div className="pl-skel" aria-busy="true" aria-label="Loading your planner">
-      {rows.map((r, i) => <span key={i} className={`pl-skel-b pl-skel-b--${r}`} />)}
+    <div className="pl-skel" aria-busy="true" role="status" aria-label={C().posts.loading} data-skeleton={kind}>
+      {rows.map((r, i) => (r === 'frow'
+        ? <span key={i} className="pl-skel-r"><span className="pl-skel-b pl-skel-b--thumb" /><span className="pl-skel-t"><span className="pl-skel-b" /><span className="pl-skel-b" /></span></span>
+        : <span key={i} className={`pl-skel-b pl-skel-b--${r}`} />))}
     </div>
   );
 }
@@ -329,33 +342,30 @@ export function Empty({ title, body, action = null, kind = '' }) {
   );
 }
 
-/** The error with Retry. */
-export function ErrorBox({ onRetry, title, body }) {
+/** The error with Retry; `action` names the button when it does something else (Back). */
+export function ErrorBox({ onRetry, title, body, action = '' }) {
   const P = C().error;
   return (
     <div className="pl-error" role="alert">
       <AlertCircle width={24} height={24} aria-hidden="true" />
       <p className="pl-empty-title">{title || P.title}</p>
       <p className="pl-empty-body">{body || P.body}</p>
-      <button type="button" className="pl-btn pl-btn--secondary" onClick={onRetry}>{P.retry}</button>
+      <button type="button" className="pl-btn pl-btn--secondary" onClick={onRetry}>{action || P.retry}</button>
     </div>
   );
 }
 
-/** A row: one real control (the stretched button) over a thumbnail, a title, a line and the status. `sub` is a line under the title
- *  (the List's "Carousel, 7 slides"). */
-export function ItemRow({ item, title, line, sub = '', onOpen }) {
-  const label = [title, sub, line].filter(Boolean).join(', ');
+/** One post in a list: a 48px picture, the title, the day and time, what stands at its end, one real control over all of it. */
+export function FlatRow({ item, title, when, tone = '', end = null, label, dot, onOpen }) {
   return (
-    <div className="pl-row">
-      <span className="pl-row-thumb"><Media item={item} crop="1x1" /></span>
-      <span className="pl-row-main">
-        <span className="pl-row-title">{title}</span>
-        {sub && <span className="pl-row-line pl-row-sub">{sub}</span>}
-        {line && <span className="pl-row-line">{line}</span>}
+    <li className="pl-frow" data-dot={dot}>
+      <span className="pl-frow-thumb"><Media item={item} crop="1x1" /></span>
+      <span className="pl-frow-main">
+        <span className="pl-frow-title">{title}</span>
+        {when && <span className={`pl-frow-when${tone ? ` is-${tone}` : ''}`}>{when}</span>}
       </span>
-      <StatusPill item={item} />
+      {end}
       <button type="button" className="pl-cover v-stretch" onClick={() => onOpen(item)} aria-label={label}>{title}</button>
-    </div>
+    </li>
   );
 }
