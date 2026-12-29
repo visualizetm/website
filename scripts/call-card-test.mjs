@@ -76,13 +76,14 @@ console.log('6. Needs you speaks in actions (api/_lib/portalAccount.js needsOf, 
 const A = await import(pathToFileURL(path.join(ROOT, 'api/_lib/portalAccount.js')).href);
 const F = await import(pathToFileURL(path.join(ROOT, 'src/shared/formFields.js')).href);
 const lead = { _id: 'L1', business: 'Thomas Trucking', portal: { approvals: [{ id: 'a', label: 'the homepage', status: 'pending' }] } };
-const needs = A.needsOf(lead, [], {}, [{ _id: 'f1', title: 'Brand intake', status: 'sent', estimateMin: 5 }, { _id: 'f2', title: 'Logo files', status: 'sent' }, { _id: 'f3', title: 'Odd', status: 'sent', estimateMin: 500 }], t(-60), meet);
-eq(needs.map(n => `${n.title} | ${n.verb}`), ['Approve: the homepage | Review', 'Join the call | Join', 'Fill in: Brand intake | Start · 5 min', 'Fill in: Logo files | Start', 'Fill in: Odd | Start'], 'approve, join, fill in with its minutes, a bad estimate ignored');
-eq(A.needsOf(lead, [], {}, [], t(-26 * 60), meet).some(n => n.kind === 'meeting'), false, 'a call more than a day out is not on Needs you');
+const needs = A.needsOf(lead, { forms: [{ _id: 'f1', title: 'Brand intake', status: 'sent', estimateMin: 5 }, { _id: 'f2', title: 'Logo files', status: 'sent' }, { _id: 'f3', title: 'Odd', status: 'sent', estimateMin: 500 }], now: t(-60) });
+eq(needs.map(n => `${n.title} | ${n.verb}`), ['Approve: the homepage | Review', 'Fill in: Brand intake | Start · 5 min', 'Fill in: Logo files | Start', 'Fill in: Odd | Start'], 'approve, fill in with its minutes, a bad estimate ignored');
+/* Portal next (docs/portal-approved/SPEC.md section 3): a call is never on the list, however near. It has its own card. */
+eq(A.needsOf({ ...lead, meeting: { date: '2026-12-23', time: '19:30', type: 'call' } }, { now: t(-60) }).map(n => n.kind), ['approval'], 'a call within the hour is not on Needs you');
 /* Preview exact job: Main's Needs you says how far she is on each ask and form, from her draft (answeredCount, no heading). */
-const asked = A.needsOf({ _id: 'L1', portal: {} }, [], {}, [{ _id: 'q1', title: 'One question', status: 'sent', kind: 'ask', fields: [{ id: 'a', type: 'long' }] }, { _id: 'f9', title: 'Intake', status: 'sent', fields: [{ id: 'h', type: 'heading' }, { id: 'x', type: 'short' }, { id: 'y', type: 'short' }] }], t(-60), null, [{ formId: 'f9', answers: [{ x: 'Yes', y: '' }] }]);
+const asked = A.needsOf({ _id: 'L1', portal: {} }, { now: t(-60), forms: [{ _id: 'q1', title: 'One question', status: 'sent', kind: 'ask', fields: [{ id: 'a', type: 'long' }] }, { _id: 'f9', title: 'Intake', status: 'sent', fields: [{ id: 'h', type: 'heading' }, { id: 'x', type: 'short' }, { id: 'y', type: 'short' }] }], drafts: [{ formId: 'f9', answers: [{ x: 'Yes', y: '' }] }] });
 eq(asked.map(n => [n.ref, n.ask, n.answered, n.total]), [['q1', true, 0, 1], ['f9', false, 1, 2]], 'an ask is marked, and each form says n of m answered from her draft');
-eq(A.needsOf({ ...lead, portal: {} }, [], {}, [], t(-60), { ...meet, join: '', phoneCall: true }).map(n => `${n.title} | ${n.verb}`), ['Take my call | See the call'], 'a phone call within a day');
+eq(asked.map(n => [n.kind, n.label]), [['ask', 'One question'], ['form', 'Intake']], 'an ask is its own kind, named by its question when it has one and by its title when it does not');
 eq([A.payNeedTitle('Deposit for the supervision site', '$150'), A.payNeedTitle('Final invoice', '$900')], ['Pay the $150 deposit', 'Pay: Final invoice'], 'a deposit by its amount, any other invoice by its label');
 eq([F.sanitizeForm({ estimateMin: 5 }).estimateMin, F.sanitizeForm({ estimateMin: 0 }).estimateMin, F.sanitizeForm({ estimateMin: 121 }).estimateMin, F.sanitizeForm({ estimateMin: '7' }).estimateMin, F.sanitizeForm({ estimateMin: 2.5 }).estimateMin, F.sanitizeForm({}, { estimateMin: 10 }).estimateMin], [5, 0, 0, 7, 0, 10], 'estimateMin: whole minutes 1 to 120, else none; kept from the stored form');
 

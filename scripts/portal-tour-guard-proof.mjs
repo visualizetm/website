@@ -1,0 +1,68 @@
+#!/usr/bin/env node
+/* Proof that each guard on the walkthrough's memory is what stops its fault (portal next; src/shared/portalTour.js, the door's tour
+ * action, the carry in the lead PATCH). For every cut: copy api/ to a temp tree under .tmp-verify/, put that one fault back (exact
+ * string replacements, each must be found), run scripts/portal-tour-test.mjs against the copy (PORTAL_TOUR_ROOT) and require the
+ * named check to FAIL. A cut whose source text is missing is a failure itself, and so is a copy that throws.
+ *   node scripts/portal-tour-guard-proof.mjs
+ *   GUARD_ONLY=final,carry node scripts/portal-tour-guard-proof.mjs */
+import fs from 'fs';
+import path from 'path';
+import { spawnSync } from 'child_process';
+
+const repoRoot = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+const DOOR = '_routes/portal-public.js';
+const LEADS = '_routes/call-leads.js';
+const TOUR = '_lib/portalTour.js';
+const ACC = '_lib/portalAccount.js';
+
+const CUTS = {
+  final: { what: 'the finished check removed, so a skip or a step after the end writes again', expect: /after that a skip, a finish and a step all answer ok and write nothing anywhere/,
+    edits: [[DOOR, "  if (sanitizeTour(raw)?.finishedAt) return over();\n", ''], [DOOR, "    if (had?.finishedAt) return over();\n", ''], [DOOR, "'portal.tour.finishedAt': { $exists: false }, 'portal.tour.done': raw.done", "'portal.tour.done': raw.done"]] },
+  'no-key': { what: 'the tour key still sent after finishing', expect: /there is no tour key at all/,
+    edits: [[DOOR, "  if (sanitizeTour(home.portal?.tour)?.finishedAt) return null;\n", ''], [TOUR, "  if (t?.finishedAt) return null;\n", '']] },
+  carry: { what: 'my next portal save dropping it', expect: /my own portal save keeps where they are/,
+    edits: [[LEADS, "'homeId', 'shown', 'tour'].filter(", "'homeId', 'shown'].filter("]] },
+  home: { what: 'the lead of the biz written instead of the home', expect: /with a business open it is still written on the home lead/,
+    edits: [[DOOR, "  if (b.action === 'tour') return tour(db, home, token, b, res);\n", "  if (b.action === 'tour') return tour(db, (await accountLead(db, home, biz, PROJECTION)) || home, token, b, res);\n"]] },
+  known: { what: 'a step nobody named saved', expect: /an unknown step, none of the three, two at once/,
+    edits: [[DOOR, "what === 'step' ? !TOUR_STEPS.includes(b.step) : b[what] !== true", "what === 'step' ? !b.step : b[what] !== true"]] },
+  one: { what: 'a step and a finish taken together', expect: /an unknown step, none of the three, two at once/,
+    edits: [[DOOR, "  if (asked.length !== 1) return res.status(400)", "  if (!asked.length) return res.status(400)"]] },
+  race: { what: 'one phone writing over what another just did', expect: /the first two steps at once/,
+    edits: [[DOOR, "{ 'portal.tour.finishedAt': { $exists: false }, 'portal.tour.done': raw.done } : { 'portal.tour': { $exists: false } }", "{ 'portal.tour.finishedAt': { $exists: false } } : {}"]] },
+  limit: { what: 'the door with no limit', expect: /a hundred and twenty an hour, then 429/,
+    edits: [[DOOR, "const TOUR_RATE = 120;", "const TOUR_RATE = 1e9;"]] },
+  forge: { what: 'a tour taken from my own save', expect: /a tour sent through it is dropped/,
+    edits: [[LEADS, "'homeId', 'shown', 'tour'].filter(k => had[k] !== undefined).map(k => [k, had[k]])),", "'homeId', 'shown', 'tour'].filter(k => had[k] !== undefined).map(k => [k, had[k]])), ...(body.set?.portal?.tour ? { tour: body.set.portal.tour } : {}),"]] },
+  linked: { what: 'Show it again taken for a linked business', expect: /a business under another client is refused in words/,
+    edits: [[ACC, "    if (lead.portal?.homeId) return err(res, 409, 'The walkthrough belongs to", "    if (false) return err(res, 409, 'The walkthrough belongs to"]] },
+  reset: { what: 'Show it again clearing more than the walkthrough', expect: /Show it again clears it and nothing else/,
+    edits: [[ACC, "{ $unset: { 'portal.tour': '' }, $set: { updatedAt: now } }", "{ $unset: { 'portal.tour': '', 'portal.hours': '' }, $set: { updatedAt: now } }"]] },
+};
+
+const names = process.env.GUARD_ONLY ? Object.keys(CUTS).filter(k => process.env.GUARD_ONLY.split(',').includes(k)) : Object.keys(CUTS);
+const run = (root) => spawnSync('node', ['scripts/portal-tour-test.mjs'], { cwd: repoRoot, encoding: 'utf8', env: { ...process.env, ...(root ? { PORTAL_TOUR_ROOT: root } : {}) } });
+const base = run('');
+if (base.status !== 0) { console.log('The real source must pass first:\n' + (base.stdout + base.stderr).split('\n').filter(l => /FAIL|Error/.test(l)).join('\n')); process.exit(1); }
+
+let bad = 0;
+const tmpBase = path.join(repoRoot, '.tmp-verify'); fs.mkdirSync(tmpBase, { recursive: true });
+for (const name of names) {
+  const cut = CUTS[name];
+  const dir = fs.mkdtempSync(path.join(tmpBase, 'tour-cut-')); const api = path.join(dir, 'api');
+  fs.cpSync(path.join(repoRoot, 'api'), api, { recursive: true });
+  let found = true;
+  for (const [file, from, to] of cut.edits) {
+    const p = path.join(api, file); const src = fs.readFileSync(p, 'utf8');
+    if (src.split(from).length !== 2) { console.log(`FAIL ${name}: the cut must match once in ${file} (${src.split(from).length - 1})`); found = false; bad++; break; }
+    fs.writeFileSync(p, src.replace(from, () => to));
+  }
+  if (found) {
+    const r = run(dir); const failed = r.stdout.split('\n').filter(l => l.startsWith('  FAIL')); const hit = failed.find(l => cut.expect.test(l));
+    if (r.status !== 0 && hit) console.log(`ok   ${name}: ${cut.what}: ${failed.length} check(s) fail (${hit.trim().slice(5, 90)})`);
+    else { console.log(`FAIL ${name}: ${cut.what}: ${r.status === 0 ? 'every check still passes' : `the named check did not fail (${failed[0] || r.stderr.split('\n').find(l => /Error/.test(l)) || 'no output'})`}`); bad++; }
+  }
+  fs.rmSync(dir, { recursive: true, force: true });
+}
+console.log(bad ? `\n${bad} guard(s) not proven.` : `\nEvery guard proven: ${names.length} cut in turn, each one's check fails.`);
+process.exit(bad ? 1 : 0);

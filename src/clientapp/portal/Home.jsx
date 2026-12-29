@@ -117,7 +117,7 @@ export default function Home({ only = null }) {
   const canBook = !!(book && (book.live || safeHref(book.url)));
   const asked = book?.request || ''; // a time they asked for, waiting on Rob: the line instead of the button (the door takes one at a time)
   const reviewUrl = safeHref(byId.review?.url);
-  const plannerUrl = byId.planner ? (byId.planner.url === '/planner' ? appPath('/planner') : safeHref(byId.planner.url)) : '';
+  const plannerUrl = byId.planner ? (byId.planner.url === '/posts' ? appPath('/posts') : safeHref(byId.planner.url)) : '';
   const inv = byId.invoices || null;
   const pay = byId.pay && !byId.pay.locked ? byId.pay : null;
   /* One filled button per screen (portal UX fixes): in Rob's order, the first thing that would draw one owns it, the rest are

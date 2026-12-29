@@ -4,8 +4,9 @@ import { Button, Toggle, Textarea, Checkbox, Input, Icon } from '../../ui';
 import { safeHref } from '../../lib/safeUrl';
 import { COPY } from '../../shared/copy';
 import { appApi, homeCardSeen, markHomeCardSeen } from '../appApi';
-import { pushSupported, needsHomeScreenForPush, standalone, isIOS, installPrompt } from '../device';
+import { needsHomeScreenForPush, standalone, isIOS, installPrompt } from '../device';
 import { usePortal, Section, RowLink, copyText } from './parts';
+import { usePings } from './usePings';
 
 /* You (portal revamp), a sub screen of Home: How did I do? (five stars and Send my review through the door's review action,
  * which runs the review link's own validation and consent gate), Alerts on this phone (the push door), Need more cards printed?
@@ -48,38 +49,9 @@ function Review({ card }) {
   );
 }
 
-const keyBytes = (b64) => { const pad = '='.repeat((4 - (b64.length % 4)) % 4); const raw = atob((b64 + pad).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(raw, c => c.charCodeAt(0)); };
 function Alerts({ card }) {
-  const { post, toast, inert } = usePortal();
-  const [on, setOn] = useState(false);
-  const [busy, setBusy] = useState(false);
-  /* Rob's preview draws the switch as on her phone, off, and never asks this browser for permission or a subscription. */
-  const supported = inert ? true : pushSupported();
-  useEffect(() => {
-    if (!supported || inert) return undefined;
-    let alive = true;
-    navigator.serviceWorker.ready.then(reg => reg.pushManager.getSubscription()).then(sub => { if (alive && sub) setOn(true); }).catch(() => {});
-    return () => { alive = false; };
-  }, [supported, inert]);
+  const { on, busy, supported, toggle } = usePings();
   if (!supported) return needsHomeScreenForPush() ? <Section id="alerts" title="Alerts on this phone" mod="notifications"><p className="pa-line" role="note">{S.pingsIos}</p></Section> : null;
-  const turnOn = async () => {
-    const perm = await Notification.requestPermission();
-    if (perm !== 'granted') { toast.info(perm === 'denied' ? 'Notifications are blocked for this site in your browser settings.' : 'No permission given, so nothing changes.'); return; }
-    const reg = await navigator.serviceWorker.ready;
-    const key = (await (await fetch('/api/push-key')).json().catch(() => ({})))?.key;
-    if (!key) { toast.info('Pushes are not set up on my end yet. Try again another day.'); return; }
-    const sub = (await reg.pushManager.getSubscription()) || (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(key) }));
-    const r = await post({ action: 'push_on', subscription: sub.toJSON() });
-    if (!r.ok) { toast.error(r.status === 429 ? 'That is a lot of changes for one day.' : 'That did not go through. Try again.'); return; }
-    setOn(true); toast.success('On. I will keep it to one ping at a time.');
-  };
-  const turnOff = async () => {
-    const reg = await navigator.serviceWorker.ready;
-    const sub = await reg.pushManager.getSubscription();
-    if (sub) { await post({ action: 'push_off', endpoint: sub.endpoint }); await sub.unsubscribe().catch(() => {}); }
-    setOn(false); toast.success('Off. No more pings on this phone.');
-  };
-  const toggle = async () => { if (inert) { inert('change'); return; } if (busy) return; setBusy(true); try { if (on) await turnOff(); else await turnOn(); } catch { toast.error('That did not go through. Try again.'); } finally { setBusy(false); } };
   return (
     <Section id="alerts" title="Alerts on this phone" mod="notifications">
       <Toggle checked={on} onChange={toggle} disabled={busy} label="Pings from Rob" description={card.line} className="pa-push" />

@@ -731,7 +731,7 @@ export async function handler(req, res) {
         pushDevices: Number(had.pushDevices) || 0, pushAt: had.pushAt || '', pushSeen: Array.isArray(had.pushSeen) ? had.pushSeen : [], lastClientPushAt: had.lastClientPushAt || '', // the client's devices and what they were pushed: the public door and clientPush.js write these
         ...(had.code && typeof had.code === 'object' ? { code: had.code } : {}), // the client's own code (client app job): written only by the code door and Reset code, never by a request
         /* The portal builder: written only by its own op (action: 'portal'), never by this merge; carried forward so a portal save here keeps them. */
-        ...Object.fromEntries(['layout', 'look', 'main', 'businesses', 'homeId', 'shown'].filter(k => had[k] !== undefined).map(k => [k, had[k]])),
+        ...Object.fromEntries(['layout', 'look', 'main', 'businesses', 'homeId', 'shown', 'tour'].filter(k => had[k] !== undefined).map(k => [k, had[k]])),
       };
       if (asked.template && PORTAL_TEMPLATES[asked.template]) allowed.portal.modules = { ...PORTAL_TEMPLATES[asked.template], ...(asked.modules || {}) };
     }

@@ -771,6 +771,18 @@ export const COPY = {
       pay: 'Tap Pay to pay by card, Apple Pay, Zelle, Cash App or Venmo.',
       files: 'Your files show up here once your project is paid in full.',
     },
+    /* Portal next: Home and the screens that open over it. */
+    now: {
+    },
+
+    /* Portal next: Project, Money, Files, You and what You opens. */
+    pages: {
+    },
+
+    /* Portal next: All businesses, the pages Rob built, forms and asks. */
+    built: {
+    },
+
     /* Inline forms job: a form drawn and answered right on her portal page (src/clientapp/forms/InlineForm.jsx). */
     inlineForm: {
       answered: (a, t) => `${a} of ${t} answered`,

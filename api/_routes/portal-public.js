@@ -8,7 +8,7 @@ import { zoneDayKey, zoneDateAt } from '../_lib/zone.js';
 import { addTask, normalizeChecklists } from '../_lib/taskRules.js';
 import { sendPush } from '../_lib/notify.js';
 import { nextMeetingOf, soonestMeeting } from '../_lib/meetings.js';
-import { PORTAL_MODULE_IDS, portalStateOf, portalModuleOf, portalCards, portalClient, unseenPayment, reorderPicks, REORDER_MAX_QTY, SITE_CHANGE_MAX, SITE_CHANGE_PLANS, SITE_CHANGES_KEPT, activeRetainer, clientProjects, isWebProject, siteChangesOf } from '../_lib/portalModules.js';
+import { PORTAL_MODULE_IDS, portalStateOf, portalModuleOf, portalCards, portalClient, unseenPayment, reorderPicks, REORDER_MAX_QTY, SITE_CHANGE_MAX, SITE_CHANGE_PLANS, SITE_CHANGES_KEPT, activeRetainer, clientProjects, isWebProject, siteChangesOf, approvalsDone, plannerLink, tourHas } from '../_lib/portalModules.js';
 import { safeUrl } from '../_lib/url.js';
 import { toggleClientPush } from '../_lib/clientDevices.js';
 import { sessionLead, signInFirst } from '../_lib/clientSession.js';
@@ -17,7 +17,8 @@ import { teamDoc } from '../_lib/team.js';
 import { whenLine } from '../_lib/booking.js';
 import { reviewLeadFor, submitReview } from './review-public.js';
 import { formView, formsHome, saveDraft, submitForm, replyToRequest, portalChangeRow, firstNameOf, idOf as formIdOf, formOpenToClient, openFormsOf } from '../_lib/forms.js';
-import { accountLead, shownBusinesses, needsOf, accountRead, blockData, holdsClientItem, clientTick, CHECK, tasksOf, hidesRob } from '../_lib/portalAccount.js';
+import { accountLead, shownBusinesses, needsOf, ownNeeds, projectNow, accountRead, blockData, holdsClientItem, clientTick, CHECK, tasksOf, hidesRob, MAX_BUSINESSES } from '../_lib/portalAccount.js';
+import { TOUR_STEPS, sanitizeTour, tourPlan, tourRead } from '../_lib/portalTour.js';
 import { layoutOf, lookOf } from '../_lib/portalBlocks.js';
 import { shareOp, shareView, shareable } from '../_lib/formShare.js';
 import { nextActionFor, resolveNextAction } from '../_lib/nextAction.js';
@@ -65,11 +66,13 @@ export const MESSAGES_KEPT = 50; // portal.messages keeps the last fifty
 const MESSAGE_RATE = 20; // a day per client (rate:pmsg)
 const CALL_RATE = 5; // call requests a day per client (rate:pcall)
 const TIMES_RATE = 60; // open time reads an hour per client (rate:ptimes)
+const TOUR_RATE = 120; // walkthrough steps an hour per client (rate:ptour)
 const notFound = (res) => res.status(404).json({ error: 'not found' });
 const tokenStr = (v) => { const t = String(v ?? '').trim(); return /^[A-Za-z0-9_-]{16,64}$/.test(t) ? t : ''; };
 /* The second half of the whitelist: what resolve may read at all (prompt 2 adds the money, project and brand fields). */
 const PROJECTION = { business: 1, askFor: 1, 'showcase.displayName': 1, 'showcase.logoUrl': 1, 'showcase.brand.logo': 1, 'showcase.published': 1, 'showcase.slug': 1, brand: 1, portal: 1, retainer: 1, checklists: 1, 'planner.enabled': 1, 'planner.token': 1, 'reviews.visualize.token': 1, 'reviews.nfcCard': 1, 'reviews.googleLink': 1, 'reviews.baseline': 1, 'reviews.latest': 1, 'reviews.testimonials.status': 1, 'reviews.testimonials.published': 1, 'links.website': 1, 'showcase.website.url': 1 };
-const POST_PROJECTION = { leadId: 1, date: 1, kind: 1, status: 1, deleted: 1, archived: 1 };
+const POST_PROJECTION = { leadId: 1, date: 1, kind: 1, status: 1, deleted: 1, archived: 1, reviewAt: 1 };
+const NEED_FORM_PROJECTION = { title: 1, status: 1, sentAt: 1, dueAt: 1, estimateMin: 1, kind: 1, fields: 1 };
 const ORDER_PROJECTION = { leadId: 1, status: 1, items: 1 };
 const SET_PROJECTION = { leadId: 1, title: 1, round: 1, status: 1, archived: 1, deleted: 1, token: 1, approvedDirectionId: 1, updatedAt: 1, directions: 1 };
 const PROJECT_PROJECTION = { leadId: 1, name: 1, kind: 1, packageId: 1, stage: 1, stages: 1, archived: 1, createdAt: 1, invoices: 1, schedule: 1, plan: 1, deliveredAt: 1, revisions: 1, deliverables: 1, links: 1, checklists: 1, stageNotes: 1 };
@@ -86,13 +89,25 @@ async function clientFor(db, req) {
   return tokenStr(lead.portal?.token) && lead.deleted !== true ? lead : null;
 }
 
+/** What waits on them in one business (portal next): the open forms and asks with how far they are, their waiting posts, and
+ *  everything needsOf reads off the record. One list for that business's Home, for Main and for the counts. posts is what the
+ *  caller already has; without it only the waiting ones are read. */
+async function needsFor(db, lead, { projects, settings, posts = null }) {
+  const forms = await openFormsOf(db, lead, { answered: false, projection: NEED_FORM_PROJECTION }); // inline forms job: a placed draft is on Needs you too
+  const [drafts, mine] = await Promise.all([
+    forms.length ? db.collection('form_responses').find({ leadId: String(lead._id), draft: true, formId: { $in: forms.map(f => String(f._id)) } }).project({ formId: 1, answers: 1 }).toArray() : [],
+    posts || (plannerLink(lead) ? db.collection('posts').find({ leadId: String(lead._id), status: 'review', deleted: { $ne: true } }).project(POST_PROJECTION).limit(400).toArray() : []),
+  ]);
+  return needsOf(lead, { projects, settings, forms, drafts, posts: mine });
+}
+
 /** What GET answers for one client, exactly (client app job): the signed in client's read, and Rob's read only preview
  *  (api/_routes/client-app.js, preview: true), which stamps nothing: no view, no activity, no paid thanks moved. */
-export async function portalRead(db, lead, { preview = false, token = lead.portal?.token, look = false, meeting: given } = {}) {
+export async function portalRead(db, lead, { preview = false, token = lead.portal?.token, look = false, meeting: given, needs: own = true } = {}) {
     const [profile, projects, posts, sets, orders] = await Promise.all([
       db.collection('settings').findOne({ _id: 'profile' }),
       db.collection('projects').find({ leadId: String(lead._id) }).project(PROJECT_PROJECTION).limit(50).toArray(),
-      db.collection('posts').find({ leadId: String(lead._id), deleted: { $ne: true } }).project(POST_PROJECTION).limit(400).toArray(),
+      db.collection('posts').find({ leadId: String(lead._id), deleted: { $ne: true } }).project(POST_PROJECTION).sort({ date: -1 }).limit(400).toArray(), // newest first, so the cap only ever drops old ones
       db.collection('concept_sets').find({ leadId: String(lead._id), deleted: { $ne: true } }).project(SET_PROJECTION).limit(40).toArray(),
       db.collection('orders').find({ leadId: String(lead._id), archived: { $ne: true } }).project(ORDER_PROJECTION).limit(100).toArray(),
     ]);
@@ -115,15 +130,33 @@ export async function portalRead(db, lead, { preview = false, token = lead.porta
     if (paidAt && !preview) await db.collection('call_leads').updateOne({ _id: lead._id }, { $set: { 'portal.lastPaidSeenAt': paidAt } });
     /* The portal builder: a layout Rob saved rides along with what its live blocks read (forms, tasks, projects); a lead with no
      * layout answers exactly as before and draws today's four tabs. A business on an account also carries its look. */
+    const needs = own ? ownNeeds(await needsFor(db, lead, { projects, settings, posts })) : null; // Main has the pool instead (account.needs)
+    /* Things they approved (portal next): every answer they gave, whatever its age, while Approvals is on for them. No key without one. */
+    const answers = portalStateOf(lead, 'approvals') === 'off' ? [] : approvalsDone(lead);
     const lay = layoutOf(lead, { check: CHECK });
     const extra = lay.custom ? { layout: { tabs: lay.tabs }, ...(await blockData(db, lead, projects, lay)) } : {};
     if (look || lay.custom) extra.look = lookOf(lead); // a custom layout draws the business header, so it carries the look
     else if (lead.portal?.look?.tipsOn === false) extra.tipsOn = false; // inline forms job: Show tips off reaches today's four tabs too
-    return { client: portalClient(lead), cards: portalCards(lead, projects, settings, { unlocked, ctx }), pinned: !!lead.portal?.pin, unlocked, paid: !!paidAt, ...extra };
+    return { client: portalClient(lead), cards: portalCards(lead, projects, settings, { unlocked, ctx }), pinned: !!lead.portal?.pin, unlocked, paid: !!paidAt, ...(needs ? { needs } : {}), ...(answers.length ? { approvalsDone: answers } : {}), ...extra };
 }
-/** What GET answers, the client's door and Rob's preview alike: no biz on an account of two or more shown businesses is the Main
- *  portal; a biz is that business's own read (accountLead, else null: the 404); no biz on one business is today's read. */
+/** What GET answers, the client's door and Rob's preview alike: what answerFor reads, and the walkthrough while it is unfinished.
+ *  Once it is finished there is no tour key at all, on any device, for any business of the account. */
 export async function portalAnswer(db, home, biz, { preview = false } = {}) {
+  const answer = await answerFor(db, home, biz, { preview });
+  const tour = answer ? await tourOf(db, home) : null;
+  return tour ? { ...answer, tour } : answer;
+}
+/** The walkthrough as they read it: one memory for the account, on the home lead, over its shown businesses. null once finished,
+ *  and then nothing is read for it. */
+async function tourOf(db, home) {
+  if (sanitizeTour(home.portal?.tour)?.finishedAt) return null;
+  const businesses = await shownBusinesses(db, home, PROJECTION);
+  const projects = await db.collection('projects').find({ leadId: { $in: businesses.map(b => String(b._id)) } }).project(PROJECT_PROJECTION).limit(50 * MAX_BUSINESSES).toArray();
+  return tourRead(home.portal?.tour, tourPlan(businesses.map(b => ({ id: String(b._id), ...tourHas(b, projects) }))));
+}
+/** No biz on an account of two or more shown businesses is the Main portal; a biz is that business's own read (accountLead, else
+ *  null: the 404); no biz on one business is that business's read. */
+async function answerFor(db, home, biz, { preview }) {
   const token = home.portal.token;
   const lead = await accountLead(db, home, biz, PROJECTION);
   if (!lead) return null;
@@ -133,20 +166,17 @@ export async function portalAnswer(db, home, biz, { preview = false } = {}) {
   const profile = await db.collection('settings').findOne({ _id: 'profile' });
   const settings = { profile: profile || {}, meetingLink: meetingLink() };
   const per = await Promise.all(businesses.map(async (b) => {
-    const [projects, forms, meeting] = await Promise.all([
+    const [projects, meeting] = await Promise.all([
       db.collection('projects').find({ leadId: String(b._id) }).project(PROJECT_PROJECTION).limit(50).toArray(),
-      openFormsOf(db, b, { answered: false, projection: { title: 1, status: 1, dueAt: 1, estimateMin: 1, kind: 1, fields: 1 } }), // inline forms job: a placed draft is on Needs you too
       portalStateOf(b, 'meetings') === 'off' ? null : nextMeetingOf(db, b),
     ]);
     const look = lookOf(b);
-    /* Preview exact job: Main's Needs you says how far she is on each ask and form (her drafts, answeredCount), and the first
-       delivered business's review card leads Main (the review module's own resolve, its switch respected). */
-    const drafts = forms.length ? await db.collection('form_responses').find({ leadId: String(b._id), draft: true, formId: { $in: forms.map(f => String(f._id)) } }).project({ formId: 1, answers: 1 }).toArray() : [];
+    /* Preview exact job: the first delivered business's review card leads Main (the review module's own resolve, its switch respected). */
     let review = null;
     if (portalStateOf(b, 'review') !== 'off') { try { review = portalModuleOf('review').resolve(b, projects, settings); } catch { review = null; } }
-    return { needs: needsOf(b, projects, settings, forms, Date.now(), meeting, drafts), review: review ? { ...review, biz: String(b._id), short: look.short, initials: look.initials, color: look.color } : null, meeting: meeting ? { meeting, biz: String(b._id), short: look.short, initials: look.initials, color: look.color } : null };
+    return { needs: await needsFor(db, b, { projects, settings }), project: projectNow(b, projects), review: review ? { ...review, biz: String(b._id), short: look.short, initials: look.initials, color: look.color } : null, meeting: meeting ? { meeting, biz: String(b._id), short: look.short, initials: look.initials, color: look.color } : null };
   }));
-  const read = await portalRead(db, home, { preview, token, meeting: soonestMeeting(per.map(x => x.meeting)) });
+  const read = await portalRead(db, home, { preview, token, needs: false, meeting: soonestMeeting(per.map(x => x.meeting)) });
   const acc = await accountRead(db, home, businesses, per);
   /* contact feeds Message Rob, book and pay feed the Main portal's buttons (Book a call, Pay); the rest only when a card block shows them. */
   const refs = new Set(['contact', 'book', 'pay', 'meetings', ...acc.main.layout.tabs.flatMap(t => t.blocks.filter(x => x.type === 'card').map(x => x.ref))]);
@@ -202,6 +232,8 @@ export async function handler(req, res) {
     const answer = await portalAnswer(db, home, biz);
     return answer ? res.status(200).json(answer) : notFound(res);
   }
+  /* The walkthrough is the account's, one memory on the home lead: whatever biz says is never read here. */
+  if (b.action === 'tour') return tour(db, home, token, b, res);
   const lead = await accountLead(db, home, biz, PROJECTION);
   if (!lead) return notFound(res);
 
@@ -398,7 +430,7 @@ async function message(db, lead, token, b, res) {
   const lists = portalTask(lead, { text: `Reply to ${business}`, note: text.slice(0, 300) });
   await db.collection('call_leads').updateOne({ _id: lead._id }, { $set: { checklists: lists, updatedAt: new Date() }, $push: { 'portal.messages': { $each: [{ id, text, at }], $slice: -MESSAGES_KEPT } } });
   await pushRob(db, lead, `Message from ${business}`, text.slice(0, 160));
-  return res.status(200).json({ ok: true, line: 'Sent. I usually reply the same day.' });
+  return res.status(200).json({ ok: true, line: "Sent. I'll get back to you." });
 }
 
 /* The open times the Book a call sheet offers: { slots } (ISO start times) and nothing else, never a title, a source or whether
@@ -574,4 +606,38 @@ async function taskAdd(db, lead, token, b, res) {
   await col.updateOne({ _id: lead._id }, { $set: { checklists: lists, updatedAt: new Date() } });
   if (who === 'rob') await pushRob(db, lead, `${first || businessOf(lead)} added a task for you`, 'Open their tasks to see it.');
   return res.status(200).json({ ok: true, task: { listId: FROM_CLIENT_LIST, itemId, text: title, who, done: false }, line: who === 'me' ? 'Added. It is on your list.' : 'Added. I will see it on my list.' });
+}
+
+/* The walkthrough's memory (portal next, docs/portal-approved/SPEC.md section 9): { action: 'tour' } with exactly one of
+ * { step: '<one of TOUR_STEPS>' }, { finish: true } or { skip: true }. Kept once an account, on the home lead, as portal.tour
+ * { v, done, startedAt, finishedAt, how }, by $set on its own dotted keys and nothing else. startedAt lands with the first call;
+ * finishedAt and how land once, and after that every call answers ok and writes nothing. The filters make it safe from two phones
+ * at once: a step is only written over the list it was read with, a finish only where there is none, and whoever loses reads
+ * again. Nothing practice comes here, and nothing here pushes, logs an activity or moves the record's updatedAt. */
+async function tour(db, home, token, b, res) {
+  const asked = ['step', 'finish', 'skip'].filter(k => b[k] !== undefined);
+  if (asked.length !== 1) return res.status(400).json({ error: 'one of step, finish or skip' });
+  const [what] = asked;
+  if (what === 'step' ? !TOUR_STEPS.includes(b.step) : b[what] !== true) return res.status(400).json({ error: what === 'step' ? 'unknown step' : 'one of step, finish or skip' });
+  const over = () => res.status(200).json({ ok: true, finished: true });
+  const so = (done) => res.status(200).json({ ok: true, finished: false, done: TOUR_STEPS.filter(id => id === 'code' || done.includes(id)) });
+  let raw = home.portal?.tour;
+  if (sanitizeTour(raw)?.finishedAt) return over();
+  const hit = await limited(db, 'ptour', token, TOUR_RATE, HOUR, res, 'Give it a few minutes, then carry on.');
+  if (!hit) return undefined;
+  await hit();
+  const col = db.collection('call_leads');
+  for (let turn = 0; turn < 5; turn += 1) {
+    if (turn) raw = (await col.findOne({ _id: home._id }, { projection: { 'portal.tour': 1 } }))?.portal?.tour;
+    const had = sanitizeTour(raw);
+    if (had?.finishedAt) return over();
+    if (what === 'step' && had?.done.includes(b.step)) return so(had.done);
+    const at = new Date().toISOString();
+    const done = what === 'step' ? TOUR_STEPS.filter(id => id === b.step || !!had?.done.includes(id)) : had?.done || [];
+    const set = { 'portal.tour.v': 1, 'portal.tour.done': done, ...(had?.startedAt ? {} : { 'portal.tour.startedAt': at }), ...(what === 'step' ? {} : { 'portal.tour.finishedAt': at, 'portal.tour.how': what === 'skip' ? 'skipped' : 'done' }) };
+    const mine = had ? { 'portal.tour.finishedAt': { $exists: false }, 'portal.tour.done': raw.done } : { 'portal.tour': { $exists: false } };
+    const r = await col.updateOne({ _id: home._id, ...mine }, { $set: set });
+    if (r?.matchedCount) return what === 'step' ? so(done) : over();
+  }
+  return res.status(503).json({ error: 'That did not save. Try again.' });
 }
