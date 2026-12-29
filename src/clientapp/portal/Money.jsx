@@ -27,22 +27,26 @@ const lateOf = (x, today) => !!x && (x.pastDue === true || x.status === 'past-du
 
 /** Which open payment leads, and which come after it: { lead, also, later }. The pay card leads once it is owed (a plan's next one a
  *  week before its day); `later` is that payment while its day is still far off. The same invoice is never on the page twice. */
-export function owedOf(pay, rows, today) {
+export function owedOf(pay, rows, today, plan = null) {
+  /* A plan's later payments are the plan card's until a week before their day: sent long ago, owed on their day (decision 71). */
+  const ahead = (r) => !!plan && /^Payment( \d+ of \d+)?$/.test(payName(r)) && !payOwed({ ...r, plan: true }, today);
   const open = rows.filter(r => r.status !== 'paid');
   const same = (r) => r.amountText === pay?.amountText && (r.due || '') === (pay?.due || '');
   const twin = pay ? open.find(r => same(r) && r.label === pay.label) || open.find(same) : null;
-  const rest = open.filter(r => r !== twin);
+  const rest = open.filter(r => r !== twin && !ahead(r));
   if (payOwed(pay, today)) return { lead: { ...pay, what: payName(pay), row: null }, also: rest, later: null };
   const later = pay && /[1-9]/.test(String(pay.amountText || '')) ? pay : null;
   return rest.length ? { lead: { ...rest[0], what: payName(rest[0]), row: rest[0] }, also: rest.slice(1), later } : { lead: null, also: [], later };
 }
 
-/** What renews, in words: "Renews on Fri, Jan 15." or "Renews on the 15th.", then how to cancel. The 1st is left out: the door says
+/** What renews, in words: "Renews on the 15th.", or "Renews on Mon, Mar 15." when that is more than a month off, then how to cancel. The 1st is left out: the door says
  *  it both for a plan that renews on the 1st and for one with no day. */
-export function retainerLine(ret) {
+const nthOf = (n) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th'}`;
+export function retainerLine(ret, now = Date.now()) {
   const r = String(ret?.renews || '');
   const day = /^Renews (\d{4}-\d{2}-\d{2})/.exec(r); const nth = /^Renews on the (\d+(?:st|nd|rd|th))/.exec(r);
-  const renews = day && dayWords(day[1]) ? P.renewsOn(dayWords(day[1])) : nth && nth[1] !== '1st' ? P.renewsOn(`the ${nth[1]}`) : '';
+  const soon = day && Date.parse(`${day[1]}T12:00:00Z`) - now <= 32 * 864e5; // the next one, so its day of the month is the day it renews on
+  const renews = day && dayWords(day[1]) ? P.renewsOn(soon ? `the ${nthOf(Number(day[1].slice(8)))}` : dayWords(day[1])) : nth && nth[1] !== '1st' ? P.renewsOn(`the ${nth[1]}`) : '';
   const notice = /^(\d+) day/.exec(String(ret?.notice || ''));
   return [renews, notice ? P.cancel(notice[1]) : ''].filter(Boolean).join(' ');
 }
@@ -166,7 +170,7 @@ export default function Money({ only = null }) {
   const today = newYorkDay(Date.now());
   const rows = Array.isArray(inv?.rows) ? inv.rows : [];
   const paidRows = rows.filter(r => r.status === 'paid');
-  const { lead, also, later } = owedOf(pay, rows, today);
+  const { lead, also, later } = owedOf(pay, rows, today, plan);
   const offer = ret?.mode === 'offer' ? ret : null;
   const active = ret?.mode === 'active' ? ret : null;
   const plans = byId.home?.delivered && !active ? (offer ? RETAINERS.filter(r => r.label === offer.name) : RETAINERS) : [];

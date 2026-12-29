@@ -44,7 +44,7 @@ export function FoldRow({ icon = '', title, count = 0, unit = '', children, as: 
 
 /** The card around rows like these: tighter, so a closed one is one line tall. */
 export function FoldCard({ label, children, className = '', ...rest }) {
-  return <Card as="section" className={`pa-sec pa-foldcard ${className}`.trim()} aria-label={label} {...rest}>{children}</Card>;
+  return <Card as="section" className={`pa-sec pa-foldcard ${className}`.trim()} style={{ padding: 'var(--v-space-1) var(--v-space-4)' }} aria-label={label} {...rest}>{children}</Card>;
 }
 
 /** The small underlined button under a list (Show all 7). */
@@ -82,7 +82,7 @@ export function HomeScreenRow({ as: As = 'li' }) {
       <button type="button" className="pa-row pa-trow" onClick={tap} {...(can && !inert ? {} : { 'aria-expanded': open, 'aria-controls': id })}>
         <span className="pa-row-icon" aria-hidden="true"><Icon icon="Download01" size={18} /></span>
         <span className="pa-row-text"><span className="pa-row-title">{P.a2hs}</span><span className="pa-row-line">{P.a2hsLine}</span></span>
-        <Icon icon={can && !inert ? 'ChevronRight' : open ? 'ChevronUp' : 'ChevronDown'} size={18} className="pa-chev" aria-hidden="true" />
+        <Icon icon={open ? 'ChevronDown' : 'ChevronRight'} size={18} className="pa-chev" aria-hidden="true" />
       </button>
       <p id={id} className="pa-line pa-a2hs" hidden={!open}>{open && steps}</p>
     </As>

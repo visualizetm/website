@@ -96,7 +96,6 @@ const YourRequests = withList(function Requests({ list, primary = true }) {
     <Card as="section" className="pa-sec pa-pg fm-reqs" data-forms="your-requests" data-state={status} aria-labelledby="fm-reqs-h">
       <div className="pa-sec-head">
         <h2 className="pa-sec-h" id="fm-reqs-h">{P.requests}</h2>
-        {waiting.length > 0 && <span className="pa-count" aria-label={`${waiting.length} waiting on you`}>{waiting.length}</span>}
       </div>
       {status === 'failed' && <ErrorState title={P.requestsFailed} description={COPY.clientApp.portal.failedLine} onRetry={retry} className="fm-home-error" />}
       {shown.length > 0 && <ul className="pa-list">{shown.map(q => <Request key={`${q.kind}-${q.responseId || ''}-${q.id}`} q={q} onChanged={refresh} primary={primary && q === waiting[0]} />)}</ul>}

@@ -27,7 +27,7 @@ export default function Review() {
     <form className="pa-stack pa-pg" data-page="review" onSubmit={(e) => { e.preventDefault(); r.send(); }}>
       <ScreenHead title={P.reviewTitle} line={P.reviewLine} />
       <Card as="section" className="pa-sec" aria-label={P.review}>
-        <ReviewFields r={r} ask={P.rating} hideAsk words={P.words} hint={P.wordsHint} rows={4} />
+        <ReviewFields r={r} ask={P.rating} hideAsk words={P.words} hint={r.text ? P.wordsHint : ''} rows={4} />
       </Card>
       <Button type="submit" size="lg" full loading={r.busy} disabled={!r.ready}>{P.sendReview}</Button>
     </form>

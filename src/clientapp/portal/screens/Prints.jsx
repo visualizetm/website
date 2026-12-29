@@ -99,11 +99,11 @@ export default function Prints() {
         <ul className="pa-list">
           {picks.map(p => (
             <li key={p.id} className="pa-pick" data-pick={p.id}>
-              <span className="pa-row-text"><span className="pa-row-title">{p.label}</span><span className="pa-row-line">{P.each(p.priceText)}</span></span>
-              <span className="pa-steps" role="group" aria-label={p.label}>
-                <button type="button" className="pa-step" aria-label={P.less(p.label)} aria-disabled={!count(p.id)} onClick={() => step(p.id, -1)}><Icon icon="Minus" size={16} /></button>
-                <span className="pa-num pa-step-n" aria-live="polite"><span aria-hidden="true">{count(p.id)}</span><span className="v-sr-only">{P.count(count(p.id))}</span></span>
-                <button type="button" className="pa-step" aria-label={P.more(p.label)} aria-disabled={count(p.id) >= max} onClick={() => step(p.id, 1)}><Icon icon="Plus" size={16} /></button>
+              <span className="pa-row-text"><span className="pa-row-title" id={`pick-${p.id}`}>{p.label}</span><span className="pa-row-line">{P.each(p.priceText)}</span></span>
+              <span className="pa-tally" role="group" aria-label={p.label}>
+                <button type="button" className="pa-tally-btn" aria-label={P.less} aria-describedby={`pick-${p.id}`} aria-disabled={!count(p.id)} onClick={() => step(p.id, -1)}><Icon icon="Minus" size={16} /></button>
+                <span className="pa-num pa-tally-n" aria-live="polite"><span aria-hidden="true">{count(p.id)}</span><span className="v-sr-only">{P.count(count(p.id))}</span></span>
+                <button type="button" className="pa-tally-btn" aria-label={P.more} aria-describedby={`pick-${p.id}`} aria-disabled={count(p.id) >= max} onClick={() => step(p.id, 1)}><Icon icon="Plus" size={16} /></button>
               </span>
             </li>
           ))}

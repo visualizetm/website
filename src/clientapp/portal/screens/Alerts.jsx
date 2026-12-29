@@ -69,7 +69,7 @@ export default function Alerts() {
         {supported
           ? <Toggle className="pa-push" checked={on} onChange={toggle} disabled={busy} label={P.pings} description={P.pingsLine} />
           : <div className="pa-tell-no" role="note"><p className="pa-row-title">{P.pings}</p><p className="pa-line">{ios ? P.pingsIos : P.pingsNo}</p></div>}
-        <p className={note ? 'pa-line' : 'v-sr-only'} role="status" aria-live="polite">{note}</p>
+        <p className={note && !on ? 'pa-line' : 'v-sr-only'} role="status" aria-live="polite">{note}</p>
       </Card>
       {tells && (businesses.length ? <Everywhere list={businesses} /> : <TellMe biz={bizId} />)}
     </div>

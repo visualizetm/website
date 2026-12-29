@@ -43,7 +43,7 @@ export const pagesStyles = `
   .pa-root .pa-prog-dot { flex: 0 0 auto; width: 18px; height: 18px; box-sizing: border-box; border-radius: var(--v-radius-pill); display: inline-grid; place-items: center;
     background: transparent; border: 2px solid var(--v-text-3); box-shadow: none; color: var(--v-text); }
   .pa-root .pa-prog-stage.is-done .pa-prog-dot { border: 0; background: var(--v-text); color: var(--v-ground); }
-  .pa-root .pa-prog-stage.is-now .pa-prog-dot { border: 0; background: var(--pa-accent); outline: 4px solid color-mix(in srgb, var(--pa-accent) 22%, transparent); }
+  .pa-root .pa-prog-stage.is-now .pa-prog-dot { border: 2px solid var(--pa-accent); background: var(--pa-accent); outline: 4px solid color-mix(in srgb, var(--pa-accent) 14%, transparent); }
   .pa-root .pa-prog-panel { border-radius: 16px; padding: var(--v-space-4); background: var(--v-surface-2); }
   .pa-root .pa-prog-panel-state { font-weight: var(--v-weight-regular); }
   /* What you get: the checks one step up, the count on the header's right. */
@@ -89,7 +89,7 @@ export const pagesStyles = `
   /* ── The five pages (SPEC 6) ──────────────────────────────────────────────────────────────────────────────────────────────
      .pa-pg is a page or a card of one: cards with a 16px edge, rows whose name is 17 over a 15 line. .pa-pg--full is a whole page:
      one column, then two side by side from 1024, each card as tall as it is. */
-  .pa-pg .pa-sec, .pa-pg.pa-sec { padding: var(--v-space-4); }
+  .pa-pg .pa-sec, .pa-pg.pa-sec { padding: var(--v-space-4); gap: var(--v-space-4); }
   .pa-root .pa-pg .pa-row-title, .pa-root .pa-pg .pa-prog-label, .pa-root .pa-pg .v-toggle-label, .pa-root .pa-pg .pa-check { font-size: var(--v-text-md); line-height: var(--v-lh-md); }
   .pa-root .pa-pg .pa-row-line { font-size: var(--v-text-sm); line-height: var(--v-lh-sm); }
   .pa-root .pa-pg .is-late { color: var(--v-status-danger-text); }
@@ -103,7 +103,7 @@ export const pagesStyles = `
 
   /* A row that opens what it holds, and the card that holds such rows: 56px closed, the open part under it. */
   .pa-foldcard > .pa-fold + .pa-fold { border-top: 1px solid var(--v-border); }
-  .pa-foldcard.pa-sec { gap: 0; padding: var(--v-space-1) var(--v-space-4); }
+  .pa-pg .pa-foldcard.pa-sec, .pa-pg.pa-foldcard.pa-sec { gap: 0; padding: var(--v-space-1) var(--v-space-4); }
   .pa-fold-h { margin: 0; font: inherit; }
   .pa-root .pa-fold-h > .pa-row { min-height: 56px; }
   .pa-infold { padding-bottom: var(--v-space-3); }
@@ -129,7 +129,8 @@ export const pagesStyles = `
 
   /* You: who they are, then the rows. A screen with its own head says what it asks, large. */
   .pa-youh { display: flex; align-items: center; gap: var(--v-space-4); padding: var(--v-space-1) 0 var(--v-space-2); }
-  .pa-youh .v-avatar-txt { font-size: var(--v-text-xl); }
+  .pa-youh .pa-row-text { gap: 0; }
+  .pa-youh .v-avatar .v-avatar-txt { font-size: var(--v-text-xl) !important; } /* the kit sizes the letters on the element itself */
   .pa-shead { display: grid; gap: var(--v-space-2); }
   .pa-shead-t { margin: 0; color: var(--v-text); font-size: var(--v-text-2xl); line-height: var(--v-lh-2xl); letter-spacing: var(--v-ls-2xl); font-weight: var(--v-weight-bold); text-wrap: balance; overflow-wrap: anywhere; }
   .pa-a2hs { padding: 0 0 var(--v-space-3) calc(36px + var(--v-space-3)); }
@@ -137,25 +138,25 @@ export const pagesStyles = `
   /* Alerts: this phone's switch, then the three under their heading, a hairline over each. */
   .pa-tell-no { display: grid; gap: var(--v-space-1); }
   .pa-tell-skel { display: grid; gap: var(--v-space-3); }
-  .pa-sec.pa-sws { gap: 0; }
+  .pa-pg .pa-sec.pa-sws { gap: 0; }
   .pa-sws > .pa-sec-head { margin-bottom: var(--v-space-3); }
   .pa-sws > .pa-push { padding: var(--v-space-3) 0; border-top: 1px solid var(--v-border); }
   /* Order more prints: the name and price, then less, how many, more. */
   .pa-pick { display: flex; align-items: center; gap: var(--v-space-3); min-height: 64px; }
   .pa-pick > .pa-row-text { flex: 1 1 auto; min-width: 0; }
-  .pa-steps { flex: 0 0 auto; display: flex; align-items: center; gap: var(--v-space-1); }
-  .pa-step { flex: 0 0 auto; width: var(--v-tap); height: var(--v-tap); display: inline-grid; place-items: center; padding: 0; border: 1px solid var(--v-border); border-radius: 14px; background: transparent; color: var(--v-text); cursor: pointer;
+  .pa-tally { flex: 0 0 auto; display: flex; align-items: center; gap: var(--v-space-1); }
+  .pa-tally-btn { flex: 0 0 auto; width: var(--v-tap); height: var(--v-tap); display: inline-grid; place-items: center; padding: 0; border: 1px solid var(--v-border); border-radius: 14px; background: transparent; color: var(--v-text-2); cursor: pointer;
     transition: transform var(--v-dur-fast) var(--v-ease-out); }
-  .pa-step:hover { background: var(--v-surface-2); }
-  .pa-step:active { transform: scale(0.94); }
-  .pa-step[aria-disabled='true'] { color: var(--v-text-3); cursor: default; }
-  .pa-step:focus-visible { outline: 2px solid var(--v-border-focus); outline-offset: 2px; }
-  .pa-step-n { min-width: 28px; text-align: center; font-size: var(--v-text-md); line-height: var(--v-lh-md); font-weight: var(--v-weight-semibold); }
+  .pa-tally-btn:hover { background: var(--v-surface-2); }
+  .pa-tally-btn:active { transform: scale(0.94); }
+  .pa-tally-btn[aria-disabled='true'] { cursor: default; }
+  .pa-tally-btn:focus-visible { outline: 2px solid var(--v-border-focus); outline-offset: 2px; }
+  .pa-tally-n { min-width: 28px; text-align: center; font-size: var(--v-text-md); line-height: 1.5; font-weight: var(--v-weight-semibold); }
   .pa-under { text-align: center; }
 
-  @media (prefers-reduced-motion: reduce) { .pa-step { transition: none; } .pa-step:active { transform: none; } }
-  [data-v-motion='reduce'] .pa-step { transition: none; }
-  [data-v-motion='reduce'] .pa-step:active { transform: none; }
+  @media (prefers-reduced-motion: reduce) { .pa-tally-btn { transition: none; } .pa-tally-btn:active { transform: none; } }
+  [data-v-motion='reduce'] .pa-tally-btn { transition: none; }
+  [data-v-motion='reduce'] .pa-tally-btn:active { transform: none; }
   @media (prefers-reduced-motion: reduce) { .pa-root .pa-prog-stage { transition: none; } .pa-root .pa-prog-stage:active { transform: none; } }
   [data-v-motion='reduce'] .pa-root .pa-prog-stage { transition: none; }
   [data-v-motion='reduce'] .pa-root .pa-prog-stage:active { transform: none; }

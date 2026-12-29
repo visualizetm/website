@@ -16,6 +16,7 @@
  *   wait      words this screen has and what came before it lacks: until they are there it is "not built yet"
  *   hold      words of a screen that leaves by itself: measured the moment they are there, with motion on
  *   motion    with motion on (a skeleton is drawn plain without it); every other screen is opened with Reduce motion
+ *   browser   a function run in the page before the app, for what this browser cannot do itself (pings: scripts/push-ui-test.mjs)
  *   hour      the hour on the phone's own clock (the server's stays 5:30 PM)
  *   sameAs    the same page further down, or the same moment twice: what the other one already said is counted, not repeated
  *   demo      the design's own screen, not part of the app (SPEC.md 0)
@@ -42,6 +43,18 @@ const nothingWaiting = (stores) => {
 };
 const noCode = (stores) => { for (const l of stores.call_leads) if (l._id === damian.lead) delete l.portal.code; };
 const paid = (stores) => { for (const p of stores.projects) if (p.leadId === damian.lead) for (const v of p.invoices) if (v.label === 'Payment 3 of 6') Object.assign(v, { status: 'paid', paidAt: at }); };
+
+/* You with Leave a review on it: that row is there once the newest project is delivered, so here the logo project is the newest. */
+const delivered = { data: (stores) => { for (const p of stores.projects) if (p.leadId === damian.lead && p.stage === 'delivered') p.createdAt = new Date('2026-12-02T15:00:00Z'); } };
+/* The files in the picture are the logo project's. The door sends one project's, the newest under way that has any, so here the website has none yet. */
+const logoFiles = { data: (stores) => { for (const p of stores.projects) if (p.leadId === damian.lead && p.stage !== 'delivered') p.deliverables = []; } };
+/* A phone that can get pings, asked and answered yes, the way scripts/push-ui-test.mjs gives its page one. */
+const canPing = () => {
+  let sub = null; const mk = () => ({ endpoint: 'https://push.example/this-phone', unsubscribe: async () => { sub = null; return true; }, toJSON: () => ({ endpoint: 'https://push.example/this-phone', keys: { p256dh: 'k', auth: 'a' } }) });
+  const reg = { pushManager: { getSubscription: async () => sub, subscribe: async () => { sub = mk(); return sub; } } };
+  Object.defineProperty(navigator, 'serviceWorker', { configurable: true, value: { ready: Promise.resolve(reg), register: async () => reg, addEventListener() {}, controller: null } });
+  window.PushManager = window.PushManager || function PushManager() {}; window.Notification = Object.assign(function Notification() {}, { permission: 'default', requestPermission: async () => 'granted' });
+};
 
 export const SCREENS = [
   /* Home and what opens over it (milestone 4). */
@@ -85,14 +98,14 @@ export const SCREENS = [
   phone('5a-Project-scrolled', 5, '/project', [bottom], { from: 'phone/5a-Project', sameAs: 'phone/5a-Project' }),
   phone('5b-Money', 5, '/money'),
   phone('5b-Money-scrolled', 5, '/money', [bottom], { from: 'phone/5b-Money', sameAs: 'phone/5b-Money' }),
-  phone('5c-Files', 5, '/files'),
+  phone('5c-Files', 5, '/files', [], { serve: logoFiles }),
   phone('state-files-folder-open', 5, '/files', [tap('Brand kit'), down(27)], { from: 'phone/5c-Files' }),
-  phone('5d-You', 5, '/you'),
+  phone('5d-You', 5, '/you', [], { serve: delivered }),
   phone('state-you-prints', 5, '/you', [tap('Order more prints')], { from: 'phone/5d-You' }),
   phone('state-you-refer', 5, '/you', [tap('Refer someone')]),
-  phone('state-you-review', 5, '/you', [tap('Leave a review')]),
+  phone('state-you-review', 5, '/you', [tap('Leave a review')], { serve: delivered }),
   phone('state-you-settings', 5, '/you', [tap('Settings')]),
-  phone('5e-Alerts', 5, '/you', [tap('Alerts'), { role: 'switch', name: 'Pings on this phone' }]), // drawn with this phone's pings on: the test browser has no push, so milestone 5 gives it one here
+  phone('5e-Alerts', 5, '/you', [tap('Alerts'), { role: 'switch', name: 'Pings on this phone' }], { browser: canPing }), // drawn with this phone's pings on
 
   /* Opening the app (milestone 6). */
   phone('1b-Code', 6, `/c/${damian.token}`, [], { serve: { signedOut: true, data: noCode } }),
@@ -139,7 +152,7 @@ export const SCREENS = [
   computer('state-review', 8, '/posts', [tap('Review 3 posts')], { from: 'computer/1b-ComputerPosts' }),
   computer('state-project', 8, '/project'),
   computer('state-money', 8, '/money'),
-  computer('state-files', 8, '/files'),
+  computer('state-files', 8, '/files', [], { serve: logoFiles }),
   computer('2b-ComputerTwo', 8, '/', [], { account: 'sharon' }),
   computer('state-switcher', 8, '/', [tap('All businesses')], { account: 'sharon', from: 'computer/2b-ComputerTwo' }),
   computer('state-built-page', 8, TRUCKS, [], { account: 'sharon' }),
