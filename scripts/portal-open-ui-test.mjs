@@ -155,6 +155,11 @@ if (doing('waits')) {
   ok(await page.getByRole('button', { name: 'Message Rob' }).count() === 1 && await page.locator('.v-tabbar button, nav button').count() > 3, 'the menu stays'); await d.shot('failed');
   reset(); await btn().click(); await page.waitForSelector('[data-section="where"]', { timeout: 6000 }).catch(() => {}); ok(await page.locator('[data-section="where"]').count() === 1, 'and Try again opens the page');
 
+  /* Project has what they asked for in the middle of it: it is drawn once, whole, and nothing on it moves afterwards. */
+  reset(); server.setDelay(450); await d.go('/project'); await page.evaluate(() => { window.__cls = 0; new PerformanceObserver(l => { for (const e of l.getEntries()) if (!e.hadRecentInput) window.__cls += e.value; }).observe({ type: 'layout-shift', buffered: true }); });
+  await page.waitForSelector('[data-section="where"]'); const asked = await page.locator('#fm-reqs-h').count(); await later(900); const moved = await page.evaluate(() => window.__cls);
+  ok(asked === 1 && moved < 0.05, 'Project is drawn with what they asked for in it, and nothing on it moves', { asked, moved });
+
   reset(); for (let i = 0; i < 2; i++) server.failNext(READ, 500); await d.go('/money'); await btn().waitFor(); const w0 = (await btn().boundingBox()).width; server.setDelay(400, READ); reset(); server.failNext(READ, 500); server.setDelay(400, READ);
   await btn().click(); await later(120); const busy = page.locator('[data-page-failed] button'); ok(await busy.count() === 1 && await busy.getAttribute('aria-busy') === 'true' && Math.abs((await busy.boundingBox()).width - w0) < 0.5, 'Try again keeps the card and its width while it asks');
   await later(700); ok(await btn().count() === 1 && await btn().getAttribute('aria-busy') !== 'true', 'and says so again when it fails again'); reset(); await btn().click(); await page.waitForSelector('.pa-pg'); ok(!(await d.text()).includes(W.failed), 'and is gone when it works');

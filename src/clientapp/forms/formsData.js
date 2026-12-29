@@ -6,12 +6,7 @@ import { useAutoSave, SAVE_CHIP_LABEL } from '../../lib/useAutoSave';
 import { usePortal } from '../portal/parts';
 import { previewPartUrl, previewGet } from '../previewApi';
 import { memo } from '../memory';
-
-/* The last answer per door, in memory: a tab change paints at once and only reads again when the portal reloaded or the
- * answer is older than half a minute (form_get is 120 an hour, and every tab change remounts the screen). */
-const LIST = memo('forms');
-const FLIGHT = memo('forms-flight'); // door -> the read under way: two screens asking at once make one request (never in the preview)
-const FRESH_MS = 30000;
+import { FRESH_MS, askForms, dropForms, formsBody, freshForms, keepForms, keptForms } from './formsList';
 
 /** The door's `form_get {}`: { status: 'loading' | 'ready' | 'failed', forms, requests, retry, refresh }. In Rob's preview
  *  (readOnly) the same answer comes from the admin read (`part=forms`, docs/PREVIEW-EXACT-DECISIONS.md), always fresh: no LIST
@@ -20,25 +15,20 @@ export function useFormsList() {
   const ctx = usePortal();
   const key = ctx?.api || '';
   const preview = !!ctx?.readOnly;
-  const [state, setState] = useState(() => (!preview && LIST.has(key) ? { status: 'ready', ...LIST.get(key).body } : { status: 'loading', forms: [], requests: [] }));
+  const [state, setState] = useState(() => (!preview && keptForms(key) ? { status: 'ready', ...keptForms(key) } : { status: 'loading', forms: [], requests: [] }));
   const [gen, setGen] = useState(0);
   /* The door's own answer, not the view with her tasks merged in: the tasks arriving must not read the forms a second time. */
   const post = ctx?.post; const data = ctx?.door ?? ctx?.data;
   useEffect(() => {
     if (!post) return undefined;
-    const hit = preview ? null : LIST.get(key);
-    if (hit && !gen && hit.data === data && Date.now() - hit.at < FRESH_MS) return undefined;
+    if (!preview && !gen && freshForms(key, data)) return undefined;
     let live = true;
-    let read = preview || gen ? null : FLIGHT.get(key);
-    if (!read) {
-      read = preview ? previewGet(previewPartUrl(key, 'forms')) : post({ action: 'form_get' });
-      if (!preview) { const mine = read; FLIGHT.set(key, mine); mine.then(() => { if (FLIGHT.get(key) === mine) FLIGHT.delete(key); }); }
-    }
+    const read = preview ? previewGet(previewPartUrl(key, 'forms')) : gen ? post({ action: 'form_get' }) : askForms(key, post, data);
     read.then((r) => {
       if (!live) return;
       if (r.ok) {
-        const body = { forms: Array.isArray(r.data?.forms) ? r.data.forms : [], requests: Array.isArray(r.data?.requests) ? r.data.requests : [] };
-        if (!preview) LIST.set(key, { body, at: Date.now(), data });
+        const body = formsBody(r.data);
+        if (!preview) keepForms(key, body, data);
         setState({ status: 'ready', ...body });
       } else if (r.status !== 401) setState(s => (s.status === 'ready' ? s : { status: 'failed', forms: [], requests: [] }));
     });
@@ -49,7 +39,7 @@ export function useFormsList() {
   return { ...state, retry, refresh };
 }
 
-/* One form's own read (form_get { id }) for the form drawn on her page (InlineForm.jsx, inline forms job), on the same half minute:
+/* One form's own read (form_get { id }) for the form drawn on her page (InlineForm.jsx, inline forms job), on the same half minute (formsList.js):
    a tab change paints it again without a read, and any save or send clears it with the list, so a read after typing is always
    fresh. Never in Rob's preview, which always reads fresh. */
 const VIEWS = memo('form-views');
@@ -57,7 +47,7 @@ export const cachedView = (api, id) => { const hit = VIEWS.get(`${api}|${id}`); 
 export const keepView = (api, id, data) => { VIEWS.set(`${api}|${id}`, { data, at: Date.now() }); };
 
 /** Drop the cached list and the cached forms (after a send, a save or a reply) so the next screen reads the door again. */
-export const forgetFormsList = () => { LIST.clear(); VIEWS.clear(); };
+export const forgetFormsList = () => { dropForms(); VIEWS.clear(); };
 
 const dayOf = (ms) => { const d = new Date(ms); return Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5); };
 /** The Due pill: { label, tone } or null. Past due, Due today, Due tomorrow, Due Fri within the week, else Due Dec 22. */

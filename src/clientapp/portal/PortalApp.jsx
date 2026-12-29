@@ -10,6 +10,7 @@ import { needsLine } from '../../shared/portalNeeds';
 import { layoutTabs } from '../../shared/portalCards';
 import { PORTAL_TABS, cardsByTab, brandPrimary, offlineLine, greetingOf, initialsOf, partKey, PAGE_LINES, welcomeLine, crumbOf, needsCountOf } from '../../lib/portalApp';
 import { memo, forget } from '../memory';
+import { askForms, keptForms } from '../forms/formsList';
 import { frameOf, get, keepFrame, landed, readOnce, useWait, waited, warm, welcome } from '../open';
 import { later } from '../later';
 import { matchPortal, cleanRel, YOU_SCREENS } from './routes';
@@ -217,9 +218,15 @@ function Portal({ api = '/api/portal', base = '', root = base, hasMain = false, 
     const late = new Promise((r) => { timer = setTimeout(() => r('late'), GO_WAIT_MS); });
     Promise.race([job.catch(() => {}), late]).then((r) => { clearTimeout(timer); if (tap.current !== mine) return; if (r === 'late') waited(GO_WAIT_MS); then(); });
   }, []);
+  /* Project is one page with what they asked for in the middle of it, so it is drawn once the forms are here too: a request that came
+     in after the page would push the cards under it down. Never in Rob's preview, and not on a portal he laid out himself. */
+  const formsAsked = useRef(''); // the door that answered, whichever way
+  const wantsForms = (at) => !!data && !readOnly && !layout && at.screen === 'project' && !keptForms(api) && formsAsked.current !== api;
+  const forms = useRef(null); forms.current = { wanted: wantsForms, ask: () => askForms(api, post, data).then(() => { formsAsked.current = api; }) };
   const go = useCallback((to, { replace = false } = {}) => {
-    const Next = partOf(matchPortal(to.split(/[?#]/)[0], { layout }), layout);
-    soon(Next && !Next.here() ? Next.load() : null, () => navigate(`${base}${to === '/' ? (base ? '' : '/') : to}` || '/', { replace, state: replace ? null : { pa: true } }));
+    const at = matchPortal(to.split(/[?#]/)[0], { layout }); const Next = partOf(at, layout);
+    const jobs = [Next && !Next.here() && Next.load(), forms.current.wanted(at) && forms.current.ask()].filter(Boolean);
+    soon(jobs.length ? Promise.all(jobs) : null, () => navigate(`${base}${to === '/' ? (base ? '' : '/') : to}` || '/', { replace, state: replace ? null : { pa: true } }));
   }, [navigate, base, layout, soon]);
   /** Out of this portal to another place in the app: the Main portal ('/') or another business ('/b/:id'). */
   const goApp = useCallback((to) => {
@@ -363,8 +370,15 @@ function Portal({ api = '/api/portal', base = '', root = base, hasMain = false, 
     Part.load().then(() => { if (live) drawn(n => n + 1); }, () => { if (live) setLost(() => Part); });
     return () => { live = false; };
   }, [Part, here]);
+  const asks = wantsForms(route);
+  useEffect(() => {
+    if (!asks) return undefined;
+    let live = true;
+    forms.current.ask().then(() => { if (live) drawn(n => n + 1); });
+    return () => { live = false; };
+  }, [asks, api]);
   const down = failed || state === 'failed' || (!!Part && lost === Part);
-  const pending = state !== 'expired' && !down && (!known || !data || state === 'loading' || !here);
+  const pending = state !== 'expired' && !down && (!known || !data || state === 'loading' || !here || asks);
   const phase = useWait(pending, api);
   const wasDown = useRef(false); // Try again keeps the card up while it asks, until there is something better to show
   if (down) wasDown.current = true; else if (phase !== 'quiet') wasDown.current = false;
