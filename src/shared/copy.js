@@ -836,7 +836,7 @@ export const COPY = {
       },
       /* Order more prints */
       pickLine: "Pick what you need and I'll send you a payment link.", each: (price) => `${price} each`,
-      less: (what) => `One less: ${what}`, more: (what) => `One more: ${what}`, count: (n, what) => `${n} of ${what}`,
+      less: (what) => `One less: ${what}`, more: (what) => `One more: ${what}`, count: (n) => `${n} picked`,
       noteLabel: 'Anything I should know?', notePlaceholder: 'A new address, a color change, a date you need it by',
       order: (total) => (total ? `Order, ${total}` : 'Order'),
       orderAsk: 'Send this order?', orderBody: (list, total) => `${list}. ${total} before any rush or extras. You pay nothing now. I'll send you a payment link.`, orderYes: 'Yes, send it', orderNo: 'Not yet',

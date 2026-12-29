@@ -118,9 +118,9 @@ export default function Files({ only = null }) {
         </FoldCard>
       )}
       {drive && (
-        <FoldCard label={P.drive} data-section="drive">
+        <Card as="section" className="pa-sec" aria-label={P.drive} data-section="drive">
           <RowLink href={drive} className="pa-trow pa-tallrow" icon="Folder" title={P.drive} line={P.driveLine} trailing={<Icon icon="LinkExternal01" size={18} className="pa-chev" />} />
-        </FoldCard>
+        </Card>
       )}
       {files && unlocked && files.line && <p className="pa-line pa-endline">{files.line}</p>}
     </div>

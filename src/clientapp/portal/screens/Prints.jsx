@@ -58,7 +58,7 @@ function undo(mine, toast) {
 export default function Prints() {
   const { api, byId, post, toast, inert } = usePortal();
   const card = byId.reorder;
-  const now = useSyncExternalStore(subscribe, () => held);
+  const now = useSyncExternalStore(subscribe, () => held, () => held);
   const [form, setForm] = useState(() => kept.get(api) || { qty: {}, note: '' });
   const [asking, setAsking] = useState(false);
   const mine = now?.api === api ? now : null;
@@ -102,7 +102,7 @@ export default function Prints() {
               <span className="pa-row-text"><span className="pa-row-title">{p.label}</span><span className="pa-row-line">{P.each(p.priceText)}</span></span>
               <span className="pa-steps" role="group" aria-label={p.label}>
                 <button type="button" className="pa-step" aria-label={P.less(p.label)} aria-disabled={!count(p.id)} onClick={() => step(p.id, -1)}><Icon icon="Minus" size={16} /></button>
-                <span className="pa-num pa-step-n" aria-live="polite"><span aria-hidden="true">{count(p.id)}</span><span className="v-sr-only">{P.count(count(p.id), p.label)}</span></span>
+                <span className="pa-num pa-step-n" aria-live="polite"><span aria-hidden="true">{count(p.id)}</span><span className="v-sr-only">{P.count(count(p.id))}</span></span>
                 <button type="button" className="pa-step" aria-label={P.more(p.label)} aria-disabled={count(p.id) >= max} onClick={() => step(p.id, 1)}><Icon icon="Plus" size={16} /></button>
               </span>
             </li>
