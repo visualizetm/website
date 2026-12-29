@@ -5,7 +5,7 @@ import Download01 from '@untitled-ui/icons-react/build/esm/Download01';
 import Bell01 from '@untitled-ui/icons-react/build/esm/Bell01';
 import Send01 from '@untitled-ui/icons-react/build/esm/Send01';
 import { COPY } from '../../shared/copy';
-import { ActionBar, Sheet, Media, Carousel, Avatar, Segmented, nameOf, kindWord } from './parts';
+import { ActionBar, Sheet, Media, Carousel, Avatar, Segmented, nameOf, kindWord, radioKeys } from './parts';
 import { AdFacts } from './Ads';
 import { kindOf, hasPrevious, whenInLine, longDate, whenOf, reviewIds, reviewTally, captionText } from '../../lib/plannerView';
 import { carouselNote } from '../../lib/carousel';
@@ -48,7 +48,7 @@ export function ChangeSheet({ onClose, onSend, slideLine = '' }) {
     <Sheet title={T.title} onClose={onClose} busy={busy} className="pl-changesheet" foot={(
       <button type="button" className="pl-btn pl-btn--lg pl-btn--full pl-send-change" onClick={send} disabled={busy || !ready} aria-busy={busy ? 'true' : undefined}>{busy ? T.sending : T.send}</button>
     )}>
-      <ul className="pl-setrows" role="radiogroup" aria-label={T.title}>
+      <ul className="pl-setrows" role="radiogroup" aria-label={T.title} onKeyDown={radioKeys}>
         {REASONS.map(id => (
           <li key={id} role="none">
             <button type="button" role="radio" aria-checked={reason === id} className={`pl-setrow pl-reason${reason === id ? ' is-on' : ''}`} data-reason={id} onClick={() => { setReason(reason === id ? '' : id); setError(''); }}>
@@ -149,7 +149,7 @@ export function CopyBlock({ id, label, text, action, className, said, toast, qui
     </section>
   );
 }
-const NextButton = ({ left, onNext }) => <button type="button" className="pl-btn pl-btn--lg pl-next" onClick={onNext}>{left > 0 ? COPY.planner.approved.next(left) : COPY.planner.approved.done}</button>;
+const NextButton = ({ left, onNext }) => <button type="button" className="pl-btn pl-btn--lg pl-next" onClick={(e) => onNext(e)}>{left > 0 ? COPY.planner.approved.next(left) : COPY.planner.approved.done}</button>;
 
 /** Approved: how it goes out. The day and time in words; the reminder line while a ping would really come (`remind`); the caption and
  *  the hashtags each with its own Copy; Save and Next. An ad shows only its day and Next (I run ads; they never post one). */
@@ -225,6 +225,9 @@ export default function ReviewScreen({ items, client, decide, onDone, onEmpty, o
   const [draft, setDraft] = useState('new');
   const [slide, setSlide] = useState(0); // the carousel's picture on view: a change note names it (carousel job)
   const topRef = useRef(null);
+  const nextAt = useRef(-1e9); // when Next post was pressed: Approve comes up in the same place, and a double tap must not say yes unseen
+  const here = useRef(true);
+  useEffect(() => { here.current = true; return () => { here.current = false; }; }, []);
   const empty = !ids.length;
   const done = idx >= ids.length;
   const item = done ? null : byId[ids[idx]];
@@ -235,10 +238,12 @@ export default function ReviewScreen({ items, client, decide, onDone, onEmpty, o
   useEffect(() => { setSlide(0); setDraft('new'); topRef.current?.focus({ preventScroll: true }); try { window.scrollTo({ top: 0, behavior: 'instant' }); } catch { /* old browsers */ } }, [idx, phase]);
   useEffect(() => { if (empty) onEmpty?.(); }, [empty, onEmpty]);
 
-  const advance = useCallback(() => { setError(''); setRetry(null); setAsked(''); setPhase('review'); setIdx(i => i + 1); }, []);
-  /* A read that came back without it: it is not theirs to answer any more, so the next one shows. */
-  const lost = !done && !empty && !item;
-  useEffect(() => { if (lost) advance(); }, [lost, advance]);
+  const advance = useCallback((e) => { if (e?.timeStamp) nextAt.current = e.timeStamp; setError(''); setRetry(null); setAsked(''); setPhase('review'); setIdx(i => i + 1); }, []);
+  /* A read that came back without it, or with an answer on it (said on another phone, or taken back): it is not theirs to answer any
+     more, so the next one shows. Not while they are answering it here: then the door says so. */
+  const settled = !!item && phase === 'review' && !busy && !asking && !answers[item.id] && item.status !== 'review';
+  const lost = !done && !empty && (!item || settled);
+  useEffect(() => { if (lost) { if (settled) toast?.(COPY.planner.toast.stale, 'info'); advance(); } }, [lost, settled, advance, toast]);
 
   const run = async (action, extra, words = '') => {
     if (busy) return false;
@@ -246,6 +251,7 @@ export default function ReviewScreen({ items, client, decide, onDone, onEmpty, o
     const r = await decide(item, action, extra);
     setBusy(false);
     if (r === 'preview') return r;
+    if (!here.current && r !== 'ok') { toast?.(r === 'stale' ? COPY.planner.toast.stale : r === 'limit' ? COPY.planner.toast.tooMany : COPY.planner.toast.failed, r === 'stale' ? 'info' : 'error'); return true; } // they went Back while it was on its way
     if (r === 'ok') {
       setAnswers(a => ({ ...a, [item.id]: action === 'approve' ? 'approved' : 'changed' }));
       setRetry(null);
@@ -288,7 +294,7 @@ export default function ReviewScreen({ items, client, decide, onDone, onEmpty, o
   }
   if (phase !== 'review') {
     return (
-      <div className="pl-screen pl-review pl-review--approved" ref={topRef} tabIndex={-1} role="group" aria-label={R.of(idx + 1, ids.length)}>
+      <div className="pl-screen pl-review pl-review--approved" ref={topRef} tabIndex={-1} role="group" aria-label={`${phase === 'approved' ? COPY.planner.approved.approved : COPY.planner.approved.sent}, ${R.of(idx + 1, ids.length)}`}>
         {progress}
         {phase === 'approved' ? <ApprovedCard key={item.id} item={item} client={client} today={today} left={left} onNext={advance} toast={toast} remind={remind} preview={!decide} />
           : <SentBackCard key={item.id} item={item} asked={asked} left={left} onNext={advance} />}
@@ -309,7 +315,7 @@ export default function ReviewScreen({ items, client, decide, onDone, onEmpty, o
       {decide ? (
         <ActionBar label={R.title}>
           <button type="button" className="pl-btn pl-btn--secondary pl-btn--lg pl-ask" onClick={() => setAsking(true)} disabled={busy}>{R.change}</button>
-          <button type="button" className="pl-btn pl-btn--lg pl-approve" onClick={() => run('approve')} disabled={busy} aria-busy={busy ? 'true' : undefined}><Check width={18} height={18} aria-hidden="true" />{R.approve}</button>
+          <button type="button" className="pl-btn pl-btn--lg pl-approve" onClick={(e) => { if (e.timeStamp - nextAt.current > 400) run('approve'); }} disabled={busy} aria-busy={busy ? 'true' : undefined}><Check width={18} height={18} aria-hidden="true" />{R.approve}</button>
         </ActionBar>
       ) : (
         <div className="pl-preview-note">

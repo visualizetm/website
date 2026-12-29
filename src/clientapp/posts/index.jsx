@@ -118,7 +118,7 @@ function OnePost({ posts, id, toast }) {
   const ticks = ui.ticks?.[id];
   return (
     <PostPage key={id} item={item} client={posts.client} today={posts.today} decide={posts.decide} toast={toast} ticks={ticks}
-      onTick={(step) => setUi({ ticks: { ...ui.ticks, [id]: { ...ticks, [step]: true } } })} onReview={(it) => { setUi({ startAt: it.id }); go('/posts/review'); }} />
+      onTick={(step) => setUi(was => ({ ticks: { ...was.ticks, [id]: { ...was.ticks?.[id], [step]: true } } }))} onReview={(it) => { setUi({ startAt: it.id }); go('/posts/review'); }} />
   );
 }
 
@@ -137,11 +137,14 @@ const LOADING = { posts: 'posts', 'posts-review': 'review', post: 'post', 'posts
  * @param {Function} [p.local] answers a practice item's write without the door (usePosts's `local`; milestone 7)
  */
 export default function PostsScreens({ screen = 'posts', id = '', local }) {
-  const { api, plannerApi, bizId, readOnly = false, inert, toast: kit, reload, signIn, byId } = usePortal();
+  const { api, plannerApi, bizId, readOnly = false, inert, toast: kit, reload, signIn, byId, pulls = 0 } = usePortal();
   const [suggesting, setSuggesting] = useState(false);
   const toast = useCallback((text, tone = '') => (tone === 'error' ? kit.error : tone === 'info' ? kit.info : kit.success)(text), [kit]);
   /* A decision landed: the count in the menu and on Home follow, quietly. */
   const posts = usePosts({ api: plannerApi || plannerOf(api), biz: bizId || bizOf(api), readOnly, inert, onSignIn: signIn || reload, onChange: reload, local, post: screen === 'post' ? id : '' });
+  /* A pull on the page reads the posts again too, not only the portal around them. */
+  const pulled = useRef(pulls); const { load } = posts;
+  useEffect(() => { if (pulled.current !== pulls) { pulled.current = pulls; load(); } }, [pulls, load]);
   /* "I'll remind you when it's time" is said only while a ping would really come: alerts on for this account, and that switch on. */
   const remind = posts.client?.alerts?.today !== false && Number(byId?.notifications?.devices) > 0;
   const suggest = async (fields) => {

@@ -100,6 +100,7 @@ export default function ClientApp() {
   const [failed, setFailed] = useState(false);
   const navigate = useNavigate();
   const { pathname, search } = useLocation();
+  const inside = useRef(false); // signed in on this page: a session ends once, however many reads say so
   const person = useRef(''); // who this page last answered, so another person never opens on what the last one read
   useTextSize(); // the phone's own text size, on <html> before the first words are painted
   useHead({ title: 'Your panel | Visualize.', description: 'Your portal and your content planner.', noindex: true });
@@ -111,15 +112,16 @@ export default function ClientApp() {
     const now = d.signedIn ? JSON.stringify([d.firstName || '', !!d.portal, !!d.planner, d.home || '']) : '';
     if (person.current && now && now !== person.current) forget();
     if (now) person.current = now;
+    inside.current = !!d.signedIn;
     setMe(r.data);
     return r.data;
   }, []);
   useEffect(() => { loadMe(); }, [loadMe]);
   const signedIn = useCallback(() => loadMe(), [loadMe]);
   /* A data door answered 401: this device's session is gone (signed out elsewhere, or the code was reset). */
-  const signInAgain = useCallback(() => { forget(); rememberNext(hereNext()); setMe(m => (m ? { signedIn: false, textRob: m.textRob || '' } : m)); navigate(appPath('/'), { replace: true }); loadMe(); }, [navigate, loadMe]);
+  const signInAgain = useCallback(() => { forget(); if (!inside.current) return; inside.current = false; rememberNext(hereNext()); setMe(m => (m ? { signedIn: false, textRob: m.textRob || '' } : m)); navigate(appPath('/'), { replace: true }); loadMe(); }, [navigate, loadMe]);
   /* Signed out from a form (Not you? Sign out) keeps it for the right client; from Settings nothing is kept. */
-  const signedOut = useCallback(() => { forget(); rememberNext(hereNext()); setMe({ signedIn: false }); navigate(appPath('/'), { replace: true }); loadMe(); }, [navigate, loadMe]);
+  const signedOut = useCallback(() => { forget(); inside.current = false; rememberNext(hereNext()); setMe({ signedIn: false }); navigate(appPath('/'), { replace: true }); loadMe(); }, [navigate, loadMe]);
 
   const gate = (el) => (failed && !me ? <Failed onRetry={loadMe} /> : !me ? <DoorSkeleton /> : el);
   const portalApp = !me?.portal ? <Navigate to={appPath('/planner')} replace />
