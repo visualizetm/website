@@ -70,7 +70,6 @@ export function CallCard({ b, primary }) {
         <Button variant="secondary" icon="Calendar" onClick={() => saveIcs(meet)} className="pa-ics" data-action="ics">{B.addCal}</Button>
         <Button variant="ghost" onClick={() => openSheet('message', { text: C.anotherTimeText })} className="pa-another" data-action="another-time">{C.anotherTime}</Button>
       </div>
-      {card.join && !card.joinOpen && card.joinNote && <p className="pa-row-line" data-join-note="true">{card.joinNote}</p>}
     </Section>
   );
 }

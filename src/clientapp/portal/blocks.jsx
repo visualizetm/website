@@ -145,7 +145,7 @@ function Block({ b, primary }) {
   if (b.type === 'steps') return <StepsBlock b={b} />;
   if (b.type === 'button') return <ButtonBlock b={b} primary={primary} />;
   /* His own Needs you is the next thing, in his place, with his title and words over it (decision 49). */
-  if (isNextBlock(b)) return <OverrideCtx.Provider value={{ ref: 'needs_you', title: b.title, text: b.text, primary: true }}><NextThing items={needs} /></OverrideCtx.Provider>;
+  if (isNextBlock(b)) return <OverrideCtx.Provider value={{ ref: 'needs_you', title: b.title, text: b.text, primary: true }}><div className="pa-cardblock" data-block={b.type} data-ref={b.ref || undefined}><NextThing items={needs} /></div></OverrideCtx.Provider>;
   if (b.type === 'card') return <CardBlock b={b} primary={primary} />;
   if (b.type === 'form') return <FormBlock b={b} primary={primary} />;
   if (b.type === 'tasks') return <TasksBlock b={b} />;
