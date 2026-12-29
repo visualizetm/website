@@ -1,6 +1,6 @@
 import { useContext } from 'react';
 import { Button, Card, Icon } from '../../ui';
-import { COPY } from '../../shared/copy';
+import { CLIENT_COPY as COPY } from '../../shared/clientCopy';
 import { needWords, moreLine, newYorkDay } from '../../shared/portalNeeds';
 import { brandPrimary, callNext, doingLine, feedWords, homeCards, needIcon, needPath, ownTasks, shortDate } from '../../lib/portalApp';
 import { memo } from '../memory';

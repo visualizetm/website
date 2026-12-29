@@ -13,7 +13,7 @@
  * What is on screen is worked out from it: nextOf (the step to do), lineOf (what the bar says), ringOf (the control it rings) and
  * findPages (where payments and files are on a portal Rob arranged). useTour.js runs it, Tour.jsx draws it.
  */
-import { COPY } from '../../shared/copy.js';
+import { CLIENT_COPY as COPY } from '../../shared/clientCopy.js';
 import { CARD_TAB } from '../../shared/portalBlocks.js';
 import { memo } from '../memory.js';
 

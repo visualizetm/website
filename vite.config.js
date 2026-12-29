@@ -72,7 +72,9 @@ function vzCspHash() {
 }
 
 /* The faster landing prompt: the Home chunk is named in a meta tag the same way, so the pre-paint script can add a
- * modulepreload for it on the public host's front page and the headline does not wait a round trip behind the entry. */
+ * modulepreload for it on the public host's front page and the headline does not wait a round trip behind the entry. The chunk is
+ * found by the file it holds, never by its name: the client app has a Home of its own (src/clientapp/portal/Home.jsx) and a chunk
+ * named after it would be the wrong one. */
 function vzHomePreload() {
   return {
     name: 'vz-home-preload',
@@ -80,7 +82,7 @@ function vzHomePreload() {
     transformIndexHtml: {
       order: 'post',
       handler(html, ctx) {
-        const chunk = Object.values(ctx.bundle || {}).find(c => c.type === 'chunk' && /^Home-/.test(c.fileName.split('/').pop()));
+        const chunk = Object.values(ctx.bundle || {}).find(c => c.type === 'chunk' && (c.moduleIds || []).some(id => id.endsWith('/src/pages/Home.jsx')));
         return chunk ? html.replace('<meta name="vz-home-chunk" content="" />', `<meta name="vz-home-chunk" content="/${chunk.fileName}" />`) : html;
       },
     },
@@ -91,13 +93,16 @@ export default defineConfig({
   plugins: [react(), vzBootFrame(), vzAdminPreload(), vzHomePreload(), vzCspHash()],
   base: '/',
   build: {
-    // Chunks under 20KB merge into their importers (Prompt 15): icons shared by several lazy screens were
-    // becoming 1KB chunks of their own, each a request in the critical chain, and the shell chunk itself
-    // now folds into the entry, so the admin's first bundle is the entry plus the Dashboard in one request.
+    // Chunks under 4KB merge into another (Prompt 15): icons shared by several lazy screens were becoming
+    // 1KB chunks of their own, each a request in the critical chain. The floor was 20KB until portal next:
+    // at that size the public pages, the call sheet and the tables were folded into files a client's phone
+    // had to have before Home. Measured then, first script of the client app, the landing and the admin in
+    // KB gzipped: 20000 gave 319, 94 and 360; 5000 gave 197, 84 and 330; 4000 gave 192, 79 and 324; 3000
+    // and 2000 save nothing more on the client app and ask for more files.
     // Screens stay lazy; the marketing pages stay lazy.
     rollupOptions: {
       output: {
-        experimentalMinChunkSize: 20000,
+        experimentalMinChunkSize: 4000,
         /* gsap stays in a chunk of its own (Site Prompt 6): only the client
          * showcase page's drifts ask for it, through src/marketing/scroll.js,
          * and the landing never does (the faster landing prompt). */

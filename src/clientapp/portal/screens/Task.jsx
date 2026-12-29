@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Button, ErrorState } from '../../../ui';
-import { COPY } from '../../../shared/copy';
+import { CLIENT_COPY as COPY } from '../../../shared/clientCopy';
 import { needWords, newYorkDay } from '../../../shared/portalNeeds';
 import { safeHref } from '../../../lib/safeUrl';
 import { usePortal, ScreenSkeleton } from '../parts';

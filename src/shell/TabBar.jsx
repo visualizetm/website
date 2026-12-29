@@ -1,9 +1,9 @@
 import { useEffect, useRef } from 'react';
 import { Badge, Icon, SkeletonBlock } from '../ui';
-import { TAB_NAV } from './nav';
 /**
- * Mobile tab bar (under 768px), Less Clutter: a floating glass pill with four tabs from nav.js (Home, Pipeline, Clients, Today),
- * each an icon over an 11px label, and beside the pill the round + (`fab`, the shell's QuickAdd: the action broken out of the bar).
+ * Mobile tab bar (under 768px), Less Clutter: a floating glass pill with the `tabs` its shell hands it, each an icon over an 11px
+ * label, and beside the pill the round + (`fab`, the shell's QuickAdd: the action broken out of the bar). The CRM hands it its four
+ * from nav.js (Home, Pipeline, Clients, Today); this file never reads them itself, so the client's app does not carry the CRM's menu.
  * There is no More tab: Home lists everything else. The outer <nav> reserves no layout height (height: 0) so every screen's own
  * scroll content fills the full column and visibly passes behind the pill as it scrolls; every scrolling container (ScrollArea,
  * StickyFooterBar, SaveBar) reserves its own clearance for it through --v-tabbar-now (src/shell/frame.styles.js).
@@ -17,7 +17,7 @@ import { TAB_NAV } from './nav';
  */
 export const SWIPE_UP_COMMIT = 40;
 export const SWIPE_UP_LIFT = 72;
-export default function TabBar({ activeId, counts, countsLoading, onGo, hidden = false, tabs = TAB_NAV, fab = null, onSwipeUp = null }) {
+export default function TabBar({ activeId, counts, countsLoading, onGo, hidden = false, tabs = [], fab = null, onSwipeUp = null }) {
   const glassRef = useRef(null);
   const live = useRef(onSwipeUp);
   live.current = onSwipeUp;

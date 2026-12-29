@@ -1,6 +1,6 @@
 import { useEffect, useId, useState } from 'react';
 import { Button, Card, Icon } from '../../ui';
-import { COPY } from '../../shared/copy';
+import { CLIENT_COPY as COPY } from '../../shared/clientCopy';
 import { newYorkDay } from '../../shared/portalNeeds';
 import { dayWords } from '../../lib/portalApp';
 import { appApi, homeCardSeen, markHomeCardSeen } from '../appApi';

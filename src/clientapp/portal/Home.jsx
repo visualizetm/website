@@ -1,7 +1,7 @@
 import { appPath } from '../../lib/adminPaths';
 import { safeHref } from '../../lib/safeUrl';
 import { Button } from '../../ui';
-import { COPY } from '../../shared/copy';
+import { CLIENT_COPY as COPY } from '../../shared/clientCopy';
 import { dueWords } from '../../lib/portalApp';
 import { usePortal, usePrimary, Section } from './parts';
 import CallCard from './CallCard';
@@ -31,7 +31,7 @@ function PlannerCard() {
   if (!url) return null;
   const n = Number(p.waiting ?? p.needYou) || 0;
   return (
-    <Section id="planner" title="Content planner" count={n} mod="planner">
+    <Section id="planner" title="Posts" count={n} mod="planner">
       <p className="pa-line">{n ? C.postsLine(n) : `${p.line}.`}</p>
       <div className="pa-actions"><Button href={url} variant={n && mayPrimary ? 'primary' : 'secondary'} icon="Calendar">Open</Button></div>
     </Section>

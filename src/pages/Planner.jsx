@@ -74,7 +74,7 @@ export default function Planner({ api = '/api/planner', onSignIn, back: panelHom
   const [ideaOpen, setIdeaOpen] = useState(false); // the + (Suggest an idea)
   const portal = panelHome;
 
-  useHead({ title: 'Your planner | Visualize.', description: 'Your posts, ads and ideas for the month.', noindex: true });
+  useHead({ title: 'Your posts | Visualize.', description: 'Your posts, ads and ideas for the month.', noindex: true });
 
   /* A link to a day opens the Calendar's month on it. */
   useEffect(() => { if (day) { setMonth(day.slice(0, 7)); setUi({ day, view: 'month' }); } }, [day, setMonth, setUi]);

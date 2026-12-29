@@ -27,6 +27,11 @@ const one = (b, kind) => lay([b], kind)?.tabs[0].blocks[0] || null;
 
 console.log('1. The mirror and the shape.');
 ok(fs.readFileSync(path.join(ROOT, 'src/shared/portalBlocks.js'), 'utf8') === fs.readFileSync(path.join(ROOT, 'api/_lib/portalBlocks.js'), 'utf8'), 'api/_lib/portalBlocks.js mirrors src/shared/portalBlocks.js byte for byte');
+const K = await load('src/shared/portalCards.js');
+ok(fs.readFileSync(path.join(ROOT, 'src/shared/portalCards.js'), 'utf8') === fs.readFileSync(path.join(ROOT, 'api/_lib/portalCards.js'), 'utf8'), 'api/_lib/portalCards.js mirrors src/shared/portalCards.js byte for byte');
+for (const n of ['CARD_TAB', 'CARD_TIP', 'TAB_ICON_GLYPH', 'tipKeyOf']) ok(K[n] !== undefined && S[n] === K[n], `portalBlocks.js hands on ${n} from portalCards.js, the one copy`);
+eq(K.layoutTabs({ tabs: [{ id: 'a', name: 'Home', icon: 'home' }, { id: 'b', name: 'Shoots', icon: 'nope' }] }), [{ id: 'a', label: 'Home', icon: 'Home02', path: '/' }, { id: 'b', label: 'Shoots', icon: 'Home02', path: '/t/b' }], "a layout as the app's pages: the first at the root, an icon nobody has is the house");
+eq(K.layoutTabs(null), [], 'no layout has no pages of its own');
 eq(Object.keys(one({ type: 'heading', title: 'Hi', extra: 'x', html: '<b>' })), ['id', 'type', 'title', 'text', 'label', 'action', 'url', 'ref'], 'a block is always the one shape; a key the whitelist does not know is not kept');
 eq(B.TAB_ICONS, ['home', 'tasks', 'money', 'files', 'calls', 'project', 'star'], 'seven tab icons');
 for (const i of B.TAB_ICONS) ok(typeof B.TAB_ICON_GLYPH[i] === 'string', `${i} draws a glyph`);

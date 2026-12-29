@@ -1,5 +1,5 @@
 import { Card } from '../../../ui';
-import { COPY } from '../../../shared/copy';
+import { CLIENT_COPY as COPY } from '../../../shared/clientCopy';
 import { feedWords, shortDate } from '../../../lib/portalApp';
 import { usePortal, EmptyLine } from '../parts';
 import { PartFailed } from '../NextThing';

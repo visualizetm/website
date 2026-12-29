@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Button, ConfirmDialog, Icon, SegmentedControl } from '../../../ui';
-import { COPY } from '../../../shared/copy';
+import { CLIENT_COPY as COPY } from '../../../shared/clientCopy';
 import { needWords } from '../../../shared/portalNeeds';
 import { approvalName, approveAsk, isImageUrl } from '../../../lib/portalApp';
 import { safeHref } from '../../../lib/safeUrl';

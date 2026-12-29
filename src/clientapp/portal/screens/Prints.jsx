@@ -1,6 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { Button, Card, ConfirmDialog, Icon, Textarea } from '../../../ui';
-import { COPY } from '../../../shared/copy';
+import { CLIENT_COPY as COPY } from '../../../shared/clientCopy';
 import { usePortal } from '../parts';
 import DoneScreen from '../DoneScreen';
 import { Gone } from './Gone';

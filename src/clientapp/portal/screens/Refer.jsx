@@ -1,5 +1,5 @@
 import { Button, Card } from '../../../ui';
-import { COPY } from '../../../shared/copy';
+import { CLIENT_COPY as COPY } from '../../../shared/clientCopy';
 import { safeHref } from '../../../lib/safeUrl';
 import { usePortal, copyText } from '../parts';
 import { ScreenHead } from '../pageParts';

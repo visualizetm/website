@@ -4,7 +4,7 @@ import { safeHref } from '../../lib/safeUrl';
 import { buildIcs } from '../../lib/portalIcs';
 import { callCardState, callTime, brandPrimary } from '../../lib/portalApp';
 import { needWords } from '../../shared/portalNeeds';
-import { COPY } from '../../shared/copy';
+import { CLIENT_COPY as COPY } from '../../shared/clientCopy';
 import { usePortal, Section, RowLink, BizBadge, bpStyle } from './parts';
 
 /* The cards a page Rob built draws itself (portal next, docs/PORTAL-NEXT-DECISIONS.md, decisions 47 to 52): our next call, one row

@@ -1,6 +1,6 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { Icon, IconButton } from '../../ui';
-import { COPY } from '../../shared/copy';
+import { CLIENT_COPY as COPY } from '../../shared/clientCopy';
 import { usePortal } from './parts';
 import { TIP_DAY, tipKey, didKey, tipAllowed, pickTip } from './tipRule';
 

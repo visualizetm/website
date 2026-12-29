@@ -1,6 +1,6 @@
 import { useContext, useEffect, useState } from 'react';
 import { Button, Card, Icon, Pill } from '../../ui';
-import { COPY } from '../../shared/copy';
+import { CLIENT_COPY as COPY } from '../../shared/clientCopy';
 import { RETAINERS, money } from '../../shared/pricing';
 import { newYorkDay, payName, payOwed } from '../../shared/portalNeeds';
 import { dayWords } from '../../lib/portalApp';

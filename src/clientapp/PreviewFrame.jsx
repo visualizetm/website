@@ -4,7 +4,7 @@ import { COPY } from '../shared/copy';
 import { ADMIN_HOME } from '../lib/adminPaths';
 import { PORTAL_TABS } from '../lib/portalApp';
 import { BUILD, previewGet } from './previewApi';
-import { layoutTabs } from './portal/blocks';
+import { layoutTabs } from '../shared/portalCards';
 import { matchPortal, PORTAL_SUBPATHS } from './portal/routes';
 
 /* Rob's frame page (preview exact job, docs/PREVIEW-EXACT-DECISIONS.md, contracts 1 to 4): /preview/portal/:id[/b/:biz][/<tab>]

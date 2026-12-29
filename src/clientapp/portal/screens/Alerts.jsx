@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Card, ErrorState, SkeletonBlock, Toggle } from '../../../ui';
-import { COPY } from '../../../shared/copy';
+import { CLIENT_COPY as COPY } from '../../../shared/clientCopy';
 import { needsHomeScreenForPush } from '../../device';
 import usePosts from '../../posts/usePosts';
 import { usePortal } from '../parts';

@@ -1,7 +1,8 @@
 import { useCallback, useMemo, useState } from 'react';
-import { uiStyles, ToastProvider, Card, Button, Pill, EmptyState, ErrorState, ProgressBar, Reveal } from '../../ui';
+import { ToastProvider, Card, Button, Pill, EmptyState, ErrorState, ProgressBar, Reveal } from '../../ui';
+import { appUiStyles } from '../../ui/appStyles';
 import { FORM_CAPS, sendLabel } from '../../shared/formFields';
-import { COPY } from '../../shared/copy';
+import { CLIENT_COPY as COPY } from '../../shared/clientCopy';
 import { appApi } from '../appApi';
 import { previewPartUrl, previewGet } from '../previewApi';
 import { usePortal } from '../portal/parts';
@@ -155,7 +156,7 @@ function PreviewForm({ api }) {
           <Reveal className="pa-screen"><FormBody load={load} readOnly done={done} standalone /></Reveal>
         </main>
       </div>
-      <style>{uiStyles + portalStyles + formStyles}</style>
+      <style>{appUiStyles + portalStyles + formStyles}</style>
     </div>
   );
 }

@@ -14,7 +14,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { Button, Card, ConfirmDialog, Icon, IconButton } from '../../ui';
-import { COPY } from '../../shared/copy';
+import { CLIENT_COPY as COPY } from '../../shared/clientCopy';
 import { moreLine } from '../../shared/portalNeeds';
 import { needsHomeScreenForPush, standalone } from '../device';
 import { usePortal, SegBar } from '../portal/parts';

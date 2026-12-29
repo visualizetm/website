@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { Button, Card, Checkbox, Icon, Textarea } from '../../ui';
 import { safeHref } from '../../lib/safeUrl';
-import { COPY } from '../../shared/copy';
+import { CLIENT_COPY as COPY } from '../../shared/clientCopy';
 import { usePortal, copyText } from './parts';
 
 /* The one review form (decision 25). useReview holds it and sends it, ReviewFields draws it: five real radios as 44px stars, their

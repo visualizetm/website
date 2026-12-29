@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Button, Icon, IconButton } from '../../ui';
-import { COPY } from '../../shared/copy';
+import { CLIENT_COPY as COPY } from '../../shared/clientCopy';
 import { readSide, writeSide } from '../../lib/portalApp';
 import { Tile } from './parts';
 import Switcher from './Switcher';

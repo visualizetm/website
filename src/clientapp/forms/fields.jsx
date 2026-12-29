@@ -3,7 +3,7 @@ import { Input, Textarea, Checkbox, Chip, Button, IconButton } from '../../ui';
 import { FORM_CAPS, PRIORITIES, PRIORITY_LABEL } from '../../shared/formFields';
 import { safeHref } from '../../lib/safeUrl';
 import { cloudinaryEnabled, uploadToCloudinary, uploadUrl, validateUploadFile, ACCEPT_ATTR, UPLOAD_PRESET } from '../../lib/cloudinary';
-import { COPY } from '../../shared/copy';
+import { CLIENT_COPY as COPY } from '../../shared/clientCopy';
 import { linkOf } from './formsData';
 
 /* Custom forms, one question as the client answers it (custom forms job, subagent C). Each of the ten question types drawn plainly

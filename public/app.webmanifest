@@ -1,7 +1,7 @@
 {
   "name": "Visualize.",
   "short_name": "Visualize.",
-  "description": "Your panel: your portal and your content planner.",
+  "description": "Your panel: your portal and your posts.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

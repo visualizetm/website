@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Card, Stack, Button, Reveal, IconButton, Icon } from '../ui';
-import { COPY } from '../shared/copy';
+import { CLIENT_COPY as COPY } from '../shared/clientCopy';
 import { appPath } from '../lib/adminPaths';
 import { appApi } from './appApi';
 import { pushSupported, needsHomeScreenForPush } from './device';

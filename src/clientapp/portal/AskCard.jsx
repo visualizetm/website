@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { COPY } from '../../shared/copy';
+import { CLIENT_COPY as COPY } from '../../shared/clientCopy';
 import { usePortal } from './parts';
 import { forgetFormsList, keptDraft, dropDraft, useDraftSave, chipWord, failLine } from '../forms/formsData';
 
