@@ -234,7 +234,8 @@ through `accountLead`, on the planner's door as on the portal's. A signed in
 session counts as unlocked for the sensitive cards
 (portal.pin stays on the record, unasked). Reset code (the portal sheet's
 Their code, POST /api/admin/client-app) clears the code, unlocks it and
-bumps the version, which signs out every device. Rob's read only previews
+bumps the version, which signs out every device, and forgets this client's
+phones, so none of them is pushed until it is turned on again. Rob's read only previews
 are /preview/portal/:id on the admin host, and /preview/planner/:id, which is
 the same preview opened on Posts (src/clientapp/Preview.jsx), drawing GET /api/admin/client-app?view=&id=,
 which calls the doors' own reads (portalRead, plannerRead) with preview on,

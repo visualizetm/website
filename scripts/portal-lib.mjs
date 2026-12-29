@@ -192,7 +192,12 @@ export async function runPortal(apiSrc = path.join(repoRoot, 'api')) {
   rm = await pub('GET', { token: tR }); ret = card(rm, 'retainer');
   ok(ret?.mode === 'active' && ret?.name === 'Site Care' && ret?.priceText === '$100 a month' && ret?.renews === 'Renews 2026-11-15' && ret?.notice === '30 day cancel notice' && ret?.sms === 'sms:5550100' && !ret?.url, `an active retainer: plan, price, renewal, notice, Message Rob (${JSON.stringify(ret)})`, 'retainer-active');
   ok(!JSON.stringify(ret).includes('sub_123'), 'the Stripe subscription id never leaves', 'card-fields');
-  lead().retainer.status = 'cancelled';
+  lead().retainer.status = 'paused';
+  rm = await pub('GET', { token: tR }); ret = card(rm, 'retainer');
+  ok(ret?.mode === 'paused' && ret?.name === 'Site Care' && Object.keys(ret).sort().join(',') === 'id,mode,name,sensitive,title', `a paused retainer says so with its name and nothing to buy (${JSON.stringify(ret)})`, 'retainer-paused');
+  lead().retainer.planId = 'gone';
+  rm = await pub('GET', { token: tR }); ok(card(rm, 'retainer')?.mode === 'offer', 'a paused plan I no longer sell is not named: the offer', 'retainer-active');
+  lead().retainer = { planId: 'site-care', amount: 100, status: 'cancelled', billDay: 15, nextBillAt: '2026-11-15', stripeSubscriptionId: 'sub_123' };
   rm = await pub('GET', { token: tR }); ret = card(rm, 'retainer');
   ok(ret?.mode === 'offer', 'a cancelled retainer is not active: the offer again', 'retainer-active');
   /* the paid thanks: once, server stamped */
@@ -288,6 +293,21 @@ export async function runPortal(apiSrc = path.join(repoRoot, 'api')) {
   pw().deliveredAt = ''; pw().stage = 'design';
   rf = await pub('GET', { token: tF }); files = card(rf, 'files');
   ok(files && files.unlocked === false, 'no invoice yet and not delivered: unpaid, locked (unsure means unpaid)', 'files-gate');
+  /* two projects: what they paid for stays theirs beside the new one's locked files, each behind its own payment */
+  {
+    const p0 = _stores.projects.find(p => p._id === 'p0'); const was = structuredClone([p0, pw()]);
+    p0.deliverables = [{ id: 'l1', group: 'logo', label: 'Logo pack', done: true, link: 'https://drive.google.com/file/d/logo-pack' }]; p0.links = { drive: 'https://drive.google.com/drive/folders/logo-folder' };
+    pw().deliverables = [{ id: 'w1', group: 'web', label: 'Site files', done: false, link: 'https://github.com/secret/site' }, { id: 'w2', group: 'logo', label: 'New logo', done: true, link: 'https://drive.google.com/secret-new' }];
+    pw().invoices = [{ id: 'fx', label: 'Balance', amount: 350, dueAt: '2026-10-20', status: 'sent', sentAt: '2026-10-01T00:00:00.000Z', paidAt: '' }];
+    rf = await pub('GET', { token: tF }); files = card(rf, 'files');
+    ok(JSON.stringify(files?.groups) === JSON.stringify([{ group: 'web', unlocked: false, items: [{ label: 'Site files' }] }, { group: 'logo', unlocked: false, items: [{ label: 'New logo' }] }, { group: 'logo', unlocked: true, items: [{ label: 'Logo pack', url: 'https://drive.google.com/file/d/logo-pack' }] }]), `a paid logo stays open beside a new website's locked files (${JSON.stringify(files?.groups)})`, 'files-each');
+    ok(files?.unlocked === false && /paid in full/.test(files.line) && files.drive === 'https://drive.google.com/drive/folders/logo-folder', `the card itself speaks for the project they are in, and the folder is the paid one's (${files?.unlocked}, ${files?.drive})`, 'files-each');
+    ok(!JSON.stringify(files).includes('secret'), 'and no link of the unpaid project leaves', 'files-gate');
+    pw().invoices[0].status = 'paid'; pw().invoices[0].paidAt = '2026-10-02T00:00:00.000Z'; p0.invoices = [{ id: 'fy', label: 'Final', amount: 200, dueAt: '2026-02-01', status: 'sent', sentAt: '2026-01-20T00:00:00.000Z', paidAt: '' }];
+    rf = await pub('GET', { token: tF }); files = card(rf, 'files');
+    ok(files?.unlocked === true && files.groups.map(g => g.unlocked).join() === 'true,true,false' && !JSON.stringify(files).includes('logo-'), `the other way round: the new one open, the old one that is still owed locked, its folder too (${JSON.stringify(files)})`, 'files-gate');
+    for (const [doc, old] of [[p0, was[0]], [pw(), was[1]]]) { for (const f of Object.keys(doc)) delete doc[f]; Object.assign(doc, old); }
+  }
   pw().deliverables = [];
   rf = await pub('GET', { token: tF });
   ok(!card(rf, 'files'), 'no deliverables: no files card', 'auto-empty');
@@ -1244,6 +1264,26 @@ const notes = ['The site opens with your van.', 'their own words', 'slow to pay'
     }
     const truck = await pub('GET', { token: tH, biz: TRUCK });
     ok(truck._status === 200 && truck._json?.look?.short === 'Thomas Trucking' && Array.isArray(truck._json?.cards) && truck._json.client.business === 'Thomas Trucking', `biz is that business's own read, with its look (${truck._status})`, 'pb-biz-read');
+    /* a phone is the account's: every business and All businesses count the same ones, in my preview too */
+    lead().portal.pushDevices = 1;
+    const phones = []; for (const b of [undefined, LEAD, TRUCK]) for (const see of [() => pub('GET', b ? { token: tH, biz: b } : { token: tH }), () => preview(b ? { id: LEAD, biz: b } : { id: LEAD })]) phones.push(card(await see(), 'notifications')?.devices);
+    ok(phones.join() === '1,1,1,1,1,1', `the phone that has pings on is counted on All businesses and in every business (${phones.join()})`, 'devices-account');
+    lead().portal.pushDevices = 0;
+    /* a payment for a linked business, made from All businesses, is thanked there: once, and never one from before the account */
+    {
+      const inv = (id, amount, over = {}) => ({ id, label: 'Deposit', amount, dueAt: '2026-10-20', status: 'sent', sentAt: '2026-10-01T00:00:00.000Z', paidAt: '', ...over });
+      _stores.projects.push({ _id: 'ptk', leadId: TRUCK, name: 'Truck wrap', kind: 'print', stage: 'design', createdAt: '2026-09-01T00:00:00.000Z', invoices: [inv('tk0', 50, { status: 'paid', paidAt: '2020-01-01T00:00:00.000Z' }), inv('tk1', 150)] });
+      let m = await pub('GET', { token: tH });
+      ok(m._json?.paid === false && !L(TRUCK).portal.lastPaidSeenAt, `a payment from before this account is not news (${m._json?.paid})`, 'paid-since');
+      Object.assign(_stores.projects.at(-1).invoices[1], { status: 'paid', paidAt: new Date(Date.now() + 1000).toISOString() });
+      const looked = await preview({ id: LEAD });
+      ok(looked._json?.paid === true && !L(TRUCK).portal.lastPaidSeenAt, 'my preview reads it and stamps nothing', 'main-paid');
+      m = await pub('GET', { token: tH });
+      ok(m._json?.paid === true && L(TRUCK).portal.lastPaidSeenAt === _stores.projects.at(-1).invoices[1].paidAt && !JSON.stringify(m._json.account).includes('"paid"'), `paid for the second business: All businesses says it landed (${m._json?.paid}, ${L(TRUCK).portal.lastPaidSeenAt})`, 'main-paid');
+      m = await pub('GET', { token: tH }); const own = await pub('GET', { token: tH, biz: TRUCK });
+      ok(m._json?.paid === false && own._json?.paid === false, 'and says it once, there or in the business', 'main-paid');
+      _stores.projects.pop(); delete L(TRUCK).portal.lastPaidSeenAt;
+    }
     const other = await pub('GET', { token: tH, biz: L2 });
     const otherPost = await pub('POST', { token: tH }, { action: 'message', text: 'hello', biz: L2 });
     ok(other._status === 404 && otherPost._status === 404 && !(L(L2).portal.messages || []).length, `another account's business is the same 404 on a read and an action (${other._status}, ${otherPost._status})`, 'pb-biz-other');

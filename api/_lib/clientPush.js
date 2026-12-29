@@ -1,5 +1,5 @@
 /* Client pushes (portal prompt 4). One push per client at most every six hours, batched: whatever is new since the last push
- * goes out as one message (things to do, things to approve, files ready, invoices sent). The keys of what has been pushed
+ * goes out as one message (things to do, things to approve, files ready, the payment that waits). The keys of what has been pushed
  * live on the record as portal.pushSeen; a new key is a reason to push, a seen one never is. clientPushTick runs after the
  * writes that can add a key (a client task, an approval, an invoice sent, a payment, a project's deliverables) and the
  * reminders cron sweeps every client with a device, so a push held back by the six hour rule goes out on the next sweep. The sweep

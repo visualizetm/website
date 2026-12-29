@@ -108,7 +108,7 @@ async function needsFor(db, lead, { projects, settings, waiting = null }) {
 
 /** What GET answers for one client, exactly (client app job): the signed in client's read, and Rob's read only preview
  *  (api/_routes/client-app.js, preview: true), which stamps nothing: no view, no activity, no paid thanks moved. */
-export async function portalRead(db, lead, { preview = false, token = lead.portal?.token, look = false, meeting: given, needs: own = true } = {}) {
+export async function portalRead(db, lead, { preview = false, token = lead.portal?.token, look = false, meeting: given, needs: own = true, home = lead } = {}) {
     const [profile, projects, waiting, others, sets, orders] = await Promise.all([
       db.collection('settings').findOne({ _id: 'profile' }),
       db.collection('projects').find({ leadId: String(lead._id) }).project(PROJECT_PROJECTION).limit(50).toArray(),
@@ -122,7 +122,7 @@ export async function portalRead(db, lead, { preview = false, token = lead.porta
     /* Portal fixes M1: the next meeting is one rule, nextMeetingOf (the CRM's own meeting, else Calendly by email, the sooner
      * wins); the Main portal passes the soonest across its businesses instead. */
     const meeting = given !== undefined ? given : await nextMeetingOf(db, lead);
-    const ctx = { posts: [...waiting, ...others], sets, orders, todayKey: zoneDayKey(Date.now()), meeting, bookLive: true }; // bookLive: the app's Book a call sheet reads the open times through this door
+    const ctx = { posts: [...waiting, ...others], sets, orders, todayKey: zoneDayKey(Date.now()), meeting, devices: Number(home.portal?.pushDevices) || 0, bookLive: true }; // devices: the account's, on the home lead. bookLive: the app's Book a call sheet reads the open times through this door
     const key = rateKey('pview', lead.portal?.token ? lead.portal.token : `${token}:${String(lead._id)}`); // a linked business has no token of its own: the home's, with its id
     const st = preview ? { exceeded: true } : await rateState(db, key, { max: 1, windowMs: HOUR });
     if (!st.exceeded) {
@@ -132,7 +132,7 @@ export async function portalRead(db, lead, { preview = false, token = lead.porta
     const unlocked = true; // a signed in session counts as unlocked (the client's own code is stronger than the old PIN); Rob's preview sees what they see
     const settings = { profile: profile || {}, meetingLink: meetingLink() };
     /* Prompt 2: a payment landed since the last read (the webhook or Rob marking it): the page thanks them once, and the stamp moves so it never repeats. Server owned. */
-    const paidAt = unseenPayment(lead, projects);
+    const paidAt = unseenPayment(lead, projects, home.portal?.createdAt);
     if (paidAt && !preview) await db.collection('call_leads').updateOne({ _id: lead._id }, { $set: { 'portal.lastPaidSeenAt': paidAt } });
     /* The portal builder: a layout Rob saved rides along with what its live blocks read (forms, tasks, projects); a lead with no
      * layout answers exactly as before and draws today's four tabs. A business on an account also carries its look. */
@@ -171,7 +171,7 @@ async function answerFor(db, home, biz, { preview }) {
   const token = home.portal.token;
   const lead = await accountLead(db, home, biz, PROJECTION);
   if (!lead) return null;
-  if (lead !== home || (biz !== undefined && biz !== '')) return portalRead(db, lead, { preview, token, look: true });
+  if (lead !== home || (biz !== undefined && biz !== '')) return portalRead(db, lead, { preview, token, look: true, home });
   const businesses = await shownBusinesses(db, home, PROJECTION);
   if (businesses.length < 2) return portalRead(db, home, { preview, token });
   const profile = await db.collection('settings').findOne({ _id: 'profile' });
@@ -182,16 +182,19 @@ async function answerFor(db, home, biz, { preview }) {
       portalStateOf(b, 'meetings') === 'off' ? null : nextMeetingOf(db, b),
     ]);
     const look = lookOf(b);
+    /* A payment that landed for a linked business is thanked here once, as in the business itself (portalRead does the home's own). */
+    const paidAt = b === home ? '' : unseenPayment(b, projects, home.portal?.createdAt);
+    if (paidAt && !preview) await db.collection('call_leads').updateOne({ _id: b._id }, { $set: { 'portal.lastPaidSeenAt': paidAt } });
     /* Preview exact job: the first delivered business's review card leads Main (the review module's own resolve, its switch respected). */
     let review = null;
     if (portalStateOf(b, 'review') !== 'off') { try { review = portalModuleOf('review').resolve(b, projects, settings); } catch { review = null; } }
-    return { needs: await needsFor(db, b, { projects, settings }), project: projectNow(b, projects), review: review ? { ...review, biz: String(b._id), short: look.short, initials: look.initials, color: look.color } : null, meeting: meeting ? { meeting, biz: String(b._id), short: look.short, initials: look.initials, color: look.color } : null };
+    return { needs: await needsFor(db, b, { projects, settings }), paid: !!paidAt, project: projectNow(b, projects), review: review ? { ...review, biz: String(b._id), short: look.short, initials: look.initials, color: look.color } : null, meeting: meeting ? { meeting, biz: String(b._id), short: look.short, initials: look.initials, color: look.color } : null };
   }));
   const read = await portalRead(db, home, { preview, token, needs: false, meeting: soonestMeeting(per.map(x => x.meeting)) });
   const acc = await accountRead(db, home, businesses, per);
-  /* contact feeds Message Rob, book and pay feed the Main portal's buttons (Book a call, Pay); the rest only when a card block shows them. */
-  const refs = new Set(['contact', 'book', 'pay', 'meetings', ...acc.main.layout.tabs.flatMap(t => t.blocks.filter(x => x.type === 'card').map(x => x.ref))]);
-  return { ...acc, client: read.client, cards: read.cards.filter(c => refs.has(c.id)), paid: read.paid };
+  /* contact feeds Message Rob, book and pay feed the Main portal's buttons (Book a call, Pay), notifications the switches in Alerts; the rest only when a card block shows them. */
+  const refs = new Set(['contact', 'book', 'pay', 'meetings', 'notifications', ...acc.main.layout.tabs.flatMap(t => t.blocks.filter(x => x.type === 'card').map(x => x.ref))]);
+  return { ...acc, client: read.client, cards: read.cards.filter(c => refs.has(c.id)), paid: read.paid || per.some(x => x.paid) };
 }
 /** Her Tasks screen's read (portal asks job): { tasks } for one business (accountLead, else null: the 404), the layout's "Show my
  *  tasks to them" applied. The client's door and Rob's preview read it the same way; it stamps nothing. The GET answer itself

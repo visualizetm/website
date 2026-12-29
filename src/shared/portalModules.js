@@ -96,6 +96,8 @@ export function payMethods(profile, amount, label, payUrl = '') {
 }
 /** The client's active retainer (lead.retainer, status active, a known plan). */
 export const activeRetainer = (client) => { const r = client?.retainer; if (!r || r.status !== 'active') return null; const plan = retainerOf(r.planId); return plan ? { plan, r } : null; };
+/** The plan they had me pause, when it is one I sell: it is still theirs, so it is named and never offered as if it were new. */
+export const pausedRetainer = (client) => (client?.retainer?.status === 'paused' ? retainerOf(client.retainer.planId) || null : null);
 /** The one retainer to offer after delivery: Site Care for web, Content Kit for brand, Growth when both kinds were delivered. */
 export function retainerToOffer(client, projects) {
   const done = clientProjects(client, projects).filter(p => p.kind !== 'retainer' && (p.deliveredAt || p.stage === 'delivered'));
@@ -104,9 +106,10 @@ export function retainerToOffer(client, projects) {
   const brand = done.some(p => p.kind === 'brand' || p.kind === 'combined');
   return retainerOf(web && brand ? 'growth' : web ? 'site-care' : 'content-kit');
 }
-/** The newest payment the client has not been thanked for yet, as its paidAt, or ''. Only payments after the link existed count. */
-export function unseenPayment(client, projects) {
-  const since = String(client?.portal?.lastPaidSeenAt || client?.portal?.createdAt || '');
+/** The newest payment the client has not been thanked for yet, as its paidAt, or ''. Only payments after the link existed count; a
+ *  linked business has no link of its own, so `from` is the day the account's was made. */
+export function unseenPayment(client, projects, from = '') {
+  const since = String(client?.portal?.lastPaidSeenAt || client?.portal?.createdAt || from || '');
   let latest = '';
   for (const p of clientProjects(client, projects)) for (const l of invoicesOf(p)) if (isPaid(l) && l.paidAt && String(l.paidAt) > latest) latest = String(l.paidAt);
   return latest && latest > since ? latest : '';
@@ -137,11 +140,15 @@ export function clientItems(client, projects) {
 /* Files and brand kit (prompt 2). */
 const isBrandKind = (k) => k === 'brand' || k === 'combined';
 const newestFirst = (a, b) => (Date.parse(b.deliveredAt || b.createdAt || '') || 0) - (Date.parse(a.deliveredAt || a.createdAt || '') || 0);
-/** The project whose files the client sees: the newest active one with deliverables, else the newest delivered one with deliverables. */
-export function filesProject(client, projects) {
+/** Every project of theirs with deliverables, whose files they see: the active ones first, then the delivered, the newest first in each. */
+export function filesProjects(client, projects) {
   const mine = clientProjects(client, projects).filter(p => p.kind !== 'retainer' && Array.isArray(p.deliverables) && p.deliverables.some(d => d && str(d.label, 120)));
-  const active = mine.filter(p => p.stage !== 'delivered' && !p.deliveredAt).sort(newestFirst)[0];
-  return active || mine.filter(p => p.stage === 'delivered' || p.deliveredAt).sort(newestFirst)[0] || null;
+  const done = (p) => p.stage === 'delivered' || !!p.deliveredAt;
+  return [...mine.filter(p => !done(p)).sort(newestFirst), ...mine.filter(done).sort(newestFirst)];
+}
+/** The one the files card speaks for: the newest active one with deliverables, else the newest delivered one. */
+export function filesProject(client, projects) {
+  return filesProjects(client, projects)[0] || null;
 }
 export const deliveredBrandProject = (client, projects) => clientProjects(client, projects).filter(p => isBrandKind(p.kind) && (p.deliveredAt || p.stage === 'delivered')).sort(newestFirst)[0] || null;
 /* The token pages as cards (prompt 3). Each links to the page with its own token, never a new one, and ?from=portal only: the
@@ -374,7 +381,7 @@ export const PORTAL_MODULES = [
   },
   {
     id: 'retainer', title: 'Retainer', order: 140, sensitive: true, defaultState: 'auto',
-    auto: 'Shows the active retainer (plan, price, renewal, the cancel notice). With none and a delivered project, offers the one plan that fits when its Stripe link is set in Settings.',
+    auto: 'Shows the active retainer (plan, price, renewal, the cancel notice), or the name of one that is paused. With none and a delivered project, offers the one plan that fits when its Stripe link is set in Settings.',
     fields: ['mode', 'name', 'priceText', 'renews', 'notice', 'sms', 'mailto', 'url', 'pitch'],
     resolve(client, projects, settings) {
       const pr = settings?.profile || {};
@@ -385,6 +392,8 @@ export const PORTAL_MODULES = [
         const next = dateOf(r.nextBillAt);
         return { mode: 'active', name: plan.label, priceText: `${money(r.amount || plan.price)} a month`, renews: next ? `Renews ${next}` : `Renews on the ${ordinal(Number(r.billDay) || 1)} each month`, notice: '30 day cancel notice', sms: digits ? `sms:${digits}` : '', mailto: email ? `mailto:${email}` : '' };
       }
+      const paused = pausedRetainer(client);
+      if (paused) return { mode: 'paused', name: paused.label };
       const offer = retainerToOffer(client, projects);
       if (!offer) return null;
       const url = str(pr.retainerLinks?.[offer.id], 400);
@@ -429,22 +438,26 @@ export const PORTAL_MODULES = [
   },
   {
     id: 'files', title: 'Your files', order: 90, sensitive: true, defaultState: 'auto',
-    auto: 'Shows the project\'s deliverables: names only until the project is paid in full, then every link, with the Drive folder first. The gate runs on the server.',
+    auto: 'Shows the deliverables of every project: names only until that project is paid in full, then every link, with the Drive folder first. The gate runs on the server.',
     fields: ['unlocked', 'line', 'drive', 'groups'],
     resolve(client, projects) {
-      const p = filesProject(client, projects);
-      if (!p) return null;
-      const unlocked = paidInFull(p);
-      const groups = [];
-      for (const d of p.deliverables) {
-        if (!d || !str(d.label, 120)) continue;
-        const g = str(d.group, 8) || 'files';
-        let row = groups.find(x => x.group === g); if (!row) { row = { group: g, items: [] }; groups.push(row); }
-        /* The gate: before full payment a row is its label and nothing else; the link never leaves the server. */
-        row.items.push(unlocked ? { label: str(d.label, 120), url: /^https?:\/\//i.test(String(d.link || '')) ? str(d.link, 400) : '' } : { label: str(d.label, 120) });
+      const mine = filesProjects(client, projects);
+      if (!mine.length) return null;
+      const groups = []; let drive = '';
+      for (const p of mine) {
+        const unlocked = paidInFull(p); const rows = []; // each project behind its own payment, so what they paid for stays theirs while the next one is on its way
+        for (const d of p.deliverables) {
+          if (!d || !str(d.label, 120)) continue;
+          const g = str(d.group, 8) || 'files';
+          let row = rows.find(x => x.group === g); if (!row) { row = { group: g, unlocked, items: [] }; rows.push(row); }
+          /* The gate: before full payment a row is its label and nothing else; the link never leaves the server. */
+          row.items.push(unlocked ? { label: str(d.label, 120), url: /^https?:\/\//i.test(String(d.link || '')) ? str(d.link, 400) : '' } : { label: str(d.label, 120) });
+        }
+        groups.push(...rows);
+        if (!drive && unlocked && /^https?:\/\//i.test(String(p.links?.drive || ''))) drive = str(p.links.drive, 400);
       }
-      if (!groups.length) return null;
-      const drive = unlocked && /^https?:\/\//i.test(String(p.links?.drive || '')) ? str(p.links.drive, 400) : '';
+      /* The card's own word and lock are the project they are in (filesProject); every group says its own. */
+      const unlocked = groups[0].unlocked;
       return { unlocked, line: unlocked ? 'Everything is yours. Keep a copy somewhere safe.' : 'Unlocks when the project is paid in full.', drive, groups };
     },
   },
@@ -539,8 +552,9 @@ export const PORTAL_MODULES = [
     id: 'notifications', title: 'Notifications', order: 165, sensitive: false, defaultState: 'auto',
     auto: 'Always offered: one toggle for web push on this device; the page hides it on a browser without push.',
     fields: ['line', 'devices'],
-    resolve(client) {
-      return { line: 'Get a ping when I need something from you or your files are ready.', devices: Number(client?.portal?.pushDevices) || 0 };
+    resolve(client, projects, settings, ctx = {}) {
+      /* A device is the account's, kept on its home lead: the door hands that count in, whichever business is read. */
+      return { line: 'Get a ping when I need something from you or your files are ready.', devices: Number(ctx.devices ?? client?.portal?.pushDevices) || 0 };
     },
   },
   {
