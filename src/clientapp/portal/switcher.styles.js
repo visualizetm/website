@@ -16,7 +16,7 @@ export const switcherStyles = `
   .pa-switch-name { flex: 1 1 auto; min-width: 0; font-size: var(--v-text-lg); line-height: var(--v-lh-lg); font-weight: var(--v-weight-semibold); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .pa-switch-chev { flex: 0 0 auto; color: var(--v-text-2); }
 
-  /* The list: the menu on a computer, the sheet on a phone. Each item a 44px row: tile, name, the waiting count, the check. */
+  /* The list: the menu on a computer, the sheet on a phone. Each item a 52px row: a 36px tile, name, the waiting count, the check. */
   .pa-switch-menu { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
   .pa-switch-item { display: flex; align-items: center; gap: var(--v-space-3); width: 100%; min-height: var(--v-tap); padding: var(--v-space-2) var(--v-space-3); box-sizing: border-box;
     border: 0; border-radius: 12px; background: transparent; color: var(--v-text); font: inherit; font-size: var(--v-text-sm); line-height: var(--v-lh-sm); text-align: left; cursor: pointer;
@@ -24,11 +24,11 @@ export const switcherStyles = `
   .pa-switch-item:hover { background: var(--v-surface-3); }
   .pa-switch-item:focus-visible { outline: 2px solid var(--v-border-focus); outline-offset: -2px; }
   .pa-switch-item.is-on { font-weight: var(--v-weight-semibold); }
-  .pa-switch-item .pa-badge { border-radius: 8px; }
-  .pa-switch-iname { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pa-switch-item .pa-badge { border-radius: 10px; }
+  .pa-switch-iname { flex: 1 1 auto; min-width: 0; font-size: var(--v-text-md); line-height: var(--v-lh-md); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .pa-switch-n { flex: 0 0 auto; color: var(--v-text-2); font-weight: var(--v-weight-semibold); font-variant-numeric: tabular-nums slashed-zero; text-align: right; }
   .pa-switch-check { flex: 0 0 auto; width: 18px; height: 18px; display: inline-grid; place-items: center; color: var(--v-text); }
-  .v-pop.pa-switch-pop { padding: var(--v-space-1); border-radius: 16px; background: var(--v-surface-2); border: 1px solid var(--v-border-strong); box-shadow: none; }
+  .v-pop.pa-switch-pop { padding: var(--v-space-2) var(--v-space-3); border-radius: 20px; background: var(--v-surface-2); border: 1px solid var(--v-border-strong); box-shadow: none; }
   .v-sheet.pa-switch-sheet .pa-switch-item:hover { background: var(--v-surface-2); }
   /* In the sheet the tiles sit on the title's edge: the rows' own padding is pulled back. */
   .v-sheet.pa-switch-sheet .pa-switch-menu { margin: 0 calc(-1 * var(--v-space-3)); }
@@ -81,26 +81,22 @@ export const switcherStyles = `
     .pa-side-text { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .pa-side-n { flex: 0 0 auto; margin-left: auto; color: var(--v-text-2); font-size: var(--v-text-xs); line-height: var(--v-lh-xs); font-weight: var(--v-weight-semibold); font-variant-numeric: tabular-nums slashed-zero; text-align: right; }
     .pa-side-foot { display: grid; gap: var(--v-space-2); }
-    .pa-side-note { margin: 0 0 var(--v-space-2); padding: var(--v-space-4); border-radius: 16px; background: var(--v-surface-2); display: grid; gap: var(--v-space-1); min-width: 0; }
-    .pa-side-note-h { margin: 0; font-size: var(--v-text-xs); line-height: var(--v-lh-xs); font-weight: var(--v-weight-semibold); color: var(--v-text-2); }
-    .pa-side-note-t { margin: 0; color: var(--v-text); font-size: var(--v-text-sm); line-height: var(--v-lh-sm); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-    .pa-side-note-at { margin: 0; color: var(--v-text-2); font-size: var(--v-text-xs); line-height: var(--v-lh-xs); }
     .pa-side-foot .pa-side-msg.pa-msg, .pa-side-foot .pa-side-msg.pa-msg:hover, .pa-side-foot .pa-side-msg.pa-msg:active { box-shadow: none; }
     .pa-side-foot .pa-side-msg.v-btn { width: 100%; justify-content: center; }
     @media (prefers-reduced-motion: reduce) { .pa-side-link { transition: none; } .pa-side-link:active { transform: none; } }
     [data-v-motion='reduce'] .pa-side-link:active { transform: none; }
 
-    /* The rail: 72px of icons, each a 44px target named by its title and aria-label. The switcher is its tile alone; the words,
-       Needs you's label and From Rob step aside; a business row is its tile with the count as a small badge. */
+    /* The rail: 72px of icons, each a 44px target named by its title and aria-label. The switcher is its tile alone; the words and
+       Needs you's label step aside; a count is a small red badge on its icon or its tile. */
     .pa-side[data-side-state='rail'] { width: 72px; padding-left: var(--v-space-3); padding-right: var(--v-space-3); }
     .pa-side[data-side-state='rail'] .pa-side-top { flex-direction: column; gap: var(--v-space-2); }
     .pa-side[data-side-state='rail'] .pa-side-top .pa-switch { flex: 0 0 auto; width: var(--v-tap); justify-content: center; padding: 0; }
-    .pa-side[data-side-state='rail'] .pa-side-text, .pa-side[data-side-state='rail'] .pa-side-h, .pa-side[data-side-state='rail'] .pa-side-note { display: none; }
+    .pa-side[data-side-state='rail'] .pa-side-text, .pa-side[data-side-state='rail'] .pa-side-h { display: none; }
     .pa-side[data-side-state='rail'] .pa-side-list { margin-top: var(--v-space-4); }
     .pa-side[data-side-state='rail'] .pa-side-link { justify-content: center; padding-left: 0; padding-right: 0; }
     .pa-side[data-side-state='rail'] .pa-side-n { position: absolute; top: 0; right: 0; min-width: 18px; height: 18px; padding: 0 var(--v-space-1); box-sizing: border-box; border-radius: var(--v-radius-pill);
       background: var(--v-red); color: var(--v-text-on-red); font-size: var(--v-text-xs); line-height: 18px; font-weight: var(--v-weight-bold); text-align: center; }
     .pa-side[data-side-state='rail'] .pa-side-foot { justify-items: center; }
-    .pa-side[data-side-state='rail'] .pa-side-foot .pa-side-link { width: var(--v-tap); }
+    .pa-side[data-side-state='rail'] .pa-side-foot .pa-side-msg { width: 100%; border-radius: 14px; }
   }
 `;

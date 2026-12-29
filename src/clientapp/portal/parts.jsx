@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
-import { Avatar, Card, Icon, SkeletonBlock, SkeletonText } from '../../ui';
+import { Avatar, Card, Icon, iconFor, SkeletonBlock, SkeletonText } from '../../ui';
 import { safeHref } from '../../lib/safeUrl';
 import { normalizeBrandColor, luminance } from '../../shared/color';
 import { initialsOf, splitMoney } from '../../lib/portalApp';
@@ -147,4 +147,12 @@ export function usePullRefresh(enabled, onRefresh) {
 /** The phone header's avatar is the You button (portal UX fixes): one control, labelled You, no separate person icon. */
 export function YouButton({ client, go }) {
   return <button type="button" className="pa-you-btn pa-you-av" aria-label="You" title="You" onClick={() => go('/you')}><Avatar name={client?.firstName || client?.business || 'You'} size="md" aria-hidden="true" /></button>;
+}
+
+/** A menu icon with its number on it, for the pill (Posts, 3 waiting): the icon the bar would draw, and the count in a red circle at
+ *  its top right. The words are the button's own; the number here is for the eye. */
+export function countIcon(icon, n) {
+  const Glyph = iconFor(icon);
+  const text = n > 99 ? '99+' : String(n);
+  return function CountIcon(props) { return <><Glyph {...props} /><span className="pa-tab-n pa-num" aria-hidden="true">{text}</span></>; };
 }

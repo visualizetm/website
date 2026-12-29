@@ -1,24 +1,24 @@
 import { useState } from 'react';
 import { Button, Icon, IconButton } from '../../ui';
 import { COPY } from '../../shared/copy';
-import { readSide, writeSide, shortDate } from '../../lib/portalApp';
+import { readSide, writeSide } from '../../lib/portalApp';
 import { Tile } from './parts';
 import Switcher from './Switcher';
 
 /* The portal's side menu on a computer (portal revamp 2; docs/PORTAL-DESIGN.md, "Phone, tablet and computer"): from 1024px up it
  * replaces the tab bar and the Fab. Top to bottom: the business switcher with the panel toggle on its right; the current portal's
- * pages (the current one a filled pill one surface step up, aria-current="page"); Needs you, one row per shown business that
- * switches to it (two or more businesses only); then, at the foot, the newest line From Rob, You and Message Rob (always Visualize
- * red). Exactly one element here carries aria-current="page": the current page, or You on /you. Settings and Sign out live on the
- * You screen. Rob's preview draws it as for her: navigation moves, Message Rob opens its sheet, whose send is inert there.
+ * pages (the current one a filled pill one surface step up, aria-current="page"), Posts second with how many wait for a yes at its
+ * right; Needs you, one row per shown business that switches to it (two or more businesses only); then, at the foot, You and
+ * Message Rob (always Visualize red). Exactly one element here carries aria-current="page": the current page, or You on You and on
+ * what is under it. Rob's preview draws it as for her: navigation moves, Message Rob opens its sheet, whose send is inert there.
  *
- * It folds to a 72px rail of icons (the toggle), each named by its aria-label and title; the words, the Needs you label and From
- * Rob step aside, a business row is its tile with the count as a small badge. The choice is kept on this device (readSide and
- * writeSide, one localStorage key) and comes back on reload. The width snaps: motion is opacity and transform only. */
+ * It folds to a 72px rail of icons (the toggle), each named by its aria-label and title; the words and the Needs you label step
+ * aside, and a count is a small red badge on its icon. The choice is kept on this device (readSide and writeSide, one localStorage
+ * key) and comes back on reload. The width snaps: motion is opacity and transform only. */
 const T = COPY.clientApp.side;
 const store = () => { try { return window.localStorage; } catch { return null; } };
 
-export default function Side({ place, businesses = [], current = '', multi = false, atYou = false, tabs = [], tab = '', feed = null, go, goApp, onMessage, onSwitchOpen }) {
+export default function Side({ place, businesses = [], current = '', multi = false, atYou = false, tabs = [], tab = '', go, goApp, onMessage, onSwitchOpen }) {
   const [state, setState] = useState(() => readSide(store()));
   const rail = state === 'rail';
   const toggle = () => { const next = rail ? 'open' : 'rail'; setState(next); writeSide(store(), next); };
@@ -39,10 +39,12 @@ export default function Side({ place, businesses = [], current = '', multi = fal
           <ul className="pa-side-tabs">
             {pages.map(t => {
               const on = !atYou && t.id === tab;
+              const n = Number(t.count) || 0;
               return (
                 <li key={t.id}>
-                  <button type="button" className={`pa-side-link pa-side-tab${on ? ' is-on' : ''}`} aria-current={on ? 'page' : undefined} onClick={() => go(t.path)} {...named(t.label)}>
+                  <button type="button" className={`pa-side-link pa-side-tab${on ? ' is-on' : ''}`} aria-current={on ? 'page' : undefined} onClick={() => go(t.path)} {...(n > 0 ? { 'aria-label': t.say || t.label, ...(rail ? { title: t.say || t.label } : {}) } : named(t.label))}>
                     <Icon icon={t.icon || 'File02'} size={20} aria-hidden="true" /><span className="pa-side-text">{t.label}</span>
+                    {n > 0 && <span className="pa-side-n pa-num" aria-hidden="true">{n}</span>}
                   </button>
                 </li>
               );
@@ -71,13 +73,6 @@ export default function Side({ place, businesses = [], current = '', multi = fal
         )}
       </nav>
       <div className="pa-side-foot">
-        {feed?.text && (
-          <div className="pa-side-note" data-side="from-rob">
-            <h2 className="pa-side-note-h">{T.fromRob}</h2>
-            <p className="pa-side-note-t">{feed.text}</p>
-            {shortDate(feed.at) && <p className="pa-side-note-at pa-num">{shortDate(feed.at)}</p>}
-          </div>
-        )}
         <button type="button" className={`pa-side-link pa-side-you${atYou ? ' is-on' : ''}`} aria-current={atYou ? 'page' : undefined} onClick={() => go('/you')} {...named(T.you)}>
           <Icon icon="User01" size={20} aria-hidden="true" /><span className="pa-side-text">{T.you}</span>
         </button>

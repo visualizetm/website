@@ -27,5 +27,6 @@ export const isAppPath = (pathname) => { const p = String(pathname || ''); retur
 /* Rob's read only preview of a client's panel (client app job): /preview/portal/:id and /preview/planner/:id on the admin host
  * (/admin/preview/... on localhost), its own small page, opened in a new tab from the CRM. */
 export const previewPath = (view, id) => `${IS_ADMIN_HOST ? '' : '/admin'}/preview/${view}/${encodeURIComponent(String(id || ''))}`;
-/* The portal builder: a business on the account (/b/:id), a built tab (/t/:id) and a form are preview paths too. */
-export const isPreviewPath = (pathname) => /^(\/admin)?\/preview\/(?:portal\/[A-Za-z0-9_-]{1,64}(?:\/b\/[A-Za-z0-9_-]{1,64})?(?:\/(?:project|money|files|you|tasks|t\/[A-Za-z0-9_-]{1,32}|forms\/[A-Za-z0-9_-]{1,64}))?|(?:planner|forms)\/[A-Za-z0-9_-]{1,64})\/?$/.test(String(pathname || ''));
+/* Everything under a portal's preview is a preview path (a business, a page, a screen over one): the preview's own chunk reads which
+ * against the portal's one table (src/clientapp/portal/routes.js), so the page this file ships in never has to know them. */
+export const isPreviewPath = (pathname) => /^(\/admin)?\/preview\/(?:portal\/[A-Za-z0-9_-]{1,64}(?:\/[A-Za-z0-9_-]{1,64}){0,4}|(?:planner|forms)\/[A-Za-z0-9_-]{1,64})\/?$/.test(String(pathname || ''));
