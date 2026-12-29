@@ -96,6 +96,9 @@ Paths in the map: a bare file name is in `src/clientapp/portal/`. `Door`, `Clien
 77. **A push that failed to send is not sent again.** Each is claimed first, so two sweeps at once can never ring a phone twice.
 78. **The old planner link of a linked business** opens nothing by itself. Its posts open through the account, after the code.
 79. **Kinds on the one list:** pay, form, ask, posts, approval, task, review. A call is never on it (it leads Home instead), and neither is a task they added for themselves.
+80. **Opening the app** follows docs/PORTAL-NEXT-PLAN-OPENING.md: the first reads start in the page's head, the welcome is one CSS animation with its limit built in, and no kept frame means no welcome.
+81. **The walkthrough** follows docs/PORTAL-NEXT-PLAN-WALKTHROUGH.md: an item is practice only by an id that starts with practice-, answered as the first line of the portal's and the planner's one way out.
+82. **What the walkthrough reads to be shown again** is one more view on the portal's door, `?view=tour`, because a finished walkthrough has no key in the normal answer. It stores nothing.
 
 ## The map
 
