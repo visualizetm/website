@@ -2,10 +2,10 @@
 /* Less on every screen (portal next, docs/PORTAL-NEXT-BRIEF.md, the scoreboard): the client portal in a browser, on the real handlers
  * and the sample accounts (scripts/portal-serve.mjs, Mon, Dec 28, 2026, 5:30 PM New York). Four parts, each check named by its part:
  *
- *   score   the scoreboard's rows as checks: Home with everything on is at most 1.3 screens, 15 controls and 85 words; the most
- *           urgent thing is visible without scrolling on every account; one filled button and one tip at most on every client screen;
- *           1 tap to pay and to message Rob, 2 to the first post and to the logo file. Every number is what scripts/portal-score.mjs
- *           prints: this file runs it and reads its table, and counts nothing by itself.
+ *   score   the scoreboard's rows as checks. home: Home with everything on is at most 1.3 screens, 15 controls and 85 words, and
+ *           the most urgent thing is visible without scrolling on every account. screens: one filled button and one tip at most on
+ *           every client screen. taps: 1 to pay and to message Rob, 2 to the first post and to the logo file. Every number is what
+ *           scripts/portal-score.mjs prints: this file runs it and reads its table, and counts nothing by itself.
  *   back    everything opened over Home (the next thing of every kind, Needs you, Our call, Latest from me, You) comes Back to Home
  *           with the scroll where it was, by the bar's Back, by the device's own and by Escape on a computer.
  *   map     what the old Home had and where it lives now, row by row: docs/PORTAL-NEXT-DECISIONS.md, the map, H1 to H35.
@@ -14,7 +14,8 @@
  *
  *   PW_CHROME=/opt/pw-browsers/chromium node scripts/portal-less-ui-test.mjs            ./dist and ./api, all of it
  *   AUDIT_DIST=<dist> AUDIT_API=<api>          another build or another copy of api/
- *   LESS_ONLY=back,map,tight                   some of it (score walks every screen a tap leads to, several minutes)
+ *   LESS_ONLY=back,map,tight                   some of it: home, screens, taps, back, map, tight (screens and taps walk every screen a
+ *                                              tap leads to, several minutes each)
  *   LESS_SHOTS=<dir>                           the screens of tight, and of a check that failed */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -34,20 +35,25 @@ const ok = (c, m) => { if (c) passes++; else fails++; console.log(`${c ? 'ok   '
 const { damian, sharon } = ACCOUNTS;
 
 /* ── The scoreboard's rows ── */
-if (doing('score')) {
-  console.log('\n# score: the scoreboard\'s rows (scripts/portal-score.mjs)');
-  const run = spawnSync(process.execPath, [path.join(REPO, 'scripts/portal-score.mjs')], { cwd: REPO, encoding: 'utf8', maxBuffer: 1 << 26, env: { ...process.env, AUDIT_DIST: DIST, AUDIT_API: API, SCORE_ONLY: 'home,crawl,sweep,taps', SCORE_BASE: '', SCORE_LABEL: 'This build' } });
+const SCORE = { home: 'home', screens: 'crawl,sweep', taps: 'taps' }; const parts = Object.keys(SCORE).filter(doing);
+if (parts.length) {
+  console.log(`\n# score: the scoreboard's rows, ${parts.join(', ')} (scripts/portal-score.mjs)`);
+  const run = spawnSync(process.execPath, [path.join(REPO, 'scripts/portal-score.mjs')], { cwd: REPO, encoding: 'utf8', maxBuffer: 1 << 26, env: { ...process.env, AUDIT_DIST: DIST, AUDIT_API: API, SCORE_ONLY: parts.map(k => SCORE[k]).join(), SCORE_BASE: '', SCORE_LABEL: 'This build' } });
   const rows = new Map((run.stdout || '').split('\n').map(l => /^\| (.+?) \| (.+) \|$/.exec(l)).filter(Boolean).map(m => [m[1], m[2]]));
-  ok(run.status === 0 && rows.size > 8, `the scoreboard ran (${rows.size} rows${run.status ? `, ${(run.stderr || '').split('\n').slice(-3).join(' ').slice(0, 200)}` : ''}) [score]`);
-  const home = /^([\d.]+) screens, (\d+) controls, (\d+) words$/.exec(rows.get('Home: everything') || '') || [];
-  ok(Number(home[1]) <= 1.3, `Home with everything on is at most 1.3 screens (${home[1]}) [score]`);
-  ok(Number(home[2]) <= 15, `and at most 15 controls (${home[2]}) [score]`);
-  ok(Number(home[3]) <= 85, `and at most 85 words (${home[3]}) [score]`);
-  for (const who of ['everything', 'damian', 'sharon']) ok(/^Yes\b/.test(rows.get(`Needs them, no scrolling: ${who}`) || ''), `what needs them first is visible without scrolling: ${who} (${rows.get(`Needs them, no scrolling: ${who}`)}) [score]`);
-  const most = (k) => Number(/^\d+/.exec(rows.get(k) || '')?.[0] ?? NaN);
-  ok(most('Filled buttons, the most on a screen') === 1, `one filled button at most on every client screen (${rows.get('Filled buttons, the most on a screen')}) [score]`);
-  ok(most('Tips, the most on a screen') <= 1, `one tip at most on every client screen (${rows.get('Tips, the most on a screen')}) [score]`);
-  for (const [k, n] of [['The pay sheet', 1], ['A message to Rob', 1], ['The first post to review', 2], ['Their logo file', 2]]) { const v = rows.get(`Taps to: ${k}`) || 'no row'; ok(Number(/^\d+/.exec(v)?.[0] ?? NaN) <= n && !/after a scroll/.test(v), `${k}: ${n} tap${n > 1 ? 's' : ''} at most, no scroll (${v}) [score]`); }
+  ok(run.status === 0 && rows.size > parts.length, `the scoreboard ran (${rows.size} rows${run.status ? `, ${(run.stderr || '').split('\n').slice(-3).join(' ').slice(0, 200)}` : ''}) [score]`);
+  if (doing('home')) {
+    const home = /^([\d.]+) screens, (\d+) controls, (\d+) words$/.exec(rows.get('Home: everything') || '') || [];
+    ok(Number(home[1]) <= 1.3, `Home with everything on is at most 1.3 screens (${home[1]}) [score]`);
+    ok(Number(home[2]) <= 15, `and at most 15 controls (${home[2]}) [score]`);
+    ok(Number(home[3]) <= 85, `and at most 85 words (${home[3]}) [score]`);
+    for (const who of ['everything', 'damian', 'sharon']) ok(/^Yes\b/.test(rows.get(`Needs them, no scrolling: ${who}`) || ''), `what needs them first is visible without scrolling: ${who} (${rows.get(`Needs them, no scrolling: ${who}`)}) [score]`);
+  }
+  if (doing('screens')) {
+    const most = (k) => Number(/^\d+/.exec(rows.get(k) || '')?.[0] ?? NaN);
+    ok(most('Filled buttons, the most on a screen') === 1, `one filled button at most on every client screen (${rows.get('Filled buttons, the most on a screen')}) [score]`);
+    ok(most('Tips, the most on a screen') <= 1, `one tip at most on every client screen (${rows.get('Tips, the most on a screen')}) [score]`);
+  }
+  if (doing('taps')) for (const [k, n] of [['The pay sheet', 1], ['A message to Rob', 1], ['The first post to review', 2], ['Their logo file', 2]]) { const v = rows.get(`Taps to: ${k}`) || 'no row'; ok(Number(/^\d+/.exec(v)?.[0] ?? NaN) <= n && !/after a scroll/.test(v), `${k}: ${n} tap${n > 1 ? 's' : ''} at most, no scroll (${v}) [score]`); }
 }
 
 if (!doing('back') && !doing('map') && !doing('tight')) done();
