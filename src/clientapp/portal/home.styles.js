@@ -1,13 +1,17 @@
-/* The portal revamp 2's home styles (docs/PORTAL-REVAMP-DECISIONS.md). --v-* tokens only, dark only, read under .pa-root.
+/* Home and what opens over it (portal next, docs/portal-approved/SPEC.md sections 3 to 5; the grid is portal revamp 2's). --v-* tokens
+ * only, dark only, read under .pa-root, or under .pa-sheet for what is portaled to the body. What they read or tap is --v-text-md,
+ * supporting text --v-text-sm, dates --v-text-xs.
  *
  *   .pa-grid       Home and every layout Rob built: one column on a phone and a tablet, three on a computer (1024 and up)
  *   .pa-gi         one grid item (a card, or a block with its tip), data-span 1, 2 or 3 from its type (blockSpan), never by hand;
  *                  packed dense, so a one column card fills a hole a wider one left before it
- *   .pa-hero       what needs her: the count at 44px, the top item, one button, the rest as rows; filled with the business colour
- *                  only where white reads on it (data-primary="brand" on the root, data-fill="brand" on Home's), else the raised
- *                  card with a 4px accent bar
+ *   .hm            the approved Home on that grid: the next thing, the small cards (.hm-side, to its right on a computer), Latest
+ *   .nx .cu .sts   the next thing card, the caught up card, the small cards (.st)
+ *   .hm-t .nlist   Needs you: the list, then the task cards
+ *   .ap- .dn       the Approve and the Task screen's heading and picture, and the Done screen
+ *   .pa-hero       the raised card with the 4px accent bar: the next thing, and what waits on a page Rob built
  *
- * The grid never animates on its own: the screen arrives as one piece (PortalApp's Reveal), so nothing here moves. */
+ * Nothing here moves on its own: the screen arrives as one piece (PortalApp's Reveal). */
 export const homeStyles = `
   .pa-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--v-space-4); }
   .pa-lead-grid { margin-bottom: var(--v-space-4); }
@@ -24,47 +28,94 @@ export const homeStyles = `
 
   /* The hero. */
   .pa-hero { overflow: hidden; }
-  .pa-root .v-card.pa-hero { background: var(--v-surface-2); } /* raised one step above the other cards; the brand fill below replaces it */
+  .pa-root .v-card.pa-hero { background: var(--v-surface-2); } /* raised one step above the other cards */
   .pa-hero::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 4px; background: var(--pa-accent); }
   .pa-hero-eyebrow { margin: 0; font-size: var(--v-text-sm); line-height: var(--v-lh-sm); font-weight: var(--v-weight-semibold); color: var(--v-text-2); }
   .pa-hero-count { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--v-space-2); font-size: var(--v-text-lg); line-height: var(--v-lh-lg); font-weight: var(--v-weight-semibold); color: var(--v-text); }
   .pa-hero .pa-count.pa-hero-n { min-width: 0; height: auto; padding: 0; border-radius: 0; background: none; color: inherit; text-align: left;
     font-family: var(--v-font-display); font-size: 44px; line-height: 48px; font-weight: var(--v-weight-bold); letter-spacing: -0.02em; font-variant-numeric: tabular-nums slashed-zero; }
-  .pa-hero-top { display: grid; gap: var(--v-space-1); }
-  .pa-hero-title { margin: 0; font-size: var(--v-text-lg); line-height: var(--v-lh-lg); font-weight: var(--v-weight-semibold); overflow-wrap: anywhere; }
-  .pa-hero-meta { margin: 0; color: var(--v-text-2); font-size: var(--v-text-sm); line-height: var(--v-lh-sm); }
-  .pa-hero-act { display: flex; margin-top: var(--v-space-3); }
-  .pa-hero-act .v-btn { flex: 1 1 auto; }
-  @media (min-width: 768px) { .pa-hero-act .v-btn { flex: 0 1 auto; } }
   .pa-hero .pa-need-top { padding: 0; border-radius: 0; background: none; }
-  .pa-hero-rows .pa-next { padding: 0; }
   /* Urgency is in the words (Past due); the colour only backs it up. */
-  .pa-root .is-late { color: var(--v-status-danger-text); font-weight: var(--v-weight-semibold); }
-  /* Filled with the business colour: white words (brandPrimary checked white at 4.5:1), the one primary white with ink words, a
-     secondary drawn as a white outline, no accent bar. */
-  .pa-root[data-primary='brand'] .pa-hero[data-fill='brand'] { background: var(--pa-primary); color: var(--v-text-on-red); }
-  .pa-root[data-primary='brand'] .pa-hero[data-fill='brand']::before { display: none; }
-  .pa-root[data-primary='brand'] .pa-hero[data-fill='brand'] :is(.pa-hero-count, .pa-hero-eyebrow, .pa-hero-meta, .pa-hero-title, .pa-next-title, .pa-row-title, .pa-row-line, .pa-line, .pa-chev, .is-late) { color: var(--v-text-on-red); }
-  .pa-root[data-primary='brand'] .pa-col .pa-hero[data-fill='brand'] .v-btn--primary:not(.pa-msg),
-  .pa-root[data-primary='brand'] .pa-col .pa-hero[data-fill='brand'] .v-btn--primary:not(.pa-msg):hover:not(:disabled) { background: var(--v-text); border-color: var(--v-text); color: var(--v-text-inverse); }
-  .pa-root[data-primary='brand'] .pa-col .pa-hero[data-fill='brand'] .v-btn--secondary,
-  .pa-root[data-primary='brand'] .pa-col .pa-hero[data-fill='brand'] .v-btn--secondary:hover:not(:disabled) { background: transparent; border-color: var(--v-text-on-red); color: var(--v-text-on-red); }
-  .pa-root[data-primary='brand'] .pa-hero[data-fill='brand'] .v-btn:focus-visible { outline-color: var(--v-text-on-red); }
-
+  .pa-root .is-late, .pa-sheet .is-late { color: var(--v-status-danger-text); font-weight: var(--v-weight-semibold); }
   /* The next call: the date and time big, what it runs on under it. */
   .pa-call-when { margin: 0; font-family: var(--v-font-display); font-size: var(--v-text-2xl); line-height: var(--v-lh-2xl); letter-spacing: var(--v-ls-2xl); font-weight: var(--v-weight-bold); font-variant-numeric: tabular-nums slashed-zero; overflow-wrap: anywhere; }
   .pa-call .pa-meet-biz { margin-bottom: calc(var(--v-space-2) * -1); }
 
-  /* Money: what she paid big, what is due under it. */
-  .pa-fig { display: grid; gap: 2px; }
-  .pa-strong { color: var(--v-text); font-weight: var(--v-weight-semibold); }
-
-  /* The project: the segmented bar, the step she is on, Step n of m. */
-  .pa-proj-words { display: grid; gap: 2px; }
-  .pa-proj-now-h { margin: 0; font-size: var(--v-text-lg); line-height: var(--v-lh-lg); font-weight: var(--v-weight-semibold); overflow-wrap: anywhere; }
-
   /* Steps: the bar in the accent. */
   .pa-steps-bar .pa-step.is-done .pa-step-seg { background: var(--pa-accent); }
+
+  /* What they read or tap on these screens and in the sheets: 17, and 15 under it. */
+  .pa-root :is(.hm, .hm-t, .dn) .pa-row-title, .pa-sheet .pa-row-title, .pa-sheet .fm-opt-text { font-size: var(--v-text-md); line-height: var(--v-lh-md); }
+  .pa-root :is(.hm, .hm-t, .dn) .pa-row-line, .pa-sheet .pa-row-line { font-size: var(--v-text-sm); line-height: var(--v-lh-sm); }
+  .pa-root :is(.hm, .hm-t, .dn) .pa-sec, .pa-root .pa-sec.hm-t { padding: var(--v-space-4); }
+  .pa-root .lead { margin: 0; font-size: var(--v-text-md); line-height: var(--v-lh-md); color: var(--v-text-2); text-wrap: pretty; overflow-wrap: anywhere; }
+  .pa-root .lead.is-late { color: var(--v-status-danger-text); }
+  .pa-root .big-t { margin: 0; font-family: var(--v-font-display); font-size: var(--v-text-2xl); line-height: var(--v-lh-2xl); letter-spacing: var(--v-ls-2xl); font-weight: var(--v-weight-bold); color: var(--v-text); text-wrap: balance; overflow-wrap: anywhere; }
+  .pa-root .big-t:focus { outline: none; } /* it only takes the reader's place on Done, never a tap */
+  /* A quiet link in words: 44px tall, underlined, as far right as its card's edge. */
+  .pa-root .qlink { appearance: none; border: 0; background: none; padding: 0; min-height: var(--v-tap); min-width: var(--v-tap); color: var(--v-text-2); font: inherit; font-size: var(--v-text-sm); line-height: var(--v-lh-sm); font-weight: var(--v-weight-semibold); text-align: left; cursor: pointer;
+    text-decoration: underline; text-decoration-color: var(--v-border-strong); text-underline-offset: 4px; border-radius: var(--v-radius-sm); }
+  .pa-root .qlink:hover { color: var(--v-text); }
+  .pa-root .qlink:focus-visible { outline: 2px solid var(--v-border-focus); outline-offset: 2px; }
+  .pa-root .qlink--end { margin: calc(var(--v-space-3) * -1) 0; text-align: right; }
+  .stackb { display: grid; gap: var(--v-space-2); }
+
+  /* The next thing: what it is and why it is first, one filled button, and the way to the rest. */
+  .pa-root .nx { gap: 0; }
+  .nx-top { display: flex; align-items: center; gap: var(--v-space-3); min-height: 36px; }
+  .nx-k { margin: 0; flex: 1 1 auto; min-width: 0; font-size: var(--v-text-sm); line-height: var(--v-lh-sm); font-weight: var(--v-weight-semibold); color: var(--v-text-2); overflow-wrap: anywhere; }
+  .nx-own { margin-top: var(--v-space-3); }
+  .nx-b { display: grid; gap: var(--v-space-1); margin: var(--v-space-4) 0 var(--v-space-5); }
+  .nx-t { margin: 0; font-family: var(--v-font-display); font-size: var(--v-text-xl); line-height: var(--v-lh-xl); letter-spacing: var(--v-ls-xl); font-weight: var(--v-weight-bold); color: var(--v-text); text-wrap: balance; overflow-wrap: anywhere; }
+  .nx .nx-t { font-size: var(--v-text-2xl); line-height: var(--v-lh-2xl); letter-spacing: var(--v-ls-2xl); }
+  .nx-s { margin: 0; font-size: var(--v-text-md); line-height: var(--v-lh-md); font-weight: var(--v-weight-semibold); }
+  .pa-root .nx-more { margin-top: var(--v-space-2); min-height: 52px; }
+  .nx-pad { display: block; height: var(--v-space-3); }
+
+  /* Nothing waits. */
+  .cu { display: flex; align-items: flex-start; gap: var(--v-space-4); }
+  .cu > div { min-width: 0; }
+  .pa-root .pa-ftile.cu-i { width: 44px; height: 44px; border-radius: 14px; }
+  .cu .pa-line { margin-top: var(--v-space-1); }
+
+  /* The small cards: two side by side, a lone or an odd one the whole width. The whole card is its one button. */
+  .sts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--v-space-3); }
+  .pa-root .st { display: grid; align-content: start; gap: 2px; width: 100%; min-width: 0; min-height: 104px; }
+  .st--w, .sts > .st:only-child, .sts > .st--w + .st:last-child, .sts:not(:has(> .st--w)) > .st:nth-child(3) { grid-column: 1 / -1; }
+  .st > * { min-width: 0; overflow-wrap: anywhere; }
+  .st-k { display: flex; align-items: center; gap: var(--v-space-2); margin-bottom: var(--v-space-2); color: var(--v-text-2); font-size: var(--v-text-sm); line-height: var(--v-lh-sm); font-weight: var(--v-weight-medium); }
+  .st-v { font-size: var(--v-text-md); line-height: var(--v-lh-md); font-weight: var(--v-weight-bold); }
+  .st-l { font-size: var(--v-text-sm); line-height: var(--v-lh-sm); color: var(--v-text-2); }
+  .st-seg { display: block; margin: var(--v-space-2) 0 6px; }
+
+  /* Latest from me, and the whole list of it. */
+  .lt { display: grid; gap: var(--v-space-4); }
+  .lt-t { margin: 0; font-size: var(--v-text-md); line-height: var(--v-lh-md); text-wrap: pretty; overflow-wrap: anywhere; }
+  .lt-at { margin: 0; font-size: var(--v-text-xs); line-height: var(--v-lh-xs); color: var(--v-text-3); }
+  .pa-root .hm-t .pa-feed-text { font-size: var(--v-text-md); line-height: var(--v-lh-md); }
+
+  /* Home's own spacing, and Needs you's rows. */
+  .pa-root .hm, .pa-root .hm > .pa-gi { gap: var(--v-space-4); }
+  .pa-root .nlist .nrow { min-height: 68px; }
+
+  /* What an approval and a task are, and the picture at its own shape: a 16 by 10 place holds it until it is there. */
+  .ap-h { display: grid; gap: var(--v-space-2); }
+  .pa-root .ap-art { margin: 0; border-radius: 20px; overflow: hidden; background: var(--v-surface-1); aspect-ratio: 16 / 10; }
+  .pa-root .ap-art.is-in { aspect-ratio: auto; }
+  .ap-art img { display: block; position: static; width: 100%; height: auto; }
+
+  /* Done. */
+  .pa-root .dn { padding-top: 48px; }
+  .dn-h { display: grid; justify-items: start; gap: var(--v-space-2); margin-bottom: var(--v-space-3); }
+  .dn-i { width: 64px; height: 64px; margin-bottom: var(--v-space-3); border-radius: 20px; display: grid; place-items: center; background: var(--v-status-booked-soft); color: var(--v-status-booked-text); }
+  .pingrow { display: flex; align-items: center; gap: var(--v-space-3); }
+
+  /* Our call: the time and what it runs on as one thing; the open times under their line. */
+  .cl-when { display: grid; gap: var(--v-space-1); }
+  .cl-times { display: grid; gap: var(--v-space-3); }
+
+  /* The sheets: one button the whole width at the foot, on a computer as on a phone. */
+  .v-sheet.pa-sheet .v-sheet-foot > .v-btn { flex: 1 1 auto; }
 
   /* A business card: its tile and the arrow on top, the name and status, then what waits there in words. */
   .v-card.pa-biz { grid-template-columns: auto 1fr auto; grid-template-areas: 'badge . go' 'text text text' 'pill pill pill'; align-items: start; gap: var(--v-space-3); padding: var(--pa-edge); min-height: 0; }
@@ -82,5 +133,9 @@ export const homeStyles = `
     .pa-gi[data-span='2'] { grid-column: span 2; }
     .pa-gi[data-span='3'] { grid-column: 1 / -1; }
     .pa-grid .pa-bizlist { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+    /* Home: the small cards stand beside the next thing and Latest from me, whatever each one's height. */
+    .pa-root .hm { grid-template-rows: auto 1fr; }
+    .hm > .hm-side { grid-column: 3; grid-row: 1 / span 2; }
+    .pa-root .dn { padding-top: var(--v-space-4); }
   }
 `;

@@ -15,7 +15,8 @@ import { cameFromMain, useOpenNeed } from './NextThing';
  *   DoneScreen({ title, line, icon, onHome })   title is what happened ("Approved. I'll take it from here."); line is what comes
  *                                               next, or ''; icon is the kit's name, a check by default; onHome replaces Back to
  *                                               Home's own way when a screen has a better one
- *   fresh     the portal was read again already (a payment is told by that very read), so this does not ask again
+ *   fresh     the portal was read again already (a payment is told by that very read), so this does not read it again
+ *   ask       false for a tick, which is not one of the moments that ask about pings (an approve, a payment, a send)
  *   children  a second thing to do that belongs to what just happened (Paste it on Google), above Back to Home
  *
  * It draws in the place of the screen that finished, so that screen's own path stays, and it reads the portal again as it opens: the
@@ -47,14 +48,14 @@ function PingCard() {
   );
 }
 
-export default function DoneScreen({ title, line = '', icon = 'Check', onHome, fresh = false, children = null }) {
+export default function DoneScreen({ title, line = '', icon = 'Check', onHome, fresh = false, ask = true, children = null }) {
   const { needs, go, goApp, reload, setTitle, readOnly } = usePortal();
   const open = useOpenNeed();
   const { pathname } = useLocation();
-  const [first] = useState(() => !readOnly && !asked()); // decided once, so the card does not go the moment it is marked
+  const [first] = useState(() => ask && !readOnly && !asked()); // decided once, so the card does not go the moment it is marked
   const head = useRef(null);
   const again = useRef(reload); again.current = reload;
-  useEffect(() => { setTitle(C.done); window.scrollTo(0, 0); head.current?.focus({ preventScroll: true }); }, [setTitle]);
+  useEffect(() => { setTitle(C.done); window.scrollTo(0, 0); head.current?.focus({ preventScroll: true }); return () => setTitle(''); }, [setTitle]); // Undo on a task puts its own title back
   useEffect(() => { if (!fresh) again.current(); }, [fresh]);
   const here = (n) => { const p = needPath(n); return !!p && p !== '/needs' && pathname.endsWith(p) && !(p === '/review' && pathname.endsWith('/posts/review')); };
   const next = (needs || []).find(n => !here(n)) || null;

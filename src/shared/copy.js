@@ -802,9 +802,9 @@ export const COPY = {
       noTimes: 'No open times this week.', noTimesLine: "Message me and I'll find one.", timesFailed: 'I could not load my open times.', timesFailedLine: 'Check your connection and try again.',
       openTimes: 'Open times', bookingPage: 'Open my booking page',
       /* The sheets. */
-      readEvery: 'I read every one myself', sent: 'Sent. I read every one.', changeFollow: 'Sent. Follow it on the Project page.', hintOf: (n, max) => `${n} of ${max}.`,
+      readEvery: 'I read every one myself', sent: 'Sent. I read every one.', changeFollow: 'Sent. Follow it on the Project page.', hintOf: (n, max) => `${n} of ${max}.`, tooLong: (n) => `${n} letter${n === 1 ? '' : 's'} too long for this one. Shorten it a little.`,
       noPay: 'No way to pay here yet.', noPayLine: "Message me and I'll send you a link.",
-      addedForMe: 'Added. It is on my list.',
+      addedForMe: 'Added. It is on my list.', taskHelp: 'I see the ones for me on my list.', workingOn: "What I'm working on",
     },
 
     /* Portal next: Project, Money, Files, You and what You opens. */

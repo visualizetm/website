@@ -72,7 +72,7 @@ export function MyTasks({ list, label, onTicked, onLeft }) {
 /** What I am on, read only: a circle (filled when done), the task, where it stands, and You added this on the ones she gave me. */
 export function RobTasks({ list }) {
   return (
-    <ul className="pa-list" aria-label={T.robHeading}>
+    <ul className="pa-list" aria-label={N.workingOn}>
       {list.map(t => (
         <li key={t.id} className={`tk-rob${t.state === 'done' ? ' is-done' : ''}`} data-state={t.state}>
           <span className="tk-dot" aria-hidden="true" />
@@ -113,7 +113,7 @@ export default function TaskCards() {
       </Card>
       {tasks.rob.length > 0 && (
         <Card as="section" className="pa-sec" aria-labelledby="tk-rob-h" data-portal="rob-tasks">
-          <div className="pa-sec-head"><h2 className="pa-sec-h" id="tk-rob-h">{T.robHeading}</h2></div>
+          <div className="pa-sec-head"><h2 className="pa-sec-h" id="tk-rob-h">{N.workingOn}</h2></div>
           <RobTasks list={tasks.rob} />
         </Card>
       )}

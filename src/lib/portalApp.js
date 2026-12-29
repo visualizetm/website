@@ -403,6 +403,17 @@ export function doingLine(progress, revisions) {
   return DOING.has(stage) && line ? `${line}.` : '';
 }
 
+/** The line under the amount on the Pay sheet: "Payment 3 of 6. Due today.", "Deposit. Was due Sun, Dec 20.", or only its name. A
+ *  day behind them is said whole, and the money owed on a day that is not known is "Past due" only when the server says so. */
+export function payLine(pay, todayKey = '') {
+  if (!pay) return '';
+  const day = dayWords(pay.due);
+  const due = String(pay.due || '').slice(0, 10);
+  const days = day && dayWords(todayKey) ? Math.round((Date.parse(due) - Date.parse(String(todayKey).slice(0, 10))) / 864e5) : NaN;
+  const late = Number.isNaN(days) || days === 0 ? !!pay.pastDue : days < 0;
+  const when = !day ? (late ? 'Past due' : '') : late ? `Was due ${days === 0 ? 'today' : day}` : days === 0 ? 'Due today' : days === 1 ? 'Due tomorrow' : `Due ${day}`;
+  return [payName(pay), when].filter(Boolean).map(t => `${t}.`).join(' ');
+}
 /** What a payment that just landed was, on a plan only: "That's 3 of 6.", and on the last one "That's all 6." */
 export function paidLine(pay) {
   const n = Number(pay?.n); const of = Number(pay?.of);
