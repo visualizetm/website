@@ -23,7 +23,7 @@ function Artwork({ url, alt }) {
   const href = safeHref(url);
   if (!href) return null;
   if (!isImageUrl(href) || state === 'failed') return <RowLink href={href} className="pa-trow ap-open" icon="Image01" title={C.openArtwork} line={C.newTab} trailing={<Icon icon="LinkExternal01" size="var(--v-icon-sm)" />} />;
-  return <figure className={`pa-art ap-art${state === 'in' ? ' is-in' : ''}`} aria-busy={state === 'loading' || undefined}><img src={href} alt={alt} decoding="async" onLoad={() => setState('in')} onError={() => setState('failed')} /></figure>;
+  return <figure className={`pa-art ap-art img-fit${state === 'in' ? ' is-in' : ''}`} aria-busy={state === 'loading' || undefined}><img src={href} alt={alt} decoding="async" onLoad={() => setState('in')} onError={() => setState('failed')} /></figure>;
 }
 
 export default function Approve({ id }) {

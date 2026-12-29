@@ -17,7 +17,7 @@
  *   AUDIT_BASE=http://127.0.0.1:4330 PW_CHROME=/opt/pw-browsers/chromium node scripts/portal-switcher-test.mjs
  *   SWITCH_SHOTS=<dir> saves the screens. */
 import { chromium } from 'playwright-core';
-import { mockRoutes, appSignIn, acctDb, PORTAL_ACCT_TOKEN } from './audit-fixtures.mjs';
+import { mockRoutes, appSignIn, acctDb, acctRead, PORTAL_ACCT_TOKEN } from './audit-fixtures.mjs';
 import { needsLine } from '../src/shared/portalNeeds.js';
 import { blockSpan, splitMoney, homeLine, crumbOf, needsCountOf } from '../src/lib/portalApp.js';
 
@@ -61,7 +61,11 @@ ok(homeLine(0) === "You're all caught up." && homeLine(3) === "Here's what needs
 ok(needsCountOf({ account: { needs: [1, 2, 3] } }, {}) === 3 && needsCountOf({}, { pay: { amountText: '$5' } }) === 1 && needsCountOf({}, {}) === 0, 'needsCountOf: Main pools its needs, a business counts its Next up');
 
 const browser = await chromium.launch({ executablePath: EXE, args: ['--no-sandbox'] });
-async function session(width, { shownL41 = true, side } = {}) {
+/* A Main page Rob changed: the start (the next thing and the businesses) and a call card he added himself, so all three widths are on
+   the page. The start alone has no call card since portal next. */
+const mainBlock = (id, type, ref = '') => ({ id, type, title: '', text: '', label: '', action: '', url: '', ref });
+const ROBS_MAIN = { tabs: [{ id: 'main', name: 'Home', icon: 'home', blocks: [mainBlock('m-needs', 'needs'), mainBlock('m-businesses', 'businesses'), mainBlock('rob-call', 'card', 'meetings')] }] };
+async function session(width, { shownL41 = true, side, mainLayout = null } = {}) {
   const ctx = await browser.newContext({ viewport: { width, height: width < 768 ? 844 : 900 }, hasTouch: width < 768, serviceWorkers: 'block', deviceScaleFactor: SHOTS ? 2 : 1 });
   const page = await ctx.newPage();
   page.setDefaultTimeout(4000);
@@ -69,6 +73,7 @@ async function session(width, { shownL41 = true, side } = {}) {
   await mockRoutes(page); // resets Sharon's account fresh for the page, so the shown switch goes after it
   const l41 = acctDb().find(l => l._id === 'L41');
   if (l41) l41.portal.shown = shownL41;
+  if (mainLayout) acctDb().find(l => l._id === 'L40').portal.main.layout = JSON.parse(JSON.stringify(mainLayout));
   await appSignIn(page, PORTAL_ACCT_TOKEN, BASE);
   const errors = []; page.on('pageerror', (e) => errors.push(String(e)));
   return { ctx, page, errors };
@@ -79,7 +84,7 @@ const sel = { button: '[data-switcher="button"]', menu: '[data-switcher="menu"]'
 for (const width of [390, 1440]) {
   const desk = width >= 1024;
   console.log(`\n# ${width}px`);
-  const { ctx, page: p, errors } = await session(width);
+  const { ctx, page: p, errors } = await session(width, { mainLayout: ROBS_MAIN });
   await go(p, '/app');
   await ready(p, 'main');
   const btn = p.locator(`${sel.button}:visible`);
@@ -108,7 +113,8 @@ for (const width of [390, 1440]) {
   const checked = await items.evaluateAll(els => els.map(e => e.getAttribute('aria-checked')));
   ok(checked.join() === 'true,false,false', `only All businesses is checked on Main (${checked.join()}) [switcher]`);
   const waiting = (await items.allInnerTexts().catch(() => [])).slice(1).reduce((n, t) => n + (Number((/(\d+)\s*$/.exec(t.trim()) || [])[1]) || 0), 0);
-  ok(/2/.test(await text(items.nth(1))) && /1/.test(await text(items.nth(2))), 'each business shows its Needs you count [switcher]');
+  const counts = (await acctRead('')).account.businesses.map(b => b.needsCount); const said = (await Promise.all([1, 2].map(i => text(items.nth(i))))).map(t => Number((/(\d+)\s*$/.exec(t.trim()) || [])[1]));
+  ok(counts.join() === '4,3' && said.join() === counts.join(), `each business shows its own Needs you count (${said.join(' and ')}) [switcher]`);
   await shot(p, 'open', width);
   /* Keyboard: ArrowDown moves focus through the items. */
   await items.first().focus().catch(() => {});
@@ -138,8 +144,10 @@ for (const width of [390, 1440]) {
   await click(p.locator(`${sel.menu}:visible [data-biz="all"]`));
   await ready(p, 'main');
   ok(/\/app\/?$/.test(p.url()) && /All businesses/.test(await text(p.locator(`${sel.button}:visible`))), `All businesses goes back to the root (${p.url().replace(BASE, '')}) [switcher]`);
-  /* The frame: one h1, the greeting with one line under it. Portal next: the line says how many things wait, the switcher's counts added up. */
-  ok(await count(p.locator('.pa-root h1:visible')) === 1 && /Hi Sharon/.test(await text(p.locator('.pa-root h1:visible'))) && waiting > 0 && (await text(p.locator('.pa-root .pa-status'))).trim() === needsLine(waiting), `one h1, the greeting, and "${needsLine(waiting)}" under it (${(await text(p.locator('.pa-root .pa-status'))).trim()}) [frame]`);
+  /* The frame: one h1, the greeting with one line under it: Rob's own line for the account while he has one (docs/PORTAL-DESIGN.md),
+     else how many things wait, the switcher's counts added up (checked at the end, with his line taken away). */
+  const intro = acctDb().find(l => l._id === 'L40').portal.main.intro;
+  ok(await count(p.locator('.pa-root h1:visible')) === 1 && /Hi Sharon/.test(await text(p.locator('.pa-root h1:visible'))) && intro && (await text(p.locator('.pa-root .pa-status'))).trim() === intro, `one h1, the greeting, and Rob's own line for the account under it (${(await text(p.locator('.pa-root .pa-status'))).trim()}) [frame]`);
   const h1 = await p.locator('.pa-root h1:visible').first().evaluate(el => parseFloat(getComputedStyle(el).fontSize)).catch(() => 0);
   ok(h1 === (desk ? 34 : 30), `the page title at ${desk ? 34 : 30} (${h1}) [frame]`);
   if (desk) {
@@ -165,6 +173,9 @@ for (const width of [390, 1440]) {
   const wraps = await wrappedLabels(p);
   ok(wraps.length === 0, `every button label on one line (${wraps.join(' | ')}) [polish]`);
   ok(!(await overflowX(p)), 'no sideways scroll on Main [polish]');
+  acctDb().find(l => l._id === 'L40').portal.main.intro = '';
+  await go(p, '/app'); await ready(p, 'main');
+  ok(waiting > 0 && (await text(p.locator('.pa-root .pa-status'))).trim() === needsLine(waiting), `with no line of his, "${needsLine(waiting)}" is under the greeting (${(await text(p.locator('.pa-root .pa-status'))).trim()}) [frame]`);
   await go(p, '/app/b/L41');
   await ready(p, 'business');
   const wraps2 = await wrappedLabels(p);

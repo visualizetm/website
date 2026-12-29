@@ -404,6 +404,17 @@ console.log('\n11. links, pushes and Rob\'s previews (milestone 5)');
   ok(aloneSet.plannerLink === 'https://app.visualizeclients.com/planner' && !JSON.stringify(aloneSet).includes(PLANNER_ONLY), 'and a planner with no portal is the planner, no token', 'email-no-token');
   ok(portalMods.portalPath(L()) === 'https://app.visualizeclients.com/' && portalMods.plannerLink(L()) === '/posts', "the way back is the panel's home and the portal's planner card is the app's own /posts, no token");
   ok(plannerPush.SITE === 'https://app.visualizeclients.com', 'the planner pushes open the app host');
+  /* An email about a business linked under this client: the link opens at the code door, and the business's own old token never rides in it. */
+  {
+    const OWN = 'lnkdTESTtoken0123456789abcd'; const biz = { _id: '507f1f77bcf86cd7994390b1', business: 'Linked Co', portal: { homeId: LEAD, shown: true, token: OWN } };
+    _stores.call_leads.push(biz);
+    const set = resolveVars({ lead: biz, home: L() }).portalLink; const code = L().portal.code; delete L().portal.code;
+    const setup = resolveVars({ lead: biz, home: L() }).portalLink; L().portal.code = code;
+    const token = (new URL(setup).pathname.match(/^\/c\/([A-Za-z0-9_-]+)$/) || [])[1];
+    const [own, theirs] = [keep(await app('GET', 'token', { query: { token: OWN }, ip: freshIp() })), keep(await app('GET', 'token', { query: { token }, ip: freshIp() }))];
+    ok(set === `https://app.visualizeclients.com/b/${biz._id}` && setup === `https://app.visualizeclients.com/c/${PORTAL}?next=%2Fb%2F${biz._id}` && theirs._status === 200 && own._status !== 200, `an email about a linked business opens its page under its home's sign in; its own token opens nothing (${own._status}, ${theirs._status})`, 'email-linked');
+    _stores.call_leads = _stores.call_leads.filter(l => l !== biz);
+  }
   /* Rob's previews: the exact answer of the client's door, read by the admin, stamping nothing, never a client cookie. */
   const ck = cookieOf(await app('POST', 'signin', { body: { token: PORTAL, code: '4831' }, ip: freshIp() }));
   const own = keep(await call(portalDoor, 'GET', { cookie: ck }));

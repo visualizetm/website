@@ -843,6 +843,25 @@ export async function runEmail(apiSrc = path.join(repoRoot, 'api'), srcSrc = pat
       _stores.call_leads.find(l => l._id === HOME).deleted = true;
       r = await month();
       ok(r._json.available === false, 'a deleted home is no home', 'planner-home');
+      /* {{portalLink}} on a linked business: the account's app on that business's page, never a token of the business's own, which opens nothing. */
+      const plain = () => admin('preview', 'POST', { templateId: 'custom', recordId: LEAD });
+      const home = () => _stores.call_leads.find(l => l._id === HOME);
+      const hrefs = (x) => [...String(x._json.html || '').matchAll(/href="([^"]+)"/g)].map(m => m[1]).filter(h => h.startsWith(APP));
+      lead().portal = { homeId: HOME, shown: true, token: 'ownnTESTtoken0123456789ab' };
+      r = await plain();
+      ok(r._status === 200 && hrefs(r).length === 0 && !/ownnTESTtoken/.test(dump(r._json)), 'a linked business whose home is gone has no portal link, and its own token is not one', 'portal-linked');
+      delete home().deleted; delete home().portal.code;
+      r = await plain();
+      ok(r._status === 200 && hrefs(r).join() === `${APP}/c/homeTESTtoken0123456789ab?next=%2Fb%2F${LEAD}` && !/ownnTESTtoken/.test(dump(r._json)), `the portal link of a linked business is its home's setup link, then its own page (${hrefs(r).join()})`, 'portal-linked');
+      home().portal.code = { hash: 'homehash', salt: 'homesalt', version: 1 };
+      r = await plain();
+      ok(r._status === 200 && hrefs(r).join() === `${APP}/b/${LEAD}` && !/homeTESTtoken|ownnTESTtoken|homehash|homesalt/.test(dump(r._json)), `and once the home's code is set, its page with no token of either (${hrefs(r).join()})`, 'portal-linked');
+      lead().portal.shown = false;
+      r = await plain();
+      ok(r._status === 200 && hrefs(r).join() === `${APP}/`, `a business hidden from the app opens the app itself, never a page that is not there (${hrefs(r).join()})`, 'portal-linked');
+      home().portal = { code: home().portal.code };
+      r = await plain();
+      ok(r._status === 200 && hrefs(r).length === 0, 'a home with no portal is no link', 'portal-linked');
       _stores.call_leads = _stores.call_leads.filter(l => l._id !== HOME);
       delete lead().portal;
       delete lead().planner;

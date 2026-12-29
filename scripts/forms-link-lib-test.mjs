@@ -15,7 +15,7 @@ const load = (rel) => import(pathToFileURL(path.join(ROOT, rel)).href);
 const { safeNext, relOf, rememberNext, takeNext, NEXT_KEY } = await load('src/clientapp/nextPath.js');
 const { formLink, formSendLink } = await load('src/lib/formLink.js');
 const { postsPathFor } = await load('src/clientapp/oldLinks.js');
-const { plannerSendLink, postsPathOf, postsAccount } = await load('src/shared/plannerLinks.js');
+const { plannerSendLink, portalSendLink, postsPathOf, postsAccount } = await load('src/shared/plannerLinks.js');
 
 let passes = 0; let fails = 0;
 const ok = (c, m) => { if (c) { passes++; console.log(`  ok   ${m}`); } else { fails++; console.log(`  FAIL ${m}`); } };
@@ -225,6 +225,14 @@ console.log('plannerSendLink: the link a client opens their posts with');
   ok([false, undefined, 'true', 1].every(shown => plannerSendLink(lead({ portal: { homeId: HOME, shown } }), home()).url === ''), 'a business that is not shown in the app has nothing to open');
   ok(plannerSendLink(lead({ portal: { homeId: HOME, shown: true, token: PORTAL } }), null).url === '', 'a linked business never falls back to a token of its own');
   ok(plannerSendLink(lead({ portal: { homeId: HOME, shown: true, ...off } }), home()).url === '', 'nor a linked one switched off on its own portal');
+  // {{portalLink}}: the app itself, by the same rule.
+  ok(portalSendLink(lead({ portal: { token: PORTAL } })).url === `${A}/c/${PORTAL}` && portalSendLink(lead({ portal: { token: PORTAL } })).setup && portalSendLink(lead({ portal: { token: PORTAL, code: { set: true } } })).url === `${A}/` && [lead(), null, undefined, {}].every(l => portalSendLink(l).url === ''), "a client's own app: the setup link, then the app with no token, and nothing with no portal");
+  r = portalSendLink(lead({ portal: { homeId: HOME, shown: true, token: PORTAL } }), home());
+  ok(r.url === `${A}/c/${HOMETOK}?next=%2Fb%2F${BIZ}` && r.setup && safeNext(nextOf(r.url)) === `/b/${BIZ}`, "a linked business: its home's setup link, then its own page, which sign in lets through");
+  r = portalSendLink(lead({ portal: { homeId: HOME, shown: true, token: PORTAL } }), home({ code: { set: true } }));
+  ok(r.url === `${A}/b/${BIZ}` && !r.setup, "and with the home's code set: /b/:biz, no token");
+  ok([false, undefined, 'true', 1].every(shown => portalSendLink(lead({ portal: { homeId: HOME, shown } }), home()).url === `${A}/c/${HOMETOK}` && portalSendLink(lead({ portal: { homeId: HOME, shown } }), home({ code: { set: true } })).url === `${A}/`), 'one that is not shown opens the app, never a page that is not there');
+  ok([null, undefined, { ...home(), _id: 'someone-else' }, { _id: HOME, portal: {} }, { _id: HOME }].every(h => portalSendLink(lead({ portal: { homeId: HOME, shown: true, token: PORTAL } }), h).url === ''), 'and with no home to open there is no link, never a token of its own');
   ok(postsPathOf(linked) === `/b/${BIZ}/posts` && postsPathOf(lead()) === '/posts', 'postsPathOf names the screen');
   ok(postsAccount(linked, home())?._id === HOME && postsAccount(lead({ portal: { token: PORTAL } }))?._id === BIZ && postsAccount(lead()) === null && postsAccount(linked, null) === null, 'postsAccount is who signs in, or nobody when no portal shows the posts');
   const page = fs.readFileSync(path.join(ROOT, 'src/pages/AdminPlanner.jsx'), 'utf8'); const copy = fs.readFileSync(path.join(ROOT, 'src/shared/copy.js'), 'utf8');

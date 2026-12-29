@@ -5,10 +5,16 @@
  * `portal` is first sent and on { regenerate: true }; nothing here invents
  * one. The registry (src/shared/portalModules.js) is the module list. */
 import { PORTAL_MODULES, PORTAL_TEMPLATES, portalStateOf, portalUrl as sharedPortalUrl, DOCUMENT_KIND_IDS, portalCards } from '../shared/portalModules.js';
+import { portalSendLink } from '../shared/plannerLinks.js';
 
 export const portalOf = (lead) => lead?.portal || null;
 export const portalUrl = (lead) => sharedPortalUrl(lead);
 export const hasPortal = (lead) => !!portalOf(lead)?.token;
+/** The client a linked business signs in with (portal.homeId), off the records the CRM holds; null for everyone else, or when that record is gone. */
+export const portalHomeOf = (lead, leads) => { const id = String(portalOf(lead)?.homeId || ''); return id ? (Array.isArray(leads) ? leads : []).find(l => l && !l.deleted && String(l._id) === id) || null : null; };
+/** The link the portal sheet shows and its text carries: a client's own setup link; for a linked business its page in its home's app, never
+ *  a token of its own, and '' when that client has no link (portalSendLink, the rule the emails read too). */
+export const portalLinkOf = (lead, home = null) => (portalOf(lead)?.homeId ? portalSendLink(lead, home).url : portalUrl(lead));
 /** The patch that asks the server for a link (first time) or a fresh one (regenerate). */
 export const generatePortalPatch = (lead, regenerate = false) => ({ portal: { regenerate: !!regenerate } });
 /** The patch that stamps the link as sent. */
@@ -51,8 +57,7 @@ export const portalCardsNow = (lead, { projects = [], posts = [], sets = [], ord
   return portalCards(lead, projects, { profile: profile || {}, meetingLink }, { unlocked: true, ctx: { posts, sets, orders, todayKey, meeting: null } });
 };
 /** The message in my voice, the link included, naming what is in the portal right now when the cards are known. */
-export function portalMessage(lead, cards = null) {
-  const url = portalUrl(lead);
+export function portalMessage(lead, cards = null, url = portalUrl(lead)) {
   const who = String(lead?.askFor || '').trim().split(/[\s,]+/)[0];
   const summary = cards ? portalSummary(cards) : '';
   return `Hey${who ? ` ${who}` : ''}! Here's your page with me${summary ? `. ${summary}` : ': everything about your work in one place, and the quickest way to reach me.'} Save it to your home screen and it's always a tap away: ${url}`;
