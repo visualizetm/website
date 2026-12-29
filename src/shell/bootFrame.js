@@ -21,6 +21,8 @@ const val = (block, name, fallback) => {
   const m = new RegExp(`${name}:\\s*([^;]+);`).exec(block);
   return m ? m[1].trim() : fallback;
 };
+/** A dark token's value, for the other first markup this build writes (src/clientapp/appBoot.js). */
+export const tokenOf = (name) => val(darkBlock, name, '');
 // The shimmer sweep is the kit's: --v-dur-slow times four, read from the same token block.
 const SHIMMER_MS = (parseFloat(val(darkBlock, '--v-dur-slow', '320ms')) || 320) * 4;
 const NAMES = ['--v-ground', '--v-bar', '--v-surface-1', '--v-surface-2', '--v-surface-3', '--v-border', '--v-sidebar-bg', '--v-sidebar-border'];

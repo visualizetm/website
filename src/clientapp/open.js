@@ -1,3 +1,6 @@
+import { useEffect, useReducer, useRef } from 'react';
+import { normalizeBrandColor, luminance } from '../shared/color';
+
 /*
  * Opening the client app (portal next, docs/PORTAL-NEXT-PLAN-OPENING.md): the answers the page's own first script asked for.
  *
@@ -41,3 +44,45 @@ export const landed = (url) => LANDED.get(url) || null;
 export function warm(url) { if (!HELD.has(url)) hold(url, get(url)); return HELD.get(url); }
 /** Forget what was asked for and not taken: it belongs to the person who was signed in. */
 export function dropEarly() { HELD.clear(); LANDED.clear(); FLIGHT.clear(); }
+
+/*
+ * The frame: the only thing this device keeps between two opens. It is what the page looks like before anything is known, so the
+ * next open draws it at once: a first name, the business's name, initials and colours, and the menu's words. Never an amount, a
+ * post, a task, a message, a link, an id or a token. frameOf() is the whole of what may go in, readFrame() drops anything that is
+ * not in that shape, and forget() (src/clientapp/memory.js) clears it on Sign out, on a 401, on a code reset and when another
+ * person signs in. index.html reads the same key before this code is here.
+ */
+const FRAME_KEY = 'vz_app_frame';
+const word = (v, n = 60) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
+const colour = (v) => normalizeBrandColor(v).hex || '';
+const shape = (f) => {
+  const color = colour(f?.color);
+  return { v: 1, first: word(f?.first, 40), place: word(f?.place), initials: word(f?.initials, 3), color, light: !!color && luminance(color) > 0.18, brand: colour(f?.brand), main: f?.main === true, own: f?.own === true,
+    tabs: (Array.isArray(f?.tabs) ? f.tabs : []).slice(0, 6).map(t => word(t, 24)).filter(Boolean) };
+};
+/** What the next open may be drawn from. first is the name the greeting uses; main is All businesses; own says the greeting is
+ *  Rob's own words for this account, so the usual one is not drawn in their place (the words themselves are not kept). */
+export const frameOf = ({ first, place, initials, color, brand, main, own, tabs }) => shape({ first, place, initials, color, brand, main, own, tabs: (tabs || []).map(t => t?.label) });
+export function readFrame() { try { const f = JSON.parse(localStorage.getItem(FRAME_KEY) || 'null'); return f?.v === 1 ? shape(f) : null; } catch { return null; } }
+export function keepFrame(f) { try { localStorage.setItem(FRAME_KEY, JSON.stringify(f)); } catch { /* storage off: the next open waits for the door */ } }
+export function clearFrame() { try { localStorage.removeItem(FRAME_KEY); } catch { /* storage off */ } }
+
+/** What a wait looks like after this long: nothing new, then the page's own shape, then a line about the connection, then what to do. */
+export const waitPhase = (ms) => (ms < 500 ? 'quiet' : ms < 5000 ? 'skeleton' : ms < STOP_MS ? 'slow' : 'late');
+const HOLD_MS = 300; // a skeleton that shows stays this long, so it never blinks
+let opened = false; // the first wait of all began when the page did
+let lead = 0; // how long a tap already waited for this page before it was opened
+export const waited = (ms) => { lead = ms; };
+/** One wait: 'done' when nothing is pending, else waitPhase of how long it has been. `key` names the wait: a new one starts over. */
+export function useWait(pending, key = '') {
+  const [, again] = useReducer(n => n + 1, 0);
+  const w = useRef({ key: null, since: 0, drawn: 0 }).current;
+  const now = performance.now();
+  if (pending && w.key !== key) { w.key = key; w.since = opened ? now - lead : 0; w.drawn = 0; opened = true; lead = 0; }
+  if (!pending && !(w.drawn && now - w.drawn < HOLD_MS)) w.key = null;
+  const phase = w.key === null ? 'done' : waitPhase(now - w.since);
+  if (phase !== 'done' && phase !== 'quiet' && !w.drawn) w.drawn = now;
+  const next = phase === 'done' ? 0 : !pending ? HOLD_MS - (now - w.drawn) : phase === 'quiet' ? 500 - (now - w.since) : phase === 'skeleton' ? 5000 - (now - w.since) : phase === 'slow' ? STOP_MS - (now - w.since) : 0;
+  useEffect(() => { if (!next) return undefined; const t = setTimeout(again, Math.max(1, Math.ceil(next))); return () => clearTimeout(t); }, [next]);
+  return phase;
+}

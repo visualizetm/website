@@ -3,7 +3,7 @@ import { Button, ErrorState } from '../../../ui';
 import { CLIENT_COPY as COPY } from '../../../shared/clientCopy';
 import { needWords, newYorkDay } from '../../../shared/portalNeeds';
 import { safeHref } from '../../../lib/safeUrl';
-import { usePortal, ScreenSkeleton } from '../parts';
+import { usePortal, Skel } from '../parts';
 import { useTasksRead } from '../Tasks';
 import { PartFailed } from '../NextThing';
 import DoneScreen from '../DoneScreen';
@@ -41,7 +41,7 @@ export default function Task({ id }) {
 
   if (did) return <DoneScreen title={C.gotIt(String(client?.firstName || '').trim())} line={C.takeIt} ask={false} fresh />;
   if (!item) {
-    if (status === 'loading') return <ScreenSkeleton blocks={1} />;
+    if (status === 'loading') return <Skel only={1} />;
     if (status === 'failed') return <ErrorState title={T.failed} description={T.failedLine} onRetry={reload} className="pa-error" />;
     if (row) return <Gone line={C.taskDone} />;
     return needs === null ? <PartFailed /> : <Gone line={C.noTask} />;

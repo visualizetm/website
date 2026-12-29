@@ -1,6 +1,5 @@
-import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Routes, Route, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { LogoSpinner } from '../ui';
 import { appUiStyles } from '../ui/appStyles';
 import { APP_BASE, appPath } from '../lib/adminPaths';
 import { useHead } from '../marketing/useHead';
@@ -11,7 +10,7 @@ import { appStyles } from './app.styles';
 import { relOf, rememberNext, safeNext, takeNext } from './nextPath';
 import { postsPathFor, oldPickOf } from './oldLinks';
 import { forget } from './memory';
-import { landed } from './open';
+import { clearFrame, dropEarly, landed, readFrame, useWait } from './open';
 import { later } from './later';
 import { isPortalPath } from './portal/routes';
 import { useTextSize } from './textSize';
@@ -41,7 +40,9 @@ const PortalApp = later(() => import('./portal/PortalApp'));
 const Planner = later(() => import('../pages/Planner'));
 const Settings = later(() => import('./Settings'));
 const SharePage = later(() => import('./share/SharePage'));
-const Boot = () => <LogoSpinner layout="page" className="client-boot" />;
+/* The page's own first markup (src/clientapp/appBoot.js) stands over #root until something of the app is drawn: whatever draws first
+ * says so here, in the same paint. A part whose file is still on its way keeps it up. */
+const Drawn = ({ children }) => { useLayoutEffect(() => { document.documentElement.dataset.vzApp = 'done'; }, []); return children; };
 /* The portal and the planner sit in the page's one main landmark, as they did as standalone pages. */
 const InMain = ({ children }) => <main className="page-shell page-fade">{children}</main>;
 const BIZ_ID = /^[A-Za-z0-9_-]{1,64}$/;
@@ -92,55 +93,68 @@ function TokenDoor({ me, onSignedIn }) {
 }
 
 /** One business on her account: the same portal app, read through ?biz=, under /b/:biz. The door answers 404 for anything not hers. */
-function BusinessApp({ signInAgain, signedOut }) {
+function BusinessApp({ signInAgain, signedOut, ...open }) {
   const { biz = '' } = useParams();
   if (!BIZ_ID.test(biz)) return <Navigate to={appPath('/')} replace />;
-  return <PortalApp key={biz} api={`/api/portal?biz=${encodeURIComponent(biz)}`} base={appPath(`/b/${biz}`)} root={APP_BASE} hasMain onSignIn={signInAgain} settingsPath={appPath(`/b/${biz}/settings`)} onSignedOut={signedOut} />;
+  return <PortalApp key={biz} api={`/api/portal?biz=${encodeURIComponent(biz)}`} base={appPath(`/b/${biz}`)} root={APP_BASE} hasMain {...open} onSignIn={signInAgain} settingsPath={appPath(`/b/${biz}/settings`)} onSignedOut={signedOut} />;
 }
+
+/** Nothing is known on this device: nothing for half a second, then the sign in card's shape. */
+function DoorWait() { return useWait(true, 'door') === 'quiet' ? null : <Drawn><DoorSkeleton /></Drawn>; }
 
 export default function ClientApp() {
   const [me, setMe] = useState(() => (landed('/api/app/me')?.ok ? landed('/api/app/me').data : null)); // null while the door answers, then { signedIn, ... }
   const [failed, setFailed] = useState(false);
+  const [frame, setFrame] = useState(readFrame); // what this device kept of the last open: names, colours and the menu's words
   const navigate = useNavigate();
   const { pathname, search } = useLocation();
+  const frameRef = useRef(frame); frameRef.current = frame;
   const person = useRef(''); // who this page last answered, so another person never opens on what the last one read
   useTextSize(); // the phone's own text size, on <html> before the first words are painted
   useHead({ title: 'Your panel | Visualize.', description: 'Your portal and your content planner.', noindex: true });
+  /* The names on this device and what was asked for early, not what is in memory: a form's words that a 401 stopped are kept there. */
+  const dropKept = useCallback(() => { clearFrame(); dropEarly(); setFrame(null); }, []);
   const loadMe = useCallback(async () => {
     setFailed(false);
     const r = await appApi.me();
     if (!r.ok) { setFailed(true); return null; }
     const d = r.data || {};
     const now = d.signedIn ? JSON.stringify([d.firstName || '', !!d.portal, !!d.planner, d.home || '']) : '';
-    if (person.current && now && now !== person.current) forget();
+    /* Nobody is signed in (they signed out elsewhere, or the code was reset), or it is someone else: nothing of the last one stays. */
+    if (!now) dropKept();
+    else if ((person.current && now !== person.current) || (d.firstName && frameRef.current && frameRef.current.first !== d.firstName)) { forget(); setFrame(null); }
     if (now) person.current = now;
     setMe(r.data);
     return r.data;
-  }, []);
+  }, [dropKept]);
   useEffect(() => { loadMe(); }, [loadMe]);
-  const signedIn = useCallback(() => loadMe(), [loadMe]);
+  const signedIn = useCallback(() => { dropKept(); return loadMe(); }, [dropKept, loadMe]); // a new sign in never opens on the last one's name
   /* A data door answered 401: this device's session is gone (signed out elsewhere, or the code was reset). */
-  const signInAgain = useCallback(() => { forget(); rememberNext(hereNext()); setMe(m => (m ? { signedIn: false, textRob: m.textRob || '' } : m)); navigate(appPath('/'), { replace: true }); loadMe(); }, [navigate, loadMe]);
+  const signInAgain = useCallback(() => { forget(); setFrame(null); rememberNext(hereNext()); setMe(m => (m ? { signedIn: false, textRob: m.textRob || '' } : m)); navigate(appPath('/'), { replace: true }); loadMe(); }, [navigate, loadMe]);
   /* Signed out from a form (Not you? Sign out) keeps it for the right client; from Settings nothing is kept. */
-  const signedOut = useCallback(() => { forget(); rememberNext(hereNext()); setMe({ signedIn: false }); navigate(appPath('/'), { replace: true }); loadMe(); }, [navigate, loadMe]);
+  const signedOut = useCallback(() => { forget(); setFrame(null); rememberNext(hereNext()); setMe({ signedIn: false }); navigate(appPath('/'), { replace: true }); loadMe(); }, [navigate, loadMe]);
 
-  const gate = (el) => (failed && !me ? <Failed onRetry={loadMe} /> : !me ? <DoorSkeleton /> : el);
-  const portalApp = !me?.portal ? <Navigate to={appPath('/planner')} replace />
-    : <PortalApp api="/api/portal" base={APP_BASE} onSignIn={signInAgain} settingsPath={appPath('/settings')} onSignedOut={signedOut} />;
+  const rel = relOf(pathname, APP_BASE);
+  const biz = /^\/b\//.test(rel);
+  const business = <BusinessApp known={!!me} frame={frame} failed={!me && failed} onRetry={loadMe} signInAgain={signInAgain} signedOut={signedOut} />;
+  /* The portal, before the door has answered on a device that keeps a frame: the same element, so nothing is drawn again when it does. */
+  const early = !me && !!frame && isPortalPath(rel);
+  const portalApp = me && !me.portal ? <Navigate to={appPath('/planner')} replace />
+    : <PortalApp api="/api/portal" base={APP_BASE} known={!!me} frame={frame} failed={!me && failed} onRetry={loadMe} onSignIn={signInAgain} settingsPath={appPath('/settings')} onSignedOut={signedOut} />;
+  const gate = (el) => (me ? <Drawn>{el}</Drawn> : early ? <Drawn>{biz ? business : portalApp}</Drawn> : failed ? <Drawn><Failed onRetry={loadMe} /></Drawn> : <DoorWait />);
   const home = !me?.signedIn
     ? <SignIn textRob={me?.textRob || ''} onDone={async (data) => { const next = await signedIn(data); navigate(afterSignIn(next || data), { replace: true }); }} />
     : portalApp;
   const tabRoute = (el) => gate(me?.signedIn ? el : <ToSignIn />);
-  const rel = relOf(pathname, APP_BASE);
   return (
     <>
       <style>{appUiStyles + appStyles}</style>
-      <Suspense fallback={<Boot />}>
+      <Suspense fallback={null}>
         <Routes>
           <Route path={appPath('/')} element={gate(home)} />
           {/* The portal builder: one business on a Main portal, with every portal path under it. */}
-          <Route path={appPath('/b/:biz/*')} element={tabRoute(!me?.portal ? <Navigate to={appPath('/planner')} replace /> : <BusinessApp signInAgain={signInAgain} signedOut={signedOut} />)} />
-          <Route path={`${APP_BASE}/f/:token`} element={<SharePage />} />
+          <Route path={appPath('/b/:biz/*')} element={tabRoute(!me?.portal ? <Navigate to={appPath('/planner')} replace /> : business)} />
+          <Route path={`${APP_BASE}/f/:token`} element={<Drawn><SharePage /></Drawn>} />
           <Route path={`${APP_BASE}/c/:token`} element={gate(<TokenDoor me={me} onSignedIn={signedIn} />)} />
           <Route path={`${APP_BASE}/planner/:token`} element={gate(<TokenDoor me={me} onSignedIn={signedIn} />)} />
           {/* A client with a portal opens Posts; one with only a planner keeps its page. */}

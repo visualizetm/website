@@ -3,6 +3,7 @@ import react from '@vitejs/plugin-react';
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { BOOT_CSS, BOOT_FRAME_HTML } from './src/shell/bootFrame.js';
+import { APP_BOOT_CSS, APP_BOOT_HTML } from './src/clientapp/appBoot.js';
 import { logoSpinnerStyles } from './src/ui/logoSpinner.styles.js';
 
 /* Brand v3: the public site's loading screen before any JS. The Logo spinner (src/ui/LogoSpinner.jsx
@@ -16,13 +17,15 @@ const SPLASH_HTML = '<div class="lspin lspin--screen vz-splash" role="status" ar
 
 /* Prompt 14: inject the admin boot frame (src/shell/bootFrame.js) into
  * index.html at build and dev time, so the parser paints the shell outline
- * before the bundle runs. One source for the markup React renders too. */
+ * before the bundle runs. One source for the markup React renders too. The client app's own first markup
+ * (src/clientapp/appBoot.js) goes in the same way, right before #root, where React does not reach it. */
 function vzBootFrame() {
   return {
     name: 'vz-boot-frame',
     transformIndexHtml(html) {
       return html
-        .replace('<!-- vz-boot-css -->', `<style id="vz-boot-css">${BOOT_CSS}${SPLASH_CSS}</style>`)
+        .replace('<!-- vz-boot-css -->', `<style id="vz-boot-css">${BOOT_CSS}${SPLASH_CSS}${APP_BOOT_CSS}</style>`)
+        .replace('<!-- vz-app -->', APP_BOOT_HTML)
         .replace('<!-- vz-boot -->', BOOT_FRAME_HTML + SPLASH_HTML);
     },
   };

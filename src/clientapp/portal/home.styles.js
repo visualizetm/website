@@ -12,6 +12,8 @@
  *   .pa-hero       the raised card with the 4px accent bar: the next thing, and what waits on a page Rob built
  *
  * Nothing here moves on its own: the screen arrives as one piece (PortalApp's Reveal). */
+import { skelCss } from '../skelShapes';
+
 export const homeStyles = `
   .pa-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--v-space-4); }
   .pa-lead-grid { margin-bottom: var(--v-space-4); }
@@ -156,4 +158,11 @@ export const homeStyles = `
     .hm > .hm-side { grid-column: 3; grid-row: 1 / span 2; }
     .pa-root .dn { padding-top: var(--v-space-4); }
   }
+  /* A page's own shape while it loads, the line that says why, the page that did not load, and what the menu and the head keep
+     clear before anything is known. */
+  ${skelCss('sk')}
+  .pa-root .sk-slow { text-align: center; padding: var(--v-space-2) 0; }
+  .pf-b { display: grid; gap: var(--v-space-2); justify-items: start; }
+  .pa-noicon { display: block; width: 20px; height: 20px; }
+  .pa-head-wait { display: flex; align-items: center; min-height: var(--v-lh-3xl); }
 `;

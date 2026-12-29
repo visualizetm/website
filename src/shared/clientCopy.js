@@ -21,6 +21,8 @@ export const CLIENT_COPY = {
       pay: 'Tap Pay to pay by card, Apple Pay, Zelle, Cash App or Venmo.',
       files: 'Your files show up here once your project is paid in full.',
     },
+    /* Portal next: what a wait says, and a page that did not load. */
+    waits: { loading: 'Loading', slow: 'Still loading. Your connection looks slow.', failed: "I couldn't load this page", failedLine: 'Check your connection, then try again. Nothing you did was lost.' },
     /* Portal next: Home and the screens that open over it. */
     now: {
       nextThing: 'The next thing', nextForYou: 'Next for you', pastDue: 'Past due',

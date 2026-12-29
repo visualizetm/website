@@ -58,7 +58,7 @@ export default function App() {
   useEffect(() => { if (!IS_ADMIN_HOST && !IS_APP_HOST) captureRef(location.search); }, [location.search]);
   // ── Host split ─────────────────────────────────────────────────
   // app.visualizeclients.com serves ONLY the client app, at root paths (/app/* on localhost).
-  if (isAppPath(location.pathname)) return <Suspense fallback={<ClientBoot />}><ClientApp /></Suspense>;
+  if (isAppPath(location.pathname)) return <Suspense fallback={null}><ClientApp /></Suspense>; // the page's own first markup (src/clientapp/appBoot.js) stands until it has drawn
   // admin.visualizeclients.com serves ONLY the admin app, at root paths.
   if (IS_ADMIN_HOST) {
     // The old print dashboard lived at /prints; Print Orders replaced it (Prompt 13).

@@ -1,6 +1,6 @@
 import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useNavigationType } from 'react-router-dom';
-import { ToastProvider, useToast, Button, Fab, IconButton, ErrorBoundary, ErrorState, Card, EmptyState, Reveal, Sheet, Spinner, useMediaQuery } from '../../ui';
+import { ToastProvider, useToast, Button, Fab, IconButton, ErrorBoundary, Card, EmptyState, Icon, Reveal, Sheet, SkeletonBlock, Spinner, useMediaQuery } from '../../ui';
 import { appUiStyles } from '../../ui/appStyles';
 import TabBar, { tabBarStyles } from '../../shell/TabBar';
 import { useEdgeBack, edgeBackStyles } from '../../shell/useEdgeBack';
@@ -8,13 +8,13 @@ import { useHead } from '../../marketing/useHead';
 import { CLIENT_COPY as COPY } from '../../shared/clientCopy';
 import { needsLine } from '../../shared/portalNeeds';
 import { layoutTabs } from '../../shared/portalCards';
-import { PORTAL_TABS, cardsByTab, brandPrimary, offlineLine, greetingOf, initialsOf, PAGE_LINES, crumbOf, needsCountOf } from '../../lib/portalApp';
+import { PORTAL_TABS, cardsByTab, brandPrimary, offlineLine, greetingOf, initialsOf, partKey, PAGE_LINES, crumbOf, needsCountOf } from '../../lib/portalApp';
 import { memo, forget } from '../memory';
-import { get, landed, readOnce } from '../open';
+import { frameOf, get, keepFrame, landed, readOnce, useWait, waited, warm } from '../open';
 import { later } from '../later';
 import { matchPortal, cleanRel, YOU_SCREENS } from './routes';
 import { BarSlotCtx } from './ScreenBar';
-import { PortalCtx, ScreenSkeleton, usePullRefresh, PULL_COMMIT, YouButton, countIcon } from './parts';
+import { PortalCtx, Skel, usePullRefresh, PULL_COMMIT, YouButton, countIcon } from './parts';
 import Side from './Side';
 import Switcher from './Switcher';
 import { portalStyles } from './portal.styles';
@@ -59,6 +59,7 @@ const SW = COPY.clientApp.switcher;
 const SD = COPY.clientApp.side;
 const S = COPY.clientApp.screens;
 const PV = COPY.clientApp.preview;
+const W = COPY.clientApp.waits;
 /** Reads her app makes through the door's POST: in Rob's preview they answer { preview: true } with no toast. */
 const SILENT = new Set(['form_get', 'share_view_pin']);
 const LAST = memo('portal'); // the last answer per door, in memory: a repeat visit paints at once and reads again (never in Rob's preview)
@@ -87,9 +88,32 @@ const SCREENS = {
   alerts: later(() => import('./screens/Alerts.jsx')), prints: later(() => import('./screens/Prints.jsx')), refer: later(() => import('./screens/Refer.jsx')),
   review: later(() => import('./screens/Review.jsx')), settings: later(() => import('./screens/Settings.jsx')),
 };
-/** A screen that did not load, or broke, says so in its own place; the menu and Back stay. Try again loads the page again, which is
- *  the only way to ask for a chunk that failed. */
-const broken = () => <ErrorState title={C.failed} description={C.failedLine} onRetry={() => window.location.reload()} className="pa-error" />;
+/** The file a place is drawn from, or null when it came with the shell (Home). */
+const partOf = (route, layout) => SCREENS[route.screen] || (layout ? Blocks : PAGES[route.page] || null);
+
+/** What a page says when it did not load: what happened, that nothing was lost, and Try again, which keeps its place and its width
+ *  while it asks (SPEC section 8). The menu and Back stay. */
+function PageFailed({ onRetry, busy = false }) {
+  return (
+    <Card as="section" className="pa-sec pf" data-page-failed="true" style={{ padding: 'var(--v-space-4)' }}>
+      <div className="pf-b" role="alert"><span className="pa-ftile" aria-hidden="true"><Icon icon="WifiOff" size={18} /></span><h2 className="nx-t">{W.failed}</h2><p className="pa-line">{W.failedLine}</p></div>
+      <Button size="lg" full loading={busy} onClick={onRetry}>{COPY.clientApp.now.tryAgain}</Button>
+    </Card>
+  );
+}
+/** A screen that broke, or whose file did not come. Loading the page again is the only way to ask for a file that failed. */
+const reloadPage = () => window.location.reload();
+const broken = () => <PageFailed onRetry={reloadPage} />;
+
+/* The menu before anything is known: the words this device kept, with the places every portal has; a page Rob built has its word and
+   an empty icon's room, because nothing here knows where it goes yet. */
+const Blank = () => <span className="pa-noicon" aria-hidden="true" />;
+const POSTS_TAB = { id: 'posts', label: 'Posts', icon: 'Calendar', path: '/posts' };
+const keptTabs = (frame) => (frame?.tabs?.length ? frame.tabs.map((label, i) => [...PORTAL_TABS, POSTS_TAB].find(t => t.label === label) || { id: `kept-${i}`, label, icon: Blank, path: '' }) : PORTAL_TABS.slice(0, 1));
+const GO_WAIT_MS = 500; // the page they are on stays up this long while the next one's file comes
+const IDLE_MS = 1500; // the other pages are asked for this long after the first one is up
+const STALE_MS = 60 * 1000; // coming back to the app after this long reads again, quietly
+const typing = () => /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '');
 
 /** The same for the sheets: the one they asked for says it did not load, over the page they are on. */
 const SheetFailed = ({ open, onClose }) => (
@@ -103,7 +127,10 @@ export default function PortalApp(props) {
   return <ToastProvider max={1}><Portal {...props} /></ToastProvider>;
 }
 
-function Portal({ api = '/api/portal', base = '', root = base, hasMain = false, readOnly = false, onSignIn, settingsPath = '', onSignedOut }) {
+/* known    the door has said this device is signed in. Until then nothing here reads the portal or draws a word of it: the shell comes
+ *          from `frame`, what the device kept of the last open (src/clientapp/open.js), and the page shows its own shape.
+ * failed   the door did not answer; onRetry asks it again. */
+function Portal({ api = '/api/portal', base = '', root = base, hasMain = false, readOnly = false, known = true, frame = null, failed = false, onRetry, onSignIn, settingsPath = '', onSignedOut }) {
   const location = useLocation();
   const navigate = useNavigate();
   const toast = useToast();
@@ -111,7 +138,7 @@ function Portal({ api = '/api/portal', base = '', root = base, hasMain = false, 
   const rel = location.pathname.slice(base.length) || '/';
   /* Rob's preview never paints from the door cache: every read there is fresh (Reload reloads the frame). */
   const cached = (key) => (readOnly ? undefined : LAST.get(key));
-  const [data, setData] = useState(() => cached(api) || (landed(api)?.ok ? landed(api).data : null));
+  const [data, setData] = useState(() => (known ? cached(api) || (landed(api)?.ok ? landed(api).data : null) : null));
   const [state, setState] = useState(() => (data ? 'ready' : 'loading')); // loading | ready | expired | failed
   const [gen, setGen] = useState(0);
   const [sheet, setSheet] = useState(null); // { kind: 'message' | 'change' | 'book' | 'pay', ...options }
@@ -124,15 +151,17 @@ function Portal({ api = '/api/portal', base = '', root = base, hasMain = false, 
   /* Posts is a page while this business's planner is on (its card is in the read); never on All businesses. */
   const planner = (!data?.account && groups.byId.planner) || null;
   const waiting = Array.isArray(planner?.waiting) ? planner.waiting.length : Math.max(0, Number(planner?.waiting ?? planner?.needYou) || 0);
+  const bizId = (/\/b\/([A-Za-z0-9_-]{1,64})/.exec(base) || [])[1] || '';
   const tabs = useMemo(() => {
+    if (!data) return bizId ? PORTAL_TABS.slice(0, 1) : keptTabs(frame);
     const own = layout ? layoutTabs(layout) : PORTAL_TABS;
     return planner ? [own[0], { id: 'posts', label: 'Posts', icon: 'Calendar', path: '/posts', count: waiting, say: waiting ? SD.postsWaiting(waiting) : 'Posts' }, ...own.slice(1)] : own;
-  }, [layout, planner, waiting]);
+  }, [data, bizId, frame, layout, planner, waiting]);
   /* The path, read against the table. A Posts path with no planner behind it shows the first page, like any path nobody has. */
   const asked = matchPortal(rel, { layout });
   const route = data && asked.page === 'posts' && !planner ? matchPortal('/', { layout }) : asked;
   const focused = route.focused;
-  const tab = tabs.some(t => t.id === route.page) ? route.page : route.page === 'posts' && !data ? 'posts' : tabs[0].id;
+  const tab = !data || tabs.some(t => t.id === route.page) ? route.page : tabs[0].id;
   const lTab = layout ? layout.tabs.find(t => t.id === tab) || layout.tabs[0] : null;
   const atYou = YOU_SCREENS.includes(route.screen);
   /* All businesses has no Posts of its own: the path opens the person's own business, the first one the account lists (decision 67). */
@@ -148,6 +177,7 @@ function Portal({ api = '/api/portal', base = '', root = base, hasMain = false, 
      back (the server moved its stamp on this read, so it says it once). When they paid from the Pay sheet, its Done screen says it. */
   const thank = useCallback((d) => { if (d?.paid && !memo('paid').get('ready')) toast.success(C.paidThanks); }, [toast]);
   useEffect(() => {
+    if (!known) return undefined;
     let live = true;
     const had = readOnly ? undefined : LAST.get(api);
     /* The first read is the one the page asked for before this code was here (src/clientapp/open.js); every one after it is new. */
@@ -159,11 +189,27 @@ function Portal({ api = '/api/portal', base = '', root = base, hasMain = false, 
       const d = r.data; if (!readOnly) LAST.set(api, d); LAST_AT.set(api, new Date().toISOString()); setData(d); setState('ready'); thank(d);
     });
     return () => { live = false; };
-  }, [api, gen, signedOff, thank, readOnly]);
+  }, [api, gen, known, signedOff, thank, readOnly]);
 
-  const go = useCallback((to, { replace = false } = {}) => navigate(`${base}${to === '/' ? (base ? '' : '/') : to}` || '/', { replace, state: replace ? null : { pa: true } }), [navigate, base]);
+  /* A tap keeps the page they are on until the next one can be drawn, half a second at most; the newest tap wins. */
+  const tap = useRef(0);
+  const soon = useCallback((job, then) => {
+    const mine = ++tap.current;
+    if (!job) { then(); return; }
+    let timer = 0;
+    const late = new Promise((r) => { timer = setTimeout(() => r('late'), GO_WAIT_MS); });
+    Promise.race([job.catch(() => {}), late]).then((r) => { clearTimeout(timer); if (tap.current !== mine) return; if (r === 'late') waited(GO_WAIT_MS); then(); });
+  }, []);
+  const go = useCallback((to, { replace = false } = {}) => {
+    const Next = partOf(matchPortal(to.split(/[?#]/)[0], { layout }), layout);
+    soon(Next && !Next.here() ? Next.load() : null, () => navigate(`${base}${to === '/' ? (base ? '' : '/') : to}` || '/', { replace, state: replace ? null : { pa: true } }));
+  }, [navigate, base, layout, soon]);
   /** Out of this portal to another place in the app: the Main portal ('/') or another business ('/b/:id'). */
-  const goApp = useCallback((to) => navigate(`${root}${to === '/' ? (root ? '' : '/') : to}` || '/', { state: { pa: true } }), [navigate, root]);
+  const goApp = useCallback((to) => {
+    const biz = (/^\/b\/([A-Za-z0-9_-]{1,64})/.exec(to) || [])[1];
+    const door = readOnly ? '' : biz ? `/api/portal?biz=${encodeURIComponent(biz)}` : '/api/portal';
+    soon(door && door !== api && !LAST.has(door) ? warm(door) : null, () => navigate(`${root}${to === '/' ? (root ? '' : '/') : to}` || '/', { state: { pa: true } }));
+  }, [navigate, root, readOnly, api, soon]);
   const parent = route.parent;
   const back = useCallback(() => { if (location.state?.pa && window.history.length > 1) navigate(-1); else go(parent || '/', { replace: true }); }, [location.state, navigate, go, parent]);
   useEdgeBack({ enabled: focused, onBack: back, idx: 0, locKey: location.key, frame: FRAME });
@@ -198,8 +244,10 @@ function Portal({ api = '/api/portal', base = '', root = base, hasMain = false, 
   const [tasks, setTasks] = useState(null);
   const [tasksState, setTasksState] = useState('loading');
   const [tasksAsked, setTasksAsked] = useState(false);
+  /* Opened right on what needs them, on a portal that has a list: asked for beside the portal, not after it. */
+  const tasksEarly = known && /^(needs|task)$/.test(route.screen) && (!!bizId || (!!frame && !frame.main));
   const askTasks = useCallback(() => setTasksAsked(true), []);
-  const wantTasks = tasksAsked && state === 'ready' && !!data && !data.account;
+  const wantTasks = data ? (tasksAsked || tasksEarly) && !data.account : tasksEarly;
   useEffect(() => {
     if (!wantTasks) return undefined;
     let live = true;
@@ -215,7 +263,6 @@ function Portal({ api = '/api/portal', base = '', root = base, hasMain = false, 
   const needs = data?.account ? data.account.needs : data?.needs;
   const needsN = Array.isArray(needs) ? needs.length : needsCountOf(data, groups.byId);
   const counts = useMemo(() => ({ needs: needsN, posts: waiting }), [needsN, waiting]);
-  const bizId = (/\/b\/([A-Za-z0-9_-]{1,64})/.exec(base) || [])[1] || '';
   const plannerApi = plannerApiOf(api, bizId, readOnly);
   const wide = useMediaQuery('(min-width: 1024px)');
   /* A screen says its own title ("1 of 3") and, where the page has one, its plain line: setTitle(title, line). Both go when the
@@ -234,24 +281,26 @@ function Portal({ api = '/api/portal', base = '', root = base, hasMain = false, 
      A business read does not carry them, so the Main portal's read is used (the one already in memory, else one read). */
   const mainApi = hasMain ? mainApiOf(api) : '';
   const [acct, setAcct] = useState(() => (mainApi ? cached(mainApi)?.account || null : null));
-  /* The switcher lists the account's businesses at every width (the side menu on a computer, the sheet on a phone), so a business
-     page reads the Main portal's door once whatever the width: the same read a computer always made. */
+  /* A phone reads it when the switcher opens, never before: nothing on the page needs it. A computer's side menu lists the businesses
+     beside the page, so there it is read once the page itself is in. */
   const [acctTry, setAcctTry] = useState(0);
+  const wantAcct = !!mainApi && !acct && known && (acctTry > 0 || (wide && state === 'ready'));
   useEffect(() => {
-    if (!mainApi || acct) return undefined;
+    if (!wantAcct) return undefined;
     let live = true;
-    fetch(mainApi, { cache: 'no-store', credentials: 'same-origin' }).then(r => (r.ok ? r.json() : null)).then(d => { if (live && d?.account) { if (!readOnly) LAST.set(mainApi, d); setAcct(d.account); thank(d); } }).catch(() => {});
+    readOnce(mainApi).then((r) => { const d = r.ok ? r.data : null; if (live && d?.account) { if (!readOnly) LAST.set(mainApi, d); setAcct(d.account); thank(d); } });
     return () => { live = false; };
-  }, [mainApi, acct, readOnly, acctTry, thank]);
-  /* Opening the switcher before that read landed (or after it failed) asks once more; the menu still offers All businesses and the
-     place she is on meanwhile, so it is never a dead end. */
+  }, [mainApi, wantAcct, readOnly, acctTry, thank]);
+  /* The menu offers All businesses and the place they are on while that read runs (or after it failed), so it is never a dead end. */
   const retryAcct = useCallback(() => { if (mainApi && !acct) setAcctTry(n => n + 1); }, [mainApi, acct]);
   const account = data?.account || acct;
+  const kept = !data && !bizId && !readOnly ? frame : null; // what the device kept is the account's own place, never a business's
+  const seen = !data && bizId ? (acct?.businesses || []).find(b => b.id === bizId)?.look || null : null; // on their way in from All businesses
   /* The business colour drives the strip, the badge, the current tab and steps; the primary button only when white reads on it. */
-  const brand = look?.color || '';
+  const brand = (look || seen)?.color || kept?.brand || '';
   const primary = brandPrimary(brand);
   /* Pull to refresh on every page of the menu, in Rob's preview too (it only reads again). */
-  const atHome = !focused && tab === tabs[0].id;
+  const atHome = !focused && (data ? tab === tabs[0].id : cleanRel(rel) === '/');
   const pull = usePullRefresh(!focused && state === 'ready', reload);
   /* The bar at the bottom of a focused screen: under the page on a phone, stuck under the column on a computer. Its height goes on
      the root, so the page's last line and a message stay clear of it whatever the bar holds. */
@@ -269,36 +318,91 @@ function Portal({ api = '/api/portal', base = '', root = base, hasMain = false, 
   /* The place (the switcher, the breadcrumb, the page title): All businesses on the Main portal, else the business (its look; a
      single business with no look reads the client's own name, logo and colour, as its mark always has). */
   const atMain = !!data?.account;
-  const multi = atMain || hasMain;
+  const multi = atMain || hasMain || !!kept?.main;
   const client = data?.client || {};
-  const placeName = atMain ? SW.all : look?.short || client.business || 'Your portal';
-  const place = atMain ? { all: true, name: placeName }
-    : { name: placeName, look: look || { short: placeName, initials: initialsOf(client.business), color: client.brandHex || '', logo: client.logoUrl || '' } };
+  const isAll = atMain || !!kept?.main;
+  const placeName = isAll ? SW.all : look?.short || client.business || (data ? 'Your portal' : seen?.short || kept?.place || '');
+  const place = isAll ? { all: true, name: placeName }
+    : { name: placeName, look: look || seen || (kept ? { short: kept.place, initials: kept.initials, color: kept.color, logo: '' } : { short: placeName, initials: initialsOf(client.business), color: client.brandHex || '', logo: client.logoUrl || '' }) };
   const current = atMain ? 'all' : bizId;
   /* The page: Home on the first page of any portal, else the page's own name; its one plain line is Home's count, what waits on
      Posts, or PAGE_LINES (Project, Money, Files), none on a page Rob named himself. */
   const mine = said.rel === rel ? said : { title: '', line: '' };
-  const tabLabel = tabs.find(t => t.id === tab)?.label || route.title || 'Home';
+  const tabLabel = tabs.find(t => t.id === tab)?.label || route.title || (data ? 'Home' : '');
   const pageWord = focused ? mine.title || route.title : atHome ? 'Home' : tabLabel;
-  const pageTitle = atHome ? (data ? greetingOf(new Date(), client, data.account?.greet || account?.greet) : 'Home') : tabLabel;
+  /* The hello is right for the part of the day they come back in, and Rob's own words for an account are on All businesses alone. */
+  const pageTitle = !atHome ? tabLabel : data ? greetingOf(new Date(), client, data.account?.greet) : frame?.first && !kept?.own ? greetingOf(new Date(), { firstName: frame.first }) : '';
   const pageLine = mine.line || (atHome ? (data ? needsLine(needsN) : '') : tab === 'posts' ? (waiting ? C.postsLine(waiting) : '') : Object.prototype.hasOwnProperty.call(PAGE_LINES, tab) ? PAGE_LINES[tab] : '');
-  /* While Home first loads, its skeleton draws the hello's shape; every other state draws the head. */
-  const showHead = !focused && !(atHome && !data && state === 'loading');
-  useHead({ title: `${pageWord} | ${placeName} | Visualize.`, description: 'Everything about your work with Rob, in one place.', noindex: true });
+  useHead({ title: [pageWord, placeName, 'Visualize.'].filter(Boolean).join(' | '), description: 'Everything about your work with Rob, in one place.', noindex: true });
+  /* One wait for everything the page needs: who they are, the portal and the page's own file. */
   const Screen = SCREENS[route.screen];
+  const Part = partOf(data ? { screen: route.screen, page: tab } : route, layout);
+  const [lost, setLost] = useState(null); // the file that did not come
+  const [, drawn] = useState(0);
+  const here = !Part || Part.here();
+  useEffect(() => {
+    if (here) return undefined;
+    let live = true;
+    Part.load().then(() => { if (live) drawn(n => n + 1); }, () => { if (live) setLost(() => Part); });
+    return () => { live = false; };
+  }, [Part, here]);
+  const down = failed || state === 'failed' || (!!Part && lost === Part);
+  const pending = state !== 'expired' && !down && (!known || !data || state === 'loading' || !here);
+  const phase = useWait(pending, api);
+  const wasDown = useRef(false); // Try again keeps the card up while it asks, until there is something better to show
+  if (down) wasDown.current = true; else if (phase !== 'quiet') wasDown.current = false;
+  const again = () => {
+    if (failed || !known) onRetry?.();
+    else if (state === 'failed') { setState('loading'); reload(); } else reloadPage();
+  };
   let body;
   if (state === 'expired') body = <Card className="pa-sec" data-state="expired"><EmptyState icon="Link01" title={C.expired} description={C.expiredLine} /></Card>;
-  else if (state === 'failed') body = <ErrorState title={C.failed} description={C.failedLine} onRetry={() => { setState('loading'); reload(); }} className="pa-error" />;
-  else if (state === 'loading' || !data) body = <ScreenSkeleton hello={atHome && cleanRel(rel) === '/'} blocks={3} />;
-  else if (!Screen && !layout && !PAGES[tab]) body = <Home />;
+  else if (down || phase === 'late' || (pending && wasDown.current)) body = <PageFailed onRetry={phase === 'late' ? reloadPage : again} busy={!down && phase !== 'late'} />;
+  else if (phase === 'quiet') body = null; // nothing new for half a second
+  else if (phase !== 'done') body = <Skel shape={atHome ? 'home' : tab === 'posts' && !focused ? 'posts' : 'rows'} slow={phase === 'slow'} />;
+  else if (!Part) body = <Home />;
   else {
-    const Page = PAGES[tab];
-    const inner = Screen ? <Screen screen={route.screen} id={route.id} /> : layout ? <Blocks key={lTab.id} blocks={lTab.blocks} /> : <Page />;
-    body = <ErrorBoundary label="the client's app" fallback={broken}><Suspense fallback={<ScreenSkeleton blocks={Screen ? 2 : 3} />}>{inner}</Suspense></ErrorBoundary>;
+    const inner = Screen ? <Screen screen={route.screen} id={route.id} /> : layout ? <Blocks key={lTab.id} blocks={lTab.blocks} /> : <Part />;
+    body = <ErrorBoundary label="the client's app" fallback={broken}><Suspense fallback={<Skel shape="rows" />}>{inner}</Suspense></ErrorBoundary>;
   }
+
+  /* What this device may keep for the next open, from the account's own place and never from a business inside it. Not before the
+     first welcome has been answered: that screen comes before any other. */
+  const notWelcomed = !!data?.tour && !data.tour.started;
+  const keep = known && !readOnly && state === 'ready' && !!data && !bizId && !notWelcomed;
+  useEffect(() => {
+    if (!keep) return;
+    keepFrame(frameOf({ first: client.firstName || client.business, place: placeName, initials: place.look?.initials, color: place.look?.color, brand, main: atMain, own: !!data.account?.greet, tabs }));
+  });
+  /* The other pages once this one is up, one after another, so a first tap has nothing to wait for. Not when they asked for less data. */
+  const up = phase === 'done' && !!data && state === 'ready';
+  useEffect(() => {
+    if (!up || navigator.connection?.saveData) return undefined;
+    let live = true;
+    const t = setTimeout(async () => {
+      if (!data.account) askTasks();
+      for (const P of [SCREENS.needs, planner && Posts, layout ? Blocks : PAGES.project, !layout && PAGES.money, !layout && PAGES.files, SCREENS.you]) if (live && P && !P.here()) await P.load().catch(() => {});
+    }, IDLE_MS);
+    return () => { live = false; clearTimeout(t); };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the first page is up
+  }, [up]);
+  /* Back in the app: the hello follows the clock, a read that died while it slept is asked again, and an answer over a minute old is
+     read again with the page still there. Never while they type or a sheet is open. */
+  const [, setPart] = useState('');
+  useEffect(() => {
+    const onReturn = () => {
+      if (document.visibilityState === 'hidden' || !known) return;
+      setPart(partKey(new Date()));
+      if (typing() || sheet) return;
+      if (state === 'failed') { setState('loading'); reload(); } else if (state === 'ready' && Date.now() - Date.parse(LAST_AT.get(api) || 0) > STALE_MS) reload();
+    };
+    document.addEventListener('visibilitychange', onReturn); window.addEventListener('pageshow', onReturn);
+    return () => { document.removeEventListener('visibilitychange', onReturn); window.removeEventListener('pageshow', onReturn); };
+  }, [known, api, state, sheet, reload]);
 
   /* The pill draws Posts with its number on the icon; the side menu has room to put it at the row's end. */
   const pillTabs = useMemo(() => (tabs.length < 2 ? [] : tabs.map(t => (t.count ? { ...t, icon: countIcon(t.icon, t.count) } : t))), [tabs]);
+  const youButton = data || frame ? <YouButton client={data ? client : { firstName: frame.first }} go={go} /> : <span className="pa-you-btn pa-you-av" aria-hidden="true" />;
   const barSlot = <div className="pa-bar-slot" ref={setSlot} />;
   const rootStyle = { ...(brand ? { '--pa-brand': brand } : {}), ...(primary ? { '--pa-primary': primary } : {}) };
   return (
@@ -306,7 +410,7 @@ function Portal({ api = '/api/portal', base = '', root = base, hasMain = false, 
       <div className={`lay-root pa-root${focused ? ' is-focused' : ''}`} data-v-type="crm" data-v-theme="dark" data-chrome={focused ? 'focused' : 'tabs'} data-screen={route.screen} data-tab={atYou ? 'you' : tab} data-preview={readOnly ? 'true' : undefined}
         data-portal={data?.account ? 'main' : look ? 'business' : undefined} data-tabs={tabs.length < 2 ? 'one' : tabs.length > 4 ? 'five' : undefined} data-brand={brand ? 'true' : undefined} data-primary={primary ? 'brand' : 'kit'} style={rootStyle}>
         {wide && (
-          <Side place={place} businesses={account?.businesses || []} current={current} multi={multi} onSwitchOpen={retryAcct} atYou={atYou} tabs={tabs} tab={tab} go={go} goApp={goApp} onMessage={() => openSheet('message')} />
+          <Side place={place} waiting={phase !== 'quiet'} businesses={account?.businesses || []} current={current} multi={multi} onSwitchOpen={retryAcct} atYou={atYou} tabs={tabs} tab={tab} go={go} goApp={goApp} onMessage={() => openSheet('message')} />
         )}
         <div className={`pa-col${look && hasMain ? ' pa-col--push' : ''}`} key={base}>
           {look && <div className="pa-bizbar" aria-hidden="true" />}
@@ -322,14 +426,14 @@ function Portal({ api = '/api/portal', base = '', root = base, hasMain = false, 
               </nav>
               <div className="pa-desk-end">
                 <IconButton icon="Bell01" label={SD.alerts} title={SD.alerts} tooltip={false} onClick={() => go('/alerts')} className="pa-bell" data-desk="alerts" />
-                <YouButton client={client} go={go} />
+                {youButton}
               </div>
             </header>
           )}
           {!focused && !wide && (
             <header className="pa-phone-top">
-              <Switcher place={place} businesses={account?.businesses || []} current={current} multi={multi} onOpen={retryAcct} mode="sheet" goApp={goApp} className="pa-top-switch" />
-              <YouButton client={client} go={go} />
+              <Switcher place={place} waiting={phase !== 'quiet'} businesses={account?.businesses || []} current={current} multi={multi} onOpen={retryAcct} mode="sheet" goApp={goApp} className="pa-top-switch" />
+              {youButton}
             </header>
           )}
           {focused && !wide && (
@@ -348,9 +452,9 @@ function Portal({ api = '/api/portal', base = '', root = base, hasMain = false, 
                 <h1 className={route.own ? 'v-sr-only' : 'pa-page-title pa-focus-title'}>{pageWord}</h1>
               </div>
             )}
-            {showHead && (
+            {!focused && (
               <div className="pa-page-head" data-page={atHome ? 'home' : tab}>
-                <h1 className={`pa-page-title${atHome ? ' pa-hello' : ''}`}>{pageTitle}</h1>
+                {pageTitle ? <h1 className={`pa-page-title${atHome ? ' pa-hello' : ''}`}>{pageTitle}</h1> : <div className="pa-page-title pa-head-wait" aria-hidden="true">{phase === 'skeleton' || phase === 'slow' ? <SkeletonBlock width="62%" height={28} /> : null}</div>}
                 {pageLine && <p className={`pa-page-line${atHome ? ' pa-status' : ''}`}>{pageLine}</p>}
               </div>
             )}
@@ -360,7 +464,7 @@ function Portal({ api = '/api/portal', base = '', root = base, hasMain = false, 
           {focused && wide && barSlot}
         </div>
         {focused && !wide && barSlot}
-        <TabBar tabs={pillTabs} activeId={tab} counts={{}} countsLoading={false} onGo={(id) => go(tabs.find(t => t.id === id)?.path || '/')} hidden={focused || wide}
+        <TabBar tabs={pillTabs} activeId={tab} counts={{}} countsLoading={false} onGo={(id) => { const to = tabs.find(t => t.id === id)?.path; if (to) go(to); }} hidden={focused || wide}
           fab={<Fab label="Message Rob" icon="MessageCircle01" className="pa-fab pa-msg" onClick={() => openSheet('message')} />} />
         {/* The sheets' own chunk is asked for once their portal is in, so it never holds Home up and is there by the first tap. */}
         {(data || sheet) && <ErrorBoundary label="the client's sheets" fallback={() => <SheetFailed open={!!sheet} onClose={closeSheet} />}><Suspense fallback={null}><Sheets sheet={sheet} onClose={closeSheet} /></Suspense></ErrorBoundary>}

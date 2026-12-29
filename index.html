@@ -56,14 +56,31 @@
             return r.json().then(function (d) { return { ok: r.ok, status: r.status, data: d }; }, function () { return { ok: false, status: r.ok ? 0 : r.status, data: {} }; });
           }, no).then(function (a) { clearTimeout(stop); return a; });
         };
-        // A door (a setup link, a form shared by link, the planner's old address) never asks for the portal here.
+        // What this device keeps of the last open (src/clientapp/open.js: a first name, the business's name, initials and colours, the
+        // menu's words): a menu page of theirs is drawn from it at once, and the portal is asked for without waiting to hear who they
+        // are. A door (a setup link, a form shared by link, the planner's old address) uses none of it and never asks for the portal.
+        var door = /^(c|f|planner)$/.test(seg), kept = null, page = biz ? biz[2] || '' : seg;
+        try { kept = JSON.parse(localStorage.getItem('vz_app_frame') || 'null'); } catch (e) {}
+        if (door || !kept || kept.v !== 1) kept = null;
+        var put = function (k, v) { if (v) de.style.setProperty(k, JSON.stringify(String(v))); }, day = new Date(), hour = day.getHours();
+        var part = hour >= 5 && hour < 12 ? 'morning' : hour >= 12 && hour < 17 ? 'afternoon' : 'evening';
+        var word = { '': '', posts: 'Posts', project: 'Project', money: 'Money', files: 'Files' }[page];
+        de.dataset.vzApp = !kept ? 'door' : word === undefined ? 'screen' : 'frame';
+        de.dataset.vzPage = page === '' ? 'home' : page === 'posts' ? 'posts' : 'rows';
+        if (kept) {
+          put('--vz-hi', word || (kept.own && !biz ? '' : 'Good ' + part + (kept.first ? ', ' + kept.first : '')));
+          put('--vz-you', String(kept.first || '').slice(0, 2).toUpperCase());
+          if (biz || !(kept.tabs && kept.tabs.length > 1)) de.dataset.vzPill = 'none';
+          if (!biz) { put('--vz-place', kept.place); put('--vz-in', kept.main ? '' : kept.initials); if (/^#[0-9a-f]{6}$/i.test(kept.color)) { de.style.setProperty('--vz-mark', kept.color); if (kept.light) de.style.setProperty('--vz-ink', 'var(--v-ground)'); } }
+        }
         if (seg !== 'f') {
           var me = E['/api/app/me'] = get('/api/app/me');
-          pre('core'); pre(biz ? biz[2] : seg);
-          if (seg !== 'c' && seg !== 'planner') {
+          pre('core'); pre(page);
+          // Pages Rob built, and All businesses, are drawn by a file of their own: a menu with other words than the usual five says so now.
+          if (kept && !biz && (kept.main || /^(?!(Home|Posts|Project|Money|Files)$)/m.test((kept.tabs || []).join('\n')))) pre('built');
+          if (!door) {
             var P = '/api/portal' + (biz ? '?biz=' + biz[1] : '');
-            E[P] = me.then(function (m) { return m.data.signedIn && m.data.portal ? get(P) : null; });
-            // Pages Rob built, and All businesses, are drawn by a file of their own.
+            E[P] = kept ? get(P) : me.then(function (m) { return m.data.signedIn && m.data.portal ? get(P) : null; });
             E[P].then(function (r) { var d = r && r.ok && r.data; if (d && (d.account || d.layout)) pre('built'); });
           }
         }
@@ -107,6 +124,7 @@
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"Organization","name":"Visualize.","url":"https://visualizestudio.org","logo":"https://visualizestudio.org/icon-512.png","image":"https://visualizestudio.org/og-image.png"}</script>
 </head>
 <body>
+  <!-- vz-app -->
   <div id="root"><!-- vz-boot --></div>
   <script type="module" src="/src/main.jsx"></script>
 </body>

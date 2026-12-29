@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Button, ErrorState, Textarea } from '../../../ui';
 import { CLIENT_COPY as COPY } from '../../../shared/clientCopy';
 import { FORM_CAPS } from '../../../shared/formFields';
-import { usePortal, ScreenSkeleton } from '../parts';
+import { usePortal, Skel } from '../parts';
 import { useFormsList, dueOf } from '../../forms/formsData';
 import { formStyles } from '../../forms/forms.styles';
 import { useAsk, AskChip } from '../AskCard';
@@ -23,7 +23,7 @@ export default function Ask({ id }) {
   const list = useFormsList();
   const [done, setDone] = useState(null); // the door's line, once it is in: the ask is gone from the list by then
   if (done !== null) return <DoneScreen title={B.thanks(client?.firstName)} line={done} icon="Check" onHome={() => go('/', { replace: true })} />;
-  if (list.status === 'loading') return <ScreenSkeleton blocks={1} />;
+  if (list.status === 'loading') return <Skel only={1} />;
   if (list.status === 'failed') return <ErrorState title={IF.failed} description={IF.failedLine} onRetry={list.retry} className="pa-error" />;
   const f = list.forms.find(x => x.kind === 'ask' && String(x.id) === id);
   return f ? <One f={f} onSent={(r) => setDone(String(r.data?.line || B.askSentLine))} /> : <Gone />;
