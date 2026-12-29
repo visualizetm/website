@@ -116,6 +116,8 @@ const CUTS = [
   /* Portal next: the planner link an email carries (api/_lib/plannerLinks.js), and the home it is read from. */
   { name: 'planner-posts', file: 'api/_lib/plannerLinks.js', from: "  if (codeIsSet(acct)) return { url: `${CLIENT_APP_BASE}${path}`, setup: false, inApp: true };\n", to: "" },
   { name: 'planner-home', file: 'api/_lib/email/send.js', from: "findOne({ _id: homeId, deleted: { $ne: true } }, { projection: { 'portal.token': 1", to: "findOne({ _id: homeId }, { projection: { 'portal.token': 1" },
+  /* The portal link of a linked business read off its own record again, a token that opens nothing. */
+  { name: 'portal-linked', file: 'api/_lib/email/vars.js', from: "  v.portalLink = https(portalSendLink(lead, home).url);", to: "  v.portalLink = https(portalSendLink({ ...lead, portal: { ...lead?.portal, homeId: '' } }).url);" },
 ];
 
 const tmpBase = path.join(repoRoot, '.tmp-verify'); fs.mkdirSync(tmpBase, { recursive: true });

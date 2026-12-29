@@ -1,7 +1,8 @@
 /* The link a client opens their posts with (portal next, SPEC section 2). A client with a portal reads their posts inside it, so
  * the link Rob texts and the one an email carries open Posts in their app. A planner with no portal keeps its own address.
  * One rule for both: src/pages/AdminPlanner.jsx reads src/shared/plannerLinks.js and the email's {{plannerLink}} reads
- * api/_lib/plannerLinks.js, the same file byte for byte (scripts/forms-link-lib-test.mjs asserts it).
+ * api/_lib/plannerLinks.js, the same file byte for byte (scripts/forms-link-lib-test.mjs asserts it). The link to the app itself
+ * ({{portalLink}} and the portal sheet's) is portalSendLink below, by the same rule.
  *
  * The shape is formSendLink's (src/lib/formLink.js): with a code set the link is the app and carries no token; before one is set it is
  * the setup link with the screen as its `next` path, which the app reads through the same allowlist as sign in (src/clientapp/nextPath.js). */
@@ -33,4 +34,16 @@ export function plannerSendLink(lead, home = null) {
   const path = postsPathOf(lead);
   if (codeIsSet(acct)) return { url: `${CLIENT_APP_BASE}${path}`, setup: false, inApp: true };
   return { url: `${portalUrl(acct)}?next=${encodeURIComponent(path)}`, setup: true, inApp: true };
+}
+
+/** The link to the client's app itself: what an email's {{portalLink}} and the portal sheet's link carry. { url, setup }, the same shape.
+ *  A business linked to another client opens under that client's sign in: its own page when it is shown, the app when it is not. Its
+ *  own token opens nothing, so it is never in a link, and a home with no portal is no link. */
+export function portalSendLink(lead, home = null) {
+  const homeId = String(lead?.portal?.homeId || '');
+  if (!homeId) { const url = clientAppLink(lead, 'portal'); return { url, setup: !!url && !codeIsSet(lead) }; }
+  if (!home || String(home._id) !== homeId || !TOKEN.test(String(home.portal?.token || ''))) return { url: '', setup: false };
+  const path = lead.portal.shown === true ? `/b/${encodeURIComponent(String(lead._id || ''))}` : '/';
+  if (codeIsSet(home)) return { url: `${CLIENT_APP_BASE}${path}`, setup: false };
+  return { url: path === '/' ? portalUrl(home) : `${portalUrl(home)}?next=${encodeURIComponent(path)}`, setup: true };
 }

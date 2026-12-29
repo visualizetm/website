@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Button, Checkbox, EmptyState, Icon, Pill, ProgressBar, SkeletonBlock, useToast } from '../../ui';
 import { relativeTime, fmtWeekdayDateTime } from '../../shared/dates';
 import { showcaseStatus, plannerStatus, tasksStatus, conceptsStatus, docsStatus, portalStatus } from '../../lib/workspace';
-import { generatePortalPatch, activityLine, callRequestOf, clearRequestPatch, portalMessagesOf, portalMessageCount } from '../../lib/portal';
+import { generatePortalPatch, portalHomeOf, portalLinkOf, activityLine, callRequestOf, clearRequestPatch, portalMessagesOf, portalMessageCount } from '../../lib/portal';
 import { meetingOfSlot } from '../../lib/meetingGcal';
 import PortalSheet from './PortalSheet';
 import PortalTour from './PortalTour';
@@ -106,14 +106,16 @@ function PortalCard({ rec, ctx }) {
   const { lead, readOnly, patch, shell } = rec;
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
-  const st = portalStatus(lead);
+  /* A business linked to another client has no link of its own to make: it is on when that client's is (portalLinkOf), and the sheet says whose app. */
+  const own = portalStatus(lead); const linked = !!lead?.portal?.homeId;
+  const st = linked ? { ...own, on: !!portalLinkOf(lead, portalHomeOf(lead, shell?.leads)) } : own;
   const generate = async () => { setBusy(true); await patch(generatePortalPatch(lead, false)); setBusy(false); setOpen(true); };
-  const label = st.on ? 'Open portal' : 'Set up the portal';
+  const label = st.on || linked ? 'Open portal' : 'Set up the portal';
   return (
     <>
       <CardShell id="portal" title="Portal" icon="Grid01" open={() => setOpen(true)} openLabel={label}
         action={<>
-          {st.on || readOnly ? <Button variant="secondary" size="md" full onClick={() => setOpen(true)} className="rc-ws-btn">{label}</Button> : <Button variant="secondary" size="md" full onClick={generate} loading={busy} className="rc-ws-btn rc-ws-portal-gen">{COPY.empty['clients.portal'].action}</Button>}
+          {st.on || readOnly || linked ? <Button variant="secondary" size="md" full onClick={() => setOpen(true)} className="rc-ws-btn">{label}</Button> : <Button variant="secondary" size="md" full onClick={generate} loading={busy} className="rc-ws-btn rc-ws-portal-gen">{COPY.empty['clients.portal'].action}</Button>}
           {/* The portal builder: every portal on this client's account, from blocks (/clients/:id/portal). */}
           {!readOnly && <Button variant="ghost" size="md" full icon="LayoutAlt01" onClick={() => shell?.openPortalBuilder?.(lead)} className="rc-ws-btn rc-ws-edit-portal">Edit portal</Button>}
         </>}>

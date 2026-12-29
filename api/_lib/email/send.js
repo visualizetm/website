@@ -54,7 +54,7 @@ export async function loadContext(db, { recordId, projectId = '', invoiceId = ''
     invoice = list.find(i => i.id === String(invoiceId)) || null;
     if (!invoice) return { error: 'invoice not found', status: 404 };
   }
-  /* Portal next: a linked business opens its posts in its home's app, so the planner link needs that client's setup link and whether their code is set, and nothing else. */
+  /* Portal next: a linked business opens in its home's app, so its portal and planner links need that client's setup link and whether their code is set, and nothing else. */
   const homeId = lead.portal?.homeId ? oid(lead.portal.homeId) : null;
   const [projects, sets, settings, profileDoc, home] = await Promise.all([
     db.collection('projects').find({ leadId: String(lead._id), archived: { $ne: true } }).toArray(),

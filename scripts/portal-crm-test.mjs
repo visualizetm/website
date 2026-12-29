@@ -93,6 +93,20 @@ ok(words(pair) === 'Walkthrough: 1 of 8 done' && words(hid) === 'Walkthrough: 1 
 ok(tourOfAccount([homeL, under('B', true)], under('B', true), []) === null && tourOfAccount([], { _id: 'N', portal: {} }, []) === null && tourOfAccount([], { _id: 'N' }, []) === null, 'no line on a business under someone else, and none with no portal');
 ok(words(tourOfAccount(undefined, solo, undefined)) === 'Walkthrough: not started', 'with no list to read yet the record itself is enough');
 
+/* The portal sheet of a business linked to another client: the link, and the text that carries it, open that client's app. */
+{
+  const APP = 'https://app.visualizeclients.com'; const HT = 'homeTOKEN0123456789abcdef';
+  const biz = (over = {}) => ({ _id: 'B', business: 'Trucking', askFor: 'Sam', portal: { homeId: 'H', shown: true, token: TK, ...over } });
+  const at = (code, extra = {}) => ({ _id: 'H', business: 'Home', portal: { token: HT, ...(code ? { code: { set: true } } : {}), ...extra } });
+  ok(P.portalHomeOf(biz(), [homeL, biz()])?._id === 'H' && P.portalHomeOf(homeL, [homeL]) === null && P.portalHomeOf(biz(), []) === null && P.portalHomeOf(biz(), undefined) === null && P.portalHomeOf(biz(), [{ ...homeL, deleted: true }]) === null, 'the client a linked business signs in with, or nobody');
+  ok(P.portalLinkOf(biz(), at(false)) === `${APP}/c/${HT}?next=%2Fb%2FB` && P.portalLinkOf(biz(), at(true)) === `${APP}/b/B`, "its link is that client's setup link and then its page, or its page once their code is set");
+  ok(P.portalLinkOf(biz({ shown: false }), at(false)) === `${APP}/c/${HT}` && P.portalLinkOf(biz({ shown: false }), at(true)) === `${APP}/`, 'hidden from the app, it is the app itself');
+  ok(P.portalLinkOf(biz(), null) === '' && P.portalLinkOf(biz(), { _id: 'H', portal: {} }) === '' && P.portalLinkOf(biz(), { ...at(true), _id: 'X' }) === '', 'and with no such client, or one with no portal, there is no link, never its own token');
+  ok(P.portalLinkOf(lead) === P.portalUrl(lead) && P.portalLinkOf({}) === '', "a client of their own keeps their own link");
+  const text = P.portalMessage(biz(), null, P.portalLinkOf(biz(), at(true)));
+  ok(text.startsWith('Hey Sam!') && text.endsWith(`${APP}/b/B`) && !text.includes(TK) && !text.includes(HT), `the text carries that link and no token (${text.slice(-60)})`);
+}
+
 /* Portal next: a client has Posts, not a planner. What they read outside the app's own copy (the page a client with no portal has,
  * the message I send, the retainer email) says so, and none of it promises when I answer. */
 import { EMAIL_TEMPLATES } from '../src/shared/emailTemplates.js';
