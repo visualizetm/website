@@ -845,7 +845,7 @@ export const COPY = {
       newest: 'Newest', files: 'Your files', inside: 'inside', added: (day) => `Added ${day}`, kit: 'Brand kit', docs: 'Documents',
       logo: 'Your logo', color: 'Brand color', font: 'Your font',
       kinds: { doc: 'Doc', pdf: 'PDF', sheet: 'Sheet', drive: 'Drive folder', link: 'Link' },
-      open_: 'Open', view: 'View', save: 'Save', copy: 'Copy', soon: 'Soon', notReady: 'not ready yet', locked: "unlocks when you're paid in full",
+      open_: 'Open', save: 'Save', copy: 'Copy', soon: 'Soon', notReady: 'not ready yet', locked: "unlocks when you're paid in full",
       logoSaved: 'Your logo is saved.', copied: (hex) => `${hex} copied.`, copyByHand: (hex) => `The color is ${hex}.`, fontByHand: (name) => `The font is ${name}.`, brandFiles: 'Brand files',
       drive: 'Everything in one folder', driveLine: 'Opens your Google Drive',
       /* You */

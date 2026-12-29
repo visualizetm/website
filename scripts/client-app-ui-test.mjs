@@ -271,6 +271,7 @@ for (const width of [390, 1280]) {
     await page.getByRole('button', { name: 'Approve', exact: true }).first().click().catch(() => {});
     await page.getByRole('button', { name: 'Yes, approve it' }).first().click({ timeout: 3000 }).catch(() => {});
     ok(await previewToast(page, 'Damian', 'send this'), 'Approve, then Yes, approve it, shows the preview toast and approves nothing');
+    await page.locator('[role="dialog"], [role="alertdialog"]').first().waitFor({ state: 'detached', timeout: 4000 }).catch(() => {}); // it closes on its own motion
     ok(await page.getByRole('button', { name: 'Approve', exact: true }).count() === 1 && await page.locator('[role="dialog"], [role="alertdialog"]').count() === 0, 'the approval is still waiting after the toast (its state put back)');
     await go(page, `${sample}/needs?bare=1`);
     ok(await until(page, '[data-section="needs"] :text("Business card")'), 'and the server still has it waiting on a new read');
