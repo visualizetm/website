@@ -5,7 +5,9 @@
  * named check to FAIL. A cut whose source text is missing is a failure itself, and so is a copy that throws.
  * A cut with `src: true` is on the practice layer (src/clientapp/tour/practice.js) or on one of the two doors that ask it first:
  * its copy is of src/, and the test is scripts/portal-practice-test.mjs (PRACTICE_ROOT).
- *   node scripts/portal-tour-guard-proof.mjs
+ * A cut in BUILT is proven in a browser: the fault goes into a copy of the front end, which is built, or into a copy of api/, and
+ * scripts/portal-tour-ui-test.mjs runs the one part that holds the check (TOUR_DIST, TOUR_API, TOUR_ONLY). Slow: a minute each.
+ *   PW_CHROME=/opt/pw-browsers/chromium node scripts/portal-tour-guard-proof.mjs       GUARD_BUILT=0 leaves the built ones out
  *   GUARD_ONLY=final,carry node scripts/portal-tour-guard-proof.mjs */
 import fs from 'fs';
 import path from 'path';
@@ -63,7 +65,22 @@ const CUTS = {
     edits: [[PRACTICE, '  if (!isPractice(body)) return null;', '  if (!isPractice(body) || !tourNow().step) return null;']] },
 };
 
-const names = process.env.GUARD_ONLY ? Object.keys(CUTS).filter(k => process.env.GUARD_ONLY.split(',').includes(k)) : Object.keys(CUTS);
+/* What a person would see: { what, part, expect, edits }, the files from the repository's root. */
+const BUILT = {
+  'ui-post': { what: "a practice message sent to the door by the portal's post", part: 'plain', expect: /practice, sending a message: only tour reaches the server/,
+    edits: CUTS.door.edits.map(([f, a, b]) => [`src/${f}`, a, b]) },
+  'ui-write': { what: "a practice approve sent to the door by the planner's write", part: 'plain', expect: /practice, approving a post: only tour reaches the server/,
+    edits: CUTS.planner.edits.map(([f, a, b]) => [`src/${f}`, a, b]) },
+  'ui-menu': { what: 'the thing it asks for left under the menu on a small phone', part: 'plain', expect: /375 idea: .*the menu and the buttons at the bottom are clear of it/,
+    edits: [['src/clientapp/tour/Tour.jsx', '(r.top < b.bottom || hidden)', 'r.top < b.bottom']] },
+  'ui-final': { what: 'the finished check removed from the door', part: 'elsewhere', expect: /finished elsewhere while it runs here: .*what was stored does not change/,
+    edits: CUTS.final.edits.map(([f, a, b]) => [`api/${f}`, a, b]) },
+  'ui-key': { what: 'the tour key still sent after finishing', part: 'over', expect: /finished: the door sends no tour key at all/,
+    edits: CUTS['no-key'].edits.map(([f, a, b]) => [`api/${f}`, a, b]) },
+};
+
+const wanted = (o) => Object.keys(o).filter(k => !process.env.GUARD_ONLY || process.env.GUARD_ONLY.split(',').includes(k));
+const names = wanted(CUTS); const seen = process.env.GUARD_BUILT === '0' ? [] : wanted(BUILT);
 const run = (root, src) => spawnSync('node', [`scripts/portal-${src ? 'practice' : 'tour'}-test.mjs`], { cwd: repoRoot, encoding: 'utf8', env: { ...process.env, ...(root ? { [src ? 'PRACTICE_ROOT' : 'PORTAL_TOUR_ROOT']: root } : {}) } });
 for (const src of [false, true]) {
   if (!names.some(n => !!CUTS[n].src === src)) continue;
@@ -90,5 +107,25 @@ for (const name of names) {
   }
   fs.rmSync(dir, { recursive: true, force: true });
 }
-console.log(bad ? `\n${bad} guard(s) not proven.` : `\nEvery guard proven: ${names.length} cut in turn, each one's check fails.`);
+for (const name of seen) {
+  const cut = BUILT[name]; const dir = fs.mkdtempSync(path.join(tmpBase, 'tour-ui-')); const front = cut.edits.some(([f]) => f.startsWith('src/'));
+  for (const e of front ? ['src', 'public', 'scripts', 'index.html', 'vite.config.js', 'vercel.json', 'package.json'] : ['api']) if (fs.existsSync(path.join(repoRoot, e))) fs.cpSync(path.join(repoRoot, e), path.join(dir, e), { recursive: true });
+  const miss = cut.edits.find(([file, from, to]) => { const p = path.join(dir, file); const src = fs.readFileSync(p, 'utf8'); if (src.split(from).length !== 2) return true; fs.writeFileSync(p, src.replace(from, () => to)); return false; });
+  const say = (line) => { console.log(`FAIL ${name}: ${line}`); bad++; };
+  if (miss) say(`the cut must match once in ${miss[0]}`);
+  else {
+    let built = { status: 0 };
+    if (front) { fs.symlinkSync(path.join(repoRoot, 'node_modules'), path.join(dir, 'node_modules'), 'dir'); built = spawnSync('npx', ['vite', 'build', '--outDir', path.join(dir, 'dist')], { cwd: dir, encoding: 'utf8', timeout: 600000 }); }
+    if (built.status !== 0) say(`the copy did not build: ${(built.stderr || built.stdout || '').slice(-300)}`);
+    else {
+      const r = spawnSync(process.execPath, ['scripts/portal-tour-ui-test.mjs'], { cwd: repoRoot, encoding: 'utf8', timeout: 600000, env: { ...process.env, TOUR_SHOTS: '', TOUR_ONLY: cut.part, ...(front ? { TOUR_DIST: path.join(dir, 'dist') } : { TOUR_API: path.join(dir, 'api') }) } });
+      const failed = (r.stdout || '').split('\n').filter(l => l.startsWith('  FAIL')); const hit = failed.find(l => cut.expect.test(l));
+      if (r.status === 1 && hit) console.log(`ok   ${name}: ${cut.what}: in a browser, ${failed.length} check(s) fail (${hit.trim().slice(5, 110)})`);
+      else say(`${cut.what}: ${r.status === 0 ? 'every check still passes' : `the named check did not fail (${failed[0] || (r.stderr || '').split('\n').find(l => /Error/.test(l)) || 'no output'})`}`);
+    }
+  }
+  fs.rmSync(dir, { recursive: true, force: true });
+}
+if (process.env.GUARD_BUILT === '0') console.log(`(${wanted(BUILT).length} built cuts left out: GUARD_BUILT=0)`);
+console.log(bad ? `\n${bad} guard(s) not proven.` : `\nEvery guard proven: ${names.length + seen.length} cut in turn, each one's check fails.`);
 process.exit(bad ? 1 : 0);
