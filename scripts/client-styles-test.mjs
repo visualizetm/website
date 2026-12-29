@@ -117,7 +117,7 @@ const HEAVY = ['src/shared/copy.js', 'src/shell/nav.js', 'src/shared/portalModul
 for (const f of HEAVY) { ok(fs.existsSync(path.join(ROOT, f)), `${f} is still where this check looks`); ok(!first.has(f), `Home does not wait for ${f}${first.has(f) ? ` (${chain(f)})` : ''}`); }
 ok([...first.keys()].every(f => !/^src\/(pages|room)\//.test(f) && !/^src\/clientapp\/portal\/screens\//.test(f)), 'and for no page of the CRM, the site or the Call Room, and no screen that opens over it');
 ok(first.has('src/clientapp/portal/Home.jsx') && first.has('src/shared/clientCopy.js') && first.has('src/shared/portalCards.js') && first.has('src/ui/appStyles.js'), 'Home, its words, the card maps and its stylesheet come with the shell');
-for (const n of ['Project', 'Money', 'Files', 'You', 'blocks', 'sheets']) ok(new RegExp(`lazy\\(\\(\\) => import\\('\\./${n}\\.jsx'\\)\\)`).test(read(APP)), `${n} is a file of its own`);
+for (const n of ['Project', 'Money', 'Files', 'You', 'blocks', 'sheets']) ok(new RegExp(`later\\(\\(\\) => import\\('\\./${n}\\.jsx'\\)\\)`).test(read(APP)), `${n} is a file of its own`);
 const vite = read('vite.config.js');
 ok(/moduleIds[^\n]*endsWith\('\/src\/pages\/Home\.jsx'\)/.test(vite) && !/\/\^Home-\//.test(vite), "the landing's preload finds its page by the file it holds, not by a name the client app's Home also has");
 ok(/chunk\.imports\.filter/.test(read('vite.config.js')) && /home\.content\.split\(' '\)\.forEach/.test(read('index.html')), "the front page's chunk is asked for with the files it imports, so the headline does not wait a round trip more for them");

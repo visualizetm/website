@@ -94,8 +94,40 @@ function vzHomePreload() {
   };
 }
 
+/* Portal next: the files the client app opens with, named in one meta tag the pre-paint script reads on the app host, so they
+ * download beside the entry instead of one round trip after another. "core" is what every page waits for (the app and its shell);
+ * each of the others is a page's own file and what that imports, without what core already brings. Names only: the folder and the
+ * ending are the same for all of them. Found by the file a chunk holds, never by its name. */
+const APP_FILES = {
+  core: ['clientapp/ClientApp.jsx', 'clientapp/portal/PortalApp.jsx'], built: ['clientapp/portal/blocks.jsx'],
+  posts: ['clientapp/posts/index.jsx'], project: ['clientapp/portal/Project.jsx'], money: ['clientapp/portal/Money.jsx'], files: ['clientapp/portal/Files.jsx'],
+  you: ['clientapp/portal/You.jsx'], needs: ['clientapp/portal/screens/Needs.jsx'], forms: ['clientapp/forms/FormScreen.jsx'],
+};
+function vzAppPreload() {
+  return {
+    name: 'vz-app-preload',
+    apply: 'build',
+    transformIndexHtml: {
+      order: 'post',
+      handler(html, ctx) {
+        const chunks = new Map(Object.values(ctx.bundle || {}).filter(c => c.type === 'chunk').map(c => [c.fileName, c]));
+        const closure = (names, seen = new Set()) => { for (const n of names) if (chunks.has(n) && !seen.has(n)) { seen.add(n); closure(chunks.get(n).imports, seen); } return seen; };
+        const of = (file) => [...chunks.values()].find(c => (c.moduleIds || []).some(id => id.endsWith(`/src/${file}`)))?.fileName;
+        const entry = closure([...chunks.values()].filter(c => c.isEntry).map(c => c.fileName)); // on its way already
+        const core = closure(APP_FILES.core.map(of));
+        const short = (f) => f.replace(/^assets\//, '').replace(/\.js$/, '');
+        const text = Object.entries(APP_FILES).map(([name, files]) => {
+          const own = [...closure(files.map(of))].filter(f => !entry.has(f) && (name === 'core' || !core.has(f)));
+          return `${name}=${own.map(short).join(' ')}`;
+        }).join(';');
+        return html.replace('<meta name="vz-app-chunks" content="" />', `<meta name="vz-app-chunks" content="${text}" />`);
+      },
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [react(), vzBootFrame(), vzAdminPreload(), vzHomePreload(), vzCspHash()],
+  plugins: [react(), vzBootFrame(), vzAdminPreload(), vzHomePreload(), vzAppPreload(), vzCspHash()],
   base: '/',
   build: {
     // Chunks under 4KB merge into another (Prompt 15): icons shared by several lazy screens were becoming

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { Routes, Route, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { LogoSpinner } from '../ui';
 import { appUiStyles } from '../ui/appStyles';
@@ -11,6 +11,8 @@ import { appStyles } from './app.styles';
 import { relOf, rememberNext, safeNext, takeNext } from './nextPath';
 import { postsPathFor, oldPickOf } from './oldLinks';
 import { forget } from './memory';
+import { landed } from './open';
+import { later } from './later';
 import { isPortalPath } from './portal/routes';
 import { useTextSize } from './textSize';
 
@@ -35,10 +37,10 @@ import { useTextSize } from './textSize';
  * a 401 from either sends the device back to Sign in. A page or a screen opened signed out, or open when the session ends, is
  * kept (src/clientapp/nextPath.js, an allowlist of paths, never a URL) and opened again once the code is in. What the app
  * remembers in memory (src/clientapp/memory.js) is emptied on Sign out, on a 401 and when another person signs in. */
-const PortalApp = lazy(() => import('./portal/PortalApp'));
-const Planner = lazy(() => import('../pages/Planner'));
-const Settings = lazy(() => import('./Settings'));
-const SharePage = lazy(() => import('./share/SharePage'));
+const PortalApp = later(() => import('./portal/PortalApp'));
+const Planner = later(() => import('../pages/Planner'));
+const Settings = later(() => import('./Settings'));
+const SharePage = later(() => import('./share/SharePage'));
 const Boot = () => <LogoSpinner layout="page" className="client-boot" />;
 /* The portal and the planner sit in the page's one main landmark, as they did as standalone pages. */
 const InMain = ({ children }) => <main className="page-shell page-fade">{children}</main>;
@@ -97,7 +99,7 @@ function BusinessApp({ signInAgain, signedOut }) {
 }
 
 export default function ClientApp() {
-  const [me, setMe] = useState(null); // null while the door answers, then { signedIn, ... }
+  const [me, setMe] = useState(() => (landed('/api/app/me')?.ok ? landed('/api/app/me').data : null)); // null while the door answers, then { signedIn, ... }
   const [failed, setFailed] = useState(false);
   const navigate = useNavigate();
   const { pathname, search } = useLocation();

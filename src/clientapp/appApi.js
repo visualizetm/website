@@ -1,5 +1,7 @@
 /* The client app's code door (api/_routes/app-public.js through the /api/app/:action rewrite). Every call answers
  * { ok, status, data }: status 0 is no connection. The code goes in a POST body, never a URL. */
+import { readOnce } from './open';
+
 const go = async (url, init) => {
   try {
     const r = await fetch(url, { cache: 'no-store', credentials: 'same-origin', ...init });
@@ -9,7 +11,7 @@ const go = async (url, init) => {
 };
 const post = (a, body) => go(`/api/app/${a}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
 export const appApi = {
-  me: () => go('/api/app/me'),
+  me: () => readOnce('/api/app/me'), // the first one was asked for by the page itself (index.html)
   token: (token) => go(`/api/app/token?token=${encodeURIComponent(token)}`),
   set: (token, code, again) => post('set', { token, code, again }),
   signIn: (body) => post('signin', body),

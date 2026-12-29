@@ -1,4 +1,4 @@
-import { useContext } from 'react';
+import { useContext, useEffect } from 'react';
 import { Button, Card, Icon } from '../../ui';
 import { CLIENT_COPY as COPY } from '../../shared/clientCopy';
 import { needWords, moreLine, newYorkDay } from '../../shared/portalNeeds';
@@ -56,12 +56,14 @@ export function NeedRow({ item }) {
 }
 
 /** Their own tasks from the foot of a card that has nothing else to lead to: "Your tasks" and "1 left", or "Add one" (decision 20). Not on
- *  All businesses, whose tasks live in each business, and not on a portal whose own blocks already hold the list. The count is
- *  there once the frame's own read of the tasks has landed; Home asks for nothing itself. */
+ *  All businesses, whose tasks live in each business, and not on a portal whose own blocks already hold the list. This row asks
+ *  for them, so only a Home with nothing waiting reads them; the count is there once they have landed. */
 function TasksRow() {
-  const { data, needs, go } = usePortal();
+  const { data, needs, go, askTasks } = usePortal();
   const holds = (data?.layout?.tabs || []).some(t => (t.blocks || []).some(b => b?.type === 'tasks'));
-  if (!data || data.account || holds) return null;
+  const off = !data || !!data.account || holds;
+  useEffect(() => { if (!off) askTasks?.(); }, [off, askTasks]);
+  if (off) return null;
   const mine = Array.isArray(data.tasks?.mine) ? ownTasks(data.tasks.mine, needs) : null;
   const left = mine ? mine.filter(t => !t.done).length : 0;
   return (

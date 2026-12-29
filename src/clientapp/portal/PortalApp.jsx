@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 import { ToastProvider, useToast, Button, Fab, IconButton, ErrorBoundary, ErrorState, Card, EmptyState, Reveal, Sheet, Spinner, useMediaQuery } from '../../ui';
 import { appUiStyles } from '../../ui/appStyles';
@@ -10,6 +10,8 @@ import { needsLine } from '../../shared/portalNeeds';
 import { layoutTabs } from '../../shared/portalCards';
 import { PORTAL_TABS, cardsByTab, brandPrimary, offlineLine, greetingOf, initialsOf, PAGE_LINES, crumbOf, needsCountOf } from '../../lib/portalApp';
 import { memo, forget } from '../memory';
+import { get, landed, readOnce } from '../open';
+import { later } from '../later';
 import { matchPortal, cleanRel, YOU_SCREENS } from './routes';
 import { BarSlotCtx } from './ScreenBar';
 import { PortalCtx, ScreenSkeleton, usePullRefresh, PULL_COMMIT, YouButton, countIcon } from './parts';
@@ -73,17 +75,17 @@ const FRAME = { col: '.pa-root', content: '.pa-col', along: '.pa-bar-slot' };
 
 /* Every screen by the name routes.js gives it. Only Home comes with the shell, so the first open waits for nothing else; every other
  * page, what opens over a page, the pages Rob built and the sheets are each a chunk of their own (docs/PORTAL-NEXT-PLAN-OPENING.md). */
-const PAGES = { project: lazy(() => import('./Project.jsx')), money: lazy(() => import('./Money.jsx')), files: lazy(() => import('./Files.jsx')) };
-const Blocks = lazy(() => import('./blocks.jsx'));
-const Sheets = lazy(() => import('./sheets.jsx'));
-const Posts = lazy(() => import('../posts/index.jsx'));
+const PAGES = { project: later(() => import('./Project.jsx')), money: later(() => import('./Money.jsx')), files: later(() => import('./Files.jsx')) };
+const Blocks = later(() => import('./blocks.jsx'));
+const Sheets = later(() => import('./sheets.jsx'));
+const Posts = later(() => import('../posts/index.jsx'));
 const SCREENS = {
-  form: lazy(() => import('../forms/FormScreen.jsx')), you: lazy(() => import('./You.jsx')),
+  form: later(() => import('../forms/FormScreen.jsx')), you: later(() => import('./You.jsx')),
   posts: Posts, 'posts-review': Posts, post: Posts, 'posts-ideas': Posts,
-  needs: lazy(() => import('./screens/Needs.jsx')), approve: lazy(() => import('./screens/Approve.jsx')), task: lazy(() => import('./screens/Task.jsx')),
-  ask: lazy(() => import('./screens/Ask.jsx')), call: lazy(() => import('./screens/Call.jsx')), updates: lazy(() => import('./screens/Updates.jsx')),
-  alerts: lazy(() => import('./screens/Alerts.jsx')), prints: lazy(() => import('./screens/Prints.jsx')), refer: lazy(() => import('./screens/Refer.jsx')),
-  review: lazy(() => import('./screens/Review.jsx')), settings: lazy(() => import('./screens/Settings.jsx')),
+  needs: later(() => import('./screens/Needs.jsx')), approve: later(() => import('./screens/Approve.jsx')), task: later(() => import('./screens/Task.jsx')),
+  ask: later(() => import('./screens/Ask.jsx')), call: later(() => import('./screens/Call.jsx')), updates: later(() => import('./screens/Updates.jsx')),
+  alerts: later(() => import('./screens/Alerts.jsx')), prints: later(() => import('./screens/Prints.jsx')), refer: later(() => import('./screens/Refer.jsx')),
+  review: later(() => import('./screens/Review.jsx')), settings: later(() => import('./screens/Settings.jsx')),
 };
 /** A screen that did not load, or broke, says so in its own place; the menu and Back stay. Try again loads the page again, which is
  *  the only way to ask for a chunk that failed. */
@@ -109,8 +111,8 @@ function Portal({ api = '/api/portal', base = '', root = base, hasMain = false, 
   const rel = location.pathname.slice(base.length) || '/';
   /* Rob's preview never paints from the door cache: every read there is fresh (Reload reloads the frame). */
   const cached = (key) => (readOnly ? undefined : LAST.get(key));
-  const [data, setData] = useState(() => cached(api) || null);
-  const [state, setState] = useState(() => (cached(api) ? 'ready' : 'loading')); // loading | ready | expired | failed
+  const [data, setData] = useState(() => cached(api) || (landed(api)?.ok ? landed(api).data : null));
+  const [state, setState] = useState(() => (data ? 'ready' : 'loading')); // loading | ready | expired | failed
   const [gen, setGen] = useState(0);
   const [sheet, setSheet] = useState(null); // { kind: 'message' | 'change' | 'book' | 'pay', ...options }
   const [online, setOnline] = useState(() => (typeof navigator === 'undefined' ? true : navigator.onLine !== false));
@@ -148,15 +150,14 @@ function Portal({ api = '/api/portal', base = '', root = base, hasMain = false, 
   useEffect(() => {
     let live = true;
     const had = readOnly ? undefined : LAST.get(api);
-    fetch(api, { cache: 'no-store', credentials: 'same-origin' })
-      .then(async (r) => {
-        if (!live) return;
-        if (r.status === 401) { signedOff(); return; }
-        if (r.status === 404) { LAST.delete(api); setState('expired'); return; }
-        if (!r.ok) { if (!had) setState('failed'); return; }
-        const d = await r.json(); if (!readOnly) LAST.set(api, d); LAST_AT.set(api, new Date().toISOString()); setData(d); setState('ready'); thank(d);
-      })
-      .catch(() => { if (live && !had) setState('failed'); });
+    /* The first read is the one the page asked for before this code was here (src/clientapp/open.js); every one after it is new. */
+    (gen ? get : readOnce)(api).then((r) => {
+      if (!live) return;
+      if (r.status === 401) { signedOff(); return; }
+      if (r.status === 404) { LAST.delete(api); setState('expired'); return; }
+      if (!r.ok) { if (!had) setState('failed'); return; }
+      const d = r.data; if (!readOnly) LAST.set(api, d); LAST_AT.set(api, new Date().toISOString()); setData(d); setState('ready'); thank(d);
+    });
     return () => { live = false; };
   }, [api, gen, signedOff, thank, readOnly]);
 
@@ -192,14 +193,21 @@ function Portal({ api = '/api/portal', base = '', root = base, hasMain = false, 
   const closeSheet = useCallback(() => setSheet(null), []);
 
   /* Her tasks (portal asks job): their own read, so the door's answer keeps its exact keys; merged into the data every screen reads.
-     Not on the Main portal (its tasks live in each business). A custom layout's tasks block already carries them. */
+     Not on the Main portal (its tasks live in each business). A custom layout's tasks block already carries them. Asked for by what
+     draws them (askTasks: Needs you, a task's own screen, a Home with nothing else on it), so an ordinary open does not read them. */
   const [tasks, setTasks] = useState(null);
   const [tasksState, setTasksState] = useState('loading');
-  const wantTasks = state === 'ready' && !!data && !data.account;
+  const [tasksAsked, setTasksAsked] = useState(false);
+  const askTasks = useCallback(() => setTasksAsked(true), []);
+  const wantTasks = tasksAsked && state === 'ready' && !!data && !data.account;
   useEffect(() => {
     if (!wantTasks) return undefined;
     let live = true;
-    fetch(tasksApiOf(api), { cache: 'no-store', credentials: 'same-origin' }).then(r => { if (r.status === 401 && live) signedOff(); return r.ok ? r.json() : null; }).then(d => { if (!live) return; if (d?.tasks) { setTasks(d.tasks); setTasksState('ready'); } else setTasksState('failed'); }).catch(() => { if (live) setTasksState('failed'); });
+    get(tasksApiOf(api)).then((r) => {
+      if (!live) return;
+      if (r.status === 401) { signedOff(); return; }
+      if (r.ok && r.data?.tasks) { setTasks(r.data.tasks); setTasksState('ready'); } else setTasksState('failed');
+    });
     return () => { live = false; };
   }, [api, gen, wantTasks, signedOff]);
   const view = useMemo(() => (data && tasks && !data.account ? { ...data, tasks } : data), [data, tasks]);
@@ -219,8 +227,8 @@ function Portal({ api = '/api/portal', base = '', root = base, hasMain = false, 
     const next = { ...was, title: String(title || ''), line: line === undefined ? was.line : String(line || '') };
     return was === s && next.title === s.title && next.line === s.line ? s : next;
   }), []);
-  const ctx = useMemo(() => ({ api, plannerApi, bizId, data: view, door: data, client: data?.client || {}, groups, byId: groups.byId, needs: Array.isArray(needs) ? needs : null, counts, readOnly, inert: readOnly ? inert : null, go, goApp, back, post, reload, openSheet, toast, settingsPath, onSignedOut, tasksState, wide, screen: route.screen, setTitle, ready: state === 'ready' && !!data }),
-    [api, plannerApi, bizId, view, data, groups, needs, counts, readOnly, inert, go, goApp, back, post, reload, openSheet, toast, settingsPath, onSignedOut, tasksState, wide, route.screen, setTitle, state]);
+  const ctx = useMemo(() => ({ api, plannerApi, bizId, data: view, door: data, client: data?.client || {}, groups, byId: groups.byId, needs: Array.isArray(needs) ? needs : null, counts, readOnly, inert: readOnly ? inert : null, go, goApp, back, post, reload, openSheet, toast, settingsPath, onSignedOut, tasksState, askTasks, wide, screen: route.screen, setTitle, ready: state === 'ready' && !!data }),
+    [api, plannerApi, bizId, view, data, groups, needs, counts, readOnly, inert, go, goApp, back, post, reload, openSheet, toast, settingsPath, onSignedOut, tasksState, askTasks, wide, route.screen, setTitle, state]);
 
   /* A computer (1024 and up): the sidebar replaces the pill and the Fab, and a business shows the account's other businesses.
      A business read does not carry them, so the Main portal's read is used (the one already in memory, else one read). */

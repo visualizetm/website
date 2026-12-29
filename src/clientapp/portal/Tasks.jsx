@@ -28,7 +28,8 @@ const shape = (t) => ({ mine: listOf(t?.mine), rob: listOf(t?.rob), showRob: t?.
  *  own; 'failed' only when PortalApp says its tasks read failed (`tasksState`). */
 export function useTasksRead() {
   const ctx = usePortal();
-  const data = ctx?.data;
+  const data = ctx?.data; const ask = ctx?.askTasks;
+  useEffect(() => { ask?.(); }, [ask]);
   if (!ctx || !data || data.account) return { status: 'off', tasks: null };
   if (data.tasks && typeof data.tasks === 'object') return { status: 'ready', tasks: shape(data.tasks) };
   return { status: ctx.tasksState === 'failed' ? 'failed' : 'loading', tasks: null };

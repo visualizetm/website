@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="vz-admin-chunk" content="" />
   <meta name="vz-home-chunk" content="" />
+  <meta name="vz-app-chunks" content="" />
   <!-- The public site's manifest (the logo pack's site.webmanifest). It sits above the script so the script can point
        the admin host at its own manifest before the browser reads the tag. -->
   <link rel="manifest" href="/site.webmanifest" />
@@ -40,6 +41,32 @@
       for (var i = 0; i < fonts.length; i++) {
         var l = document.createElement('link'); l.rel = 'preload'; l.as = 'font'; l.type = 'font/woff2'; l.crossOrigin = 'anonymous'; l.href = '/fonts/' + fonts[i] + '.woff2';
         document.head.appendChild(l);
+      }
+      // The client app's opening (portal next): who this is and the portal are asked for here, before any of the app's code, and its
+      // files download beside the entry, so Home waits for one trip and not five. src/clientapp/open.js hands each answer out once.
+      // The meta tag names the files: "core=a b;posts=c". A signed out device asks who it is and nothing else.
+      if (app) {
+        var rel = location.pathname.replace(/^\/app(?=\/|$)/, '') || '/', seg = rel.split('/')[1] || '', biz = /^\/b\/([A-Za-z0-9_-]{1,64})(?:\/([a-z]+))?/.exec(rel);
+        var E = window.__vzOpen = {}, files = {}, am = document.querySelector('meta[name="vz-app-chunks"]');
+        (am ? am.content : '').split(';').forEach(function (s) { var p = s.split('='); if (p[1]) files[p[0]] = p[1].split(' '); });
+        var pre = function (n) { (files[n] || []).forEach(function (f) { var q = document.createElement('link'); q.rel = 'modulepreload'; q.href = '/assets/' + f + '.js'; document.head.appendChild(q); }); };
+        var get = function (u) {
+          var c = window.AbortController ? new AbortController() : null, stop = setTimeout(function () { if (c) c.abort(); }, 15000), no = function () { return { ok: false, status: 0, data: {} }; };
+          return fetch(u, { cache: 'no-store', credentials: 'same-origin', signal: c ? c.signal : undefined }).then(function (r) {
+            return r.json().then(function (d) { return { ok: r.ok, status: r.status, data: d }; }, function () { return { ok: false, status: r.ok ? 0 : r.status, data: {} }; });
+          }, no).then(function (a) { clearTimeout(stop); return a; });
+        };
+        // A door (a setup link, a form shared by link, the planner's old address) never asks for the portal here.
+        if (seg !== 'f') {
+          var me = E['/api/app/me'] = get('/api/app/me');
+          pre('core'); pre(biz ? biz[2] : seg);
+          if (seg !== 'c' && seg !== 'planner') {
+            var P = '/api/portal' + (biz ? '?biz=' + biz[1] : '');
+            E[P] = me.then(function (m) { return m.data.signedIn && m.data.portal ? get(P) : null; });
+            // Pages Rob built, and All businesses, are drawn by a file of their own.
+            E[P].then(function (r) { var d = r && r.ok && r.data; if (d && (d.account || d.layout)) pre('built'); });
+          }
+        }
       }
       // The admin shell chunk (named by the build in the meta tag) downloads alongside the entry instead of after it.
       var chunk = admin && document.querySelector('meta[name="vz-admin-chunk"]');

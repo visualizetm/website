@@ -10,6 +10,7 @@ import { memo } from '../memory';
 /* The last answer per door, in memory: a tab change paints at once and only reads again when the portal reloaded or the
  * answer is older than half a minute (form_get is 120 an hour, and every tab change remounts the screen). */
 const LIST = memo('forms');
+const FLIGHT = memo('forms-flight'); // door -> the read under way: two screens asking at once make one request (never in the preview)
 const FRESH_MS = 30000;
 
 /** The door's `form_get {}`: { status: 'loading' | 'ready' | 'failed', forms, requests, retry, refresh }. In Rob's preview
@@ -28,7 +29,11 @@ export function useFormsList() {
     const hit = preview ? null : LIST.get(key);
     if (hit && !gen && hit.data === data && Date.now() - hit.at < FRESH_MS) return undefined;
     let live = true;
-    const read = preview ? previewGet(previewPartUrl(key, 'forms')) : post({ action: 'form_get' });
+    let read = preview || gen ? null : FLIGHT.get(key);
+    if (!read) {
+      read = preview ? previewGet(previewPartUrl(key, 'forms')) : post({ action: 'form_get' });
+      if (!preview) { const mine = read; FLIGHT.set(key, mine); mine.then(() => { if (FLIGHT.get(key) === mine) FLIGHT.delete(key); }); }
+    }
     read.then((r) => {
       if (!live) return;
       if (r.ok) {
