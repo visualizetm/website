@@ -34,7 +34,7 @@ const BUILT = [
   { name: 'preview-has-plus', test: 'client-app-ui-test.mjs', flag: /no gear and no \+/,
     edits: [['src/pages/Planner.jsx', "onAdd={readOnly ? null : () => setIdeaOpen(true)}", "onAdd={() => setIdeaOpen(true)}"]] },
   { name: 'preview-saves', test: 'client-app-ui-test.mjs', flag: /with no Save/,
-    edits: [['src/components/planner/Review.jsx', "const canSave = !ad && !preview && !!media", "const canSave = !ad && !!media"]] },
+    edits: [['src/components/planner/Review.jsx', "const canSave = !!item.shape || (!ad && !preview && !!media", "const canSave = !!item.shape || (!ad && !!media"]] },
   { name: 'change-sheet-no-picture', test: 'carousel-ui-test.mjs', flag: /names the picture on view/,
     edits: [['src/components/planner/Review.jsx', "onSend={sendChange} slideLine={slideLine}", "onSend={sendChange} slideLine=\"\""]] },
   { name: 'phone-four-columns', test: 'planner-board-ui-test.mjs', flag: /one segment, All, With the client, Change asked/,
