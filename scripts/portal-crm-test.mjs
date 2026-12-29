@@ -70,4 +70,27 @@ ok(a7.views === 2 && a7.taps === 4 && a7.top.map(t => `${t.card}:${t.n}`).join('
 ok(activityLine(actLead, T7) === 'Last 7 days: 2 views, 4 taps (Pay 2, Book a call 1, Your files 1).' || /^Last 7 days: 2 views, 4 taps \(/.test(activityLine(actLead, T7)), `the line names the cards by title (${activityLine(actLead, T7)})`);
 ok(activityLine({}, T7) === 'Last 7 days: nothing yet.' && activityLine({ portal: { activity: [{ t: 'view', at: ago(10) }] } }, T7) === 'Last 7 days: nothing yet.', 'nothing in the week: nothing yet');
 
+/* Portal next: the walkthrough's line on the Portal card (tourOfAccount, src/lib/portalBuilder.js, over tourLine) and its words. */
+import { tourOfAccount } from '../src/lib/portalBuilder.js';
+import { COPY } from '../src/shared/copy.js';
+const TK = 'abcdefghijklmnopqrstuvwx';
+const doc = [{ id: 'd1', label: 'Guide', url: 'https://a.example', kind: 'pdf' }];
+const solo = { _id: 'S', business: 'Solo', planner: { enabled: true, token: TK }, portal: { token: TK, documents: doc } };
+const tourIs = (tour, l = solo, all = [l]) => tourOfAccount(all, { ...l, portal: { ...l.portal, tour } }, []);
+const words = (t) => (t ? COPY.clientApp.crm.tour(t.line) : null);
+const never = tourIs(undefined);
+ok(words(never) === 'Walkthrough: not started' && never.again === false, `never started: the line says so and there is nothing to show again (${words(never)})`);
+const mid = tourIs({ v: 1, done: ['needs', 'task'], startedAt: '2026-12-28T15:00:00.000Z' });
+ok(words(mid) === 'Walkthrough: 3 of 7 done' && mid.again === true, `on a step: how many of the steps they have, their code counted (${words(mid)})`);
+const fin = tourIs({ v: 1, done: ['needs'], startedAt: '2026-12-28T15:00:00.000Z', finishedAt: '2026-12-30T02:30:00.000Z', how: 'done' });
+const skip = tourIs({ v: 1, done: [], finishedAt: '2026-12-29T15:00:00.000Z', how: 'skipped' });
+ok(words(fin) === 'Walkthrough: finished Dec 29' && fin.again === true && words(skip) === 'Walkthrough: skipped Dec 29' && skip.again === true, `finished or skipped, and the day in New York (${words(fin)}; ${words(skip)})`);
+const homeL = { _id: 'H', business: 'Home', portal: { token: TK, businesses: ['H', 'B', 'C'] } };
+const under = (id, shown) => ({ _id: id, business: id, planner: { enabled: true, token: TK }, portal: { homeId: 'H', shown, documents: doc } });
+const pair = tourIs({ v: 1, done: [], startedAt: '2026-12-28T15:00:00.000Z' }, homeL, [homeL, under('B', true), under('C', true)]);
+const hid = tourIs({ v: 1, done: [], startedAt: '2026-12-28T15:00:00.000Z' }, homeL, [homeL, under('B', false), under('C', false)]);
+ok(words(pair) === 'Walkthrough: 1 of 8 done' && words(hid) === 'Walkthrough: 1 of 4 done', `the steps come from every business they see, a hidden one adds none (${words(pair)}; ${words(hid)})`);
+ok(tourOfAccount([homeL, under('B', true)], under('B', true), []) === null && tourOfAccount([], { _id: 'N', portal: {} }, []) === null && tourOfAccount([], { _id: 'N' }, []) === null, 'no line on a business under someone else, and none with no portal');
+ok(words(tourOfAccount(undefined, solo, undefined)) === 'Walkthrough: not started', 'with no list to read yet the record itself is enough');
+
 console.log(bad ? `\n${bad} failed.` : '\nAll checks pass.'); process.exit(bad ? 1 : 0);

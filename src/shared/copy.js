@@ -1068,6 +1068,9 @@ export const COPY = {
       /* The form's Send sheet (forms link fix): no code yet, so the link is the setup link that opens the form after. */
       formSetup: (first) => `${first || 'They'} ${first ? 'has' : 'have'} not set a code yet, so this link sets it first, then opens the form.`,
       formNoApp: (first) => `${first || 'They'} ${first ? 'has' : 'have'} no app link yet, so this form cannot open. Open Portal on the record and tap Generate link first.`,
+      /* The walkthrough's line on the record's Portal card (PortalTour.jsx): tourLine's words, always said to be the walkthrough's. */
+      tour: (line) => (/^Walkthrough/.test(line) ? line : `Walkthrough: ${line.charAt(0).toLowerCase()}${line.slice(1)}`),
+      tourAgain: 'Show it again', tourTitle: 'Show the walkthrough again?', tourBody: 'They see it the next time they open the app, from the first step.', tourDone: 'Done. They see it the next time they open the app.', tourFailed: 'That did not save. Try again.',
     },
     loading: 'Opening your panel',
     signIn: {
