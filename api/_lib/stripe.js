@@ -169,6 +169,23 @@ function pickLine(row, mine) {
   }
   return pick;
 }
+const openAgain = (s) => ({ ...s, status: s.sentAt ? 'sent' : 'draft', ledgerId: '', paidAt: '', stripeMismatch: '' });
+/** One payment, one line, when two of its events each marked one at the same moment (on two projects neither write can see the other).
+ *  Each looks again after its own write: the event that names the line (`linked`) keeps it and opens the other, the one that went by the
+ *  amount opens its own. Answers '' when this line stands, else the project the payment is on. */
+async function otherLine(projects, leadId, ledgerId, itemId, linked) {
+  let elsewhere = '';
+  for (let turn = 0; turn < TURNS; turn += 1) {
+    const on = (await projects.find({ leadId, archived: { $ne: true } }).toArray()).flatMap(p => invoicesOf(p).filter(s => s.ledgerId === ledgerId).map(s => ({ p, id: s.id })));
+    const other = on.find(x => x.id !== itemId);
+    if (!other) break;
+    if (!linked) elsewhere = String(other.p._id);
+    const lose = linked ? other : on.find(x => x.id === itemId);
+    if (!lose) break;
+    await projects.updateOne({ _id: lose.p._id, ...asRead(lose.p, ['invoices']) }, { $set: { invoices: invoicesOf(lose.p).map(s => (s.id === lose.id ? openAgain(s) : s)), updatedAt: new Date() } });
+  }
+  return elsewhere;
+}
 /** The line this payment pays, marked with its ledger entry. With `linked` it is only the line whose own link was used, and the line
  *  the payment had been put on by its amount is open again. Lines are written over exactly the ones that were read. */
 async function markLine(db, row, lead, ledgerId, linked = false) {
@@ -178,12 +195,14 @@ async function markLine(db, row, lead, ledgerId, linked = false) {
     const pick = pickLine(row, mine);
     if (!pick || (linked && pick.item.paymentLinkId !== row.paymentLinkId)) return null;
     const { p, item, mismatch } = pick;
-    const reopen = (s) => (linked && s.ledgerId === ledgerId ? { ...s, status: s.sentAt ? 'sent' : 'draft', ledgerId: '', paidAt: '', stripeMismatch: '' } : s);
+    const reopen = (s) => (linked && s.ledgerId === ledgerId ? openAgain(s) : s);
     const lines = invoicesOf(p).map(reopen);
     const took = await projects.updateOne({ _id: p._id, ...asRead(p, ['invoices']) }, { $set: { invoices: lines.map(s => (s.id === item.id ? { ...s, status: 'paid', ledgerId, paidAt: row.at, ...(mismatch ? { stripeMismatch: mismatch } : {}) } : s)), updatedAt: new Date() } });
     if (!took.matchedCount) continue;
-    if (linked) for (const o of mine) if (o !== p && invoicesOf(o).some(s => s.ledgerId === ledgerId)) await projects.updateOne({ _id: o._id, ...asRead(o, ['invoices']) }, { $set: { invoices: invoicesOf(o).map(reopen), updatedAt: new Date() } });
-    await leads.updateOne({ _id: lead._id, 'purchases.id': ledgerId }, { $set: { 'purchases.$.projectId': String(p._id) } });
+    const onProject = (id) => leads.updateOne({ _id: lead._id, 'purchases.id': ledgerId }, { $set: { 'purchases.$.projectId': id } });
+    await onProject(String(p._id));
+    const elsewhere = await otherLine(projects, String(lead._id), ledgerId, item.id, linked);
+    if (elsewhere) { await onProject(elsewhere); return null; }
     /* The email system (milestone 6): the paid event drafts the payment received email for Rob; loaded here, not at the top, since the send pipeline imports this file. */
     try { const { draftEmail } = await import('./email/drafts.js'); await draftEmail(db, { recordId: String(lead._id), projectId: String(p._id), invoiceId: item.id, templateId: 'payment_received' }); } catch { /* the ledger is written; the draft can be made from the record */ }
     if (p.kind === 'retainer' && lead.retainer) {

@@ -117,6 +117,23 @@ export async function runStripePay(apiSrc = path.join(repoRoot, 'api')) {
     ok(lead().purchases[0].projectId === 'p1' && inv('n3').ledgerId === lead().purchases[0].id && !('paymentIntentId' in lead().purchases[0]), 'the entry names its project and carries no new field');
     plan(); for (const e of [charge('pi_1', 0), session(4, 'pi_1', 1)]) await S.ingestEvent(db, e);
     ok(paid() === 'n1,n2,n4' && money() === 1 && inv('n3').status === 'sent' && !inv('n3').ledgerId && !inv('n3').paidAt && inv('n4').ledgerId === lead().purchases[0].id, `the charge first and then the session that names the line: the payment moves to the line whose link was used (${says()})`, 'link-moves');
+    for (const order of [(a, b) => [a, b], (a, b) => [b, a]]) {
+      plan(); await Promise.all(order(session(4, 'pi_1'), charge('pi_1')).map(e => S.ingestEvent(db, e)));
+      ok(paid() === 'n1,n2,n4' && money() === 1, `the charge and the session at the same moment pay the line whose link was used, and only that one (${says()})`, 'one-line-race');
+    }
+    /* The same two, each held right before it writes its line while the other one runs: the line that is named is on this project, or on a second one. */
+    const held = (fn) => { let hit = 0; return { collection: (name) => { const c = db.collection(name); return name === 'projects' ? { ...c, updateOne: async (...a) => { if (!hit) { hit = 1; await fn(); } return c.updateOne(...a); } } : c; } }; };
+    for (const on of ['p1', 'p2']) for (const first of ['session', 'charge']) {
+      plan(); if (on === 'p2') { const P = _stores.projects[0]; _stores.projects.push({ ...P, _id: 'p2', name: 'Signs', invoices: P.invoices.filter(i => i.id === 'n4') }); P.invoices = P.invoices.filter(i => i.id !== 'n4'); }
+      if (first === 'session') await S.ingestEvent(held(() => S.ingestEvent(db, session(4, 'pi_1'))), charge('pi_1'));
+      else {
+        let go; const reading = new Promise(r => { go = r; }); let named;
+        const guessed = S.ingestEvent(held(async () => { named = S.ingestEvent(held(async () => { go(); await guessed; }), session(4, 'pi_1')); await Promise.race([reading, named]); }), charge('pi_1'));
+        await guessed; await named;
+      }
+      const lines = _stores.projects.flatMap(p => p.invoices).filter(i => i.status === 'paid' || i.ledgerId).map(i => i.id).sort().join();
+      ok(lines === 'n1,n2,n4' && money() === 1 && lead().purchases[0].projectId === on, `the ${first} lands while the other is about to write, the named line on ${on === 'p1' ? 'the same project' : 'a second project'}: one line, the named one (${lines}, ${money()} in the ledger, on ${lead().purchases[0].projectId})`, 'one-line-race');
+    }
     plan(); await Promise.all([session(3, 'pi_1'), charge('pi_1'), bill('pi_1')].map(e => S.ingestEvent(db, e)));
     ok(paid() === 'n1,n2,n3' && money() === 1, `all three at the same moment are still one (${says()})`, 'one-payment-race');
     plan(); for (const e of [session(3, 'pi_1'), charge('pi_1'), session(4, 'pi_2', 300), charge('pi_2', 301)]) await S.ingestEvent(db, e);

@@ -230,7 +230,12 @@ take the lead from that cookie through `sessionLead`, which checks the
 signature with no database and then the stored version; with no session
 they answer 401 `{ error: 'sign in' }`, and a token on its own reads
 nothing. A `biz` in the request picks one of the account's shown businesses
-through `accountLead`, on the planner's door as on the portal's. A signed in
+through `accountLead`, on the planner's door as on the portal's. Every write
+of a record's task lists from a client's door goes through `writeLists`
+(api/_lib/listWrite.js): it is written over exactly the lists it was made
+from, takes another turn when they moved, and answers 503 "That did not save.
+Try again." when it never got one, so a task that lands in between is never
+lost. A signed in
 session counts as unlocked for the sensitive cards
 (portal.pin stays on the record, unasked). Reset code (the portal sheet's
 Their code, POST /api/admin/client-app) clears the code, unlocks it and

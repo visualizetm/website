@@ -23,6 +23,7 @@ const CUTS = {
   'no-intent': [[ST, " && evs.every(e => e.type !== row.type)", ""]],
   'no-intent-window': [[ST, " && evs.some(near)", " && (evs.some(near) || true)"]],
   'link-moves': [[ST, "const moved = row.paymentLinkId ? await markLine(db, row, fresh, had.id, true) : null;", "const moved = null;"]],
+  'one-line-race': [[ST, "const elsewhere = await otherLine(projects, String(lead._id), ledgerId, item.id, linked);", "const elsewhere = ''; void otherLine;"]],
   'lines-race': [[ST, "updateOne({ _id: p._id, ...asRead(p, ['invoices']) }", "updateOne({ _id: p._id }"]],
 };
 const base = await runStripePay();
