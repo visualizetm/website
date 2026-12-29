@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Card, Stack, Input, Button, Reveal, Logo, SkeletonBlock, SkeletonText } from '../ui';
-import { COPY } from '../shared/copy';
+import { CLIENT_COPY as COPY } from '../shared/clientCopy';
 import { isWeakCode, codeShape } from '../shared/clientCode';
 import { smsHref } from '../lib/linkSend';
 import { appApi, rememberedId, rememberId, markHomeCardSeen } from './appApi';

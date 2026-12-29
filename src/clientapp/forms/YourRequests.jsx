@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Card, Button, Textarea, Pill, ErrorState, Icon } from '../../ui';
-import { COPY } from '../../shared/copy';
+import { CLIENT_COPY as COPY } from '../../shared/clientCopy';
 import { FORM_CAPS } from '../../shared/formFields';
 import { usePortal, RowLink } from '../portal/parts';
 import { FoldCard, FoldRow, QuietLink, shortDay } from '../portal/pageParts';

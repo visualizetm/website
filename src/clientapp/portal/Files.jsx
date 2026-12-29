@@ -3,7 +3,7 @@ import { Button, Card, Icon } from '../../ui';
 import { safeHref } from '../../lib/safeUrl';
 import { normalizeBrandColor } from '../../shared/color';
 import { saveMedia } from '../../lib/share';
-import { COPY } from '../../shared/copy';
+import { CLIENT_COPY as COPY } from '../../shared/clientCopy';
 import { folderName, isImageUrl } from '../../lib/portalApp';
 import { usePortal, usePrimary, OverrideCtx, RowLink, TabEmpty, copyText } from './parts';
 import { FoldCard, FoldRow, shortDay } from './pageParts';

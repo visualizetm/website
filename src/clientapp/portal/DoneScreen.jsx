@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { Button, Card, Icon } from '../../ui';
-import { COPY } from '../../shared/copy';
+import { CLIENT_COPY as COPY } from '../../shared/clientCopy';
 import { needWords, newYorkDay } from '../../shared/portalNeeds';
 import { needPath, nextVerb } from '../../lib/portalApp';
 import { needsHomeScreenForPush } from '../device';

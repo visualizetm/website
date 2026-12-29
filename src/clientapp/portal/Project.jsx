@@ -1,7 +1,7 @@
 import { useId, useState } from 'react';
 import { Button, Icon } from '../../ui';
 import { safeHref } from '../../lib/safeUrl';
-import { COPY } from '../../shared/copy';
+import { CLIENT_COPY as COPY } from '../../shared/clientCopy';
 import { projectBar, stagePanel, doneLine } from '../../lib/portalApp';
 import { usePortal, Section, RowLink, TabEmpty, SegBar } from './parts';
 import { FoldCard, hasBlock, shortDay } from './pageParts';

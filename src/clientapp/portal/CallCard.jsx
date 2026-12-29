@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Button, ErrorState, SkeletonBlock } from '../../ui';
 import { safeHref } from '../../lib/safeUrl';
-import { COPY } from '../../shared/copy';
+import { CLIENT_COPY as COPY } from '../../shared/clientCopy';
 import { brandPrimary, callCardState, callTime } from '../../lib/portalApp';
 import { buildIcs } from '../../lib/portalIcs';
 import { previewPartUrl, previewGet } from '../previewApi';

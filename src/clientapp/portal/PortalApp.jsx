@@ -4,7 +4,7 @@ import { uiStyles, ToastProvider, useToast, Button, Fab, IconButton, ErrorBounda
 import TabBar, { tabBarStyles } from '../../shell/TabBar';
 import { useEdgeBack, edgeBackStyles } from '../../shell/useEdgeBack';
 import { useHead } from '../../marketing/useHead';
-import { COPY } from '../../shared/copy';
+import { CLIENT_COPY as COPY } from '../../shared/clientCopy';
 import { needsLine } from '../../shared/portalNeeds';
 import { PORTAL_TABS, cardsByTab, brandPrimary, offlineLine, greetingOf, initialsOf, PAGE_LINES, crumbOf, needsCountOf } from '../../lib/portalApp';
 import { memo, forget } from '../memory';

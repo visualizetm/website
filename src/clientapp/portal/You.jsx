@@ -1,7 +1,7 @@
 import { useContext } from 'react';
 import { Avatar, Card } from '../../ui';
 import { safeHref } from '../../lib/safeUrl';
-import { COPY } from '../../shared/copy';
+import { CLIENT_COPY as COPY } from '../../shared/clientCopy';
 import { callTime } from '../../lib/portalApp';
 import { usePortal, OverrideCtx } from './parts';
 import { GoRow, SignOut } from './pageParts';

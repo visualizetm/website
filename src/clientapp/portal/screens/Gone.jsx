@@ -1,5 +1,5 @@
 import { Button, Card } from '../../../ui';
-import { COPY } from '../../../shared/copy';
+import { CLIENT_COPY as COPY } from '../../../shared/clientCopy';
 import { EmptyLine, usePortal } from '../parts';
 import { cameFromMain } from '../NextThing';
 

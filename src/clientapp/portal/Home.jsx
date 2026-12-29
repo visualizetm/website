@@ -1,7 +1,7 @@
 import { appPath } from '../../lib/adminPaths';
 import { safeHref } from '../../lib/safeUrl';
 import { Button } from '../../ui';
-import { COPY } from '../../shared/copy';
+import { CLIENT_COPY as COPY } from '../../shared/clientCopy';
 import { dueWords } from '../../lib/portalApp';
 import { usePortal, usePrimary, Section } from './parts';
 import CallCard from './CallCard';

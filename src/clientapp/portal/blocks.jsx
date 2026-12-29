@@ -2,7 +2,7 @@ import { useEffect, useId, useState } from 'react';
 import { Button, Card, Icon, ProgressBar, Pill, Toggle, ConfirmDialog } from '../../ui';
 import { smsHref } from '../../lib/linkSend';
 import { safeHref } from '../../lib/safeUrl';
-import { COPY } from '../../shared/copy';
+import { CLIENT_COPY as COPY } from '../../shared/clientCopy';
 import { teamLinkText, blockSpan, callNext } from '../../lib/portalApp';
 import { TAB_ICON_GLYPH, tipKeyOf } from '../../shared/portalBlocks';
 import { usePortal, OverrideCtx, BizBadge, EmptyLine, copyText } from './parts';

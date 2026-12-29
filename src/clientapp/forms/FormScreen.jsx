@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import { uiStyles, ToastProvider, Card, Button, Pill, EmptyState, ErrorState, ProgressBar, Reveal } from '../../ui';
 import { FORM_CAPS, sendLabel } from '../../shared/formFields';
-import { COPY } from '../../shared/copy';
+import { CLIENT_COPY as COPY } from '../../shared/clientCopy';
 import { appApi } from '../appApi';
 import { previewPartUrl, previewGet } from '../previewApi';
 import { usePortal } from '../portal/parts';

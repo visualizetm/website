@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Card, Button, Pill, Icon, ErrorState, SkeletonBlock, SkeletonText } from '../../ui';
 import { FORM_CAPS, sendLabel } from '../../shared/formFields';
 import { needWords, newYorkDay } from '../../shared/portalNeeds';
-import { COPY } from '../../shared/copy';
+import { CLIENT_COPY as COPY } from '../../shared/clientCopy';
 import { previewPartUrl, previewGet } from '../previewApi';
 import { usePortal } from '../portal/parts';
 import { chipWord, cachedView, keepView } from './formsData';

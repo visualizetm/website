@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useToast, Card, SkeletonBlock, SkeletonText, motionReduced } from '../../ui';
 import { FORM_CAPS, sanitizeAnswers, answeredCount } from '../../shared/formFields';
 import { safeHref } from '../../lib/safeUrl';
-import { COPY } from '../../shared/copy';
+import { CLIENT_COPY as COPY } from '../../shared/clientCopy';
 import { qid, missingLine } from './fields';
 import { dueOf, groupFilled, linkOf, failLine, forgetFormsList, keptDraft, dropDraft, useDraftSave } from './formsData';
 

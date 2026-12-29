@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { LogoSpinner } from '../ui';
-import { COPY } from '../shared/copy';
+import { CLIENT_COPY as COPY } from '../shared/clientCopy';
 import { ADMIN_HOME } from '../lib/adminPaths';
 import { useHead } from '../marketing/useHead';
 import { previewGet } from './previewApi';

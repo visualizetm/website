@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Button, Card, Icon, ErrorState, SkeletonBlock, SkeletonText } from '../../ui';
-import { COPY } from '../../shared/copy';
+import { CLIENT_COPY as COPY } from '../../shared/clientCopy';
 import { dayWords, ownTasks } from '../../lib/portalApp';
 import { newYorkDay } from '../../shared/portalNeeds';
 import { usePortal } from './parts';

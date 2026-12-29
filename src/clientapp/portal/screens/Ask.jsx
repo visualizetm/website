@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Button, ErrorState, Textarea } from '../../../ui';
-import { COPY } from '../../../shared/copy';
+import { CLIENT_COPY as COPY } from '../../../shared/clientCopy';
 import { FORM_CAPS } from '../../../shared/formFields';
 import { usePortal, ScreenSkeleton } from '../parts';
 import { useFormsList, dueOf } from '../../forms/formsData';

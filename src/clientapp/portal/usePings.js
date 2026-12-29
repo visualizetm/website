@@ -10,7 +10,7 @@
  * Without a place for the note, pass { say: 'toast' } and it goes out as a message at the bottom.
  */
 import { useEffect, useRef, useState } from 'react';
-import { COPY } from '../../shared/copy';
+import { CLIENT_COPY as COPY } from '../../shared/clientCopy';
 import { pushSupported } from '../device';
 import { usePortal } from './parts';
 

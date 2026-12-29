@@ -1,5 +1,5 @@
 import { Card } from '../../../ui';
-import { COPY } from '../../../shared/copy';
+import { CLIENT_COPY as COPY } from '../../../shared/clientCopy';
 import { usePortal } from '../parts';
 import { GoRow, HomeScreenRow, SignOut } from '../pageParts';
 

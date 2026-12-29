@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Sheet, Button, Textarea, Input, Chip, Avatar, EmptyState } from '../../ui';
 import { safeHref } from '../../lib/safeUrl';
-import { COPY } from '../../shared/copy';
+import { CLIENT_COPY as COPY } from '../../shared/clientCopy';
 import { newYorkDay } from '../../shared/portalNeeds';
 import { changeAreas, roundLine, smsLink, mailLink, nowPaid, paidLine, payLine } from '../../lib/portalApp';
 import { memo } from '../memory';

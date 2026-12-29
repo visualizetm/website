@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { uiStyles, ToastProvider, useToast, Card, Button, Input, EmptyState, ErrorState, SkeletonBlock, SkeletonText, Reveal } from '../../ui';
-import { COPY } from '../../shared/copy';
+import { CLIENT_COPY as COPY } from '../../shared/clientCopy';
 import { useHead } from '../../marketing/useHead';
 import { appApi } from '../appApi';
 import { BizBadge } from '../portal/parts';
