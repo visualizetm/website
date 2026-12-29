@@ -3,7 +3,7 @@
  * edit here is a plain function from one layout to the next, so nothing is written that sanitizeLayout would not keep, and
  * portal-blocks-test walks each one. The account is read off the records the CRM already holds: the home lead (the one with the
  * code) and the businesses linked under it (portal.homeId), never a second list. */
-import { LAYOUT_CAPS, TAB_ICONS, BLOCK_TYPES, BUTTON_ACTIONS, CARD_REFS, CARD_LABEL, buttonActionOf, blockTypeOf, defaultMain, layoutOf, lookOf, sanitizeLook, initialsFrom, hexColor, blockKindLine, tipKeyOf } from '../shared/portalBlocks.js';
+import { LAYOUT_CAPS, TAB_ICONS, BLOCK_TYPES, BUTTON_ACTIONS, CARD_REFS, CARD_LABEL, buttonActionOf, blockTypeOf, defaultMain, mainUntouched, layoutOf, lookOf, sanitizeLook, initialsFrom, hexColor, blockKindLine, tipKeyOf } from '../shared/portalBlocks.js';
 import { codeIsSet, portalBrandHex } from '../shared/portalModules.js';
 import { PORTAL_SWATCHES } from '../ui/tokens.js';
 
@@ -44,7 +44,7 @@ export function linkable(leads, home) {
 /** A business's draft: its layout (today's tabs when Rob has not saved one) and its stored look. */
 export const businessDraft = (lead) => { const l = layoutOf(lead); return { layout: { tabs: clone(l.tabs) }, look: sanitizeLook(lead?.portal?.look), custom: !!l.custom }; };
 /** The Main portal's draft: the greeting, the line under it and its layout (the default until Rob saves one). */
-export const mainDraft = (home) => { const m = home?.portal?.main || {}; const d = defaultMain(); return { greet: String(m.greet || ''), intro: String(m.intro || ''), layout: clone(m.layout?.tabs?.length ? m.layout : d.layout), custom: !!m.layout?.tabs?.length, ...(m.tipsOn === false ? { tipsOn: false } : {}) }; };
+export const mainDraft = (home) => { const m = home?.portal?.main || {}; const d = defaultMain(); const own = !!m.layout?.tabs?.length && !mainUntouched(m.layout); return { greet: String(m.greet || ''), intro: String(m.intro || ''), layout: clone(own ? m.layout : d.layout), custom: own, ...(m.tipsOn === false ? { tipsOn: false } : {}) }; };
 /** What a save sends for a draft: the ops body for call-leads (op save). */
 export const saveBody = (id, which, d) => (which === 'main'
   ? { action: 'portal', op: 'save', id, main: { greet: d.greet, intro: d.intro, layout: d.layout, ...(d.tipsOn === false ? { tipsOn: false } : {}) } }
@@ -69,6 +69,9 @@ export const deleteTab = (layout, tabId) => (layout.tabs.length <= 1 ? layout : 
 
 const tabOf = (layout, tabId) => layout?.tabs?.find(t => t.id === tabId) || null;
 export const canAddBlock = (layout, tabId) => (tabOf(layout, tabId)?.blocks?.length || 0) < LAYOUT_CAPS.blocks;
+/** How many blocks a tab holds before the builder says so (portal next): advice, never a limit (LAYOUT_CAPS.blocks is the limit). */
+export const EASY_BLOCKS = 6;
+export const tabIsLong = (layout, tabId) => (tabOf(layout, tabId)?.blocks?.length || 0) > EASY_BLOCKS;
 const onTab = (layout, tabId, fn) => ({ ...layout, tabs: layout.tabs.map(t => (t.id === tabId ? { ...t, blocks: fn(t.blocks) } : t)) });
 
 /** A new block of a type, with what it needs to survive the sanitizer (a heading has words, a button has an action). */

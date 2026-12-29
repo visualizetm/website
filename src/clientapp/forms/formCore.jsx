@@ -18,7 +18,8 @@ const A = COPY.clientApp.asks;
  *   preview   Rob's preview of her whole app: every control as for her, typing saves nothing, Send is the preview toast
  *   done      { post, home, refresh, signOut, inert }: the door's write and where a screen goes after it
  *   scope     a prefix for every id this form puts in the page, so two forms on one page never share one
- *   onSent    after a send that landed (the toast already shown); without it the screen goes Home */
+ *   onSent    after a send that landed, with the door's answer: who drew the form says so (a closed row, the Done screen). Without
+ *             it the door's line is the toast and the screen goes Home */
 
 let seq = 0;
 export const row = (a = {}) => ({ k: `g${++seq}`, a });
@@ -184,8 +185,8 @@ export function useFormState({ load, readOnly = false, preview = false, done, sc
     if (!r.ok) draftSave.release();
     if (r.preview) return; // Rob's preview: the post showed its toast, nothing was sent
     if (r.ok) {
-      draftSave.settle(); dropDraft(form.id); forgetFormsList(); toast.success(r.data?.line || 'Sent. Thank you.');
-      if (onSent) { draftSave.release(); onSent(r); } else done.home();
+      draftSave.settle(); dropDraft(form.id); forgetFormsList(); draftSave.release();
+      if (onSent) onSent(r); else { toast.success(r.data?.line || 'Sent. Thank you.'); done.home(); }
       return;
     }
     if (r.status === 400 && Array.isArray(r.data?.missing) && r.data.missing.length) { markMissing(r.data.missing, indexOf); return; }
