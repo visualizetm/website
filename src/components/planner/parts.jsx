@@ -67,12 +67,12 @@ export const pictureOf = (item) => slidesOf(item)[0]?.url || item?.video?.poster
 const isVideo = (item) => formatOf(item) === 'video';
 
 /* The picture of a practice post (the portal's walkthrough): a neutral one drawn here, a circle or a square over two lines, so there is
- * no file and no link behind it. */
+ * no file and no link behind it. It is measured in the approved picture's own 720 by 900. */
 const Shape = ({ n, ratio }) => (
   <span className={`pl-media pl-media--${ratio} pl-shape`} role="img" aria-label={COPY.clientApp.tour.post.picture}>
-    <svg viewBox="0 0 350 438" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
-      {n === 1 ? <circle cx="175" cy="185" r="73" /> : <rect x="73" y="112" width="204" height="146" rx="16" />}
-      <rect className="pl-shape-line" x="97" y="287" width="156" height="12" rx="6" /><rect x="122" y="312" width="106" height="9" rx="4.5" />
+    <svg viewBox="0 0 720 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
+      {n === 1 ? <circle cx="360" cy="380" r="150" /> : <rect x="150" y="230" width="420" height="300" rx="28" />}
+      <rect className="pl-shape-line" x="200" y="590" width="320" height="26" rx="13" /><rect x="250" y="640" width="220" height="20" rx="10" />
     </svg>
   </span>
 );
