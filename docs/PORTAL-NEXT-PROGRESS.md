@@ -14,6 +14,10 @@ A new session picks up from here. Read docs/PORTAL-NEXT-PROMPT.md (the job), doc
 | 7 The walkthrough | done: the practice layer, the card, the bar, the steps and Rob's side; 1,942 browser checks by an agent that did not build it | 3ce93a8 |
 | 8 The computer, the match, the gate, the merge | the whole job read against SPEC.md by three fresh reviewers (16 faults, 15 fixed, the last was these notes), nobody reached another client's data; the match loop is running; then the glance test, the first timer, the gate and the merge | 8556f37 |
 
+## Next
+
+Next: client logos, docs/CLIENT-LOGO-TILES-PROMPT.md. Its part 1 is what this job must still show before the merge (new agents on all 93 pictures of the final version, strangers and first timers from the start on it, the scoreboard, the review closed, the whole gate on the exact version merged, the live check, and a report that lists every approved word that changed). Part 2, the logos, starts from the new main, after the portal report.
+
 ## How to measure
 
 - `node scripts/portal-serve.mjs --dist <dist> --api <api>` runs the real handlers over a sample database, with sign in links for damian, sharon, everything and rob.
