@@ -96,7 +96,7 @@ const CLIENTS = {
 };
 
 const s = await startPortalServer({ dist: process.env.TOUR_DIST || 'dist', api: process.env.TOUR_API || 'api', account: 'all', tour: false });
-const browser = await chromium.launch({ executablePath: EXE, args: ['--no-sandbox', '--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1'] });
+const browser = await chromium.launch({ executablePath: EXE, args: ['--no-sandbox', '--no-proxy-server', '--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1'] });
 
 /* ── The database, looked at from outside ── */
 const homeLead = (c) => leadIn(s.stores, ACCOUNTS[c.as].lead);

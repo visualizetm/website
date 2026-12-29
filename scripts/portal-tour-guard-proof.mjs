@@ -67,7 +67,7 @@ const CUTS = {
 
 /* What a person would see: { what, part, expect, edits }, the files from the repository's root. */
 const BUILT = {
-  'ui-post': { what: "a practice message sent to the door by the portal's post", part: 'plain', expect: /practice, sending a message: only tour reaches the server/,
+  'ui-post': { what: "a practice write sent to the door by the portal's post", part: 'plain', expect: /practice, Got it: only tour reaches the server/,
     edits: CUTS.door.edits.map(([f, a, b]) => [`src/${f}`, a, b]) },
   'ui-write': { what: "a practice approve sent to the door by the planner's write", part: 'plain', expect: /practice, approving a post: only tour reaches the server/,
     edits: CUTS.planner.edits.map(([f, a, b]) => [`src/${f}`, a, b]) },
@@ -77,6 +77,12 @@ const BUILT = {
     edits: CUTS.final.edits.map(([f, a, b]) => [`api/${f}`, a, b]) },
   'ui-key': { what: 'the tour key still sent after finishing', part: 'over', expect: /finished: the door sends no tour key at all/,
     edits: CUTS['no-key'].edits.map(([f, a, b]) => [`api/${f}`, a, b]) },
+  'ui-tap': { what: 'the second tap of a double tap answering the screen it lands on', part: 'hurry', expect: /a double tap on Start moves one step/,
+    edits: [['src/clientapp/tour/useTour.js', "page.style.pointerEvents = 'none'; const t", 'const t']] },
+  'ui-sheet': { what: 'a sheet left open over the page Back went to', part: 'sheets', expect: /390 task: Back with the sheet open lands on a whole screen/,
+    edits: [['src/clientapp/portal/PortalApp.jsx', "if (navType === 'POP') setSheet(null);", '']] },
+  'ui-said': { what: 'the step said only by a status that arrives with its words', part: 'reader', expect: /390 reader: after Start the focus is somewhere and it says/,
+    edits: [['src/clientapp/tour/Tour.jsx', "role=\"status\" aria-live=\"polite\" aria-atomic=\"true\">{said}", '>{said}']] },
 };
 
 const wanted = (o) => Object.keys(o).filter(k => !process.env.GUARD_ONLY || process.env.GUARD_ONLY.split(',').includes(k));
