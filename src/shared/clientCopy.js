@@ -178,6 +178,8 @@ export const CLIENT_COPY = {
       doneForNow: 'Done for now',
       doneSaved: 'Saved. Finish it any time from Home.',
       doneKept: 'Not saved yet. I kept your answers on this phone and will try again.',
+      doneUnsent: 'Not sent yet. I kept your changes on this phone. Open this again to send them.',
+      uploading: 'Your photos are still going up. They need to finish first.',
       sendChanges: 'Send changes',
       sentLine: 'You sent this already. Change anything, then tap Send changes.',
       lookOver: 'Look over your answers',

@@ -8,8 +8,9 @@ import { previewPartUrl, previewGet } from '../previewApi';
 import { usePortal } from '../portal/parts';
 import { portalStyles } from '../portal/portal.styles';
 import DoneScreen from '../portal/DoneScreen';
+import { useGoHome } from '../portal/NextThing';
 import { chipWord } from './formsData';
-import { useFormState, FormSkeleton } from './formCore';
+import { useFormState, FormSkeleton, UploadingNote } from './formCore';
 import Fields, { useSections } from './Sections';
 import { formStyles } from './forms.styles';
 
@@ -111,8 +112,9 @@ function FormBody({ load, readOnly, preview = false, standalone, done, onSent = 
 
       {!readOnly && (
         <div className="fm-foot" role="group" aria-label={B.barLabel}>
-          <Button full size="lg" icon="Send01" loading={busy === 'send'} disabled={!!busy && busy !== 'send'} onClick={st.send} data-forms="send">{resend ? A.sendChanges : sendLabel(form, n)}</Button>
-          <Button full variant="secondary" loading={busy === 'save'} disabled={!!busy && busy !== 'save'} onClick={resend ? () => done.home() : st.later}>{A.doneForNow}</Button>
+          <UploadingNote on={st.uploading} />
+          <Button full size="lg" icon="Send01" loading={busy === 'send'} disabled={st.uploading || (!!busy && busy !== 'send')} onClick={st.send} data-forms="send">{resend ? A.sendChanges : sendLabel(form, n)}</Button>
+          <Button full variant="secondary" loading={busy === 'save'} disabled={!!busy && busy !== 'save'} onClick={st.later}>{A.doneForNow}</Button>
         </div>
       )}
     </div>
@@ -123,13 +125,14 @@ function FormBody({ load, readOnly, preview = false, standalone, done, onSent = 
 /** In the portal: the door's form_get { id }, and its writes. In Rob's preview the form comes from the admin read (`part=form`),
  *  always fresh, and every write goes through the portal's post (the preview toast, nothing sent). */
 function PortalForm({ id, portal }) {
-  const { api, post, go, reload, client, onSignedOut, readOnly: preview, inert } = portal;
+  const { api, post, reload, client, onSignedOut, readOnly: preview, inert } = portal;
+  const goHome = useGoHome();
   const [sent, setSent] = useState(null); // the door's line, once the form is in
   const load = useCallback(() => (preview ? previewGet(previewPartUrl(api, 'form', { form: id })) : post({ action: 'form_get', id })), [preview, api, post, id]);
-  const done = useMemo(() => ({ post, home: () => { reload(); go('/', { replace: true }); }, refresh: reload, signOut: onSignedOut || null, inert: preview ? inert : null }), [post, go, reload, onSignedOut, preview, inert]);
+  const done = useMemo(() => ({ post, home: () => { reload(); goHome(); }, refresh: reload, signOut: onSignedOut || null, inert: preview ? inert : null }), [post, goHome, reload, onSignedOut, preview, inert]);
   /* The portal reads the door as the Done screen lands, so Home is already up to date when they get there. */
   const onSent = useCallback((r) => { setSent(String(r.data?.line || B.thanksLine)); reload(); }, [reload]);
-  if (sent !== null) return <DoneScreen title={B.thanks(client?.firstName)} line={sent} icon="Check" onHome={() => go('/', { replace: true })} />;
+  if (sent !== null) return <DoneScreen title={B.thanks(client?.firstName)} line={sent} icon="Check" />;
   return (
     <>
       <FormBody load={load} preview={!!preview} done={done} standalone={false} onSent={onSent} />

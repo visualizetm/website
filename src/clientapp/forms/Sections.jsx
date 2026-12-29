@@ -53,7 +53,7 @@ export default function Fields({ st, secs, r, gi, scope = '', readOnly = false, 
   const { form, view, errors, toast } = st;
   const { sections, open, setOpen } = secs;
   const draw = (list) => list.map(q => (
-    <Question key={q.id} f={q} gi={gi} scope={scope} value={r.a[q.id]} onChange={(v) => st.setAnswer(r.k, gi, q.id, v)} error={errors[`${gi}:${q.id}`]} pages={view.pages || []} readOnly={readOnly} inert={inert} toast={toast} headingLevel={headingLevel} progress />
+    <Question key={q.id} f={q} gi={gi} scope={scope} value={r.a[q.id]} onChange={(v) => st.setAnswer(r.k, gi, q.id, v)} error={errors[`${gi}:${q.id}`]} pages={view.pages || []} readOnly={readOnly} inert={inert} toast={toast} headingLevel={headingLevel} progress onUploading={st.onUploading} />
   ));
   if (!sections) return draw(form.fields || []);
   return (

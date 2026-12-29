@@ -49,7 +49,7 @@ function uploadWithPercent(file, onPercent) {
   });
 }
 
-function Photos({ value, onChange, readOnly, inert, toast, labelId, progress }) {
+function Photos({ value, onChange, readOnly, inert, toast, labelId, progress, onUploading }) {
   const list = (Array.isArray(value) ? value : []).filter(u => safeHref(u));
   const [busy, setBusy] = useState(false);
   const [pct, setPct] = useState(null); // { i, n, pct } while photos go up
@@ -58,7 +58,7 @@ function Photos({ value, onChange, readOnly, inert, toast, labelId, progress }) 
   const pick = async (files) => {
     const chosen = Array.from(files || []).slice(0, Math.max(0, room));
     if (!chosen.length) return;
-    setBusy(true);
+    setBusy(true); onUploading?.(1);
     const got = [];
     for (const [i, file] of chosen.entries()) {
       const bad = validateUploadFile(file);
@@ -71,6 +71,7 @@ function Photos({ value, onChange, readOnly, inert, toast, labelId, progress }) 
     }
     setBusy(false); setPct(null);
     if (got.length) onChange([...list, ...got].slice(0, FORM_CAPS.files));
+    onUploading?.(-1); // after the answer has them, so a send can never slip in between
   };
   return (
     <>
@@ -101,8 +102,9 @@ function Photos({ value, onChange, readOnly, inert, toast, labelId, progress }) 
 }
 
 /** One question. `value` is its answer in this group, `onChange(next)` sets it (undefined clears it). The form screen and the
- *  form drawn on her portal page (InlineForm.jsx) both draw every question through this one component. */
-export function Question({ f, gi, value, onChange, error, pages = [], readOnly = false, inert = null, toast, headingLevel = 'h3', scope = '', progress = false }) {
+ *  form drawn on her portal page (InlineForm.jsx) both draw every question through this one component. onUploading(1) and (-1) tell the
+ *  form its photos are going up and are in, so Send waits for them. */
+export function Question({ f, gi, value, onChange, error, pages = [], readOnly = false, inert = null, toast, headingLevel = 'h3', scope = '', progress = false, onUploading = null }) {
   /* scope (inline forms job): a prefix for the ids when the form is drawn on a page beside others, so no two share one. */
   const id = qid(scope ? `${scope}-${gi}` : gi, f.id);
   /* A section heading (portal asks job) holds no answer: a title over the questions after it, no control. */
@@ -166,7 +168,7 @@ export function Question({ f, gi, value, onChange, error, pages = [], readOnly =
       </div>
     );
   } else if (f.type === 'file') {
-    body = <Photos value={value} onChange={onChange} readOnly={readOnly} inert={inert} toast={toast} labelId={labelId} progress={progress} />;
+    body = <Photos value={value} onChange={onChange} readOnly={readOnly} inert={inert} toast={toast} labelId={labelId} progress={progress} onUploading={onUploading} />;
   }
   return (
     <fieldset className={`fm-q fm-q--set${error ? ' has-error' : ''}`} id={id} data-field={f.id} aria-describedby={desc}>

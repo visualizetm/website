@@ -7,14 +7,14 @@ import { needPath, nextVerb } from '../../lib/portalApp';
 import { needsHomeScreenForPush } from '../device';
 import { usePortal } from './parts';
 import { usePings } from './usePings';
-import { cameFromMain, useOpenNeed } from './NextThing';
+import { useGoHome, useOpenNeed } from './NextThing';
 
 /* Done (portal next, SPEC section 5): the one screen after an approve, a payment or a send. What happened, what comes next only when
  * the app knows it, one filled button to the next thing that needs them, and Back to Home.
  *
- *   DoneScreen({ title, line, icon, onHome })   title is what happened ("Approved. I'll take it from here."); line is what comes
- *                                               next, or ''; icon is the kit's name, a check by default; onHome replaces Back to
- *                                               Home's own way when a screen has a better one
+ *   DoneScreen({ title, line, icon })           title is what happened ("Approved. I'll take it from here."); line is what comes
+ *                                               next, or ''; icon is the kit's name, a check by default. Back to Home is
+ *                                               useGoHome's one way (NextThing.jsx), for every screen
  *   fresh     the portal was read again already (a payment is told by that very read), so this does not read it again
  *   ask       false for a tick, which is not one of the moments that ask about pings (an approve, a payment, a send)
  *   children  a second thing to do that belongs to what just happened (Paste it on Google), above Back to Home
@@ -48,9 +48,10 @@ function PingCard() {
   );
 }
 
-export default function DoneScreen({ title, line = '', icon = 'Check', onHome, fresh = false, ask = true, children = null }) {
-  const { needs, go, goApp, reload, setTitle, readOnly } = usePortal();
+export default function DoneScreen({ title, line = '', icon = 'Check', fresh = false, ask = true, children = null }) {
+  const { needs, reload, setTitle, readOnly } = usePortal();
   const open = useOpenNeed();
+  const home = useGoHome();
   const { pathname } = useLocation();
   const [first] = useState(() => ask && !readOnly && !asked()); // decided once, so the card does not go the moment it is marked
   const head = useRef(null);
@@ -60,7 +61,6 @@ export default function DoneScreen({ title, line = '', icon = 'Check', onHome, f
   const here = (n) => { const p = needPath(n); return !!p && p !== '/needs' && pathname.endsWith(p) && !(p === '/review' && pathname.endsWith('/posts/review')); };
   const next = (needs || []).find(n => !here(n)) || null;
   const w = next ? needWords(next, { todayKey: newYorkDay(Date.now()) }) : null;
-  const home = onHome || (() => (cameFromMain() ? goApp('/') : go('/', { replace: true })));
   return (
     <div className="pa-stack dn" data-done="true">
       <div className="dn-h"><span className="dn-i" aria-hidden="true"><Icon icon={icon} size={30} /></span><h2 className="big-t" ref={head} tabIndex={-1}>{title}</h2>{line && <p className="lead">{line}</p>}</div>
