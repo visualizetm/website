@@ -773,14 +773,143 @@ export const COPY = {
     },
     /* Portal next: Home and the screens that open over it. */
     now: {
+      nextThing: 'The next thing', nextForYou: 'Next for you', pastDue: 'Past due',
+      caughtUp: "You're all caught up", caughtUpLabel: 'All caught up', willShow: "I'll put it here when I need something.",
+      yourTasks: 'Your tasks', ownList: 'Your own list. Only you tick these.', tasksLeft: (n) => (n > 0 ? `${n} left` : 'All done'), addOne: 'Add one',
+      atAGlance: 'At a glance', openCall: 'Open our call',
+      latest: 'Latest from me', seeAll: 'See all', everything: 'Everything from me', noUpdates: "Nothing new from me yet. I'll post here as things move.",
+      partFailed: "This part didn't load. Everything else is fine.", tryAgain: 'Try again',
+      backHome: 'Back to Home',
+      /* The Approve screen. */
+      side: 'Which side', front: 'Front', backSide: 'Back', openArtwork: 'Open the artwork', newTab: 'Opens in a new tab', artwork: (name, side) => `${name}${side ? `, ${side}` : ''}`,
+      askChange: 'Ask for a change', approve: 'Approve', approveBar: 'Your answer',
+      finalBody: 'This one is final: once it goes, I start on it.', yesApprove: 'Yes, approve it', notYet: 'Not yet',
+      approved: "Approved. I'll take it from here.",
+      changeSent: 'Sent. I make the change next.', changeSentLine: 'The new version comes back here for your yes.',
+      alreadyApproved: 'You approved this one already.', alreadyChange: "You asked for a change on this one. The new version comes back here for your yes.", noApproval: "There's nothing to approve here right now.",
+      tooManyAnswers: 'That is a lot of answers. Give it an hour.', failed: 'That did not go through. Try again.',
+      /* A task from me. */
+      openLink: 'Open the link', messageAbout: 'Message me about this', about: (t) => `About "${t}": `, didThis: 'I did this',
+      gotIt: (first) => (first ? `Got it. Thank you, ${first}.` : 'Got it. Thank you.'), takeIt: 'I take it from here.',
+      taskDone: 'You did this one already. Thank you.', noTask: "There's nothing to do here right now.", tooManyTicks: 'That is a lot of ticks. Give it a minute.',
+      /* The Done screen and the one time it asks about pings. */
+      done: 'Done', paid: (first) => (first ? `Paid. Thank you, ${first}.` : 'Paid. Thank you.'),
+      ping: 'Want a ping when the next one is ready?', pingOn: 'Turn on alerts', pingNo: 'Not now', pingIos: 'On an iPhone, pings need the app on your Home Screen first.', pingOk: 'Got it',
+      /* Our call. */
+      ourCall: 'Our next call', joinSoon: 'Join opens 10 minutes before.', addCalendar: 'Add to calendar', calendarAdded: 'Added to your calendar.',
+      joinCall: 'Join the call', noCall: 'No call booked yet.', askTimeLine: "Pick a time that works. I confirm it, then Google emails you the invite.", askThis: 'Ask for this time',
+      asked: (when) => `You asked for ${when}. I'll confirm it, then Google emails you the invite.`, timeGone: 'That time just went. Pick another.',
+      noTimes: 'No open times this week.', noTimesLine: "Message me and I'll find one.", timesFailed: 'I could not load my open times.', timesFailedLine: 'Check your connection and try again.',
+      openTimes: 'Open times', bookingPage: 'Open my booking page',
+      /* The sheets. */
+      readEvery: 'I read every one myself', sent: 'Sent. I read every one.', changeFollow: 'Sent. Follow it on the Project page.', hintOf: (n, max) => `${n} of ${max}.`, tooLong: (n) => `${n} letter${n === 1 ? '' : 's'} too long for this one. Shorten it a little.`,
+      noPay: 'No way to pay here yet.', noPayLine: "Message me and I'll send you a link.",
+      addedForMe: 'Added. It is on my list.', taskHelp: 'I see the ones for me on my list.', workingOn: "What I'm working on",
     },
 
     /* Portal next: Project, Money, Files, You and what You opens. */
     pages: {
+      failed: 'That did not go through. Try again.',
+      /* Project */
+      where: 'Where we are',
+      round: (n, m) => `Round ${n} of ${m}`,
+      rounds: (m) => `${m} round${m === 1 ? '' : 's'} of changes`, roundsTitle: 'Rounds of changes',
+      next: 'What happens next',
+      approve: 'Take a look at these', sentOn: (day) => `Sent ${day}`,
+      requests: 'Your requests',
+      requestsFailed: "I couldn't load your requests.",
+      reqStatus: { new: 'I have it', working: 'I am on it', need_info: 'I need more info', done: 'Done' }, siteOpen: 'Open',
+      asked: 'I asked:', said: (t) => `You said: ${t}`,
+      answer: 'Your answer', sendAnswer: 'Send my answer', answerFirst: 'Write your answer first.',
+      answered: 'Sent. I have your answer.', answeredGone: 'You already answered that one.',
+      moreDone: (n) => `Show ${n} more done`,
+      sentBack: (t) => (t ? `You asked for changes: ${t}` : 'You asked for changes'),
+      siteAsk: (day, pic) => ['Your website', day, pic ? 'with a picture' : ''].filter(Boolean).join(', '),
+      get: 'What you get', isDone: ', done', notDone: ', not done yet',
+      site: 'Your website', visit: 'Visit site', change: 'Request a change',
+      showing: 'Concepts and your page', concepts: 'Concepts', show: 'Your page on my site', showLine: 'Your work, for everyone to see',
+      approved: 'Things you approved', approvedOn: (day) => `You approved this${day ? ` ${day}` : ''}`,
+      answers: 'Your answers', lookOver: 'Look it over, or change an answer', sendMore: 'Send another',
+      /* Money */
+      due: (n, late) => (n === 1 ? `One payment is ${late ? 'past due' : 'due'}.` : `${n} payments are due${late ? `, ${late} past due` : ''}.`),
+      paidUp: 'You are paid up.',
+      owe: 'What you owe', dueNow: 'Due now', dueToday: 'Due today', dueTomorrow: 'Due tomorrow', dueOn: (day) => `Due ${day}`, wasDue: (day) => `Was due ${day}`, pastDue: 'Past due',
+      pay: (amt) => `Pay ${amt}`, payRow: 'Pay', payFor: (what, amt) => `Pay for ${what}, ${amt}`,
+      clear: 'Nothing owed right now', nextOne: (amt, day) => `The next one is ${amt}${day ? ` on ${day}` : ''}.`, payEarly: 'Pay it early',
+      alsoDue: 'Also due', open: 'Due',
+      plan: 'Your payment plan', planPaid: (n, of) => `${n} of ${of} paid`, planNext: (amt, when) => `${amt} is next${when ? `, ${when}` : ''}.`, planLate: (amt, day) => (day ? `${amt} was due ${day}.` : `${amt} is past due.`),
+      paid: 'Paid', paidOf: (paid, total) => `${paid} paid of ${total}`, showAll: (n) => `Show all ${n}`, showFewer: 'Show fewer',
+      monthly: 'Every month', renewsOn: (day) => `Renews on ${day}.`, cancel: (n) => `Cancel with ${n} days notice.`,
+      after: 'After launch', afterLine: 'Keep it running once it is live. Cancel any time with 30 days notice.', aMonth: 'a month', ask: 'Ask about this',
+      /* Files */
+      newest: 'Newest', files: 'Your files', inside: 'inside', added: (day) => `Added ${day}`, kit: 'Brand kit', docs: 'Documents',
+      logo: 'Your logo', color: 'Brand color', font: 'Your font',
+      kinds: { doc: 'Doc', pdf: 'PDF', sheet: 'Sheet', drive: 'Drive folder', link: 'Link' },
+      open_: 'Open', view: 'View', save: 'Save', copy: 'Copy', soon: 'Soon', notReady: 'not ready yet', locked: "unlocks when you're paid in full",
+      logoSaved: 'Your logo is saved.', copied: (hex) => `${hex} copied.`, copyByHand: (hex) => `The color is ${hex}.`,
+      drive: 'Everything in one folder', driveLine: 'Opens your Google Drive',
+      /* You */
+      you: 'You', call: 'Book a call', callAsked: (when) => `You asked for ${when}`,
+      alerts: 'Alerts', on: 'On', off: 'Off',
+      prints: 'Order more prints', printKinds: [['card', 'Cards'], ['sticker', 'Stickers'], ['vinyl', 'Vinyl']], refer: 'Refer someone', review: 'Leave a review', google: 'Your Google reviews', googleLine: 'Open on Google', fromMe: 'From me', again: 'Show me around again',
+      settings: 'Settings', settingsLine: 'Your code, this phone', signOut: 'Sign out', signingOut: 'Signing out', who: (name) => (name ? `Signed in as ${name}` : 'Signed in'), made: 'Made by Visualize.',
+      /* Alerts */
+      pings: 'Pings on this phone', pingsLine: 'I ping you when I need something or your files are ready.',
+      pingsIos: 'First, add this app to your Home Screen. Tap Share, then Add to Home Screen. Open it from there and turn pings on here.',
+      pingsNo: "This browser can't get pings. Open the app in Safari or Chrome.",
+      pingsOn: 'On. I keep it to one ping at a time.', pingsOff: 'Off. No more pings on this phone.',
+      blocked: 'Pings are blocked for this app in your phone settings. Turn them on there, then try again.', noPermission: 'You did not allow pings, so nothing changed.',
+      notSetUp: "Pings aren't ready on my side yet. Try again another day.", notYet: 'The app is still getting ready. Try again in a moment.', tooMany: 'That is a lot of changes for one day. Try again tomorrow.',
+      tellMe: 'Tell me when', tellFailed: "I couldn't load these switches.", tellFailedLine: 'Check your connection, then try again.', tellSaved: (what) => `Saved. ${what}`, tellNot: 'That did not save, so nothing changed. Try again.',
+      tell: {
+        review: ['There are posts to review', 'When I send you posts to look at.'],
+        today: ['A post goes up today', 'At 9 in the morning, on the days a post goes up.'],
+        ideas: ['I answer one of your ideas', 'When I answer an idea you sent.'],
+      },
+      /* Order more prints */
+      pickLine: "Pick what you need and I'll send you a payment link.", each: (price) => `${price} each`,
+      less: (what) => `One less: ${what}`, more: (what) => `One more: ${what}`, count: (n) => `${n} picked`,
+      noteLabel: 'Anything I should know?', notePlaceholder: 'A new address, a color change, a date you need it by',
+      order: (total) => (total ? `Order, ${total}` : 'Order'),
+      orderAsk: 'Send this order?', orderBody: (list, total) => `${list}. ${total} before any rush or extras. You pay nothing now. I'll send you a payment link.`, orderYes: 'Yes, send it', orderNo: 'Not yet',
+      orderGoing: 'Sending your order', orderGoingLine: 'It goes 30 seconds after your yes. Changed your mind? Tap Undo. You can leave this page, it still goes.',
+      orderUndo: (list) => `Sending your order: ${list}.`, orderUndone: 'Cancelled. Nothing was sent.', undo: 'Undo',
+      orderDone: 'Got your order.', orderDoneLine: 'I send you a payment link next. Then I print it.', orderTimes: (n, what) => `${n} x ${what}`, orderMany: 'That is a few orders for one day. Message me and I will sort it out.',
+      /* Refer someone */
+      referTitle: 'Know someone who needs this?', referLine: "Send them your link. I'll know they came from you.",
+      copyLink: 'Copy my link', share: 'Share', linkCopied: 'Copied. Send it to anyone.', linkByHand: 'Press and hold the link to copy it.', messageCopied: 'Copied. Paste it anywhere.',
+      /* Leave a review */
+      reviewTitle: 'How did I do?', reviewLine: 'A minute of your time, and it helps more than you know.', rating: 'Your rating',
+      words: 'What would you tell a friend?', wordsHint: 'A line or two.', sendReview: 'Send my review',
+      reviewDone: (first) => (first ? `Thank you, ${first}.` : 'Thank you.'), reviewDoneLine: 'That helps more than you know.',
+      /* Settings */
+      code: 'Your code', codeLine: 'Forgot it? Text me and I will reset it.', codeText: 'Hi Rob, I forgot my code. Can you reset it?',
+      a2hs: 'Add to your Home Screen', a2hsLine: 'Opens like any other app', a2hsDone: 'It is on your Home Screen.',
+      plannerPings: 'Turn them on from Settings in your planner.',
     },
 
     /* Portal next: All businesses, the pages Rob built, forms and asks. */
     built: {
+      /* All businesses: a business's line is its project and the stage it is on. */
+      bizStep: (project, stage) => `${project}: ${stage}`, bizOpen: (name, pill) => `${name}, ${pill}. Open`,
+      /* A page Rob built: his cards that are a screen of their own draw as one row each. */
+      call: 'Our next call', icsTitle: 'Call with Rob', phoneTitle: 'Phone call with Rob', bookTitle: 'Book a call', book: 'Book a call', addCal: 'Add to calendar', join: 'Join',
+      waitingOk: 'Waiting for your OK', tasks: 'Your tasks', tasksLeft: (n) => (n > 0 ? `${n} left` : 'All done'), emptyPage: "Nothing here yet. I'll put things here as they come.",
+      posts: 'Your posts', postsWait: (n) => (n === 1 ? '1 post needs your yes' : `${n} posts need your yes`), postsOut: (n) => `${n} going out this week`,
+      concepts: 'Your concepts', showcase: 'Your page on my site', showcaseLine: 'On visualizestudio.org', theirReviews: 'Your Google reviews', theirReviewsLine: 'Opens Google',
+      review: 'How did I do?', reviewLine: 'Leave a review', alerts: 'Alerts', alertsLine: 'What I ping you about', prints: 'Order prints', printsLine: 'More of what I printed for you', refer: 'Refer a friend', referLine: 'Your link to share',
+      /* A form on the page: one row until it opens. */
+      askedTitle: 'A few questions for you', moreTitle: 'Send me more',
+      close: 'Close', go: 'Continue', sent: 'Sent. I have your answers.', addAnother: 'Send another', look: 'Look over', collectedN: (n) => `${n} collected`, goneLine: 'Message me if you think it should be.',
+      missingHere: 'needs an answer', full: 'That is twenty, the most one form takes. Send these and I will open another.', ready: (n, change) => `${n} ${change ? 'changes' : 'answers'} ready.`,
+      uploading: (pct) => `Uploading ${pct}%`, uploadingOf: (i, n, pct) => `Uploading ${i} of ${n}, ${pct}%`,
+      /* An ask on its own screen, and the last screen of a form. */
+      barLabel: 'Send or finish later', askSentLine: 'I have your answer.', thanks: (first) => (first ? `Sent. Thank you, ${first}.` : 'Sent. Thank you.'), thanksLine: 'I have what I need.',
+      /* Rob's words in the builder: a form block's switch and the quiet note over a long tab. */
+      builder: {
+        startOpen: 'Start open', startOpenOn: 'The questions show right away on their page.', startOpenOff: 'They see one row with how far they are. A tap opens it.',
+        many: 'Clients find things faster with 6 or fewer.',
+      },
     },
 
     /* Inline forms job: a form drawn and answered right on her portal page (src/clientapp/forms/InlineForm.jsx). */
@@ -923,7 +1052,7 @@ export const COPY = {
       joinWith: (what) => `Join with ${what}`, askTime: 'Ask for a time',
       moneyTitle: 'Money', openMoney: 'Open Money', openProject: 'Open Project',
       paidOf: (total) => (total ? `paid of ${total}` : 'paid'), dueWord: 'due', dueAmount: (amt) => `${amt} due`, nothingDue: 'Nothing due right now',
-      bizNeeds: (n) => (n > 0 ? `${n} thing${n === 1 ? '' : 's'} for you` : 'All set'),
+      bizNeeds: (n) => (n > 0 ? `${n} thing${n === 1 ? '' : 's'} for you` : 'All caught up'),
     },
     /* Rob's read only preview on the admin host (this line speaks to Rob). */
     preview: { note: 'Preview as the client. Nothing here changes anything.', writeCard: 'They answer this from their panel. The buttons are hidden in this preview.', signIn: 'Sign in to the CRM to see the preview.',

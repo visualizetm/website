@@ -1,19 +1,24 @@
 import { useEffect, useRef, useState } from 'react';
-import { Button, Card, Icon, EmptyState, ErrorState } from '../../ui';
+import { Button, Card, Icon, ErrorState, SkeletonBlock, SkeletonText } from '../../ui';
 import { COPY } from '../../shared/copy';
-import { usePortal, ScreenSkeleton } from './parts';
+import { dayWords, ownTasks } from '../../lib/portalApp';
+import { newYorkDay } from '../../shared/portalNeeds';
+import { usePortal } from './parts';
 import { formStyles } from '../forms/forms.styles';
 
-/* Her tasks (portal asks job, part 4; docs/PORTAL-ASKS-DECISIONS.md C2, C3, C8): a focused sub screen of Home at /tasks.
- *   Your list        every item marked for her (client: true) as a real checkbox: task_done, a 26px box, a 44px target, Undo
- *   What Rob is on   what I shared and what she added for me, read only: a filled circle when done, You added this
- *   Add a task       the Add task sheet (sheets.jsx, kind 'task')
- * Rob's preview draws every control as for her; a tick or an add there only shows the preview toast and the box goes back.
- * The list is its own read, GET <door>?view=tasks (decision 11), which PortalApp merges into the context's data; it reads again
- * when the portal reloads (after an add, and on leaving here after a tick). Her only writes are task_done and, through the sheet,
- * task_add. */
+/* Their tasks (portal next, docs/PORTAL-NEXT-DECISIONS.md decision 22): two cards under the list on Needs you, and the pieces a tasks
+ * block of Rob's shares.
+ *   Your tasks              what they wrote, and what I gave them that they already ticked (one that still waits is in the list above):
+ *                           a real checkbox each, task_done, a 26px box in a 44px target. A tick shows at once with Undo, and takes
+ *                           itself back with a message when it did not go through
+ *   What I'm working on     what I shared and what they gave me, read only: a filled circle when done, You added this
+ *   Add a task              the Add a task sheet (sheets.jsx, kind 'task')
+ * Rob's preview draws every control as for them; a tick or an add there only shows the preview toast and the box goes back.
+ * The list is its own read, GET <door>?view=tasks (decision 11 of portal asks), which PortalApp merges into the context's data; it
+ * reads again when the portal reloads (after an add, and on leaving here after a tick). */
 const T = COPY.clientApp.tasks;
 const P = COPY.clientApp.portal;
+const N = COPY.clientApp.now;
 
 const listOf = (v) => (Array.isArray(v) ? v.filter(x => x && typeof x === 'object') : []);
 const shape = (t) => ({ mine: listOf(t?.mine), rob: listOf(t?.rob), showRob: t?.showRob !== false });
@@ -29,7 +34,8 @@ export function useTasksRead() {
   return { status: ctx.tasksState === 'failed' ? 'failed' : 'loading', tasks: null };
 }
 
-const dueText = (d) => { if (!d) return ''; const t = new Date(`${d}T12:00:00`); return Number.isNaN(t.getTime()) ? '' : `due ${t.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`; };
+/** "Due Wed, Dec 30", or "Was due Tue, Dec 22" once the day is behind them. */
+const dueText = (d) => { const day = dayWords(d); return day ? `${String(d).slice(0, 10) < newYorkDay(Date.now()) ? 'Was due' : 'Due'} ${day}` : ''; };
 
 /** Her tasks as real checkboxes (the tasks block and this screen share it): a tick is task_done, ahead of the next read, with Undo. */
 export function MyTasks({ list, label, onTicked, onLeft }) {
@@ -56,7 +62,7 @@ export function MyTasks({ list, label, onTicked, onLeft }) {
       {mine.map(t => (
         <li key={`${t.listId}-${t.itemId}`} className={`pa-task${t.done ? ' is-done' : ''}`} data-task={t.itemId}>
           <button type="button" role="checkbox" aria-checked={t.done} className="pa-task-hit" onClick={() => tick(t)} aria-label={t.text} title={t.done ? 'Mark not done' : 'Mark done'}><span className="pa-task-box" aria-hidden="true">{t.done && <Icon icon="Check" size="var(--v-icon-sm)" />}</span></button>
-          <span className="pa-row-text"><span className="pa-row-title">{t.text}</span>{(t.owner || t.due) && <span className="pa-row-line">{[t.owner, t.done ? '' : dueText(t.due)].filter(Boolean).join(', ')}</span>}</span>
+          <span className="pa-row-text"><span className="pa-row-title">{t.text}</span>{(t.owner || t.due) && <span className="pa-row-line">{[t.owner, t.done ? '' : dueText(t.due)].filter(Boolean).join(' \u00b7 ')}</span>}</span>
         </li>
       ))}
     </ul>
@@ -66,7 +72,7 @@ export function MyTasks({ list, label, onTicked, onLeft }) {
 /** What I am on, read only: a circle (filled when done), the task, where it stands, and You added this on the ones she gave me. */
 export function RobTasks({ list }) {
   return (
-    <ul className="pa-list" aria-label={T.robHeading}>
+    <ul className="pa-list" aria-label={N.workingOn}>
       {list.map(t => (
         <li key={t.id} className={`tk-rob${t.state === 'done' ? ' is-done' : ''}`} data-state={t.state}>
           <span className="tk-dot" aria-hidden="true" />
@@ -80,46 +86,38 @@ export function RobTasks({ list }) {
   );
 }
 
-export default function Tasks() {
-  const { openSheet, reload } = usePortal();
+/** Your tasks and What I'm working on, under the list on Needs you. Not on All businesses, whose tasks live in each business. */
+export default function TaskCards() {
+  const { needs, openSheet, reload } = usePortal();
   const { status, tasks } = useTasksRead();
-  /* A tick changes what Home's row counts: the portal reads again as she leaves, not on every tick. */
+  /* A tick changes what Home counts: the portal reads again as they leave, not on every tick. */
   const ticked = useRef(false);
   const [leftNow, setLeftNow] = useState(null);
-  const reloadRef = useRef(reload); reloadRef.current = reload;
-  useEffect(() => () => { if (ticked.current) reloadRef.current(); }, []);
-  const add = <Button size="md" variant="secondary" icon="Plus" onClick={() => openSheet('task')} data-action="task-add">{T.add}</Button>;
-  let body;
-  if (status === 'loading') body = <ScreenSkeleton blocks={2} />;
-  else if (status === 'failed' || status === 'off' || !tasks) {
-    body = <ErrorState title={T.failed} description={T.failedLine} onRetry={reload} className="pa-error" />;
-  } else if (!tasks.mine.length && !tasks.rob.length) {
-    body = <Card className="pa-sec"><EmptyState size="sm" icon="CheckDone01" title={T.emptyTitle} description={T.emptyLine} action={{ label: T.add, onClick: () => openSheet('task') }} /></Card>;
-  } else {
-    const left = leftNow ?? tasks.mine.filter(t => !t.done).length;
-    body = (
-      <>
-        <Card as="section" className="pa-sec" aria-labelledby="tk-mine-h" data-portal="my-tasks">
-          <div className="pa-sec-head">
-            <h2 className="pa-sec-h" id="tk-mine-h">{T.mine}</h2>
-            {tasks.mine.length > 0 && <span className="pa-row-line pa-num" aria-live="polite">{T.left(left)}</span>}
-          </div>
-          {tasks.mine.length ? <MyTasks list={tasks.mine} label={T.mine} onTicked={() => { ticked.current = true; }} onLeft={setLeftNow} /> : <p className="pa-line">{T.mineEmpty}</p>}
-          <div className="pa-actions">{add}</div>
-        </Card>
-        {tasks.rob.length > 0 && (
-          <Card as="section" className="pa-sec" aria-labelledby="tk-rob-h" data-portal="rob-tasks">
-            <div className="pa-sec-head"><h2 className="pa-sec-h" id="tk-rob-h">{T.robHeading}</h2></div>
-            <RobTasks list={tasks.rob} />
-          </Card>
-        )}
-      </>
-    );
-  }
+  const again = useRef(reload); again.current = reload;
+  useEffect(() => () => { if (ticked.current) again.current(); }, []);
+  if (status === 'off') return null;
+  if (status === 'loading') return <Card className="pa-sec" aria-busy="true" role="status" aria-label={N.yourTasks}><SkeletonBlock width="40%" height={24} /><SkeletonText lines={2} /><SkeletonBlock width="100%" height={44} radius="var(--v-radius-md)" /></Card>;
+  if (status === 'failed' || !tasks) return <Card className="pa-sec" data-portal="my-tasks" data-state="failed"><ErrorState title={T.failed} description={T.failedLine} onRetry={reload} className="pa-error" /></Card>;
+  const mine = ownTasks(tasks.mine, needs);
+  const left = leftNow ?? mine.filter(t => !t.done).length;
   return (
-    <div className="pa-stack" data-portal="tasks" data-state={status}>
-      {body}
+    <>
+      <Card as="section" className="pa-sec" aria-labelledby="tk-mine-h" data-portal="my-tasks">
+        <div className="pa-sec-head">
+          <h2 className="pa-sec-h" id="tk-mine-h">{N.yourTasks}</h2>
+          {mine.length > 0 && <span className="pa-row-line pa-num" aria-live="polite">{N.tasksLeft(left)}</span>}
+        </div>
+        <p className="pa-line">{mine.length ? N.ownList : T.mineEmpty}</p>
+        {mine.length > 0 && <MyTasks list={mine} label={N.yourTasks} onTicked={() => { ticked.current = true; }} onLeft={setLeftNow} />}
+        <Button full variant="secondary" icon="Plus" onClick={() => openSheet('task')} data-action="task-add">{T.add}</Button>
+      </Card>
+      {tasks.rob.length > 0 && (
+        <Card as="section" className="pa-sec" aria-labelledby="tk-rob-h" data-portal="rob-tasks">
+          <div className="pa-sec-head"><h2 className="pa-sec-h" id="tk-rob-h">{N.workingOn}</h2></div>
+          <RobTasks list={tasks.rob} />
+        </Card>
+      )}
       <style>{formStyles}</style>
-    </div>
+    </>
   );
 }

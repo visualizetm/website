@@ -17,6 +17,9 @@
  * most), kept only when he wrote one; none means the stock tip for that kind of block (tipKeyOf, the words in COPY.clientApp.tips).
  * Show tips is `tipsOn` on a business's look and on the Main portal, stored only as false (off), so on is the default.
  *
+ * Start open (portal next, docs/portal-approved/SPEC.md section 7): a form block is one closed row on her page (its title, how many
+ * are answered, Continue) and opens in place; `startOpen: true` on a form block, and on nothing else, starts it open.
+ *
  * A lead with no portal.layout draws defaultLayout(lead): today's four tabs (Home, Project, Money, Files) as card blocks from its
  * modules, so nobody sees a change until Rob edits. Reset to default is an unset of portal.layout and nothing else. */
 import { PORTAL_MODULES, portalStateOf, portalBusiness, portalBrandHex } from './portalModules.js';
@@ -115,7 +118,8 @@ export function sanitizeBlock(raw, { kind = 'business', check = {} } = {}) {
   if (type === 'divider') return { ...out, title: '', text: '' };
   if (type === 'picture') { const u = file(b.url); return u ? { ...out, url: u } : null; }
   if (type === 'card') { const ref = String(b.ref ?? ''); return CARD_REFS.includes(ref) ? { ...out, ref } : null; }
-  if (type === 'form') { const ref = refOf(b.ref); return ref ? { ...out, ref } : null; }
+  /* Start open (portal next): a form block is one closed row on her page unless Rob turns this on; stored only when true. */
+  if (type === 'form') { const ref = refOf(b.ref); return ref ? { ...out, ref, ...(b.startOpen === true ? { startOpen: true } : {}) } : null; }
   /* Steps (portal fixes, M2): two to eight labels of forty characters and the step they are on (0 based, kept inside the list). */
   if (type === 'steps') {
     /* Preview exact job: an optional line per step (lines, aligned to steps, LAYOUT_CAPS.stepLine each), kept only when one is set. */
@@ -167,7 +171,7 @@ export function sanitizeLook(raw) {
 /** The Main portal: the greeting, the line under it and its own layout (needs and businesses allowed). */
 export function sanitizeMain(raw, { check = {} } = {}) {
   const m = raw && typeof raw === 'object' ? raw : {};
-  return { greet: line(m.greet, LAYOUT_CAPS.greet), intro: line(m.intro, LAYOUT_CAPS.intro), layout: sanitizeLayout(m.layout, { kind: 'main', check }) || defaultMain().layout, ...(m.tipsOn === false ? { tipsOn: false } : {}) };
+  return { greet: line(m.greet, LAYOUT_CAPS.greet), intro: line(m.intro, LAYOUT_CAPS.intro), layout: mainUntouched(m.layout) ? defaultMain().layout : sanitizeLayout(m.layout, { kind: 'main', check }) || defaultMain().layout, ...(m.tipsOn === false ? { tipsOn: false } : {}) };
 }
 
 /** Saved portals Rob reuses: copied onto a portal, never linked. */
@@ -198,14 +202,18 @@ export function defaultLayout(lead) {
   return { tabs };
 }
 
-/** The Main portal before Rob writes one: Needs you, the businesses, the next call and a Book a call button. */
-export function defaultMain() {
-  return { greet: '', intro: '', layout: { tabs: [{ id: 'main', name: 'Home', icon: 'home', blocks: [
-    { ...blank, id: 'm-needs', type: 'needs' },
-    { ...blank, id: 'm-businesses', type: 'businesses' },
-    cardBlock('meetings'),
-    { ...blank, id: 'm-book', type: 'button', action: 'calendly', label: 'Book a call' },
-  ] }] } };
+const mainTab = (blocks) => ({ tabs: [{ id: 'main', name: 'Home', icon: 'home', blocks }] });
+const mainStart = () => [{ ...blank, id: 'm-needs', type: 'needs' }, { ...blank, id: 'm-businesses', type: 'businesses' }];
+/** The Main portal before Rob writes one: the next thing and the businesses. */
+export const defaultMain = () => ({ greet: '', intro: '', layout: mainTab(mainStart()) });
+/** Whether a stored Main layout is one Rob never touched. The page used to start with the next call and a Book a call button as well,
+ *  and saving only a greeting stored all four, so those four, unchanged, are the start and not his choice. A call card or a button he
+ *  adds himself has its own id, so his stays. */
+export function mainUntouched(layout) {
+  if (!layout) return true;
+  const same = (v) => String(v || '');
+  const was = mainTab([...mainStart(), cardBlock('meetings'), { ...blank, id: 'm-book', type: 'button', action: 'calendly', label: 'Book a call' }]);
+  return JSON.stringify(sanitizeLayout(layout, { kind: 'main', check: { url: same, file: same } })) === JSON.stringify(was);
 }
 
 /** The layout a lead draws: its own when Rob saved one, else today's tabs. `custom` says which. */

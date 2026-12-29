@@ -1,133 +1,151 @@
 import { useEffect, useId, useState } from 'react';
-import { Button, Card, Icon, ProgressBar, Pill, Toggle, ConfirmDialog, useMediaQuery } from '../../ui';
+import { Button, Card, Icon, ProgressBar, Pill, Toggle, ConfirmDialog } from '../../ui';
 import { smsHref } from '../../lib/linkSend';
 import { safeHref } from '../../lib/safeUrl';
 import { COPY } from '../../shared/copy';
-import { callTime, brandPrimary, callCardState, teamLinkText, blockSpan } from '../../lib/portalApp';
+import { teamLinkText, blockSpan, callNext } from '../../lib/portalApp';
 import { TAB_ICON_GLYPH, tipKeyOf } from '../../shared/portalBlocks';
-import { usePortal, OverrideCtx, BizBadge, EmptyLine, copyText, bpStyle } from './parts';
+import { usePortal, OverrideCtx, BizBadge, EmptyLine, copyText } from './parts';
 import { MyTasks } from './Tasks';
-import Home, { HeroCount, dueWords } from './Home';
 import Project, { StageProgress } from './Project';
-import ReviewAsk from './ReviewAsk';
 import Money from './Money';
 import Files from './Files';
-import You from './You';
-import Tip from './Tip';
-import InlineForm, { wantForm } from '../forms/InlineForm';
+import NextThing, { useOpenNeed } from './NextThing';
+import { CallCard, callDraws, callWants, ApprovalsCard, ROW_CARDS, RowCard, rowDraws } from './BuiltCards';
+import { pageBlocks, listTasks, isNextBlock, isCallBlock } from './blockRule';
+import Tip, { usePageTip, useDid } from './Tip';
+import { tipDone } from './tipRule';
+import InlineForm from '../forms/InlineForm';
 
-/* A portal Rob built from blocks (portal builder job, docs/PORTAL-DESIGN.md "The builder"): the Main portal (every business at
- * a glance) and a business portal drawn from a layout. Blocks only draw what the door read; nothing here decides what she may
- * see. An empty live block draws nothing for her (Rob's builder says "Empty right now" on its row).
+/* A page Rob built from blocks (portal builder job, docs/PORTAL-DESIGN.md "The builder"; portal next, docs/portal-approved/SPEC.md
+ * section 7): All businesses, and a business portal drawn from a layout. Blocks only draw what the door read; nothing here decides
+ * what they may see. An empty live block draws nothing (Rob's builder says "Empty right now" on its row).
  *
  *   heading, text, divider, picture, button     Rob's words, links and one tap actions
- *   card                                        one module's card from the tab screens (`only`), Rob's title and words over it
- *   form, tasks, projects                       a form with its progress, her tasks to tick and mine read only, each project
- *   needs, businesses                           the Main portal: what waits on her everywhere, a card per business
+ *   card                                        one module: the next call, a row that opens its own screen, or its card from Project,
+ *                                               Money or Files (`only`), with Rob's title and words over it
+ *   form, tasks, projects                       a form as one row that opens in its place, their own list, each project
+ *   needs, businesses                           the next thing, and on All businesses a card per business
  *
- * Her writes are the door's own actions: task_done (with Undo), and the sheets (Pay, Message Rob, Book a call). */
+ * His first tab leads with the next thing, drawn once: above his blocks, or where he put his own Needs you (blockRule.js). While it
+ * has the filled button, every other block's buttons are quiet ones. */
 const C = COPY.clientApp.portal;
 const T = COPY.clientApp.tasks;
-const SCREEN = { home: Home, project: Project, money: Money, files: Files, you: You };
-const CARD_SCREEN = { needs_you: 'home', meetings: 'home', book: 'home', planner: 'home', progress: 'project', approvals: 'project', revisions: 'project', concepts: 'project', site_changes: 'project', pay: 'money', invoices: 'money', plan: 'money', retainer: 'money', files: 'files', brand_kit: 'files', documents: 'files', review: 'you', referral: 'you', reorder: 'you', notifications: 'you', their_reviews: 'you', showcase: 'you' };
+const B = COPY.clientApp.built;
+const CARD_SCREEN = { progress: Project, revisions: Project, site_changes: Project, pay: Money, invoices: Money, plan: Money, retainer: Money, files: Files, brand_kit: Files, documents: Files };
 const STATE_PILL = { next: ['Up next', 'neutral'], progress: ['In progress', 'progress'], done: ['Done', 'booked'] };
-/* Preview exact job: the words these blocks add (client copy, Rob as I). The Steps block's state for a tapped step, and how much
-   of a form or an ask she has answered on Main's Needs you (nothing when the form has no questions to count). */
+/* Preview exact job: the Steps block's state for a tapped step (client copy, Rob as I). */
 const STEP_STATE = { done: 'Done', now: 'Happening now', next: 'Coming up' };
-const answeredLine = (n, m) => `${n} of ${m} answered`;
-const answeredOf = (n) => (n.kind === 'form' && Number(n.total) > 0 ? answeredLine(Math.min(Math.max(Number(n.answered) || 0, 0), Number(n.total)), Number(n.total)) : '');
 
 /** The tab bar's tabs for a layout: the first at the root, the rest at /t/:id, each with its icon. */
 export const layoutTabs = (layout) => (layout?.tabs || []).map((t, i) => ({ id: t.id, label: t.name, icon: TAB_ICON_GLYPH[t.icon] || 'Home02', path: i === 0 ? '/' : `/t/${t.id}` }));
 
-/* ── The head ──────────────────────────────────────────────────────────────────────────────────────────────────────────── */
-/** The Main portal's lead (portal revamp 2): the page frame draws the greeting and its line, so this is only the review ask, the
- *  first shown business that is delivered and not reviewed, posted for that business (preview exact, contract 9), in a grid row of
- *  its own above the layout's. */
-export function MainHead() {
-  const { data } = usePortal();
-  const acc = data?.account || {};
-  const review = acc.review && acc.review.biz ? acc.review : null;
-  if (!review) return null;
-  return <div className="pa-grid pa-lead-grid" data-lead="review"><div className="pa-gi" data-span={blockSpan({ type: 'card', ref: 'review' })}><ReviewAsk card={review} biz={review.biz} primary={false} /></div></div>;
-}
+/* ── The page ────────────────────────────────────────────────────────────────────────────────────────────────────────────── */
+const formOf = (b, data) => (data?.forms || []).find(x => x.id === b.ref);
+const canPay = (byId) => !!(byId.pay && !byId.pay.locked);
 
-/* ── The blocks ──────────────────────────────────────────────────────────────────────────────────────────────────────────── */
-/** Whether a block would draw a filled button right now, from what the door read (the same conditions the blocks draw by). */
-function wantsPrimary(b, { data, byId }) {
-  if (b.type === 'needs') return (data?.account?.needs || []).length > 0;
-  if (b.type === 'form') {
-    const f = (data?.forms || []).find(x => x.id === b.ref);
-    if (!f) return false;
-    if (isCollected(f)) return true;
-    return f.state !== 'sent';
+/** The one approval a button of his opens: the first in the list, else the first on the card. */
+const nextApproval = ({ needs, byId }) => (needs || []).find(n => n.kind === 'approval')
+  || (byId.approvals?.items || []).filter(a => a.status === 'pending').map(a => ({ kind: 'approval', ref: a.id }))[0] || null;
+
+/** Whether a button block draws at all: ButtonBlock's own conditions. */
+function buttonDraws(b, ctx) {
+  const { byId, data } = ctx;
+  switch (b.action) {
+    case 'calendly': return !!(safeHref(b.url) || safeHref(byId.book?.url) || byId.book?.live);
+    case 'link': return !!safeHref(b.url);
+    case 'form': case 'message': case 'upload': return true;
+    case 'pay': return canPay(byId);
+    case 'call': case 'text': return !!(b.ref || byId.contact?.sms);
+    case 'request': return !!byId.book?.live;
+    case 'review': return !!byId.review;
+    case 'approve': return !!nextApproval(ctx);
+    case 'business': return (data?.account?.businesses || []).some(x => x.id === b.ref);
+    default: return false;
   }
-  if (b.type === 'card') {
-    if (b.ref === 'meetings' || b.ref === 'book') return !!(byId.meetings?.at || (byId.book && (byId.book.live || safeHref(byId.book.url))));
-    if (b.ref === 'pay' || b.ref === 'invoices') return !!(byId.pay && !byId.pay.locked);
-    if (b.ref === 'planner') return !!byId.planner?.needYou;
-    return false;
-  }
-  if (b.type === 'button') return buttonDraws(b, { byId });
-  return false;
 }
-/** A Book a call button on a tab that also has the call card: the card books (and shows Book a call only with no call booked). */
-const isBookButton = (b) => b.type === 'button' && (b.action === 'calendly' || b.action === 'request');
+/** Whether a block has anything to show right now. A heading or a line alone is not something to show. */
+function blockDraws(b, ctx) {
+  const { byId, data } = ctx;
+  if (isNextBlock(b) || b.type === 'tasks') return true;
+  if (b.type === 'button') return buttonDraws(b, ctx);
+  if (b.type === 'form') return !!formOf(b, data);
+  if (b.type === 'projects') return (data?.projects || []).length > 0;
+  if (b.type === 'businesses') return (data?.account?.businesses || []).length > 0;
+  if (b.type !== 'card') return b.type === 'steps' || b.type === 'picture' || b.type === 'text';
+  if (isCallBlock(b)) return callDraws(byId);
+  if (b.ref === 'approvals') return !!nextApproval({ byId });
+  return ROW_CARDS.includes(b.ref) ? rowDraws(b.ref, byId) : !!byId[b.ref];
+}
+/** Whether a block would draw a filled button right now. A closed form draws none, so it asks only with Rob's Start open on. */
+function wantsPrimary(b, ctx) {
+  if (b.type === 'form') { const f = formOf(b, ctx.data); return !!f && b.startOpen === true && (isCollected(f) || f.state !== 'sent'); }
+  if (b.type === 'button') return buttonDraws(b, ctx);
+  if (b.type !== 'card') return false;
+  if (isCallBlock(b)) return callWants(ctx.byId);
+  return (b.ref === 'pay' || b.ref === 'invoices') && canPay(ctx.byId);
+}
 
 export default function Blocks({ blocks: all = [] }) {
-  const { data, byId } = usePortal();
-  /* Main's Book a call button goes when the call card on the same tab already covers it: a call booked (then the card offers
-     Message me for another time) or the card's own Book a call. Without either, Rob's button stays. */
-  const cardBooks = !!(byId.meetings?.at || (byId.book && (byId.book.live || safeHref(byId.book.url))));
-  const hasCall = cardBooks && all.some(b => b.type === 'card' && b.ref === 'meetings');
-  const blocks = hasCall ? all.filter(b => !isBookButton(b)) : all;
-  /* One primary per screen (portal UX fixes): the first block in Rob's order that would draw a filled button owns it; every other
-     block draws its buttons as secondary. Message Rob (the Fab, the sidebar) is chrome and stays red. */
-  /* Preview fidelity (portal fixes, M2): a block that draws nothing leaves no wrapper behind (.pa-gi's :empty rule), so the preview
-     is exactly what they see. Portal revamp 2: the blocks no longer step in one by one; the screen arrives as one piece (PortalApp's
-     Reveal), so Rob's preview and Reduce motion have nothing of their own to settle here. */
-  const wide = useMediaQuery('(min-width: 1024px)');
-  /* The call follows the clock (portal UX fixes): on a phone's Main, a call within seven days moves up right under Needs you;
-     otherwise Rob's order holds. A computer keeps Rob's order. */
-  const soon = !wide && !!data?.account && callCardState(byId.meetings, Date.now()).soon;
-  const callIdx = soon ? blocks.findIndex(b => b.type === 'card' && b.ref === 'meetings') : -1;
-  const needsIdx = blocks.findIndex(b => b.type === 'needs');
-  const ordered = callIdx > -1 && needsIdx > -1 && callIdx !== needsIdx + 1
-    ? (() => { const rest = blocks.filter((_, i) => i !== callIdx); const at = rest.findIndex(b => b.type === 'needs'); return [...rest.slice(0, at + 1), blocks[callIdx], ...rest.slice(at + 1)]; })()
-    : blocks;
-  const owner = ordered.find(b => wantsPrimary(b, { data, byId }))?.id || '';
+  const ctx = usePortal();
+  const { data, byId, needs } = ctx;
+  const { did } = useDid();
+  /* His first tab is Home. It is told by the tab's own list, so the frame passes nothing new. */
+  const layout = data?.account ? data.main?.layout : data?.layout;
+  const { lead, blocks } = pageBlocks(all, { first: layout?.tabs?.[0]?.blocks === all, booked: !!byId.meetings?.at, callCard: callDraws(byId) });
+  /* One filled button on a screen: the next thing's while there is one, else the first block in his order that would fill one, else
+     the first form they can still open. Message Rob (the round button, the side menu) is chrome and stays red. */
+  const next = lead || blocks.some(isNextBlock);
+  const live = next ? callNext(byId.meetings, Date.now()) : null;
+  const taken = next && (live ? !!live.join : (needs || []).length > 0);
+  const owner = taken ? '' : (blocks.find(b => wantsPrimary(b, ctx)) || blocks.find(b => b.type === 'form' && formOf(b, data) && formOf(b, data).state !== 'sent'))?.id || '';
+  /* One tip on the page (tipRule.js), above the block it is about and in that block's own grid item, so the two come and go together. */
+  const tips = blocks.map(b => tipOf(b, { data, byId, did })).filter(Boolean);
+  const tipAt = usePageTip(tips);
+  const tip = tips.find(t => t.id === tipAt) || null;
+  const empty = !lead && !blocks.some(b => blockDraws(b, ctx));
   /* The grid (portal revamp 2): one item per block in Rob's order, each spanning what its type sets (blockSpan: 1, 2 or 3 of the
-     three columns a computer draws; a phone is one column). Tips (inline forms job): each block's line sits in the block's own
-     item, above it, so the two come and go together. */
+     three columns a computer draws; a phone is one column). A block that draws nothing leaves no wrapper behind (.pa-gi's :empty
+     rule), so Rob's preview is exactly what they see. */
   return (
     <div className="pa-stack pa-grid" data-blocks="true">
-      {ordered.map(b => { const tip = blockTip(b, { data, byId }); return <div key={b.id} className="pa-gi" data-span={blockSpan(b)} data-type={b.type}>{tip && <Tip id={b.id} kind={tip.kind} text={tip.text} />}<Block b={b} primary={b.id === owner} /></div>; })}
+      {lead && <div className="pa-gi" data-span={blockSpan({ type: 'needs' })} data-type="next"><NextThing items={needs} /></div>}
+      {blocks.map(b => (
+        <div key={b.id} className="pa-gi" data-span={blockSpan(b)} data-type={b.type}>
+          {tip && tip.id === b.id && <Tip id={tip.id} kind={tip.kind} text={tip.text} done={tip.done} />}
+          <Block b={b} primary={b.id === owner} />
+        </div>
+      ))}
+      {empty && <div className="pa-gi" data-span="3"><Card className="pa-sec" data-tab-empty="true"><EmptyLine icon="LayersThree01" line={B.emptyPage} /></Card></div>}
     </div>
   );
 }
 
-/** A block's tip (inline forms job): Rob's own words or its stock kind, or null. A live card or a form with nothing to draw gets
- *  none, so a tip never stands alone (the stylesheet hides one whose block still draws nothing). */
-function blockTip(b, { data, byId }) {
+/** A block's tip as a candidate for the page's one place: Rob's own words or its stock kind, and whether they have done it already.
+ *  A live card or a form with nothing to draw has none, so a tip never stands alone. */
+function tipOf(b, { data, byId, did }) {
   if (b.type === 'card' && !byId?.[b.ref]) return null;
-  const f = b.type === 'form' ? (data?.forms || []).find(x => x.id === b.ref) : null;
-  if (b.type === 'form' && !f) return null;
-  const kind = tipKeyOf(b, { ask: f?.kind === 'ask' });
-  return kind || b.tip ? { kind, text: b.tip || '' } : null;
+  const form = b.type === 'form' ? formOf(b, data) : null;
+  if (b.type === 'form' && !form) return null;
+  const kind = tipKeyOf(b, { ask: form?.kind === 'ask' });
+  if (!kind && !b.tip) return null;
+  return { id: b.id, kind, text: b.tip || '', own: !!b.tip, done: tipDone(kind, { form, byId, tasks: data?.tasks, did: did(kind) }) };
 }
 
 function Block({ b, primary }) {
+  const { needs } = usePortal();
   if (b.type === 'heading') return <h2 className="pa-bh" data-block={b.type}>{b.title}</h2>;
   if (b.type === 'text') return <p className="pa-btext pa-pre" data-block={b.type}>{b.text}</p>;
   if (b.type === 'divider') return <hr className="pa-div" data-block={b.type} />;
   if (b.type === 'picture') { const src = safeHref(b.url); return src ? <figure className="pa-pic" data-block={b.type}><img src={src} alt={b.title || ''} loading="lazy" decoding="async" />{b.title && <figcaption className="pa-row-line">{b.title}</figcaption>}</figure> : null; }
   if (b.type === 'steps') return <StepsBlock b={b} />;
   if (b.type === 'button') return <ButtonBlock b={b} primary={primary} />;
+  /* His own Needs you is the next thing, in his place, with his title and words over it (decision 49). */
+  if (isNextBlock(b)) return <OverrideCtx.Provider value={{ ref: 'needs_you', title: b.title, text: b.text, primary: true }}><div className="pa-cardblock" data-block={b.type} data-ref={b.ref || undefined}><NextThing items={needs} /></div></OverrideCtx.Provider>;
   if (b.type === 'card') return <CardBlock b={b} primary={primary} />;
   if (b.type === 'form') return <FormBlock b={b} primary={primary} />;
   if (b.type === 'tasks') return <TasksBlock b={b} />;
   if (b.type === 'projects') return <ProjectsBlock b={b} />;
-  if (b.type === 'needs') return <NeedsBlock b={b} primary={primary} />;
   if (b.type === 'businesses') return <BusinessesBlock b={b} />;
   return null;
 }
@@ -139,6 +157,7 @@ function Block({ b, primary }) {
 function StepsBlock({ b }) {
   const [open, setOpen] = useState(-1);
   const panelId = useId();
+  const { mark } = useDid();
   const steps = Array.isArray(b.steps) ? b.steps.filter(Boolean) : [];
   if (steps.length < 2) return null;
   const now = Math.min(Math.max(Number(b.current) || 0, 0), steps.length - 1);
@@ -152,7 +171,7 @@ function StepsBlock({ b }) {
       <ol className="pa-steps-bar" aria-label={C.stepsAria(now + 1, steps.length, steps[now])}>
         {steps.map((st, i) => (
           <li key={i} className={`pa-step${i <= now ? ' is-done' : ''}${i === now ? ' is-now' : ''}${i === shown ? ' is-open' : ''}`} aria-current={i === now ? 'step' : undefined}>
-            <button type="button" className="pa-step-hit" data-step={i} aria-expanded={i === shown} aria-controls={panelId} onClick={() => setOpen(o => (o === i ? -1 : i))}>
+            <button type="button" className="pa-step-hit" data-step={i} aria-expanded={i === shown} aria-controls={panelId} onClick={() => { mark('steps'); setOpen(o => (o === i ? -1 : i)); }}>
               <span className="pa-step-seg" aria-hidden="true" />
               <span className="v-sr-only">{`${st}, ${STEP_STATE[stateOf(i)]}`}</span>
             </button>
@@ -173,90 +192,80 @@ function StepsBlock({ b }) {
   );
 }
 
-/** Whether a button block draws at all: ButtonBlock's own conditions, read by the primary owner. */
-function buttonDraws(b, { byId }) {
-  const phone = b.ref || String(byId.contact?.sms || '').replace(/^sms:/, '');
-  switch (b.action) {
-    case 'calendly': return !!(safeHref(b.url) || safeHref(byId.book?.url) || byId.book?.live);
-    case 'link': return !!safeHref(b.url);
-    case 'form': case 'business': return true;
-    case 'pay': return !!(byId.pay && !byId.pay.locked);
-    case 'message': case 'upload': return true;
-    case 'call': case 'text': return !!phone;
-    case 'request': return !!byId.book?.live;
-    case 'review': return !!byId.review;
-    case 'approve': return !!byId.approvals;
-    default: return false;
-  }
-}
-
-/** One tap. Each action uses what the door already gave her; with nothing behind it the button does not draw. */
+/** One tap. Each action opens what the door already gave them, on its own screen or sheet; with nothing behind it the button does
+ *  not draw. A page Rob built has no Project, Money, Files or You of the frame's to land on, so none of these goes to one. */
 function ButtonBlock({ b, primary }) {
-  const { byId, go, goApp, openSheet } = usePortal();
-  const variant = primary ? 'primary' : 'secondary';
+  const ctx = usePortal();
+  const { byId, data, go, goApp, openSheet } = ctx;
+  const open = useOpenNeed();
+  if (!buttonDraws(b, ctx)) return null;
   const phone = b.ref || String(byId.contact?.sms || '').replace(/^sms:/, '');
-  const ext = (href, icon) => (href ? <Button full variant={variant} href={href} target="_blank" rel="noreferrer" iconEnd={icon || 'LinkExternal01'} data-block="button" data-action={b.action}>{b.label}</Button> : null);
-  const tap = (fn, icon) => <Button full variant={variant} icon={icon} onClick={fn} data-block="button" data-action={b.action}>{b.label}</Button>;
+  const look = { full: true, variant: primary ? 'primary' : 'secondary', 'data-block': 'button', 'data-action': b.action };
+  const out = (href, icon = 'LinkExternal01') => <Button {...look} href={href} target="_blank" rel="noreferrer" iconEnd={icon}>{b.label}</Button>;
+  const tap = (fn, icon) => <Button {...look} icon={icon} onClick={fn}>{b.label}</Button>;
   switch (b.action) {
-    case 'calendly': { const cal = safeHref(b.url) || safeHref(byId.book?.url); return cal ? ext(cal, 'Calendar') : byId.book?.live ? tap(() => openSheet('book'), 'Calendar') : null; }
-    case 'link': return ext(safeHref(b.url));
-    case 'form': return tap(() => go(`/forms/${b.ref}`), 'ClipboardCheck');
-    case 'pay': return byId.pay && !byId.pay.locked ? tap(() => openSheet('pay'), 'CreditCard01') : null;
+    case 'calendly': { const cal = safeHref(b.url) || safeHref(byId.book?.url); return cal ? out(cal, 'Calendar') : tap(() => go('/call'), 'Calendar'); }
+    case 'request': return tap(() => go('/call'), 'Calendar');
+    case 'link': return out(safeHref(b.url));
+    case 'form': return tap(() => go(`/${formOf(b, data)?.kind === 'ask' ? 'ask' : 'forms'}/${b.ref}`), 'ClipboardCheck');
+    case 'pay': return tap(() => openSheet('pay'), 'CreditCard01');
     case 'message': return tap(() => openSheet('message'), 'MessageCircle01');
-    case 'call': return phone ? <Button full variant={variant} href={`tel:${phone}`} icon="Phone" data-block="button" data-action="call">{b.label}</Button> : null;
-    case 'text': return phone ? <Button full variant={variant} href={`sms:${phone}`} icon="MessageCircle01" data-block="button" data-action="text">{b.label}</Button> : null;
-    case 'request': return byId.book?.live ? tap(() => openSheet('book'), 'Calendar') : null;
     case 'upload': return tap(() => openSheet('message', { text: C.fileAsk }), 'Upload01');
-    case 'review': return byId.review ? tap(() => go('/you'), 'Star01') : null;
-    case 'approve': return byId.approvals ? tap(() => go('/project'), 'Check') : null;
+    case 'call': return <Button {...look} href={`tel:${phone}`} icon="Phone">{b.label}</Button>;
+    case 'text': return <Button {...look} href={`sms:${phone}`} icon="MessageCircle01">{b.label}</Button>;
+    case 'review': return tap(() => go('/review'), 'Star01');
+    case 'approve': return tap(() => open(nextApproval(ctx)), 'Check');
     case 'business': return tap(() => goApp(`/b/${b.ref}`), 'ChevronRight');
     default: return null;
   }
 }
 
-/** A module's own card, through the screen it lives on, showing only that module; Rob's title and words over its main section. */
+/** One module's card with Rob's title and words over it: the next call, what waits for their OK, the row that opens its own screen,
+ *  or the card from the page it lives on. */
 function CardBlock({ b, primary }) {
-  const Screen = SCREEN[CARD_SCREEN[b.ref]];
-  if (!Screen) return null;
-  return <OverrideCtx.Provider value={{ ref: b.ref, title: b.title, text: b.text, primary }}><div className="pa-cardblock" data-block="card" data-ref={b.ref}><Screen only={[b.ref]} /></div></OverrideCtx.Provider>;
+  const Screen = CARD_SCREEN[b.ref];
+  const card = isCallBlock(b) ? <CallCard b={b} primary={primary} />
+    : b.ref === 'approvals' ? <ApprovalsCard b={b} />
+      : ROW_CARDS.includes(b.ref) ? <RowCard b={b} />
+        : Screen ? <Screen only={[b.ref]} /> : null;
+  return card && <OverrideCtx.Provider value={{ ref: b.ref, title: b.title, text: b.text, primary }}><div className="pa-cardblock" data-block="card" data-ref={b.ref}>{card}</div></OverrideCtx.Provider>;
 }
 
-/** A form (inline forms job): drawn and answered right here (InlineForm, the form screen's own fields and autosave), with a quiet
- *  Open full screen. A collect form that gathers more than one entry is Collected (portal fixes, M4): her own entry first, titled
- *  Add yours, then the count, how many came from her team and the newest rows, then, while Rob lets her manage it, the team link
- *  card. */
+/** A form as one row that opens in its place (InlineForm: the form screen's own fields and autosave). A collect form that gathers
+ *  more than one entry (Testimonials) opens on Add yours, and under it, while it is open, what is collected and, while Rob lets them
+ *  manage it, the team link (decision 51). */
 const isCollected = (f) => !!(f?.collect && f.collected && (f.share || f.collected.team > 0 || f.repeat));
 function FormBlock({ b, primary }) {
   const { data } = usePortal();
-  const f = (data?.forms || []).find(x => x.id === b.ref);
+  const f = formOf(b, data);
   if (!f) return null;
-  if (isCollected(f)) return <CollectedBlock b={b} f={f} primary={primary} />;
-  return <InlineForm b={b} f={f} primary={primary && f.state !== 'sent'} />;
+  if (!isCollected(f)) return <InlineForm b={b} f={f} primary={primary && f.state !== 'sent'} />;
+  return (
+    <InlineForm b={b} f={f} entry primary={primary && !f.share?.on}
+      after={<><CollectedCard b={b} f={f} />{f.share && f.share.shareable !== false && <TeamLinkCard f={f} primary={primary} />}</>} />
+  );
 }
 
 const initialsFromName = (n) => String(n || '').split(/[\s.]+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase() || '?';
-function CollectedBlock({ b, f, primary }) {
+/** What is collected: the count, how many came from their team, and the newest rows. */
+function CollectedCard({ b, f }) {
   const c = f.collected;
   const hid = `pa-c-${b.id}`;
   return (
-    <>
-      <InlineForm b={b} f={f} entry primary={primary && !f.share?.on} />
-      <Card as="section" className="pa-sec pa-collected" aria-labelledby={hid} data-block="form" data-collect="true">
-        <div className="pa-sec-head"><h2 className="pa-sec-h" id={hid}>{b.title || f.title}</h2></div>
-        <div className="pa-collected-n"><span className="pa-cnum" data-count={c.count}>{c.count}</span><span className="pa-row-line">{c.team > 0 ? C.fromTeam(c.team) : C.collected}</span></div>
-        {c.rows.length ? (
-          <ul className="pa-list pa-quotes">
-            {c.rows.slice(0, 5).map(r => (
-              <li key={r.id} className="pa-quote">
-                <span className="pa-quote-i" aria-hidden="true">{initialsFromName(r.name || r.from)}</span>
-                <span className="pa-row-text">{r.quote ? <span className="pa-quote-text">{r.quote}</span> : <span className="pa-row-title">{r.name}</span>}<span className="pa-row-line">{[r.name, r.from ? C.fromWho(r.from) : C.fromYou].filter(Boolean).join(', ')}</span></span>
-              </li>
-            ))}
-          </ul>
-        ) : <p className="pa-line">{C.collectedNone}</p>}
-      </Card>
-      {f.share && f.share.shareable !== false && <TeamLinkCard f={f} primary={primary} />}
-    </>
+    <Card as="section" className="pa-sec pa-collected" aria-labelledby={hid} data-block="form" data-collect="true">
+      <div className="pa-sec-head"><h2 className="pa-sec-h" id={hid}>{b.title || f.title}</h2></div>
+      <div className="pa-collected-n"><span className="pa-cnum" data-count={c.count}>{c.count}</span><span className="pa-row-line">{c.team > 0 ? C.fromTeam(c.team) : C.collected}</span></div>
+      {c.rows.length ? (
+        <ul className="pa-list pa-quotes">
+          {c.rows.slice(0, 5).map(r => (
+            <li key={r.id} className="pa-quote">
+              <span className="pa-quote-i" aria-hidden="true">{initialsFromName(r.name || r.from)}</span>
+              <span className="pa-row-text">{r.quote ? <span className="pa-quote-text">{r.quote}</span> : <span className="pa-row-title">{r.name}</span>}<span className="pa-row-line">{[r.name, r.from ? C.fromWho(r.from) : C.fromYou].filter(Boolean).join(', ')}</span></span>
+            </li>
+          ))}
+        </ul>
+      ) : <p className="pa-line">{C.collectedNone}</p>}
+    </Card>
   );
 }
 
@@ -266,6 +275,7 @@ function CollectedBlock({ b, f, primary }) {
  *  stays dots and Show stays off, and a switch or New PIN goes to post, which only says what would have happened. */
 function TeamLinkCard({ f, primary }) {
   const { post, toast, readOnly, data, inert } = usePortal();
+  const { did, mark } = useDid();
   const [on, setOn] = useState(!!f.share.on);
   const [link, setLink] = useState(f.share.link || '');
   const [pin, setPin] = useState('');
@@ -299,13 +309,13 @@ function TeamLinkCard({ f, primary }) {
   /* Preview exact job: Rob's preview never reads the PIN (decision 3), but it draws her controls as she has them: Text it stays
      her sms: link and Copy stays a button, each a preview toast that sends and copies nothing. */
   const ready = !needPin || !!pin || readOnly;
-  const inertTap = (e) => { if (!readOnly) return; e.preventDefault(); inert?.('send'); };
-  const copy = async () => { const okd = await copyText(msg); if (okd) toast.success(C.copied); else toast.error('Copy did not work here. Hold the link to copy it.'); };
-  const copyLinkOnly = async () => { const okd = await copyText(link); if (okd) toast.success(C.linkCopied); else toast.error('Copy did not work here. Try Text it to my team.'); };
+  const inertTap = (e) => { if (!readOnly) { mark('team'); return; } e.preventDefault(); inert?.('send'); };
+  const copy = async () => { const okd = await copyText(msg); if (okd) { mark('team'); toast.success(C.copied); } else toast.error('Copy did not work here. Hold the link to copy it.'); };
+  const copyLinkOnly = async () => { const okd = await copyText(link); if (okd) { mark('team'); toast.success(C.linkCopied); } else toast.error('Copy did not work here. Try Text it to my team.'); };
   const hid = `pa-t-${f.id}`;
   return (
     <>
-    <Tip id={`team-${f.id}`} kind="team" />
+    <Tip id={`team-${f.id}`} kind="team" done={did('team')} />
     <Card as="section" className="pa-sec pa-team" aria-labelledby={hid} data-block="team-link">
       <div className="pa-sec-head"><h2 className="pa-sec-h" id={hid}>{C.shareTitle}</h2></div>
       <Toggle checked={on} onChange={toggle} label={C.shareOn} description={C.shareLine} disabled={busy === 'toggle'} />
@@ -319,7 +329,7 @@ function TeamLinkCard({ f, primary }) {
             <Button variant="ghost" size="sm" icon={show ? 'EyeOff' : 'Eye'} onClick={() => setShow(v => !v)} aria-pressed={show} disabled={!pin && !readOnly}>{show ? C.pinHide : C.pinShow}</Button>
           </div>}
           <div className="pa-team-actions">
-            <Button full variant={primary ? 'primary' : 'secondary'} href={ready ? smsHref('', msg) : undefined} onClick={readOnly ? inertTap : undefined} disabled={!ready} icon="MessageCircle01" data-action="text-team">{C.textTeam}</Button>
+            <Button full variant={primary ? 'primary' : 'secondary'} href={ready ? smsHref('', msg) : undefined} onClick={inertTap} disabled={!ready} icon="MessageCircle01" data-action="text-team">{C.textTeam}</Button>
             <Button full variant="secondary" icon="Copy01" onClick={readOnly ? inertTap : copy} disabled={!ready} data-action="copy-team">{needPin ? C.copyBoth : C.copyLink}</Button>
             {needPin && <Button variant="ghost" onClick={() => setAsk(true)} data-action="new-pin" className="pa-team-newpin">{C.newPin}</Button>}
           </div>
@@ -332,23 +342,25 @@ function TeamLinkCard({ f, primary }) {
   );
 }
 
-/** Her tasks to tick (26px boxes, task_done, Undo) and what I am on, read only. Exported for the CRM's Portal tasks page, which draws it read only as its live mini preview. */
+/** Their own list (a real checkbox each, task_done, Undo) and what I am on, read only. A task of mine that still waits on them is the
+ *  next thing or a row in Needs you, so it is not in this list too. Exported for the CRM's Portal tasks page, which draws it read
+ *  only as its live mini preview, with every task in it. */
 export function TasksBlock({ b }) {
-  const { data, openSheet } = usePortal();
+  const { data, needs, openSheet } = usePortal();
   const [leftNow, setLeftNow] = useState(null); // MyTasks' count, ticks included
-  const mine = data?.tasks?.mine || [];
+  const mine = listTasks(data?.tasks?.mine, needs);
   const rob = data?.tasks?.rob || [];
-  /* Empty, it keeps its Add a task (portal asks job), her one way to add on a layout; Rob's preview draws it exactly the same
-     (preview exact job), and the sheet's send goes to post, which saves nothing there. */
+  /* Empty, it keeps its Add a task (portal asks job), their one way to add on a page Rob built; Rob's preview draws it exactly the
+     same (preview exact job), and the sheet's send goes to post, which saves nothing there. */
   const left = leftNow ?? mine.filter(t => !t.done).length;
   const hid = `pa-t-${b.id}`;
   const add = <div className="pa-actions"><Button size="md" variant="secondary" icon="Plus" onClick={() => openSheet('task')} data-action="task-add">{T.add}</Button></div>;
   return (
     <Card as="section" className="pa-sec" aria-labelledby={hid} data-block="tasks">
       {(mine.length > 0 || !rob.length) && <>
-        <div className="pa-sec-head"><h2 className="pa-sec-h" id={hid}>{b.title || C.forYou}</h2>{mine.length > 0 && <span className="pa-row-line pa-num" aria-live="polite">{left} left</span>}</div>
+        <div className="pa-sec-head"><h2 className="pa-sec-h" id={hid}>{b.title || B.tasks}</h2>{mine.length > 0 && <span className="pa-row-line pa-num" aria-live="polite">{B.tasksLeft(left)}</span>}</div>
         {b.text && <p className="pa-line pa-pre">{b.text}</p>}
-        {mine.length ? <MyTasks list={mine} label={b.title || C.forYou} onLeft={setLeftNow} /> : <p className="pa-line">{T.mineEmpty}</p>}
+        {mine.length ? <MyTasks list={mine} label={b.title || B.tasks} onLeft={setLeftNow} /> : <p className="pa-line">{T.mineEmpty}</p>}
         {add}
       </>}
       {rob.length > 0 && <>
@@ -371,6 +383,7 @@ function ProjectsBlock({ b }) {
   const { data } = usePortal();
   const [open, setOpen] = useState(-1);
   const uid = useId();
+  const { mark } = useDid();
   const list = data?.projects || [];
   if (!list.length) return null;
   const hid = `pa-p-${b.id}`;
@@ -388,7 +401,7 @@ function ProjectsBlock({ b }) {
             const isOpen = open === i; const pid = `${uid}-p${i}`;
             return (
               <li key={`${p.name}-${i}`} className="pa-projrow" data-project={i}>
-                <button type="button" className="pa-row pa-proj-btn" aria-expanded={isOpen} aria-controls={pid} onClick={() => setOpen(o => (o === i ? -1 : i))}>
+                <button type="button" className="pa-row pa-proj-btn" aria-expanded={isOpen} aria-controls={pid} onClick={() => { mark('steps'); setOpen(o => (o === i ? -1 : i)); }}>
                   <span className="pa-row-text"><span className="pa-row-title">{p.name}</span><span className="pa-row-line">{p.stage}</span></span>
                   <Icon icon={isOpen ? 'ChevronUp' : 'ChevronDown'} size="var(--v-icon-sm)" className="pa-chev" aria-hidden="true" />
                 </button>
@@ -403,68 +416,8 @@ function ProjectsBlock({ b }) {
   );
 }
 
-/** Needs you, the hero of All businesses (portal revamp 2): the raised card (never a business's fill, it pools every business),
- *  the count at 44px with its words, the most urgent with its business, how far she is and how urgent in words, one full width
- *  verb, the rest as rows; all caught up when none. Every open ask and form from every business is here (preview exact, contract
- *  9). Rob's preview draws every verb and row as she sees them; a tick goes to post, which saves nothing there. */
-function NeedsBlock({ b, primary }) {
-  const { data, goApp, openSheet, post, toast } = usePortal();
-  const [gone, setGone] = useState(() => new Set());
-  const items = (data?.account?.needs || []).filter(n => !gone.has(`${n.biz}:${n.id}`));
-  const hid = `pa-n-${b.id}`;
-  const hide = (n, on) => setGone(g => { const x = new Set(g); if (on) x.add(`${n.biz}:${n.id}`); else x.delete(`${n.biz}:${n.id}`); return x; });
-  const tick = async (n) => {
-    hide(n, true);
-    const r = await post({ action: 'task_done', biz: n.biz, listId: n.listId, itemId: n.itemId, done: true });
-    if (r.preview) { hide(n, false); return; } // nothing was ticked: the row comes back, no second toast, no Undo
-    if (!r.ok) { hide(n, false); toast.error('That did not go through. Try again.'); return; }
-    toast.undo(C.tickedUndo(n.title), async () => { hide(n, false); await post({ action: 'task_done', biz: n.biz, listId: n.listId, itemId: n.itemId, done: false }); });
-  };
-  const open = (n) => {
-    if (n.kind === 'pay') return openSheet('pay', { invoice: { label: n.label || n.title, amountText: n.amountText, methods: n.methods, due: n.due, short: n.short } });
-    /* A form placed on that business's page (inline forms job): its Home (or the tab that holds it), the form scrolled into view. */
-    if (n.kind === 'form' && n.blockId) { wantForm(n.ref, n.blockId); return goApp(`/b/${n.biz}${/^[A-Za-z0-9_-]{1,32}$/.test(String(n.tabId || '')) ? `/t/${n.tabId}` : ''}`); }
-    if (n.kind === 'form') return goApp(`/b/${n.biz}/forms/${n.ref}`);
-    if (n.kind === 'approval') return goApp(`/b/${n.biz}/project`);
-    if (n.kind === 'meeting' && safeHref(n.join)) { window.open(safeHref(n.join), '_blank', 'noopener,noreferrer'); return undefined; }
-    return goApp(`/b/${n.biz}`);
-  };
-  if (!items.length) return (
-    <Card as="section" className="pa-sec pa-hero" aria-labelledby={hid} data-block="needs" data-empty="true">
-      <div className="pa-sec-head"><h2 className="pa-sec-h" id={hid}>{b.title || C.needsYou}</h2></div>
-      <EmptyLine icon="Check" line={C.caughtUp} />
-    </Card>
-  );
-  const [top, ...rest] = items;
-  const when = (n) => (n.kind === 'meeting' ? callTime(n.at) : n.pastDue ? C.pastDue : dueWords(n.due));
-  const sub = (n) => [n.short, answeredOf(n), when(n)].filter(Boolean).join(' · ');
-  return (
-    <Card as="section" className="pa-sec pa-hero" aria-labelledby={hid} data-block="needs">
-      {b.title ? <><h2 className="pa-hero-eyebrow" id={hid}>{b.title}</h2><HeroCount n={items.length} as="p" /></> : <HeroCount n={items.length} id={hid} />}
-      {b.text && <p className="pa-line pa-pre">{b.text}</p>}
-      <div className="pa-need-top" data-kind={top.kind}>
-        <div className="pa-need-head"><BizBadge look={{ initials: top.initials, color: top.color }} size={32} /><span className="pa-row-text"><span className="pa-need-title">{top.title}</span><span className={`pa-row-line${top.pastDue ? ' is-late' : ''}`}>{sub(top)}</span></span></div>
-        <div className="pa-bp" style={bpStyle(brandPrimary(top.color))}><Button full variant={primary ? 'primary' : 'secondary'} onClick={() => (top.kind === 'task' ? tick(top) : open(top))}>{top.verb}</Button></div>
-      </div>
-      {rest.length > 0 && (
-        <ul className="pa-list pa-hero-rows">
-          {rest.map(n => (
-            <li key={`${n.biz}:${n.id}`}>
-              <button type="button" className="pa-row" onClick={() => open(n)} data-kind={n.kind} data-ask={n.ask ? 'true' : undefined} aria-label={`${n.title}, ${sub(n)}`}>
-                <BizBadge look={{ initials: n.initials, color: n.color }} size={28} />
-                <span className="pa-row-text"><span className="pa-row-title">{n.title}</span><span className={`pa-row-line${n.pastDue ? ' is-late' : ''}`}>{sub(n)}</span></span>
-                <Icon icon="ChevronRight" size="var(--v-icon-sm)" className="pa-chev" />
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-    </Card>
-  );
-}
-
-/** A card per business (portal revamp 2): its tile, its name, its status and what waits there in words; the whole card is the one
- *  control. Three across on a computer. */
+/** A card per business: its badge, its name, where it stands (what Rob typed, else its project and the step it is on), and what waits
+ *  there in words. The whole card is the one control. Three across on a computer. */
 function BusinessesBlock({ b }) {
   const { data, goApp } = usePortal();
   const list = data?.account?.businesses || [];
@@ -477,13 +430,14 @@ function BusinessesBlock({ b }) {
       <ul className="pa-bizlist">
         {list.map(x => {
           const pill = C.bizNeeds(x.needsCount);
+          const line = x.look.status || (x.project?.label ? B.bizStep(x.project.name, x.project.label) : '');
           return (
             <li key={x.id}>
               <Card className="pa-biz" data-biz={x.id}>
-                <button type="button" className="pa-biz-btn v-stretch" onClick={() => goApp(`/b/${x.id}`)} aria-label={`${x.look.short}, ${pill}. Open`} />
+                <button type="button" className="pa-biz-btn v-stretch" onClick={() => goApp(`/b/${x.id}`)} aria-label={B.bizOpen(x.look.short, pill)} />
                 <BizBadge look={x.look} size={40} />
-                <span className="pa-arrow-dot pa-biz-go" aria-hidden="true"><Icon icon="ArrowRight" size={18} /></span>
-                <span className="pa-row-text"><span className="pa-biz-title">{x.look.short}</span>{x.look.status && <span className="pa-row-line">{x.look.status}</span>}</span>
+                <span className="pa-arrow-dot pa-biz-go" aria-hidden="true"><Icon icon="ArrowRight" size="var(--v-icon-sm)" /></span>
+                <span className="pa-row-text"><span className="pa-biz-title">{x.look.short}</span>{line && <span className="pa-row-line">{line}</span>}</span>
                 <span className={`pa-bizpill ${x.needsCount > 0 ? 'is-needs' : 'is-set'}`}>{pill}</span>
               </Card>
             </li>

@@ -352,3 +352,82 @@ export function pagesLine(pages) {
   const list = named.length ? named : ids.includes('project') ? ['project'] : [];
   return list.length ? `Your ${list.join(', ')} and anything I need from you are all here.` : 'Anything I need from you shows up here.';
 }
+
+/* ── What opens over Home (portal next, SPEC sections 4 and 5) ── */
+
+const NEED_ICON = { pay: 'CreditCard01', form: 'File06', ask: 'MessageCircle01', posts: 'Calendar', approval: 'Image01', review: 'Star01', call: 'PhoneCall01' };
+/** The icon of one thing that needs them, the same on the next thing and in the list. Anything else is a task. */
+export const needIcon = (item) => NEED_ICON[item?.kind] || 'CheckCircle';
+
+const PATH_ID = /^[A-Za-z0-9_-]{1,64}$/; // what the shell's routes match, so a path made here always opens a screen
+/** Where one thing that needs them opens, inside its business when it carries one (All businesses): '/approve/<id>',
+ *  '/b/<biz>/task/<id>'. '' for a payment, which opens as a sheet over the page. With no usable id, the list itself. */
+export function needPath(item) {
+  const at = (base, id) => (PATH_ID.test(String(id || '')) ? `${base}/${id}` : '/needs');
+  let path = '/needs';
+  switch (item?.kind) {
+    case 'pay': return '';
+    case 'approval': path = at('/approve', item.ref); break;
+    case 'form': path = at('/forms', item.ref); break;
+    case 'ask': path = at('/ask', item.ref); break;
+    case 'task': path = at('/task', item.itemId); break;
+    case 'posts': path = '/posts/review'; break;
+    case 'review': path = '/review'; break;
+    default: break;
+  }
+  return item?.biz && PATH_ID.test(String(item.biz)) ? `/b/${item.biz}${path}` : path;
+}
+
+/** "Approve your business card" with a small first letter, for the middle of a line; "NFC card" and "I need your logo" keep theirs. */
+const lowerFirst = (t) => (/^[A-Z][a-z]/.test(t) ? t[0].toLowerCase() + t.slice(1) : t);
+/** The Done screen's one filled button, "Next: pay $200": the thing's own verb when it says what happens, else its title. A title
+ *  too long for a button is "one more thing", never half a sentence. words is what needWords answers. */
+export function nextVerb(item, words) {
+  const own = ['pay', 'review'].includes(item?.kind) || (item?.kind === 'posts' && /\d/.test(String(words?.verb || '')));
+  const t = item?.kind === 'ask' ? 'answer my question' : lowerFirst(String((own ? words?.verb : words?.title) || '').replace(/[.!]+$/, ''));
+  return `Next: ${t && t.length <= 44 ? t : 'one more thing'}`;
+}
+
+/** An approval's own name over its picture: "Approve your business card" says "Your business card". */
+export const approvalName = (title) => { const t = String(title || '').replace(/^Approve\s+/, ''); return t ? t[0].toUpperCase() + t.slice(1) : 'What I made'; };
+/** The question before a final yes: "Approve your business card?" A label that is a sentence of its own gets the plain one. */
+export const approveAsk = (title) => { const t = String(title || '').replace(/[.!?]+$/, ''); return /^Approve\s+\S/.test(t) ? `${t}?` : 'Approve this one?'; };
+
+const DOING = new Set(['kickoff', 'design', 'build', 'delivery']); // the stages whose own line says what I am on
+/** What I am on now, for the caught up card: "I'm on round 2 of your changes now.", "I'm building it out." '' when the project is
+ *  delivered, when the round is not counted yet and when the stage is not one I know: a line that is not true is not said. */
+export function doingLine(progress, revisions) {
+  const stage = progress?.stage;
+  if (stage === 'revisions') { const used = Number(revisions?.used); return Number.isInteger(used) && used > 0 ? `I'm on round ${used} of your changes now.` : ''; }
+  const line = String(progress?.line || '').trim().replace(/[.\s]+$/, '');
+  return DOING.has(stage) && line ? `${line}.` : '';
+}
+
+/** The line under the amount on the Pay sheet: "Payment 3 of 6. Due today.", "Deposit. Was due Sun, Dec 20.", or only its name. A
+ *  day behind them is said whole, and the money owed on a day that is not known is "Past due" only when the server says so. */
+export function payLine(pay, todayKey = '') {
+  if (!pay) return '';
+  const day = dayWords(pay.due);
+  const due = String(pay.due || '').slice(0, 10);
+  const days = day && dayWords(todayKey) ? Math.round((Date.parse(due) - Date.parse(String(todayKey).slice(0, 10))) / 864e5) : NaN;
+  const late = Number.isNaN(days) || days === 0 ? !!pay.pastDue : days < 0;
+  const when = !day ? (late ? 'Past due' : '') : late ? `Was due ${days === 0 ? 'today' : day}` : days === 0 ? 'Due today' : days === 1 ? 'Due tomorrow' : `Due ${day}`;
+  return [payName(pay), when].filter(Boolean).map(t => `${t}.`).join(' ');
+}
+/** What a payment that just landed was, on a plan only: "That's 3 of 6.", and on the last one "That's all 6." */
+export function paidLine(pay) {
+  const n = Number(pay?.n); const of = Number(pay?.of);
+  if (!Number.isInteger(n) || !Number.isInteger(of) || n < 1 || of < 2 || n > of) return '';
+  return n === of ? `That's all ${of}.` : `That's ${n} of ${of}.`;
+}
+
+const theirs = (t) => t?.addedBy === 'client';
+/** The rows of Your tasks on Needs you: the ones they wrote, then any I gave them that are already ticked (so a wrong tick can be
+ *  undone), what is open first. One I gave them that still waits is in the list above, so it is left out here, unless that list does
+ *  not hold it (it stops at forty, and it can fail to load): a task is never in neither place. */
+export function ownTasks(mine, needs) {
+  const above = new Set((Array.isArray(needs) ? needs : []).filter(n => n?.kind === 'task').map(n => String(n.itemId)));
+  const rows = (Array.isArray(mine) ? mine : []).filter(t => t && (theirs(t) || t.done || !above.has(String(t.itemId))));
+  const rank = (t) => (t.done ? 2 : 0) + (theirs(t) ? 0 : 1);
+  return rows.map((t, i) => ({ t, i })).sort((a, b) => rank(a.t) - rank(b.t) || a.i - b.i).map(x => x.t);
+}

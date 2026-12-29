@@ -4,15 +4,16 @@ import { usePortal } from '../portal/parts';
 import { useFormsList, dueOf } from './formsData';
 import { formStyles } from './forms.styles';
 
-/* Custom forms, the client's Home card (custom forms job, subagent C; docs/FORMS-CONTRACT.md): "Rob needs a few things", one row
+/* Custom forms, the client's Home card (custom forms job, subagent C; docs/FORMS-CONTRACT.md): "A few questions for you", one row
  * per open form (the door's form_get {}): its title, one line of its intro, the Due pill when it has a due date, how far she is
  * (portal asks job: a bar and "5 of 12 answered", the door's own count of non empty answers) and one button by where she is:
- * Start, Keep going, or Look over your answers on a collect form she sent. Asks are not here: Home draws each as its own card
+ * Start, Continue, or Look over your answers on a collect form she sent. Asks are not here: Home draws each as its own card
  * (AskCard). Nothing renders while it loads or when no form is open; a failed read is one line with Try again. Rob's preview
  * draws it exactly as for her, over the admin read of her forms (useFormsList). FormsCard draws over Home's own read, so Home
  * reads once. */
 const P = COPY.clientApp.portal;
 const A = COPY.clientApp.asks;
+const B = COPY.clientApp.built;
 
 /** Where she is on a form: the door's state, else what older answers carried. */
 const stateOf = (f) => (f.state === 'new' || f.state === 'progress' || f.state === 'sent' ? f.state : f.hasDraft ? 'progress' : 'new');
@@ -27,7 +28,7 @@ export function FormsCard({ primary = true, list }) {
   const { status, forms: all, retry } = list;
   if (status === 'failed') {
     return (
-      <Card as="section" className="pa-sec fm-home" data-forms="home-card" data-state="failed" aria-label="Forms from Rob">
+      <Card as="section" className="pa-sec fm-home" data-forms="home-card" data-state="failed" aria-label={B.askedTitle}>
         <ErrorState title="I could not check for forms." description="Try again in a moment." onRetry={retry} className="fm-home-error" />
         <style>{formStyles}</style>
       </Card>
@@ -46,7 +47,7 @@ export function FormsCard({ primary = true, list }) {
   return (
     <Card as="section" className="pa-sec fm-home" data-forms="home-card" aria-labelledby="fm-home-h">
       <div className="pa-sec-head">
-        <h2 className="pa-sec-h" id="fm-home-h">{waiting ? 'Rob needs a few things' : 'Send Rob more'}</h2>
+        <h2 className="pa-sec-h" id="fm-home-h">{waiting ? B.askedTitle : B.moreTitle}</h2>
         {waiting > 0 && <span className="pa-count" aria-label={`${waiting} waiting`}>{waiting}</span>}
       </div>
       <ul className="pa-list">
@@ -57,7 +58,7 @@ export function FormsCard({ primary = true, list }) {
           const total = Number(f.total) || 0;
           const answered = Math.min(Math.max(Number(f.answered) || 0, 0), total);
           const tid = `fm-home-${f.id}`;
-          const label = st === 'sent' ? A.lookOver : more ? 'Send more' : st === 'progress' ? P.formKeep : P.formStart;
+          const label = st === 'sent' ? A.lookOver : more ? 'Send more' : st === 'progress' ? B.go : P.formStart;
           return (
             <li key={f.id} className="fm-item" data-forms="home-row" data-form={f.id} data-state={st}>
               <span className="fm-item-text">

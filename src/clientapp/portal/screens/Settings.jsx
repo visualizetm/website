@@ -1,27 +1,25 @@
-import { useState } from 'react';
-import { Button } from '../../../ui';
+import { Card } from '../../../ui';
 import { COPY } from '../../../shared/copy';
-import { appApi } from '../../appApi';
-import { pushSupported, needsHomeScreenForPush } from '../../device';
-import { usePortal, Section, RowLink } from '../parts';
+import { usePortal } from '../parts';
+import { GoRow, HomeScreenRow, SignOut } from '../pageParts';
 
-/* Settings (/settings, under You). First version: what the app's own settings page says (src/clientapp/Settings.jsx, which a client
- * with only a planner still opens), inside the portal's frame: who is signed in, alerts, the code, Sign out. */
-const S = COPY.clientApp.settings;
+/* Settings (/settings, under You): who is signed in, their code (a forgotten one is a message to me, and I reset it), Add to your Home
+ * Screen, and Sign out. The switches are on Alerts and nowhere else. A client with only a planner has the same on its own page
+ * (src/clientapp/Settings.jsx). */
+const P = COPY.clientApp.pages;
 export default function Settings() {
-  const { client, inert, onSignedOut } = usePortal();
-  const [busy, setBusy] = useState(false);
-  /* Rob's preview reads as her phone would: this browser's own push state is never asked. */
-  const pings = inert || pushSupported() ? S.pingsLine : needsHomeScreenForPush() ? S.pingsIos : S.pingsOff;
-  const signOut = async () => { if (inert) { inert('signOut'); return; } setBusy(true); await appApi.signOut(); setBusy(false); onSignedOut?.(); };
+  const { client, openSheet } = usePortal();
   return (
-    <div className="pa-stack" data-portal="settings">
-      <Section id="settings" title={S.who(client?.firstName)}>
-        <RowLink icon="Bell01" title={S.pings} line={pings} />
-        <RowLink icon="Lock01" title={S.code} line={S.codeLine} />
-      </Section>
-      <Button variant="ghost" className="pa-signout" onClick={signOut} loading={busy}>{busy ? S.signingOut : S.signOut}</Button>
-      <p className="pa-line pa-made">{S.made}</p>
+    <div className="pa-stack pa-pg" data-page="settings" data-portal="settings">
+      <p className="pa-line">{P.who(client?.firstName)}</p>
+      <Card as="section" className="pa-sec" aria-label={P.settings} data-section="settings">
+        <ul className="pa-list">
+          <GoRow id="code" icon="Lock01" title={P.code} line={P.codeLine} onClick={() => openSheet('message', { text: P.codeText })} />
+          <HomeScreenRow />
+        </ul>
+      </Card>
+      <SignOut />
+      <p className="pa-line pa-made">{P.made}</p>
     </div>
   );
 }

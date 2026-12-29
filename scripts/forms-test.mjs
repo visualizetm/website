@@ -293,11 +293,12 @@ _stores.forms = [...Array.from({ length: 250 }, (_, i) => ({ _id: `old${i}`, lea
 ok(await L.formDueTick(db, NOW) === 1 && client().length === 1, 'past due forms never crowd a form due tomorrow out of the read');
 { /* The reminder and Rob's question about a second business: they open that business, and a hidden one stays quiet (portal next). */
   const HM = 'c1c1c1c1c1c1c1c1c1c1c1c1', ON = 'c2c2c2c2c2c2c2c2c2c2c2c2', OFF = 'c3c3c3c3c3c3c3c3c3c3c3c3';
-  const seed = () => { _reset(); client().length = 0; _stores.call_leads = [{ _id: HM, stage: 'client', portal: { businesses: [HM, ON, OFF] } }, { _id: ON, stage: 'client', portal: { homeId: HM, shown: true } }, { _id: OFF, stage: 'client', portal: { homeId: HM, shown: false } }]; };
+  const seed = () => { _reset(); client().length = 0; _stores.call_leads = [{ _id: HM, stage: 'client', portal: { businesses: [HM, ON, OFF] } }, { _id: ON, stage: 'client', portal: { homeId: HM, shown: true } }, { _id: OFF, stage: 'client', portal: { homeId: HM, shown: false } }, { _id: 'c4c4c4c4c4c4c4c4c4c4c4c4', stage: 'client', portal: { layout: { tabs: [{ id: 'home', name: 'Home', blocks: [] }] } } }]; };
   const due = (id, leadId) => ({ _id: id, leadId, title: 'Intake', status: 'sent', deleted: false, dueAt: '2026-12-16T22:00:00.000Z' });
   seed(); _stores.forms = [due('d1', HM), due('d2', ON), due('d3', OFF)];
   ok(await L.formDueTick(db, NOW) === 2 && client().map(p => p.url).sort().join() === [`https://app.visualizeclients.com/b/${ON}/forms/d2`, 'https://app.visualizeclients.com/forms/d1'].join(), `the reminder opens the form itself, inside its own business, and a hidden business stays quiet (${client().map(p => p.url).join()})`);
-  for (const [who, want] of [[HM, 'https://app.visualizeclients.com/project'], [ON, `https://app.visualizeclients.com/b/${ON}/project`], [OFF, '']]) {
+  const built = 'c4c4c4c4c4c4c4c4c4c4c4c4';
+  for (const [who, want] of [[HM, 'https://app.visualizeclients.com/project'], [built, 'https://app.visualizeclients.com/needs'], [ON, `https://app.visualizeclients.com/b/${ON}/project`], [OFF, '']]) {
     seed(); _stores.form_responses = [{ _id: 'e1e1e1e1e1e1e1e1e1e1e1e1', formId: 'd1', leadId: who, requests: [{ id: 'r1', text: 'A change', status: 'working' }] }];
     const done = await L.setRequestStatus(db, 'e1e1e1e1e1e1e1e1e1e1e1e1', 'r1', { status: 'need_info', question: 'Which photo?' }, NOW);
     ok(done.ok === true && client().map(p => p.url).join() === want, `Rob has a question opens ${want || 'nothing while the business is hidden, and the question is still kept'} (${client().map(p => p.url).join()})`);

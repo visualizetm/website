@@ -444,7 +444,56 @@ console.log('19. Odd inputs: stamps, counts that cannot be, capitals, names with
   eq(L.homeCards({ now: live, pay: { label: 'Balance', amountText: '$0' } }), [], 'no card for nothing owed');
 }
 
-console.log('20. The words they never see, in every sentence above.');
+console.log('20. What opens over Home: the icon and the path of each thing, the Done button, an approval, the Pay sheet, the tasks.');
+{
+  const { COPY } = await import(pathToFileURL(path.join(ROOT, 'src/shared/copy.js')).href);
+  const { matchPortal } = await import(pathToFileURL(path.join(ROOT, 'src/clientapp/portal/routes.js')).href);
+  const C = COPY.clientApp.now;
+  const KINDS = ['pay', 'form', 'ask', 'posts', 'approval', 'task', 'review'];
+  eq(KINDS.map(kind => L.needIcon({ kind })), ['CreditCard01', 'File06', 'MessageCircle01', 'Calendar', 'Image01', 'CheckCircle', 'Star01'], 'each kind has its icon');
+  eq([L.needIcon({ kind: 'later' }), L.needIcon(null)], ['CheckCircle', 'CheckCircle'], 'anything else is a task');
+  const item = (kind) => ({ kind, ref: 'r1', itemId: 't1' });
+  eq(KINDS.map(k => L.needPath(item(k))), ['', '/forms/r1', '/ask/r1', '/posts/review', '/approve/r1', '/task/t1', '/review'], 'each opens on its own screen, a payment where they stand');
+  eq(KINDS.map(k => L.needPath({ ...item(k), biz: 'b1' })), ['', '/b/b1/forms/r1', '/b/b1/ask/r1', '/b/b1/posts/review', '/b/b1/approve/r1', '/b/b1/task/t1', '/b/b1/review'], 'inside its business on All businesses');
+  eq([L.needPath({ kind: 'approval' }), L.needPath({ kind: 'task', itemId: '../../you' }), L.needPath({ kind: 'form', ref: 'a/b' }), L.needPath({ kind: 'review', biz: 'b/../..' }), L.needPath(null)], ['/needs', '/needs', '/needs', '/review', '/needs'], 'an id a path cannot hold is the list, never a broken link');
+  eq(KINDS.filter(k => k !== 'pay').map(k => matchPortal(L.needPath({ ...item(k), ref: '68a1b2c3d4e5f60718293a4b' })).screen), ['form', 'ask', 'posts-review', 'approve', 'task', 'review'], "every path opens a screen the app's own table has");
+
+  const next = (it) => { const v = L.nextVerb(it, words(it)); said.push(v); return v; };
+  eq(next({ kind: 'pay', label: 'Payment 3 of 6', amountText: '$200', n: 3, of: 6, due: '2026-12-28' }), 'Next: pay $200', 'the Done button says the amount');
+  eq([next({ kind: 'posts', count: 3 }), next({ kind: 'approval', label: 'Business card' }), next({ kind: 'form', label: 'Business questions', answered: 5, total: 12 })], ['Next: review 3 posts', 'Next: approve your business card', 'Next: finish your business questions'], 'and what the next thing is, in the middle of a line');
+  eq([next({ kind: 'ask', label: 'What do you haul?' }), next({ kind: 'review', delivered: true }), next({ kind: 'task', label: 'NFC card names' })], ['Next: answer my question', 'Next: leave a review', 'Next: NFC card names'], 'a question of mine is not repeated on a button, and a name keeps its capitals');
+  eq(next({ kind: 'task', label: 'Send me every photo from the shoot on Saturday at the yard' }), 'Next: one more thing', 'a long one is never cut');
+
+  const approval = (label) => { const t = words({ kind: 'approval', label }).title; const w = [L.approvalName(t), L.approveAsk(t)]; said.push(...w); return w; };
+  eq(approval('Business card'), ['Your business card', 'Approve your business card?'], 'the picture has its name and the last question asks for a yes');
+  eq([approval('The homepage'), approval('Pick a logo'), approval('')], [['The homepage', 'Approve the homepage?'], ['Pick a logo', 'Approve this one?'], ['What I made', 'Approve what I made?']], 'any label reads as English');
+
+  const doing = (p, r) => { const w = L.doingLine(p, r); said.push(w); return w; };
+  eq(doing({ stage: 'revisions', line: 'Revisions, round 2' }, { used: 2, max: 2 }), "I'm on round 2 of your changes now.", 'caught up says the round I am on');
+  eq([doing({ stage: 'revisions' }, { used: 0, max: 2 }), doing({ stage: 'revisions' }), doing({ stage: 'build', line: "I'm building it out" }), doing({ stage: 'delivered', line: 'Delivered' }), doing({ stage: 'odd', line: 'Odd' }), doing(null)], ['', '', "I'm building it out.", '', '', ''], 'a round not started, a project that is done and a stage I do not know say nothing');
+
+  const pay = (x) => { const w = L.payLine(x, '2026-12-28'); said.push(w); return w; };
+  const plan = { label: 'Payment 3 of 6', n: 3, of: 6 };
+  eq([pay({ ...plan, due: '2026-12-28' }), pay({ ...plan, due: '2026-12-29' }), pay({ ...plan, due: '2026-12-30' })], ['Payment 3 of 6. Due today.', 'Payment 3 of 6. Due tomorrow.', 'Payment 3 of 6. Due Wed, Dec 30.'], 'the Pay sheet says which one and when');
+  eq([pay({ label: 'Deposit', due: '2026-12-20' }), pay({ label: 'Deposit', due: '2026-12-28', pastDue: true }), pay({ label: 'Deposit', pastDue: true }), pay({ label: 'Deposit', due: '2026-12-30', pastDue: true })], ['Deposit. Was due Sun, Dec 20.', 'Deposit. Was due today.', 'Deposit. Past due.', 'Deposit. Due Wed, Dec 30.'], 'a day behind them is said whole, and the day decides');
+  eq([pay({ label: 'Balance' }), pay({}), L.payLine(null), L.payLine({ label: 'Balance', due: '2026-12-30' })], ['Balance.', 'Invoice.', '', 'Balance. Due Wed, Dec 30.'], 'no day, no label, no payment, no today');
+  eq([L.payLine({ ...plan, due: '2026-03-08' }, '2026-03-07'), L.payLine({ ...plan, due: '2026-11-02' }, '2026-11-01')], ['Payment 3 of 6. Due tomorrow.', 'Payment 3 of 6. Due tomorrow.'], 'a clock change moves no day');
+  eq([L.paidLine({ n: 3, of: 6 }), L.paidLine({ n: 6, of: 6 }), L.paidLine({ n: 1, of: 1 }), L.paidLine({ n: 7, of: 6 }), L.paidLine({ label: 'Deposit' }), L.paidLine(null)], ["That's 3 of 6.", "That's all 6.", '', '', '', ''], 'Done after a payment counts a plan and nothing else');
+
+  const mine = [{ itemId: 'r1', text: 'Mine from Rob, open' }, { itemId: 'c1', text: 'Theirs, done', addedBy: 'client', done: true }, { itemId: 'r2', text: 'From Rob, done', done: true }, { itemId: 'c2', text: 'Theirs, open', addedBy: 'client' }];
+  eq(L.ownTasks(mine, [{ kind: 'task', itemId: 'r1' }]).map(t => t.itemId), ['c2', 'c1', 'r2'], 'Your tasks: theirs first, the done ones last, never one that is in the list above');
+  eq(L.ownTasks(mine, []).map(t => t.itemId), ['c2', 'r1', 'c1', 'r2'], 'one of mine the list above does not hold stays reachable');
+  eq([L.ownTasks(null, null), L.ownTasks([null], undefined)], [[], []], 'nothing, no list');
+
+  /* The words these screens type are read for the same faults, and none of them promises when I answer. */
+  const typed = []; const fill = { artwork: ['Your card', 'Front'], tasksLeft: [2], about: ['Send photos'], gotIt: ['Dana'], paid: ['Dana'], asked: ['Thu, Dec 31 at 3:00 PM'], hintOf: [5, 1000], tooLong: [2] };
+  for (const [k, v] of Object.entries(C)) typed.push(typeof v === 'function' ? v(...(fill[k] || [])) : v);
+  said.push(...typed.map(x => (typeof x === 'string' ? x.replace(/ $/, '') : x))); // "About ...: " waits for what they type after it
+  eq(typed.filter(x => /same day|within \d|in \d+ (minutes?|hours?|days?)\b|right away|get back to you/i.test(x)), [], 'no time I answer in is promised');
+  eq([C.gotIt(''), C.paid('')], ['Got it. Thank you.', 'Paid. Thank you.'], 'no name, no comma');
+}
+
+console.log('21. The words they never see, in every sentence above.');
 {
   const NEVER = /\b(modules?|blocks?|assets?|pending|submit\w*|simply|oops|please note|we|our team|rob needs|undefined|null|NaN)\b|\u2014|\u2013|\s{2,}|\s[.,]|· ·|^·|·$/i;
   const bad = [...new Set(said)].filter(x => typeof x !== 'string' || NEVER.test(x));

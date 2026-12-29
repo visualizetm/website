@@ -6,21 +6,23 @@ import { appPath } from '../lib/adminPaths';
 import { appApi } from './appApi';
 import { pushSupported, needsHomeScreenForPush } from './device';
 
-/* The panel's settings (client app job): who is signed in, pings (the switch lives on the portal's Notifications card and
- * the planner's bell; an iPhone in Safari gets the one line that it needs the Home Screen app), the code, and Sign out as the
- * text link at the bottom. Sign out clears the cookie on this device and goes back to the sign in. */
+/* The app's own settings, for a client who has a planner and no portal (portal/screens/Settings.jsx is the same inside the portal):
+ * who is signed in, where pings are turned on (the planner's Settings has the switch; an iPhone in Safari needs the Home Screen app
+ * first), their code, and Sign out, which clears the cookie on this device and goes back to the sign in. */
 const C = COPY.clientApp.settings;
+const P = COPY.clientApp.pages;
+
+const Line = ({ icon, title, line, note = false }) => (
+  <Card className="ca-row">
+    <span className="ca-row-icon" aria-hidden="true"><Icon icon={icon} size={20} /></span>
+    <span className="ca-row-text"><span className="ca-row-title">{title}</span><span className="ca-row-line" role={note ? 'note' : undefined}>{line}</span></span>
+  </Card>
+);
 
 export default function Settings({ me, onSignedOut }) {
   const navigate = useNavigate();
   const [busy, setBusy] = useState(false);
-  const pings = needsHomeScreenForPush() ? C.pingsIos : pushSupported() ? C.pingsLine : C.pingsOff;
-  const signOut = async () => {
-    setBusy(true);
-    await appApi.signOut();
-    setBusy(false);
-    onSignedOut();
-  };
+  const signOut = async () => { setBusy(true); await appApi.signOut(); setBusy(false); onSignedOut(); };
   const back = () => { if (window.history.state?.idx > 0) navigate(-1); else navigate(appPath(me?.portal ? '/you' : '/planner'), { replace: true }); };
   return (
     <main className="lay-root ca-page" data-v-type="crm" aria-label={C.title}>
@@ -31,17 +33,11 @@ export default function Settings({ me, onSignedOut }) {
       </header>
       <Reveal className="ca-page-body">
         <Stack gap={3}>
-          <p className="ca-who">{C.who(me?.firstName)}</p>
-          <Card className="ca-row">
-            <span className="ca-row-icon" aria-hidden="true"><Icon icon="Bell01" size={20} /></span>
-            <span className="ca-row-text"><span className="ca-row-title">{C.pings}</span><span className="ca-row-line" role="note">{pings}</span></span>
-          </Card>
-          <Card className="ca-row">
-            <span className="ca-row-icon" aria-hidden="true"><Icon icon="Lock01" size={20} /></span>
-            <span className="ca-row-text"><span className="ca-row-title">{C.code}</span><span className="ca-row-line">{C.codeLine}</span></span>
-          </Card>
-          <Button variant="ghost" className="ca-signout" onClick={signOut} loading={busy}>{busy ? C.signingOut : C.signOut}</Button>
-          <p className="ca-made">{C.made}</p>
+          <p className="ca-who">{P.who(me?.firstName)}</p>
+          <Line icon="Bell01" title={P.pings} line={needsHomeScreenForPush() ? C.pingsIos : pushSupported() ? P.plannerPings : P.pingsNo} note />
+          <Line icon="Lock01" title={P.code} line={P.codeLine} />
+          <Button variant="ghost" className="ca-signout" onClick={signOut} loading={busy}>{busy ? P.signingOut : P.signOut}</Button>
+          <p className="ca-made">{P.made}</p>
         </Stack>
       </Reveal>
     </main>

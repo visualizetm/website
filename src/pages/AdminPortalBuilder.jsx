@@ -18,7 +18,7 @@ import {
   accountOf, linkable, businessDraft, mainDraft, saveBody, draftKey, canAddTab, addTab, renameTab, deleteTab, canAddBlock, newBlock, addBlock,
   updateBlock, removeBlock, moveBlock, setAction, blockRow, blockGroups, actionOptions, cardOptions, lookFields, swatchesFor, templatesFor,
   fromTemplate, asTemplate, previewRel, stepsSet, stepAdd, stepRemove, stepLineSet, stepLinesOf, blockHidden,
-  tipsOnOf, setTipsOn, hasOwnTips, resetTips, stockTipKey,
+  tipsOnOf, setTipsOn, hasOwnTips, resetTips, stockTipKey, tabIsLong,
 } from '../lib/portalBuilder';
 
 /* The portal builder (/clients/:id/portal, a sub screen of the record; docs/PORTAL-DESIGN.md, "The builder"). Rob builds every
@@ -29,6 +29,7 @@ import {
  * A computer shows the client's app beside the builder (the read only preview, /preview/portal/:id, following the portal and the
  * tab on screen after each save); a phone opens it from Preview in the top bar. */
 const C = COPY.portalBuilder;
+const B = COPY.clientApp.built.builder; // Start open and the note on a long tab (portal next)
 const TIPS = COPY.clientApp.tips; // the stock tips her app shows (inline forms job), the Tip field's placeholder
 const FIX_LABEL = { review: C.fixReview, files: C.fixFiles, form: C.fixForm, call: C.fixCall };
 /* Preview exact job: a Steps block's line per step (Rob's words; the lead may move these into COPY.portalBuilder). */
@@ -195,6 +196,7 @@ function BlockSheet({ open, onClose, block, which, forms, formsState, businesses
           : forms.length ? <Select label={C.whichForm} value={b.ref} onChange={(e) => onSet({ ref: e.target.value })} options={[{ id: '', label: C.pickForm }, ...forms.map(f => ({ id: f.id, label: f.title || 'Untitled form' }))]} className="ptb-form-ref" />
             : <p className="ptb-muted">{formsState === 'loading' ? C.formsLoading : C.noForms}</p>)}
         {b.type === 'form' && !hidden && b.ref && forms.some(f => f.id === b.ref) && <PlacedFormLine formId={b.ref} />}
+        {b.type === 'form' && <Toggle label={B.startOpen} description={b.startOpen ? B.startOpenOn : B.startOpenOff} checked={b.startOpen === true} onChange={(on) => onSet({ startOpen: on })} className="ptb-start-open" data-edit="start-open" />}
         {b.type === 'steps' && <StepsEdit b={b} onSet={onSet} />}
         {b.type === 'tasks' && <Toggle label={C.showRobTasks} description={b.hideRob ? C.showRobOff : C.showRobOn} checked={!b.hideRob} onChange={(on) => onSet({ hideRob: !on })} className="ptb-show-rob" data-edit="show-rob" />}
         {b.type === 'tasks' && <PickTasksLink biz={taskBiz} />}
@@ -598,6 +600,8 @@ export default function AdminPortalBuilder({ leadId = '', leads = [], projects =
             })}
           </ol>
         )}
+        {/* Advice on a long tab, never a limit (portal next). */}
+        <p className="ptb-muted ptb-long" role="status" data-note="long-tab" hidden={!tabIsLong(layout, tid)}>{tabIsLong(layout, tid) ? B.many : ''}</p>
         <Button full icon="Plus" onClick={() => setSheet('add')} className="ptb-addblock">{C.addBlock}</Button>
       </Card>
   );

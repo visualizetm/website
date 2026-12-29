@@ -1,0 +1,167 @@
+import { useContext } from 'react';
+import { Button, Card, Icon } from '../../ui';
+import { COPY } from '../../shared/copy';
+import { needWords, moreLine, newYorkDay } from '../../shared/portalNeeds';
+import { brandPrimary, callNext, doingLine, homeCards, needIcon, needPath, ownTasks, shortDate } from '../../lib/portalApp';
+import { memo } from '../memory';
+import { usePortal, usePrimary, OverrideCtx, BizBadge, SegBar, bpStyle } from './parts';
+import { useCall } from './CallCard';
+
+/* The one next thing, and the small pieces around it (portal next, docs/portal-approved/SPEC.md sections 3 and 4). Every Home draws
+ * these: a business's own, All businesses, and a page Rob built.
+ *
+ *   NextThing({ items, quiet })  the first thing that needs them as one card with one filled button, then "4 more things" into
+ *                                Needs you. Our call takes its place from ten minutes before. With nothing waiting, the caught up
+ *                                card. items is the door's ordered list; quiet draws the button as a secondary one (a card above
+ *                                it owns the screen's filled button: the walkthrough's)
+ *   NeedRow({ item })            one thing as a row, the whole row its one button. The list and the item around it are the caller's
+ *   StatusCards()                at most three small cards, no action in any: each opens its page
+ *   LatestFromMe()               the newest update and See all, or that this part did not load
+ *   useOpenNeed()                open(item): a payment opens the Pay sheet right here, anything else its own screen over the page,
+ *                                inside its business on All businesses, so Back returns here
+ * Everything is said by needWords (src/shared/portalNeeds.js); nothing here reads the door. */
+const C = COPY.clientApp.now;
+
+/** Where "Back to Home" goes when something opened from All businesses is finished: back there, not to that business's Home. */
+export const cameFromMain = () => memo('home').get('from') === 'main';
+
+export function useOpenNeed() {
+  const { go, goApp, openSheet } = usePortal();
+  return (item, { replace = false } = {}) => {
+    if (!item) return;
+    if (item.kind === 'pay') {
+      /* Another business's payment carries its own words; this one's own is the pay card, which the sheet reads itself. */
+      openSheet('pay', item.biz ? { invoice: { label: item.label, amountText: item.amountText, methods: item.methods, due: item.due, pastDue: item.pastDue, short: item.short, n: item.n, of: item.of, biz: item.biz } } : {});
+      return;
+    }
+    if (item.biz) { memo('home').set('from', 'main'); goApp(needPath(item)); return; }
+    if (!replace) memo('home').delete('from'); // Next on a Done screen keeps where they came from
+    go(needPath(item), { replace });
+  };
+}
+
+/** The badge of the business a thing belongs to, else the icon of what it is. */
+const Mark = ({ item, size = 36 }) => (item.biz ? <BizBadge look={item} size={size} /> : <span className="pa-ftile" aria-hidden="true"><Icon icon={needIcon(item)} size={18} /></span>);
+
+export function NeedRow({ item }) {
+  const open = useOpenNeed();
+  const w = needWords(item, { todayKey: newYorkDay(Date.now()), place: item.biz ? item.short : '' });
+  return (
+    <button type="button" className="pa-row nrow" onClick={() => open(item)} data-need={item.kind} data-biz={item.biz || undefined}>
+      <Mark item={item} />
+      <span className="pa-row-text"><span className="pa-row-title">{w.title}</span>{w.line && <span className={`pa-row-line${w.late ? ' is-late' : ''}`}>{w.line}</span>}</span>
+      <Icon icon="ChevronRight" size="var(--v-icon-sm)" className="pa-chev" />
+    </button>
+  );
+}
+
+/** Their own tasks from the foot of a card that has nothing else to lead to: "Your tasks" and "1 left", or "Add one" (decision 20). Not on
+ *  All businesses, whose tasks live in each business, and not on a portal whose own blocks already hold the list. The count is
+ *  there once the frame's own read of the tasks has landed; Home asks for nothing itself. */
+function TasksRow() {
+  const { data, needs, go } = usePortal();
+  const holds = (data?.layout?.tabs || []).some(t => (t.blocks || []).some(b => b?.type === 'tasks'));
+  if (!data || data.account || holds) return null;
+  const mine = Array.isArray(data.tasks?.mine) ? ownTasks(data.tasks.mine, needs) : null;
+  const left = mine ? mine.filter(t => !t.done).length : 0;
+  return (
+    <button type="button" className="pa-row nx-more" onClick={() => go('/needs')} data-portal="tasks-row">
+      <span className="pa-row-text"><span className="pa-row-title">{C.yourTasks}</span></span>
+      {mine && <span className="pa-row-line pa-num">{left ? C.tasksLeft(left) : C.addOne}</span>}
+      <Icon icon="ChevronRight" size="var(--v-icon-sm)" className="pa-chev" />
+    </button>
+  );
+}
+
+/** Nothing waits: what I am on now when there is a real step, else where the next thing will show. */
+export function CaughtUp({ line = '', foot = true }) {
+  const { byId } = usePortal();
+  return (
+    <Card as="section" className="pa-sec cu-card" aria-label={C.caughtUpLabel} data-section="next" data-caught="true">
+      <div className="cu">
+        <span className="pa-ftile is-ok cu-i" aria-hidden="true"><Icon icon="Check" size={22} /></span>
+        <div><h2 className="nx-t">{C.caughtUp}</h2><p className="pa-line">{line || doingLine(byId.progress, byId.revisions) || C.willShow}</p></div>
+      </div>
+      {foot && <TasksRow />}
+    </Card>
+  );
+}
+
+/** One part of a page that did not load, in its own place, with its own way to try again. */
+export function PartFailed({ title = '' }) {
+  const { reload } = usePortal();
+  return (
+    <Card as="section" className="pa-sec" aria-label={title || C.partFailed} data-part-failed="true">
+      {title && <div className="pa-sec-head"><h2 className="pa-sec-h">{title}</h2></div>}
+      <p className="pa-line" role="status">{C.partFailed}</p>
+      <div className="pa-actions"><Button variant="secondary" onClick={reload}>{C.tryAgain}</Button></div>
+    </Card>
+  );
+}
+
+export default function NextThing({ items, quiet = false }) {
+  const { go, goApp } = usePortal();
+  const ov = useContext(OverrideCtx); // a Needs you block of Rob's: his title and words over the same card (decision 49)
+  const mine = ov && [].concat(ov.ref).includes('needs_you') ? ov : null;
+  const mayPrimary = usePrimary();
+  const open = useOpenNeed();
+  const { meet, now } = useCall();
+  if (!Array.isArray(items)) return <PartFailed title={C.nextThing} />;
+  const call = callNext(meet, now);
+  const item = call ? { ...meet, ...call } : items[0];
+  if (!item) return <CaughtUp />;
+  const w = call || needWords(item, { todayKey: newYorkDay(now), place: item.biz ? item.short : '' });
+  const more = items.length - (call ? 0 : 1);
+  const variant = quiet || !mayPrimary ? 'secondary' : 'primary';
+  const toCall = () => (item.biz ? goApp(`/b/${item.biz}/call`) : go('/call'));
+  return (
+    <Card as="section" className="pa-sec pa-hero nx" aria-label={C.nextThing} data-section="next" data-kind={item.kind} data-biz={item.biz || undefined} style={{ padding: 'var(--v-space-5) var(--v-space-4) var(--v-space-2)' }}>
+      <div className="nx-top"><Mark item={item} /><p className="nx-k">{mine?.title || (w.late ? C.pastDue : C.nextForYou)}</p></div>
+      {mine?.text && <p className="pa-line pa-pre nx-own">{mine.text}</p>}
+      <div className="nx-b"><h2 className="nx-t">{w.title}</h2>{w.line && <p className={`pa-line${w.late ? ' is-late' : ''}`}>{w.line}</p>}</div>
+      <span className="pa-bp" style={bpStyle(item.biz && item.color ? brandPrimary(item.color) : '')}>
+        {!call ? <Button size="lg" full variant={variant} onClick={() => open(item)} data-action={item.kind}>{w.verb}</Button>
+          : w.join ? <Button size="lg" full variant={variant} href={w.join} target="_blank" rel="noreferrer" data-action="join">{w.verb}</Button>
+            : <Button size="lg" full variant="secondary" onClick={toCall} data-action="call">{C.openCall}</Button>}
+      </span>
+      {more > 0 ? (
+        <button type="button" className="pa-row nx-more" onClick={() => go('/needs')} data-action="more"><span className="pa-row-text"><span className="pa-row-title">{moreLine(more)}</span></span><Icon icon="ChevronRight" size="var(--v-icon-sm)" className="pa-chev" /></button>
+      ) : <><TasksRow /><span className="nx-pad" aria-hidden="true" /></>}
+    </Card>
+  );
+}
+
+const OPENS = { project: '/project', call: '/call', posts: '/posts', pay: '/money' };
+export function StatusCards() {
+  const { byId, needs, go } = usePortal();
+  const { meet, now } = useCall();
+  const nextKind = callNext(meet, now) ? 'call' : (needs || [])[0]?.kind || '';
+  const cards = homeCards({ nextKind, progress: byId.progress, call: meet, posts: byId.planner?.goingOut, pay: byId.pay, now });
+  if (!cards.length) return null;
+  return (
+    <div className="sts" role="group" aria-label={C.atAGlance}>
+      {cards.map(c => (
+        <Card key={c.id} className={`st${c.segments ? ' st--w' : ''}`} onClick={() => go(OPENS[c.id] || '/')} data-card={c.id} style={{ padding: '14px var(--v-space-4)' }}>
+          <span className="st-k"><Icon icon={c.icon} size={18} />{c.title}</span>
+          <span className="st-v pa-num">{c.value}</span>
+          {c.segments && <span className="st-seg"><SegBar segments={c.segments} /></span>}
+          {c.line && <span className="st-l">{c.line}</span>}
+        </Card>
+      ))}
+    </div>
+  );
+}
+
+export function LatestFromMe() {
+  const { byId, data, go } = usePortal();
+  if (!data || data.account) return null;
+  if (!byId.home) return <PartFailed title={C.latest} />; // the door always sends this part: without it, it broke on its side
+  const top = (Array.isArray(byId.home.feed) ? byId.home.feed : [])[0];
+  if (!top) return null; // no update yet, no card (SPEC section 4)
+  return (
+    <Card as="section" className="pa-sec" aria-labelledby="pa-latest-h" data-section="feed">
+      <div className="pa-sec-head"><h2 className="pa-sec-h" id="pa-latest-h">{C.latest}</h2><button type="button" className="qlink qlink--end" onClick={() => go('/updates')} data-action="see-all">{C.seeAll}</button></div>
+      <div className="lt"><p className="lt-t">{top.text}</p>{shortDate(top.at) && <p className="lt-at pa-num">{shortDate(top.at)}</p>}</div>
+    </Card>
+  );
+}

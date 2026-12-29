@@ -1,18 +1,21 @@
 import { useCallback, useMemo, useState } from 'react';
-import { uiStyles, ToastProvider, Card, Button, Pill, EmptyState, ErrorState, Reveal } from '../../ui';
+import { uiStyles, ToastProvider, Card, Button, Pill, EmptyState, ErrorState, ProgressBar, Reveal } from '../../ui';
 import { FORM_CAPS, sendLabel } from '../../shared/formFields';
 import { COPY } from '../../shared/copy';
 import { appApi } from '../appApi';
 import { previewPartUrl, previewGet } from '../previewApi';
 import { usePortal } from '../portal/parts';
 import { portalStyles } from '../portal/portal.styles';
-import { Question } from './fields';
+import DoneScreen from '../portal/DoneScreen';
 import { chipWord } from './formsData';
 import { useFormState, FormSkeleton } from './formCore';
+import Fields, { useSections } from './Sections';
 import { formStyles } from './forms.styles';
 
 const FC = COPY.clientApp.form;
 const A = COPY.clientApp.asks;
+const B = COPY.clientApp.built;
+const IF = COPY.clientApp.inlineForm;
 
 /* Custom forms, the client's form screen at /forms/:id (custom forms job, subagent C; docs/FORMS-CONTRACT.md), and Rob's preview
  * at /preview/forms/:id (`api` and `readOnly`, outside the portal: it reads GET `api`, which answers exactly what the door's
@@ -22,9 +25,12 @@ const A = COPY.clientApp.asks;
  * read from the admin read (`part=form`, the same 404 and 409) and drawn with every control exactly as for her. Typing works and
  * saves nothing (the autosave is off, no kept text); Send goes through the portal's post, which only shows the preview toast.
  *
- *   the head      the title, the intro, the Due pill, and in change mode the round line the door wrote (never computed here)
- *   the groups    one card per "Change 1" / "Answer 1" when the form lets them add another (Remove, with Undo), at most twenty
- *   the foot      Send {n} changes to Rob (sendLabel) and Done for now (saves first, then Home)
+ *   the head      the title, the save chip, the intro, how far they are ("5 of 12 answered" over a bar), the Due pill, and in change
+ *                 mode the round line the door wrote (never computed here)
+ *   the groups    one card per "Change 1" / "Answer 1" when the form lets them add another (Remove, with Undo), at most twenty, each
+ *                 in its sections, one open at a time (Sections.jsx, the same as on a page); Rob's form preview shows every question
+ *   the foot      Send {n} changes to Rob (sendLabel), then Done for now under it (saves first, then Home), after the last section
+ *   after a send  the Done screen with the door's own `line`, and Back to Home
  *
  * The draft saves itself (portal asks job, part 2): form_save on the shared autosave rule (useDraftSave in formsData.js), the chip
  * beside the title saying Saving..., Saved or Not saved, retrying. Back and Done for now save first; a save that failed keeps the
@@ -33,15 +39,15 @@ const A = COPY.clientApp.asks;
  *
  * A saved draft opens as it was saved; with none, the answers Rob already has (`prefill`) fill the first group. A send checks
  * the required questions here with the schema's own sanitizeAnswers, then the door checks again: a 400's `missing` marks each
- * question and scrolls to the first. After a send, the door's `line` is the toast and the app goes Home. */
+ * question, opens its section and scrolls to the first. */
 
 /* The state, the load, the autosave, the check and the send are useFormState (formCore.jsx), the same code the form drawn on her
  * portal page uses (InlineForm.jsx, inline forms job); this file draws the full screen. */
-function FormBody({ load, readOnly, preview = false, standalone, done }) {
-  const st = useFormState({ load, readOnly, preview, done });
+function FormBody({ load, readOnly, preview = false, standalone, done, onSent = null }) {
+  const st = useFormState({ load, readOnly, preview, done, onSent });
+  const secs = useSections(st, { off: readOnly });
   const [leaving, setLeaving] = useState(false);
-  const { toast, status, view, form, rows, errors, busy, draftSave, resend, change, repeat, filled, n, due, hasRequired, rootRef } = st;
-  const word = change ? 'change' : 'answer';
+  const { status, view, form, rows, busy, draftSave, resend, change, repeat, filled, n, due, hasRequired, count, rootRef } = st;
 
   const Title = standalone ? 'h1' : 'h2';
   const Sub = standalone ? 'h2' : 'h3';
@@ -70,6 +76,7 @@ function FormBody({ load, readOnly, preview = false, standalone, done }) {
         </div>
         {resend && !readOnly && <p className="pa-line" data-forms="sent-line">{A.sentLine}</p>}
         {form.intro && <p className="pa-line">{form.intro}</p>}
+        {!readOnly && count.total > 0 && <ProgressBar className="fm-bar" size="sm" tone="progress" value={(count.answered / count.total) * 100} label={IF.answered(count.answered, count.total)} />}
         {(due || (change && view.round?.line)) && (
           <div className="fm-meta">
             {due && <Pill tone={due.tone} label={due.label} icon="Calendar" size="sm" />}
@@ -80,29 +87,25 @@ function FormBody({ load, readOnly, preview = false, standalone, done }) {
       </Card>
 
       {rows.map((r, gi) => (
-        <Card as="section" key={r.k} className="pa-sec fm-group" id={`fm-g-${gi}`} data-group={gi} aria-labelledby={`fm-g-${gi}-h`}>
+        <Card as="section" key={r.k} className={`pa-sec fm-group${secs.sections ? ' fm-inline' : ''}`} id={`fm-g-${gi}`} data-group={gi} aria-labelledby={`fm-g-${gi}-h`}>
           <div className="pa-sec-head">
             <Sub className={`pa-sec-h${repeat ? '' : ' v-sr-only'}`} id={`fm-g-${gi}-h`}>{repeat ? `${change ? 'Change' : 'Answer'} ${gi + 1}` : 'Your answers'}</Sub>
             {repeat && rows.length > 1 && !readOnly && <Button variant="ghost" icon="Trash01" className="fm-remove" onClick={() => st.remove(gi)} aria-describedby={`fm-g-${gi}-h`}>Remove</Button>}
           </div>
-          {(form.fields || []).map(f => (
-            <Question key={f.id} f={f} gi={gi} value={r.a[f.id]} onChange={(v) => st.setAnswer(r.k, gi, f.id, v)} error={errors[`${gi}:${f.id}`]} pages={view.pages || []} readOnly={readOnly} inert={preview ? done.inert : null} toast={toast} headingLevel={standalone ? 'h3' : 'h4'} />
-          ))}
+          <Fields st={st} secs={secs} r={r} gi={gi} readOnly={readOnly} inert={preview ? done.inert : null} headingLevel={standalone ? 'h3' : 'h4'} />
         </Card>
       ))}
 
       {repeat && !readOnly && rows.length < FORM_CAPS.groups && (
         <Button variant="secondary" icon="Plus" full className="fm-add" onClick={st.add}>{change ? 'Add another change' : 'Add another answer'}</Button>
       )}
-      {repeat && !readOnly && rows.length >= FORM_CAPS.groups && <p className="fm-note">That is twenty, the most one form takes. Send these and I will open another.</p>}
+      {repeat && !readOnly && rows.length >= FORM_CAPS.groups && <p className="fm-note">{B.full}</p>}
+      {repeat && !readOnly && filled > 1 && <p className="fm-note" aria-live="polite">{B.ready(filled, change)}</p>}
 
       {!readOnly && (
-        <div className="fm-foot">
-          <Button full size="lg" icon="Send01" loading={busy === 'send'} disabled={!!busy && busy !== 'send'} onClick={st.send}>{resend ? A.sendChanges : sendLabel(form, n)}</Button>
-          {resend
-            ? <Button full variant="secondary" disabled={!!busy} onClick={() => done.home()}>{A.doneForNow}</Button>
-            : <Button full variant="secondary" loading={busy === 'save'} disabled={!!busy && busy !== 'save'} onClick={st.later}>{A.doneForNow}</Button>}
-          {repeat && filled > 1 && <p className="fm-note" aria-live="polite">{filled} {word}s ready.</p>}
+        <div className="fm-foot" role="group" aria-label={B.barLabel}>
+          <Button full size="lg" icon="Send01" loading={busy === 'send'} disabled={!!busy && busy !== 'send'} onClick={st.send} data-forms="send">{resend ? A.sendChanges : sendLabel(form, n)}</Button>
+          <Button full variant="secondary" loading={busy === 'save'} disabled={!!busy && busy !== 'save'} onClick={resend ? () => done.home() : st.later}>{A.doneForNow}</Button>
         </div>
       )}
     </div>
@@ -113,12 +116,16 @@ function FormBody({ load, readOnly, preview = false, standalone, done }) {
 /** In the portal: the door's form_get { id }, and its writes. In Rob's preview the form comes from the admin read (`part=form`),
  *  always fresh, and every write goes through the portal's post (the preview toast, nothing sent). */
 function PortalForm({ id, portal }) {
-  const { api, post, go, reload, onSignedOut, readOnly: preview, inert } = portal;
+  const { api, post, go, reload, client, onSignedOut, readOnly: preview, inert } = portal;
+  const [sent, setSent] = useState(null); // the door's line, once the form is in
   const load = useCallback(() => (preview ? previewGet(previewPartUrl(api, 'form', { form: id })) : post({ action: 'form_get', id })), [preview, api, post, id]);
   const done = useMemo(() => ({ post, home: () => { reload(); go('/', { replace: true }); }, refresh: reload, signOut: onSignedOut || null, inert: preview ? inert : null }), [post, go, reload, onSignedOut, preview, inert]);
+  /* The portal reads the door as the Done screen lands, so Home is already up to date when they get there. */
+  const onSent = useCallback((r) => { setSent(String(r.data?.line || B.thanksLine)); reload(); }, [reload]);
+  if (sent !== null) return <DoneScreen title={B.thanks(client?.firstName)} line={sent} icon="Check" onHome={() => go('/', { replace: true })} />;
   return (
     <>
-      <FormBody load={load} preview={!!preview} done={done} standalone={false} />
+      <FormBody load={load} preview={!!preview} done={done} standalone={false} onSent={onSent} />
       <style>{formStyles}</style>
     </>
   );
