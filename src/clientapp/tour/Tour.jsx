@@ -100,7 +100,8 @@ function useInView(selector, bar, where) {
       clearInterval(timer);
       if (stays(el)) return;
       const r = el.getBoundingClientRect(); const b = bar.current?.getBoundingClientRect();
-      const under = b && r.right > b.left && r.left < b.right && r.bottom > b.top - 12 && r.top < b.bottom; // below the bar is in sight
+      const mid = document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2); const hidden = !!mid && !el.contains(mid) && !mid.contains(el);
+      const under = b && r.right > b.left && r.left < b.right && r.bottom > b.top - 12 && (r.top < b.bottom || hidden); // below the bar is in sight, unless the menu is there
       if (r.top < TOP || r.bottom > window.innerHeight || under) el.scrollIntoView({ block: 'center', behavior: 'instant' });
     };
     const timer = setInterval(look, 150);
@@ -175,6 +176,7 @@ export const tourStyles = `
   .pa-root.has-coach .v-toasts { top: calc(var(--v-inset-top) + var(--v-space-4)); bottom: auto; }
   @media (min-width: 1024px) {
     .tw-coach { left: auto; right: var(--v-space-8); bottom: var(--v-space-8); width: 320px; margin: 0; }
+    .tw-coach[data-step='switch'] { width: 360px; } /* its reason is the longest line: two lines, not three */
     .pa-root.is-focused .tw-coach { bottom: max(var(--v-space-8), calc(var(--pa-bar-h, 0px) + var(--v-space-5))); }
   }
 `;
