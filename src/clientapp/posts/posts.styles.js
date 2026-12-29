@@ -5,7 +5,7 @@ export const postsStyles = `
   .pl-in .pl-screen { animation: none; } /* the portal's page already enters */
   .po-grid, .po-l, .po-r { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--v-space-6); align-content: start; min-width: 0; }
   .po-idea { display: grid; gap: var(--v-space-1); }
-  .pl-in .pl-sec-h { font-size: var(--v-text-md); line-height: var(--v-lh-md); letter-spacing: var(--v-ls-2xl); }
+  .pl-in .pl-sec-h { font-size: var(--v-text-md); line-height: var(--v-lh-md); letter-spacing: var(--v-ls-xl); }
   /* The planner's buttons, in the portal's shape. */
   .pa-root .pl-btn, .pa-sheet .pl-btn { border-radius: 14px; letter-spacing: 0.01em; }
   .pl-in .pl-review-now { padding: 0 var(--v-space-6); }
@@ -15,7 +15,7 @@ export const postsStyles = `
   .pl-in .pl-words { color: var(--v-text-2); }
   /* The calendar is a card here, its month a heading like any card's. */
   .pa-root .po-cal { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--v-space-4); padding: var(--v-space-4); }
-  .po-cal .pl-month { font-size: var(--v-text-md); line-height: var(--v-lh-md); letter-spacing: var(--v-ls-xl); min-width: 0; text-align: center; } /* a long month breaks before its year, never under a button */
+  .po-cal .pl-month { font-size: var(--v-text-md); line-height: var(--v-lh-md); letter-spacing: var(--v-ls-lg); min-width: 0; text-align: center; } /* a long month breaks before its year, never under a button */
   .po-cal .pl-cal { margin: 0 calc(-1 * var(--v-space-2)); }
   .po-cal .pl-cal-day { background: transparent; }
   .po-cal .pl-cal-day:hover { background: var(--v-surface-2); }

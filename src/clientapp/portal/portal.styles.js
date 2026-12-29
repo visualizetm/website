@@ -358,12 +358,12 @@ export const portalStyles = `
        window's foot while the page is longer than it. */
     .pa-root.is-focused .pa-main, .pa-col > .pa-bar-slot { width: 100%; max-width: 640px; margin-left: auto; margin-right: auto; }
     .pa-root.is-focused .pa-col { padding-top: var(--v-space-6); }
-    .pa-root .pa-back--word { padding: 0 var(--v-space-2) 0 0; color: var(--v-text-2); font-weight: var(--v-weight-semibold); }
+    .pa-root .pa-back--word { padding: 0 var(--v-space-2) 0 0; color: var(--v-text-2); font-weight: var(--v-weight-semibold); letter-spacing: 0; }
     .pa-root .pa-back--word svg { width: 18px; height: 18px; }
     .pa-root .pa-back--word:hover { background: transparent; color: var(--v-text); }
     .pa-root .pa-page-title.pa-focus-title { margin: var(--v-space-1) 0 var(--v-space-6); }
     .pa-col > .pa-bar-slot { position: sticky; z-index: 5; }
-    .pa-col > .pa-bar-slot:not(:empty) { border-top: 0; margin-top: var(--v-space-2); }
+    .pa-col > .pa-bar-slot:not(:empty) { border-top: 0; margin-top: var(--v-space-10); }
     .pa-col:has(> .pa-bar-slot > .pa-bar) { padding-bottom: 0; }
     .pa-col > .pa-bar-slot .pa-bar { gap: var(--v-space-3); max-width: none; padding: var(--v-space-3) 0 var(--v-space-6); }
     .pa-root .pa-col > .pa-bar-slot .pa-bar .v-btn { flex: 1 1 0; }
