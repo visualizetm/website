@@ -122,6 +122,11 @@ Paths in the map: a bare file name is in `src/clientapp/portal/`. `Door`, `Clien
 103. **Files shows every project of theirs**, each open or locked by its own payment. A paused plan says it is paused and offers nothing.
 104. **The end of a review is the Done screen** in the portal; the page a client without a portal keeps has its own.
 105. **The folded menu's Message Rob** has its icon in the middle; in the drawing it sits 4px off, by the room of the words it hides.
+106. **My preview's Welcome** is a control that plays, not a setting: it opens the app's own Home, plays the one I picked over it, and goes back to "Play one" so the same one can be played again. It is never in my page's address, so a reload plays nothing. First time is the first welcome, and Show me around from it runs the walkthrough from its start, sending nothing.
+107. **Tips after Sign out.** What the phone knew of their tips goes with their names, because those keys say a business by its id. So a tip they hid can show once more after they sign in again. While they stay signed in, what they hid stays hidden.
+108. **Sign out with no connection** keeps them in and says so. Only the server can end the session, so a page that said signed out would leave it open.
+109. **A phone's push address** has to be at a public name. There is no list of push services, so a new browser's works by itself.
+110. **The first welcome when its save fails** stays away for the rest of that visit and the save goes out again with the next read. If it never got through, the next open shows it once more.
 
 ## The map
 

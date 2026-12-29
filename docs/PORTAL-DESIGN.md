@@ -127,13 +127,14 @@ the records: `{ posts, sets, todayKey, meeting }`. A resolve may return
 | notifications | always offered: one switch for web push on this device; the page hides it on a browser without a service worker, PushManager or Notification |
 
 With nothing waiting, Home says You're all caught up and what I am on now,
-only when there is a real current step. The shell paints at once and the cards
-stream in behind a skeleton; a repeat visit in the same session paints the
-last payload from memory and reads again; offline, a quiet line says
-"You're offline, showing what I had" over the cards it has. A costly
-action (an order, a site change) has a confirm step and thirty seconds of
-Undo before the request goes (flushed with sendBeacon if the tab closes);
-an approval has a confirm step and is final.
+only when there is a real current step. Nothing of the portal is drawn until
+the app knows who they are, then there is one wait for the page they opened
+("How the app opens", below); a repeat visit in the same session paints the
+last answer from memory and reads again; offline, a quiet line says
+"You're offline. Showing what was saved." over the cards it has. A print order
+has a confirm step and thirty seconds of Undo before the request goes (flushed
+with sendBeacon if the tab closes, and before Sign out); a site change goes
+when they tap Send; a final approval asks once more and is final.
 
 ## The modules
 
@@ -266,7 +267,7 @@ later prompts put their modules into the maps where they belong.
    sensitive, defaultState, auto, fields and resolve; copy the file's body
    into `api/_lib/portalModules.js` below PORTAL_MODULE_IDS (the test checks).
 2. Put the id into the template maps where it belongs.
-3. Give the card a tab in `CARD_TAB` (src/lib/portalApp.js: Home if it asks
+3. Give the card a tab in `CARD_TAB` (src/shared/portalCards.js: Home if it asks
    the client to act, Project if it is about the work, Money if it has an
    amount, Files if it is a file, else You) and draw it in that screen
    (src/clientapp/portal/), built from src/ui and the --v tokens, phone
@@ -336,10 +337,31 @@ with `data-v-type="crm"`.
   screens and controls and stamps nothing: a write says "Preview: <First> would
   ... here. Nothing was sent or saved." /preview/planner/:id opens it on Posts.
 
+**How the app opens.** Nothing for half a second, then the page's own
+skeleton, "Still loading. Your connection looks slow." at five seconds and Try
+again at fifteen: one wait, never three in a row. A phone that was signed in
+draws its frame at once (names, initials, colours and the menu's words; nothing
+else is kept, and Sign out, a 401 and Reset code clear it with what the phone
+knew of their tips).
+
+- **The welcome** is the hello over Home, once for each part of the day on a
+  phone: the greeting and one true line, up to 1.2 seconds, then it slides up. A
+  tap, a key or a scroll skips it, Reduce motion has none, and a push, a link or
+  Back never plays it.
+- **The first welcome** (FirstTime.jsx) waits for them right after they set
+  their code: Show me around or I'll look around first. Once an account.
+- **The walkthrough** (src/clientapp/tour/) leads Home until it is finished: only
+  the steps they have, each on the real screen with a slim bar and a white ring
+  on the control, done when they do the thing. What they practise on never
+  leaves the browser. You has Show me around again. Tips wait until it is done.
+- **Rob's preview** has one Welcome control in its bar: morning, afternoon, evening
+  or first time, played over their Home. It sends and keeps nothing.
+
 Tests: scripts/portal-app-test.mjs (the pure half), portal-test (the doors),
 portal-guard-proof (a cut per guard), portal-crm-test (the record's side,
 pure), portal-less-ui-test (Home and what opens over it), portal-posts-ui-test
-(Posts), portal-tour-test (the walkthrough's memory), client-app-ui-test (the
+(Posts), portal-tour-test (the walkthrough's memory), portal-practice-test
+(practice and the first welcome), client-app-ui-test (the
 app in a browser at 390 and 1280).
 
 ## Forms (custom forms job)
@@ -452,8 +474,8 @@ alone, the name its aria-label and title. Under 1024 the same button is the top 
 Sheet, `aria-haspopup="dialog"`); on a focused screen Back takes its place. With Main showing, All businesses leads the list
 even before the Main read lands, so the switcher is never a dead end; opening it asks for that read again.
 
-A 64px top bar holds the breadcrumb ("Legacy Therapy / Home", "All businesses / Home") and two icon controls, Alerts (to You)
-and the avatar; never a filled button. Under it the page head: the title and one plain line: Home the greeting for the time of
+A 64px top bar holds the breadcrumb ("Legacy Therapy / Home", "All businesses / Home") and two icon controls, the bell (to
+Alerts, /alerts) and the avatar (to You); never a filled button. Under it the page head: the title and one plain line: Home the greeting for the time of
 day over how many things need them, Project, Money and Files a fixed line each (`PAGE_LINES`).
 The content is at most 1040 with 32px sides. Home and every built layout are one card grid (`.pa-grid`): three columns with
 16px gaps on a computer, one column in the same order on a phone; a card is 24px round, one surface step above the page, no

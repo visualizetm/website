@@ -63,8 +63,7 @@ src/
                            against /api/showcase, 60s in-memory cache, ClientCard/TestimonialCard,
                            capImageWidth), motion/ (Reveal, Stagger, Parallax, Counter,
                            SectionNumber, Marquee, docs/MARKETING-MOTION.md), useHead.js (the one
-                           per-page title/description/og:image helper), useTheme.js (the one
-                           light/dark read)
+                           per-page title/description/og:image helper)
 ```
 
 ## The CRM revamp, steps 1 to 7, in one place
@@ -207,6 +206,25 @@ old queries (?review=1, ?post=, ?tab=ideas) land on the matching Posts path
 (`postsPathFor`, src/clientapp/oldLinks.js), after the code when they are
 signed out. Old visualizestudio.org /c/ and /planner/ links redirect there
 (vercel.json, not permanent).
+
+Opening it is src/clientapp/open.js. index.html asks /api/app/me and
+/api/portal before the app's code is here and `readOnce` hands each answer out
+once, so there is one wait (`useWait`: nothing for half a second, the page's
+skeleton, slow at five seconds, Try again at fifteen). The first markup and its
+CSS are src/clientapp/appBoot.js, the same on every host. The frame
+(localStorage `vz_app_frame`: names, initials, colours, the menu's words) is all
+the phone keeps of them; `forget()` (memory.js) clears it with every answer in
+memory on Sign out, on a 401 and when the person changes. The welcome over Home
+is the `welcome` object there and the CSS animation `vz-up`; the first one of
+all is src/clientapp/portal/FirstTime.jsx. Rob's preview plays any of them with
+`?play=` on the iframe's own address (PreviewFrame.jsx, `cleanPlay`).
+
+The walkthrough on the client's side is src/clientapp/tour/: practice.js is the
+one store and the one reducer, pure, and `answerPractice` is the first line of
+both doors out of the browser (the portal's `post`, the planner's `write`), so
+nothing practised is written, pushed or counted; useTour.js runs it and saves
+each step once through the door's `tour` action, which keeps it on the home lead
+(`portal.tour`, api/_lib/portalTour.js); Tour.jsx and TourEnd.jsx draw it.
 
 The client sets their own four digit code from the setup link Rob sends.
 It is stored on the lead as `portal.code { hash, salt, setAt, version,
@@ -482,24 +500,27 @@ Rob sends a client a form; what comes back is either a list of changes (each one
 
 **Change mode**: one request per repeat group, each one task on the lead's Requests checklist through addTask, in the same lead write; a round on the newest active project (revisions.used + 1 and a log line) when the form counts as one; past the included rounds it still takes it, logged `extra: true` for Rob. A request and its task move together both ways: Done in the CRM is completePatch through the lead patch helper and the lead PATCH marks the request (`syncRequestsFromTasks`); the route's own Done finishes the task. Need more info pushes the client once, with no text; their reply moves it to Working on it and pushes Rob once, with no text. **Collect mode** never makes a request and never uses a round: the answers, one task Read {form} answers, one push. The portal's Ask for a change keeps its task and adds a one change row (`portalChangeRow`). **The due reminder** is `formDueTick` in the reminders cron: the day before, from 9:00 New York, once per form (`dueRemindedAt`).
 
-**Screens**: the record's Forms section (src/components/forms/BuilderSection.jsx) with the Open requests card; the builder at /clients/:id/forms/new and /clients/:id/forms/:formId (src/pages/AdminFormBuilder.jsx; /clients/:id/forms itself is the record, `formsRedirect` in backTree.js); Requests at /clients/:id/requests and /requests (src/components/forms/RequestsScreen.jsx, Copy as prompt in src/lib/formPrompt.js); Rob's preview at /preview/forms/:id; the client's Home card, the form screen at /forms/:id and Your requests in the Project tab (src/clientapp/forms/). forms-test, forms-ui-test and forms-guard-proof hold it.
+**Screens**: the record's Forms section (src/components/forms/BuilderSection.jsx) with the Open requests card; the builder at /clients/:id/forms/new and /clients/:id/forms/:formId (src/pages/AdminFormBuilder.jsx; /clients/:id/forms itself is the record, `formsRedirect` in backTree.js); Requests at /clients/:id/requests and /requests (src/components/forms/RequestsScreen.jsx, Copy as prompt in src/lib/formPrompt.js); Rob's preview at /preview/forms/:id; the client's row in Needs you ("5 of 12 answered"), the form screen at /forms/:id, and Your requests and Your answers on Project (src/clientapp/forms/). forms-test, forms-ui-test and forms-guard-proof hold it.
 
 ## Portal asks (portal asks job)
 
 The client asks, tasks and progress layer on the portal, and Rob's Responses page. Contracts in
 docs/PORTAL-ASKS-DECISIONS.md; the form side in docs/FORMS-CONTRACT.md ("Asks, autosave, Send changes and Responses").
 
-- Asks are forms with `kind: 'ask'` (api/_routes/forms.js `?a=ask`), shown first on her Home (src/clientapp/portal/AskCard.jsx).
+- Asks are forms with `kind: 'ask'` (api/_routes/forms.js `?a=ask`), each a row in Needs you that opens
+  its own screen (/ask/:id, src/clientapp/portal/screens/Ask.jsx over AskCard.jsx). Home shows one only as the next thing.
 - Forms save themselves (src/clientapp/forms/FormScreen.jsx over src/lib/useAutoSave.js); `pfsave` 240 an hour.
 - Tasks: `task_add` on the door (api/_routes/portal-public.js): plain title 1 to 120, who me or rob, `ptaskadd` 30 a day,
   the business's own lead through accountLead, the list `fromclient` named "From <first name>", made once through addTask;
   hers `client: true`, one for Rob `share: true` with `addedBy: 'client'` (kept by normalizeChecklists, mirrored) and a push
-  with no text. Her Tasks screen (/tasks, src/clientapp/portal/Tasks.jsx) reads `?view=tasks` (her door) or `view=tasks`
+  with no text. Your tasks, under the list on Needs you (/needs, and the old
+  /tasks lands there; src/clientapp/portal/Tasks.jsx), reads `?view=tasks` (her door) or `view=tasks`
   (Rob's preview, api/_routes/client-app.js): `tasksOf` with the tasks block's `hideRob` ("Show my tasks to them") applied.
   The GET answer keeps its exact keys.
 - The progress card's stages carry `line` (the project's `stageNotes`, set from the record's Project section, else
   `STAGE_NOTES`) and `at` (only `createdAt` for the first stage and `deliveredAt` for delivered). The review card carries
-  `google` (settings.profile.googleReviewUrl, https) and leads her Home on delivery (src/clientapp/portal/ReviewAsk.jsx).
+  `google` (settings.profile.googleReviewUrl, https); once delivered it is the last row in Needs you and opens /review
+  (src/clientapp/portal/screens/Review.jsx over ReviewAsk.jsx), which is also under You.
 - The portal's sidebar collapses to a 72px rail on a computer, kept in localStorage `vz-portal-side` (src/lib/portalApp.js).
 - Responses: /clients/:id/responses (src/pages/AdminResponses.jsx over src/lib/responses.js), from the record's Forms section.
 
