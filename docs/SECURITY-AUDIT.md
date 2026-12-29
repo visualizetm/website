@@ -370,15 +370,17 @@ Things the audit set out to break and could not, with what was checked.
   `publicClient()`, the whitelist scripts/showcase-endpoint-test.mjs
   asserts by key against a lead stuffed with private fields, and that test
   passes. No path returns a raw document.
-- /api/planner: the token must match `^[A-Za-z0-9_-]{16,64}$` before any
-  query (api/planner.js:38); it is minted server side as 24 random bytes
-  (192 bits, api/_routes/call-leads.js:441) so enumeration is not a
-  threat at any request rate. Missing, malformed, unknown and disabled
-  tokens, a malformed postId, and another client's postId all go through
-  the one `notFound()` and are byte identical (asserted by
-  scripts/planner-endpoint-test.mjs and now scripts/security-test.mjs).
-  The ownership check is `leadId` inside the `findOne` filter (:144), not
-  a comparison afterwards. postId is cast with `new ObjectId()` (:139).
+- /api/planner: the lead is the session's (the vz_client cookie), never a
+  token's: no session is 401 `{ error: 'sign in' }` and a token on its own
+  reads nothing. `biz`, on GET and POST, picks one of the businesses on that
+  account through `accountLead` (the id cast, `homeId` the home, shown), and
+  every read, write and limiter then runs on that business. A business that
+  is hidden, someone else's or malformed, a planner that is off, a malformed
+  postId and another client's or another business's postId all go through the
+  one `notFound()` and are byte identical (asserted by
+  scripts/planner-endpoint-test.mjs and scripts/security-test.mjs). The
+  ownership check is `leadId` inside the filter, not a comparison
+  afterwards, and postId is cast with `new ObjectId()`.
   The action limiter is per valid token; omitting the token is a 404
   before any counting and any database write, so there is nothing to
   bypass. The lastViewedAt stamp only runs for a valid token, so it
@@ -538,8 +540,8 @@ What is deliberately not here: a rate limit on the caller's own writes (he is on
 
 ## The client app (the client app job)
 
-A client's portal and planner moved behind their own four digit code on
-app.visualizeclients.com. Four digits are short, so these carry it:
+A client's portal, with Posts as one of its pages, is behind their own four
+digit code on app.visualizeclients.com. Four digits are short, so these carry it:
 
 - The code is a scrypt hash and a salt on the lead (`portal.code`), never
   the digits, and no response to a client carries any part of it: the
@@ -574,6 +576,17 @@ app.visualizeclients.com. Four digits are short, so these carry it:
   from the cookie; a token with no session is `401 { error: 'sign in' }` on
   every door (security-test 4f walks thirteen). Every whitelist, cap, per
   client limiter and 404 rule is unchanged.
+- The walkthrough's memory is one action on the portal's door, `tour`, with
+  exactly one of `step` (one of eight fixed ids), `finish: true` or
+  `skip: true`: it writes `portal.tour` on the session's own home lead, by
+  `$set` on its own keys, under its own limiter (rate:ptour, 120 an hour), and
+  nothing once it is finished. It pushes nothing. Practice never reaches a
+  door: it is answered in the browser. Only Rob's Show it again (the op
+  `tour_reset`, behind route()) clears it.
+- A client's phone belongs to the account. A push about a linked business is
+  sent to the home lead's devices (`deviceLeadId`, api/_lib/clientDevices.js)
+  and opens that business's own path; a business that is not shown to them
+  reaches nobody, and no push carries a caption, an amount or a token.
 - Rob's previews are behind route() and the admin cookie, stamp nothing and
   make no client cookie. No push and no email carries a token once the client
   has a code; the setup link Rob sends is the one token in a URL.

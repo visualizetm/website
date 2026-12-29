@@ -4,7 +4,8 @@
  * portal-blocks-test walks each one. The account is read off the records the CRM already holds: the home lead (the one with the
  * code) and the businesses linked under it (portal.homeId), never a second list. */
 import { LAYOUT_CAPS, TAB_ICONS, BLOCK_TYPES, BUTTON_ACTIONS, CARD_REFS, CARD_LABEL, buttonActionOf, blockTypeOf, defaultMain, mainUntouched, layoutOf, lookOf, sanitizeLook, initialsFrom, hexColor, blockKindLine, tipKeyOf } from '../shared/portalBlocks.js';
-import { codeIsSet, portalBrandHex } from '../shared/portalModules.js';
+import { codeIsSet, portalBrandHex, tourHas } from '../shared/portalModules.js';
+import { sanitizeTour, tourLine, tourPlan } from '../shared/portalTour.js';
 import { PORTAL_SWATCHES } from '../ui/tokens.js';
 
 const uid = (p) => `${p}${Date.now().toString(36).slice(-5)}${Math.random().toString(36).slice(2, 5)}`;
@@ -29,6 +30,17 @@ export function accountOf(leads, leadId) {
     .filter(l => sid(l._id) === sid(home._id) || l.portal?.homeId === sid(home._id))
     .map(l => ({ id: sid(l._id), lead: l, look: lookOf(l), shown: sid(l._id) === sid(home._id) || l.portal?.shown === true, home: sid(l._id) === sid(home._id) }));
   return { home, businesses, hasMain: businesses.length >= 2, focus: sid(lead._id) };
+}
+
+/** The walkthrough of one account as the record says it (PortalTour.jsx): { line, again }, or null for a client with no portal and
+ *  for a business under someone else, whose walkthrough is the home lead's. The steps are the ones the door would ask, over the
+ *  businesses they see; again is true once it has been started, finished or skipped. */
+export function tourOfAccount(leads, lead, projects) {
+  if (!lead?.portal?.token || lead.portal.homeId) return null;
+  const acct = accountOf(leads, lead._id) || accountOf([lead], lead._id);
+  const plan = tourPlan(acct.businesses.filter(b => b.shown).map(b => ({ id: b.id, ...tourHas(b.home ? lead : b.lead, projects || []) })));
+  const had = sanitizeTour(lead.portal.tour);
+  return { line: tourLine(had, plan.steps), again: !!(had?.startedAt || had?.finishedAt) };
 }
 
 /** Records Rob can put under this client: not the client, not deleted, not under someone else, no code of their own, no businesses of their own. */

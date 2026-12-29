@@ -12,7 +12,7 @@
  *
  *   AUDIT_BASE=http://127.0.0.1:4330 PW_CHROME=/opt/pw-browsers/chromium node scripts/client-app-ui-test.mjs */
 import { chromium } from 'playwright-core';
-import { mockRoutes, appSignIn, PORTAL_TOKEN, APP_PLANNER_TOKEN, APP_SET_TOKEN, APP_LOCK_TOKEN, APP_CODE, APP_IDENTIFIER, PORTAL_TIMES, PORTAL_TASKS } from './audit-fixtures.mjs';
+import { mockRoutes, appSignIn, leads as FIXTURE_LEADS, PORTAL_TOKEN, APP_PLANNER_TOKEN, APP_SET_TOKEN, APP_LOCK_TOKEN, APP_CODE, APP_IDENTIFIER, PORTAL_TIMES, PORTAL_TASKS } from './audit-fixtures.mjs';
 import { formsStore, formsDoorHandler } from './audit-forms-fixtures.mjs';
 import { ACCOUNTS } from './portal-accounts.mjs';
 
@@ -213,6 +213,49 @@ for (const width of [390, 1280]) {
     ok(patches.length === 1 && b.checkSlot === true && b.set?.meeting?.date && b.set?.meeting?.time && b.set?.portal?.clearRequest === true && b.notify !== true, `Book it is one PATCH: the meeting, checkSlot and clearRequest, no notify (${patches.length} ${JSON.stringify(b).slice(0, 160)})`);
     ok(b.set?.checklists === undefined, 'with no Confirm call task on the record (this fixture), the write touches no checklists');
     ok(!writes.some(w => /gcal|invite|email\/(send|approve)/.test(w)), `no invite and nothing sent (${writes.map(w => w.split(' ').slice(0, 2).join(' ')).join(', ')})`);
+    await ctx.close();
+  }
+
+  /* Portal next, Rob's side of the walkthrough: one line on the Portal card, never started with nothing to press, then how far they
+   * are with Show it again behind a confirm. A write that fails changes nothing; the one that lands is one PATCH of the op and its
+   * line, and nothing is sent. */
+  {
+    const L12 = FIXTURE_LEADS.find(l => l._id === 'L12');
+    const line = (page) => page.locator('.rc-ws-tour-line').innerText().then(t => t.trim()).catch(() => '');
+    {
+      const { ctx, page } = await fresh(width, { admin: true });
+      await go(page, '/admin/clients?open=L12');
+      ok(await until(page, '.rc-ws-card--portal .rc-ws-tour-line', 8000) && await line(page) === 'Walkthrough: not started' && await page.locator('.rc-ws-tour-again').count() === 0, `the walkthrough's line before they begin, with nothing to press (${await line(page)})`);
+      await ctx.close();
+    }
+    const had = L12.portal;
+    L12.portal = { ...had, tour: { v: 1, done: ['needs', 'task'], startedAt: '2026-08-20T15:00:00.000Z', finishedAt: '', how: '' } };
+    const { ctx, page } = await fresh(width, { admin: true });
+    const writes = []; let fail = true;
+    page.on('request', (r) => { if (!['GET', 'HEAD'].includes(r.method()) && /\/api\/admin\//.test(r.url())) writes.push(`${r.method()} ${new URL(r.url()).pathname} ${r.postData() || ''}`); });
+    await page.route('**/api/admin/call-leads', (r) => {
+      if (r.request().method() !== 'PATCH' || !/"op":"tour_reset"/.test(r.request().postData() || '')) return r.fallback();
+      return r.fulfill({ status: fail ? 500 : 200, contentType: 'application/json', body: fail ? '{"error":"server error"}' : '{"ok":true}' });
+    });
+    await go(page, '/admin/clients?open=L12');
+    await until(page, '.rc-ws-tour-again', 8000);
+    const started = await line(page);
+    ok(started === 'Walkthrough: 3 of 5 done', `a started one says how many of their steps are done, with no Posts steps for a client with no planner (${started})`);
+    const box = await page.locator('.rc-ws-tour-again').boundingBox();
+    ok(box && box.height >= 44, `Show it again is a 44px target (${box?.height})`);
+    if (process.env.ROB_SHOTS) { await page.locator('.rc-ws-card--portal').scrollIntoViewIfNeeded(); await page.screenshot({ path: `${process.env.ROB_SHOTS}/walkthrough-line-${width}.png` }); }
+    const resets = () => writes.filter(w => w.includes('tour_reset'));
+    const press = async () => { await page.locator('.rc-ws-tour-again').click({ timeout: 4000 }).catch(() => {}); return until(page, '.v-modal :text("Show the walkthrough again?")', 4000); };
+    ok(await press() && resets().length === 0 && await page.locator('.ps-sheet').count() === 0, 'it asks first, writes nothing yet, and does not open the portal sheet under it');
+    await page.locator('.v-modal').getByRole('button', { name: 'Show it again' }).click().catch(() => {});
+    ok(await until(page, 'text=That did not save. Try again.', 4000) && await line(page) === started, 'a write that fails says so and the line stays');
+    fail = false;
+    await press();
+    await page.locator('.v-modal').getByRole('button', { name: 'Show it again' }).click().catch(() => {});
+    ok(await until(page, '.rc-ws-tour-line:has-text("not started")', 4000) && await page.locator('.rc-ws-tour-again').count() === 0, `after it the line says not started (${await line(page)})`);
+    ok(resets().length === 2 && resets().every(w => w === 'PATCH /api/admin/call-leads {"action":"portal","op":"tour_reset","id":"L12"}'), `each is one PATCH with the op and this client (${resets()[1] || resets().length})`);
+    ok(!writes.some(w => /email|send|sms|gcal/.test(w)), 'and nothing was sent');
+    L12.portal = had;
     await ctx.close();
   }
 

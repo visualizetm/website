@@ -15,7 +15,8 @@ docs/PORTAL-BUILDER-DECISIONS.md.
 
 ## Milestone 2: the account and the doors (done)
 
-- api/_lib/portalAccount.js: `accountLead` (the one way `biz` resolves), `shownBusinesses`, `needsOf` and `sortNeeds`,
+- api/_lib/portalAccount.js: `accountLead` (the one way `biz` resolves), `shownBusinesses`, `needsOf` (its order is `orderNeeds`
+  in api/_lib/portalNeeds.js since portal next, where `sortNeeds` was),
   `tasksOf`, `projectsOf`, `holdsClientItem`, `clientTick`, `blockData`, `accountRead`, `portalBuilder` (Rob's ops).
 - api/_routes/portal-public.js: `portalAnswer` (Main portal, a business, or today's read), every action on the resolved lead,
   `task_done`; client-app.js preview takes `?biz=`; app-public.js refuses a linked lead's token; notify.js follows homeId.

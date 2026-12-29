@@ -5,6 +5,7 @@ import { showcaseStatus, plannerStatus, tasksStatus, conceptsStatus, docsStatus,
 import { generatePortalPatch, activityLine, callRequestOf, clearRequestPatch, portalMessagesOf, portalMessageCount } from '../../lib/portal';
 import { meetingOfSlot } from '../../lib/meetingGcal';
 import PortalSheet from './PortalSheet';
+import PortalTour from './PortalTour';
 import DocRow from '../docs/DocRow';
 import { COPY } from '../../shared/copy';
 import { completePatch, taskDueLabel, isOverdue } from '../../lib/taskWrite';
@@ -124,6 +125,7 @@ function PortalCard({ rec, ctx }) {
         </div>
         <p className="rc-ws-line">{!st.on ? COPY.empty['clients.portal'].title + '.' : st.views ? `${plural(st.views, 'view')}${st.lastViewedAt ? `, last opened ${relativeTime(st.lastViewedAt)}` : ''}.` : st.sentAt ? 'Sent, not opened yet.' : 'Not sent yet.'}</p>
         {st.on && <p className="rc-ws-sub rc-ws-activity">{activityLine(lead)}</p>}
+        {st.on && !lead?.portal?.homeId && <PortalTour lead={lead} readOnly={readOnly} shell={shell} />}
         {st.on && <PortalAsks rec={rec} ctx={ctx} />}
         {st.on && <p className="rc-ws-sub">{[st.template ? `${st.template[0].toUpperCase()}${st.template.slice(1)} template` : 'No template', st.off ? `${st.off} of ${st.modules} cards off` : 'every card on Auto', plural(st.documents, 'document')].join(', ')}</p>}
       </CardShell>
