@@ -44,9 +44,9 @@
       // The admin shell chunk (named by the build in the meta tag) downloads alongside the entry instead of after it.
       var chunk = admin && document.querySelector('meta[name="vz-admin-chunk"]');
       if (chunk && chunk.content) { var m = document.createElement('link'); m.rel = 'modulepreload'; m.href = chunk.content; document.head.appendChild(m); }
-      // The front page's own chunk downloads beside the entry too, so the headline is one round trip sooner.
+      // The front page's own chunk, and the files it imports, download beside the entry too, so the headline is one round trip sooner.
       var home = !admin && !app && location.pathname === '/' && document.querySelector('meta[name="vz-home-chunk"]');
-      if (home && home.content) { var h = document.createElement('link'); h.rel = 'modulepreload'; h.href = home.content; document.head.appendChild(h); }
+      if (home && home.content) home.content.split(' ').forEach(function (u) { var h = document.createElement('link'); h.rel = 'modulepreload'; h.href = u; document.head.appendChild(h); });
     })();
   </script>
   <!-- vz-boot-css -->

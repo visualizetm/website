@@ -74,7 +74,9 @@ function vzCspHash() {
 /* The faster landing prompt: the Home chunk is named in a meta tag the same way, so the pre-paint script can add a
  * modulepreload for it on the public host's front page and the headline does not wait a round trip behind the entry. The chunk is
  * found by the file it holds, never by its name: the client app has a Home of its own (src/clientapp/portal/Home.jsx) and a chunk
- * named after it would be the wrong one. */
+ * named after it would be the wrong one.
+ * The files that chunk imports are named with it. Without them the browser finds them only once the chunk has arrived, one round
+ * trip later: on perf-landing's phone the headline came about 100 ms later. */
 function vzHomePreload() {
   return {
     name: 'vz-home-preload',
@@ -82,8 +84,11 @@ function vzHomePreload() {
     transformIndexHtml: {
       order: 'post',
       handler(html, ctx) {
-        const chunk = Object.values(ctx.bundle || {}).find(c => c.type === 'chunk' && (c.moduleIds || []).some(id => id.endsWith('/src/pages/Home.jsx')));
-        return chunk ? html.replace('<meta name="vz-home-chunk" content="" />', `<meta name="vz-home-chunk" content="/${chunk.fileName}" />`) : html;
+        const chunks = Object.values(ctx.bundle || {}).filter(c => c.type === 'chunk');
+        const chunk = chunks.find(c => (c.moduleIds || []).some(id => id.endsWith('/src/pages/Home.jsx')));
+        if (!chunk) return html;
+        const own = chunk.imports.filter(f => !chunks.some(c => c.fileName === f && c.isEntry)); // the entry is on its way already
+        return html.replace('<meta name="vz-home-chunk" content="" />', `<meta name="vz-home-chunk" content="${[chunk.fileName, ...own].map(f => `/${f}`).join(' ')}" />`);
       },
     },
   };

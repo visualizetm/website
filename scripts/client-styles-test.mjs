@@ -120,6 +120,7 @@ ok(first.has('src/clientapp/portal/Home.jsx') && first.has('src/shared/clientCop
 for (const n of ['Project', 'Money', 'Files', 'You', 'blocks', 'sheets']) ok(new RegExp(`lazy\\(\\(\\) => import\\('\\./${n}\\.jsx'\\)\\)`).test(read(APP)), `${n} is a file of its own`);
 const vite = read('vite.config.js');
 ok(/moduleIds[^\n]*endsWith\('\/src\/pages\/Home\.jsx'\)/.test(vite) && !/\/\^Home-\//.test(vite), "the landing's preload finds its page by the file it holds, not by a name the client app's Home also has");
+ok(/chunk\.imports\.filter/.test(read('vite.config.js')) && /home\.content\.split\(' '\)\.forEach/.test(read('index.html')), "the front page's chunk is asked for with the files it imports, so the headline does not wait a round trip more for them");
 
 console.log('4. The files that hold the words and the maps.');
 ok(!importsOf('src/shared/portalCards.js').length && !importsOf('src/shared/clientCopy.js').length, 'neither imports anything');
