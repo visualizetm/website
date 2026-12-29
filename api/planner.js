@@ -3,7 +3,7 @@ import { adminOrigin } from './_lib/config.js';
 import { portalPath, portalLogo, portalFirstName, CLIENT_APP_BASE } from './_lib/portalModules.js';
 import { getDb } from './_lib/mongo.js';
 import { route } from './_lib/handler.js';
-import { rateKey, rateState, rateHit } from './_lib/limit.js';
+import { rateKey, rateState, rateHit, rateTake } from './_lib/limit.js';
 import { safeUrl } from './_lib/url.js';
 import { sendPush } from './_lib/notify.js';
 import { SUGGESTION_KIND_IDS, SUGGESTION_GOAL_IDS } from './_semantics.js';
@@ -319,14 +319,17 @@ async function handler(req, res) {
     /* An idea (the Ideas tab). Its own two limiters: one every 20 seconds, 15 a day. Plain text in, plain text out. */
     if (action === 'suggest') {
       const b = req.body || {};
-      const gap = await rateState(db, rateKey('suggest-gap', token), { max: 1, windowMs: SUGGEST_GAP_MS });
-      const day = await rateState(db, rateKey('suggest-day', token), { max: SUGGESTS_PER_DAY, windowMs: DAY });
-      if (gap.exceeded || day.exceeded) {
-        res.setHeader('Retry-After', String(Math.max(gap.retryAfter, day.retryAfter)));
-        return res.status(429).json({ error: gap.exceeded ? 'Give it a moment, then send the next one.' : 'That is a lot of ideas for one day. Send the rest tomorrow.' });
-      }
       const subject = String(b.subject ?? '').trim().slice(0, 120);
       if (!subject) return res.status(400).json({ error: 'Say what it is about and I can make it.' });
+      /* Taken before it is saved, by the database itself, so ideas sent at the same moment are held to one as well. A full day is looked at
+       * first: it answers tomorrow, and does not start the twenty seconds. */
+      const day = await rateState(db, rateKey('suggest-day', token), { max: SUGGESTS_PER_DAY, windowMs: DAY });
+      const gap = day.exceeded ? { ok: true, retryAfter: 0 } : await rateTake(db, rateKey('suggest-gap', token), { max: 1, windowMs: SUGGEST_GAP_MS });
+      if (day.exceeded || !gap.ok) {
+        res.setHeader('Retry-After', String(Math.max(gap.retryAfter, day.retryAfter)));
+        return res.status(429).json({ error: gap.ok ? 'That is a lot of ideas for one day. Send the rest tomorrow.' : 'Give it a moment, then send the next one.' });
+      }
+      await rateTake(db, rateKey('suggest-day', token), { max: SUGGESTS_PER_DAY, windowMs: DAY });
       const doc = {
         leadId: String(lead._id),
         kind: SUGGESTION_KIND_IDS.includes(b.kind) ? b.kind : 'post',
@@ -340,8 +343,6 @@ async function handler(req, res) {
         createdAt: new Date(), updatedAt: new Date(),
       };
       const r = await db.collection('suggestions').insertOne(doc);
-      await rateHit(db, rateKey('suggest-gap', token), gap.hits);
-      await rateHit(db, rateKey('suggest-day', token), day.hits);
       /* Rob's side of it, best effort: the "New idea" task (due in two working days, or the day before the preferred date) and the push. */
       try {
         const due = suggestionDue(doc.preferredDate, Date.now());

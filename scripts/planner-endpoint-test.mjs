@@ -144,8 +144,10 @@ function collection(name) {
     async updateOne(filter, update, opts) {
       _ops.push(`${name}.updateOne`);
       let doc = list.find(d => matches(d, filter));
-      if (!doc && opts?.upsert) { doc = { _id: filter._id }; list.push(doc); }
+      const made = !doc && !!opts?.upsert;
+      if (made) { if (list.some(d => String(d._id) === String(filter._id))) throw Object.assign(new Error('E11000 duplicate key'), { code: 11000 }); doc = { _id: filter._id }; list.push(doc); }
       if (!doc) return { matchedCount: 0 };
+      if (update.$pull) for (const [k, v] of Object.entries(update.$pull)) if (Array.isArray(getPath(doc, k))) setPath(doc, k, getPath(doc, k).filter(x => !(x <= v.$lte)));
       if (update.$set) for (const [k, v] of Object.entries(update.$set)) setPath(doc, k, v);
       if (update.$push) for (const [k, v] of Object.entries(update.$push)) {
         const cur = Array.isArray(getPath(doc, k)) ? getPath(doc, k) : [];
@@ -153,7 +155,7 @@ function collection(name) {
         if (v && typeof v.$slice === 'number') next = v.$slice < 0 ? next.slice(v.$slice) : next.slice(0, v.$slice);
         setPath(doc, k, next);
       }
-      return { matchedCount: 1 };
+      return made ? { matchedCount: 0, upsertedCount: 1 } : { matchedCount: 1 };
     },
     async insertOne(doc) { _ops.push(`${name}.insertOne`); const d = { _id: doc._id || `${name}-${list.length + 1}-${Math.random().toString(36).slice(2, 10)}`, ...doc }; list.push(d); return { insertedId: d._id }; },
   };
@@ -661,6 +663,13 @@ const REFUSED = [['a business that is not shown', HIDDEN], ["another client's bu
   ok(up.map(r => r._status).sort().join() === '200,404' && _pushes.length === 1, `I posted it twice at once: one write and one push to me (got ${up.map(r => r._status)}, ${_pushes.length}) [one-decision]`);
   seedBiz(); await Promise.all([11, 13].map(n => act(TRUCK, { postId: PO(n), action: 'approve' })));
   ok(_pushes.filter(p => /whole month/.test(p.title)).length === 1 && L(TRUCK).planner.approvedMonths.join() === '2026-12', `the month's last two approved at once: I hear about the month once (got ${_pushes.length})`);
+  /* Ideas sent at the same moment meet the same two limits as ideas sent one after another, and what is refused is not counted. */
+  seedBiz(); const ideas = (n) => Promise.all(Array.from({ length: n }, (_, i) => act(TRUCK, { action: 'suggest', kind: 'post', subject: `Idea ${i}` })));
+  const told = () => _stores.suggestionsStore.filter(s => s.leadId === TRUCK).length; const hits = (k) => (_stores.settingsStore.find(s => String(s._id).startsWith(`rate:suggest-${k}`))?.hits || []).length;
+  const had = told(); const rush = await ideas(12); const okd = rush.filter(r => r._status === 200).length;
+  ok(okd === 1 && told() === had + 1 && _pushes.length === 1 && hits('day') === 1 && rush.every(r => r._status === 200 || (r._status === 429 && Number(r._headers['Retry-After']) > 0)), `twelve ideas at once: one goes in and I hear about one (got ${okd}, ${told() - had} saved, ${_pushes.length} pushed) [idea-burst]`);
+  for (const s of _stores.settingsStore) { if (/^rate:suggest-gap/.test(String(s._id))) s.hits = []; if (/^rate:suggest-day/.test(String(s._id))) s.hits = Array.from({ length: 15 }, () => Date.now() - 1000); }
+  const full = await ideas(3); ok(full.every(r => r._status === 429 && /tomorrow/.test(r._json.error)) && hits('gap') === 0, 'with the day full each is told tomorrow, and none of them starts the twenty seconds');
   /* An idea and a post marked posted each write the business's task lists: a task of mine that lands in between is kept. */
   const mine = () => { const S = _stores.leadsStore; let done = false; _ops.length = 0; S.find = function find(...a) { if (!done && _ops.at(-1) === 'call_leads.updateOne' && _ops.some(o => o === 'suggestions.insertOne' || o === 'posts.updateOne')) { done = true; L(TRUCK).checklists = [...(L(TRUCK).checklists || []), { id: 'rob1', name: 'Rob', items: [{ id: 'r1', text: 'Order the wrap' }] }]; } return Array.prototype.find.apply(this, a); }; return () => { delete S.find; }; };
   const tasks = () => (L(TRUCK).checklists || []).flatMap(l => l.items || []);
