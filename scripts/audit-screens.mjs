@@ -11,6 +11,8 @@
  *   open      record id the forced loading variant deep links to (?open=)
  *   prep      runs on /admin before the state loads (localStorage setup)
  *   act       runs after load (opens a row, a tab, a sheet)
+ *   needs     what only this state has on screen, a selector: `reached` waits for it and an audit that does not find it fails, so a
+ *             state that stopped opening is never counted as clean
  *   detail    a detail state: empty and error belong to its list
  *   static    no forced loading state
  *   boot      'authed' or 'fresh': the boot frame rows
@@ -21,6 +23,14 @@
  *             shell's .sh-content region and .v-skel convention, not this
  *             site's own .wk-skel/.cs-skel; layout-audit covers it separately)
  */
+import { SAMPLE } from './sample-answers.mjs';
+import { ACCOUNTS } from './portal-accounts.mjs';
+/** Waits for what only this state has (`needs`), after its steps. '' when it is there or the state names nothing, else what to say. */
+export async function reached(page, s) {
+  if (!s.needs) return '';
+  const there = await page.waitForSelector(s.needs, { timeout: 8000 }).catch(() => null);
+  return there ? '' : `never got there: nothing on screen matches ${s.needs}`;
+}
 export const SESSION = (mode) => ({ ids: ['L0', 'L1', 'L3', 'L4', 'L6', 'L7'], idx: 0, stats: {}, logged: {}, startedAt: Date.now(), size: 6, mode });
 export const setLS = (page, k, v) => page.evaluate(([k, v]) => localStorage.setItem(k, JSON.stringify(v)), [k, v]).catch(() => {});
 export const rmLS = (page, k) => page.evaluate((k) => localStorage.removeItem(k), k).catch(() => {});
@@ -288,7 +298,8 @@ export const SCREENS = [
   /* Rob's read only previews (client app job): the admin host's /preview/portal/:id and /preview/planner/:id, the same screens with no write control. */
   { id: 'mkt-app-preview-portal', screen: 'Client app (marketing)', label: "Rob's read only preview of the portal", path: '/admin/preview/portal/L12', session: false, static: true, marketing: true, app: true },
   { id: 'mkt-app-preview-portal-project', screen: 'Client app (marketing)', label: "Rob's read only preview of the portal's Project", path: '/admin/preview/portal/L12/project', session: false, static: true, marketing: true, app: true },
-  { id: 'mkt-app-preview-posts', screen: 'Client app (marketing)', label: "Rob's read only preview of Posts, opened from the old planner preview's path", path: '/admin/preview/planner/L12', session: false, static: true, marketing: true, app: true },
+  { id: 'mkt-app-preview-posts', screen: 'Client app (marketing)', label: "Rob's read only preview of Posts, opened from the old planner preview's path", path: `/admin/preview/planner/${ACCOUNTS.damian.lead}`, session: false, static: true, marketing: true, app: true, needs: '.pa-root[data-screen="posts"][data-preview="true"] .pl-review-now' },
+  { id: 'mkt-app-preview-posts-review', screen: 'Client app (marketing)', label: "Rob's read only preview of the review: no Approve, See the Approved screen", path: `/admin/preview/portal/${ACCOUNTS.damian.lead}/posts/review`, session: false, static: true, marketing: true, app: true, needs: '.pl-preview-approved' },
   { id: 'mkt-app-preview-needs', screen: 'Client app (marketing)', label: "Rob's read only preview of Needs you", path: '/admin/preview/portal/L12/needs', session: false, static: true, marketing: true, app: true },
   { id: 'mkt-app-preview-planner', screen: 'Client app (marketing)', label: "Rob's read only preview of the planner, for a client with a planner and no portal", path: '/admin/preview/planner/L11', session: false, static: true, marketing: true, app: true },
   { id: 'mkt-app-preview-planner-carousel', screen: 'Client app (marketing)', label: "Rob's read only preview of a carousel post (carousel job)", path: '/admin/preview/planner/L11?post=PO31', session: false, static: true, marketing: true, app: true },
@@ -298,12 +309,41 @@ export const SCREENS = [
   { id: 'mkt-portal-money', screen: 'Client portal (marketing)', label: 'Money: the summary, invoices, the plan, after launch', path: '/app/money', session: false, static: true, marketing: true, app: true, client: 'prtlTESTtoken0123456789abcd' },
   { id: 'mkt-portal-files', screen: 'Client portal (marketing)', label: 'Files: locked until paid, the folders, the brand kit, documents', path: '/app/files', session: false, static: true, marketing: true, app: true, client: 'prtlTESTtoken0123456789abcd' },
   { id: 'mkt-portal-you', screen: 'Client portal (marketing)', label: 'You: the review, alerts, the reorder, the referral, Settings, Sign out', path: '/app/you', session: false, static: true, marketing: true, app: true, client: 'prtlTESTtoken0123456789abcd' },
-  /* Posts, a page of the portal, and every screen that opens over a page (src/clientapp/portal/routes.js): each its own path, with
-     Back and its title in place of the menu. */
+  /* Posts, a page of the portal (portal next, milestone 3): Damian, the approved design's own client, on the real handlers. Each
+     state names what only it has on screen. */
+  ...(() => {
+    const D = ACCOUNTS.damian; const post = (n) => `/app/posts/${D.lead.slice(0, 2)}${(0xa0 + n).toString(16).padStart(22, '0')}`;
+    const base = { screen: 'Client portal, Posts (marketing)', session: false, static: true, marketing: true, app: true, client: SAMPLE.damian };
+    const tap = (...sels) => async (p) => { for (const sel of sels) { await p.waitForSelector(sel, { timeout: 8000 }); await p.locator(sel).first().click({ timeout: 4000 }); await p.waitForTimeout(450); } };
+    const view = (name) => async (p) => { await tap('.pl-cal-more')(p); await p.getByRole('radio', { name: new RegExp(`^${name}`) }).first().click({ timeout: 4000 }); await p.waitForTimeout(450); };
+    const answer = async (p) => { await tap('.pa-bar .pl-approve')(p); await p.waitForSelector('.pl-approved[data-approved]', { timeout: 6000 }); };
+    const next = tap('.pa-bar .pl-next');
+    return [
+      { ...base, id: 'mkt-portal-posts', label: 'the page: 3 posts need your yes, Ready to post, This week, their ideas, the calendar', path: '/app/posts', needs: '.pa-root[data-screen="posts"] .pl-review-now' },
+      { ...base, id: 'mkt-portal-posts-month', label: 'the calendar as a month', path: '/app/posts', act: view('Month'), needs: '.po-cal .pl-cal' },
+      { ...base, id: 'mkt-portal-posts-feed', label: 'the calendar as a feed', path: '/app/posts', act: view('Feed'), needs: '.po-cal .pl-feed' },
+      { ...base, id: 'mkt-portal-posts-views', label: 'the views sheet', path: '/app/posts', act: tap('.pl-cal-more'), needs: '.pa-sheet [role="radiogroup"]' },
+      { ...base, id: 'mkt-portal-posts-ads', label: "their ads, from the planner's old Ads link", path: '/app/planner?tab=ads', needs: '.po-cal .pl-seg-opt.is-on[data-seg="ads"]' },
+      { ...base, id: 'mkt-portal-posts-suggest', label: 'the idea sheet', path: '/app/posts', act: tap('.pl-suggest'), needs: '.pa-sheet .pl-idea-text' },
+      { ...base, id: 'mkt-portal-posts-ideas', label: 'Your ideas', path: '/app/posts/ideas', needs: '.pl-ideas .pl-idea' },
+      { ...base, id: 'mkt-portal-posts-review', label: 'the review, the first of three', path: '/app/posts/review', needs: '.pa-bar .pl-approve' },
+      { ...base, id: 'mkt-portal-posts-review-change', label: 'the review, what should I change', path: '/app/posts/review', act: tap('.pa-bar .pl-ask'), needs: '.pa-sheet .pl-reason' },
+      { ...base, id: 'mkt-portal-posts-review-sent', label: 'the review, sent back to me with why', path: '/app/posts/review', act: async (p) => { await tap('.pa-bar .pl-ask', '.pa-sheet .pl-reason', '.pa-sheet .pl-send-change')(p); }, needs: '.pl-approved[data-sent-back]' },
+      { ...base, id: 'mkt-portal-posts-review-approved', label: 'the review, Approved', path: '/app/posts/review', act: answer, needs: '.pl-approved[data-approved]' },
+      { ...base, id: 'mkt-portal-posts-review-carousel', label: 'the review, a carousel of four', path: '/app/posts/review', act: async (p) => { await answer(p); await next(p); }, needs: '.pl-rpost .pl-car' },
+      { ...base, id: 'mkt-portal-posts-review-done', label: 'the review, its end after three answers', path: '/app/posts/review', act: async (p) => { for (let i = 0; i < 3; i++) { await answer(p); await next(p); } }, needs: '.pl-review-done .pl-done-title' },
+      { ...base, id: 'mkt-portal-post', label: 'a post page, waiting on them', path: post(1), needs: '.pl-postpage .pl-review-this' },
+      { ...base, id: 'mkt-portal-post-today', label: 'a post page, Post it in 4 taps on its day', path: post(4), needs: '.pl-postpage .pl-postit' },
+      { ...base, id: 'mkt-portal-post-whole', label: 'a post page, the whole post opened', path: post(4), act: tap('.pl-eye'), needs: '.pl-postpage .pl-ig' },
+      { ...base, id: 'mkt-portal-post-later', label: 'a post page, approved for a later day', path: post(6), needs: '.pl-postpage .pl-onday' },
+      { ...base, id: 'mkt-portal-post-ad', label: 'an ad, live', path: post(8), needs: '.pl-postpage .pl-adline' },
+      { ...base, id: 'mkt-portal-post-gone', label: 'a post that is not there any more', path: post(77), needs: '.pl-error .pl-btn' },
+      { ...base, id: 'mkt-portal-posts-failed', label: 'the posts did not load: what happened and Try again', path: '/app/posts', client: 'prtlTESTtoken0123456789abcd', needs: '.pl[data-page="posts"] .pa-error' },
+    ];
+  })(),
+  /* Every screen that opens over a page (src/clientapp/portal/routes.js): each its own path, with Back and its title in place of the
+     menu. */
   ...[
-    ['mkt-portal-posts', 'Posts: the page, second in the menu', '/app/posts'],
-    ['mkt-portal-posts-review', 'Posts: the review, over Posts', '/app/posts/review'],
-    ['mkt-portal-posts-ideas', 'Posts: their ideas, over Posts', '/app/posts/ideas'],
     ['mkt-portal-needs', 'Needs you, over Home', '/app/needs'],
     ['mkt-portal-approve', 'one thing to approve, over Home', '/app/approve/ap0'],
     ['mkt-portal-approve-gone', 'something that no longer needs a yes: the one honest line', '/app/approve/notthere'],
@@ -381,10 +421,10 @@ export const SCREENS = [
     const view = (name) => async (p) => { await click(p.locator('.pl-cal-more'), 2000); await p.waitForTimeout(300); await click(p.getByRole('radio', { name: new RegExp(`^${name}`) }), 2000); await p.waitForTimeout(300); };
     return [
       { ...base, id: 'mkt-planner-home', label: 'Home, posts waiting on them', path: T },
-      { ...base, ...clear, id: 'mkt-planner-home-clear', label: 'Home, all set for this week', path: CLEAR },
+      { ...base, ...clear, id: 'mkt-planner-home-clear', label: 'Home, nothing needs their yes', path: CLEAR },
       { ...base, id: 'mkt-planner-review', label: 'Review mode, the first post', path: `${T}?review=1` },
       { ...base, id: 'mkt-planner-review-change', label: 'Review mode, the change sheet', path: `${T}?review=1`, detail: true, region: '[role="dialog"]', act: async (p) => { await click(p.locator('.pl-ask')); await p.waitForSelector('[role="dialog"]', { timeout: 3000 }).catch(() => {}); } },
-      { ...base, ...clear, id: 'mkt-planner-review-done', label: 'Review mode, done', path: `${CLEAR}?review=1` },
+      { ...base, client: 'plnrCAROtoken0123456789abcdef', id: 'mkt-planner-review-done', label: 'Review mode, its end after the one post is answered', path: `${T}?review=1`, needs: '.pl-review-done', act: async (p) => { await p.route('**/api/planner', (r) => (r.request().method() === 'POST' ? r.fulfill({ status: 200, contentType: 'application/json', body: '{"ok":true,"status":"approved"}' }) : r.fallback())); await click(p.locator('.pl-approve')); await p.waitForSelector('.pl-approved', { timeout: 4000 }).catch(() => {}); await click(p.locator('.pl-next')); } },
       /* After Approve (planner Less Clutter): how it goes out, the caption and tags to copy, Save, Next post. */
       { ...base, id: 'mkt-planner-review-approved', label: 'Review, the Approved screen', path: `${T}?review=1`, act: async (p) => { await click(p.locator('.pl-approve')); await p.waitForSelector('.pl-approved', { timeout: 4000 }).catch(() => {}); } },
       /* The Calendar tab: the list first; Month and Feed from its more menu. */
@@ -589,3 +629,5 @@ export const SCREENS = [
   { id: 'room-callbacks', screen: 'Call Room', label: 'Callbacks', path: '/admin/room/callbacks', resource: 'caller', room: true },
   { id: 'room-me', screen: 'Call Room', label: 'Me, Booked', path: '/admin/room/me', resource: 'caller', room: true },
 ];
+/* A state that names what only it has gets there or says so: its steps end with that wait, and throw when it never shows. */
+for (const s of SCREENS) if (s.needs) { const steps = s.act; s.act = async (page, width) => { if (steps) await steps(page, width); const miss = await reached(page, s); if (miss) throw new Error(`${s.id}: ${miss}`); }; }
