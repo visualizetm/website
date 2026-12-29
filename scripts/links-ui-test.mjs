@@ -5,11 +5,12 @@
  * Mark as sent button and the small "Sent Oct 12, text" line is what shows.
  *   AUDIT_BASE=http://127.0.0.1:4331 PW_CHROME=/opt/pw-browsers/chromium node scripts/links-ui-test.mjs */
 import { chromium } from 'playwright-core';
-import { mockRoutes } from './audit-fixtures.mjs';
+import { mockRoutes, leads as FIXTURE_LEADS } from './audit-fixtures.mjs';
 const EXE = process.env.PW_CHROME || '/opt/pw-browsers/chromium-1194/chrome-linux/chrome';
 const BASE = process.env.AUDIT_BASE || 'http://127.0.0.1:4330';
 const browser = await chromium.launch({ executablePath: EXE, args: ['--no-sandbox'] });
 let fails = 0;
+const L11 = FIXTURE_LEADS.find(l => l._id === 'L11'); // a planner and no portal
 const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
 async function session(width, share) {
   const ctx = await browser.newContext({ viewport: { width, height: width < 768 ? 844 : 900 }, hasTouch: width < 768, serviceWorkers: 'block' });
@@ -83,6 +84,7 @@ console.log('── Planner, 1280px ──');
   await p.waitForSelector('.pl-invite .ls-send', { timeout: 8000 });
   ok(/sms:/.test(await p.locator('.pl-invite .ls-text').getAttribute('href')), 'the planner link has Text it too');
   ok(await p.locator('.pl-invite').getByText('Mark as sent').count() === 0, 'and no Mark as sent');
+  ok(await p.locator('.pl-invite .pl-regen').count() === 1 && /with the link below/.test(await p.locator('.pl-setup').innerText()), 'a client with a planner and no portal keeps Make a new link, and Setup says the switch is their link');
   P.writes.length = 0;
   await p.locator('.pl-invite .ls-text').evaluate(a => a.addEventListener('click', e => e.preventDefault()));
   await p.locator('.pl-invite .ls-text').click(); await p.waitForTimeout(800);
@@ -90,6 +92,20 @@ console.log('── Planner, 1280px ──');
   ok(w && w.sentVia === 'text' && w.enabled === true && Number(w.postsPerMonth) > 0, `the stamp carries enabled and the count (${JSON.stringify(w || null)?.slice(0, 100)})`);
   ok(P.errors.length === 0, `no page errors (${P.errors.join('; ').slice(0, 80)})`);
   await P.ctx.close();
+  /* The same client with a portal: their posts are in their app, so the card sends that and offers no new planner link, which would change nothing they open. */
+  const own = L11.portal;
+  for (const [code, link, note] of [[{ set: false }, 'https://app.visualizeclients.com/c/prtlLNKStoken0123456789ab?next=%2Fposts', /they set a four digit code/], [{ set: true, setAt: '2026-11-24T15:00:00.000Z' }, 'https://app.visualizeclients.com/posts', /They sign in with their code\./]]) {
+    L11.portal = { token: 'prtlLNKStoken0123456789ab', code };
+    const Q = await session(1280, 'none'); const q = Q.page;
+    await q.goto(`${BASE}/admin/clients/L11/planner`, { waitUntil: 'networkidle' });
+    await q.waitForSelector('.pl-invite .ls-send', { timeout: 8000 });
+    const [card, setup] = [await q.locator('.pl-invite').innerText(), await q.locator('.pl-setup').innerText()];
+    ok((await q.locator('.pl-invite .sc-url').innerText()).trim() === link && decodeURIComponent(await q.locator('.pl-invite .ls-text').getAttribute('href')).includes(`here are your posts: ${link}`) && note.test(card), `with a portal ${code.set ? 'and a code' : 'and no code yet'} the card and its text open Posts in their app (${link})`);
+    ok(await q.locator('.pl-regen').count() === 0 && !/Make a new link/.test(card) && /Posts is a page in their app/.test(setup) && !/link below|bell/.test(setup), 'and there is no Make a new link, and Setup speaks of their app');
+    ok(Q.errors.length === 0, `no page errors (${Q.errors.join('; ').slice(0, 80)})`);
+    await Q.ctx.close();
+  }
+  if (own === undefined) delete L11.portal; else L11.portal = own;
 }
 await browser.close();
 console.log(fails ? `\n${fails} FAILED` : '\nAll link checks pass.');

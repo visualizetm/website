@@ -22,7 +22,7 @@ import PostSheet, { postSheetStyles } from '../components/PostSheet';
 import { ActivityStrip, Board, MonthCalendar, plannerBoardStyles } from '../components/PlannerBoard';
 import { activityOf, approvalDays, approvalLine, sendable } from '../lib/plannerBoard';
 import ListSearch from '../components/ListSearch';
-import { portalFirstName } from '../shared/portalModules';
+import { codeIsSet, portalFirstName } from '../shared/portalModules';
 import { plannerSendLink, postsAccount } from '../shared/plannerLinks';
 import { previewPath } from '../lib/adminPaths';
 
@@ -159,7 +159,7 @@ function InviteCard({ planner, url, inApp, account, lead, onSent, onRegenerate, 
   const regenerate = async () => {
     const yes = await confirm({
       title: 'Make a new link?',
-      body: 'The link they have stops working immediately. Anyone still holding the old one gets a not found page, and you will need to send them the new one.',
+      body: 'The setup link you sent before stops working right away: whoever opens it sees that it expired. A phone that is signed in stays signed in. If they have not set their code yet, send them the new one.',
       confirmLabel: 'Make a new link',
       danger: true,
     });
@@ -172,15 +172,16 @@ function InviteCard({ planner, url, inApp, account, lead, onSent, onRegenerate, 
         <span className="v-field-label">Send them this</span>
         <Row gap={1} align="center" wrap>
           <a href={url} target="_blank" rel="noopener noreferrer" className="sc-url lay-truncate">{url}</a>
-          <IconButton icon="Copy01" label="Copy planner link" variant="ghost" onClick={copy} />
+          <IconButton icon="Copy01" label="Copy their link" variant="ghost" onClick={copy} />
         </Row>
-        <p className="pl-note">Text this to them. The first time, they set a four digit code; after that they sign in with it.</p>
+        <p className="pl-note">{inApp ? 'Opens Posts in their app. ' : ''}{codeIsSet(account) ? 'Text this to them. They sign in with their code.' : 'Text this to them. The first time, they set a four digit code; after that they sign in with it.'}</p>
         <LinkSend lead={lead} message={plannerMessage(lead, url, inApp)} url={url} title={inApp ? 'Your posts' : 'Your content planner'} templateId="retainer_month_ready" sentAt={planner.sentAt} sentVia={planner.sentVia} onSent={onSent} readOnly={readOnly} />
       </div>
       <span className="dt-muted">{planner.lastViewedAt ? `Last opened ${relativeTime(planner.lastViewedAt)}` : 'Not opened yet'}</span>
       {/* The client app: a planner only client has no portal sheet, so their code and Reset code live here too. */}
       <ClientCode lead={account} readOnly={readOnly} onReset={onCodeReset} />
-      {/* In their app the link is the portal's, and a new one is made from the portal, so this button is the old address's only. */}
+      {/* In their app the link is the portal's, and a new one is made from the portal: a new planner token would change nothing they open, so this
+        * button is only for a client with a planner and no portal. */}
       {!readOnly && !inApp && (
         <Row gap={2} wrap>
           <Button variant="secondary" size="md" icon="RefreshCw01" onClick={regenerate} className="pl-regen">Make a new link</Button>
@@ -582,6 +583,7 @@ export default function AdminPlanner({
   const link = plannerSendLink({ ...lead, planner: { ...lead.planner, enabled: !!draft.enabled } }, home);
   const url = link.url;
   const account = postsAccount(lead, home); // null: no portal shows these posts, so Setup says what to turn on
+  const inTheirApp = !!account || !!lead.portal?.homeId; // a linked business has no planner page of its own, whatever is on
   /* A business only hidden from its home's app has a portal that is on, so the line names the switch that is really off. */
   const hidden = !account && !!postsAccount({ ...lead, portal: { ...lead.portal, shown: true } }, home);
   const noPortalLine = hidden ? 'This business is hidden from their app. Show it under Business details in the portal builder.' : COPY.planner.board.noPortal;
@@ -595,7 +597,7 @@ export default function AdminPlanner({
                 <p className="pb-card-h">Setup</p>
                 <Toggle checked={!!draft.enabled} onChange={(v) => setPlanner({ enabled: v })} disabled={readOnly}
                   label="Planner on for this client"
-                  description="When this is on, the client can open their planner with the link below. Turning it off makes the link stop working without deleting anything." />
+                  description={inTheirApp ? 'When this is on, Posts is a page in their app. Turning it off takes the page away without deleting anything.' : 'When this is on, the client can open their planner with the link below. Turning it off makes the link stop working without deleting anything.'} />
                 {draft.enabled && !account && <p className="pl-note pl-noportal">{noPortalLine}</p>}
                 <div className="v-field">
                   <span className="v-field-label">Posts a month</span>
@@ -603,16 +605,16 @@ export default function AdminPlanner({
                     ? <Row gap={2} align="center" wrap><span className="dt-fact-ro">{planCount} a month, from {plan.label}</span>{!readOnly && <Button variant="ghost" size="md" onClick={onBack}>Edit in Retainer</Button>}</Row>
                     : <InlineEdit value={String(cap)} onSave={(v) => setPlanner({ postsPerMonth: Math.max(0, Math.min(60, Math.round(Number(v)) || 0)) || 8 })}
                         label="Posts a month" placeholder="8" readOnly={readOnly} className="dt-fact-edit" />}
-                  <p className="pl-note">{planCount ? 'Their retainer plan sets this; the planner link shows the same number.' : 'What they are owed each month. The Content Kit is 8.'}</p>
+                  <p className="pl-note">{planCount ? 'Their retainer plan sets this.' : 'What they are owed each month. The Content Kit is 8.'}</p>
                 </div>
                 <Textarea label="Welcome message" rows={3} maxLength={300} value={draft.welcome} disabled={readOnly}
                   onChange={(e) => setPlanner({ welcome: e.target.value.slice(0, 300) })}
-                  hint={`Appears at the top of their planner. ${draft.welcome.length} of 300.`} />
+                  hint={`The last thing on ${inTheirApp ? 'their Posts page' : "their planner's Home"}. ${draft.welcome.length} of 300.`} />
                 <HashtagSets sets={draft.hashtagSets || []} readOnly={readOnly} onChange={(next) => setPlanner({ hashtagSets: next })} />
                 <div className="v-field">
                   <span className="v-field-label">Their alerts</span>
                   <span className="dt-fact-ro pl-alerts-line">{alertsLine(lead)}</span>
-                  <p className="pl-note">They turn these on from the bell on their planner. Read only here.</p>
+                  <p className="pl-note">They turn these on {inTheirApp ? 'from Alerts, under You' : "from Settings, the gear on their planner's Home"}. Read only here.</p>
                 </div>
               </Card>
   );
@@ -621,7 +623,7 @@ export default function AdminPlanner({
                 onSent={async (via) => { const ok = await onPatch(lead._id, { planner: { ...plannerPatch(lead, saved), sentAt: new Date().toISOString(), sentVia: via } }); if (ok) await onRefetchLead?.(); }}
                 onRegenerate={async () => {
                   const ok = await onPatch(lead._id, { planner: { ...plannerPatch(lead, draft), regenerate: true } });
-                  if (ok) { await onRefetchLead?.(); toast.success('New link made. The old one stopped working.'); }
+                  if (ok) { await onRefetchLead?.(); toast.success('The old link stopped working.'); }
                   else toast.error(COPY.error.save);
                 }} />
     : !draft.enabled ? null
@@ -634,13 +636,13 @@ export default function AdminPlanner({
               <Card className="pl-ideas">
                 <Row gap={2} align="center" justify="between" wrap>
                   <p className="pb-card-h">Ideas{newIdeas ? `, ${newIdeas} new` : ''}</p>
-                  <span className="dt-muted">What they asked for from their planner.</span>
+                  <span className="dt-muted">What they asked me to post.</span>
                 </Row>
                 {ideas.length > 3 && <ListSearch value={ideaQ} onChange={setIdeaQ} placeholder="Search ideas" label="Search ideas" className="pl-ideas-search" />}
                 {suggestionsLoading && !ideas.length
                   ? <Stack gap={2} aria-busy="true">{[1, 2, 3].map(i => <Card key={i} level={2} padding={3}><SkeletonText lines={2} /></Card>)}</Stack>
                   : !ideas.length
-                  ? <p className="pl-note">No ideas yet. They send one from Ideas on their planner, and it lands here with a task on their Ideas checklist.</p>
+                  ? <p className="pl-note">No ideas yet. They send one from {inTheirApp ? 'Posts in their app' : 'their planner'}, and it lands here with a task on their Ideas checklist.</p>
                   : !shownIdeas.length
                     ? <NoResults noun="ideas" query={ideaQ} onClear={() => setIdeaQ('')} />
                     : <Stack gap={2}>{shownIdeas.map(s => <IdeaRow key={s._id} s={s} busy={busy} readOnly={readOnly} onMake={makeFromIdea} onDecline={declineIdea} />)}</Stack>}

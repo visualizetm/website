@@ -137,7 +137,7 @@ export const CLIENT_COPY = {
       /* Settings */
       code: 'Your code', codeLine: 'Forgot it? Text me and I will reset it.', codeText: 'Hi Rob, I forgot my code. Can you reset it?',
       a2hs: 'Add to your Home Screen', a2hsLine: 'Opens like any other app', a2hsDone: 'It is on your Home Screen.',
-      plannerPings: 'Turn them on from Alerts, under You.',
+      plannerPings: "Turn them on from the gear on your planner's Home.",
     },
     /* Portal next: All businesses, the pages Rob built, forms and asks. */
     built: {
