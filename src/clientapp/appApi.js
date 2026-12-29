@@ -25,10 +25,7 @@ export const appApi = {
 /* The phone or email a client signed in with is kept on this device so the next sign in asks only for the four digits.
  * The identifier only, never the code. */
 const ID_KEY = 'vz_app_id';
-const HOME_KEY = 'vz_app_a2hs';
 const read = (k) => { try { return localStorage.getItem(k) || ''; } catch { return ''; } };
 const write = (k, v) => { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch { /* private mode */ } };
 export const rememberedId = () => read(ID_KEY).slice(0, 200);
 export const rememberId = (v) => write(ID_KEY, String(v || '').trim().slice(0, 200));
-export const homeCardSeen = () => read(HOME_KEY) === 'seen';
-export const markHomeCardSeen = () => write(HOME_KEY, 'seen');

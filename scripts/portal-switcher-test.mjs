@@ -221,10 +221,12 @@ for (const width of [390, 1440]) {
   await p.route('**/api/portal**', async (r) => { const u = new URL(r.request().url()); if (r.request().method() === 'GET' && !u.searchParams.get('biz') && !u.searchParams.get('view')) { asked++; if (fail) return r.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"down"}' }); } return r.fallback(); });
   await go(p, '/app/b/L41');
   await ready(p, 'business');
+  await wait(p, 600); const before = asked;
   await click(p.locator(`${sel.button}:visible`)); await wait(p, 700);
   const ids = await p.locator(`${sel.menu}:visible [role="menuitemradio"]`).evaluateAll(els => els.map(e => e.getAttribute('data-biz'))).catch(() => []);
   ok(ids.join(',') === 'all,L41', `with the Main read failing the menu still offers All businesses and Thomas Trucking (${ids.join(',')}) [switcher]`);
-  ok(asked >= 2, `opening it asked for the Main read again (${asked} reads) [switcher]`);
+  /* Portal next: nothing on a phone's page needs the other businesses, so there the read waits for the switcher. A computer's side menu asks once the page is up. */
+  ok(before === (width < 1024 ? 0 : 1) && asked > before, `opening it asks for the Main read${width < 1024 ? ', which no phone page asked for before' : ' again'} (${before} before, ${asked} after) [switcher]`);
   fail = false;
   await p.keyboard.press('Escape'); await wait(p, 500);
   await click(p.locator(`${sel.button}:visible`)); await wait(p, 900);

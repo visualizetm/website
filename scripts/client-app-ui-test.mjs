@@ -5,7 +5,7 @@
  *   the skeleton while the door answers, the error with Retry, Sign in by phone or email (the identifier kept on the device,
  *   never the code), a wrong code said in the field, the panel (the portal's cards), Settings and Sign out (the next sign in
  *   asks only for the four digits), Set your code (a weak one refused, two that differ refused, the number pad and the
- *   password manager hints), the Add to Home Screen card once, a setup link on a device already signed in going straight
+ *   password manager hints), Set your code straight onto Home with no card between, a setup link on a device already signed in going straight
  *   in, a locked link's minutes, an expired link, a planner only client landing on the planner, a 401 from a data door
  *   sending the device back to Sign in, the Forgot it line as an sms: link that sends nothing, what an iPhone in Safari is told
  *   in place of the pings switch (Alerts, under You), and an old /c/ link landing in the app.
@@ -71,7 +71,7 @@ for (const width of [390, 1280]) {
     await go(page, '/app');
     ok(await until(page, 'text=That did not load.'), 'a failed read says so, with Try again');
     await page.getByRole('button', { name: 'Try again' }).click().catch(() => {});
-    ok(await until(page, '.ca-door-title:has-text("Your panel.")'), 'Try again reads again and lands on Sign in');
+    ok(await until(page, '.ca-door-title:has-text("Welcome back")'), 'Try again reads again and lands on Sign in');
     await ctx.close();
   }
 
@@ -104,7 +104,7 @@ for (const width of [390, 1280]) {
     const last = await page.evaluate(() => { const els = [...document.querySelectorAll('.pa-col button, .pa-col a')]; return els[els.length - 1]?.textContent?.trim(); });
     ok(last === 'Sign out', 'Sign out is the last control in Settings, a text link at the bottom');
     await signOut.click();
-    ok(await until(page, '.ca-door-title:has-text("Your panel.")') && /\/app$/.test(page.url()), 'Sign out lands on Sign in');
+    ok(await until(page, '.ca-door-title:has-text("Welcome back")') && /\/app$/.test(page.url()), 'Sign out lands on Sign in');
     ok(await page.getByLabel('Phone or email').count() === 0 && /Signing in as damian@/.test(await page.locator('.ca-door-help').first().innerText()), 'the next sign in asks only for the four digits');
     /* Custom forms: the Home card's read is the door's form_get, a POST by the contract; it is the one other post allowed, and only as that exact read. */
     ok(posts.every(p => /^\/api\/app\/(signin|signout) /.test(p) || /^\/api\/portal {"action":"form_get"}$/.test(p)), `nothing but the code door and the forms read was posted to (${posts.length} posts)`);
@@ -112,28 +112,26 @@ for (const width of [390, 1280]) {
     await ctx.close();
   }
 
-  /* Set your code from a setup link: weak, different, then good; the Home Screen card once; then straight in. */
+  /* Set your code from a setup link: weak, different, then good, which goes straight in: the Home Screen row waits in Settings (portal next, decision 46). */
   {
     const { ctx, page } = await fresh(width);
     await go(page, `/app/c/${APP_SET_TOKEN}`);
     await until(page, '.ca-door');
-    const first = page.getByLabel('Four digits');
+    const first = page.getByLabel('Your code', { exact: true });
     ok(await first.getAttribute('autocomplete') === 'new-password' && await first.getAttribute('inputmode') === 'numeric', 'Set your code: the number pad, and new-password so a password manager offers to save it');
     await first.fill('1234');
     await page.getByRole('button', { name: 'Next' }).click();
-    ok(await until(page, '.v-field-msg--error:has-text("Pick something harder to guess")'), 'a weak code is refused with one plain line');
+    ok(await until(page, '.v-field-msg--error:has-text("That one is easy to guess")'), 'a weak code is refused with one plain line');
     await first.fill('4831');
     await page.getByRole('button', { name: 'Next' }).click();
-    await page.getByLabel('The same four again').fill('4832');
+    await page.getByLabel('Your code again').fill('4832');
     await page.getByRole('button', { name: 'Save my code' }).click();
-    ok(await until(page, '.v-field-msg--error:has-text("did not match")') && await page.getByLabel('Four digits').count() === 1, 'two that differ start again from the first four');
-    await page.getByLabel('Four digits').fill('4831');
+    ok(await until(page, '.v-field-msg--error:has-text("did not match")') && await page.getByLabel('Your code', { exact: true }).count() === 1, 'two that differ start again from the first four');
+    await page.getByLabel('Your code', { exact: true }).fill('4831');
     await page.getByRole('button', { name: 'Next' }).click();
-    await page.getByLabel('The same four again').fill('4831');
+    await page.getByLabel('Your code again').fill('4831');
     await page.getByRole('button', { name: 'Save my code' }).click();
-    ok(await until(page, 'text=Keep me on your Home Screen.'), 'once the code is set, the Add to Home Screen card shows');
-    await page.getByRole('button', { name: 'Done' }).click();
-    ok(await until(page, '.pa-root[data-tab="home"] .pa-hello') && await ls(page, 'vz_app_a2hs') === 'seen', 'Done lands on the panel and the card is gone for good on this device');
+    ok(await until(page, '.pa-root[data-tab="home"] .pa-hello') && await page.locator('text=Keep me on your Home Screen').count() === 0 && await page.locator('.ca-door').count() === 0, 'once the code is set it goes straight to their panel, with no card between');
     await go(page, `/app/c/${PORTAL_TOKEN}`);
     ok(await until(page, '.pa-root[data-tab="home"] .pa-hello') && /\/app$/.test(page.url()), 'the same client\'s link on a signed in device goes straight in');
     await ctx.close();
@@ -154,7 +152,7 @@ for (const width of [390, 1280]) {
     ok(await until(page, '.pl-alerts-settings'), "the planner's Settings sheet carries the app's Settings link");
     await appSignIn(page, '', BASE);
     await go(page, '/app/planner');
-    ok(await until(page, '.ca-door-title:has-text("Your panel.")') && /\/app$/.test(page.url()), 'with no session the planner sends the device to Sign in');
+    ok(await until(page, '.ca-door-title:has-text("Welcome back")') && /\/app$/.test(page.url()), 'with no session the planner sends the device to Sign in');
     await ctx.close();
   }
 

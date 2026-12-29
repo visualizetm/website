@@ -23,7 +23,7 @@
  *             shell's .sh-content region and .v-skel convention, not this
  *             site's own .wk-skel/.cs-skel; layout-audit covers it separately)
  */
-import { SAMPLE } from './sample-answers.mjs';
+import { SAMPLE, sampleAnswer } from './sample-answers.mjs';
 import { ACCOUNTS } from './portal-accounts.mjs';
 /** Waits for what only this state has (`needs`), after its steps. '' when it is there or the state names nothing, else what to say. */
 export async function reached(page, s) {
@@ -289,9 +289,8 @@ export const SCREENS = [
   { id: 'mkt-app-link-signin', screen: 'Client app (marketing)', label: 'a setup link with a code set: only the four digits', path: '/app/c/prtlTESTtoken0123456789abcd', session: false, static: true, marketing: true, app: true, feel: true, region: '.ca-door, .ca-page', client: '' },
   { id: 'mkt-app-link-locked', screen: 'Client app (marketing)', label: 'a setup link while the code is locked: the minutes left', path: '/app/c/appLOCKtoken0123456789abcde', session: false, static: true, marketing: true, app: true, feel: true, region: '.ca-door, .ca-page', client: '' },
   { id: 'mkt-app-set', screen: 'Client app (marketing)', label: 'Set your code, the first four', path: '/app/c/appSETtoken0123456789abcdef', session: false, static: true, marketing: true, app: true, feel: true, region: '.ca-door, .ca-page', client: '' },
-  { id: 'mkt-app-set-weak', screen: 'Client app (marketing)', label: 'Set your code, a weak one refused', path: '/app/c/appSETtoken0123456789abcdef', session: false, static: true, marketing: true, app: true, feel: true, region: '.ca-door, .ca-page', client: '', act: async (p) => { await p.getByLabel('Four digits').fill('1234').catch(() => {}); await click(p.getByRole('button', { name: 'Next' })); await p.waitForSelector('.v-field-msg--error', { timeout: 3000 }).catch(() => {}); await p.mouse.move(0, 0); } },
-  { id: 'mkt-app-set-again', screen: 'Client app (marketing)', label: 'Set your code, the same four again', path: '/app/c/appSETtoken0123456789abcdef', session: false, static: true, marketing: true, app: true, feel: true, region: '.ca-door, .ca-page', client: '', act: async (p) => { await p.getByLabel('Four digits').fill('4831').catch(() => {}); await click(p.getByRole('button', { name: 'Next' })); await p.waitForTimeout(300); await p.mouse.move(0, 0); } },
-  { id: 'mkt-app-home-card', screen: 'Client app (marketing)', label: 'the Add to Home Screen card, once, after the code is set', path: '/app/c/appSETtoken0123456789abcdef', session: false, static: true, marketing: true, app: true, feel: true, region: '.ca-door, .ca-page', client: '', act: async (p) => { await p.getByLabel('Four digits').fill('4831').catch(() => {}); await click(p.getByRole('button', { name: 'Next' })); await p.getByLabel('The same four again').fill('4831').catch(() => {}); await click(p.getByRole('button', { name: 'Save my code' })); await p.waitForSelector('text=Keep me on your Home Screen', { timeout: 4000 }).catch(() => {}); await p.mouse.move(0, 0); } },
+  { id: 'mkt-app-set-weak', screen: 'Client app (marketing)', label: 'Set your code, a weak one refused', path: '/app/c/appSETtoken0123456789abcdef', session: false, static: true, marketing: true, app: true, feel: true, region: '.ca-door, .ca-page', client: '', act: async (p) => { await p.getByLabel('Your code', { exact: true }).fill('1234').catch(() => {}); await click(p.getByRole('button', { name: 'Next' })); await p.waitForSelector('.v-field-msg--error', { timeout: 3000 }).catch(() => {}); await p.mouse.move(0, 0); } },
+  { id: 'mkt-app-set-again', screen: 'Client app (marketing)', label: 'Set your code, type it again', path: '/app/c/appSETtoken0123456789abcdef', session: false, static: true, marketing: true, app: true, feel: true, region: '.ca-door, .ca-page', client: '', act: async (p) => { await p.getByLabel('Your code', { exact: true }).fill('4831').catch(() => {}); await click(p.getByRole('button', { name: 'Next' })); await p.waitForTimeout(300); await p.mouse.move(0, 0); } },
   { id: 'mkt-app-expired', screen: 'Client app (marketing)', label: 'a dead link: the expired state', path: '/app/c/deadTOKENxxxxxxxxxxxxxxxx', session: false, static: true, marketing: true, app: true, feel: true, region: '.ca-door, .ca-page', client: '' },
   { id: 'mkt-app-settings', screen: 'Client app (marketing)', label: 'Settings under You, for a client with a portal: pings, the code and Sign out', path: '/app/settings', session: false, static: true, marketing: true, app: true, feel: true, region: '.pa-root', client: 'prtlTESTtoken0123456789abcd' },
   { id: 'mkt-app-settings-planner', screen: 'Client app (marketing)', label: "Settings on its own page, for a client with only a planner", path: '/app/settings', session: false, static: true, marketing: true, app: true, feel: true, region: '.ca-door, .ca-page', client: 'plnrTESTtoken0123456789abcdEF' },
@@ -356,6 +355,34 @@ export const SCREENS = [
     ['mkt-portal-refer', 'Refer someone, over You', '/app/refer'],
     ['mkt-portal-review', 'Leave a review, over You', '/app/review'],
   ].map(([id, label, path]) => ({ id, screen: 'Client portal (marketing)', label, path, session: false, static: true, marketing: true, app: true, client: 'prtlTESTtoken0123456789abcd' })),
+  /* Opening the app (portal next, SPEC section 8): the welcome, the first welcome, each wait and both ways a page fails, on the design's
+     own Damian. `opens` opens it again as a device that has been here before, with the portal's read answered by `answer` (never, an
+     error, or his own answer changed) and the page read once it shows what the state is about. */
+  ...(() => {
+    const base = { screen: 'Client portal, opening (marketing)', session: false, static: true, marketing: true, app: true, client: SAMPLE.damian, path: '/app' };
+    const never = () => new Promise(() => {});
+    const said = (change) => async (r) => { const a = await sampleAnswer({ as: 'damian', method: 'GET', path: '/api/portal' }); const d = JSON.parse(a.body); change(d); return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(d) }); };
+    const opens = (answer, shows, { path = '/app', hello = false, held = false } = {}) => async (p) => {
+      await p.waitForFunction(() => localStorage.getItem('vz_app_frame'), null, { timeout: 8000 });
+      const read = (u) => u.pathname === '/api/portal' && !u.searchParams.get('view'); const door = (r) => (r.request().method() === 'GET' ? answer(r) : r.fallback());
+      if (answer) await p.route(read, door);
+      await p.evaluate((hello) => { const d = new Date(); const h = d.getHours(); if (hello) localStorage.removeItem('vz_app_part'); else localStorage.setItem('vz_app_part', `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')} ${h < 12 ? 'morning' : h < 17 ? 'afternoon' : 'evening'}`); }, hello);
+      await p.goto(new URL(path, p.url()).href, { waitUntil: 'commit' });
+      if (held) await p.evaluate(async () => { for (let i = 0; i < 80; i++) { const a = document.getAnimations().find(x => x.animationName === 'vz-up'); if (a) { a.pause(); return; } await new Promise(r => setTimeout(r, 16)); } });
+      await p.waitForSelector(shows, { timeout: 18000 }).catch(() => {});
+      if (answer) await p.unroute(read, door);
+    };
+    return [
+      { ...base, id: 'mkt-portal-open-welcome', label: 'the welcome, held still: the hello and what needs them (none under Reduce motion)', act: opens(null, '.hm .nx', { hello: true, held: true }) },
+      { ...base, id: 'mkt-portal-open-first', label: 'the very first welcome: Show me around', act: async (p) => { await p.evaluate(() => localStorage.setItem('vz_app_frame', '{}')); await opens(said(d => { d.tour = { ...d.tour, started: false, done: false }; }), '[data-first-time]')(p); }, needs: '[data-first-time]' },
+      { ...base, id: 'mkt-portal-open-home', label: 'Home on its way: its own shape', act: opens(never, '[data-skeleton="home"]'), needs: '[data-skeleton="home"]' },
+      { ...base, id: 'mkt-portal-open-posts', label: 'Posts on its way: its own shape', act: opens(never, '[data-skeleton="posts"]', { path: '/app/posts' }), needs: '[data-skeleton="posts"]' },
+      { ...base, id: 'mkt-portal-open-rows', label: 'Money on its way: its own shape', act: opens(never, '[data-skeleton="rows"]', { path: '/app/money' }), needs: '[data-skeleton="rows"]' },
+      { ...base, id: 'mkt-portal-open-slow', label: 'five seconds in: why it takes so long', act: opens(never, 'text=Still loading', { path: '/app/money' }), needs: 'text=Still loading' },
+      { ...base, id: 'mkt-portal-open-failed', label: 'a page that did not load: what happened and Try again', act: opens((r) => r.fulfill({ status: 500, contentType: 'application/json', body: '{}' }), '[data-page-failed]', { path: '/app/money' }), needs: '[data-page-failed]' },
+      { ...base, id: 'mkt-portal-open-part', label: 'one part that did not load, the rest of Home fine', act: opens(said(d => { d.feed = [null]; }), '[data-part-failed]'), needs: '[data-part-failed]' },
+    ];
+  })(),
   { id: 'mkt-portal-needs-main', screen: 'Client portal (marketing)', label: 'Needs you from All businesses', path: '/app/needs', session: false, static: true, marketing: true, app: true, client: 'prtlACCTtoken0123456789abcd' },
   { id: 'mkt-portal-biz-settings', screen: 'Client portal (marketing)', label: 'Settings inside one business, over its You', path: '/app/b/L41/settings', session: false, static: true, marketing: true, app: true, client: 'prtlACCTtoken0123456789abcd' },
   { id: 'mkt-portal-paid', screen: 'Client portal (marketing)', label: 'paid in full: Files unlocked, the paid thanks', path: '/app/files?paid=1', session: false, static: true, marketing: true, app: true, client: 'prtlTESTtoken0123456789abcd' },

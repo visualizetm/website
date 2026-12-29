@@ -116,9 +116,15 @@ export function PartFailed({ title = '', onRetry }) {
   );
 }
 
-/** One card on its own feet: if it breaks, it alone says so and the rest of the page stays (SPEC section 8). Try again draws it anew
- *  on a new answer. */
-export const Part = ({ title = '', children }) => <ErrorBoundary label={title || 'a part of the page'} fallback={(_, reset) => <PartFailed title={title} onRetry={reset} />}>{children}</ErrorBoundary>;
+/** One card on its own feet: if it breaks, it alone says so and the rest of the page stays (SPEC section 8). Try again asks the door
+ *  again, and any new answer draws the card anew. */
+function Broken({ title, reset }) {
+  const { door } = usePortal();
+  const on = useRef(door);
+  useEffect(() => { if (on.current !== door) reset(); }, [door, reset]);
+  return <PartFailed title={title} />;
+}
+export const Part = ({ title = '', children }) => <ErrorBoundary label={title || 'a part of the page'} fallback={(_, reset) => <Broken title={title} reset={reset} />}>{children}</ErrorBoundary>;
 
 /** A page's own shape while it loads (src/clientapp/skelShapes.js: home, posts or rows), and after five seconds the line that says why
  *  it takes long. The page's first markup draws the same boxes before the app is here, so nothing moves when this takes over. */
