@@ -10,5 +10,5 @@ export const BarSlotCtx = createContext(null);
 export default function ScreenBar({ label = 'Actions', className = '', children }) {
   const slot = useContext(BarSlotCtx);
   if (!slot) return null;
-  return createPortal(<div className={`pa-bar ${className}`.trim()} role="group" aria-label={label}>{children}</div>, slot);
+  return createPortal(<div className={`pa-bar ${className}`.trim()} role="region" aria-label={label}>{children}</div>, slot);
 }

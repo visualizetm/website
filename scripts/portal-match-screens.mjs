@@ -168,9 +168,20 @@ export const SCREENS = [
  *     for any), why: 'the server does not send it' or 'behavior that had to stay', note: 'which fact, or which behavior' }
  * Any other reason, or none, fails the run. A line nothing needed says so, and goes. What the server does not send is listed in the
  * header of scripts/portal-accounts.mjs (a post's title, an approval's why, a file's type and date, an idea's planned day).
- * Empty on purpose: a line is added by the milestone that built the screen and can say why. */
+ * A line is added by the milestone that built the screen and can say why: Posts is postsOf, Project to Alerts pagesOf. */
+const postsOf = [
+  /* Posts. A post has no title of its own, so its first words stand in for one; the row under them says them too. */
+  { screen: ['4a', 'state-posts-month', '4d', '1b-ComputerPosts'], part: /Before and after, same truck|Saturday slots are open|60 seconds on the black truck|Salt season is here/, kind: ['words', 'box'], why: 'the server does not send it', note: 'a post has no title: the first words of its caption are its name' },
+  { screen: ['4a', 'state-posts-month', '1b-ComputerPosts'], part: /^"(7|2|3 need your yes|3 approved)"$|^mark in "December 2026"$/, kind: ['words', 'box'], why: 'behavior that had to stay', note: 'the calendar counts the month it shows, as today; the picture counts every month' },
+  { screen: ['4b', 'state-review'], part: '"From Rob"', kind: ['words', 'box'], why: 'behavior that had to stay', note: 'SPEC 1d and row J2 of the decisions: one name, From me' },
+  { screen: ['4b', 'state-review'], part: '"Happy with this one?"', kind: 'box', why: 'behavior that had to stay', note: 'it follows From me on the same line' },
+  { screen: ['4b', 'state-review'], part: '"northsidedetailing"', kind: ['words', 'box'], why: 'the server does not send it', note: 'their Instagram name: the business name is there' },
+  { screen: 'state-your-ideas', part: "Yes. It's in the plan for Sat, Jan 9.", kind: ['words', 'box'], why: 'the server does not send it', note: 'an idea has no planned day' },
+  { screen: 'state-your-ideas', part: '"A video, Show my work"', kind: 'extra', why: 'behavior that had to stay', note: 'what an older idea was for stays said (row U1); the sheet does not ask any more' },
+  { screen: 'state-your-ideas', part: /A video of the ceramic coat going on|Suggest an idea/, kind: 'box', why: 'behavior that had to stay', note: 'one line taller, and lower, by that line' },
+];
 const NOT_SENT = 'the server does not send it'; const STAYS = 'behavior that had to stay';
-export const EXCEPT = [
+const pagesOf = [
   /* Project. What happens next is the next stage's own line (stageNotes); the picture's sentence belongs to no field. It is one line shorter, so what follows sits 24px higher. */
   { screen: ['5a', 'state-project'], part: /^"I (make your round 1 changes|put the real pages together)/, kind: ['missing', 'extra'], why: NOT_SENT, note: "no field for what is next; the next stage's own line says it" },
   { screen: ['5a', 'state-project'], part: /^box "(Where we are|What happens next)"$/, kind: 'box', why: NOT_SENT, note: 'one line of words, not two' },
@@ -201,3 +212,4 @@ export const EXCEPT = [
   { screen: 'state-you-refer', part: 'visualizestudio.org/?ref=northside', kind: ['words', 'box'], why: NOT_SENT, note: 'the word is in the link only once a showcase is published' },
   { screen: 'state-you-review', part: /^button "[1-5] stars?"$/, kind: 'missing', why: STAYS, note: 'the five stars are real radios, one choice for a keyboard and a screen reader; drawn the same' },
 ];
+export const EXCEPT = [...postsOf, ...pagesOf];

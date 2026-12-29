@@ -27,12 +27,12 @@ import { chromium } from 'playwright-core';
 import { startPortalServer, clockInit } from './portal-serve.mjs';
 import { ACCOUNTS } from './portal-accounts.mjs';
 import { COPY } from '../src/shared/copy.js';
-import { oldSegOf } from '../src/clientapp/oldLinks.js';
+import { oldPickOf } from '../src/clientapp/oldLinks.js';
 
 const EXE = process.env.PW_CHROME || '/opt/pw-browsers/chromium';
 const SHOTS = process.env.POSTS_SHOTS || ''; if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
 const ONLY = (process.env.POSTS_ONLY || '').split(',').map(s => s.trim()).filter(Boolean);
-const P = COPY.planner; const R = P.review;
+const P = COPY.planner; const R = P.review; const K = COPY.carousel;
 let passes = 0; let fails = 0;
 const ok = (c, m, why = '') => { if (c) { passes++; console.log(`  ok   ${m}`); } else { fails++; console.log(`  FAIL ${m}${why ? ` (${typeof why === 'string' ? why : JSON.stringify(why)})` : ''}`); } };
 
@@ -85,7 +85,7 @@ const look = (p) => p.evaluate(() => {
   const pill = all('.sh-tab').map((b) => { const r = b.getBoundingClientRect(); const l = b.querySelector('.sh-tab-label'); const q = l.getBoundingClientRect(); return { name: l.textContent, w: r.width, h: r.height, left: q.left, right: q.right, cut: l.scrollWidth > l.clientWidth + 1 }; });
   const col = document.querySelector('.pa-main')?.getBoundingClientRect(); const bar = all('.pa-bar')[0]?.getBoundingClientRect();
   return {
-    tops: names(all('.pa-phone-top, .pa-top, .pa-desk-top')), menus: names(all('.sh-tabs, .pa-side')), own: names([...document.querySelectorAll('.pl-tabs, .pl-top, .pl-gear, .pl-fab, .pl-actionbar, .pl-toast')]),
+    tops: names(all('.pa-phone-top, .pa-top, .pa-desk-top')), menus: names(all('.sh-tabs-glass, .pa-side')), own: names([...document.querySelectorAll('.pl-tabs, .pl-top, .pl-gear, .pl-fab, .pl-actionbar, .pl-toast')]),
     filled: all(':is(.pa-col, .pa-bar-slot) :is(.v-btn--primary:not(.pa-msg), .pl-btn:not(.pl-btn--secondary))').map(b => b.textContent.trim()),
     off: document.documentElement.scrollWidth - window.innerWidth,
     out: all('.pa-root .pl *').filter(e => { const r = e.getBoundingClientRect(); return (r.right > window.innerWidth + 1 || r.left < -1) && !e.closest('.pl-car-track'); }).slice(0, 3).map(e => String(e.className)),
@@ -137,9 +137,11 @@ await part('links', async () => {
     [`/app/planner/${PLAN}`, '/app/posts', 'posts'], [`/app/planner/${PLAN}?post=${LATER}`, `/app/posts/${LATER}`, 'post']];
   for (const [from, to, screen] of olds) { await go(p, from); const where = await lands(p, to); ok(where && await ready(p, screen), `signed in, ${from.replace(PLAN, ':token')} lands on ${to.replace('/app', '')}`, at(p)); }
   await go(p, '/app/planner?tab=ads');
-  ok(await lands(p, '/app/posts') && await sees(p, '.po-cal .pl-seg-opt.is-on[data-seg="ads"]') && oldSegOf('?tab=home') === '', 'signed in, /planner?tab=ads lands on Posts with Ads picked');
+  ok(await lands(p, '/app/posts') && await sees(p, '.po-cal .pl-seg-opt.is-on[data-seg="ads"]') && oldPickOf('?tab=home&day=soon&at=x') === null, 'signed in, /planner?tab=ads lands on Posts with Ads picked');
   await tap(p, '.pl-seg-opt[data-seg="posts"]'); await tap(p, '[data-row="ideas"]'); await ready(p, 'posts-ideas'); await p.goBack(); await ready(p, 'posts');
   ok(await sees(p, '.pl-seg-opt.is-on[data-seg="posts"]', 1500), 'and what they pick after that stays when they come back');
+  await go(p, '/app/planner?tab=calendar&day=2027-01-03'); ok(await lands(p, '/app/posts') && await until(() => text(p, '.po-cal'), v => /January/.test(v)).then(v => /January/.test(v)), 'signed in, /planner?day= opens the calendar on that month', await text(p, '.po-cal'));
+  await go(p, `/app/planner?review=1&at=${WAIT[1]}`); ok(await lands(p, '/app/posts/review') && await sees(p, '.pl-review .pl-car'), 'signed in, a review link that names a post starts on that post', at(p));
   await p.done();
   /* Signed out: the code first, then the same place. */
   const enter = async (page, who) => { await sees(page, 'input[name="password"]'); if (who) await page.fill('input[name="username"]', who); await page.fill('input[name="password"]', CODE); await tap(page, 'button[type="submit"]'); };
@@ -165,12 +167,13 @@ await part('review', async () => {
   ok(asked.status === 'making' && asked.changeReason === 'words' && asked.clientNote === 'Say wash, not clean.' && !!asked.decidedAt, 'a change asked is on the post, with its reason and their words', { status: asked.status, reason: asked.changeReason, note: asked.clientNote });
   ok(await text(p, '.pl-approved-title') === P.approved.sentTitle && await text(p, '.pl-next') === P.approved.next(2) && await count(p, '.po-sheet') === 0, 'it says it was sent, and Next post, 2 left', await text(p, '.pl-next'));
   await tap(p, '.pl-next');
-  ok(await until(() => text(p, '.pa-top-title'), v => v === '2 of 3') === '2 of 3' && await text(p, '.pl-car-count') === P.carousel.counter(1, 4), 'Next post is the carousel, 2 of 3, picture 1 of 4', await text(p, '.pl-car-count'));
+  ok(await until(() => text(p, '.pa-top-title'), v => v === '2 of 3') === '2 of 3' && await text(p, '.pl-car-count') === K.counter(1, 4), 'Next post is the carousel, 2 of 3, picture 1 of 4', await text(p, '.pl-car-count'));
   await tap(p, '.pl-car-next');
-  ok(await until(() => text(p, '.pl-car-count'), v => v === P.carousel.counter(2, 4)) === P.carousel.counter(2, 4), "the carousel's arrow goes to picture 2", await text(p, '.pl-car-count'));
+  ok(await until(() => text(p, '.pl-car-count'), v => v === K.counter(2, 4)) === K.counter(2, 4), "the carousel's arrow goes to picture 2", await text(p, '.pl-car-count'));
+  await until(() => p.locator('.pl-car-track').evaluate(e => Math.abs(e.scrollLeft - e.clientWidth)), v => v <= 1); // at rest on picture 2 before the finger comes down
   const cdp = await p.context().newCDPSession(p); const b = await box(p, '.pl-car-track');
   await swipe(cdp, p, b.x + b.width - 60, b.y + 200, b.x + 40, b.y + 205);
-  ok(await until(() => text(p, '.pl-car-count'), v => v === P.carousel.counter(3, 4)) === P.carousel.counter(3, 4) && at(p) === '/app/posts/review', 'a swipe goes to picture 3 and leaves the review where it is', await text(p, '.pl-car-count'));
+  ok(await until(() => text(p, '.pl-car-count'), v => v === K.counter(3, 4)) === K.counter(3, 4) && at(p) === '/app/posts/review', 'a swipe goes to picture 3 and leaves the review where it is', await text(p, '.pl-car-count'));
   await tap(p, '.pl-approve'); await sees(p, '.pl-approved[data-approved]');
   ok(postOf(WAIT[1]).status === 'approved' && !!postOf(WAIT[1]).approvedAt && await text(p, '.pl-approved-title') === P.approved.setFor('Fri, Jan 1 at 5:30 PM'), 'Approve is on the post, and it says when it goes out', await text(p, '.pl-approved-title'));
   ok(s.pushes().every(x => !/wash|clean|paint/i.test(`${x.title} ${x.body}`)), 'no push carries a caption or their words', s.pushes());
@@ -204,7 +207,7 @@ await part('post', async () => {
   ok(await lands(p, `/app/posts/${TODAY}`) && await count(p, '.pl-step-btn') === 4, 'on its day the post opens on its 4 taps', at(p));
   await p.locator('.pl-step-btn').nth(3).click();
   ok(await until(async () => postOf(TODAY).status, v => v === 'posted') === 'posted' && postOf(TODAY).postedBy === 'client', "Tell me it's up marks it posted, by them", postOf(TODAY).status);
-  ok(await count(p, '.pl-step.is-done') >= 1 && await count(p, '.pl-postit') === 1, 'and the four taps stay on screen, ticked');
+  ok(await sees(p, '.pl-step.is-done') && await count(p, '.pl-postit') === 1, 'and the four taps stay on screen, ticked', await text(p, '.pl-postpage'));
   /* Another month, by its link; one that is gone; one that is not theirs. */
   s.stores.posts.push({ ...postOf(LATER), _id: pid(0x20), date: '2027-03-09', month: '2027-03', caption: 'Spring opens soon.' }, { ...postOf(LATER), _id: pid(1, '5a'), leadId: S.lead, caption: 'Not his.' });
   const q = await open('damian'); await go(q, `/app/posts/${pid(0x20)}`); await ready(q, 'post');
@@ -293,14 +296,14 @@ await part('business', async () => {
   ok(postOf(pid(2, '5a')).status === 'approved' && postOf(pid(1, '5a')).status === 'review', "the approve is on that business's post and no other", s.stores.posts.filter(x => String(x._id).startsWith('5a')).map(x => [x._id, x.status]));
   await tap(p, '.pl-next'); await sees(p, '.pl-back-home'); await tap(p, '.pl-back-home'); ok(await lands(p, base), "Back to Home is that business's Home", at(p));
   await go(p, `/app/b/${S.lead}/posts`); await ready(p, 'posts'); ok(/Review 1 post/.test(await text(p, '.pl-review-now')) && !/Hiring/.test(await text(p, '.pa-root')), "the other business has its own");
-  await go(p, '/app/posts'); ok(await sees(p, '.pa-root[data-screen="home"]') && await count(p, '.pl[data-page="posts"]') === 0, 'All businesses has no Posts of its own: that path is Home', at(p));
+  for (const [from, screen] of [['/posts', 'posts'], ['/posts/review', 'posts-review'], [`/posts/${pid(1, '5a')}`, 'post']]) { await go(p, `/app${from}`); ok(await lands(p, `/app/b/${S.lead}${from}`) && await ready(p, screen), `All businesses has no Posts of its own: ${from.replace(/[a-f0-9]{24}/, '<id>')} opens the person's own business`, at(p)); }
   await p.done();
   for (const [path, what] of [[`${base}/posts/${pid(2, '5a')}`, 'a push for a business'], [`/app/b/${S.lead}/posts/review`, "a push for the person's own business"]]) {
     const q = await open(null); await go(q, path); await sees(q, 'input[name="password"]'); await q.fill('input[name="username"]', 'sharon@example.com'); await q.fill('input[name="password"]', CODE); await tap(q, 'button[type="submit"]');
     ok(await lands(q, path) && await sees(q, '.pl[data-page="posts"][data-state="ready"]'), `signed out, ${what} opens on its own post after the code`, at(q)); await q.done();
   }
   /* The planner's old link for the business opens that business. */
-  const o = await open('sharon'); await go(o, '/app/planner/plnrSAMPLEtrucks0000000001'); ok(await sees(o, '.pa-root, .ca-door') && !/New hours/.test(await text(o, 'body')), "a business's old planner link never opens the other one's posts", at(o)); console.log(`       (it lands on ${at(o)})`); await o.done();
+  const o = await open('sharon'); await go(o, '/app/planner/plnrSAMPLEtrucks0000000001'); ok(await sees(o, '.ca-door') && /This link expired/.test(await text(o, 'body')) && await count(o, '.pl') === 0, "a business's old planner link opens nothing by itself: its posts open through the account", await text(o, 'body')); await o.done();
 });
 
 await part('preview', async () => {

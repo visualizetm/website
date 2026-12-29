@@ -14,6 +14,7 @@
 import { chromium } from 'playwright-core';
 import { mockRoutes, appSignIn, PORTAL_TOKEN, APP_PLANNER_TOKEN, APP_SET_TOKEN, APP_LOCK_TOKEN, APP_CODE, APP_IDENTIFIER, PORTAL_TIMES, PORTAL_TASKS } from './audit-fixtures.mjs';
 import { formsStore, formsDoorHandler } from './audit-forms-fixtures.mjs';
+import { ACCOUNTS } from './portal-accounts.mjs';
 
 const BASE = process.env.AUDIT_BASE || 'http://127.0.0.1:4330';
 const EXE = process.env.PW_CHROME || '/opt/pw-browsers/chromium';
@@ -163,7 +164,7 @@ for (const width of [390, 1280]) {
     /* Portal next: the one place with switches is Alerts, a screen under You; Settings keeps the way onto the Home Screen. */
     await go(page, '/app/you');
     await until(page, '.pa-root[data-tab="you"]');
-    await page.locator('.pa-col').getByRole('button', { name: /^Alerts/ }).click().catch(() => {});
+    await page.locator('.pa-main').getByRole('button', { name: /^Alerts/ }).click().catch(() => {}); // a computer's top bar has an Alerts of its own
     ok(await until(page, '[data-page="alerts"] [data-section="alerts"]') && /\/app\/alerts$/.test(page.url()) && await page.locator('[data-section="alerts"]').filter({ hasText: 'First, add this app to your Home Screen. Tap Share, then Add to Home Screen.' }).count() === 1 && await page.locator('.pa-push, .pa-col [role="switch"]').count() === 0, 'iPhone in Safari: Alerts, opened from You, says to add the app to the Home Screen first and how, and draws no switch');
     await go(page, '/app/settings');
     await until(page, '[data-page="settings"]');
@@ -249,26 +250,33 @@ for (const width of [390, 1280]) {
     await go(page, '/admin/preview/portal/L12?bare=1');
     ok(await until(page, '.pa-root[data-preview="true"] .pa-hello') && await page.locator('[data-preview-frame], [data-preview-bar]').count() === 0, "the bare route draws only the client's app, no bar around it");
     const msg = page.getByRole('button', { name: 'Message Rob' });
-    /* Portal next: the row of quick actions is gone from Home; the one next thing and its one button took its place (decision 24). */
-    const nextBtn = page.locator('[data-section="next"]').getByRole('button').first();
-    ok(await msg.count() >= 1 && await page.locator('[data-section="next"]').count() === 1 && await nextBtn.isEnabled().catch(() => false), `the preview draws Message Rob and the next thing with its button, as the client sees them (${(await nextBtn.innerText().catch(() => 'no button')).trim()})`);
+    ok(await msg.count() >= 1, 'the preview draws Message Rob, as the client sees it');
     await msg.first().click().catch(() => {});
     ok(await until(page, '.pa-sheet textarea', 4000), 'Message Rob opens its sheet in the preview');
     await page.locator('.pa-sheet textarea').first().fill('Is the menu page next?').catch(() => {});
     await page.locator('.pa-sheet').getByRole('button', { name: 'Send', exact: true }).first().click({ timeout: 3000 }).catch(() => {});
     ok(await previewToast(page, 'Damian', 'send this'), 'Send shows the toast: Preview: Damian would send this here. Nothing was sent or saved.');
-    /* Portal next: an approval is one of the things that need her, opened on a screen of its own (it was a card on Project). */
-    await go(page, '/admin/preview/portal/L12/needs?bare=1');
+    /* Portal next: the row of quick actions is gone from Home; the one next thing and its one button took its place (decision 24). An
+       approval is one of the things that need them, opened on a screen of its own (it was a card on Project). Both on the design's
+       sample client, whose preview the real handlers answer (scripts/sample-answers.mjs). */
+    const sample = `/admin/preview/portal/${ACCOUNTS.damian.lead}`;
+    await go(page, `${sample}?bare=1`);
+    await until(page, '.pa-root[data-preview="true"] [data-section="next"]');
+    const nextBtn = page.locator('[data-section="next"] .v-btn');
+    ok(await page.locator('.pa-quick').count() === 0 && await nextBtn.count() === 1 && await nextBtn.isEnabled().catch(() => false), `the preview draws the next thing with its one button, as the client sees it (${(await nextBtn.first().innerText().catch(() => 'no button')).trim()})`);
+    await go(page, `${sample}/needs?bare=1`);
     await until(page, '[data-page="needs"] [data-section="needs"]');
     await page.locator('[data-section="needs"]').getByRole('button', { name: /Business card/ }).first().click().catch(() => {});
-    ok(await until(page, '[data-page="approve"]') && await page.getByRole('button', { name: 'Approve' }).count() === 1 && await page.getByRole('button', { name: 'Ask for a change' }).count() === 1, "the preview's Needs you opens the approval on its own screen with Approve and Ask for a change, as the client sees it");
-    await page.getByRole('button', { name: 'Approve' }).first().click().catch(() => {});
+    ok(await until(page, '[data-page="approve"]') && await page.getByRole('button', { name: 'Approve', exact: true }).count() === 1 && await page.getByRole('button', { name: 'Ask for a change' }).count() === 1, "the preview's Needs you opens the approval on its own screen with Approve and Ask for a change, as the client sees it");
+    await page.getByRole('button', { name: 'Approve', exact: true }).first().click().catch(() => {});
     await page.getByRole('button', { name: 'Yes, approve it' }).first().click({ timeout: 3000 }).catch(() => {});
     ok(await previewToast(page, 'Damian', 'send this'), 'Approve, then Yes, approve it, shows the preview toast and approves nothing');
-    ok(await page.locator('[data-page="approve"]').getByRole('button', { name: 'Approve' }).count() === 1 && await page.locator('[role="dialog"], [role="alertdialog"]').count() === 0, 'the approval is still waiting after the toast (its state put back)');
+    ok(await page.getByRole('button', { name: 'Approve', exact: true }).count() === 1 && await page.locator('[role="dialog"], [role="alertdialog"]').count() === 0, 'the approval is still waiting after the toast (its state put back)');
+    await go(page, `${sample}/needs?bare=1`);
+    ok(await until(page, '[data-section="needs"] :text("Business card")'), 'and the server still has it waiting on a new read');
     await go(page, '/admin/preview/portal/L12/you?bare=1');
     /* Portal next: You is a list of rows; the switch is on Alerts and the review form on Leave a review, each a screen under it. */
-    const you = page.locator('.pa-col');
+    const you = page.locator('.pa-main');
     ok(await until(page, '.pa-root[data-tab="you"]') && await you.getByRole('button', { name: /^Alerts/ }).count() === 1 && await you.getByRole('button', { name: 'Leave a review' }).count() === 1 && await page.locator('[data-section="settings"]').count() === 1 && await page.getByRole('button', { name: 'Sign out' }).count() >= 1, "the preview's You draws Alerts, Leave a review, Settings and Sign out, as the client sees them");
     await you.getByRole('button', { name: /^Alerts/ }).click().catch(() => {});
     ok(await until(page, '[data-page="alerts"] .pa-push') && await page.locator('.pa-push').count() === 1, "Alerts in the preview draws the switch, as on the client's own phone");

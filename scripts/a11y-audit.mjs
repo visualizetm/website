@@ -42,7 +42,7 @@ async function runAxe(page) {
 }
 
 async function state(ctx, s, width, theme, skeleton) {
-  const page = await ctx.newPage();
+  const page = await ctx.newPage(); let missed = '';
   await page.addInitScript(([theme, motion]) => { try { localStorage.setItem('vz_theme', theme); localStorage.setItem('vz_boot', '1'); if (motion === 'reduce') localStorage.setItem('vz_motion', 'reduce'); else localStorage.removeItem('vz_motion'); } catch {} }, [theme, MOTION]);
   const goto = (u) => page.goto(u, { waitUntil: 'domcontentloaded', timeout: 15000 }).catch(() => {});
   if (s.boot) {
@@ -55,11 +55,13 @@ async function state(ctx, s, width, theme, skeleton) {
     if (s.client !== undefined) await appSignIn(page, s.client, BASE);
     if (s.prep) { await goto(`${BASE}/admin`); await s.prep(page, width); }
     await goto(url(s, skeleton ? 'loading=1' : ''));
-    if (s.act) { await page.waitForTimeout(s.open ? 900 : 700); if (!(skeleton && s.open)) await s.act(page, width); }
+    if (s.act) { await page.waitForTimeout(s.open ? 900 : 700); if (!(skeleton && s.open)) await s.act(page, width).catch((e) => { if (!s.needs) throw e; missed = String(e?.message || e).split('\n')[0]; }); }
     if (!skeleton) await page.waitForFunction(() => !document.querySelector('.sh-content .v-skel, .v-sheet .v-skel, .po-panel .v-skel'), null, { timeout: 8000 }).catch(() => {});
     await page.waitForTimeout(skeleton ? 500 : 900);
   }
   const violations = await runAxe(page).catch((e) => [{ id: 'axe-failed', impact: 'serious', help: String(e), nodes: [] }]);
+  /* A state that names what only it has and never showed it was not audited: that is a failure of its own, and the run goes on. */
+  if (missed) violations.push({ id: 'state-not-reached', impact: 'critical', help: missed, helpUrl: '', nodes: [{ target: s.needs, html: '', summary: missed }] });
   await page.close();
   return { id: s.id, screen: s.screen, state: s.label + (skeleton ? ' (loading)' : ''), width, theme, violations };
 }

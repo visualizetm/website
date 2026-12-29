@@ -546,6 +546,10 @@ await step('13. Planner: Home, Review (approve one into Approved, ask for a chan
 
   // Calendar, the list: the three posts of the month as flat rows.
   await page.locator('.pl-tab[data-tab="calendar"]').click();
+  /* Portal next: a computer opens on the month (picture 1b); the list is one of the other views. */
+  await page.waitForSelector('.pl-cal', { timeout: 4000 });
+  await page.locator('.pl-cal-more').click();
+  await page.getByRole('radio', { name: COPY.planner.calendar.view.list }).first().click();
   await page.waitForSelector('.pl-frow', { timeout: 4000 });
   if (await page.locator('.pl-frow').count() !== 3) throw new Error(`${await page.locator('.pl-frow').count()} rows on Calendar, wanted 3`);
 

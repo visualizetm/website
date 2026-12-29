@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import Check from '@untitled-ui/icons-react/build/esm/Check';
 import Eye from '@untitled-ui/icons-react/build/esm/Eye';
 import { COPY } from '../../shared/copy';
@@ -125,7 +125,9 @@ export default function PostPage({ item, client, today, decide, toast, onReview 
   const waiting = item.status === 'review';
   const words = captionText(item);
   /* An approved post they can post today, or the one they just posted here: the four steps stay on screen, all ticked. */
-  const postable = !!decide && !isAd && (canPostIt(item, today) || !!ticks.posted);
+  const could = useRef(false);
+  if (canPostIt(item, today)) could.current = true;
+  const postable = !!decide && !isAd && (canPostIt(item, today) || !!ticks.posted || (could.current && item.status === 'posted'));
   const showWhole = !postable || whole;
   const when = isAd ? adWhen(item) : [longWhen(item, today) || P.noDate, platformNames(item).join(', ')].filter(Boolean).join(', ');
   const foot = footOf(item);

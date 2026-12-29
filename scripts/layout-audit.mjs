@@ -554,14 +554,15 @@ for (const width of WIDTHS) {
     await ctx.close(); continue;
   }
 
-  /* AUDIT_ONLY=portalux: only the four portal screens the UX checks cover, with the layout check and both UX checks. */
-  if (only === 'portalux') {
-    for (const sc of SCREENS.filter(x => UX_SCREENS.has(x.id))) {
+  /* AUDIT_ONLY=portalux: only the four portal screens the UX checks cover, with the layout check and both UX checks. AUDIT_ONLY=posts: every
+     state of Posts inside the portal, Rob's preview of it included, with the same checks. */
+  if (only === 'portalux' || only === 'posts') {
+    for (const sc of SCREENS.filter(x => (only === 'posts' ? /^mkt-(portal-post|app-preview-posts)/.test(x.id) : UX_SCREENS.has(x.id)))) {
       await appSignIn(page, sc.client || '');
       await goto(sc.path);
       await page.waitForSelector('.pa-root', { timeout: 6000 }).catch(() => {});
       await page.waitForTimeout(500);
-      if (sc.act) await sc.act(page, width).catch(() => {});
+      if (sc.act) await sc.act(page, width).catch((e) => { if (sc.needs) { failures++; console.log(`  FAIL [${width}px] ${sc.id}: ${String(e?.message || e).split('\n')[0]}`); } });
       await check(`marketing: ${sc.screen.replace(' (marketing)', '')} (${sc.label})`);
       await portalUx(page, width, sc.id);
     }

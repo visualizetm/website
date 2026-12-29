@@ -64,7 +64,7 @@ export function IdeaSheet({ onSend, onClose, onPhotos = null }) {
       <button type="button" className="pl-btn pl-btn--lg pl-btn--full pl-send-idea" onClick={send} disabled={!body || busy || uploading} aria-busy={busy ? 'true' : undefined}><Send01 width={18} height={18} aria-hidden="true" />{busy ? S.sending : S.send}</button>
     )}>
       <label className="v-sr-only" htmlFor="pl-idea-text">{S.title}</label>
-      <textarea id="pl-idea-text" ref={boxRef} className="pl-textarea pl-idea-text" rows={5} maxLength={1000} value={text} placeholder={S.placeholder} onChange={(e) => { setText(e.target.value.slice(0, 1000)); if (error) setError(''); }} />
+      <div className="pl-textbox"><textarea id="pl-idea-text" ref={boxRef} className="pl-textarea pl-idea-text" rows={5} maxLength={1000} value={text} placeholder={S.placeholder} onChange={(e) => { setText(e.target.value.slice(0, 1000)); if (error) setError(''); }} /></div>
       <div className="pl-chips" role="radiogroup" aria-label={S.what}>
         {['post', 'video'].map(k => (
           <button key={k} type="button" role="radio" aria-checked={kind === k} className={`pl-chip${kind === k ? ' is-on' : ''}`} onClick={() => setKind(k)}>
