@@ -89,6 +89,9 @@ function matches(doc, filter) {
   return Object.entries(filter || {}).every(([k, v]) => {
     if (k === '$or') return v.some(f => matches(doc, f));
     const actual = getPath(doc, k);
+    /* A list matches value for value and in order, keys too, as MongoDB does; $exists asks whether the field is there at all. */
+    if (Array.isArray(v)) return Array.isArray(actual) && JSON.stringify(actual) === JSON.stringify(v);
+    if (v && typeof v === 'object' && '$exists' in v) return (actual !== undefined) === v.$exists;
     if (v && typeof v === 'object' && '$gte' in v) return typeof actual === 'string' && actual >= v.$gte && actual <= v.$lte;
     if (v && typeof v === 'object' && '$ne' in v) return String(actual) !== String(v.$ne);
     if (v && typeof v === 'object' && '$in' in v) return v.$in.some(x => String(x) === String(actual));
@@ -658,6 +661,13 @@ const REFUSED = [['a business that is not shown', HIDDEN], ["another client's bu
   ok(up.map(r => r._status).sort().join() === '200,404' && _pushes.length === 1, `I posted it twice at once: one write and one push to me (got ${up.map(r => r._status)}, ${_pushes.length}) [one-decision]`);
   seedBiz(); await Promise.all([11, 13].map(n => act(TRUCK, { postId: PO(n), action: 'approve' })));
   ok(_pushes.filter(p => /whole month/.test(p.title)).length === 1 && L(TRUCK).planner.approvedMonths.join() === '2026-12', `the month's last two approved at once: I hear about the month once (got ${_pushes.length})`);
+  /* An idea and a post marked posted each write the business's task lists: a task of mine that lands in between is kept. */
+  const mine = () => { const S = _stores.leadsStore; let done = false; _ops.length = 0; S.find = function find(...a) { if (!done && _ops.at(-1) === 'call_leads.updateOne' && _ops.some(o => o === 'suggestions.insertOne' || o === 'posts.updateOne')) { done = true; L(TRUCK).checklists = [...(L(TRUCK).checklists || []), { id: 'rob1', name: 'Rob', items: [{ id: 'r1', text: 'Order the wrap' }] }]; } return Array.prototype.find.apply(this, a); }; return () => { delete S.find; }; };
+  const tasks = () => (L(TRUCK).checklists || []).flatMap(l => l.items || []);
+  seedBiz(); let undo = mine(); const idea = await act(TRUCK, { action: 'suggest', kind: 'post', subject: 'The new rig' }); undo();
+  ok(idea._status === 200 && tasks().some(t => t.text === 'Order the wrap') && tasks().filter(t => t.text === 'New idea: The new rig').length === 1, `a task I add while an idea is being saved is kept beside the idea's own (got ${idea._status}, ${tasks().map(t => t.text).join(' | ')}) [planner-lists]`);
+  seedBiz(); L(TRUCK).checklists = [{ id: 'p1', name: 'Posts', items: [{ id: 'pt1', text: 'Post it', postId: PO(12), done: false }] }]; undo = mine(); const posted = await act(TRUCK, { postId: PO(12), action: 'posted' }); undo();
+  ok(posted._status === 200 && tasks().some(t => t.text === 'Order the wrap') && tasks().find(t => t.id === 'pt1')?.done === true, `and one that lands while a post is marked posted (got ${posted._status}, ${tasks().map(t => `${t.text}:${t.done}`).join(' | ')}) [planner-lists]`);
 }
 
 /* Two businesses never share a limiter. */

@@ -45,7 +45,7 @@ fs.writeFileSync(path.join(apiDst, '_lib', 'mongo.js'), fs.readFileSync(path.joi
 fs.writeFileSync(path.join(apiDst, '_lib', 'notify.js'), "export const PUSH_DELIVERY = {};\nexport const ownerSubs = async () => [];\nexport const clientSubs = async () => [];\nexport async function sendPush(db, msg) { (globalThis.__rob ||= []).push({ ...msg }); return { attempted: 1, delivered: 1, removed: 0, errors: [] }; }\nexport async function sendClientPush(db, leadId, msg) { (globalThis.__client ||= []).push({ leadId: String(leadId), ...msg }); return { attempted: 1, delivered: 1, removed: 0, errors: [] }; }\nexport async function sendEmail() { (globalThis.__emails ||= []).push(1); return { ok: true }; }\n");
 process.env.SESSION_SECRET = 'test-not-real'; process.env.VITE_CLOUDINARY_CLOUD_NAME = 'vzcloud'; delete process.env.VERCEL; delete process.env.RESEND_API_KEY;
 const load = async (rel) => import(pathToFileURL(path.join(apiDst, rel)).href);
-const { _stores, _reset, getDb } = await load('_lib/mongo.js');
+const { _stores, _reset, _log, getDb } = await load('_lib/mongo.js');
 const adminIndex = (await load('admin/index.js')).default;
 const showcase = (await load('showcase.js')).default;
 const { signSession } = await load('_lib/auth.js');
@@ -668,6 +668,52 @@ section('7. placed forms: a form a block on her portal refers to is open to her 
   await place(H, [{ id: 'hello', type: 'text', text: 'Hello' }]);
   r = await door({ action: 'form_get', id: fH.id }, cS);
   ok(r._status === 404 && untouched(fH.id), 'with the block taken off, the draft is the one 404 again');
+}
+
+/* 8. Two sends at once, and a task beside a send (the lists go through api/_lib/listWrite.js; the fake's reads are copies, so these
+ * really cross). */
+section('8. two at once: one send of a form taken once, and no list lost');
+{
+  const A = 'e1e1e1e1e1e1e1e1e1e1e1e1'; const T = 'ptokTWOTWOTWOTWOTWOTWOTWOT';
+  const seed = async () => {
+    _reset(); rob().length = 0;
+    _stores.call_leads = [{ _id: A, business: 'Acme Plumbing', askFor: 'Jamie Lee', stage: 'client', portal: { token: T, modules: {} }, checklists: [{ id: 'l1', name: 'Kickoff', items: [{ id: 'k1', text: 'Send your logo files', client: true }] }] }];
+    _stores.projects = [{ _id: 'pr1', leadId: A, name: 'Site', kind: 'website', stage: 'build', createdAt: '2026-11-01T00:00:00Z', revisions: { used: 0, max: 2, log: [] } }];
+    const cT = await signIn(T);
+    const f = (await admin('POST', {}, { leadId: A, templateId: 'website-change' }))._json.form;
+    const row = _stores.forms[0]; Object.assign(row, { status: 'sent', sentAt: '2026-12-01T00:00:00.000Z', allowRepeat: false, usesRound: true });
+    const text = f.fields.find(x => x.type === 'long').id; const page = f.fields.find(x => x.type === 'page').id;
+    return { cT, row, send: (words) => door({ action: 'form_submit', id: f.id, groups: [{ [page]: 'Home page', [text]: words }] }, cT) };
+  };
+  /* Something else writes the lead between a door's read and its write: fn runs the moment before a write lands, once or every time. */
+  const beforeWrite = (fn, { every = false } = {}) => { const L = _stores.call_leads; let n = 0; let busy = false; L.find = function find(...a) { const last = _log.at(-1); if (!busy && last?.op === 'updateOne' && last.collection === 'call_leads' && (every || !n)) { busy = true; n += 1; fn(this[0], n); busy = false; } return Array.prototype.find.apply(this, a); }; return () => { delete L.find; }; };
+  const lead = () => _stores.call_leads[0]; const tasks = () => (lead().checklists || []).flatMap(l => l.items || []);
+  let s = await seed();
+  let two = await Promise.all([s.send('Bigger logo'), s.send('Bigger logo')]);
+  ok(two.map(x => x._status).sort().join() === '200,409' && /already have your answers/.test(two.find(x => x._status === 409)?._json?.error || ''), `a form taken once and sent from two phones at the same moment: one send, the other is told I have it (${two.map(x => x._status).join()}) [send-once]`);
+  ok(_stores.form_responses.length === 1 && _stores.projects[0].revisions.used === 1 && _stores.projects[0].revisions.log.length === 1 && tasks().filter(t => /Bigger logo/.test(t.text)).length === 1 && rob().length === 1, `one response, one round, one task and one push (${_stores.form_responses.length}, ${_stores.projects[0].revisions.used}, ${tasks().length}, ${rob().length}) [send-once]`);
+  s = await seed();
+  let undo = beforeWrite((l) => { l.checklists = [{ ...l.checklists[0], items: [{ ...l.checklists[0].items[0], done: true, doneAt: '2026-12-02T00:00:00.000Z' }] }, { id: 'l2', name: 'Rob', items: [{ id: 'r1', text: 'Order the wrap' }] }]; });
+  let r = await s.send('Bigger logo'); undo();
+  ok(r._status === 200 && tasks().find(t => t.id === 'k1')?.done === true && tasks().some(t => t.text === 'Order the wrap') && tasks().filter(t => /Bigger logo/.test(t.text)).length === 1, `a tick and a task of mine that land while her send is being written are kept beside it (${r._status} ${tasks().map(t => `${t.text}:${t.done}`).join(' | ')}) [send-lists]`);
+  /* Somebody else is first every time: the send says nothing was saved, and the form is still hers to send. */
+  s = await seed();
+  undo = beforeWrite((l, n) => { l.checklists = [{ id: `z${n}`, name: 'Rob', items: [] }]; }, { every: true });
+  r = await s.send('Bigger logo'); undo();
+  ok(r._status === 503 && r._json.error === 'That did not save. Try again.' && !_stores.form_responses?.length && s.row.status === 'sent' && !s.row.answeredAt && _stores.projects[0].revisions.used === 0 && !rob().length, `a send whose task never saved is a 503, with no response, no round, no push, and the form still open (${r._status} ${JSON.stringify(r._json)}, ${s.row.status}) [send-lost]`);
+  r = await s.send('Bigger logo');
+  ok(r._status === 200 && _stores.form_responses.length === 1, `and sending it again goes through once (${r._status}) [send-lost]`);
+  /* My Done on a request also finishes its task: her tick beside it stays, and when the task cannot be saved neither is the Done. */
+  s = await seed(); await s.send('Bigger logo');
+  const resp = () => _stores.form_responses[0]; const q = resp().requests[0];
+  const done = () => admin('PATCH', { a: 'request' }, { responseId: String(resp()._id), requestId: q.id, status: 'done' });
+  undo = beforeWrite((l) => { l.checklists = l.checklists.map(x => (x.id === 'l1' ? { ...x, items: [{ ...x.items[0], done: true }] } : x)); });
+  r = await done(); undo();
+  ok(r._status === 200 && tasks().find(t => t.id === 'k1')?.done === true && tasks().find(t => t.id === q.taskId)?.done === true, `a tick of hers that lands while my Done is being written stays (${r._status} ${tasks().map(t => `${t.id}:${t.done}`).join()}) [request-lists]`);
+  s = await seed(); await s.send('Bigger logo'); q.id = resp().requests[0].id; const held = lead().checklists;
+  undo = beforeWrite((l, n) => { l.checklists = held.map(x => ({ ...x, templateId: `y${n}` })); }, { every: true });
+  r = await done(); undo();
+  ok(r._status === 503 && resp().requests[0].status !== 'done', `a Done whose task never saved is a 503 and the request stays as it was, so the two never part (${r._status}, ${resp().requests[0].status}) [request-lists]`);
 }
 
 fs.rmSync(tmp, { recursive: true, force: true });

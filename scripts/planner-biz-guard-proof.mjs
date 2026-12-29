@@ -37,6 +37,8 @@ const CUTS = [
     edits: [[PL, "asked === undefined || asked === '' ? req.body?.biz : asked", 'asked === undefined ? req.body?.biz : asked']] },
   { name: 'an approve written over a change made at the same moment', test: DOOR, expect: '[one-decision]', what: /one stands whole|two approves at once/,
     edits: [[PL, "status: 'review' }, { $set: { status: 'approved',", "}, { $set: { status: 'approved',"], [PL, "      if (!took.matchedCount) return stale();\n      /* The whole month", '      /* The whole month']] },
+  { name: 'task lists written over what landed in between', test: DOOR, expect: '[planner-lists]', what: /is kept beside the idea's own|while a post is marked posted/,
+    edits: [['_lib/listWrite.js', "{ _id, ...asRead(doc, ['checklists', ...also]) }", '{ _id }']] },
   { name: 'an archived post decided on', test: DOOR, expect: '[post-archived]', what: /an archived post is the 404/,
     edits: [[PL, "deleted: { $ne: true }, archived: { $ne: true } });\n    if (!post)", 'deleted: { $ne: true } });\n    if (!post)']] },
   { name: 'the week of a client west of New York', test: DOOR, expect: '[near-west]', what: /still has the week they are in/,

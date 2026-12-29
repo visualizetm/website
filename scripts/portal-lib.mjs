@@ -34,7 +34,7 @@ export async function runPortal(apiSrc = path.join(repoRoot, 'api')) {
   fs.writeFileSync(nt, ntSrc.replace(ntHead, `${ntHead}\n  globalThis.__portalRob?.push(message);`));
   process.env.SESSION_SECRET = 'test-not-real'; delete process.env.VERCEL; delete process.env.VAPID_PRIVATE_KEY; delete process.env.CALENDLY_MEETING_LINK;
   const load = async (rel) => import(pathToFileURL(path.join(apiDst, rel)).href);
-  const { _stores, _reset } = await load('_lib/mongo.js');
+  const { _stores, _reset, _log } = await load('_lib/mongo.js');
   const showcase = (await load('showcase.js')).default;
   const adminIndex = (await load('admin/index.js')).default;
   const { signSession } = await load('_lib/auth.js');
@@ -979,18 +979,18 @@ export async function runPortal(apiSrc = path.join(repoRoot, 'api')) {
     const lost = want.filter(re => texts().filter(t => re.test(t)).length !== 1).map(String);
     ok(all.every(x => x._status === 200) && !lost.length && items().find(t => t.id === 'k1')?.done === true && items().find(t => t.id === 'k2')?.done !== true, `eight things she does at the same moment: every task is on the record once and the tick stands (${all.map(x => x._status).join(',')}; lost ${lost.join(' ') || 'none'})`, 'lists-race');
     ok((lead().portal.messages || []).length === 1 && lead().portal.callRequest?.start === openAt && (lead().portal.siteChanges || []).length === 1 && lead().portal.approvals.map(a => a.status).join() === 'approved,changes' && robSent.length === 8, `and what each one stored beside its task is there too, each pushed to Rob once (${robSent.length})`, 'lists-race');
-    /* Rob writes the same record between her read and her write: the nth look at the leads finds his write already in. */
-    const before = (n, fn) => { const L = _stores.call_leads; let seen = 0; let busy = false; L.find = function find(...a) { if (!busy) { seen += 1; if (seen === n || n === 0) { busy = true; fn(seen); busy = false; } } return Array.prototype.find.apply(this, a); }; return () => { delete L.find; }; };
+    /* Rob writes the same record between her read and her write: fn runs the moment before a write lands, once or every time. */
+    const beforeWrite = (fn, { every = false } = {}) => { const L = _stores.call_leads; let n = 0; let busy = false; L.find = function find(...a) { const last = _log.at(-1); if (!busy && last?.op === 'updateOne' && last.collection === 'call_leads' && (every || !n)) { busy = true; n += 1; fn(n); busy = false; } return Array.prototype.find.apply(this, a); }; return () => { delete L.find; }; };
     await fresh();
-    let undo = before(2, () => { lead().checklists = [...lead().checklists, { id: 'l2', name: 'Rob', items: [{ id: 'r1', text: 'Order the wrap' }] }]; });
+    let undo = beforeWrite(() => { lead().checklists = [...lead().checklists, { id: 'l2', name: 'Rob', items: [{ id: 'r1', text: 'Order the wrap' }] }]; });
     const mid = await ask({ action: 'message', text: 'Is it on the way?' }); undo();
     ok(mid._status === 200 && texts().includes('Order the wrap') && texts().some(t => /^Reply to/.test(t)), `a task Rob adds between her read and her write is kept beside hers (${mid._status} ${texts().join(' | ')})`, 'lists-race');
     await fresh();
-    undo = before(2, () => { lead().portal.approvals = [...lead().portal.approvals, { id: 'q3', label: 'Footer', status: 'pending', requestedAt: '2026-12-02T00:00:00.000Z' }]; });
+    undo = beforeWrite(() => { lead().portal.approvals = [...lead().portal.approvals, { id: 'q3', label: 'Footer', status: 'pending', requestedAt: '2026-12-02T00:00:00.000Z' }]; });
     const add = await ask({ action: 'approve', id: 'q1', decision: 'approved' }); undo();
     ok(add._status === 200 && lead().portal.approvals.map(a => `${a.id}:${a.status}`).join() === 'q1:approved,q2:pending,q3:pending', `an approval Rob asks for between her read and her answer is kept (${add._status} ${lead().portal.approvals.map(a => `${a.id}:${a.status}`).join()})`, 'approve-rest');
     /* Somebody else writes first every single time: nothing of hers is stored and she is told so. */
-    const lose = async (body) => { await fresh(); const stop = before(0, (n) => { lead().checklists = [{ id: `z${n}`, name: 'Rob', items: [] }]; }); const x = await ask(body); stop(); return x; };
+    const lose = async (body) => { await fresh(); const stop = beforeWrite((n) => { lead().checklists = [{ id: `z${n}`, name: 'Rob', items: [] }]; }, { every: true }); const x = await ask(body); stop(); return x; };
     const said = [];
     for (const body of [{ action: 'message', text: 'Hello' }, { action: 'call_request', start: openAt }, { action: 'site_change', text: 'Swap it' }, { action: 'approve', id: 'q1', decision: 'approved' }, { action: 'reorder', items: [{ id: 'stickers-50', qty: 2 }] }, { action: 'task_add', title: 'Call the bank', who: 'rob' }]) {
       const x = await lose(body);

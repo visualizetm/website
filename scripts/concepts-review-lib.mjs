@@ -167,6 +167,11 @@ export async function runReview(apiSrc = path.join(repoRoot, 'api')) {
   _stores.call_leads[0].checklists = [{ id: 'cl1', name: 'Concepts', items: [{ id: 't1', text: 'Review concept answers', done: false }] }];
   await answerAll(T.REV, 'approved'); await pub('POST', T.REV, { action: 'submit' });
   check('task-once', null, 'an open "Review concept answers" task already there is not added twice', _stores.call_leads[0].checklists.flatMap(l => l.items).filter(t => t.text === 'Review concept answers').length === 1);
+  /* A task of mine that lands between the read and the write is kept beside theirs. */
+  seed(); await answerAll(T.REV, 'approved');
+  { const L = _stores.call_leads; let n = 0; L.find = function find(...x) { const last = _log.at(-1); if (!n && last?.op === 'updateOne' && last.collection === 'call_leads') { n = 1; this[0].checklists = [{ id: 'm1', name: 'Rob', items: [{ id: 'r1', text: 'Order the wrap' }] }]; } return Array.prototype.find.apply(this, x); };
+    await pub('POST', T.REV, { action: 'submit' }); delete L.find; }
+  check('submit-lists', 'concepts-lists', 'a task I add while their answers are being sent is kept beside it', _stores.call_leads[0].checklists.flatMap(l => l.items).map(t => t.text).join() === 'Order the wrap,Review concept answers');
   seed();
   await answerAll(T.PASS, 'pass'); r = await pub('POST', T.PASS, { action: 'submit' });
   check('all-pass', null, 'a set answered all Not this one is submitted as changes, not approved', r._status === 200 && set(T.PASS).status === 'changes');

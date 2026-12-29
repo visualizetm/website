@@ -13,6 +13,7 @@ import { monthApprovedPush, plannerOpen } from './_lib/plannerPush.js';
 import { accountLead } from './_lib/portalAccount.js';
 import { weekOf } from './_lib/portalNeeds.js';
 import { addTask, allTasks, setTaskDone } from './_lib/taskRules.js';
+import { writeLists } from './_lib/listWrite.js';
 import { sessionLead, signInFirst } from './_lib/clientSession.js';
 import { slidesOf } from './_lib/slides.js';
 
@@ -344,8 +345,7 @@ async function handler(req, res) {
       /* Rob's side of it, best effort: the "New idea" task (due in two working days, or the day before the preferred date) and the push. */
       try {
         const due = suggestionDue(doc.preferredDate, Date.now());
-        const lists = addTask(lead.checklists || [], (lead.checklists || []).find(l => l.name === 'Ideas')?.id || '', { text: `New idea: ${subject}`, due, source: 'suggestion', suggestionId: String(r.insertedId), listName: 'Ideas' });
-        await db.collection('call_leads').updateOne({ _id: lead._id }, { $set: { checklists: lists, updatedAt: new Date() } });
+        await writeLists(db.collection('call_leads'), lead._id, (doc) => ({ $set: { checklists: addTask(doc.checklists || [], (doc.checklists || []).find(l => l.name === 'Ideas')?.id || '', { text: `New idea: ${subject}`, due, source: 'suggestion', suggestionId: String(r.insertedId), listName: 'Ideas' }), updatedAt: new Date() } }), { first: lead });
       } catch { /* the idea is saved; the task is a convenience */ }
       try {
         const notif = await db.collection('settings').findOne({ _id: 'notifications' });
@@ -405,12 +405,10 @@ async function handler(req, res) {
       /* The loop into Next up (Planner v2, part 3): an open task written for this post (it carries the post's id) completes through the
          shared task rules. No task carries one today, and with none nothing is written. */
       try {
-        const open = allTasks(lead).filter(t => !t.done && String(t.postId || '') === String(_id));
-        if (open.length) {
-          let lists = lead.checklists || [];
-          for (const t of open) lists = setTaskDone(lists, t.id, true, Date.now());
-          await db.collection('call_leads').updateOne({ _id: lead._id }, { $set: { checklists: lists, updatedAt: new Date() } });
-        }
+        await writeLists(db.collection('call_leads'), lead._id, (doc) => {
+          const open = allTasks(doc).filter(t => !t.done && String(t.postId || '') === String(_id));
+          return open.length ? { $set: { checklists: open.reduce((lists, t) => setTaskDone(lists, t.id, true, Date.now()), doc.checklists), updatedAt: new Date() } } : { stop: 'none' };
+        }, { first: lead });
       } catch { /* the post is marked; the task is a convenience */ }
       return res.status(200).json({ ok: true, status: 'posted' });
     }

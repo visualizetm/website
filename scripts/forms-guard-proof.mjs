@@ -32,11 +32,16 @@ const both = (from, to) => [[SCHEMA, from, to], [MIRROR, from, to]];
 const CUTS = {
   /* a. a request without a task */
   'no-task': { what: 'a request written with no addTask and no taskId', edits: [[LIB,
-    "requests = requests.map(r => { const taskId = `fr${r.id.slice(1)}`.slice(0, 24); lists = addTask(lists, listId(), { id: taskId, text: requestTaskText(r, business(lead)), note: r.text.slice(0, 300), url: r.files[0] || '', due: today5(), source: 'manual', listName: REQUESTS_LIST }); return { ...r, taskId }; });",
+    "requests = requests.map(r => { const taskId = `fr${r.id.slice(1)}`.slice(0, 24); tasks.push({ id: taskId, text: requestTaskText(r, business(lead)), note: r.text.slice(0, 300), url: r.files[0] || '', due: today5(), source: 'manual', listName: REQUESTS_LIST }); return { ...r, taskId }; });",
     'requests = requests.map(r => ({ ...r }));']] },
   'task-not-written': { what: "the tasks made but the lead's checklists never written", edits: [[LIB,
-    "await db.collection('call_leads').updateOne({ _id: lead._id }, { $set: { checklists: lists, updatedAt: new Date(now) } });",
-    "await db.collection('call_leads').updateOne({ _id: lead._id }, { $set: { updatedAt: new Date(now) } });"]] },
+    '(doc) => ({ $set: { checklists: tasks.reduce(add, normalizeChecklists(doc.checklists || [])), updatedAt: new Date(now) } })',
+    '() => ({ $set: { updatedAt: new Date(now) } })']] },
+  /* Two sends at once, and a list written over what landed in between. */
+  'send-twice': { what: 'a form taken once not claimed before a send is written', flag: /sent from two phones at the same moment/, edits: [[LIB, "    if (!mine?.matchedCount) return { ok: false, status: 409, error: 'I already have your answers. Message me to change one.' };\n", '']] },
+  'send-lost': { what: 'a send that was never saved keeping the form', flag: /a send whose task never saved is a 503/, edits: [[LIB, '    if (!r.ok) await giveBack();\n', '']] },
+  'lists-over': { what: "the lead's lists written without asking for the ones that were read", flag: /land while her send is being written/, edits: [['api/_lib/listWrite.js', "{ _id, ...asRead(doc, ['checklists', ...also]) }", '{ _id }']] },
+  'done-alone': { what: 'a Done kept when its task could not be saved', flag: /a Done whose task never saved is a 503/, edits: [[LIB, "    if (!saved.ok && !saved.stop) return { ok: false, status: 503, error: NOT_SAVED };\n", '']] },
   /* b. a collect form making requests (both copies of the schema) */
   'collect-requests': { what: 'requestsFromAnswers making requests for a collect form', edits: both(
     "  if (!form || form.mode !== 'change') return [];\n  const at = new Date(now).toISOString();",
@@ -46,8 +51,8 @@ const CUTS = {
     "    usesRound: mode === 'change' && !!(has('usesRound') ? b.usesRound : prev.usesRound),",
     "    usesRound: !!(has('usesRound') ? b.usesRound : prev.usesRound),") },
   'collect-round-write': { what: 'the round write in the collect branch of a send', edits: [[LIB,
-    "  } else {\n    lists = addTask(lists, lists.find(l => l.name === 'Portal')?.id || ''",
-    "  } else {\n    { const projects = await projectsOf(db, lead); const p = newestActiveProject(lead, projects); if (p) { roundUsed = revisionsUsed(p) + 1; await db.collection('projects').updateOne({ _id: p._id }, { $set: { 'revisions.used': roundUsed, 'revisions.log': [...(p.revisions?.log || []), { at, note: `Form: ${form.title}`, extra: false }] } }); } }\n    lists = addTask(lists, lists.find(l => l.name === 'Portal')?.id || ''"]] },
+    "  } else {\n    tasks.push({ text: `Read ${form.title} answers`",
+    "  } else {\n    { const projects = await projectsOf(db, lead); const p = newestActiveProject(lead, projects); if (p) { roundUsed = revisionsUsed(p) + 1; await db.collection('projects').updateOne({ _id: p._id }, { $set: { 'revisions.used': roundUsed, 'revisions.log': [...(p.revisions?.log || []), { at, note: `Form: ${form.title}`, extra: false }] } }); } }\n    tasks.push({ text: `Read ${form.title} answers`"]] },
   /* d. a door action reading a token instead of the session */
   'door-body-token': { what: 'the form actions taking the lead from a token in the body', edits: [[DOOR,
     'async function formAction(db, lead, token, b, res) {\n',
