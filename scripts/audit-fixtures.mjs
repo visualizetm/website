@@ -890,6 +890,7 @@ export async function appSession(r) {
 export const signInFirst = () => ({ status: 401, contentType: 'application/json', body: JSON.stringify({ error: 'sign in' }) });
 /** Sign a page's context in as a fixture client (or out, with ''), before it opens a client app screen. */
 export async function appSignIn(page, token, origin = process.env.AUDIT_BASE || 'http://127.0.0.1:4330') {
+  if (SAMPLE_TOKENS[token]) await sampleReset(); // a sample client signs in to their account as it started, never to what another state did there
   await page.context().clearCookies({ name: 'vz_client' }).catch(() => {});
   if (token) await page.context().addCookies([{ name: 'vz_client', value: token, url: origin }]);
   /* A fresh device for this page: no phone or email kept and the Home Screen card not yet seen (once per tab, so a state that sets them and reloads keeps them). */

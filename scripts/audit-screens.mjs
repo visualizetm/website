@@ -298,8 +298,8 @@ export const SCREENS = [
   /* Rob's read only previews (client app job): the admin host's /preview/portal/:id and /preview/planner/:id, the same screens with no write control. */
   { id: 'mkt-app-preview-portal', screen: 'Client app (marketing)', label: "Rob's read only preview of the portal", path: '/admin/preview/portal/L12', session: false, static: true, marketing: true, app: true },
   { id: 'mkt-app-preview-portal-project', screen: 'Client app (marketing)', label: "Rob's read only preview of the portal's Project", path: '/admin/preview/portal/L12/project', session: false, static: true, marketing: true, app: true },
-  { id: 'mkt-app-preview-posts', screen: 'Client app (marketing)', label: "Rob's read only preview of Posts, opened from the old planner preview's path", path: `/admin/preview/planner/${ACCOUNTS.damian.lead}`, session: false, static: true, marketing: true, app: true, needs: '.pa-root[data-screen="posts"][data-preview="true"] .pl-review-now' },
-  { id: 'mkt-app-preview-posts-review', screen: 'Client app (marketing)', label: "Rob's read only preview of the review: no Approve, See the Approved screen", path: `/admin/preview/portal/${ACCOUNTS.damian.lead}/posts/review`, session: false, static: true, marketing: true, app: true, needs: '.pl-preview-approved' },
+  { id: 'mkt-app-preview-posts', screen: 'Client app (marketing)', label: "Rob's read only preview of Posts, opened from the old planner preview's path", path: `/admin/preview/planner/${ACCOUNTS.damian.lead}?bare=1`, session: false, static: true, marketing: true, app: true, needs: '.pa-root[data-screen="posts"][data-preview="true"] .pl-review-now' },
+  { id: 'mkt-app-preview-posts-review', screen: 'Client app (marketing)', label: "Rob's read only preview of the review: their buttons, which say what they would do", path: `/admin/preview/portal/${ACCOUNTS.damian.lead}/posts/review?bare=1`, session: false, static: true, marketing: true, app: true, needs: '.pa-root[data-screen="posts-review"][data-preview="true"] .pa-bar .pl-approve' },
   { id: 'mkt-app-preview-needs', screen: 'Client app (marketing)', label: "Rob's read only preview of Needs you", path: '/admin/preview/portal/L12/needs', session: false, static: true, marketing: true, app: true },
   { id: 'mkt-app-preview-planner', screen: 'Client app (marketing)', label: "Rob's read only preview of the planner, for a client with a planner and no portal", path: '/admin/preview/planner/L11', session: false, static: true, marketing: true, app: true },
   { id: 'mkt-app-preview-planner-carousel', screen: 'Client app (marketing)', label: "Rob's read only preview of a carousel post (carousel job)", path: '/admin/preview/planner/L11?post=PO31', session: false, static: true, marketing: true, app: true },
@@ -336,7 +336,7 @@ export const SCREENS = [
       { ...base, id: 'mkt-portal-post-today', label: 'a post page, Post it in 4 taps on its day', path: post(4), needs: '.pl-postpage .pl-postit' },
       { ...base, id: 'mkt-portal-post-whole', label: 'a post page, the whole post opened', path: post(4), act: tap('.pl-eye'), needs: '.pl-postpage .pl-ig' },
       { ...base, id: 'mkt-portal-post-later', label: 'a post page, approved for a later day', path: post(6), needs: '.pl-postpage .pl-onday' },
-      { ...base, id: 'mkt-portal-post-ad', label: 'an ad, live', path: post(8), needs: '.pl-postpage .pl-adline' },
+      { ...base, id: 'mkt-portal-post-ad', label: 'an ad, live', path: post(8), needs: '.pl-postpage .pl-ph-when:text("Running since")' },
       { ...base, id: 'mkt-portal-post-gone', label: 'a post that is not there any more', path: post(77), needs: '.pl-error .pl-btn' },
       { ...base, id: 'mkt-portal-posts-failed', label: 'the posts did not load: what happened and Try again', path: '/app/posts', client: 'prtlTESTtoken0123456789abcd', needs: '.pl[data-page="posts"] .pa-error' },
     ];

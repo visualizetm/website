@@ -325,10 +325,10 @@ function Portal({ api = '/api/portal', base = '', root = base, hasMain = false, 
             </header>
           )}
           {focused && wide && (
-            <header className="pa-focus-top">
+            <section className="pa-focus-top" aria-label={pageWord}>
               <Button variant="ghost" icon="ArrowLeft" onClick={back} className="pa-back pa-back--word">{S.back}</Button>
               <h1 className={route.own ? 'v-sr-only' : 'pa-page-title pa-focus-title'}>{pageWord}</h1>
-            </header>
+            </section>
           )}
           {!online && <p className="pa-offline" role="status">{offlineLine(LAST_AT.get(api))}</p>}
           <BarSlotCtx.Provider value={focused ? slot : null}>
