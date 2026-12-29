@@ -200,14 +200,17 @@ function Portal({ api = '/api/portal', base = '', root = base, hasMain = false, 
   const bizId = (/\/b\/([A-Za-z0-9_-]{1,64})/.exec(base) || [])[1] || '';
   const plannerApi = plannerApiOf(api, bizId, readOnly);
   const wide = useMediaQuery('(min-width: 1024px)');
-  /* A screen that names itself ("1 of 3") says so with setTitle, and a page its line with setLine; both go when the path does. */
+  /* A screen says its own title ("1 of 3") and, where the page has one, its plain line: setTitle(title, line). Both go when the
+     path does, and a title said alone leaves the line as it was. */
   const [said, setSaid] = useState({ rel: '', title: '', line: '' });
   const relRef = useRef(rel); relRef.current = rel;
-  const say = useCallback((k, v) => setSaid(s => { const at = relRef.current; const was = s.rel === at ? s : { rel: at, title: '', line: '' }; const next = String(v || ''); return was === s && s[k] === next ? s : { ...was, [k]: next }; }), []);
-  const setTitle = useCallback((t) => say('title', t), [say]);
-  const setLine = useCallback((t) => say('line', t), [say]);
-  const ctx = useMemo(() => ({ api, plannerApi, bizId, data: view, door: data, client: data?.client || {}, groups, byId: groups.byId, needs: Array.isArray(needs) ? needs : null, counts, readOnly, inert: readOnly ? inert : null, go, goApp, back, post, reload, openSheet, toast, settingsPath, onSignedOut, tasksState, wide, screen: route.screen, setTitle, setLine, ready: state === 'ready' && !!data }),
-    [api, plannerApi, bizId, view, data, groups, needs, counts, readOnly, inert, go, goApp, back, post, reload, openSheet, toast, settingsPath, onSignedOut, tasksState, wide, route.screen, setTitle, setLine, state]);
+  const setTitle = useCallback((title, line) => setSaid((s) => {
+    const was = s.rel === relRef.current ? s : { rel: relRef.current, title: '', line: '' };
+    const next = { ...was, title: String(title || ''), line: line === undefined ? was.line : String(line || '') };
+    return was === s && next.title === s.title && next.line === s.line ? s : next;
+  }), []);
+  const ctx = useMemo(() => ({ api, plannerApi, bizId, data: view, door: data, client: data?.client || {}, groups, byId: groups.byId, needs: Array.isArray(needs) ? needs : null, counts, readOnly, inert: readOnly ? inert : null, go, goApp, back, post, reload, openSheet, toast, settingsPath, onSignedOut, tasksState, wide, screen: route.screen, setTitle, ready: state === 'ready' && !!data }),
+    [api, plannerApi, bizId, view, data, groups, needs, counts, readOnly, inert, go, goApp, back, post, reload, openSheet, toast, settingsPath, onSignedOut, tasksState, wide, route.screen, setTitle, state]);
 
   /* A computer (1024 and up): the sidebar replaces the pill and the Fab, and a business shows the account's other businesses.
      A business read does not carry them, so the Main portal's read is used (the one already in memory, else one read). */
