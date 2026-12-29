@@ -99,6 +99,21 @@ Paths in the map: a bare file name is in `src/clientapp/portal/`. `Door`, `Clien
 80. **Opening the app** follows docs/PORTAL-NEXT-PLAN-OPENING.md: the first reads start in the page's head, the welcome is one CSS animation with its limit built in, and no kept frame means no welcome.
 81. **The walkthrough** follows docs/PORTAL-NEXT-PLAN-WALKTHROUGH.md: an item is practice only by an id that starts with practice-, answered as the first line of the portal's and the planner's one way out.
 82. **What the walkthrough reads to be shown again** is one more view on the portal's door, `?view=tour`, because a finished walkthrough has no key in the normal answer. It stores nothing.
+83. **An open form always counts.** The pictures of All businesses say 3 things and 1 for Thomas Trucking; the app says 4 and 2, because questions still to send wait on them too (SPEC 3).
+84. **Every approval asks once more before a yes.** The server does not say which ones are final, so the words fit them all.
+85. **A tick never asks about pings.** Only an approve, a payment or a send uses up the one ask.
+86. **A payment counts as landed** when the door says so, or when the row with the same name and day is now paid. Nothing else opens the thank you screen, and it never opens over something they are typing.
+87. **An untouched All businesses is what needs them and their businesses**, no call card. A stored layout equal to the old four blocks reads as untouched; one change of Rob's makes it his and it stays whole. Decided on the server and in the builder, never on the screen.
+88. **On a page Rob built** the next thing leads the first page, and "1 more thing" leaves out what his own blocks on that page already show. You carries a row to Needs you there, because nothing else leads to it when at most one thing waits. A question about a form opens Needs you there too, since that page has no Project.
+89. **The day a form is due stays on the form**, though the picture leaves it out (the map, Q14).
+90. **The logo leads Files, whatever has a newer date**: it is what they come for (the map, L9). The card is only called Newest when three rows have a real day.
+91. **A row's name may take two lines and a button's words wrap** before anything is cut, so the largest text on the smallest phone still reads whole. The approved picture draws a form's row on two lines.
+92. **Tell me when** shows only once pings are on for this phone or another of theirs.
+93. **Prints** keep one order in its 30 seconds of Undo at a time; a second one sends the first.
+94. **Alerts on All businesses** asks the posts door once for each business, which also moves that business's last opened stamp.
+95. **The last included round** is warned about on the last round only; before that the count is under Revisions.
+96. **Latest from me** is worded where it is drawn, from stamped facts only.
+97. **Under 360px with five pages in the menu** the names stay 11px at any text size; every other size grows.
 
 ## The map
 

@@ -7,11 +7,11 @@ A new session picks up from here. Read docs/PORTAL-NEXT-PROMPT.md (the job), doc
 | 0 Baseline | design folder in, map and UX rules written, today's scoreboard in docs/perf/portal-score-today.json | 7cbdd7c, 313d837 |
 | 1 Foundations | the font, the text size scale, the one Needs you order, the greeting and the Home picker are in; the match tool is built and checked | a4b6e23 |
 | 2 The doors | done: the planner takes a business, one needs list, the tour action, every link and push address; each part checked by a second agent | 65811dd |
-| 3 Posts in the portal | the shell and Posts are merged; the browser pass and portal-posts-ui-test are being done | 0e33b88 |
-| 4 Home and what opens over it | being built, three pieces at once with milestone 5 | |
-| 5 Project, Money, Files, You, Alerts | being built | |
-| 6 Opening the app | planned: docs/PORTAL-NEXT-PLAN-OPENING.md. Start once 4 and 5 are merged | |
-| 7 The walkthrough | planned: docs/PORTAL-NEXT-PLAN-WALKTHROUGH.md. Start after 6 | |
+| 3 Posts in the portal | merged with its browser test and guard proof; every Posts screen but two matches; a second agent is trying to break it | 9d913be |
+| 4 Home and what opens over it | merged; every picture matches but one failed card, which milestone 6 builds | 3c40885 |
+| 5 Project, Money, Files, You, Alerts | merged; every picture matches but You, which waits for the walkthrough's row | 3c40885 |
+| 6 Opening the app | being built from docs/PORTAL-NEXT-PLAN-OPENING.md: the bundle cuts, then one wait and the welcome | |
+| 7 The walkthrough | the practice layer and Rob's side are being built from docs/PORTAL-NEXT-PLAN-WALKTHROUGH.md; the screens are wired after 6 | |
 | 8 The computer, the match, the gate, the merge | not started | |
 
 ## How to measure
