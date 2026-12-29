@@ -3,7 +3,7 @@ import { Button, Icon } from '../../ui';
 import { safeHref } from '../../lib/safeUrl';
 import { CLIENT_COPY as COPY } from '../../shared/clientCopy';
 import { projectBar, stagePanel, doneLine } from '../../lib/portalApp';
-import { usePortal, Section, RowLink, TabEmpty, SegBar } from './parts';
+import { usePortal, Part, Section, RowLink, TabEmpty, SegBar } from './parts';
 import { FoldCard, hasBlock, shortDay } from './pageParts';
 import { useFormsList } from '../forms/formsData';
 import YourRequests, { ThingsYouApproved, YourAnswers } from '../forms/YourRequests';
@@ -171,9 +171,9 @@ function Page() {
   return (
     <div className="pa-stack pa-pg pa-pg--full" data-page="project">
       {bare && <TabEmpty icon="Briefcase01" title={C.projectEmpty} />}
-      <Cards only={null} list={list} />
-      <ThingsYouApproved />
-      <YourAnswers list={list} />
+      <Part><Cards only={null} list={list} /></Part>
+      <Part><ThingsYouApproved /></Part>
+      <Part><YourAnswers list={list} /></Part>
     </div>
   );
 }

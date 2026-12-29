@@ -5,7 +5,7 @@ import { safeHref } from '../../lib/safeUrl';
 import { CLIENT_COPY as COPY } from '../../shared/clientCopy';
 import { teamLinkText, blockSpan, callNext } from '../../lib/portalApp';
 import { tipKeyOf } from '../../shared/portalCards';
-import { usePortal, OverrideCtx, BizBadge, EmptyLine, copyText } from './parts';
+import { usePortal, OverrideCtx, BizBadge, EmptyLine, copyText, Part } from './parts';
 import { MyTasks } from './Tasks';
 import Project, { StageProgress } from './Project';
 import Money from './Money';
@@ -113,7 +113,7 @@ export default function Blocks({ blocks: all = [] }) {
       {blocks.map(b => (
         <div key={b.id} className="pa-gi" data-span={blockSpan(b)} data-type={b.type} style={GAP}>
           {tip && tip.id === b.id && <Tip id={tip.id} kind={tip.kind} text={tip.text} done={tip.done} />}
-          <Block b={b} primary={b.id === owner} />
+          <Part title={b.title || ''}><Block b={b} primary={b.id === owner} /></Part>
         </div>
       ))}
       {empty && <div className="pa-gi" data-span="3"><Card className="pa-sec" data-tab-empty="true"><EmptyLine icon="LayersThree01" line={B.emptyPage} /></Card></div>}

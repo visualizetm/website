@@ -4,7 +4,7 @@ import { CLIENT_COPY as COPY } from '../../shared/clientCopy';
 import { needWords, moreLine, newYorkDay } from '../../shared/portalNeeds';
 import { brandPrimary, callNext, doingLine, feedWords, homeCards, needIcon, needPath, ownTasks, shortDate } from '../../lib/portalApp';
 import { memo } from '../memory';
-import { usePortal, usePrimary, OverrideCtx, BizBadge, SegBar, bpStyle } from './parts';
+import { usePortal, usePrimary, OverrideCtx, BizBadge, SegBar, bpStyle, PartFailed } from './parts';
 import { useCall } from './CallCard';
 
 /* The one next thing, and the small pieces around it (portal next, docs/portal-approved/SPEC.md sections 3 and 4). Every Home draws
@@ -89,17 +89,7 @@ export function CaughtUp({ line = '', foot = true }) {
   );
 }
 
-/** One part of a page that did not load, in its own place, with its own way to try again. */
-export function PartFailed({ title = '' }) {
-  const { reload } = usePortal();
-  return (
-    <Card as="section" className="pa-sec" aria-label={title || C.partFailed} data-part-failed="true">
-      {title && <div className="pa-sec-head"><h2 className="pa-sec-h">{title}</h2></div>}
-      <p className="pa-line" role="status">{C.partFailed}</p>
-      <div className="pa-actions"><Button variant="secondary" onClick={reload}>{C.tryAgain}</Button></div>
-    </Card>
-  );
-}
+export { PartFailed };
 
 export default function NextThing({ items, quiet = false }) {
   const { go, goApp } = usePortal();

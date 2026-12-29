@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
-import { Avatar, Card, Icon, iconFor, SkeletonBlock } from '../../ui';
+import { Avatar, Button, Card, ErrorBoundary, Icon, iconFor, SkeletonBlock } from '../../ui';
 import { safeHref } from '../../lib/safeUrl';
 import { normalizeBrandColor, luminance } from '../../shared/color';
 import { initialsOf, splitMoney } from '../../lib/portalApp';
@@ -103,6 +103,22 @@ export function RowLink({ href, onClick, icon, title, line, trailing, className 
   if (onClick) return <button type="button" className={`pa-row ${className}`.trim()} onClick={onClick} {...rest}>{inner}</button>;
   return <div className={`pa-row pa-row--static ${className}`.trim()} {...rest}>{inner}</div>;
 }
+
+/** One part of a page that did not load, in its own place, with its own way to try again. */
+export function PartFailed({ title = '', onRetry }) {
+  const { reload } = usePortal();
+  return (
+    <Card as="section" className="pa-sec" aria-label={title || COPY.clientApp.now.partFailed} data-part-failed="true">
+      {title && <div className="pa-sec-head"><h2 className="pa-sec-h">{title}</h2></div>}
+      <p className="pa-line" role="status">{COPY.clientApp.now.partFailed}</p>
+      <div className="pa-actions"><Button variant="secondary" onClick={() => { onRetry?.(); reload(); }}>{COPY.clientApp.now.tryAgain}</Button></div>
+    </Card>
+  );
+}
+
+/** One card on its own feet: if it breaks, it alone says so and the rest of the page stays (SPEC section 8). Try again draws it anew
+ *  on a new answer. */
+export const Part = ({ title = '', children }) => <ErrorBoundary label={title || 'a part of the page'} fallback={(_, reset) => <PartFailed title={title} onRetry={reset} />}>{children}</ErrorBoundary>;
 
 /** A page's own shape while it loads (src/clientapp/skelShapes.js: home, posts or rows), and after five seconds the line that says why
  *  it takes long. The page's first markup draws the same boxes before the app is here, so nothing moves when this takes over. */
