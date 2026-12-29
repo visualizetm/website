@@ -17,15 +17,15 @@ import { portalStyles } from './portal.styles';
 import { switcherStyles } from './switcher.styles';
 import { homeStyles } from './home.styles';
 import { pagesStyles } from './pages.styles';
-import Home, { LayoutAsks } from './Home';
-import { WelcomeTip, tipStyles } from './Tip';
+import Home from './Home';
+import { tipStyles } from './Tip';
 import Project from './Project';
 import Money from './Money';
 import Files from './Files';
 import You from './You';
 import FormScreen from '../forms/FormScreen';
 import Sheets from './sheets';
-import Blocks, { MainHead, layoutTabs } from './blocks';
+import Blocks, { layoutTabs } from './blocks';
 import { previewVerbKey } from '../previewApi';
 
 /* The client portal as an app: the one shell every page of it sits in (docs/portal-approved/SPEC.md, docs/PORTAL-DESIGN.md). Dark
@@ -133,8 +133,8 @@ function Portal({ api = '/api/portal', base = '', root = base, hasMain = false, 
   /* The session is gone (a 401 from any read or write): nothing this person read stays in memory, then Sign in. */
   const signedOff = useCallback(() => { forget(); if (onSignIn) onSignIn(); else setState('expired'); }, [onSignIn]);
   /* A payment landed since their last visit: thank them as the answer that says so arrives, never from the kept copy on the way
-     back (the server moved its stamp on this read, so it says it once). */
-  const thank = useCallback((d) => { if (d?.paid) toast.success(C.paidThanks); }, [toast]);
+     back (the server moved its stamp on this read, so it says it once). When they paid from the Pay sheet, its Done screen says it. */
+  const thank = useCallback((d) => { if (d?.paid && !memo('paid').get('ready')) toast.success(C.paidThanks); }, [toast]);
   useEffect(() => {
     let live = true;
     const had = readOnly ? undefined : LAST.get(api);
@@ -273,11 +273,11 @@ function Portal({ api = '/api/portal', base = '', root = base, hasMain = false, 
   else if (state === 'failed') body = <ErrorState title={C.failed} description={C.failedLine} onRetry={() => { setState('loading'); reload(); }} className="pa-error" />;
   else if (state === 'loading' || !data) body = <ScreenSkeleton hello={atHome && cleanRel(rel) === '/'} blocks={3} />;
   else if (Screen) body = <ErrorBoundary label="the client's app" fallback={broken}><Suspense fallback={<ScreenSkeleton blocks={2} />}><Screen screen={route.screen} id={route.id} /></Suspense></ErrorBoundary>;
-  else if (layout) body = <>{atHome && <WelcomeTip />}{atHome && data.account && <MainHead />}{atHome && !data.account && <LayoutAsks />}<Blocks key={lTab.id} blocks={lTab.blocks} /></>;
+  else if (layout) body = <Blocks key={lTab.id} blocks={lTab.blocks} />;
   else if (tab === 'project') body = <Project />;
   else if (tab === 'money') body = <Money />;
   else if (tab === 'files') body = <Files />;
-  else body = <><WelcomeTip /><Home /></>; // the welcome tip (inline forms job) tops Home until she hides it
+  else body = <Home />;
 
   /* The pill draws Posts with its number on the icon; the side menu has room to put it at the row's end. */
   const pillTabs = useMemo(() => (tabs.length < 2 ? [] : tabs.map(t => (t.count ? { ...t, icon: countIcon(t.icon, t.count) } : t))), [tabs]);

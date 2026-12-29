@@ -61,8 +61,8 @@ export const portalStyles = `
   .pa-row:focus-visible { outline: 2px solid var(--v-border-focus); outline-offset: 2px; }
   .pa-row-icon { flex: 0 0 auto; display: inline-flex; color: var(--v-text-2); }
   .pa-row-text { flex: 1 1 auto; min-width: 0; display: grid; gap: 2px; }
-  .pa-row-title { font-size: var(--v-text-sm); line-height: var(--v-lh-sm); font-weight: var(--v-weight-medium); overflow-wrap: anywhere; }
-  .pa-row-line { font-size: var(--v-text-xs); line-height: var(--v-lh-xs); color: var(--v-text-2); }
+  .pa-row-title { font-size: var(--v-text-md); line-height: var(--v-lh-md); font-weight: var(--v-weight-medium); overflow-wrap: anywhere; }
+  .pa-row-line { font-size: var(--v-text-sm); line-height: var(--v-lh-sm); color: var(--v-text-2); }
   .pa-tag { flex: 0 0 auto; font-size: var(--v-text-xs); line-height: var(--v-lh-xs); color: var(--v-text-2); }
 
   /* Next up from you. */

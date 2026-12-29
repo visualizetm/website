@@ -31,7 +31,7 @@ const asked = () => { if (askedThisVisit) return true; try { return window.local
 const markAsked = () => { askedThisVisit = true; try { window.localStorage.setItem(ASKED, '1'); } catch { /* storage refused: once this visit */ } };
 
 function PingCard() {
-  const { on, busy, supported, toggle } = usePings();
+  const { on, busy, supported, toggle } = usePings({ say: 'toast' });
   const [closed, setClosed] = useState(false);
   const ios = needsHomeScreenForPush();
   const show = !closed && !on && (supported || ios);

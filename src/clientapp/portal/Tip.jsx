@@ -74,10 +74,6 @@ export default function Tip({ id, kind = '', text = '', done = false }) {
   );
 }
 
-/** The old welcome line. The walkthrough took its place: until it is finished no tip shows, and once it is there is nothing left
- *  to welcome them to. The frame still draws this, so it stays as nothing until the frame lets it go. */
-export function WelcomeTip() { return null; }
-
 export const tipStyles = `
   .pa-tip { display: flex; align-items: center; gap: var(--v-space-2); min-height: var(--v-tap); margin: 0 0 var(--v-space-1); color: var(--v-text-2); font-size: var(--v-text-xs); line-height: var(--v-lh-xs); letter-spacing: 0; }
   .pa-tip-i { flex: none; color: var(--v-text-2); }

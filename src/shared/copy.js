@@ -1052,7 +1052,7 @@ export const COPY = {
       joinWith: (what) => `Join with ${what}`, askTime: 'Ask for a time',
       moneyTitle: 'Money', openMoney: 'Open Money', openProject: 'Open Project',
       paidOf: (total) => (total ? `paid of ${total}` : 'paid'), dueWord: 'due', dueAmount: (amt) => `${amt} due`, nothingDue: 'Nothing due right now',
-      bizNeeds: (n) => (n > 0 ? `${n} thing${n === 1 ? '' : 's'} for you` : 'All set'),
+      bizNeeds: (n) => (n > 0 ? `${n} thing${n === 1 ? '' : 's'} for you` : 'All caught up'),
     },
     /* Rob's read only preview on the admin host (this line speaks to Rob). */
     preview: { note: 'Preview as the client. Nothing here changes anything.', writeCard: 'They answer this from their panel. The buttons are hidden in this preview.', signIn: 'Sign in to the CRM to see the preview.',

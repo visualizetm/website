@@ -40,10 +40,6 @@ const STEP_STATE = { done: 'Done', now: 'Happening now', next: 'Coming up' };
 /** The tab bar's tabs for a layout: the first at the root, the rest at /t/:id, each with its icon. */
 export const layoutTabs = (layout) => (layout?.tabs || []).map((t, i) => ({ id: t.id, label: t.name, icon: TAB_ICON_GLYPH[t.icon] || 'Home02', path: i === 0 ? '/' : `/t/${t.id}` }));
 
-/** What led All businesses once: the review ask, which is now the last thing in the one list. The frame still draws this, so it
- *  stays as nothing until the frame lets it go. */
-export function MainHead() { return null; }
-
 /* ── The page ────────────────────────────────────────────────────────────────────────────────────────────────────────────── */
 const formOf = (b, data) => (data?.forms || []).find(x => x.id === b.ref);
 const canPay = (byId) => !!(byId.pay && !byId.pay.locked);

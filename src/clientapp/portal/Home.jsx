@@ -22,15 +22,6 @@ const C = COPY.clientApp.portal;
 /** Urgency in words lives in src/lib/portalApp.js (`dueWords`), shared with Money so a day reads the same everywhere. */
 export { dueWords };
 
-/** A count with its words, 44px and tabular, for a page Rob built. */
-export function HeroCount({ n, id, as: Tag = 'h2' }) {
-  return <Tag className="pa-hero-count" id={id}><span className="pa-count pa-hero-n">{n}</span> <span className="pa-hero-w">{C.needsCount(n)}</span></Tag>;
-}
-
-/** The review ask and the open asks no longer lead a page of Rob's: they are the next thing or rows in Needs you, as on every Home
- *  (decision 47). Kept while the frame still calls it. */
-export function LayoutAsks() { return null; }
-
 /** The content planner as a card on a page Rob built: what waits, and Open. */
 function PlannerCard() {
   const { byId } = usePortal();
