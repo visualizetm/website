@@ -28,6 +28,7 @@ async function session(width, share) {
 }
 const openCard = async (page) => {
   await page.goto(`${BASE}/admin/reviews`, { waitUntil: 'networkidle' });
+  await page.getByRole('tab', { name: /^Left one/ }).or(page.getByRole('radio', { name: /^Left one/ })).or(page.getByRole('button', { name: /^Left one/ })).first().click(); // Less Clutter: this client has left one, so their row is in that view
   await page.getByRole('button', { name: /^Open reviews for Lead Business 12/ }).first().click();
   await page.waitForSelector('[data-card="review-visualize"] .ls-send', { timeout: 8000 });
 };
