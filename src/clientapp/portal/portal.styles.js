@@ -272,6 +272,8 @@ export const portalStyles = `
   @media (prefers-reduced-motion: reduce) { .pa-col--push, .pa-screen, .pa-prog-panel { animation: none; } }
   [data-v-motion='reduce'] .pa-col--push, [data-v-motion='reduce'] .pa-screen, [data-v-motion='reduce'] .pa-prog-panel { animation: none; }
   .pa-sheet.v-sheet--bottom { max-height: 88dvh; }
+  /* A sheet rises once in 260ms (the kit's own is 320), made of two tokens so it is nothing under Reduce motion. It leaves as the kit's do. */
+  .pa-sheet.v-sheet--bottom:not(.is-closing) { animation-duration: calc(var(--v-dur-base) + var(--v-dur-fast) / 2); }
 
   /* A phone (under 768): one column, 20px sides, 14px between cards; Main's top and a business's top at the spec's sizes. */
   @media (max-width: 767px) {

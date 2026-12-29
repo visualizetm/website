@@ -142,5 +142,14 @@ for (const f of walk('src/clientapp').filter(x => /CLIENT_COPY as COPY/.test(cod
   ok(deep !== undefined, `${f} reads ${m[0]}, which is in the client's words`);
 }
 
+console.log('6. How a sheet moves.');
+{ /* SPEC 1e: a sheet rises once in 260ms, from the tokens, so Reduce motion (which zeroes them) still stills it. */
+  const ms = (n) => Number(new RegExp(`--v-dur-${n}: (\\d+)ms;`).exec(tokenStyles)?.[1]);
+  const rule = /\.pa-sheet\.v-sheet--bottom:not\(\.is-closing\) \{ animation-duration: calc\(([^;]*)\); \}/.exec(read('src/clientapp/portal/portal.styles.js'))?.[1] || '';
+  const sum = rule.replace(/var\(--v-dur-(\w+)\)/g, (_, n) => ms(n));
+  const took = /^[\d\s+*/.]+$/.test(sum) ? Function(`return ${sum}`)() : NaN;
+  ok(took === 260 && !/\dms/.test(rule), `a client's sheet rises in 260ms, made of the kit's own times (${rule || 'no rule'} is ${took})`);
+}
+
 console.log(`\nclient-styles-test: ${passes} passed, ${fails} failed`);
 process.exit(fails ? 1 : 0);
