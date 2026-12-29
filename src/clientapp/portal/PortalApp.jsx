@@ -437,8 +437,8 @@ function Portal({ api = '/api/portal', base = '', root = base, hasMain = false, 
      read again with the page still there. Never while they type or a sheet is open. */
   const [, setPart] = useState('');
   useEffect(() => {
-    const onReturn = () => {
-      if (document.visibilityState === 'hidden') return;
+    const onReturn = (e) => {
+      if (document.visibilityState === 'hidden' || (e.type === 'pageshow' && !e.persisted)) return; // the page's own first show is not a return
       setPart(partKey(new Date()));
       if (!known) { if (failed) onRetry?.(); return; }
       if (typing() || sheet) return;

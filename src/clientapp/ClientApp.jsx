@@ -11,7 +11,7 @@ import { appStyles } from './app.styles';
 import { relOf, rememberNext, safeNext, takeNext } from './nextPath';
 import { postsPathFor, oldPickOf } from './oldLinks';
 import { forget } from './memory';
-import { clearFrame, dropEarly, landed, onFrameChange, readFrame, useWait, warm, welcome } from './open';
+import { clearFrame, drew, dropEarly, landed, onFrameChange, readFrame, useWait, warm, welcome } from './open';
 import { later } from './later';
 import { isPortalPath } from './portal/routes';
 import { useTextSize } from './textSize';
@@ -56,7 +56,7 @@ const firstDraw = async () => {
 export const first = typeof window !== 'undefined' && isPortalPath(relOf(window.location.pathname, APP_BASE).replace(/^\/b\/[^/]+/, '') || '/') ? firstDraw().catch(() => {}) : null;
 /* The page's own first markup (src/clientapp/appBoot.js) stands over #root until something of the app is drawn: whatever draws first
  * says so here, in the same paint. A part whose file is still on its way keeps it up. */
-const Drawn = ({ children }) => { useLayoutEffect(() => { document.documentElement.dataset.vzApp = 'done'; }, []); return children; };
+const Drawn = ({ children }) => { useLayoutEffect(() => { document.documentElement.dataset.vzApp = 'done'; drew(); }, []); return children; };
 /* A page's file that did not come, or an app that broke as it opened: said on a card of its own, never a skeleton that stays. */
 const broken = () => <Drawn><Failed onRetry={() => window.location.reload()} /></Drawn>;
 /* The portal and the planner sit in the page's one main landmark, as they did as standalone pages. */
@@ -104,7 +104,7 @@ function TokenDoor({ me, onSignedIn }) {
   }, [token]);
   useEffect(() => { ask(); }, [ask]);
   const finish = useCallback(async (data) => { const next = await onSignedIn(data); navigate(hello(dest(next || data)), { replace: true }); }, [onSignedIn, navigate, dest]);
-  if (step === null) return <DoorSkeleton />;
+  if (step === null) return <DoorWait />;
   if (step === 'expired') return <Expired />;
   if (step === 'failed') return <Failed onRetry={ask} />;
   if (step.step === 'in') return <Navigate to={linkNext && linkNext !== '/' ? appPath(linkNext) : landing(me)} replace />;
@@ -119,8 +119,8 @@ function BusinessApp({ signInAgain, signedOut, ...open }) {
   return <PortalApp key={biz} api={`/api/portal?biz=${encodeURIComponent(biz)}`} base={appPath(`/b/${biz}`)} root={APP_BASE} hasMain {...open} onSignIn={signInAgain} settingsPath={appPath(`/b/${biz}/settings`)} onSignedOut={signedOut} />;
 }
 
-/** Nothing is known on this device: nothing for half a second, then the sign in card's shape. */
-function DoorWait() { return useWait(true, 'door') === 'quiet' ? null : <Drawn><DoorSkeleton /></Drawn>; }
+/** Nothing is known on this device: nothing for half a second, then the sign in card's shape, and why when it takes long. */
+function DoorWait() { const phase = useWait(true, 'door'); return phase === 'quiet' ? null : <Drawn><DoorSkeleton slow={phase !== 'skeleton'} /></Drawn>; }
 
 export default function ClientApp() {
   const [me, setMe] = useState(() => (landed('/api/app/me')?.ok ? landed('/api/app/me').data : null)); // null while the door answers, then { signedIn, ... }
@@ -153,7 +153,7 @@ export default function ClientApp() {
   }, [dropKept]);
   useEffect(() => { loadMe(); }, [loadMe]);
   useEffect(() => onFrameChange(() => loadMe()), [loadMe]); // signed out in another tab: this one does not go on with the last person's page
-  const signedIn = useCallback((data) => { dropKept(); return loadMe(data?.portal ? Promise.all([warm('/api/portal'), PortalApp.load()]).catch(() => {}) : null); }, [dropKept, loadMe]); // a new sign in never opens on the last one's name
+  const signedIn = useCallback((data) => { dropKept(); return loadMe(data?.portal ? Promise.all([warm('/api/portal'), PortalApp.load()]).catch(() => {}) : null).then((d) => { if (!d) setMe(null); return d; }); }, [dropKept, loadMe]); // a new sign in never opens on the last one's name, and when the door did not say who this is, that is what they read, not Sign in again
   /* A data door answered 401: this device's session is gone (signed out elsewhere, or the code was reset). */
   const signInAgain = useCallback(() => { forget(); setFrame(null); rememberNext(hereNext()); setMe(m => (m ? { signedIn: false, textRob: m.textRob || '' } : m)); navigate(appPath('/'), { replace: true }); loadMe(); }, [navigate, loadMe]);
   /* Signed out from a form (Not you? Sign out) keeps it for the right client; from Settings nothing is kept. */

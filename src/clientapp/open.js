@@ -11,6 +11,7 @@ import { normalizeBrandColor, luminance } from '../shared/color';
  * Every answer has the app's one shape, { ok, status, data }. A read that takes 15 seconds is stopped and answers status 0, the
  * same as no connection, so no screen can wait for ever.
  */
+export const SLOW_MS = 5000;
 export const STOP_MS = 15000;
 
 /** One GET: never from a cache, the session's cookie with it, stopped at 15 seconds. */
@@ -79,9 +80,10 @@ export function onFrameChange(fn) {
 }
 
 /** What a wait looks like after this long: nothing new, then the page's own shape, then a line about the connection, then what to do. */
-export const waitPhase = (ms) => (ms < 500 ? 'quiet' : ms < 5000 ? 'skeleton' : ms < STOP_MS ? 'slow' : 'late');
+export const waitPhase = (ms) => (ms < 500 ? 'quiet' : ms < SLOW_MS ? 'skeleton' : ms < STOP_MS ? 'slow' : 'late');
 const HOLD_MS = 300; // a skeleton that shows stays this long, so it never blinks
-let opened = false; // the first wait of all began when the page did
+let opened = false; // the first wait of all began when the page did, unless something of the app stood first
+export const drew = () => { opened = true; };
 /* and the page's own markup has drawn its skeleton since then, the same boxes (src/clientapp/appBoot.js), so it is not held twice. */
 let boxes = typeof document !== 'undefined' && document.documentElement.dataset.vzApp === 'frame';
 let standing = null; // when the door's wait began, while it stands: the page that takes over from it goes on with it, it does not start over
@@ -96,7 +98,7 @@ export function useWait(pending, key = '') {
   if (!pending && !(w.drawn && now - w.drawn < HOLD_MS)) { w.key = null; boxes = false; }
   const phase = w.key === null ? 'done' : waitPhase(now - w.since);
   if (phase !== 'done' && phase !== 'quiet' && !w.drawn) { w.drawn = boxes ? w.since + 500 : now; boxes = false; }
-  const next = phase === 'done' ? 0 : !pending ? HOLD_MS - (now - w.drawn) : phase === 'quiet' ? 500 - (now - w.since) : phase === 'skeleton' ? 5000 - (now - w.since) : phase === 'slow' ? STOP_MS - (now - w.since) : 0;
+  const next = phase === 'done' ? 0 : !pending ? HOLD_MS - (now - w.drawn) : phase === 'quiet' ? 500 - (now - w.since) : phase === 'skeleton' ? SLOW_MS - (now - w.since) : phase === 'slow' ? STOP_MS - (now - w.since) : 0;
   useEffect(() => { if (!next) return undefined; const t = setTimeout(again, Math.max(1, Math.ceil(next))); return () => clearTimeout(t); }, [next]);
   useEffect(() => { if (!pending || key !== 'door') return undefined; standing = w.since; return () => { standing = null; }; }, [pending, key, w]);
   return phase;

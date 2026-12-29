@@ -4,6 +4,7 @@ import { CLIENT_COPY as COPY } from '../shared/clientCopy';
 import { isWeakCode, codeShape } from '../shared/clientCode';
 import { smsHref } from '../lib/linkSend';
 import { appApi, rememberedId, rememberId } from './appApi';
+import { SLOW_MS } from './open';
 
 /* The client app's code door (client app job): Set your code, Sign in, the expired link and the failed read (Add to your
  * Home Screen is a row in You). Every screen is one card on the ground, built from the kit under the CRM's tokens (dark only). The code
@@ -29,14 +30,22 @@ function DoorCard({ label, title, lead, children, as = 'div', onSubmit }) {
   );
 }
 
+/** What a working button says when the answer takes long: the same line every wait of the app has. */
+function SlowLine({ busy }) {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => { if (!busy) return undefined; const t = setTimeout(() => setSlow(true), SLOW_MS); return () => { clearTimeout(t); setSlow(false); }; }, [busy]);
+  return slow ? <p className="ca-door-help" role="status">{C.waits.slow}</p> : null;
+}
+
 /** The skeleton while the door asks who this is. */
-export function DoorSkeleton() {
+export function DoorSkeleton({ slow = false }) {
   return (
     <main className="lay-root ca-door" data-v-type="crm" aria-label={C.loading} aria-busy="true">
       <div className="ca-door-form">
         <Card className="ca-door-card">
           <Stack gap={2} align="center"><SkeletonBlock width={112} height={34} /><SkeletonBlock width={156} height={32} /><SkeletonText lines={2} /></Stack>
           <SkeletonBlock height={68} /><SkeletonBlock height={56} />
+          {slow && <p className="ca-door-help" role="status">{C.waits.slow}</p>}
         </Card>
       </div>
     </main>
@@ -101,7 +110,8 @@ export function SetCode({ token, onDone, onTaken, onExpired }) {
           value={again} onChange={(e) => { setAgain(digits(e.target.value)); setErr(''); }} error={err || undefined} />
       )}
       <Button type="submit" size="lg" full loading={busy} disabled={step === 'first' ? first.length !== 4 : again.length !== 4}>{step === 'first' ? C.set.next : C.set.save}</Button>
-      {step === 'again' && <Button type="button" variant="ghost" full onClick={() => restart('')}>{C.set.back}</Button>}
+      <SlowLine busy={busy} />
+      {step === 'again' && <Button type="button" variant="ghost" full disabled={busy} onClick={() => restart('')}>{C.set.back}</Button>}
     </DoorCard>
   );
 }
@@ -143,6 +153,7 @@ export function SignIn({ token = '', lock = null, textRob = '', onDone }) {
       <Input label={C.signIn.code} type="password" inputMode="numeric" pattern="[0-9]*" maxLength={4} autoComplete="current-password" name="password"
         value={code} onChange={(e) => { setCode(digits(e.target.value)); setErr(''); }} error={err || undefined} autoFocus={!!token || !editing} />
       <Button type="submit" size="lg" full loading={busy} disabled={code.length !== 4 || (!token && !who.trim())}>{C.signIn.submit}</Button>
+      <SlowLine busy={busy} />
       <p className="ca-door-help" role="note">{forgot}</p>
     </DoorCard>
   );

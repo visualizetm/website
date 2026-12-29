@@ -36,7 +36,7 @@ const CUTS = {
   'no-first-wait': { what: 'the first welcome leaving by itself', only: 'first', flag: /still there after five seconds/, edits: [
     ['src/clientapp/portal/FirstTime.jsx', '  useScrollLock(true);', '  useScrollLock(true);\n  if (!up) setTimeout(() => leave(false), 1500);']] },
   'early-skeleton': { what: 'a skeleton from the first moment', only: 'waits', flag: /300ms in, no skeleton/, edits: [
-    [OPEN, "(ms < 500 ? 'quiet' : ms < 5000", "(ms < 5 ? 'quiet' : ms < 5000"]] },
+    [OPEN, "(ms < 500 ? 'quiet' : ms < SLOW_MS", "(ms < 5 ? 'quiet' : ms < SLOW_MS"]] },
   'page-fails-whole': { what: 'one part taking the page with it', only: 'waits', flag: /one failed card says so in its own place/, edits: [
     ['src/clientapp/portal/Home.jsx', '<Part title={N.latest} more={<SeeUpdates />}><LatestFromMe /></Part>', '<LatestFromMe />']] },
 };
