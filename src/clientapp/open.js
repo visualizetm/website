@@ -77,6 +77,7 @@ export function clearFrame() {
 }
 /** Another tab of this browser signed out, or signed someone else in: what it keeps changed under this one. Returns the way to stop. */
 export function onFrameChange(fn) {
+  if (typeof window === 'undefined') return undefined;
   const heard = (e) => { if (e.key === FRAME_KEY || e.key === null) fn(); };
   window.addEventListener('storage', heard);
   return () => window.removeEventListener('storage', heard);
