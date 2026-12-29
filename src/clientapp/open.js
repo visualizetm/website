@@ -71,6 +71,8 @@ export function clearFrame() { try { localStorage.removeItem(FRAME_KEY); } catch
 export const waitPhase = (ms) => (ms < 500 ? 'quiet' : ms < 5000 ? 'skeleton' : ms < STOP_MS ? 'slow' : 'late');
 const HOLD_MS = 300; // a skeleton that shows stays this long, so it never blinks
 let opened = false; // the first wait of all began when the page did
+/* and the page's own markup has drawn its skeleton since then, the same boxes (src/clientapp/appBoot.js), so it is not held twice. */
+let boxes = typeof document !== 'undefined' && document.documentElement.dataset.vzApp === 'frame';
 let lead = 0; // how long a tap already waited for this page before it was opened
 export const waited = (ms) => { lead = ms; };
 /** One wait: 'done' when nothing is pending, else waitPhase of how long it has been. `key` names the wait: a new one starts over. */
@@ -79,9 +81,9 @@ export function useWait(pending, key = '') {
   const w = useRef({ key: null, since: 0, drawn: 0 }).current;
   const now = performance.now();
   if (pending && w.key !== key) { w.key = key; w.since = opened ? now - lead : 0; w.drawn = 0; opened = true; lead = 0; }
-  if (!pending && !(w.drawn && now - w.drawn < HOLD_MS)) w.key = null;
+  if (!pending && !(w.drawn && now - w.drawn < HOLD_MS)) { w.key = null; boxes = false; }
   const phase = w.key === null ? 'done' : waitPhase(now - w.since);
-  if (phase !== 'done' && phase !== 'quiet' && !w.drawn) w.drawn = now;
+  if (phase !== 'done' && phase !== 'quiet' && !w.drawn) { w.drawn = boxes ? w.since + 500 : now; boxes = false; }
   const next = phase === 'done' ? 0 : !pending ? HOLD_MS - (now - w.drawn) : phase === 'quiet' ? 500 - (now - w.since) : phase === 'skeleton' ? 5000 - (now - w.since) : phase === 'slow' ? STOP_MS - (now - w.since) : 0;
   useEffect(() => { if (!next) return undefined; const t = setTimeout(again, Math.max(1, Math.ceil(next))); return () => clearTimeout(t); }, [next]);
   return phase;

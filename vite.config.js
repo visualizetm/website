@@ -151,6 +151,10 @@ export default defineConfig({
          * and the landing never does (the faster landing prompt). */
         manualChunks(id) {
           if (id.includes('node_modules/gsap')) return 'gsap';
+          /* The small pieces half the site draws with, in one file (7 KB). Left to the chunk floor above, each was folded into some screen's
+           * file, and the client's first page then waited for the forms' stylesheet, the share code and the public site's scroll
+           * code to have a chevron: 10 KB and five files, on every host (portal next). */
+          if (/@untitled-ui.*\/(Image01|Edit02|ChevronDown|ChevronUp|ChevronRight|XClose|Check|Phone|Mail01|Package|CreditCard02|Send01|CheckCircle)\.js$|\/src\/(shared\/(color|portalCards)|lib\/linkSend|clientapp\/oldLinks|ui\/useMediaQuery)\.js$/.test(id)) return 'bits';
           return undefined;
         },
       },

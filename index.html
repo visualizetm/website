@@ -47,7 +47,7 @@
         var rel = location.pathname.replace(/^\/app(?=\/|$)/, '') || '/', seg = rel.split('/')[1] || '', biz = /^\/b\/([A-Za-z0-9_-]{1,64})(?:\/([a-z]+))?/.exec(rel);
         var E = window.__vzOpen = {}, files = {}, am = document.querySelector('meta[name="vz-app-chunks"]');
         (am ? am.content : '').split(';').forEach(function (s) { var p = s.split('='); if (p[1]) files[p[0]] = p[1].split(' '); });
-        var pre = function (n) { (files[n] || []).forEach(function (f) { var q = document.createElement('link'); q.rel = 'modulepreload'; q.href = '/assets/' + f + '.js'; document.head.appendChild(q); }); };
+        var pre = function (n) { (files[n] || []).forEach(function (f) { var q = document.createElement('link'); q.rel = 'modulepreload'; q.href = '/assets/' + f + '.js'; if (n === 'core') q.fetchPriority = 'low'; document.head.appendChild(q); }); }; // the portal's answer, asked for a moment later, goes in front of them
         var get = function (u) {
           var c = window.AbortController ? new AbortController() : null, stop = setTimeout(function () { if (c) c.abort(); }, 15000), no = function () { return { ok: false, status: 0, data: {} }; };
           return fetch(u, { cache: 'no-store', credentials: 'same-origin', signal: c ? c.signal : undefined }).then(function (r) {

@@ -101,6 +101,9 @@ const builtOf = (tab) => {
 const tabOf = (layout, page) => layout.tabs.find(t => t.id === page) || layout.tabs[0];
 /** The file a place is drawn from, or null when it came with the shell (Home). */
 const partOf = (route, layout) => SCREENS[route.screen] || (layout ? builtOf(tabOf(layout, route.page)) : PAGES[route.page] || null);
+/** The same for a whole path, by what the door answered: the first draw of all waits for it (ClientApp's `first`). */
+const layoutOf = (data) => (data?.account ? data.main?.layout : data?.layout) || null;
+export const fileFor = (rel, data) => { const layout = layoutOf(data); return partOf(matchPortal(rel.replace(/^\/b\/[^/]+/, '') || '/', { layout }), layout); };
 
 /** What a page says when it did not load: what happened, that nothing was lost, and Try again, which keeps its place and its width
  *  while it asks (SPEC section 8). The menu and Back stay. */
@@ -156,7 +159,7 @@ function Portal({ api = '/api/portal', base = '', root = base, hasMain = false, 
   const [online, setOnline] = useState(() => (typeof navigator === 'undefined' ? true : navigator.onLine !== false));
   useEffect(() => { const up = () => setOnline(true); const down = () => setOnline(false); window.addEventListener('online', up); window.addEventListener('offline', down); return () => { window.removeEventListener('online', up); window.removeEventListener('offline', down); }; }, []);
   /* The portal builder: a layout (Rob's, or the Main portal's) draws its own tabs of blocks; no layout is today's four tabs. */
-  const layout = data?.account ? data.main?.layout || null : data?.layout || null;
+  const layout = layoutOf(data);
   const look = data?.look || null;
   const groups = useMemo(() => cardsByTab(data?.cards), [data]);
   /* Posts is a page while this business's planner is on (its card is in the read); never on All businesses. */
