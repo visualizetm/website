@@ -94,7 +94,7 @@ export const CLIENT_COPY = {
       monthly: 'Every month', renewsOn: (day) => `Renews on ${day}.`, cancel: (n) => `Cancel with ${n} days notice.`, paused: (name) => `${name} is paused.`,
       after: 'After launch', afterLine: 'Keep it running once it is live. Cancel any time with 30 days notice.', aMonth: 'a month', ask: 'Ask about this',
       /* Files */
-      newest: 'Newest', files: 'Your files', inside: 'inside', added: (day) => `Added ${day}`, kit: 'Brand kit', docs: 'Documents',
+      newest: 'Newest', files: 'Your files', folders: 'Folders', inside: 'inside', added: (day) => `Added ${day}`, kit: 'Brand kit', docs: 'Documents',
       logo: 'Your logo', color: 'Brand color', font: 'Your font',
       kinds: { doc: 'Doc', pdf: 'PDF', sheet: 'Sheet', drive: 'Drive folder', link: 'Link' },
       open_: 'Open', save: 'Save', copy: 'Copy', soon: 'Soon', notReady: 'not ready yet', locked: "unlocks when you're paid in full",

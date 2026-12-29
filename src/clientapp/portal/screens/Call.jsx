@@ -9,5 +9,5 @@ export default function Call() {
   const { byId } = usePortal();
   const { asked, live, url } = useBooking();
   if (!byId.meetings?.at && !asked && !live && !url) return <Gone icon="Calendar" line={COPY.clientApp.screens.noCall} />;
-  return <div className="pa-stack hm-t" data-page="call"><CallCard inPlace /></div>;
+  return <div className="pa-stack hm-t" data-page="call"><CallCard /></div>;
 }

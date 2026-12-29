@@ -118,7 +118,7 @@ export default function Files({ only = null }) {
       )}
       {locked}
       {folders.length > 0 && (
-        <FoldCard label={mine?.title || P.files} data-section="folders">
+        <FoldCard label={mine?.title || (first.length && !newest ? P.folders : P.files)} data-section="folders">
           {mine?.ref === 'files' && mine.title && <h2 className="pa-sec-h pa-fold-title">{mine.title}</h2>}
           {mine?.text && <p className="pa-line pa-pre pa-fold-words">{mine.text}</p>}
           <ul className="pa-list">

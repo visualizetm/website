@@ -163,7 +163,7 @@ function Portal({ api = '/api/portal', base = '', root = base, hasMain = false, 
   const [data, setData] = useState(() => (known ? cached(api) || (landed(api)?.ok ? landed(api).data : null) : null));
   const [state, setState] = useState(() => (data ? 'ready' : 'loading')); // loading | ready | expired | failed
   const [gen, setGen] = useState(0);
-  const [sheet, setSheet] = useState(null); // { kind: 'message' | 'change' | 'book' | 'pay', ...options }
+  const [sheet, setSheet] = useState(null); // { kind: 'message' | 'change' | 'pay' | 'task', ...options }
   const [online, setOnline] = useState(() => (typeof navigator === 'undefined' ? true : navigator.onLine !== false));
   useEffect(() => { const up = () => setOnline(true); const down = () => setOnline(false); window.addEventListener('online', up); window.addEventListener('offline', down); return () => { window.removeEventListener('online', up); window.removeEventListener('offline', down); }; }, []);
   /* The portal builder: a layout (Rob's, or the Main portal's) draws its own tabs of blocks; no layout is today's four tabs. */

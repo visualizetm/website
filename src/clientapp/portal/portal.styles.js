@@ -246,12 +246,12 @@ export const portalStyles = `
   .pa-root .v-btn { border-radius: 14px; }
   .pa-root .v-btn:focus-visible, .pa-root .pa-side-link:focus-visible { outline: 2px solid var(--v-border-focus); outline-offset: 2px; }
   .pa-root[data-primary='brand'] :is(.pa-col, .pa-bar-slot) .v-btn--primary:not(.pa-msg) { background: var(--pa-primary); border-color: var(--pa-primary); color: var(--v-text-on-red); box-shadow: none; }
-  .pa-root[data-primary='brand'] :is(.pa-col, .pa-bar-slot) .v-btn--primary:not(.pa-msg):hover:not(:disabled) { background: var(--pa-primary); border-color: var(--pa-primary); filter: brightness(1.08); }
+  .pa-root[data-primary='brand'] :is(.pa-col, .pa-bar-slot) .v-btn--primary:not(.pa-msg):hover:not(:disabled) { background: color-mix(in srgb, var(--pa-primary) 88%, var(--v-ground)); border-color: transparent; }
   .pa-root[data-primary='brand'] :is(.pa-col, .pa-bar-slot) .v-btn--primary:not(.pa-msg):active:not(:disabled) { filter: brightness(0.92); }
   /* A primary that belongs to one business (Join, Needs you's top item on Main) wears that business's primary, with the same
      4.5:1 fallback (brandPrimary): .pa-bp carries --pa-bp only when it passes. */
   .pa-root .pa-col .pa-bp[style*='--pa-bp'] .v-btn--primary:not(.pa-msg) { background: var(--pa-bp); border-color: var(--pa-bp); color: var(--v-text-on-red); box-shadow: none; }
-  .pa-root .pa-col .pa-bp[style*='--pa-bp'] .v-btn--primary:not(.pa-msg):hover:not(:disabled) { background: var(--pa-bp); border-color: var(--pa-bp); filter: brightness(1.08); }
+  .pa-root .pa-col .pa-bp[style*='--pa-bp'] .v-btn--primary:not(.pa-msg):hover:not(:disabled) { background: color-mix(in srgb, var(--pa-bp) 88%, var(--v-ground)); border-color: transparent; }
   .pa-root .pa-col .pa-bp[style*='--pa-bp'] .v-btn--primary:not(.pa-msg):active:not(:disabled) { filter: brightness(0.92); }
   .pa-bp { display: contents; }
   .pa-root[data-brand] .pa-bizbar { background: var(--pa-brand); }

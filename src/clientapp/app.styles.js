@@ -22,4 +22,8 @@ export const appStyles = `
   .ca-row-line { color: var(--v-text-2); font-size: var(--v-text-sm); line-height: var(--v-lh-sm); overflow-wrap: anywhere; }
   .ca-signout { align-self: center; margin-top: var(--v-space-4); }
   .ca-made { align-self: center; margin: var(--v-space-6) 0 0; text-align: center; font-size: var(--v-text-xs); line-height: var(--v-lh-xs); color: var(--v-text-2); }
+  /* A client's filled button goes a step darker under the pointer and the press, never lighter: white on the kit's lighter hover red is
+     4.27:1, and every word a client reads is 4.5:1 or more. The CRM keeps the kit's own hover. */
+  html[data-vz-app] .v-btn--primary:hover:not(:disabled), .pa-root .v-btn--primary:hover:not(:disabled) { background: color-mix(in srgb, var(--v-red-hover) 88%, var(--v-ground)); border-color: transparent; }
+  html[data-vz-app] .v-btn--primary:active:not(:disabled), .pa-root .v-btn--primary:active:not(:disabled) { background: color-mix(in srgb, var(--v-red-hover) 78%, var(--v-ground)); border-color: transparent; }
 `;

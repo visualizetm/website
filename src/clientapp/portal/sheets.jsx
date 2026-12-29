@@ -6,7 +6,6 @@ import { newYorkDay } from '../../shared/portalNeeds';
 import { changeAreas, roundLine, smsLink, mailLink, nowPaid, paidLine, paidMayOpen, payLine } from '../../lib/portalApp';
 import { memo } from '../memory';
 import { usePortal, copyText } from './parts';
-import { OpenTimes } from './CallCard';
 import { formStyles } from '../forms/forms.styles';
 import { PRACTICE, WORDS as TOUR } from '../tour/practice';
 import { PracticeLine } from '../tour/Tour';
@@ -18,7 +17,6 @@ import '../icons';
  *   Ask for a change one message: an approval's change goes through `approve` with its reason, a website change through
  *                    `site_change` (or `message` when the client has no Site Care), anything else through `message`. The Approve
  *                    screen hands in onSent, so its own change ends on Done there; from anywhere else it is a message at the bottom
- *   Ask for a time   the open start times and Ask for this time (CallCard's own OpenTimes): never a booking, I confirm it
  *   Pay              the amount, one card button (Stripe, Apple Pay), then Zelle, Cash App and Venmo, each with Copy. There is no
  *                    "I paid" control: I mark those paid when they land
  *   Add a task       what needs doing and who is doing it, Me or Rob, to the door's `task_add`
@@ -111,8 +109,6 @@ function ChangeSheet({ open, onClose, area: start = '', onSent }) {
     </Sheet>
   );
 }
-
-const BookSheet = ({ open, onClose }) => <Sheet open={open} onClose={onClose} title={C.askTime} className="pa-sheet"><OpenTimes on={open} onAsked={onClose} /></Sheet>;
 
 const NEW_TASK = { title: '', who: 'me' };
 function TaskSheet({ open, onClose, practice = false }) {
@@ -262,7 +258,6 @@ export default function Sheets({ sheet, onClose }) {
     <>
       <MessageSheet open={is('message')} onClose={onClose} prefill={s.kind === 'message' ? s.text || '' : ''} practice={s.kind === 'message' && !!s.practice} />
       <ChangeSheet open={is('change')} onClose={onClose} area={s.kind === 'change' ? s.area || '' : ''} onSent={s.kind === 'change' ? s.onSent : undefined} />
-      <BookSheet open={is('book')} onClose={onClose} />
       <PaySheet open={is('pay')} onClose={onClose} invoice={s.kind === 'pay' ? s.invoice : null} otherSheet={!!sheet && sheet.kind !== 'pay'} />
       <TaskSheet open={is('task')} onClose={onClose} practice={s.kind === 'task' && !!s.practice} />
     </>

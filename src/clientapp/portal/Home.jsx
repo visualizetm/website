@@ -1,10 +1,5 @@
-import { appPath } from '../../lib/adminPaths';
-import { safeHref } from '../../lib/safeUrl';
-import { Button } from '../../ui';
 import { CLIENT_COPY as COPY } from '../../shared/clientCopy';
-import { dueWords } from '../../lib/portalApp';
-import { usePortal, usePrimary, Part, Section } from './parts';
-import CallCard from './CallCard';
+import { usePortal, Part } from './parts';
 import NextThing, { LatestFromMe, SeeUpdates, StatusCards } from './NextThing';
 import { PracticeNext, TourCard } from '../tour/Tour';
 
@@ -15,38 +10,11 @@ import { PracticeNext, TourCard } from '../tour/Tour';
  * next thing, and Latest from me is under it.
  *
  * While the walkthrough is offered its card stands above the next thing, whose button is then a quiet one, and the small cards wait
- * until it is under way. Its practice item takes the next thing's place for as long as that step is on Home.
- *
- * `only` (the portal builder) draws one module's card inside a page Rob built: needs_you is the next thing in his place, meetings
- * and book are the call card, planner is what waits on Posts. */
-const C = COPY.clientApp.portal;
+ * until it is under way. Its practice item takes the next thing's place for as long as that step is on Home. */
 const N = COPY.clientApp.now;
 
-/** Urgency in words lives in src/lib/portalApp.js (`dueWords`), shared with Money so a day reads the same everywhere. */
-export { dueWords };
-
-/** The content planner as a card on a page Rob built: what waits, and Open. */
-function PlannerCard() {
-  const { byId } = usePortal();
-  const mayPrimary = usePrimary();
-  const p = byId.planner;
-  const url = p ? (p.url === '/posts' ? appPath('/posts') : safeHref(p.url)) : '';
-  if (!url) return null;
-  const n = Number(p.waiting ?? p.needYou) || 0;
-  return (
-    <Section id="planner" title="Posts" count={n} mod="planner">
-      <p className="pa-line">{n ? C.postsLine(n) : `${p.line}.`}</p>
-      <div className="pa-actions"><Button href={url} variant={n && mayPrimary ? 'primary' : 'secondary'} icon="Calendar">Open</Button></div>
-    </Section>
-  );
-}
-
-export default function Home({ only = null }) {
+export default function Home() {
   const { needs, tour } = usePortal();
-  if (only) {
-    const show = (...ids) => ids.some(i => only.includes(i));
-    return <div className="pa-stack">{show('needs_you') && <NextThing items={needs} />}{show('meetings', 'book') && <CallCard />}{show('planner') && <PlannerCard />}</div>;
-  }
   return (
     <div className="pa-grid pa-home hm" data-home="grid">
       <div className="pa-gi" data-span="2">{tour?.card && <TourCard />}<Part title={N.nextThing}>{tour?.item ? <PracticeNext /> : <NextThing items={needs} />}</Part></div>

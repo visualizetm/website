@@ -7,8 +7,8 @@ import { buildIcs } from '../../lib/portalIcs';
 import { previewPartUrl, previewGet } from '../previewApi';
 import { usePortal, usePrimary, Section, BizBadge, bpStyle } from './parts';
 
-/* Our call (portal next, SPEC section 5 and docs/PORTAL-NEXT-DECISIONS.md, decision 28): the card, on /call and where Rob placed it
- * on a page of his, and the open times, on /call in place and in the Ask for a time sheet a button of his opens.
+/* Our call (portal next, SPEC section 5 and docs/PORTAL-NEXT-DECISIONS.md, decision 28): the card and the open times, both on /call.
+ * The call card on a page Rob built is BuiltCards' own; its Ask for a time opens /call.
  *   The card   the day and time, how we talk, Join from ten minutes before (the card's one filled button), "Join opens 10 minutes
  *              before." until then, Add to calendar, and Need another time
  *   The times  start times only from the door (`?view=times`), and Ask for this time (`call_request`). It never books: I confirm it,
@@ -50,9 +50,8 @@ function saveIcs(meet) {
 /** The Join button's words: what the call runs on, when the link says. */
 const joinLabel = (kind) => (kind === 'meet' ? P.joinWith('Google Meet') : kind === 'zoom' ? P.joinWith('Zoom') : C.joinCall);
 
-/** The card, or nothing with no call and no way to ask for one. inPlace: Ask for a time opens the times right here (/call); on a page
- *  of Rob's it opens the sheet. */
-export default function CallCard({ inPlace = false }) {
+/** The card, or nothing with no call and no way to ask for one. Ask for a time opens the times right here. */
+export default function CallCard() {
   const { openSheet, toast } = usePortal();
   const mayPrimary = usePrimary();
   const { meet, now } = useCall();
@@ -75,8 +74,8 @@ export default function CallCard({ inPlace = false }) {
           {card.another && <Button full variant="ghost" onClick={() => openSheet('message', { text: P.anotherTimeText })} data-action="another-time">{P.anotherTime}</Button>}
         </div>
       ) : asked ? null
-        : inPlace && times ? <OpenTimes />
-          : live ? <Button size="lg" full variant={variant} icon="Calendar" onClick={() => (inPlace ? setTimes(true) : openSheet('book'))} data-action="book">{P.askTime}</Button>
+        : times ? <OpenTimes />
+          : live ? <Button size="lg" full variant={variant} icon="Calendar" onClick={() => setTimes(true)} data-action="book">{P.askTime}</Button>
             : <BookingPage url={url} />}
     </Section>
   );
@@ -84,8 +83,8 @@ export default function CallCard({ inPlace = false }) {
 
 const BookingPage = ({ url, variant = 'secondary' }) => (url ? <Button full variant={variant} href={url} target="_blank" rel="noreferrer" iconEnd="LinkExternal01" data-action="booking-page">{C.bookingPage}</Button> : null);
 
-/** The open times and Ask for this time. on: read them now (the sheet reads when it opens). onAsked runs once I have the ask. */
-export function OpenTimes({ on = true, onAsked }) {
+/** The open times and Ask for this time. Once I have the ask, the card says which time they asked for. */
+function OpenTimes() {
   const { api, post, toast, reload, readOnly } = usePortal();
   const { url } = useBooking();
   const [state, setState] = useState('loading'); // loading | ready | failed
@@ -95,7 +94,6 @@ export function OpenTimes({ on = true, onAsked }) {
   const [gone, setGone] = useState(false);
   const [gen, setGen] = useState(0);
   useEffect(() => {
-    if (!on) return undefined;
     let live = true; setState('loading'); setPick('');
     (readOnly
       ? previewGet(previewPartUrl(api, 'times')).then(r => (r.ok ? r.data : Promise.reject(r.status)))
@@ -103,15 +101,15 @@ export function OpenTimes({ on = true, onAsked }) {
       .then(d => { if (!live) return; setSlots((Array.isArray(d?.slots) ? d.slots : []).filter(s => typeof s === 'string' && !Number.isNaN(Date.parse(s))).slice(0, 24)); setState('ready'); })
       .catch(() => { if (live) setState('failed'); });
     return () => { live = false; };
-  }, [on, api, gen, readOnly]);
+  }, [api, gen, readOnly]);
   const send = async () => {
     if (!pick || busy) return;
     setBusy(true); setGone(false);
     const r = await post({ action: 'call_request', start: pick });
     setBusy(false);
     if (r.preview) return;
-    if (r.ok) { toast.success(C.asked(callTime(pick))); onAsked?.(); reload(); return; }
-    if (r.status === 409 && r.data?.pending) { onAsked?.(); reload(); return; } // they asked on another device: the line says which time
+    if (r.ok) { toast.success(C.asked(callTime(pick))); reload(); return; }
+    if (r.status === 409 && r.data?.pending) { reload(); return; } // they asked on another device: the line says which time
     if (r.status === 409) { setGone(true); setGen(g => g + 1); return; }
     if (r.status !== 401) toast.error(r.status === 429 ? 'That is a lot for one day. Try again tomorrow, or text me.' : C.failed);
   };
