@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import CheckCircle from '@untitled-ui/icons-react/build/esm/CheckCircle';
 import AlertCircle from '@untitled-ui/icons-react/build/esm/AlertCircle';
@@ -93,6 +93,10 @@ function ToastItem({ t, onDismiss }) {
 /** ToastHost: rendered by ToastProvider. Exported for the design page only. */
 export function ToastHost({ items, onDismiss }) {
   const root = portalRoot();
+  // Drawn in the same commit as the screen it belongs to, the screen was not in the page yet: move into it at once, so the region has
+  // its tokens and is standing there before the first message.
+  const [, place] = useReducer(n => n + 1, 0);
+  useLayoutEffect(() => { if (root && portalRoot() !== root) place(); });
   if (!root) return null;
   // The region stays mounted even when empty (Prompt 15): a live region that appears with its first
   // message is not announced reliably, one that exists and changes is.
