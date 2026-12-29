@@ -8,7 +8,8 @@
  *   at        the address inside the client app ('/' is /app here). Opening it has to stay there, or the screen is "not built yet".
  *   taps      tap(name) a button or a link by the name a screen reader hears (all of it, else how it starts); tick(name) a box;
  *             pick(name) one of several; type(label, text) into the field with that label; bottom the end of the page; down(n)
- *             n pixels. The first one that is not there makes the screen "not built yet", with the name of what is missing.
+ *             n pixels; left(words) waits until a message has left by itself. The first one that is not there makes the screen
+ *             "not built yet", with the name of what is missing.
  *   from      starts where another screen ended (its key), in the same page when it was just measured. A walk is one visit.
  *   account   damian or sharon (scripts/portal-accounts.mjs)
  *   serve     what scripts/portal-serve.mjs is asked for: tour false (they never saw the walkthrough), delay [[ms, /which/]],
@@ -27,7 +28,7 @@
 import { ACCOUNTS } from './portal-accounts.mjs';
 
 const tap = (name) => ({ role: 'button|link|menuitem|menuitemradio|tab', name }); const tick = (name) => ({ role: 'checkbox', name }); const pick = (name) => ({ role: 'radio|button|menuitemradio', name });
-const type = (label, text) => ({ type: label, text }); const down = (n) => ({ scroll: n }); const bottom = { scroll: 'end' };
+const type = (label, text) => ({ type: label, text }); const left = (words) => ({ left: words }); const down = (n) => ({ scroll: n }); const bottom = { scroll: 'end' };
 const screen = (folder, width) => (id, milestone, at, taps = [], more = {}) => ({ id, key: `${folder}/${id}`, pic: `${folder}/${id}.png`, width, account: 'damian', at, taps, milestone, ...more });
 const phone = screen('phone', 390); const computer = screen('computer', 1440);
 const { damian, sharon } = ACCOUNTS; const P4 = `/posts/${damian.lead.slice(0, 2)}${(0xa4).toString(16).padStart(22, '0')}`; const TRUCKS = `/b/${sharon.linked}`;
@@ -86,7 +87,7 @@ export const SCREENS = [
   phone('state-approve-confirm', 4, '/needs', [tap('Approve your business card'), tap('Approve')]),
   phone('3e-Questions', 4, `/forms/${damian.form}`),
   phone('3e-Questions-scrolled', 4, `/forms/${damian.form}`, [bottom], { from: 'phone/3e-Questions', sameAs: 'phone/3e-Questions' }),
-  phone('3f-Finished', 4, '/', [tap('Pay $200'), tap('Pay with card or Apple Pay'), tap('Close'), tap('4 more things'), tick('Pick a photo for the About page'), tap('Back')], { serve: { data: paidLater } }), // the card's page opens in its own tab; the read that says it landed opens Done (decision 65)
+  phone('3f-Finished', 4, '/', [tap('Pay $200'), tap('Pay with card or Apple Pay'), tap('Close'), tap('4 more things'), tick('Pick a photo for the About page'), tap('Back'), left('Done: Pick a photo')], { serve: { data: paidLater } }), // the card's page opens in its own tab; the read that says it landed opens Done (decision 65)
   phone('3g-CaughtUp', 4, '/', [], { serve: { data: nothingWaiting }, wait: "You're all caught up" }),
   phone('5f-Message', 4, '/', [tap('Message Rob')]),
   phone('6a-TwoBusinesses', 4, '/', [], { account: 'sharon' }),
