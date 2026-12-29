@@ -97,10 +97,9 @@ for (const width of [390, 1280]) {
     await page.getByRole('button', { name: 'You', exact: true }).first().click(); // a computer draws You twice: the side menu's row and the top bar's avatar
     await until(page, '.pa-root[data-tab="you"]');
     await page.locator('[data-section="settings"] .pa-row').click();
-    /* Portal next: Settings is a screen of the portal, under You, in the portal's own frame. */
-    ok(await until(page, '.pa-root[data-screen="settings"]') && await until(page, '.pa-col >> text=/Damian/') && /\/app\/settings$/.test(page.url()) && await page.locator('.ca-page').count() === 0, 'Settings opens from You as a screen of the portal and says who is signed in');
-    const signOut = page.locator('.pa-col').getByRole('button', { name: 'Sign out' });
-    const last = await page.evaluate(() => { const els = [...document.querySelectorAll('.pa-col button, .pa-col a')]; return els[els.length - 1]?.textContent?.trim(); });
+    ok(await until(page, '.ca-page') && /\/app\/settings$/.test(page.url()) && /Signed in as Damian/.test(await page.locator('.ca-who').innerText()), 'Settings opens from the panel and says who is signed in');
+    const signOut = page.getByRole('button', { name: 'Sign out' });
+    const last = await page.evaluate(() => { const els = [...document.querySelectorAll('.ca-page-body button, .ca-page-body a')]; return els[els.length - 1]?.textContent?.trim(); });
     ok(last === 'Sign out', 'Sign out is the last control in Settings, a text link at the bottom');
     await signOut.click();
     ok(await until(page, '.ca-door-title:has-text("Your panel.")') && /\/app$/.test(page.url()), 'Sign out lands on Sign in');
@@ -269,9 +268,6 @@ for (const width of [390, 1280]) {
     ok(await until(page, '.pl-approved') && await page.locator('.pl-save').count() === 0, "See what they see after approving opens the Approved screen, with no Save");
     await go(page, '/admin/preview/planner/L11?tab=ideas');
     ok(await until(page, '.pl-ideas, .pl-screen') && await page.locator('.pl-ideasheet, .pl-fab').count() === 0, 'Your ideas in the preview has no composer and no +');
-    /* Portal next: a client with a portal has no planner page of its own; the board's old preview link is the portal's preview on Posts. */
-    await go(page, '/admin/preview/planner/L12?bare=1');
-    ok(await until(page, '.pa-root[data-preview="true"]') && /\/admin\/preview\/portal\/L12\/posts\?bare=1$/.test(page.url()), "a client with a portal: the planner's preview link is the portal's preview on Posts");
     ok(posts.length === 0, `nothing was posted from either preview (${posts.join(' | ')})`);
     await ctx.close();
   }

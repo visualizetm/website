@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import Check from '@untitled-ui/icons-react/build/esm/Check';
 import Copy01 from '@untitled-ui/icons-react/build/esm/Copy01';
 import Download01 from '@untitled-ui/icons-react/build/esm/Download01';
@@ -230,7 +230,7 @@ export default function ReviewScreen({ items, client, decide, onDone, onEmpty, o
   const item = done ? null : byId[ids[idx]];
   const left = ids.length - idx - 1;
 
-  useEffect(() => { onPos?.(done || empty ? null : { i: idx + 1, n: ids.length }); }, [idx, done, empty, ids.length, onPos]);
+  useLayoutEffect(() => { onPos?.(done || empty ? null : { i: idx + 1, n: ids.length }); }, [idx, done, empty, ids.length, onPos]);
   useEffect(() => () => onPos?.(null), [onPos]);
   useEffect(() => { setSlide(0); setDraft('new'); topRef.current?.focus({ preventScroll: true }); try { window.scrollTo({ top: 0, behavior: 'instant' }); } catch { /* old browsers */ } }, [idx, phase]);
   useEffect(() => { if (empty) onEmpty?.(); }, [empty, onEmpty]);

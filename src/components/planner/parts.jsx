@@ -122,20 +122,20 @@ export function Carousel({ slides, onIndex }) {
   const n = slides.length;
   useEffect(() => { onIndex?.(at); }, [at, onIndex]);
   useEffect(() => () => cancelAnimationFrame(raf.current), []);
-  /* A drag past the first or the last picture stops here: some browsers take it as their own Back, whatever overscroll-behavior says,
+  /* A drag past the first or the last picture, or one from an arrow, stops here: some browsers take it as their own Back, whatever overscroll-behavior says,
      and one careless swipe would leave the review. */
   useEffect(() => {
-    const el = ref.current; if (!el) return undefined;
-    let from = null;
-    const start = (e) => { const t = e.touches[0]; from = e.touches.length === 1 ? { x: t.clientX, y: t.clientY } : null; };
+    const el = ref.current; const box = el?.parentElement; if (!box) return undefined;
+    let from = null; let arrow = false;
+    const start = (e) => { const t = e.touches[0]; arrow = !!e.target.closest?.('.pl-car-btn'); from = e.touches.length === 1 ? { x: t.clientX, y: t.clientY } : null; };
     const move = (e) => {
       if (!from || !e.cancelable) return;
       const dx = e.touches[0].clientX - from.x; const dy = Math.abs(e.touches[0].clientY - from.y);
-      if ((dx > dy && el.scrollLeft <= 0) || (-dx > dy && el.scrollLeft >= el.scrollWidth - el.clientWidth - 1)) e.preventDefault();
+      if ((arrow && Math.abs(dx) > dy) || (dx > dy && el.scrollLeft <= 0) || (-dx > dy && el.scrollLeft >= el.scrollWidth - el.clientWidth - 1)) e.preventDefault();
     };
-    el.addEventListener('touchstart', start, { passive: true });
-    el.addEventListener('touchmove', move, { passive: false });
-    return () => { el.removeEventListener('touchstart', start); el.removeEventListener('touchmove', move); };
+    box.addEventListener('touchstart', start, { passive: true });
+    box.addEventListener('touchmove', move, { passive: false });
+    return () => { box.removeEventListener('touchstart', start); box.removeEventListener('touchmove', move); };
   }, []);
   const onScroll = () => { cancelAnimationFrame(raf.current); raf.current = requestAnimationFrame(() => { const el = ref.current; if (el) setAt(viewing(el.scrollLeft, el.clientWidth, n)); }); };
   const go = (k) => {
@@ -143,6 +143,17 @@ export function Carousel({ slides, onIndex }) {
     const t = Math.max(0, Math.min(n - 1, k));
     el.scrollTo({ left: t * el.clientWidth, behavior: motionReduced() ? 'auto' : 'smooth' });
     setAt(t);
+  };
+  /* The arrows lie over the pictures, right where a thumb lands: a swipe that starts on one still turns the picture. */
+  const press = useRef(null);
+  const swipe = {
+    onTouchStart: (e) => { const t = e.touches[0]; press.current = { x: t.clientX, y: t.clientY }; },
+    onTouchEnd: (e) => {
+      const from = press.current; const t = e.changedTouches[0]; press.current = null;
+      if (!from || Math.abs(t.clientX - from.x) < 40 || Math.abs(t.clientX - from.x) < Math.abs(t.clientY - from.y)) return;
+      if (e.cancelable) e.preventDefault(); // the swipe is the answer, not a press of the arrow too
+      go(t.clientX < from.x ? at + 1 : at - 1);
+    },
   };
   const onKey = (e) => {
     const k = { ArrowRight: at + 1, ArrowLeft: at - 1, Home: 0, End: n - 1 }[e.key];
@@ -159,8 +170,8 @@ export function Carousel({ slides, onIndex }) {
           </div>
         ))}
       </div>
-      <button type="button" className="pl-car-btn pl-car-prev" onClick={() => go(at - 1)} disabled={at === 0} aria-label={K.prev}><ChevronLeft width={20} height={20} aria-hidden="true" /></button>
-      <button type="button" className="pl-car-btn pl-car-next" onClick={() => go(at + 1)} disabled={at === n - 1} aria-label={K.next}><ChevronRight width={20} height={20} aria-hidden="true" /></button>
+      <button type="button" className="pl-car-btn pl-car-prev" {...swipe} onClick={() => go(at - 1)} disabled={at === 0} aria-label={K.prev}><ChevronLeft width={20} height={20} aria-hidden="true" /></button>
+      <button type="button" className="pl-car-btn pl-car-next" {...swipe} onClick={() => go(at + 1)} disabled={at === n - 1} aria-label={K.next}><ChevronRight width={20} height={20} aria-hidden="true" /></button>
       <div className="pl-car-foot">
         <span className="pl-car-count" aria-live="polite">{K.counter(at + 1, n)}</span>
         <span className="pl-car-dots" aria-hidden="true">{slides.map((s, k) => <span key={k} className={`pl-car-dot${k === at ? ' is-on' : ''}`} />)}</span>

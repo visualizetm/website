@@ -17,6 +17,7 @@
  *
  *   AUDIT_BASE=http://127.0.0.1:4330 PW_CHROME=/opt/pw-browsers/chromium node scripts/carousel-ui-test.mjs */
 import { chromium } from 'playwright-core';
+import { COPY } from '../src/shared/copy.js';
 import { mockRoutes, appSignIn, posts as fixturePosts, APP_PLANNER_TOKEN, APP_CAROUSEL_TOKEN } from './audit-fixtures.mjs';
 
 const BASE = process.env.AUDIT_BASE || 'http://127.0.0.1:4330';
@@ -226,7 +227,7 @@ for (const width of [390, 1280]) {
     await page.goto(`${BASE}/app/planner?post=PO32`, { waitUntil: 'domcontentloaded' });
     await until(page, '.pl-postit');
     const step = page.locator('.pl-step-btn').first();
-    ok((await step.locator('.pl-step-title').innerText()).trim() === 'Save 5 to photos' && (await step.locator('.pl-step-help').innerText()).trim() === 'They land in your photos, in order.', 'the save step reads Save 5 to photos');
+    ok((await step.locator('.pl-step-title').innerText()).trim() === COPY.planner.post.steps.saveMany(5) && (await step.locator('.pl-step-help').innerText()).trim() === 'They land in your photos, in order.', 'the save step reads Save the 5 pictures');
     await step.click();
     ok(await until(page, '.pl-save-line:has-text("Saving ")', 3000), 'progress reads Saving i of 5 while it gathers them');
     ok(await until(page, '.pl-save-line:has-text("Saved 5 to photos")', 6000), 'then Saved 5 to photos');
