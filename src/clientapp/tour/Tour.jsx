@@ -1,13 +1,13 @@
 /*
  * The walkthrough on screen (portal next, SPEC section 9; docs/portal-approved/phone/1c-Walk.png and walk-01 to walk-21). Everything
- * it says and knows comes from the context's `tour` (useTour.js); nothing here decides anything.
+ * it says and knows comes from the context's `tour` (useTour.js); nothing here decides anything. The last screen is TourEnd.jsx, a
+ * file of its own, so the app's first open does not wait for it.
  *
  *   TourCard       Complete these steps, on Home above the next thing while there is a step left
  *   PracticeNext   the practice item as the next thing, only during See what needs you
  *   PracticeTask   its own screen, /task/practice-item: Got it
  *   TourBar        what to do now, over the page: the step, its line, the X, and Next step once it is done. It rings the control it
  *                  talks about and brings it into view. It stands back while a sheet is open or they are typing
- *   TourEnd        You're all set, /all-set
  *   PracticeTag    the grey Practice pill;  PracticeLine  "Practice, this won't be sent.", at the top of a practice sheet
  *   tourStyles     joins the portal's one style block. has-coach is the portal's own class while the bar shows (tour.active)
  */
@@ -16,10 +16,7 @@ import { useLocation } from 'react-router-dom';
 import { Button, Card, ConfirmDialog, Icon, IconButton } from '../../ui';
 import { CLIENT_COPY as COPY } from '../../shared/clientCopy';
 import { moreLine } from '../../shared/portalNeeds';
-import { needsHomeScreenForPush, standalone } from '../device';
 import { usePortal, SegBar } from '../portal/parts';
-import { HomeScreenRow } from '../portal/pageParts';
-import { usePings } from '../portal/usePings';
 import { PRACTICE, WORDS as T, selectorOf } from './practice.js';
 
 export const PracticeTag = () => <span className="tw-tag">{T.tag}</span>;
@@ -134,43 +131,6 @@ export function TourBar() {
       {tour.learned && <Button full className="tw-next" onClick={next} data-action="tour-next">{tour.last ? T.finish : T.next}</Button>}
       {selector && <style>{ringCss(selector, typeof tour.ring === 'object')}</style>}
     </section>
-  );
-}
-
-/* Alerts on this phone: one tap turns them on. An iPhone in Safari cannot until the app is on its Home Screen, so there it says that. */
-function AlertsRow({ ios }) {
-  const { on, busy, toggle } = usePings({ say: 'toast' });
-  const [open, setOpen] = useState(false);
-  const id = useId();
-  const text = <span className="pa-row-text"><span className="pa-row-title">{T.end.alerts}</span><span className="pa-row-line">{on ? T.end.on : T.end.off}</span></span>;
-  const tile = <span className="pa-row-icon" aria-hidden="true"><Icon icon="Bell01" size={18} /></span>;
-  if (on) return <li data-section="alerts"><div className="pa-row pa-trow" role="group" aria-label={`${T.end.alerts}, ${T.end.on}`}>{tile}{text}<Icon icon="Check" size={18} className="tw-on" aria-hidden="true" /></div></li>;
-  return (
-    <li data-section="alerts">
-      <button type="button" className="pa-row pa-trow" onClick={ios ? () => setOpen(o => !o) : toggle} aria-disabled={busy || undefined} {...(ios ? { 'aria-expanded': open, 'aria-controls': id } : {})} data-action="pings">
-        {tile}{text}<Icon icon={open ? 'ChevronDown' : 'ChevronRight'} size={18} className="pa-chev" aria-hidden="true" />
-      </button>
-      {ios && <p id={id} className="pa-line pa-a2hs" hidden={!open}>{open && COPY.clientApp.pages.pingsIos}</p>}
-    </li>
-  );
-}
-
-/** The last screen: two things that are worth doing now. A row whose thing cannot be done here, or is done, is not drawn. */
-export function TourEnd() {
-  const { goApp, inert, setTitle } = usePortal();
-  const { supported } = usePings({ say: 'toast' });
-  const head = useRef(null);
-  const ios = !inert && needsHomeScreenForPush();
-  const [home] = useState(() => !!inert || !standalone());
-  const alerts = supported || ios;
-  const n = (alerts ? 1 : 0) + (home ? 1 : 0);
-  useEffect(() => { setTitle(T.end.bar); head.current?.focus({ preventScroll: true }); return () => setTitle(''); }, [setTitle]);
-  return (
-    <div className="pa-stack dn" data-page="all-set" data-tour="end">
-      <div className="dn-h"><span className="dn-i" aria-hidden="true"><Icon icon="Check" size={30} /></span><h2 className="big-t" ref={head} tabIndex={-1}>{T.end.title}</h2><p className="lead">{n === 2 ? T.end.line : n ? T.end.one : T.end.none}</p></div>
-      {n > 0 && <Card as="section" className="pa-sec" aria-label={T.end.now}><ul className="pa-list">{alerts && <AlertsRow ios={ios} />}{home && <HomeScreenRow />}</ul></Card>}
-      <div className="stackb"><Button size="lg" full onClick={() => goApp('/', { replace: true })} data-action="tour-done">{T.end.done}</Button></div>
-    </div>
   );
 }
 
