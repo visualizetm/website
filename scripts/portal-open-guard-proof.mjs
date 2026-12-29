@@ -29,7 +29,7 @@ const CUTS = {
     [OPEN, "['hi', 'you', 'place', 'in', 'mark', 'ink'].forEach(", "[].forEach("]] },
   'other-tab-deaf': { what: 'a tab that does not hear Sign out in another one', only: 'frame', flag: /the other one goes to Sign in and puts nothing back/, edits: [
     ['src/clientapp/ClientApp.jsx', 'useEffect(() => onFrameChange(() => loadMe()), [loadMe]);', 'useEffect(() => onFrameChange(() => {}), []);']] },
-  'second-try': { what: 'Try again handing out the answer that failed', only: 'reads', flag: /one Try again is enough/, edits: [
+  'second-try': { what: 'Try again handing out the answer that failed', only: 'waits', flag: /one Try again is enough/, edits: [
     ['src/clientapp/ClientApp.jsx', 'if (!r.ok) { dropEarly(); setFailed(true);', 'if (!r.ok) { setFailed(true);']] },
   'file-gone-silent': { what: "a skeleton for ever when the app's file did not come", only: 'files', flag: /the app's file did not come: it says so/, edits: [
     ['src/main.jsx', "document.documentElement.dataset.vzApp = 'late';", '']] },

@@ -195,7 +195,6 @@ function Portal({ api = '/api/portal', base = '', root = base, hasMain = false, 
   /* A payment landed since their last visit: thank them as the answer that says so arrives, never from the kept copy on the way
      back (the server moved its stamp on this read, so it says it once). When they paid from the Pay sheet, its Done screen says it. */
   const thank = useCallback((d) => { if (d?.paid && !memo('paid').get('ready')) toast.success(C.paidThanks); }, [toast]);
-  const fresh = useRef(false); // the door has just answered, and what this device keeps is not written from that answer yet
   useEffect(() => {
     if (!known) return undefined;
     let live = true;
@@ -206,7 +205,7 @@ function Portal({ api = '/api/portal', base = '', root = base, hasMain = false, 
       if (r.status === 401) { signedOff(); return; }
       if (r.status === 404) { LAST.delete(api); setState('expired'); return; }
       if (!r.ok) { if (!had) setState('failed'); return; }
-      const d = r.data; fresh.current = true; if (!readOnly) LAST.set(api, d); LAST_AT.set(api, new Date().toISOString()); setData(d); setState('ready'); thank(d);
+      const d = r.data; if (!readOnly) LAST.set(api, d); LAST_AT.set(api, new Date().toISOString()); setData(d); setState('ready'); thank(d);
     });
     return () => { live = false; };
   }, [api, gen, known, signedOff, thank, readOnly]);
@@ -404,9 +403,10 @@ function Portal({ api = '/api/portal', base = '', root = base, hasMain = false, 
      again never puts back what Sign out in another one cleared. */
   const notWelcomed = !!data?.tour && !data.tour.started && !MET.has('yes');
   const keep = known && !readOnly && state === 'ready' && !!data && !bizId && !notWelcomed;
+  const wrote = useRef(null);
   useEffect(() => {
-    if (!keep || !fresh.current) return;
-    fresh.current = false;
+    if (!keep || wrote.current === data) return;
+    wrote.current = data;
     keepFrame(frameOf({ first: client.firstName || client.business, place: placeName, initials: place.look?.initials, color: place.look?.color, brand, main: atMain, own: !!data.account?.greet, tabs }));
   });
   /* The welcome in front of Home (src/clientapp/open.js): the same hello, its one line once the answer is in, and free to go as soon
