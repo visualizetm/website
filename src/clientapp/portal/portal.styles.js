@@ -47,9 +47,7 @@ export const portalStyles = `
   .pa-num { font-variant-numeric: tabular-nums; }
   .pa-url { overflow-wrap: anywhere; color: var(--v-text); }
   .pa-actions { display: flex; flex-wrap: wrap; gap: var(--v-space-2); }
-  /* The call card (portal UX fixes): Join waits with its note under it until ten minutes before; Message me sits on its own line. */
-  .pa-join-wait { display: inline-flex; flex-direction: column; align-items: flex-start; gap: var(--v-space-1); }
-  .pa-actions .pa-another { flex-basis: 100%; justify-content: flex-start; padding-left: 0; padding-right: 0; }
+  /* Actions and lists inside a card. */
   .pa-actions > * { min-height: var(--v-tap); }
   .pa-list { list-style: none; margin: 0; padding: 0; display: grid; }
   .pa-list > li + li { border-top: 1px solid var(--v-border); }
@@ -63,23 +61,10 @@ export const portalStyles = `
   .pa-row-text { flex: 1 1 auto; min-width: 0; display: grid; gap: 2px; }
   .pa-row-title { font-size: var(--v-text-md); line-height: var(--v-lh-md); font-weight: var(--v-weight-medium); overflow-wrap: anywhere; }
   .pa-row-line { font-size: var(--v-text-sm); line-height: var(--v-lh-sm); color: var(--v-text-2); }
-  .pa-tag { flex: 0 0 auto; font-size: var(--v-text-xs); line-height: var(--v-lh-xs); color: var(--v-text-2); }
-
-  /* Next up from you. */
-  .pa-next { display: flex; align-items: center; gap: var(--v-space-3); padding: var(--v-space-3) 0; }
-  .pa-next-text { flex: 1 1 auto; min-width: 0; display: grid; gap: 2px; }
-  .pa-next-title { font-size: var(--v-text-sm); line-height: var(--v-lh-sm); font-weight: var(--v-weight-semibold); overflow-wrap: anywhere; }
-  .pa-next-btn { flex: 0 0 auto; }
 
   /* Your project: the whole card opens Project; the bar is done white, now red, the rest dim. */
   .pa-proj-btn { border: 0; background: transparent; cursor: pointer; }
-  .pa-proj-name { margin: 0; font-size: var(--v-text-sm); line-height: var(--v-lh-sm); color: var(--v-text-2); }
   .pa-proj-now { margin: 0; display: flex; justify-content: space-between; gap: var(--v-space-3); font-size: var(--v-text-sm); line-height: var(--v-lh-sm); font-weight: var(--v-weight-medium); }
-
-  /* Quick actions: two tiles. */
-  .pa-quick { display: grid; grid-template-columns: 1fr 1fr; gap: var(--v-space-3); }
-  .pa-quick-i { display: grid; justify-items: start; gap: var(--v-space-2); padding: var(--v-space-4); min-height: 88px; font-weight: var(--v-weight-semibold); font-size: var(--v-text-sm); color: var(--v-text); }
-  .pa-quick-i svg { color: var(--v-red-highlight); }
 
   /* From Rob. */
   .pa-feed { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--v-space-3); }
@@ -89,9 +74,6 @@ export const portalStyles = `
   .pa-feed-at { font-size: var(--v-text-xs); line-height: var(--v-lh-xs); color: var(--v-text-2); white-space: nowrap; font-variant-numeric: tabular-nums; }
 
   /* Project: approvals, the stage list, the checklist. */
-  .pa-appr-list { display: grid; gap: var(--v-space-4); }
-  .pa-appr { display: grid; gap: var(--v-space-3); }
-  .pa-appr-label { margin: 0; font-weight: var(--v-weight-semibold); font-size: var(--v-text-sm); line-height: var(--v-lh-sm); }
   .pa-art { display: block; width: 100%; border-radius: var(--v-radius-md); overflow: hidden; background: var(--v-surface-2); }
   .pa-art { margin: 0; }
   .pa-stack > .v-stagger-item:empty { display: none; }
@@ -140,19 +122,10 @@ export const portalStyles = `
   /* Files: folders, the brand kit. */
   .pa-swatch-chip { height: 40px; border-radius: var(--v-radius-sm); background: var(--pa-swatch); border: 1px solid var(--v-border); }
   .pa-swatch-hex { font-size: var(--v-text-xs); line-height: var(--v-lh-xs); font-variant-numeric: tabular-nums; }
-  .pa-brand { display: grid; gap: var(--v-space-3); }
 
   /* You. */
-  .pa-stars { display: flex; gap: var(--v-space-1); }
-  .pa-star { width: var(--v-tap); height: var(--v-tap); display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: var(--v-radius-md); background: transparent; color: var(--v-text-3); cursor: pointer; }
-  .pa-star.is-on { color: var(--v-red-highlight); }
-  .pa-star.is-on svg { fill: currentColor; }
-  .pa-star:focus-visible { outline: 2px solid var(--v-border-focus); outline-offset: 2px; }
   .pa-pick { display: flex; align-items: center; gap: var(--v-space-3); padding: var(--v-space-2) 0; }
   .pa-pick .pa-row-text { flex: 1 1 auto; }
-  .pa-pick > .pa-qty, .pa-pick .pa-qty { flex: 0 0 96px; width: 96px; min-width: 0; }
-  .pa-confirm { display: grid; gap: var(--v-space-3); }
-  .pa-signout { justify-self: center; min-height: var(--v-tap); color: var(--v-text-2); }
 
   /* The sheets. */
   .pa-sheet .v-sheet-body { display: grid; gap: var(--v-space-3); align-content: start; }
@@ -210,10 +183,6 @@ export const portalStyles = `
   .pa-cardblock { display: grid; gap: var(--v-space-4); }
   .pa-cardblock:empty { display: none; }
   .pa-cardblock > .pa-stack:empty { display: none; }
-  /* Needs you: the most urgent on top with its business and one full width verb, the rest as rows. */
-  .pa-need-top { display: grid; gap: var(--v-space-3); padding: var(--v-space-3); border-radius: var(--v-radius-md); background: var(--v-surface-2); }
-  .pa-need-head { display: flex; align-items: center; gap: var(--v-space-3); }
-  .pa-need-title { font-size: var(--v-text-md); line-height: var(--v-lh-md); font-weight: var(--v-weight-semibold); overflow-wrap: anywhere; }
   /* Businesses: one card each, the deciding pill in the same top right spot on every card. */
   .pa-bizs { display: grid; gap: var(--v-space-3); }
   .pa-bizlist { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--v-space-3); }

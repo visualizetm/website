@@ -189,12 +189,10 @@ export const CLIENT_COPY = {
       answered: (a, t) => `${a} of ${t} answered`,
     },
     tasks: {
-      rowTitle: 'Your tasks',
       rowLine: (left, total) => (total ? (left ? `${left} left` : 'All done') : 'Nothing on your list yet'),
       mine: 'Your list',
       left: (n) => `${n} left`,
       mineEmpty: 'Nothing on your list.',
-      robHeading: 'What Rob is on',
       youAdded: 'You added this',
       states: { next: 'Up next', progress: 'In progress', done: 'Done' },
       add: 'Add a task',
@@ -257,11 +255,8 @@ export const CLIENT_COPY = {
       copied: 'Copied. Paste it into the review on Google.', notCopied: 'Opening Google. Type your words in there.',
     },
     portal: {
-      allSet: "You're all set", allSetLine: "Nothing needs you right now. I'll put it here the moment something does.",
       projectEmpty: 'No project on the go',
-      moneyEmpty: 'Nothing to pay',
       filesEmpty: 'No files yet',
-      feedEmpty: "Nothing new from me yet. I'll post here as things move.",
       failed: 'That did not load', failedLine: 'Check the connection and try again.',
       expired: 'This link expired.', expiredLine: "Message me and I'll send you a new one.",
       hidden: "This one isn't showing right now.", hiddenLine: 'Everything else is on Home.',
@@ -269,7 +264,6 @@ export const CLIENT_COPY = {
       paidThanks: 'Paid, thank you.',
       postsLine: (n) => (n === 1 ? '1 post needs your yes.' : `${n} posts need your yes.`),
       oneMessage: 'Put every change in this one message.',
-      bookLine: 'Pick a time. I confirm it, then Google emails you the invite with the Meet link.',
       requested: (when) => `You asked for ${when}. I'll confirm it and Google emails you the invite.`,
       zelleNote: (short, kind) => `Put "${short} ${kind}" in the note so I can match it.`, copyAmount: 'Copy amount',
       anotherTime: 'Need another time? Message me', anotherTimeText: 'Could we find another time for our call? ',
@@ -280,12 +274,12 @@ export const CLIENT_COPY = {
       /* The portal builder: the Main portal, a business portal, its blocks and the pay sheet. */
       caughtUp: "You're all caught up.",
       needsYou: 'Needs you', businesses: 'Your businesses',
-      forYou: 'For you', working: 'What I am working on', projects: 'Your projects',
+      working: 'What I am working on', projects: 'Your projects',
       payCard: 'Pay with card or Apple Pay', payOther: 'For Zelle, Cash App or Venmo, I mark it paid as soon as it lands.',
       tickedUndo: (t) => `Done: ${t}.`, untickedUndo: (t) => `Not done: ${t}.`,
-      formStart: 'Start', formKeep: 'Keep going', formView: 'View what you sent', formHow: 'How far you are',
+      formView: 'View what you sent',
       /* Collected and Let your team add some (portal fixes, M4): a collect form's answers and its share link, on her form block. */
-      collected: 'Collected', fromTeam: (n) => `${n} from your team`, fromYou: 'from you', fromWho: (who) => `from ${who}`, addYourself: 'Add one yourself',
+      collected: 'Collected', fromTeam: (n) => `${n} from your team`, fromYou: 'from you', fromWho: (who) => `from ${who}`,
       collectedNone: 'Nothing yet. Add the first one yourself, or let your team add some.',
       shareTitle: 'Let your team add some', shareOn: 'Team link on', shareLine: 'Anyone with the link and the PIN can add one. They never see the others.',
       shareLink: 'Team link', sharePin: 'PIN', copyOnly: 'Copy', linkCopied: 'Link copied.', pinShow: 'Show', pinHide: 'Hide', pinHidden: 'Hidden',
@@ -298,14 +292,13 @@ export const CLIENT_COPY = {
       /* The dashboard Home (portal revamp 2): the hero's count, the cards' words, urgency in words. */
       needsCount: (n) => (n === 1 ? 'thing needs you' : 'things need you'),
       pastDue: 'Past due', dueOn: (date) => `Due ${date}`,
-      listTitle: 'Your list', listOpen: 'Open your list', listDone: 'All done.',
       joinWith: (what) => `Join with ${what}`, askTime: 'Ask for a time',
-      moneyTitle: 'Money', openMoney: 'Open Money', openProject: 'Open Project',
-      paidOf: (total) => (total ? `paid of ${total}` : 'paid'), dueWord: 'due', dueAmount: (amt) => `${amt} due`, nothingDue: 'Nothing due right now',
+      openProject: 'Open Project',
+      paidOf: (total) => (total ? `paid of ${total}` : 'paid'),
       bizNeeds: (n) => (n > 0 ? `${n} thing${n === 1 ? '' : 's'} for you` : 'All caught up'),
     },
     /* Rob's read only preview on the admin host (this line speaks to Rob). */
-    preview: { note: 'Preview as the client. Nothing here changes anything.', writeCard: 'They answer this from their panel. The buttons are hidden in this preview.', signIn: 'Sign in to the CRM to see the preview.',
+    preview: { note: 'Preview as the client. Nothing here changes anything.', signIn: 'Sign in to the CRM to see the preview.',
       /* Preview exact job: the frame page's bar (Rob's words) and the toast a write control shows in the preview. */
       device: 'Device', devices: { phone: 'Phone 390', tablet: 'Tablet 768', computer: 'Computer 1440' }, portal: 'Portal', mainPortal: 'Main', tab: 'Tab', reload: 'Reload',
       build: 'Build', readAt: (t) => `Read at ${t}`, shownAt: (n) => `Shown at ${n}%`, frameTitle: (n) => `${n}'s app as they see it`, frameLabel: 'Preview', stuck: 'The preview could not load.', openTab: 'Open it in a new tab',
@@ -349,7 +342,7 @@ export const CLIENT_COPY = {
     share: {
       notOpen: "This link isn't open", notOpenLine: 'Ask whoever sent it for a new link.',
       full: 'This form is full.', fullLine: 'Thank you. It has all the answers it can take.',
-      shared: (who) => `${who || 'Someone'} shared this with you.`, enterPin: 'Enter the PIN they sent you.',
+      shared: (who) => `${who || 'Someone'} shared this with you.`,
       /* Portal UX fixes: who is collecting what, and how long it takes, above the PIN; who to ask under it. */
       collecting: (who, biz, what, mins) => `${who && biz ? `${who} at ${biz}` : who || biz || 'Someone'} is collecting ${what}.${mins ? ` It takes about ${mins} minute${mins === 1 ? '' : 's'}.` : ''}`,
       pinFrom: (who) => `Enter the PIN ${who || 'they'} sent you.`, noPin: (who) => `No PIN? Ask ${who || 'whoever sent the link'} for it.`,

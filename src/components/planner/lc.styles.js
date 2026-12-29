@@ -19,7 +19,6 @@ export const lcStyles = `
   .pl-sdot { display: inline-block; flex: 0 0 auto; width: 10px; height: 10px; border-radius: 50%; background: var(--v-text-3); }
   .pl-sdot--needs { background: var(--v-red); }
   .pl-sdot--approved { background: var(--v-status-booked-solid); }
-  .pl-sdot--done { background: var(--v-text-3); }
   .pl-fromrob-who { font-weight: var(--v-weight-semibold); color: var(--v-text); }
   .pl-calhead { display: flex; align-items: center; gap: var(--v-space-2); }
   .pl-calhead .pl-monthbar { flex: 1; min-width: 0; }

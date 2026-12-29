@@ -15,7 +15,6 @@ export const pagesStyles = `
   .pa-root .pa-trow { min-height: 52px; }
   .pa-root .pa-trow .pa-row-icon { width: 36px; height: 36px; border-radius: 12px; background: var(--v-surface-2); color: var(--v-text-2); display: inline-grid; place-items: center; }
   .pa-root [data-page] .pa-row-line { color: var(--v-text-2); }
-  .pa-root [data-page] .pa-tag { font-weight: var(--v-weight-medium); }
   .pa-root .pa-late { color: var(--v-status-danger-text); }
   .pa-root [data-page] .pa-url { font-variant-numeric: tabular-nums slashed-zero; }
 
@@ -51,20 +50,11 @@ export const pagesStyles = `
   .pa-root [data-page] .pa-check-box { width: 22px; height: 22px; border-radius: 7px; }
   /* Needs your OK: the artwork on the raised surface, rounded to match the cards inside a card. */
   .pa-root [data-page] .pa-art { border-radius: 16px; background: var(--v-surface-2); }
-  .pa-root [data-page] .pa-appr-label { font-size: var(--v-text-md); line-height: var(--v-lh-md); overflow-wrap: anywhere; }
 
-  /* Money: Paid and Due now, one column, then two side by side from 1024. */
-  .pa-mtop { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--v-space-4); }
-  @media (max-width: 767px) { .pa-mtop { gap: 14px; } }
-  @media (min-width: 1024px) { .pa-mtop { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; } }
-  .pa-mtop > .pa-sec { align-content: start; }
-  .pa-root .pa-mtop .pa-money { overflow-wrap: anywhere; white-space: normal; }
   /* Payments: one row per invoice. The tile, the name over its due day, the amount over its state at the right, and Pay. Under
      480px Pay drops under the amount on its own line, so nothing is squeezed and nothing scrolls sideways. */
   .pa-root .pa-inv { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: var(--v-space-2) var(--v-space-3); min-height: 52px; padding: var(--v-space-3) 0; }
   .pa-root .pa-inv .pa-row-end { margin-left: 0; }
-  .pa-root .pa-inv .pa-tag.is-paid { color: var(--v-status-booked-text); }
-  .pa-root .pa-inv .pa-tag.is-past-due { color: var(--v-status-danger-text); font-weight: var(--v-weight-semibold); }
   @media (max-width: 479px) {
     .pa-root .pa-inv { grid-template-columns: auto minmax(0, 1fr) auto; }
     .pa-root .pa-inv .pa-inv-pay { grid-column: 2 / -1; justify-self: end; }
@@ -73,16 +63,7 @@ export const pagesStyles = `
   .pa-root .pa-plan > .v-btn { justify-self: start; }
   @media (min-width: 480px) { .pa-root .pa-plan { grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--v-space-3); } }
 
-  /* A filter on these pages: the dashboard's segmented control, wrapping onto a second line rather than scrolling sideways. */
-  .pa-root .pa-filter.v-seg { display: flex; flex-wrap: wrap; justify-content: flex-start; overflow: visible; width: fit-content; max-width: 100%; border-radius: 24px; }
-  .pa-root .pa-filter .v-seg-opt { flex: 0 0 auto; padding: 0 var(--v-space-4); font-weight: var(--v-weight-semibold); }
-  .pa-root .pa-filter .v-seg-n { font-variant-numeric: tabular-nums slashed-zero; }
-
   /* Files: the locked line with its Pay, then the rows. A row is the tile, the name over its meta, and at most one button. */
-  .pa-flock { display: flex; flex-wrap: wrap; align-items: center; gap: var(--v-space-3); padding: var(--v-space-3); border-radius: 16px; background: var(--v-surface-2); }
-  .pa-flock .pa-ftile { background: var(--v-surface-3); }
-  .pa-flock > .pa-row-text { flex: 1 1 160px; }
-  @media (max-width: 479px) { .pa-flock > .v-btn { flex: 1 1 100%; } }
   .pa-frow { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--v-space-3); min-height: 52px; padding: var(--v-space-2) 0; }
   .pa-root .pa-soon:disabled { opacity: 0.5; cursor: default; }
 

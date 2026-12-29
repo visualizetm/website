@@ -16,14 +16,12 @@ import { skelCss } from '../skelShapes';
 
 export const homeStyles = `
   .pa-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--v-space-4); }
-  .pa-lead-grid { margin-bottom: var(--v-space-4); }
-  .pa-lead-grid:not(:has(> .pa-gi:not(:empty))) { display: none; }
   .pa-gi { min-width: 0; display: flex; flex-direction: column; gap: var(--v-space-4); }
   .pa-gi > * { min-width: 0; }
   .pa-gi > .pa-tip { margin-bottom: calc(var(--v-space-3) * -1); } /* a tip hugs the block under it */
   /* A block that draws nothing leaves no cell behind: no wrapper, a tip alone, an empty card block. */
   .pa-gi:empty, .pa-gi:has(> .pa-tip:only-child), .pa-gi:has(> .pa-cardblock:empty), .pa-gi:has(> .pa-cardblock > .pa-stack:only-child:empty) { display: none; }
-  @media (max-width: 767px) { .pa-grid, .pa-gi { gap: 14px; } .pa-lead-grid { margin-bottom: 14px; } }
+  @media (max-width: 767px) { .pa-grid, .pa-gi { gap: 14px; } }
 
   /* Every card shares the 20px inner edge, its content from the top. */
   .pa-grid .pa-sec { align-content: start; }
@@ -32,11 +30,6 @@ export const homeStyles = `
   .pa-hero { overflow: hidden; }
   .pa-root .v-card.pa-hero { background: var(--v-surface-2); } /* raised one step above the other cards */
   .pa-hero::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 4px; background: var(--pa-accent); }
-  .pa-hero-eyebrow { margin: 0; font-size: var(--v-text-sm); line-height: var(--v-lh-sm); font-weight: var(--v-weight-semibold); color: var(--v-text-2); }
-  .pa-hero-count { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--v-space-2); font-size: var(--v-text-lg); line-height: var(--v-lh-lg); font-weight: var(--v-weight-semibold); color: var(--v-text); }
-  .pa-hero .pa-count.pa-hero-n { min-width: 0; height: auto; padding: 0; border-radius: 0; background: none; color: inherit; text-align: left;
-    font-family: var(--v-font-display); font-size: calc(var(--v-text-2xl) * 1.8333); line-height: calc(var(--v-lh-2xl) * 1.6); font-weight: var(--v-weight-bold); letter-spacing: -0.02em; font-variant-numeric: tabular-nums slashed-zero; }
-  .pa-hero .pa-need-top { padding: 0; border-radius: 0; background: none; }
   /* Urgency is in the words (Past due); the colour only backs it up. */
   .pa-root .is-late, .pa-sheet .is-late { color: var(--v-status-danger-text); font-weight: var(--v-weight-semibold); }
   /* The next call: the date and time big, what it runs on under it. */

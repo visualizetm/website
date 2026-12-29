@@ -2,7 +2,6 @@
  * .lay-root (or the preview's own) with data-v-type="crm". Every target 44px or taller; motion through --v-dur and --v-ease,
  * which the kit sets to zero under Reduce motion. */
 export const formStyles = `
-  .fm-clamp { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
   .fm-home-error { padding: 0; }
 
   /* The form: the head, the groups, the questions, the foot. */
