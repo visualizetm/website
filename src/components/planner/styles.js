@@ -106,7 +106,7 @@ export const plannerStyles = `
   .pl-seg-opt { display: inline-flex; align-items: center; justify-content: center; gap: var(--v-space-1); min-height: var(--v-tap); min-width: var(--v-tap); padding: 0 var(--v-space-3); border: 0; border-radius: var(--v-radius-pill); background: transparent; color: var(--v-text-3); font-family: var(--v-font-body); font-size: var(--v-text-sm); font-weight: var(--v-weight-bold); cursor: pointer; white-space: nowrap; transition: background var(--v-dur-fast) var(--v-ease-out), color var(--v-dur-fast) var(--v-ease-out); }
   .pl-seg-opt:hover { color: var(--v-text); }
   .pl-seg-opt.is-on { background: var(--v-surface-3); color: var(--v-text); }
-  .pl-seg-n { font-weight: var(--v-weight-medium); font-variant-numeric: tabular-nums; opacity: 0.75; }
+  .pl-seg-n { font-weight: var(--v-weight-medium); font-variant-numeric: tabular-nums; }
 
   /* Chips (a post or a video). */
   .pl-chips { display: flex; flex-wrap: wrap; gap: var(--v-space-2); }

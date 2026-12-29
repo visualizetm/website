@@ -53,7 +53,7 @@ export default function CalendarView({ items, month, monthState = 'ready', today
                     {rows.length > 0 && <ul className="pl-flat" data-list="rows">{rows.map(i => <CalRow key={i.id} item={i} today={today} onOpen={onOpen} />)}</ul>}
                     {earlier.length > 0 && (
                       <section className="pl-sec" aria-labelledby="pl-cal-earlier">
-                        <h3 className="pl-label" id="pl-cal-earlier">{K.earlier}</h3>
+                        <h2 className="pl-label" id="pl-cal-earlier">{K.earlier}</h2>
                         <ul className="pl-flat">{earlier.map(i => <CalRow key={i.id} item={i} today={today} onOpen={onOpen} />)}</ul>
                       </section>
                     )}
