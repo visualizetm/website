@@ -3,19 +3,20 @@
 Read this before touching the portal. Prompt 1 built the shell; prompts 2 to
 4 add cards by adding registry entries and nothing else. The client app job
 moved it to app.visualizeclients.com behind the client's code, and the
-portal revamp (below, "The app") redrew it as an app; the registry, the
-doors and the gates are unchanged.
+portal revamp (below, "The app") redrew it as an app; the registry and the
+gates are unchanged. What each screen does and how it behaves is
+docs/portal-approved/SPEC.md and docs/CLIENT-APP-UX.md; where each part
+lives is docs/PORTAL-NEXT-DECISIONS.md.
 
 ## The product
 
-One link per client, `https://visualizestudio.org/c/<token>`. It opens a
-home screen of cards. Each card is a module. A module has three states on
+One link per client, `https://app.visualizeclients.com/c/<token>`, which sets
+their code; after that they sign in with it. Each card is a module. A module has three states on
 the CRM side: Off, On, Auto. Auto is the default and means render only when
 there is something to show. A new client sees two or three cards; a Growth
 retainer client sees many. An empty card never renders; the home never shows
-a placeholder, a coming soon or a fake item. The client never logs in: the
-token is the key. An optional four digit PIN per client (off by default)
-gates only the cards flagged sensitive; the device remembers it for 30 days.
+a placeholder, a coming soon or a fake item. The old PIN per client is not
+asked any more: a signed in session counts as unlocked.
 
 ## The data
 
@@ -90,9 +91,10 @@ PIN they come as their title only until the device unlocks.
 
 ## Auto rules (prompt 3)
 
-The token pages as cards: each links to its page with that page's own
-token (never a new one) plus `?from=portal` and nothing else. The page's
-own door (the planner, concepts and review GETs) answers `back`, the
+The token pages as cards: concepts and the review link open their page with
+that page's own token (never a new one) plus `?from=portal` and nothing
+else. The planner is a page of the portal, so its card's url is `/posts` with
+no token. The other pages' own door answers `back`, the
 owning client's portal path resolved on the server from its portal.token;
 the shared client bar (src/components/ClientPageChrome.jsx,
 `portalBackHref(search, back)`) shows one Back to your portal chip only
@@ -103,7 +105,7 @@ portal message, and the guard proof cuts it).
 
 | Module | Shows when |
 |---|---|
-| planner | lead.planner.enabled with its token: this week's posts (the studio's Monday to Sunday), how many are in review, the ads live |
+| planner | lead.planner.enabled with its token: this week's posts (the studio's Monday to Sunday), how many are in review, the ads live; the same rule puts Posts in the menu |
 | concepts | the newest concept set with a token that is sent or later and not archived: its state (Waiting on you, Changes requested, Approved), the first direction's first image; an approved set sinks below the documents (`_order`) |
 | review | the newest non retainer project has deliveredAt, reviews.visualize.token exists, and no pending or approved testimonial yet |
 | their_reviews | reviews.nfcCard or a Google review link: the link with Copy, its QR (the shared encoder drawn on the page), the count line ("19 reviews, up 7 since we started" only when the diff is positive). Never the Visualize review |
@@ -124,10 +126,8 @@ the records: `{ posts, sets, todayKey, meeting }`. A resolve may return
 | referral | any delivered non retainer project: the link with the code (the published showcase slug, else the first ten characters of the portal token), Copy and Share |
 | notifications | always offered: one switch for web push on this device; the page hides it on a browser without a service worker, PushManager or Notification |
 
-The empty home: when nothing but the always offered cards (home, contact,
-book, notifications) rendered, the page shows one card, Nothing needs you
-right now, with the contact buttons, and nothing else (`homeIsEmpty` in
-src/lib/portal.js; regression 26d). The shell paints at once and the cards
+With nothing waiting, Home says You're all caught up and what I am on now,
+only when there is a real current step. The shell paints at once and the cards
 stream in behind a skeleton; a repeat visit in the same session paints the
 last payload from memory and reads again; offline, a quiet line says
 "You're offline, showing what I had" over the cards it has. A costly
@@ -175,7 +175,8 @@ behind the shared limiter, every request value cast):
 | POST approve `{ id, decision, note }` | answers one pending approval on this record; a task and a push to Rob | 20 an hour (rate:papp) |
 | POST reorder `{ items: [{ id, qty }], note }` | one Print Order (status new, source client), a task, a push to Rob | 5 a day (rate:prdr) |
 | POST site_change `{ text, image }` | a task with the note and the picture link, a line in portal.siteChanges, a push to Rob | 10 a day (rate:psite) |
-| POST push_on `{ subscription }` / push_off `{ endpoint }` | this device's row (role client, leadId) saved or removed; the device count on the record | 10 a day (rate:ppsh) |
+| POST push_on `{ subscription }` / push_off `{ endpoint }` | this device's row (role client, the account's home lead) saved or removed; the device count on the record | 10 a day (rate:ppsh) |
+| POST tour `{ step }`, `{ finish: true }` or `{ skip: true }` | the walkthrough's memory, once an account, on the home lead: `portal.tour`, fixed step ids, `$set` only, nothing after finishedAt; it pushes nothing and logs nothing | 120 an hour (rate:ptour) |
 | POST tap `{ card }` | one tap event in the activity ring (a registry id only) | 120 an hour (rate:ptap) |
 | GET `?view=times` (portal revamp) | `{ slots }`: Rob's open start times (api/_lib/openTimes.js), nothing else: never a title, a source or another client's data | 60 an hour (rate:ptimes) |
 | POST message `{ text }` | 1 to 1000 characters, tags stripped, into portal.messages (the last fifty, `$push` with `$slice`); a task "Reply to <business>" on the Portal list and a push | 20 a day (rate:pmsg) |
@@ -197,16 +198,20 @@ client's leadId; `sendPush` (Rob's) reads rows without that role and
 api/_lib/clientPush.js: the keys that can earn one (an open client task,
 a pending approval, the files project once paid in full, a sent unpaid
 invoice) are diffed against portal.pushSeen; anything new earns one push
-with everything new in one message, never more than one per client per
-six hours (portal.lastClientPushAt). The tick runs after the writes that
+with everything new in one message, never more than one per business per
+six hours (portal.lastClientPushAt). The devices are the account's home
+lead's, so a linked business rings them too and opens its own page (/b/:id);
+a business they cannot see pushes nothing. The tick runs after the writes that
 can add a key (the lead route on checklists or portal, the project route
 on deliverables, invoices, stage or delivery, the invoice email, a Stripe
-payment) and the reminders cron sweeps every client with a device. The
+payment) and the reminders cron sweeps every client with a device, never
+between 9 PM and 8 AM New York. The
 CRM's Portal card shows a bell when a client has a device.
 
-## The card order on the home
+## The card order
 
-Encoded as each module's `order` (home is always first): needs_you 10,
+Encoded as each module's `order`, for a page that draws several cards (Home
+picks its own, below): needs_you 10,
 pay 20, plan 25, approvals 30, concepts 40 (an approved set 155), planner
 50, progress 60, revisions 70, meetings 80, site_changes 85, files 90,
 reorder 95, brand_kit 100, review 110, their_reviews 120, referral 125,
@@ -275,65 +280,67 @@ shell read the registry.
 
 ## The app (portal revamp)
 
-The page the client opens is src/clientapp/portal/ (PortalApp.jsx, the
-shell; Home.jsx, Project.jsx, Money.jsx, Files.jsx, You.jsx, the screens;
-sheets.jsx, the four sheets; parts.jsx, the shared pieces; portal.styles.js,
-tokens only). It is dark only, in the CRM's look and type: the --v tokens
-under its own `.lay-root` with `data-v-type="crm"`, a 480px column on a
-computer. The old page, src/pages/Portal.jsx, is gone.
+The page the client opens is src/clientapp/portal/: PortalApp.jsx is the one
+shell, routes.js every path, Home, Project, Money, Files and You the pages,
+screens/ what opens over them, sheets.jsx the sheets; tokens only. It is dark
+only, in the CRM's look and type: the --v tokens under its own `.lay-root`
+with `data-v-type="crm"`.
 
-- Four tabs in the glass pill, Home, Project, Money and Files, each a path
-  (/, /project, /money, /files) and a root in `portalParentOf`
-  (src/shell/backTree.js); You (/you) is a sub screen of Home, Settings backs
-  to You, a sheet is never an entry. The red Fab is Message Rob on every tab.
-- Tabs only group resolved cards: `cardsByTab` over `CARD_TAB`
-  (src/lib/portalApp.js). `portalCards()` stays the one source; nothing on a
-  screen decides whether a card exists.
-- Home: the client mark, the business and a person button to You; Hi and the
-  first name at 30px and one status line; Next up from you (`nextUpFrom`:
-  an approval opens Project, an open invoice opens the Pay sheet, a needs_you
-  task its link), You're all set with Open your files and Leave a review
-  when nothing is due and the work is delivered; Your project (the segmented
-  bar, Now, the percent); Your next call (Join, the waiting request line, Book
-  a call); the quick actions Pay and Ask for a change; the planner line; From
-  Rob, the last five events from `portalFeed`.
-- `portalFeed` (the registry) builds the feed on read from stamped fields
+- **The pages** are Home, Posts, Project, Money and Files in the glass pill
+  (/, /posts, /project, /money, /files); on a page Rob built his own tabs, with
+  Posts second. Posts draws only when that business's planner is on and not
+  switched off, and it is never a layout tab. The red round button is Message
+  Rob on every page. You (/you) opens from the round mark.
+- **Everything else opens over a page**, focused: Back and a title, no menu,
+  the screen's buttons in a bar at the bottom. Over Home: /needs, /approve/:id,
+  /task/:id, /ask/:id, /call, /updates, /forms/:id. Over Posts: a review, a
+  post and Your ideas. Under You: Alerts, Order more prints, Refer someone,
+  Leave a review, Settings. /tasks is the old name of /needs.
+- **Home** is where things stand and the next thing: the greeting and one line
+  ("5 things need you."), one card for the first item with its reason or due
+  date and one filled button, "4 more things" to the list, at most three small
+  cards with no buttons in them (`homeCards`: the project's step, a call within
+  seven days, posts going out this week, a payment that is not already the
+  next thing), then Latest from me and See all. No form, ask, review box or
+  row of quick buttons is on Home. A call is the next thing only from ten
+  minutes before it.
+- **Needs you** (/needs) is the one list of what I need, in the one order
+  (`orderNeeds`, src/shared/portalNeeds.js and its mirror): late first, then the
+  soonest due, then posts and approvals, then the rest, the review last. Posts
+  are one row a business. Under it Your tasks, their own list, with Add a task,
+  and the tasks Rob shares, read only.
+- **Project**: where we are (each stage opens its line), Your requests, what
+  you get, the website, then Things you approved and Your answers, closed.
+  **Money**: what is owed and Pay once, the plan, what is paid, what renews.
+  **Files**: the newest, the folders closed, the brand kit. There is no client
+  side "I paid" control and no receipt.
+- **After approve, pay or send** a Done screen says what happened and what is
+  next. A final approval asks once more, a post does not.
+- `portalFeed` (the registry) builds the updates on read from stamped fields
   only: createdAt, a revision round's at, deliveredAt, a paid line's paidAt,
   an approval's requestedAt and respondedAt. There is no feed collection and
-  no invented event; a stage change and a ticked deliverable carry no stamp
-  and are not events.
-- Project: Needs your OK (the artwork through safeHref, Front and Back when
-  the approval has a back image, Approve and Ask for a change, both the
-  approve door), Where we are, Revisions ("{used} of {max} rounds used"),
-  What you get (`included`: label and done, never a file link), Your website.
-- Money: the invoices card (paid of the total, a bar, one line, rows keyed by
-  their place, Pay on an open row), the plan, the retainer and After launch
-  (the plans from src/shared/pricing.js, Ask about this). No Receipt: no
-  receipt link is stored anywhere. There is no client side "I paid" control.
-- Files: locked until paid in full (the folder names show Locked), the brand
-  kit (a swatch copies its hex, Save your logo through src/lib/share.js),
-  documents as rows.
-- You: How did I do? (the review action), Alerts (the push doors), the
-  reorder, the referral, Add to Home Screen once, Settings, Sign out.
-- Sheets: Message Rob (the message action, Text me and Email me), Ask for a
-  change (the approval's name, Website, Something else: an approval goes to
-  approve with its reason, Website to site_change when the plan has it, else
-  message), Book a call (the open times, Ask for this time, Calendly as the
-  fallback), Pay (Card or Apple Pay, Zelle, Cash App, Venmo with Copy).
+  no invented event.
+- **Alerts** (under You) turns this phone on or off through the portal's door
+  and holds the planner's three switches, once per business that has posts,
+  through the planner's door. It is the only place they show.
 - On the CRM a waiting request is a row on the record's Portal card,
   "<business> asked for <time>", with Book it (the lead PATCH: the meeting
   through bookMeeting with the slot checked again, clearRequest and the
   Confirm call task done, one write) and Not this time. Neither invites
   anyone; the invite stays the Invite sheet's. Their messages show newest
-  first on the card and all of them in the Portal sheet.
-- Rob's previews (/preview/portal/:id and its tab paths) draw the same app
-  with no Fab, no quick actions and no write control, and stamp nothing.
+  first on the card and all of them in the Portal sheet. The same card has the
+  walkthrough's line (not started, 3 of 7 done, finished or skipped and the
+  day) with Show it again behind a confirm (PortalTour.jsx), on the home lead
+  only.
+- Rob's preview (/preview/portal/:id, its paths and /b/:biz) draws the same
+  screens and controls and stamps nothing: a write says "Preview: <First> would
+  ... here. Nothing was sent or saved." /preview/planner/:id opens it on Posts.
 
-Tests: scripts/portal-app-test.mjs (the tabs, Next up, the bar, the change
-areas, the links and the feed), portal-test (section 11: the three actions,
-the open times read and the CRM's carry and clear), portal-guard-proof (a
-cut per guard), portal-crm-test (the request and the messages, pure),
-client-app-ui-test (the app in a browser at 390 and 1280).
+Tests: scripts/portal-app-test.mjs (the pure half), portal-test (the doors),
+portal-guard-proof (a cut per guard), portal-crm-test (the record's side,
+pure), portal-less-ui-test (Home and what opens over it), portal-posts-ui-test
+(Posts), portal-tour-test (the walkthrough's memory), client-app-ui-test (the
+app in a browser at 390 and 1280).
 
 ## Forms (custom forms job)
 
@@ -341,22 +348,21 @@ Rob sends a form from the record (docs/FORMS-CONTRACT.md); the client fills it i
 everything else. The door is the portal's own, four POST actions (form_get, form_save, form_submit, form_reply), the lead from
 the session only.
 
-- Home: "Rob needs a few things", one row per open form with its one line intro, a Due pill when it has a date, and Fill it
-  in (Finish the form when a draft is saved). A form already sent back that takes more answers stays below them as Send
-  more, with no Due pill; with only those left the heading is Send Rob more. Nothing renders when no form is open.
+- Needs you: one row per open form, with "n of m answered" and its due day when it has one; Home shows it when it is the next
+  thing. A form already sent is under Your answers on Project, with Send changes or Send more.
 - The form (/forms/:id, focused, Back to Home): the round note in change mode exactly as the door gives it ("This uses round 2
   of 2.", or the extra round line with its price); repeat groups (Change 1, Remove, Add another change, or Add another answer
   in collect mode, at most twenty); the page picker from the project's real pages, else, with a site link, Home page, Whole site and the pages this
   client already named on an earlier change, else free text; photos
   through the same upload path as Ask for a change; priority chips; the answers Rob already has filled in (the business
-  name, the hours, the colors, the contact); Save and finish later keeps one draft; the send button names the count ("Send 3
+  name, the hours, the colors, the contact); it saves itself as they type; the send button names the count ("Send 3
   changes to Rob"). A missing answer is marked where it is; Testimonials will not go without its Okay to post box.
 - Project: Your requests, each with its status (New, Working on it, Need more info, Done); Need more info shows "Rob asked:"
   and a reply box, and the reply moves it to Working on it.
 - Pushes: Rob has a question (no text) and A form is due tomorrow (the day before at 9:00 New York, once per form).
 - The Ask for a change sheet is unchanged for the client; on the server it now also writes a one change request row, so the
   change shows in Rob's Requests beside the form ones.
-- Rob's preview (/preview/forms/:id) draws the form with no Save, Send, reply or upload.
+- Rob's preview (/preview/forms/:id) draws the form as they see it and saves, sends and uploads nothing.
 
 ## The builder (portal builder job)
 
@@ -366,19 +372,23 @@ business has its own portal, built from blocks; with two or more shown businesse
 calls made along the way are docs/PORTAL-BUILDER-DECISIONS.md.
 
 **What the client sees.**
-- Main portal (two or more shown businesses): avatar and name, the greeting at 32px, the intro line, then its blocks. The
-  default is Needs you, Businesses, the next call and Book a call.
-- Needs you: a red count; the most urgent item with its title, the business badge, its due line and one full width verb
-  ("Pay $150", "Done", "Review"); the rest as rows with a chevron; "You are all caught up." with a check when empty. It is
-  the one thing pooled across businesses; everything else in a business reads only that business's records.
+- All businesses, the Main portal (two or more shown businesses): the greeting, Rob's intro line when he wrote one, then its
+  blocks. The default is Needs you and Businesses; a call card or a Book a call button is there only when Rob put it there. A
+  stored page he never touched counts as the default (`mainUntouched`). It has no Posts of its own: /posts there opens the home
+  business's.
+- Needs you: the next thing across the businesses with that business's badge, one filled button, and the rest behind "4 more
+  things"; "You're all caught up" when empty. It is the one thing pooled across businesses; everything else in a business reads
+  only that business's records. A tap opens the item right there and Back returns to All businesses.
 - A business card: badge, name, status, and the pill in the same top right spot on every card ("2 things for you" in a red
   tint, "All set" in green).
-- A business portal (/b/:id, its tabs /b/:id/t/:tab): the 4px colour bar, All businesses (only with a Main portal), badge,
-  name and status, the tab's blocks; the glass tab bar only with two or more tabs; Message Rob on every screen. A business
-  with no layout draws today's four tabs untouched.
+- A business portal (/b/:id, its tabs /b/:id/t/:tab): the 4px colour bar, the business switcher (a plain name with one
+  business), the status, the tab's blocks; the glass tab bar only with two or more pages, Posts among them; Message Rob on every page.
+  A page Rob built keeps his blocks in his order; the greeting and the next thing go above them and the frame drops its copy of
+  what his blocks already show. A business with no layout draws the plain pages.
 - The pay sheet: the amount at 34px, the invoice line, Pay with card or Apple Pay, rows for Zelle, Cash App and Venmo, and
   "For Zelle, Cash App or Venmo, I mark it paid as soon as it lands." There is no I paid control.
-- The form block: title, Not started, In progress or Sent, a progress bar, and Start, Keep going or View what you sent.
+- The form block: one closed row ("6 of 12 answered", Continue) that opens in place, or open from the start with Rob's Start
+  open switch (off by default). Collected and the team link are inside it, once it is open.
 - The tasks block: For you with N left and 26px boxes (task_done, with Undo), then What I am working on, read only: Rob's
   tasks marked Show it to them (`share: true`) as Up next, In progress (pinned) or Done.
 
@@ -420,10 +430,9 @@ button, but the primary uses it only when white text on it reaches 4.5:1 (`brand
 `data-primary` says `brand` or `kit`); anything paler falls back to Red Deep. Message Rob is always red.
 
 **A phone (under 768).** 20px sides and 14px between cards. Main's top is the avatar at 40, the name at 13, the greeting at
-32/700 and the intro at 15; a business's top is Back "All businesses" (44px), the badge, the short name at 17/700 and the
-status at 13. The tab bar is a 64px glass pill 22px over the safe area, a 20px icon over an 11px label, up to four tabs, the
-current one filled with aria-current, and the 64px Message Rob beside it; one tab draws no pill. Sheets rise to 88% at most
-with a grab handle, drag to close and the primary pinned. Pull to refresh on every Home; a business pushes in from the right;
+32/700 and the intro at 15; a business's top is the switcher (below) with the badge and the short name, and the status at 13. The tab bar is a 64px glass pill 22px over the safe area, a 20px icon over an 11px label, up to five pages (four
+tabs and Posts), the current one filled with aria-current, and the 64px Message Rob beside it; one page draws no pill. Sheets
+rise to 88% at most with a grab handle, drag to close and the primary pinned. Pull to refresh on every Home; a business pushes in from the right;
 offline, the line "You're offline. Showing what was saved." with the time of the last read.
 
 **A tablet (768 to 1023).** The content 560 and centred, the tab bar 480.
@@ -431,9 +440,9 @@ offline, the line "You're offline. Showing what was saved." with the time of the
 **A computer (1024 and up).** Portal revamp 2 (docs/PORTAL-REVAMP-DECISIONS.md) replaced the business rows with a business
 switcher. The 264px side menu (src/clientapp/portal/Side.jsx) is: the switcher row (src/clientapp/portal/Switcher.jsx: one
 button with the place's tile, its name at 17/600 on one line and an up/down chevron, and the panel button on its right that
-folds the menu); the pages as rows, the current one a filled pill one surface step up with aria-current; Needs you, a small
-label over one row per shown business (its tile, short name and a tabular count) that switches to it, only with two or more
-shown businesses; then a From Rob note card with the newest `portalFeed` line; You; and Message Rob (red, always). Settings
+folds the menu); the pages as rows, Posts second with how many wait for a yes, the current one a filled pill one surface step up
+with aria-current; Needs you, a small label over one row per shown business (its tile, short name and a tabular count) that
+switches to it, only with two or more shown businesses; then You and Message Rob (red, always). The updates are on Home. Settings
 and Sign out live on You. No tab bar and no Fab. The switcher's menu (role menu, each item a menuitemradio with aria-checked)
 lists All businesses first, only when the Main portal shows (two or more shown businesses), then each shown business with its
 tile, name, Needs you count and a check on the current one; arrows, Home and End move, Escape and a tap outside close it with
@@ -444,17 +453,14 @@ Sheet, `aria-haspopup="dialog"`); on a focused screen Back takes its place. With
 even before the Main read lands, so the switcher is never a dead end; opening it asks for that read again.
 
 A 64px top bar holds the breadcrumb ("Legacy Therapy / Home", "All businesses / Home") and two icon controls, Alerts (to You)
-and the avatar; never a filled button. Under it the page head: the title at 34 (30 on a phone) and one plain line: Home "Hi
-<name>" over "Here's what needs you." or "You're all caught up.", Project, Money and Files a fixed line each (`PAGE_LINES`).
+and the avatar; never a filled button. Under it the page head: the title and one plain line: Home the greeting for the time of
+day over how many things need them, Project, Money and Files a fixed line each (`PAGE_LINES`).
 The content is at most 1040 with 32px sides. Home and every built layout are one card grid (`.pa-grid`): three columns with
 16px gaps on a computer, one column in the same order on a phone; a card is 24px round, one surface step above the page, no
 border and no shadow. Each block spans what its type sets (`blockSpan` in src/lib/portalApp.js, never placed by hand):
 headings, text, dividers and Businesses 3; Needs you, a form, a picture, the review ask and approvals 2; everything else 1, and
-a type the grid does not know 1; the grid packs dense so no hole is left, and the reading order stays Rob's. The hero is Needs
-you: the count at 44/700, the top item, one button, the rest as rows; filled with the business colour when white text reads
-on it (`brandPrimary`), else raised one more step with a 4px brand bar. Project shows each project's segmented bar and its
-stages as chips; Money the Paid and Due now cards and Payments with All, Paid and Due; Files one card with a filter from her
-own categories. Sheets become 520px centred dialogs; Escape closes them and focus returns to the opener. Every control has a
+a type the grid does not know 1; the grid packs dense so no hole is left, and the reading order stays Rob's. The next
+thing leads. Posts puts the lists beside the calendar. Sheets become 520px centred dialogs; Escape closes them and focus returns to the opener. Every control has a
 hover and a focus ring. Settings ends with "Made by Visualize." and no link is underlined.
 
 **States, every size.** A skeleton shaped like each block, one line empty states, errors with Retry, and a 160ms fade and
@@ -462,13 +468,12 @@ rise on entry, off under Reduce motion.
 
 ## Asks, tasks, progress and the side menu (portal asks job)
 
-- **Home leads with what is asked of her**: the review ask when her project is delivered and she has not reviewed
-  (five stars, In your words, the consent, Send review through the existing `review` action; after it, Paste it on
-  Google when my Google review link is set), then each open ask inline (the "Rob needs" pill, the question, a textarea
-  that saves itself, Send to Rob), then the forms with their bar ("5 of 12 answered") and Start, Keep going or Look over
-  your answers, then the rest of Needs you. The review card stays on You as well.
-- **Your tasks** (/tasks, a focused sub screen of Home): her tasks as real checkboxes (26px box, 44px target, Undo) and
-  "What Rob is on", read only, a filled circle when done. Add opens the Add task sheet: what needs doing, who is doing it
+- **What is asked of her is in Needs you**, not on Home: each open ask is a row that opens its own screen (the question, one
+  box that saves itself, Send to Rob), each open form a row with "5 of 12 answered", and the review ask comes last, once her
+  project is delivered and she has not reviewed (five stars, In your words, the consent, Send my review through the existing
+  `review` action; after it, Paste it on Google when my Google review link is set). You has Leave a review as well.
+- **Your tasks** (under the list on /needs; /tasks goes there): her tasks as real checkboxes (26px box, 44px target, Undo) and
+  the ones Rob shares, read only. Add opens the Add task sheet: what needs doing, who is doing it
   (Me or Rob, a radio group), one help line, Add task. She ticks the ones she made for herself; never mine.
 - **Progress you can tap**: every stage is a button (done green, now red, coming up grey); tapping one opens the panel
   under the bar with its line and, only when a stamp holds one, its date. The bar's fill moves on the motion tokens and
