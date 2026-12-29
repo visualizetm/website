@@ -173,6 +173,8 @@ const OVER = [
   ['/posts/review', 'posts-review', '/posts', 'posts', 'Review'], [`/posts/${HEX}`, 'post', '/posts', 'posts', 'one post'], ['/posts/ideas', 'posts-ideas', '/posts', 'posts', 'Your ideas'],
   ['/you', 'you', '/', 'home', 'You'], ['/alerts', 'alerts', '/you', 'home', 'Alerts'], ['/prints', 'prints', '/you', 'home', 'Order more prints'], ['/refer', 'refer', '/you', 'home', 'Refer someone'],
   ['/review', 'review', '/you', 'home', 'Leave a review'], ['/settings', 'settings', '/you', 'home', 'Settings'],
+  /* The walkthrough's own (src/clientapp/tour/): the practice posts, its last screen, and the practice item, which is a task's path. */
+  ['/posts/practice', 'posts-practice', '/posts', 'posts', 'the practice posts'], ['/all-set', 'tour-end', '/', 'home', 'the end of the walkthrough'], ['/task/practice-item', 'task', '/', 'home', 'the practice item'],
 ];
 for (const [r, screen, up, page, name] of OVER) {
   const m = matchPortal(r);

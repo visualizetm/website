@@ -10,6 +10,9 @@
  *   /needs  /approve/<id>  /task/<id>  /ask/<24 hex>  /call  /updates  /forms/<id>          over Home
  *   /posts/review  /posts/<24 hex>  /posts/ideas                                            over Posts
  *   /you, and /alerts  /prints  /refer  /review  /settings under it                         You
+ *   /posts/practice, /all-set and /task/practice-item                    the walkthrough's own (src/clientapp/tour/). They open only
+ *                                                                        from it: safeNext never lets one through, and with no
+ *                                                                        walkthrough running the page goes Home (useTour.js)
  *   /tasks                                                               the old name of /needs */
 const ID = '([A-Za-z0-9_-]{1,64})';
 const TAB = '([A-Za-z0-9_-]{1,32})';
@@ -33,6 +36,7 @@ const TABLE = [
   { path: `/forms/${ID}`, screen: 'form', up: '/', title: 'Questions' },
   { path: '/posts/review', screen: 'posts-review', up: '/posts', title: 'Review' },
   { path: '/posts/ideas', screen: 'posts-ideas', up: '/posts', title: 'Your ideas' },
+  { path: '/posts/practice', screen: 'posts-practice', up: '/posts', title: 'Practice' },
   { path: `/posts/${HEX}`, screen: 'post', up: '/posts', title: 'Post' },
   { path: '/you', screen: 'you', up: '/', title: 'You' },
   { path: '/alerts', screen: 'alerts', up: '/you', title: 'Alerts' },
@@ -40,6 +44,7 @@ const TABLE = [
   { path: '/refer', screen: 'refer', up: '/you', title: 'Refer someone', own: true },
   { path: '/review', screen: 'review', up: '/you', title: 'Leave a review', own: true },
   { path: '/settings', screen: 'settings', up: '/you', title: 'Settings' },
+  { path: '/all-set', screen: 'tour-end', up: '/', title: 'All done', own: true },
 ].map(r => ({ ...r, re: new RegExp(`^${r.path}$`) }));
 
 /** The path as the table reads it: one leading slash, none at the end. */
