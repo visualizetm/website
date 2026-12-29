@@ -1,15 +1,13 @@
 import { COPY } from '../../../shared/copy';
-import { safeHref } from '../../../lib/safeUrl';
 import { usePortal } from '../parts';
-import Home from '../Home';
+import CallCard, { useBooking } from '../CallCard';
 import { Gone } from './Gone';
 
-/* Our call (/call, over Home). First version: Home's call card with its Join, Add to calendar and Need another time, or Ask for a
- * time when none is booked. */
-const C = COPY.clientApp.screens;
-const ONLY = ['meetings', 'book'];
+/* Our call (/call, over Home): the call card (../CallCard.jsx) with everything about a call on it. With none booked, Ask for a time
+ * opens the times right here. With no call and no way to book one, it says so and sends them back. */
 export default function Call() {
   const { byId } = usePortal();
-  const any = byId.meetings || (byId.book && (byId.book.live || safeHref(byId.book.url)));
-  return any ? <Home only={ONLY} /> : <Gone icon="Calendar" line={C.noCall} />;
+  const { asked, live, url } = useBooking();
+  if (!byId.meetings?.at && !asked && !live && !url) return <Gone icon="Calendar" line={COPY.clientApp.screens.noCall} />;
+  return <div className="pa-stack hm-t" data-page="call"><CallCard inPlace /></div>;
 }
