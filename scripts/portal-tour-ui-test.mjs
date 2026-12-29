@@ -509,7 +509,7 @@ part('lost', async () => {
 /* ── Skip, asked once ── */
 part('skip', async () => {
   for (const width of [390, 1440]) {
-    const v = await open(CLIENTS.plain, { width, tour: { done: ['code', 'needs'] } }); const c = v.c; await onHome(v, 'task'); const from = s.requests().length;
+    const v = await open(CLIENTS.plain, { width, tour: { done: ['code', 'needs'] } }); const c = v.c; await onHome(v, 'task'); await v.p.waitForTimeout(1800); /* the app's own quiet read of the tasks, once Home has been still */ const from = s.requests().length;
     const ask = async (n) => { await tap(v, W.skip); const r = await screen(v, n, { filled: 'Skip it', what: 'the one confirm' }); ok(r.dialog === W.skipTitle && r.dialogText === `${W.skipTitle} ${W.skipLine} Keep it Skip it`, `${v.tag} ${n}: it says "${W.skipLine}"`, r.dialogText); };
     await ask('skip-confirm'); await tap(v, 'Keep it'); await onHome(v, 'task', 'kept'); await ask('skip-escape'); await v.p.keyboard.press('Escape'); await calm(v); await onHome(v, 'task', 'kept-escape'); ok(!asked(from).length, `${v.tag} keeping it asks the server for nothing`, asked(from).map(word));
     let how = 'fail'; let held = 0; await v.p.route('**/api/portal*', async (route) => { if (route.request().method() !== 'POST') return route.continue(); held++; if (how === 'fail') return route.fulfill({ status: 500, contentType: 'application/json', body: '{}' }); await new Promise(r => setTimeout(r, 1500)); return route.continue(); });

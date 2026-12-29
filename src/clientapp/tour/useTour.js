@@ -83,6 +83,11 @@ export function useTour({ data, state, route, rel, tab, tabs, layout, bizId, rea
   }, [data, finish, save]);
   /* 2. A step that is done is saved. */
   useEffect(() => { save(); }, [s.done, save]);
+  /* What did not get through goes out again when they open another page or the connection is back: they are never told, so nothing
+     may wait for them to notice. Each is asked for once, so with nothing owed this says nothing. */
+  const again = useCallback(() => { const is = tourNow(); if (is.owe && is.over) finish(); else save(); }, [finish, save]);
+  useEffect(() => { again(); }, [location.key, again]);
+  useEffect(() => { if (typeof window === 'undefined') return undefined; window.addEventListener('online', again); return () => window.removeEventListener('online', again); }, [again]);
   /* 3. The two steps that finish by getting there: into a business, and to the page with their files. */
   const sent = location.state?.tour === 'find';
   useEffect(() => {
