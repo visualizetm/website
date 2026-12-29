@@ -1,22 +1,25 @@
-import { useState } from 'react';
-import { Button, Icon, SegmentedControl } from '../../ui';
+import { useContext } from 'react';
+import { Button, Card, Icon } from '../../ui';
 import { safeHref } from '../../lib/safeUrl';
 import { normalizeBrandColor } from '../../shared/color';
 import { saveMedia } from '../../lib/share';
 import { COPY } from '../../shared/copy';
 import { folderName, isImageUrl } from '../../lib/portalApp';
-import { usePortal, usePrimary, Section, TabEmpty, copyText } from './parts';
+import { usePortal, usePrimary, OverrideCtx, RowLink, TabEmpty, copyText } from './parts';
+import { FoldCard, FoldRow, shortDay } from './pageParts';
+import Tip from './Tip';
 
-/* Files (portal revamp 2): one card. Locked until paid in full (the gate runs on the server: before then the door sends names and
- * no link, so a locked file's one button is a dimmed Soon), the Drive folder first, then every file, the brand kit (a colour
- * copies its hex, the fonts, the logo through Save to photos, src/lib/share.js) and the documents, each a row with a type tile, its
- * name, one meta line and at most one button. A filter (All plus the categories her files really have: the folders by name,
- * Brand kit, Documents) shows only when there are two categories or more. */
+/* Files (portal next, SPEC 6). While the files are locked, that card is first, with its Pay (the gate runs on the server: before
+ * then the door sends names and no link, so a locked file's one button is a dimmed Soon). Then a card of three: Newest, said only
+ * when three rows carry a real day, else Your files with the logo first. Then every folder, closed, with its count: the files by
+ * folder, Brand kit (a color copies its code, the logo saves through src/lib/share.js, the fonts by name) and Documents. Last, the
+ * Drive folder. A block on a page I built draws its own folder through `only`. */
 const C = COPY.clientApp.portal;
-const KIND = { doc: 'Doc', pdf: 'PDF', sheet: 'Sheet', drive: 'Drive', link: 'Link' };
+const P = COPY.clientApp.pages;
 const KIND_ICON = { drive: 'Folder', link: 'Link01' };
+const FIRST = 3;
 
-/** One row: a tile, a name, a meta line, one button (or none). */
+/** One row: a tile, a name, a line, one button (or none). */
 function FileRow({ row }) {
   return (
     <li className="pa-frow" data-file-row={row.kind} data-cat={row.cat} data-group={row.group || undefined}>
@@ -25,24 +28,26 @@ function FileRow({ row }) {
         : <span className={`pa-ftile${row.locked ? ' is-off' : ''}`} aria-hidden="true"><Icon icon={row.icon} size={18} /></span>}
       <span className="pa-row-text">
         <span className={`pa-row-title${row.hex ? ' pa-swatch-hex' : ''}`}>{row.title}</span>
-        {row.meta && <span className="pa-row-line">{row.meta}</span>}
+        {row.line && <span className="pa-row-line">{row.line}</span>}
       </span>
       {row.action}
     </li>
   );
 }
+const Act = ({ verb, what, ...rest }) => <Button size="md" variant="secondary" aria-label={`${verb} ${what}`} {...rest}>{verb}</Button>;
 
 export default function Files({ only = null }) {
   const { byId, client, openSheet, toast } = usePortal();
   const mayPrimary = usePrimary(); // one filled button per screen (portal UX fixes)
-  const [filter, setFilter] = useState('all');
+  const ov = useContext(OverrideCtx);
+  const mine = ov && ['files', 'brand_kit', 'documents'].includes(ov.ref) ? ov : null; // my own title and words on a page I built
   const show = (...ids) => !only || ids.some(i => only.includes(i)); // a card block shows one module's section (portal builder)
   const files = show('files') && byId.files && !byId.files.locked ? byId.files : null;
   const kit = show('brand_kit') ? byId.brand_kit : null;
   const docs = show('documents') && Array.isArray(byId.documents?.items) ? byId.documents.items : [];
   const pay = byId.pay && !byId.pay.locked ? byId.pay : null;
-  if (!only && !files && !kit && !docs.length) return <TabEmpty icon="Folder" title={C.filesEmpty} />;
-  if (!files && !kit && !docs.length) return null;
+  const tip = !only && !files ? <Tip id="files" kind="files" /> : null; // it says when the files come, so it goes once they are here
+  if (!files && !kit && !docs.length) return only ? null : <div className="pa-stack pa-pg" data-page="files">{tip}<TabEmpty icon="Folder" title={C.filesEmpty} /></div>;
   const unlocked = !!files?.unlocked;
   const drive = unlocked ? safeHref(files?.drive) : '';
   const colors = Array.isArray(kit?.colors) ? kit.colors.map(c => ({ ...c, hex: normalizeBrandColor(c.hex).hex })).filter(c => c.hex) : [];
@@ -50,57 +55,74 @@ export default function Files({ only = null }) {
   const logo = safeHref(kit?.logoUrl);
   const saveLogo = async () => {
     const r = await saveMedia({ url: logo, name: `${String(client.business || 'logo').toLowerCase().replace(/[^a-z0-9]+/g, '-')}-logo` });
-    if (r.outcome === 'shared' || r.outcome === 'downloaded') toast.success('Your logo is saved.');
+    if (r.outcome === 'shared' || r.outcome === 'downloaded') toast.success(P.logoSaved);
     else if (r.outcome !== 'cancelled' && r.href) window.open(r.href, '_blank', 'noopener');
   };
-  const copyHex = async (hex) => { const ok = await copyText(hex); toast[ok ? 'success' : 'info'](ok ? `${hex} copied.` : `The colour is ${hex}.`); };
-  const openBtn = (href, label) => <Button size="md" variant="secondary" href={href} target="_blank" rel="noreferrer" aria-label={`${isImageUrl(href) ? 'View' : 'Open'} ${label}`}>{isImageUrl(href) ? 'View' : 'Open'}</Button>;
+  const copyHex = async (hex) => { const ok = await copyText(hex); toast[ok ? 'success' : 'info'](ok ? P.copied(hex) : P.copyByHand(hex)); };
+  const openBtn = (href, label) => <Act verb={isImageUrl(href) ? P.view : P.open_} what={label} href={href} target="_blank" rel="noreferrer" />;
 
-  /* The rows, each in its category; folders that read as the same name share one category. */
-  const rows = [];
+  /* The folders in order, each { id, title, rows }; two groups that read as the same name are one folder. */
+  const folders = [];
+  const into = (id, title, row) => { let f = folders.find(x => x.id === id); if (!f) { f = { id, title, rows: [] }; folders.push(f); } f.rows.push({ ...row, cat: id }); };
   for (const g of files?.groups || []) {
-    const cat = `f:${folderName(g.group)}`;
+    const name = folderName(g.group);
     (g.items || []).forEach((it, i) => {
       const href = unlocked && it.url ? safeHref(it.url) : '';
-      rows.push({ key: `${g.group}-${i}`, kind: 'file', cat, group: g.group, title: it.label, meta: folderName(g.group), icon: !unlocked ? 'Lock01' : href && isImageUrl(href) ? 'Image01' : 'File06', locked: !href,
-        action: href ? openBtn(href, it.label) : <Button size="md" variant="secondary" className="pa-soon" disabled aria-label={`${it.label}: ${unlocked ? 'not ready yet' : 'unlocks when you are paid in full'}`}>Soon</Button> });
+      into(`f:${name}`, name, { key: `${g.group}-${i}`, kind: 'file', group: g.group, title: it.label, folder: name, icon: !unlocked ? 'Lock01' : href && isImageUrl(href) ? 'Image01' : 'File06', locked: !href, ready: !!href,
+        action: href ? openBtn(href, it.label) : <Button size="md" variant="secondary" className="pa-soon" disabled aria-label={`${it.label}: ${unlocked ? P.notReady : P.locked}`}>{P.soon}</Button> });
     });
   }
-  if (kit) {
-    if (logo) rows.push({ key: 'logo', kind: 'logo', cat: 'kit', title: 'Your logo', meta: 'Brand kit', icon: 'Image01', action: <Button size="md" variant="secondary" icon="Download01" onClick={saveLogo} aria-label="Save your logo">Save</Button> });
-    for (const c of colors) rows.push({ key: `c-${c.hex}`, kind: 'color', cat: 'kit', title: c.hex, hex: c.hex, meta: c.name || 'Brand colour', action: <Button size="md" variant="secondary" icon="Copy01" onClick={() => copyHex(c.hex)} aria-label={`Copy ${c.name ? `${c.name}, ` : ''}${c.hex}`}>Copy</Button> });
-    for (const f of fonts) rows.push({ key: `t-${f}`, kind: 'font', cat: 'kit', title: f, meta: 'Font', icon: 'Type01', action: null });
-  }
+  if (logo) into('kit', P.kit, { key: 'logo', kind: 'logo', title: P.logo, folder: P.kit, icon: 'Image01', ready: true, action: <Act verb={P.save} what={P.logo.toLowerCase()} onClick={saveLogo} /> });
+  for (const c of colors) into('kit', P.kit, { key: `c-${c.hex}`, kind: 'color', title: c.hex, hex: c.hex, line: c.name || P.color, action: <Act verb={P.copy} what={c.name ? `${c.name}, ${c.hex}` : c.hex} onClick={() => copyHex(c.hex)} /> });
+  for (const f of fonts) into('kit', P.kit, { key: `t-${f}`, kind: 'font', title: f, line: P.font, icon: 'Type01', action: null });
   for (const d of docs) {
     const href = safeHref(d.url);
-    rows.push({ key: `d-${d.id || d.url}`, kind: 'doc', cat: 'docs', title: d.label, meta: KIND[d.kind] || 'Link', icon: KIND_ICON[d.kind] || 'File06', action: href ? openBtn(href, d.label) : null });
+    const day = shortDay(d.addedAt);
+    into('docs', P.docs, { key: `d-${d.id || d.url}`, kind: 'doc', title: d.label, line: day ? P.added(day) : P.kinds[d.kind] || P.kinds.link, folder: P.docs, icon: KIND_ICON[d.kind] || 'File06', at: day ? String(d.addedAt) : '', ready: !!href, action: href ? openBtn(href, d.label) : null });
   }
-  const cats = [];
-  for (const r of rows) if (!cats.some(c => c.id === r.cat)) cats.push({ id: r.cat, label: r.cat === 'kit' ? 'Brand kit' : r.cat === 'docs' ? 'Documents' : r.cat.slice(2), count: 0 });
-  for (const c of cats) c.count = rows.filter(r => r.cat === c.id).length;
-  const view = cats.length > 1 && cats.some(c => c.id === filter) ? filter : 'all';
-  const listed = view === 'all' ? rows : rows.filter(r => r.cat === view);
-  const id = only ? `files-${only.join('-')}` : 'files';
+
+  /* The first card: the three newest when three rows have a real day, else the logo, what has a day, then what is ready to open. */
+  const ready = folders.flatMap(f => f.rows).filter(r => r.ready);
+  const dated = ready.filter(r => r.at).sort((a, b) => b.at.localeCompare(a.at));
+  const newest = dated.length >= FIRST;
+  const first = only ? [] : (newest ? dated : [...ready.filter(r => r.kind === 'logo'), ...dated, ...ready.filter(r => r.kind !== 'logo' && !r.at)]).slice(0, FIRST);
   return (
-    <div className="pa-stack" data-page="files">
-      <Section id={id} title={!only || files ? 'Your files' : kit ? 'Brand kit' : 'Documents'} mod={['files', 'brand_kit', 'documents']}>
-        {files && !unlocked && (
-          <div className="pa-flock" data-files-locked="true">
-            <span className="pa-ftile is-off" aria-hidden="true"><Icon icon="Lock01" size={18} /></span>
-            <span className="pa-row-text"><span className="pa-row-title">{C.locked}</span>{files.line && <span className="pa-row-line">{files.line}</span>}</span>
-            {pay && <Button size="md" variant={mayPrimary ? 'primary' : 'secondary'} icon="CreditCard01" onClick={() => openSheet('pay')}>Pay {pay.amountText}</Button>}
+    <div className={`pa-stack pa-pg${only ? '' : ' pa-pg--full'}`} data-page="files">
+      {tip}
+      {files && !unlocked && (
+        <Card as="section" className="pa-sec" aria-labelledby="pa-flock-h" data-files-locked="true">
+          <div className="pa-cu">
+            <span className="pa-ftile is-off pa-cu-i" aria-hidden="true"><Icon icon="Lock01" size={22} /></span>
+            <h2 className="pa-cu-t" id="pa-flock-h">{C.locked}</h2>
           </div>
-        )}
-        {unlocked && files.line && <p className="pa-line">{files.line}</p>}
-        {cats.length > 1 && (
-          <SegmentedControl className="pa-filter" label="Show files" value={view} onChange={setFilter}
-            options={[{ id: 'all', label: 'All', count: rows.length }, ...cats.map(c => ({ id: c.id, label: c.label, count: c.count }))]} />
-        )}
-        <ul className="pa-list" data-filter={view}>
-          {drive && view === 'all' && <FileRow row={{ kind: 'drive', cat: 'drive', title: 'Everything, in one folder', meta: 'Your Drive folder', icon: 'Folder', action: openBtn(drive, 'your Drive folder') }} />}
-          {listed.map(r => <FileRow key={r.key} row={r} />)}
-        </ul>
-      </Section>
+          {pay && <Button size="lg" full variant={mayPrimary ? 'primary' : 'secondary'} icon="CreditCard01" onClick={() => openSheet('pay')}>{P.pay(pay.amountText)}</Button>}
+        </Card>
+      )}
+      {first.length > 0 && (
+        <Card as="section" className="pa-sec" aria-labelledby="pa-newest-h" data-section="newest">
+          <div className="pa-sec-head"><h2 className="pa-sec-h" id="pa-newest-h">{newest ? P.newest : P.files}</h2></div>
+          <ul className="pa-list">{first.map(r => <FileRow key={r.key} row={{ ...r, line: r.line || r.folder }} />)}</ul>
+        </Card>
+      )}
+      {folders.length > 0 && (
+        <FoldCard label={mine?.title || P.files} data-section="folders">
+          {mine?.ref === 'files' && mine.title && <h2 className="pa-sec-h pa-fold-title">{mine.title}</h2>}
+          {mine?.text && <p className="pa-line pa-pre pa-fold-words">{mine.text}</p>}
+          <ul className="pa-list">
+            {folders.map(f => (
+              <FoldRow key={f.id} as="li" icon="Folder" title={mine && mine.ref !== 'files' && mine.title ? mine.title : f.title} count={f.rows.length} unit={P.inside} data-folder={f.id}>
+                <ul className="pa-list pa-infold">{f.rows.map(r => <FileRow key={r.key} row={r} />)}</ul>
+              </FoldRow>
+            ))}
+          </ul>
+        </FoldCard>
+      )}
+      {drive && (
+        <Card as="section" className="pa-sec" aria-label={P.drive} data-section="drive">
+          <RowLink href={drive} className="pa-trow pa-tallrow" icon="Folder" title={P.drive} line={P.driveLine} trailing={<Icon icon="LinkExternal01" size={18} className="pa-chev" />} />
+        </Card>
+      )}
+      {files && unlocked && files.line && <p className="pa-line pa-endline">{files.line}</p>}
     </div>
   );
 }
