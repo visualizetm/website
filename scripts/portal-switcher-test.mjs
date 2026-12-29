@@ -11,12 +11,14 @@
  *   rail      (1440) folded to the 72px rail the switcher is the tile alone, named by its aria-label and title
  *   grid      (1440) Main's blocks sit in a three column grid, each spanning what its type sets (Needs you two, the businesses
  *             three); at 390 one column in the same order
- *   polish    no sideways scroll, every visible button label on one line, the page title an h1 with one line under it
+ *   polish    no sideways scroll, every visible button label on one line (a row's name and the line under it at most two, as the
+ *             approved pictures draw "Tell me about the trucks"), the page title an h1 with one line under it
  *
  *   AUDIT_BASE=http://127.0.0.1:4330 PW_CHROME=/opt/pw-browsers/chromium node scripts/portal-switcher-test.mjs
  *   SWITCH_SHOTS=<dir> saves the screens. */
 import { chromium } from 'playwright-core';
 import { mockRoutes, appSignIn, acctDb, PORTAL_ACCT_TOKEN } from './audit-fixtures.mjs';
+import { needsLine } from '../src/shared/portalNeeds.js';
 import { blockSpan, splitMoney, homeLine, crumbOf, needsCountOf } from '../src/lib/portalApp.js';
 
 const BASE = process.env.AUDIT_BASE || 'http://127.0.0.1:4330';
@@ -33,7 +35,8 @@ const box = (loc) => loc.first().boundingBox().catch(() => null);
 const shot = async (p, name, width) => { if (!SHOTS) return; await wait(p, 700); await p.screenshot({ path: `${SHOTS}/switch-${name}-${width}.png` }).catch(() => {}); };
 const overflowX = (p) => p.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1).catch(() => true);
 /** Every visible button's label on one line: each run of text in it lays out on one line (a tile or a count beside the
- * label sits at its own top and is not a wrap; a label whose own text breaks onto a second line is). */
+ * label sits at its own top and is not a wrap; a label whose own text breaks onto a second line is). A row is a name, a line and
+ * its verb in one control: the verb is the label and keeps to one line, the name and the line may take two and never three. */
 const wrappedLabels = (p) => p.evaluate(() => [...document.querySelectorAll('.pa-root button, .pa-root a.v-btn, .v-sheet button, .v-pop button')].filter(b => b.offsetParent !== null && (b.innerText || '').trim()).filter((b) => {
   const walk = document.createTreeWalker(b, NodeFilter.SHOW_TEXT);
   for (let n = walk.nextNode(); n; n = walk.nextNode()) {
@@ -42,7 +45,7 @@ const wrappedLabels = (p) => p.evaluate(() => [...document.querySelectorAll('.pa
     const r = document.createRange(); r.selectNodeContents(n);
     const rects = [...r.getClientRects()].filter(x => x.width > 1 && x.height > 1);
     const tops = new Set(rects.map(x => Math.round(x.top)));
-    if (tops.size > 1) return true;
+    if (tops.size > (n.parentElement.closest('.pa-row-title, .pa-row-line') ? 2 : 1)) return true;
   }
   return false;
 }).map(b => (b.innerText || '').trim().replace(/\s+/g, ' ').slice(0, 40))).catch(() => ['(could not read)']);
@@ -103,6 +106,7 @@ for (const width of [390, 1440]) {
   ok(!names.some(n => /Harbor Bakery/.test(n)), 'a business that is not on her account never appears [switcher]');
   const checked = await items.evaluateAll(els => els.map(e => e.getAttribute('aria-checked')));
   ok(checked.join() === 'true,false,false', `only All businesses is checked on Main (${checked.join()}) [switcher]`);
+  const waiting = (await items.allInnerTexts().catch(() => [])).slice(1).reduce((n, t) => n + (Number((/(\d+)\s*$/.exec(t.trim()) || [])[1]) || 0), 0);
   ok(/2/.test(await text(items.nth(1))) && /1/.test(await text(items.nth(2))), 'each business shows its Needs you count [switcher]');
   await shot(p, 'open', width);
   /* Keyboard: ArrowDown moves focus through the items. */
@@ -133,8 +137,8 @@ for (const width of [390, 1440]) {
   await click(p.locator(`${sel.menu}:visible [data-biz="all"]`));
   await ready(p, 'main');
   ok(/\/app\/?$/.test(p.url()) && /All businesses/.test(await text(p.locator(`${sel.button}:visible`))), `All businesses goes back to the root (${p.url().replace(BASE, '')}) [switcher]`);
-  /* The frame: one h1, the greeting with one line under it. */
-  ok(await count(p.locator('.pa-root h1:visible')) === 1 && /Hi Sharon/.test(await text(p.locator('.pa-root h1:visible'))) && /Here's what needs you\./.test(await text(p.locator('.pa-root .pa-status'))), 'one h1, the greeting, and "Here\'s what needs you." under it [frame]');
+  /* The frame: one h1, the greeting with one line under it. Portal next: the line says how many things wait, the switcher's counts added up. */
+  ok(await count(p.locator('.pa-root h1:visible')) === 1 && /Hi Sharon/.test(await text(p.locator('.pa-root h1:visible'))) && waiting > 0 && (await text(p.locator('.pa-root .pa-status'))).trim() === needsLine(waiting), `one h1, the greeting, and "${needsLine(waiting)}" under it (${(await text(p.locator('.pa-root .pa-status'))).trim()}) [frame]`);
   const h1 = await p.locator('.pa-root h1:visible').first().evaluate(el => parseFloat(getComputedStyle(el).fontSize)).catch(() => 0);
   ok(h1 === (desk ? 34 : 30), `the page title at ${desk ? 34 : 30} (${h1}) [frame]`);
   if (desk) {
