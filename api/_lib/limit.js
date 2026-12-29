@@ -40,6 +40,24 @@ export async function rateHit(db, key, hits = []) {
   } catch { /* counted best effort */ }
 }
 
+/** One try taken before it is answered, for the doors a code or a PIN is guessed at: { ok, hits, retryAfter }. rateState then rateHit
+ *  reads first and counts later, so tries sent at the same moment never see each other; here the database itself decides. The old
+ *  hits are dropped, then this one goes in only while there is room for it (`hits.<max - 1>` is not there yet), so exactly max get
+ *  in however many arrive at once, over the same sliding window, and a try that is refused is still not counted. */
+export async function rateTake(db, key, { max, windowMs }) {
+  const col = db.collection('settings'); const now = Date.now();
+  const push = { $push: { hits: now }, $set: { updatedAt: new Date() } };
+  const room = { _id: key, [`hits.${max - 1}`]: { $exists: false } };
+  let took;
+  try {
+    await col.updateOne({ _id: key }, { $pull: { hits: { $lte: now - windowMs } } });
+    try { took = await col.updateOne(room, { ...push, $setOnInsert: { createdAt: new Date() } }, { upsert: true }); }
+    catch (e) { if (e?.code !== 11000) throw e; took = await col.updateOne(room, push); } // the key is there: full, or made this instant by another try
+  } catch { return { ok: true, hits: [now], retryAfter: 0 }; } // an outage never locks the door
+  const { hits, retryAfter } = await rateState(db, key, { max, windowMs });
+  return took.matchedCount || took.upsertedCount ? { ok: true, hits, retryAfter: 0 } : { ok: false, hits, retryAfter: retryAfter || 1 };
+}
+
 export async function rateClear(db, key) {
   try { await db.collection('settings').deleteOne({ _id: key }); } catch { /* best effort */ }
 }

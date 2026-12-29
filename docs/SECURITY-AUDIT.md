@@ -556,11 +556,16 @@ digit code on app.visualizeclients.com. Four digits are short, so these carry it
   byte for byte mirror).
 - Lockout per lead: the fifth wrong code in a row locks fifteen minutes (a
   try during it is refused unread and not counted), the tenth locks until Rob
-  resets it and pushes him once. A right code clears the count. The lock is
+  resets it and pushes him once. A right code clears the count. Each wrong
+  code is written over exactly the count that was read and the lock goes in
+  that same write, so codes sent at the same moment are counted one by one
+  (client-app-test section 7b). The lock is
   told only to the holder of the setup link or of the right code; by phone or
   email a wrong code is the same 401 as any miss.
 - Per IP: twenty tries an hour on set and on sign in, through the shared
-  limiter, so codes cannot be sprayed across many phones.
+  limiter, so codes cannot be sprayed across many phones. A try is taken
+  before it is answered (`rateTake`, api/_lib/limit.js), here and on a shared
+  form's PIN, so a burst gets no more than one after another does.
 - The door never says which phones are clients: no match, two matches and a
   wrong code are one `401 { error: 'did not match' }` after the same scrypt
   (a dummy salt when there is no lead).
@@ -570,7 +575,10 @@ digit code on app.visualizeclients.com. Four digits are short, so these carry it
   caller's cookie. The signature is checked with no database; the doors then
   load the lead and refuse a cookie whose version is not the stored one.
   Setting a code and Reset code both bump the version, which signs out every
-  device. A hard lock leaves devices already signed in alone, so a stranger
+  device. Reset code also forgets this client's own phones
+  (push_subscriptions, their lead id and role client only), so a signed out
+  phone gets no more pushes; a phone that signs in again turns pings back on.
+  A hard lock leaves devices already signed in alone, so a stranger
   locking the code cannot lock the real client out.
 - A token only opens the code door. Every data read and write takes the lead
   from the cookie; a token with no session is `401 { error: 'sign in' }` on

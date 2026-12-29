@@ -47,7 +47,7 @@ const CUTS = {
   'pb-biz-actions': [[PP, '  const lead = await accountLead(db, home, biz, PROJECTION);\n  if (!lead) return notFound(res);', '  const lead = home;\n  if (!lead) return notFound(res);']],
   'pb-task-client': [[PA, '&& String(it.id) === itemId && it.client === true));', '&& String(it.id) === itemId));']],
   'pb-task-done': [[PA, '=> normalizeChecklists(lists).map(l => (l.id === listId ? setTaskDone([l], itemId, done, now)[0] : l));', '=> normalizeChecklists(lists);']],
-  'pb-task-only': [[PP, '  const set = { checklists: lists, updatedAt: new Date(now) };', "  const set = { checklists: lists.map(l => ({ ...l, items: l.items.map(it => (it.id === itemId ? { ...it, ...b, id: it.id } : it)) })), updatedAt: new Date(now) };"]],
+  'pb-task-only': [[PP, '    const set = { checklists: lists, updatedAt: new Date(now) };', "    const set = { checklists: lists.map(l => ({ ...l, items: l.items.map(it => (it.id === itemId ? { ...it, ...b, id: it.id } : it)) })), updatedAt: new Date(now) };"]],
   'pb-save-sanitize': [[PA, "const l = sanitizeLayout(b.layout, { kind: 'business', check: CHECK });", 'const l = b.layout;']],
   'pb-layout-read': [[PP, 'const extra = lay.custom ? { layout: { tabs: lay.tabs }, ...(await blockData(db, lead, projects, lay)) } : {};', 'const extra = {};']],
   'pb-reset': [[PA, "{ $unset: { [b.which === 'main' ? 'portal.main.layout' : 'portal.layout']: '' }, $set: { updatedAt: now } }", '{ $set: { updatedAt: now } }']],

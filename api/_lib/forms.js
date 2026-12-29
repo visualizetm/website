@@ -18,6 +18,7 @@ import { CLIENT_APP_BASE } from './portalModules.js';
 import { accountLead, shownBusinesses } from './portalAccount.js';
 import { appBase, deviceLeadId } from './clientDevices.js';
 import { layoutOf, sanitizeMain } from './portalBlocks.js';
+import { writeLists, asRead, NOT_SAVED } from './listWrite.js';
 
 /* Swappable so a test can watch every push; nothing else sends from here. */
 export const formSenders = { rob: sendPush, client: sendClientPush };
@@ -183,13 +184,19 @@ export async function saveDraft(db, lead, form, groups, now = Date.now()) {
   const at = new Date(now).toISOString();
   const col = db.collection('form_responses');
   const had = await col.findOne({ formId: String(form._id), leadId: String(lead._id), draft: true });
-  if (had) await col.updateOne({ _id: had._id }, { $set: { answers: clean, updatedAt: at } });
+  if (had) await col.updateOne({ _id: had._id, draft: true }, { $set: { answers: clean, updatedAt: at } }); // never over answers sent a moment ago
   else await col.insertOne({ formId: String(form._id), leadId: String(lead._id), formTitle: form.title, mode: form.mode, answers: clean, draft: true, submittedAt: '', roundUsed: null, requests: [], createdAt: at, updatedAt: at });
   return { groups: clean, savedAt: at };
 }
 
+/** Is a send of this form being written right now? One send holds it fifteen seconds at most (it takes well under one), so a send
+ *  that died half way lets go by itself. The door asks before a save and a send: nobody knows yet whether that one was stored. */
+export const sendIsOut = (form, now = Date.now()) => !form.allowRepeat && now - (Date.parse(form.sendingAt || '') || 0) < 15e3;
 /** A send: { ok, status, error, missing, requests, line }. Change mode writes the requests and their tasks in one lead write,
- *  and the round on the project in one project write; collect mode writes one Read answers task and nothing else. */
+ *  and the round on the project in one project write; collect mode writes one Read answers task and nothing else.
+ *  A form taken once is claimed before anything else is written (sendingAt), so two phones sending at the same moment are one send and
+ *  the other is told I have it. The tasks are saved next: when they are not, the form is given back and she is told nothing was saved.
+ *  It turns answered only once her answers are stored: a send that dies half way leaves it hers to send again a moment later. */
 export async function submitForm(db, lead, form, groups, now = Date.now(), { resend = false } = {}) {
   const a = sanitizeAnswers(form, groups, { strict: true, check: ANSWER_CHECK });
   if (!a.ok) return { ok: false, status: 400, error: 'answer the questions marked required', missing: a.missing };
@@ -205,35 +212,48 @@ export async function submitForm(db, lead, form, groups, now = Date.now(), { res
     }
   }
   const leadId = String(lead._id);
-  const fresh = await db.collection('call_leads').findOne({ _id: lead._id }, { projection: { checklists: 1, business: 1, askFor: 1 } });
-  let lists = normalizeChecklists(fresh?.checklists || lead.checklists || []);
-  const listId = () => lists.find(l => l.name === REQUESTS_LIST)?.id || '';
-  let requests = requestsFromAnswers(form, a.groups, { now, makeId: (p) => `${p}${now.toString(36)}${Math.random().toString(36).slice(2, 7)}` });
-  let roundUsed = null; let extra = false;
+  const forms = db.collection('forms');
+  const once = !form.allowRepeat;
+  if (once) {
+    const mine = await forms.updateOne({ _id: form._id, status: { $ne: 'answered' }, ...asRead(form, ['sendingAt']) }, { $set: { sendingAt: at } });
+    if (!mine?.matchedCount) return { ok: false, status: 409, error: 'I already have your answers. Message me to change one.' };
+  }
+  const giveBack = async () => { try { if (once) await forms.updateOne({ _id: form._id }, { $set: { sendingAt: '' } }); } catch { /* it lets go by itself (sendIsOut) */ } };
+  try {
+    const r = await writeSend(db, lead, form, a.groups, now, at, leadId);
+    if (!r.ok) await giveBack();
+    return r;
+  } catch (e) { await giveBack(); throw e; }
+}
+async function writeSend(db, lead, form, groups, now, at, leadId) {
+  let requests = requestsFromAnswers(form, groups, { now, makeId: (p) => `${p}${now.toString(36)}${Math.random().toString(36).slice(2, 7)}` });
+  let roundUsed = null; let extra = false; let round = null; let p = null;
+  const tasks = [];
   if (form.mode === 'change') {
-    requests = requests.map(r => { const taskId = `fr${r.id.slice(1)}`.slice(0, 24); lists = addTask(lists, listId(), { id: taskId, text: requestTaskText(r, business(lead)), note: r.text.slice(0, 300), url: r.files[0] || '', due: today5(), source: 'manual', listName: REQUESTS_LIST }); return { ...r, taskId }; });
+    requests = requests.map(r => { const taskId = `fr${r.id.slice(1)}`.slice(0, 24); tasks.push({ id: taskId, text: requestTaskText(r, business(lead)), note: r.text.slice(0, 300), url: r.files[0] || '', due: today5(), source: 'manual', listName: REQUESTS_LIST }); return { ...r, taskId }; });
     if (form.usesRound) {
       const projects = await projectsOf(db, lead);
-      const round = roundFor(projects, lead, form);
-      if (round) {
-        const p = projects.find(x => String(x._id) === round.projectId);
-        extra = round.over; roundUsed = round.used + 1;
-        const log = [...(Array.isArray(p.revisions?.log) ? p.revisions.log : []), { at, note: `Form: ${form.title}`.slice(0, 600), extra }].slice(-50);
-        await db.collection('projects').updateOne({ _id: p._id }, { $set: { 'revisions.used': round.used + (extra ? 0 : 1), 'revisions.log': log, 'revisions.max': round.max, updatedAt: new Date(now) } });
-      }
+      round = roundFor(projects, lead, form);
+      if (round) { p = projects.find(x => String(x._id) === round.projectId); extra = round.over; roundUsed = round.used + 1; }
     }
   } else {
-    lists = addTask(lists, lists.find(l => l.name === 'Portal')?.id || '', { text: `Read ${form.title} answers`.slice(0, 300), due: today5(), source: 'manual', listName: 'Portal' });
+    tasks.push({ text: `Read ${form.title} answers`.slice(0, 300), due: today5(), source: 'manual', listName: 'Portal' });
+  }
+  const add = (lists, t) => addTask(lists, lists.find(l => l.name === t.listName)?.id || '', t);
+  const saved = await writeLists(db.collection('call_leads'), lead._id, (doc) => ({ $set: { checklists: tasks.reduce(add, normalizeChecklists(doc.checklists || [])), updatedAt: new Date(now) } }));
+  if (!saved.ok) return { ok: false, status: 503, error: NOT_SAVED };
+  if (round) {
+    const log = [...(Array.isArray(p.revisions?.log) ? p.revisions.log : []), { at, note: `Form: ${form.title}`.slice(0, 600), extra }].slice(-50);
+    await db.collection('projects').updateOne({ _id: p._id }, { $set: { 'revisions.used': round.used + (extra ? 0 : 1), 'revisions.log': log, 'revisions.max': round.max, updatedAt: new Date(now) } });
   }
   const col = db.collection('form_responses');
-  const doc = { formId: String(form._id), leadId, formTitle: form.title, mode: form.mode, answers: a.groups, draft: false, submittedAt: at, roundUsed, extraRound: extra, requests, updatedAt: at };
+  const doc = { formId: String(form._id), leadId, formTitle: form.title, mode: form.mode, answers: groups, draft: false, submittedAt: at, roundUsed, extraRound: extra, requests, updatedAt: at };
   /* $set only: a saved draft becomes the sent row; with none, a new row. */
   const had = await col.findOne({ formId: String(form._id), leadId, draft: true });
   let responseId;
   if (had) { await col.updateOne({ _id: had._id }, { $set: doc }); responseId = String(had._id); }
   else { const ins = await col.insertOne({ ...doc, createdAt: at }); responseId = String(ins.insertedId); }
-  await db.collection('call_leads').updateOne({ _id: lead._id }, { $set: { checklists: lists, updatedAt: new Date(now) } });
-  await db.collection('forms').updateOne({ _id: form._id }, { $set: { status: 'answered', answeredAt: at, updatedAt: at } });
+  await db.collection('forms').updateOne({ _id: form._id }, { $set: { status: 'answered', answeredAt: at, updatedAt: at, ...(form.allowRepeat ? {} : { sendingAt: '' }) } });
   const n = requests.length;
   const title = form.mode === 'change' ? `${n} ${n === 1 ? 'change' : 'changes'} from ${business(lead)}` : `${business(lead)} answered ${form.title}`.slice(0, 120);
   try { await formSenders.rob(db, { title, body: extra ? 'An extra round. Open the record to read them.' : 'Open the record to read them.', url: `${adminOrigin()}/clients/${encodeURIComponent(leadId)}/requests`, category: 'client' }); } catch { /* the answers are stored */ }
@@ -253,18 +273,22 @@ async function writeRequest(db, response, request) {
   await db.collection('form_responses').updateOne({ _id: response._id }, { $set: { requests: list, updatedAt: new Date().toISOString() } });
   return list;
 }
-/** Rob's status change (the admin route). Done also finishes the task; Need more info pushes the client once, with no text. */
+/** Rob's status change (the admin route). Done also finishes the task, and the task goes first: when it cannot be saved neither is
+ *  the status, so the two never part. Need more info pushes the client once, with no text. */
 export async function setRequestStatus(db, responseId, requestId, body, now = Date.now()) {
   const hit = await findRequest(db, responseId, requestId);
   if (!hit) return { ok: false, status: 404, error: 'not found' };
   const next = requestPatch(hit.request, body, now);
   if (!next) return { ok: false, status: 400, error: body?.status === 'need_info' ? 'ask a question' : 'unknown status' };
-  await writeRequest(db, hit.response, next);
-  const lead = await db.collection('call_leads').findOne({ _id: idOf(hit.response.leadId) }, { projection: { checklists: 1 } });
-  if (lead && next.taskId) {
-    const task = normalizeChecklists(lead.checklists).flatMap(l => l.items).find(t => t.id === next.taskId);
-    if (task && task.done !== (next.status === 'done')) await db.collection('call_leads').updateOne({ _id: lead._id }, { $set: { checklists: setTaskDone(lead.checklists, next.taskId, next.status === 'done', now), updatedAt: new Date(now) } });
+  if (next.taskId) {
+    const isDone = next.status === 'done';
+    const saved = await writeLists(db.collection('call_leads'), idOf(hit.response.leadId), (doc) => {
+      const task = normalizeChecklists(doc.checklists).flatMap(l => l.items).find(t => t.id === next.taskId);
+      return task && task.done !== isDone ? { $set: { checklists: setTaskDone(doc.checklists, next.taskId, isDone, now), updatedAt: new Date(now) } } : { stop: 'nothing to move' };
+    });
+    if (!saved.ok && !saved.stop) return { ok: false, status: 503, error: NOT_SAVED };
   }
+  await writeRequest(db, hit.response, next);
   if (next.status === 'need_info') { try { await tellClient(db, hit.response.leadId, (l) => (l.portal?.layout?.tabs?.length ? '/needs' : '/project'), { title: 'Rob has a question', body: 'Open the app to answer it.' }); } catch { /* the question is stored */ } }
   return { ok: true, request: next };
 }

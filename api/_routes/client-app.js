@@ -8,7 +8,8 @@ import { plannerRead, plannerLeadById, plannerMonth } from '../planner.js';
  *   POST /api/admin/client-app { action: 'reset-code', id }
  *        Clears the client's code and unlocks it, and bumps portal.code.version, so every device signed in with the old code
  *        is signed out on its next request. The client sets a new code from the link Rob sends. Answers the code's status
- *        (codeStatus: set, setAt, locked, lockedUntil, fails), never the hash, the salt or the version. Nothing sends.
+ *        (codeStatus: set, setAt, locked, lockedUntil, fails), never the hash, the salt or the version. Nothing sends. The phones
+ *        that got this account's pushes are forgotten with it (this client's own rows only): a phone that is signed out goes quiet.
  *   GET  /api/admin/client-app?view=portal&id=x[&biz=y] Rob's read only preview: exactly what the client's /api/portal answers,
  *   GET  /api/admin/client-app?view=planner&id=x[&biz=y][&month=YYYY-MM][&post=z] and /api/planner, for that client, read the same way and
  *        stamping nothing (no view, no activity, no lastViewedAt, no paid thanks moved). No client cookie is ever made for Rob.
@@ -55,11 +56,14 @@ export async function handler(req, res) {
   if (req.method === 'POST' && b.action === 'reset-code') {
     const id = idStr(b.id);
     if (!id) return res.status(400).json({ error: 'id required' });
-    const lead = await col.findOne({ _id: leadKey(id), deleted: { $ne: true } }, { projection: { 'portal.code': 1 } });
+    const lead = await col.findOne({ _id: leadKey(id), deleted: { $ne: true } }, { projection: { 'portal.code': 1, 'portal.pushDevices': 1, 'planner.pushDevices': 1 } });
     if (!lead) return res.status(404).json({ error: 'not found' });
     const version = (Math.round(Number(lead.portal?.code?.version)) || 0) + 1;
     const code = { hash: '', salt: '', setAt: '', version, fails: 0, lockedUntil: '', locked: false, resetAt: new Date().toISOString() };
     await col.updateOne({ _id: lead._id }, { $set: { 'portal.code': code, updatedAt: new Date() } });
+    await db.collection('push_subscriptions').deleteMany({ role: 'client', leadId: String(lead._id) });
+    const counts = Object.fromEntries(['portal', 'planner'].filter(k => lead[k]?.pushDevices !== undefined).map(k => [`${k}.pushDevices`, 0]));
+    if (Object.keys(counts).length) await col.updateOne({ _id: lead._id }, { $set: counts });
     return res.status(200).json({ ok: true, code: codeStatus(code) });
   }
   return res.status(400).json({ error: 'unknown action' });

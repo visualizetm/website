@@ -1,5 +1,6 @@
 import crypto from 'crypto';
 import { clientPushTick } from './clientPush.js';
+import { asRead } from './listWrite.js';
 
 /* Stripe, read only (Prompt 12). The secret key and the webhook secret come
  * from the environment and nowhere else. Every helper degrades to
@@ -108,7 +109,7 @@ export async function matchClient(db, { email, phone, name }) {
 const dayKey = (d) => { const x = new Date(d); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
 const trim = (o) => { try { const s = JSON.stringify(o); return s.length > 4000 ? s.slice(0, 4000) : s; } catch { return ''; } };
 
-/** { id, type, amount, currency, customerEmail, customerName, description, subscriptionId, paymentLinkId, at, raw } from a Stripe event. */
+/** { id, type, amount, currency, customerEmail, customerName, description, subscriptionId, paymentLinkId, paymentIntentId, at, raw } from a Stripe event. */
 export function normalizeEvent(ev) {
   const o = ev.data?.object || {};
   const details = o.billing_details || o.customer_details || {};
@@ -123,6 +124,7 @@ export function normalizeEvent(ev) {
     description: String(o.description || lineName || o.statement_descriptor || '').slice(0, 200),
     subscriptionId: String(o.subscription || (o.object === 'subscription' ? o.id : '') || '').slice(0, 80),
     paymentLinkId: String(o.payment_link || '').slice(0, 80),
+    paymentIntentId: String(o.payment_intent?.id || o.payment_intent || '').slice(0, 80),
     at: new Date((ev.created || Math.floor(Date.now() / 1000)) * 1000).toISOString(),
     raw: trim(o),
   };
@@ -132,21 +134,30 @@ export const PAYMENT_TYPES = ['charge.succeeded', 'invoice.paid', 'checkout.sess
 export const ALL_TYPES = [...PAYMENT_TYPES, 'customer.subscription.created', 'customer.subscription.updated', 'customer.subscription.deleted'];
 
 import { invoicesOf } from './invoices.js';
-/** Append the payment to the client's ledger and mark a matching invoice paid. Idempotent per event id. */
-export async function applyPayment(db, row, lead) {
-  const leads = db.collection('call_leads');
-  const fresh = await leads.findOne({ _id: lead._id });
-  if ((fresh.purchases || []).some(p => p.stripeEventId === row.id)) return { ledgerId: (fresh.purchases || []).find(p => p.stripeEventId === row.id).id, already: true };
-  const ledgerId = crypto.randomBytes(5).toString('hex');
-  const entry = { id: ledgerId, label: row.description || `Stripe ${row.type.split('.')[0]}`, amount: row.amount, at: dayKey(row.at), notes: '', source: 'stripe', stripeEventId: row.id };
-  /* Which line this payment pays (client portal, prompt 2 fix), in order: the line whose own payment link was used; a
-   * line with the same amount, due or past due; else the oldest open line Rob has sent, with the mismatch written on
-   * it so the Money section says what happened. The ledger entry is written either way. */
-  const projects = db.collection('projects');
-  const mine = await projects.find({ leadId: String(lead._id), archived: { $ne: true } }).toArray();
+/* Stripe tells of one payment two or three times: the checkout session, the charge and the invoice, each an event of its own and in any
+ * order. The payment intent is the payment, so the same intent is the same payment, and two intents are two payments however alike they
+ * look (a second payment of the same amount, or one made again after a refund). An event with no intent (Stripe's newer invoices) is
+ * the payment beside it when the client and the amount are the same, it is within half an hour, and that payment has not had an event
+ * of its kind yet. */
+const SAME_PAYMENT_MS = 30 * 60e3;
+const TURNS = 8; // as the client's doors: read, ask for exactly what was read, and take another turn when it moved
+async function samePayment(db, row, purchases) {
+  const held = purchases.filter(p => p?.stripeEventId);
+  if (!held.length) return null;
+  const events = (await db.collection('stripe_events').find({ $or: [{ id: { $in: held.map(p => String(p.stripeEventId)) } }, { ledgerId: { $in: held.map(p => String(p.id)) } }] }).project({ id: 1, type: 1, at: 1, ledgerId: 1, paymentIntentId: 1 }).toArray()).filter(e => e.id !== row.id);
+  const all = held.map(p => ({ p, evs: events.filter(e => e.id === p.stripeEventId || e.ledgerId === p.id) }));
+  const intent = row.paymentIntentId || '';
+  const known = intent ? all.find(({ evs }) => evs.some(e => e.paymentIntentId === intent)) : null;
+  if (known) return known.p;
+  const near = (e) => Math.abs(Date.parse(e.at) - Date.parse(row.at)) <= SAME_PAYMENT_MS;
+  return all.find(({ p, evs }) => Math.abs(Number(p.amount) - row.amount) < 0.01 && evs.some(near) && evs.every(e => e.type !== row.type) && !(intent && evs.some(e => e.paymentIntentId)))?.p || null;
+}
+const open = (s) => s.status !== 'paid' && !s.ledgerId;
+/* Which line this payment pays (client portal, prompt 2 fix), in order: the line whose own payment link was used; a
+ * line with the same amount, due or past due; else the oldest open line Rob has sent, with the mismatch written on
+ * it so the Money section says what happened. The ledger entry is written either way. */
+function pickLine(row, mine) {
   const today = dayKey(new Date());
-  const open = (s) => s.status !== 'paid' && !s.ledgerId;
-  let marked = null;
   let pick = null;
   if (row.paymentLinkId) for (const p of mine) { const item = invoicesOf(p).find(s => open(s) && s.paymentLinkId === row.paymentLinkId); if (item) { pick = { p, item }; break; } }
   if (!pick) for (const p of mine) { const item = invoicesOf(p).find(s => open(s) && Math.abs(Number(s.amount) - row.amount) < 0.01 && String(s.dueAt) <= today); if (item) { pick = { p, item }; break; } }
@@ -156,24 +167,79 @@ export async function applyPayment(db, row, lead) {
     sent.sort((a, b) => String(a.item.dueAt || '9999').localeCompare(String(b.item.dueAt || '9999')) || String(a.item.sentAt).localeCompare(String(b.item.sentAt)));
     if (sent[0]) pick = { ...sent[0], mismatch: `Paid $${row.amount} against $${Number(sent[0].item.amount) || 0} (${row.id})` };
   }
-  if (pick) {
-    const { p, item, mismatch } = pick;
-    const lines = invoicesOf(p);
-    {
-      entry.projectId = String(p._id);
-      await projects.updateOne({ _id: p._id }, { $set: { invoices: lines.map(s => (s.id === item.id ? { ...s, status: 'paid', ledgerId, paidAt: row.at, ...(mismatch ? { stripeMismatch: mismatch } : {}) } : s)), updatedAt: new Date() } });
-      marked = { projectId: String(p._id), itemId: item.id, mismatch: mismatch || '' };
-      /* The email system (milestone 6): the paid event drafts the payment received email for Rob; loaded here, not at the top, since the send pipeline imports this file. */
-      try { const { draftEmail } = await import('./email/drafts.js'); await draftEmail(db, { recordId: String(lead._id), projectId: String(p._id), invoiceId: item.id, templateId: 'payment_received' }); } catch { /* the ledger is written; the draft can be made from the record */ }
-      if (p.kind === 'retainer' && fresh.retainer) {
-        const next = lines.filter(s => s.id !== item.id && s.status !== 'paid' && !s.ledgerId).sort((a, b) => String(a.dueAt).localeCompare(String(b.dueAt)))[0];
-        await leads.updateOne({ _id: lead._id }, { $set: { 'retainer.nextBillAt': next?.dueAt || '' } });
-      }
-    }
+  return pick;
+}
+const openAgain = (s) => ({ ...s, status: s.sentAt ? 'sent' : 'draft', ledgerId: '', paidAt: '', stripeMismatch: '' });
+/** One payment, one line, when two of its events each marked one at the same moment (on two projects neither write can see the other).
+ *  Each looks again after its own write: the event that names the line (`linked`) keeps it and opens the other, the one that went by the
+ *  amount opens its own. Answers '' when this line stands, else the project the payment is on. */
+async function otherLine(projects, leadId, ledgerId, itemId, linked) {
+  let elsewhere = '';
+  for (let turn = 0; turn < TURNS; turn += 1) {
+    const on = (await projects.find({ leadId, archived: { $ne: true } }).toArray()).flatMap(p => invoicesOf(p).filter(s => s.ledgerId === ledgerId).map(s => ({ p, id: s.id })));
+    const other = on.find(x => x.id !== itemId);
+    if (!other) break;
+    if (!linked) elsewhere = String(other.p._id);
+    const lose = linked ? other : on.find(x => x.id === itemId);
+    if (!lose) break;
+    await projects.updateOne({ _id: lose.p._id, ...asRead(lose.p, ['invoices']) }, { $set: { invoices: invoicesOf(lose.p).map(s => (s.id === lose.id ? openAgain(s) : s)), updatedAt: new Date() } });
   }
-  await leads.updateOne({ _id: lead._id }, { $push: { purchases: entry }, $set: { updatedAt: new Date() } });
-  try { await clientPushTick(db, lead._id); } catch { /* the ledger is written; the sweep tries again */ }
-  return { ledgerId, marked };
+  return elsewhere;
+}
+/** The line this payment pays, marked with its ledger entry. With `linked` it is only the line whose own link was used, and the line
+ *  the payment had been put on by its amount is open again. Lines are written over exactly the ones that were read. */
+async function markLine(db, row, lead, ledgerId, linked = false) {
+  const projects = db.collection('projects'); const leads = db.collection('call_leads');
+  for (let turn = 0; turn < TURNS; turn += 1) {
+    const mine = await projects.find({ leadId: String(lead._id), archived: { $ne: true } }).toArray();
+    const pick = pickLine(row, mine);
+    if (!pick || (linked && pick.item.paymentLinkId !== row.paymentLinkId)) return null;
+    const { p, item, mismatch } = pick;
+    const reopen = (s) => (linked && s.ledgerId === ledgerId ? openAgain(s) : s);
+    const lines = invoicesOf(p).map(reopen);
+    const took = await projects.updateOne({ _id: p._id, ...asRead(p, ['invoices']) }, { $set: { invoices: lines.map(s => (s.id === item.id ? { ...s, status: 'paid', ledgerId, paidAt: row.at, ...(mismatch ? { stripeMismatch: mismatch } : {}) } : s)), updatedAt: new Date() } });
+    if (!took.matchedCount) continue;
+    const onProject = (id) => leads.updateOne({ _id: lead._id, 'purchases.id': ledgerId }, { $set: { 'purchases.$.projectId': id } });
+    await onProject(String(p._id));
+    const elsewhere = await otherLine(projects, String(lead._id), ledgerId, item.id, linked);
+    if (elsewhere) { await onProject(elsewhere); return null; }
+    /* The email system (milestone 6): the paid event drafts the payment received email for Rob; loaded here, not at the top, since the send pipeline imports this file. */
+    try { const { draftEmail } = await import('./email/drafts.js'); await draftEmail(db, { recordId: String(lead._id), projectId: String(p._id), invoiceId: item.id, templateId: 'payment_received' }); } catch { /* the ledger is written; the draft can be made from the record */ }
+    if (p.kind === 'retainer' && lead.retainer) {
+      const next = lines.filter(s => s.id !== item.id && open(s)).sort((a, b) => String(a.dueAt).localeCompare(String(b.dueAt)))[0];
+      await leads.updateOne({ _id: lead._id }, { $set: { 'retainer.nextBillAt': next?.dueAt || '' } });
+    }
+    return { projectId: String(p._id), itemId: item.id, mismatch: mismatch || '' };
+  }
+  return null;
+}
+
+/** Append the payment to the client's ledger and mark a matching invoice paid. Once per payment, however many events tell of it and
+ *  however close together they land: the ledger entry is the claim, written over exactly the ledger that was read, and only the event
+ *  that wrote it marks a line. A later event of the same payment adds nothing, except the one that names the line whose link was used:
+ *  that moves the payment there when it had been put on another line by its amount. */
+export async function applyPayment(db, row, lead) {
+  const leads = db.collection('call_leads');
+  for (let turn = 1; ; turn += 1) {
+    const fresh = await leads.findOne({ _id: lead._id });
+    const purchases = Array.isArray(fresh.purchases) ? fresh.purchases : [];
+    const own = purchases.find(p => p?.stripeEventId === row.id);
+    if (own) return { ledgerId: own.id, already: true };
+    const had = await samePayment(db, row, purchases);
+    if (had) {
+      const moved = row.paymentLinkId ? await markLine(db, row, fresh, had.id, true) : null;
+      return { ledgerId: had.id, already: true, ...(moved ? { marked: moved } : {}) };
+    }
+    const ledgerId = crypto.randomBytes(5).toString('hex');
+    const entry = { id: ledgerId, label: row.description || `Stripe ${row.type.split('.')[0]}`, amount: row.amount, at: dayKey(row.at), notes: '', source: 'stripe', stripeEventId: row.id };
+    /* Out of turns it is written all the same: money that came in is never left out of the ledger. */
+    const last = turn === TURNS;
+    const took = await leads.updateOne({ _id: lead._id, ...(last ? {} : asRead(fresh, ['purchases'])) }, { $push: { purchases: entry }, $set: { updatedAt: new Date() } });
+    if (!took.matchedCount && !last) continue;
+    const marked = await markLine(db, row, fresh, ledgerId);
+    try { await clientPushTick(db, lead._id); } catch { /* the ledger is written; the sweep tries again */ }
+    return { ledgerId, marked };
+  }
 }
 
 /** Store (once) and try to match one event. Returns the stored row.
@@ -181,7 +247,8 @@ export async function applyPayment(db, row, lead) {
  * unique index on id, before any ledger write. A retry that lands while the
  * first delivery is still running hits the duplicate key and returns
  * duplicate: true with no side effects; applyPayment also refuses a second
- * ledger entry for the same event id. */
+ * ledger entry for the same event id, and for another event of the same
+ * payment. */
 export async function ingestEvent(db, ev) {
   const col = db.collection('stripe_events');
   try { await col.createIndex({ id: 1 }, { unique: true }); } catch { /* exists */ }

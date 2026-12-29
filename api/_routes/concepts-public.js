@@ -6,6 +6,7 @@ import { route } from '../_lib/handler.js';
 import { rateKey, rateState, rateHit } from '../_lib/limit.js';
 import { sendPush } from '../_lib/notify.js';
 import { addTask, allTasks } from '../_lib/taskRules.js';
+import { writeLists } from '../_lib/listWrite.js';
 
 /* The concepts presentation's public endpoint (Concepts rebuild, Part 5),
  * served by route from the existing public function: vercel.json rewrites
@@ -106,12 +107,13 @@ async function tellRob(db, set, answers, name) {
   let lead = null;
   try {
     lead = await db.collection('call_leads').findOne({ _id: toId(set.leadId), deleted: { $ne: true } }, { projection: { business: 1, 'showcase.displayName': 1, checklists: 1 } });
-    if (lead && !allTasks(lead).some(t => !t.done && String(t.text || '').toLowerCase().startsWith(TASK_TEXT.toLowerCase()))) {
-      const existing = lead.checklists || [];
-      const due = new Date(Date.now() + 24 * HOUR).toISOString();
+    const due = new Date(Date.now() + 24 * HOUR).toISOString();
+    if (lead) await writeLists(db.collection('call_leads'), lead._id, (doc) => {
+      if (allTasks(doc).some(t => !t.done && String(t.text || '').toLowerCase().startsWith(TASK_TEXT.toLowerCase()))) return { stop: 'there' };
+      const existing = doc.checklists || [];
       const lists = addTask(existing, existing.find(l => l.name === 'Concepts')?.id || '', { text: TASK_TEXT, due, source: 'manual', listName: 'Concepts' });
-      await db.collection('call_leads').updateOne({ _id: lead._id }, { $set: { checklists: lists, updatedAt: new Date() } });
-    }
+      return { $set: { checklists: lists, updatedAt: new Date() } };
+    }, { first: lead });
   } catch { /* the task is a convenience */ }
   try {
     const notif = await db.collection('settings').findOne({ _id: 'notifications' });

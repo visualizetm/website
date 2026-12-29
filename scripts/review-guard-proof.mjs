@@ -9,6 +9,7 @@ import { runReview, repoRoot } from './review-lib.mjs';
 
 const CL = '_routes/call-leads.js';
 const RP = '_routes/review-public.js';
+const LW = '_lib/listWrite.js'; // every write of a record's lists from a client's door
 const SC = 'showcase.js';
 const RL = '_lib/reviewPublic.js';
 const TR = '_lib/taskRules.js';
@@ -35,7 +36,10 @@ const CUTS = {
   'name-required': [[RP, "  if (!name) return res.status(400).json({ error: 'name is required' });\n", ""]],
   honeypot: [[RP, "  if (String(b.company || '').trim()) return res.status(200).json({ ok: true });\n", ""]],
   'strip-html': [[RP, "const plain = (v, max) => String(v ?? '').replace(/<\\/?[a-z!][^>]*>/gi, '').replace(/\\s+/g, ' ').trim().slice(0, max);", "const plain = (v, max) => String(v ?? '').trim().slice(0, max);"]],
-  task: [[RP, "  const lists = addTask(Array.isArray(lead.checklists) ? lead.checklists : [], (lead.checklists || []).find(l => l.name === 'Reviews')?.id || '', { text: `Review in from ${business}, approve or hide`, due: new Date(due).toISOString(), source: 'manual', listName: 'Reviews' });", "  const lists = Array.isArray(lead.checklists) ? lead.checklists : []; void addTask; void due;"]],
+  task: [[RP, "    const lists = addTask(Array.isArray(doc.checklists) ? doc.checklists : [], (doc.checklists || []).find(l => l.name === 'Reviews')?.id || '', { text: `Review in from ${business}, approve or hide`, due: new Date(due).toISOString(), source: 'manual', listName: 'Reviews' });", "  const lists = Array.isArray(lead.checklists) ? lead.checklists : []; void addTask; void due;"]],
+  'review-lists': [[LW, "{ _id, ...asRead(doc, ['checklists', ...also]) }", "{ _id }"]],
+  'review-lost': [[RP, "  if (!saved.ok) { await rateClear(db, k10); return notSaved(res); }\n", ""]],
+  'review-again': [[RP, "await rateClear(db, k10); return notSaved(res);", "return notSaved(res);"]],
   'rate-10': [[RP, "  if (s10.exceeded || sDay.exceeded) {", "  if (sDay.exceeded) {"]],
   'rate-day': [[RP, "rateState(db, kDay, { max: 5, windowMs: DAY })", "rateState(db, kDay, { max: 50, windowMs: DAY })"]],
   'consent-gate': [[CL, "  const status = statusIn === 'approved' && !consent ? 'pending' : statusIn;", "  const status = statusIn;"]],

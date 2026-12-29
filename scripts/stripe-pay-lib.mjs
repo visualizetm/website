@@ -17,7 +17,7 @@ export async function runStripePay(apiSrc = path.join(repoRoot, 'api')) {
   fs.writeFileSync(path.join(apiDst, '_lib', 'mongo.js'), fs.readFileSync(path.join(repoRoot, 'scripts', 'fake-mongo.js'), 'utf8'));
   process.env.SESSION_SECRET = 'test-not-real'; process.env.STRIPE_SECRET_KEY = 'sk_test_not_real'; process.env.ZAPIER_HOOK_INVOICE = 'https://hooks.example/catch/1/abc'; delete process.env.VERCEL;
   const load = async (rel) => import(pathToFileURL(path.join(apiDst, rel)).href);
-  const { _stores, _reset } = await load('_lib/mongo.js');
+  const { _stores, _reset, _log } = await load('_lib/mongo.js');
   const S = await load('_lib/stripe.js');
   const adminIndex = (await load('admin/index.js')).default;
   const { signSession } = await load('_lib/auth.js');
@@ -96,6 +96,63 @@ export async function runStripePay(apiSrc = path.join(repoRoot, 'api')) {
     seedPay(); _stores.projects[0].invoices.forEach(i => { if (i.status === 'sent') { i.status = 'paid'; i.ledgerId = 'old'; } });
     r = await S.applyPayment(db, row({ amount: 300 }), lead());
     ok(!r.marked && lead().purchases.length === 1, 'nothing open: the ledger entry alone, no line touched');
+
+    /* 4. one payment, two or three events: a plan of six at $200, payment 3 due now and payment 4 in January. The events carry what
+     * Stripe's do: the session its link and its intent, the charge its intent and no link, the invoice sometimes no intent at all. */
+    const plan = () => {
+      _reset();
+      _stores.call_leads = [{ _id: LEAD, business: 'Ortiz Law', email: 'damian@ortiz.example', stage: 'client', purchases: [] }];
+      _stores.projects = [{ _id: 'p1', leadId: LEAD, name: 'Website', kind: 'website', stage: 'design', invoices: [1, 2, 3, 4, 5, 6].map(i => ({ id: `n${i}`, label: `Payment ${i} of 6`, amount: 200, dueAt: `20${i > 3 ? 99 : 26}-0${i}-10`, status: i < 3 ? 'paid' : 'sent', sentAt: '2026-01-01T00:00:00.000Z', paidAt: '', note: '', ...(i < 3 ? { ledgerId: `old${i}` } : {}), payUrl: `https://buy.stripe.com/${i}`, paymentLinkId: `plink_${i}` })) }];
+      _stores.settings = [];
+    };
+    const T0 = 1798000000; let evN = 0;
+    const ev = (type, over = {}, secs = 0) => ({ id: `evt_${++evN}`, type, created: T0 + secs, data: { object: { amount: 20000, amount_total: 20000, currency: 'usd', customer_email: 'damian@ortiz.example', ...over } } });
+    const session = (n, pi, secs = 0) => ev('checkout.session.completed', { object: 'checkout.session', payment_link: `plink_${n}`, payment_intent: pi }, secs);
+    const charge = (pi, secs = 1) => ev('charge.succeeded', { object: 'charge', payment_intent: pi }, secs);
+    const bill = (pi, secs = 2) => ev('invoice.paid', { object: 'invoice', amount_paid: 20000, ...(pi ? { payment_intent: pi } : {}) }, secs);
+    const paid = () => _stores.projects[0].invoices.filter(i => i.status === 'paid').map(i => i.id).join(); const money = () => lead().purchases.length;
+    const says = () => `${paid()}, ${money()} in the ledger`;
+    plan(); for (const e of [session(3, 'pi_1'), charge('pi_1'), bill('pi_1')]) await S.ingestEvent(db, e);
+    ok(paid() === 'n1,n2,n3' && money() === 1 && new Set(_stores.stripe_events.map(e => e.ledgerId)).size === 1 && _stores.stripe_events.every(e => e.ledgerId === lead().purchases[0].id), `the checkout, the charge and the invoice of one payment pay one line and make one ledger entry (${says()})`, 'one-payment');
+    ok(lead().purchases[0].projectId === 'p1' && inv('n3').ledgerId === lead().purchases[0].id && !('paymentIntentId' in lead().purchases[0]), 'the entry names its project and carries no new field');
+    plan(); for (const e of [charge('pi_1', 0), session(4, 'pi_1', 1)]) await S.ingestEvent(db, e);
+    ok(paid() === 'n1,n2,n4' && money() === 1 && inv('n3').status === 'sent' && !inv('n3').ledgerId && !inv('n3').paidAt && inv('n4').ledgerId === lead().purchases[0].id, `the charge first and then the session that names the line: the payment moves to the line whose link was used (${says()})`, 'link-moves');
+    for (const order of [(a, b) => [a, b], (a, b) => [b, a]]) {
+      plan(); await Promise.all(order(session(4, 'pi_1'), charge('pi_1')).map(e => S.ingestEvent(db, e)));
+      ok(paid() === 'n1,n2,n4' && money() === 1, `the charge and the session at the same moment pay the line whose link was used, and only that one (${says()})`, 'one-line-race');
+    }
+    /* The same two, each held right before it writes its line while the other one runs: the line that is named is on this project, or on a second one. */
+    const held = (fn) => { let hit = 0; return { collection: (name) => { const c = db.collection(name); return name === 'projects' ? { ...c, updateOne: async (...a) => { if (!hit) { hit = 1; await fn(); } return c.updateOne(...a); } } : c; } }; };
+    for (const on of ['p1', 'p2']) for (const first of ['session', 'charge']) {
+      plan(); if (on === 'p2') { const P = _stores.projects[0]; _stores.projects.push({ ...P, _id: 'p2', name: 'Signs', invoices: P.invoices.filter(i => i.id === 'n4') }); P.invoices = P.invoices.filter(i => i.id !== 'n4'); }
+      if (first === 'session') await S.ingestEvent(held(() => S.ingestEvent(db, session(4, 'pi_1'))), charge('pi_1'));
+      else {
+        let go; const reading = new Promise(r => { go = r; }); let named;
+        const guessed = S.ingestEvent(held(async () => { named = S.ingestEvent(held(async () => { go(); await guessed; }), session(4, 'pi_1')); await Promise.race([reading, named]); }), charge('pi_1'));
+        await guessed; await named;
+      }
+      const lines = _stores.projects.flatMap(p => p.invoices).filter(i => i.status === 'paid' || i.ledgerId).map(i => i.id).sort().join();
+      ok(lines === 'n1,n2,n4' && money() === 1 && lead().purchases[0].projectId === on, `the ${first} lands while the other is about to write, the named line on ${on === 'p1' ? 'the same project' : 'a second project'}: one line, the named one (${lines}, ${money()} in the ledger, on ${lead().purchases[0].projectId})`, 'one-line-race');
+    }
+    plan(); await Promise.all([session(3, 'pi_1'), charge('pi_1'), bill('pi_1')].map(e => S.ingestEvent(db, e)));
+    ok(paid() === 'n1,n2,n3' && money() === 1, `all three at the same moment are still one (${says()})`, 'one-payment-race');
+    plan(); for (const e of [session(3, 'pi_1'), charge('pi_1'), session(4, 'pi_2', 300), charge('pi_2', 301)]) await S.ingestEvent(db, e);
+    ok(paid() === 'n1,n2,n3,n4' && money() === 2, `two real payments of the same amount five minutes apart are two (${says()})`, 'two-payments');
+    plan(); for (const e of [session(3, 'pi_1'), charge('pi_2', 30), session(4, 'pi_2', 31), charge('pi_1', 32)]) await S.ingestEvent(db, e);
+    ok(paid() === 'n1,n2,n3,n4' && money() === 2, `and two whose events arrive crossed are two as well (${says()})`, 'two-payments');
+    plan(); await Promise.all([session(3, 'pi_1'), session(4, 'pi_2')].map(e => S.ingestEvent(db, e)));
+    ok(paid() === 'n1,n2,n3,n4' && money() === 2, `and two at the same moment both stay in the ledger and on their lines (${says()})`, 'one-payment-race');
+    /* No intent on one of them (Stripe's newer invoice events): the same client, amount and half hour, and a kind of event this payment has not had yet. */
+    plan(); for (const e of [charge('pi_1', 0), bill('', 60), bill('', 90)]) await S.ingestEvent(db, e);
+    ok(money() === 2, `an invoice with no intent beside its charge is that payment, a second invoice is another one (${says()})`, 'no-intent');
+    plan(); for (const e of [charge('pi_1', 0), bill('', 45 * 60)]) await S.ingestEvent(db, e);
+    ok(money() === 2, `one that comes forty five minutes later is its own payment (${says()})`, 'no-intent-window');
+    /* A refund says nothing here, and the same amount paid again later is a new payment. */
+    plan(); for (const e of [session(3, 'pi_1'), charge('pi_1'), charge('pi_9', 600)]) await S.ingestEvent(db, e);
+    ok(money() === 2, `the same amount paid again ten minutes later on another card is a payment of its own (${says()})`, 'two-payments');
+    /* Something of mine beside it: a line I mark paid by hand while Stripe is writing is not put back. */
+    plan(); { const P = _stores.projects; let hit = 0; P.find = function find(...a) { if (!hit && _log.at(-1)?.op === 'updateOne' && _log.at(-1).collection === 'projects') { hit = 1; this[0].invoices = this[0].invoices.map(i => (i.id === 'n5' ? { ...i, status: 'paid', ledgerId: 'mine' } : i)); } return Array.prototype.find.apply(this, a); }; await S.ingestEvent(db, session(3, 'pi_1')); delete P.find; }
+    ok(paid() === 'n1,n2,n3,n5', `a line I mark paid while a payment is being written stays paid (${says()})`, 'lines-race');
   } finally {
     globalThis.fetch = realFetch;
     fs.rmSync(tmp, { recursive: true, force: true });

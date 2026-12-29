@@ -27,9 +27,14 @@ export async function runPortal(apiSrc = path.join(repoRoot, 'api')) {
   const nested = fake.replace("(k === '_id' || proj[k])", "(k === '_id' || proj[k] || Object.keys(proj).some(p => p.startsWith(`${k}.`)))");
   if (nested === fake) throw new Error('the fake database changed: look at how its list read projects a nested key');
   fs.writeFileSync(path.join(apiDst, '_lib', 'mongo.js'), nested);
+  /* Every push the doors make to Rob, kept as asked; the real sendPush runs after it. */
+  const robSent = []; globalThis.__portalRob = robSent;
+  const nt = path.join(apiDst, '_lib', 'notify.js'); const ntSrc = fs.readFileSync(nt, 'utf8'); const ntHead = 'export async function sendPush(db, message, opts = {}) {';
+  if (!ntSrc.includes(ntHead)) throw new Error('sendPush changed: look at how this test keeps what Rob is sent');
+  fs.writeFileSync(nt, ntSrc.replace(ntHead, `${ntHead}\n  globalThis.__portalRob?.push(message);`));
   process.env.SESSION_SECRET = 'test-not-real'; delete process.env.VERCEL; delete process.env.VAPID_PRIVATE_KEY; delete process.env.CALENDLY_MEETING_LINK;
   const load = async (rel) => import(pathToFileURL(path.join(apiDst, rel)).href);
-  const { _stores, _reset } = await load('_lib/mongo.js');
+  const { _stores, _reset, _log } = await load('_lib/mongo.js');
   const showcase = (await load('showcase.js')).default;
   const adminIndex = (await load('admin/index.js')).default;
   const { signSession } = await load('_lib/auth.js');
@@ -187,7 +192,12 @@ export async function runPortal(apiSrc = path.join(repoRoot, 'api')) {
   rm = await pub('GET', { token: tR }); ret = card(rm, 'retainer');
   ok(ret?.mode === 'active' && ret?.name === 'Site Care' && ret?.priceText === '$100 a month' && ret?.renews === 'Renews 2026-11-15' && ret?.notice === '30 day cancel notice' && ret?.sms === 'sms:5550100' && !ret?.url, `an active retainer: plan, price, renewal, notice, Message Rob (${JSON.stringify(ret)})`, 'retainer-active');
   ok(!JSON.stringify(ret).includes('sub_123'), 'the Stripe subscription id never leaves', 'card-fields');
-  lead().retainer.status = 'cancelled';
+  lead().retainer.status = 'paused';
+  rm = await pub('GET', { token: tR }); ret = card(rm, 'retainer');
+  ok(ret?.mode === 'paused' && ret?.name === 'Site Care' && Object.keys(ret).sort().join(',') === 'id,mode,name,sensitive,title', `a paused retainer says so with its name and nothing to buy (${JSON.stringify(ret)})`, 'retainer-paused');
+  lead().retainer.planId = 'gone';
+  rm = await pub('GET', { token: tR }); ok(card(rm, 'retainer')?.mode === 'offer', 'a paused plan I no longer sell is not named: the offer', 'retainer-active');
+  lead().retainer = { planId: 'site-care', amount: 100, status: 'cancelled', billDay: 15, nextBillAt: '2026-11-15', stripeSubscriptionId: 'sub_123' };
   rm = await pub('GET', { token: tR }); ret = card(rm, 'retainer');
   ok(ret?.mode === 'offer', 'a cancelled retainer is not active: the offer again', 'retainer-active');
   /* the paid thanks: once, server stamped */
@@ -283,6 +293,21 @@ export async function runPortal(apiSrc = path.join(repoRoot, 'api')) {
   pw().deliveredAt = ''; pw().stage = 'design';
   rf = await pub('GET', { token: tF }); files = card(rf, 'files');
   ok(files && files.unlocked === false, 'no invoice yet and not delivered: unpaid, locked (unsure means unpaid)', 'files-gate');
+  /* two projects: what they paid for stays theirs beside the new one's locked files, each behind its own payment */
+  {
+    const p0 = _stores.projects.find(p => p._id === 'p0'); const was = structuredClone([p0, pw()]);
+    p0.deliverables = [{ id: 'l1', group: 'logo', label: 'Logo pack', done: true, link: 'https://drive.google.com/file/d/logo-pack' }]; p0.links = { drive: 'https://drive.google.com/drive/folders/logo-folder' };
+    pw().deliverables = [{ id: 'w1', group: 'web', label: 'Site files', done: false, link: 'https://github.com/secret/site' }, { id: 'w2', group: 'logo', label: 'New logo', done: true, link: 'https://drive.google.com/secret-new' }];
+    pw().invoices = [{ id: 'fx', label: 'Balance', amount: 350, dueAt: '2026-10-20', status: 'sent', sentAt: '2026-10-01T00:00:00.000Z', paidAt: '' }];
+    rf = await pub('GET', { token: tF }); files = card(rf, 'files');
+    ok(JSON.stringify(files?.groups) === JSON.stringify([{ group: 'web', unlocked: false, items: [{ label: 'Site files' }] }, { group: 'logo', unlocked: false, items: [{ label: 'New logo' }] }, { group: 'logo', unlocked: true, items: [{ label: 'Logo pack', url: 'https://drive.google.com/file/d/logo-pack' }] }]), `a paid logo stays open beside a new website's locked files (${JSON.stringify(files?.groups)})`, 'files-each');
+    ok(files?.unlocked === false && /paid in full/.test(files.line) && files.drive === 'https://drive.google.com/drive/folders/logo-folder', `the card itself speaks for the project they are in, and the folder is the paid one's (${files?.unlocked}, ${files?.drive})`, 'files-each');
+    ok(!JSON.stringify(files).includes('secret'), 'and no link of the unpaid project leaves', 'files-gate');
+    pw().invoices[0].status = 'paid'; pw().invoices[0].paidAt = '2026-10-02T00:00:00.000Z'; p0.invoices = [{ id: 'fy', label: 'Final', amount: 200, dueAt: '2026-02-01', status: 'sent', sentAt: '2026-01-20T00:00:00.000Z', paidAt: '' }];
+    rf = await pub('GET', { token: tF }); files = card(rf, 'files');
+    ok(files?.unlocked === true && files.groups.map(g => g.unlocked).join() === 'true,true,false' && !JSON.stringify(files).includes('logo-'), `the other way round: the new one open, the old one that is still owed locked, its folder too (${JSON.stringify(files)})`, 'files-gate');
+    for (const [doc, old] of [[p0, was[0]], [pw(), was[1]]]) { for (const f of Object.keys(doc)) delete doc[f]; Object.assign(doc, old); }
+  }
   pw().deliverables = [];
   rf = await pub('GET', { token: tF });
   ok(!card(rf, 'files'), 'no deliverables: no files card', 'auto-empty');
@@ -672,6 +697,24 @@ export async function runPortal(apiSrc = path.join(repoRoot, 'api')) {
   const pw = _stores.projects.find(p => p._id === 'p1'); pw.invoices = [{ id: 'invB', label: 'Balance', amount: 300, dueAt: '2026-10-20', status: 'sent', sentAt: '2026-10-10T00:00:00.000Z' }, { id: 'invC', label: 'Draft', amount: 50, dueAt: '2026-11-01', status: 'draft', sentAt: '' }];
   let keys = cp.clientPushKeys(lead(), _stores.projects, T0);
   ok(keys.length === 4 && keys.includes('needs:ct1') && keys.includes('appr:apA:2026-10-11T00:00:00.000Z') && keys.includes('files:p0') && keys.includes('inv:invB:2026-10-10T00:00:00.000Z'), `the keys: the open client task, the pending approval, the paid files, the sent unpaid invoice (${keys.join(' ')})`, 'push-keys');
+  /* only what Needs you shows them: never a task they wrote for themselves, a plan's payment that is weeks away, or a card I switched off */
+  {
+    const was = structuredClone([lead(), pw]); const day = (n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10); const now = Date.now();
+    lead().checklists.push({ id: 'fromclient', name: 'From Dan', items: [{ id: 'own1', text: 'Order more towels', done: false, client: true, addedBy: 'client' }] });
+    let k = cp.clientPushKeys(lead(), _stores.projects, now);
+    ok(k.includes('needs:ct1') && !k.includes('needs:own1'), `a task they added for themselves pings nobody (${k.join(' ')})`, 'push-own-task');
+    pw.plan = { months: 6, monthly: 200 }; pw.invoices = [2, 33, 64, 95].map((n, i) => ({ id: `mo${i + 3}`, label: `Payment ${i + 3} of 6`, amount: 200, dueAt: day(n), status: 'sent', sentAt: '2026-10-10T00:00:00.000Z' }));
+    k = cp.clientPushKeys(lead(), _stores.projects, now);
+    ok(k.filter(x => x.startsWith('inv:')).join() === 'inv:mo3:2026-10-10T00:00:00.000Z', `a plan's payments ping one at a time, the one that waits now (${k.join(' ')})`, 'push-owed');
+    pw.invoices = pw.invoices.slice(1);
+    k = cp.clientPushKeys(lead(), _stores.projects, now);
+    ok(!k.some(x => x.startsWith('inv:')), `and the next one says nothing until a week before its day (${k.join(' ')})`, 'push-owed');
+    pw.plan = null; lead().portal.modules = { needs_you: 'off', approvals: 'off', pay: 'off', files: 'off' };
+    k = cp.clientPushKeys(lead(), _stores.projects, now);
+    ok(k.length === 0, `a card I switched off never pings (${k.join(' ')})`, 'push-cards-off');
+    const put = (doc, old) => { for (const f of Object.keys(doc)) delete doc[f]; Object.assign(doc, old); };
+    put(lead(), was[0]); put(pw, was[1]);
+  }
   let msg = cp.clientPushMessage(lead(), keys);
   ok(msg.title === '3 things need you' && msg.body === '1 thing to do, 1 thing to approve, your files are ready, 1 payment to make.' && msg.url === 'https://app.visualizeclients.com/' && !msg.url.includes(lead().portal.token), `one message for the batch, the panel's home on the app host as the link, no token (${JSON.stringify(msg)})`, 'push-message');
   msg = cp.clientPushMessage(lead(), ['files:p0']);
@@ -948,6 +991,63 @@ export async function runPortal(apiSrc = path.join(repoRoot, 'api')) {
   ok(rAgain._status === 429 && lead().reviews.testimonials.length === 2, `the review link's limiter holds through the app: a second within ten minutes is 429 (${rAgain._status})`, 'app-review-limit');
 
 
+  /* 12. Two at once: every door here that adds or moves a task writes the client's whole lists, so each goes through writeLists
+   * (api/_lib/listWrite.js), over the lists it read. A read in this fake is a copy, so these really do cross. */
+  {
+    const items = () => (lead().checklists || []).flatMap(l => l.items || []);
+    const texts = () => items().map(t => t.text);
+    let tQ; let cQ;
+    const fresh = async () => {
+      seed(); await admin({ id: LEAD, set: { portal: {} } }); tQ = lead().portal.token;
+      lead().checklists = [{ id: 'l1', name: 'Kickoff', items: [{ id: 'k1', text: 'Send your logo files', client: true }, { id: 'k2', text: 'Pick a colour', client: true }] }];
+      lead().portal.approvals = [{ id: 'q1', label: 'Hero', status: 'pending', requestedAt: '2026-12-01T00:00:00.000Z' }, { id: 'q2', label: 'Menu', status: 'pending', requestedAt: '2026-12-01T00:00:00.000Z' }];
+      lead().retainer = { planId: 'site-care', amount: 100, status: 'active', billDay: 15, nextBillAt: '2026-11-15', stripeSubscriptionId: 'sub_q' };
+      _stores.orders = [{ _id: 'oq', leadId: LEAD, source: 'crm', status: 'delivered', items: [{ productId: 'stickers-50', label: 'Stickers, 50 pack', qty: 1 }] }];
+      cQ = await signIn(tQ); robSent.length = 0;
+    };
+    const ask = (body) => pub('POST', { token: tQ }, body, { cookie: cQ });
+    await fresh();
+    const openAt = (await pub('GET', { token: tQ, view: 'times' }))._json?.slots?.[1];
+    const all = await Promise.all([
+      ask({ action: 'message', text: 'The van is ready' }), ask({ action: 'call_request', start: openAt }), ask({ action: 'site_change', text: 'Swap the hero' }),
+      ask({ action: 'approve', id: 'q1', decision: 'approved' }), ask({ action: 'approve', id: 'q2', decision: 'changes', note: 'Bigger' }),
+      ask({ action: 'task_add', title: 'Call the bank', who: 'rob' }), ask({ action: 'task_done', listId: 'l1', itemId: 'k1', done: true }), ask({ action: 'reorder', items: [{ id: 'stickers-50', qty: 2 }] }),
+    ]);
+    const want = [/^Reply to Sharpless/, /^Confirm call with/, /^Site change: Swap the hero/, /approved Hero$/, /wants changes on Menu: Bigger/, /^Call the bank$/, /^Print reorder from/];
+    const lost = want.filter(re => texts().filter(t => re.test(t)).length !== 1).map(String);
+    ok(all.every(x => x._status === 200) && !lost.length && items().find(t => t.id === 'k1')?.done === true && items().find(t => t.id === 'k2')?.done !== true, `eight things she does at the same moment: every task is on the record once and the tick stands (${all.map(x => x._status).join(',')}; lost ${lost.join(' ') || 'none'})`, 'lists-race');
+    ok((lead().portal.messages || []).length === 1 && lead().portal.callRequest?.start === openAt && (lead().portal.siteChanges || []).length === 1 && lead().portal.approvals.map(a => a.status).join() === 'approved,changes' && robSent.length === 8, `and what each one stored beside its task is there too, each pushed to Rob once (${robSent.length})`, 'lists-race');
+    /* Rob writes the same record between her read and her write: fn runs the moment before a write lands, once or every time. */
+    const beforeWrite = (fn, { every = false } = {}) => { const L = _stores.call_leads; let n = 0; let busy = false; L.find = function find(...a) { const last = _log.at(-1); if (!busy && last?.op === 'updateOne' && last.collection === 'call_leads' && (every || !n)) { busy = true; n += 1; fn(n); busy = false; } return Array.prototype.find.apply(this, a); }; return () => { delete L.find; }; };
+    await fresh();
+    let undo = beforeWrite(() => { lead().checklists = [...lead().checklists, { id: 'l2', name: 'Rob', items: [{ id: 'r1', text: 'Order the wrap' }] }]; });
+    const mid = await ask({ action: 'message', text: 'Is it on the way?' }); undo();
+    ok(mid._status === 200 && texts().includes('Order the wrap') && texts().some(t => /^Reply to/.test(t)), `a task Rob adds between her read and her write is kept beside hers (${mid._status} ${texts().join(' | ')})`, 'lists-race');
+    await fresh();
+    undo = beforeWrite(() => { lead().portal.approvals = [...lead().portal.approvals, { id: 'q3', label: 'Footer', status: 'pending', requestedAt: '2026-12-02T00:00:00.000Z' }]; });
+    const add = await ask({ action: 'approve', id: 'q1', decision: 'approved' }); undo();
+    ok(add._status === 200 && lead().portal.approvals.map(a => `${a.id}:${a.status}`).join() === 'q1:approved,q2:pending,q3:pending', `an approval Rob asks for between her read and her answer is kept (${add._status} ${lead().portal.approvals.map(a => `${a.id}:${a.status}`).join()})`, 'approve-rest');
+    /* Somebody else writes first every single time: nothing of hers is stored and she is told so. */
+    const lose = async (body) => { await fresh(); const stop = beforeWrite((n) => { lead().checklists = [{ id: `z${n}`, name: 'Rob', items: [] }]; }, { every: true }); const x = await ask(body); stop(); return x; };
+    const said = [];
+    for (const body of [{ action: 'message', text: 'Hello' }, { action: 'call_request', start: openAt }, { action: 'site_change', text: 'Swap it' }, { action: 'approve', id: 'q1', decision: 'approved' }, { action: 'reorder', items: [{ id: 'stickers-50', qty: 2 }] }, { action: 'task_add', title: 'Call the bank', who: 'rob' }]) {
+      const x = await lose(body);
+      said.push(x._status === 503 && x._json?.error === 'That did not save. Try again.' && !texts().length && !robSent.length && !(lead().portal.messages || []).length && !lead().portal.callRequest && !(lead().portal.siteChanges || []).length && lead().portal.approvals[0].status === 'pending' && _stores.orders.length === 1 ? 'ok' : `${body.action} ${x._status}`);
+    }
+    ok(said.every(x => x === 'ok'), `a write that never gets its turn is a 503 that says so, with nothing stored and no push (${said.join(', ')})`, 'lists-lost');
+
+    /* one answer on one approval, one tick on one task */
+    await fresh();
+    let two = await Promise.all([ask({ action: 'approve', id: 'q1', decision: 'approved' }), ask({ action: 'approve', id: 'q1', decision: 'changes', note: 'Bigger' })]);
+    ok(two.map(x => x._status).sort().join() === '200,409' && texts().filter(t => /Hero/.test(t)).length === 1 && robSent.length === 1 && lead().portal.approvals[0].status === (two[0]._status === 200 ? 'approved' : 'changes'), `Approve on one phone and Ask for a change on another at the same moment: the first stands, the second is told it is answered, one task and one push (${two.map(x => x._status).join()}, ${robSent.length} pushes)`, 'approve-once');
+    await fresh();
+    two = await Promise.all([1, 2].map(() => ask({ action: 'task_done', listId: 'l1', itemId: 'k1', done: true })));
+    ok(two.every(x => x._status === 200 && x._json?.done === true && x._json?.doneAt === items()[0].doneAt) && robSent.length === 1, `the same task ticked twice at the same moment is one tick and one push (${two.map(x => x._status).join()}, ${robSent.length} pushes)`, 'tick-once');
+    const at = items()[0].doneAt; lead().updatedAt = 'still'; robSent.length = 0;
+    const again = await ask({ action: 'task_done', listId: 'l1', itemId: 'k1', done: true });
+    ok(again._status === 200 && JSON.stringify(again._json) === JSON.stringify({ ok: true, done: true, doneAt: at }) && items()[0].doneAt === at && lead().updatedAt === 'still' && !robSent.length, `a tick on a task that is already done answers the day it was done and writes and pushes nothing (${again._status} ${JSON.stringify(again._json)}, ${robSent.length} pushes)`, 'tick-once');
+  }
+
   /* Portal next, the door: one Needs you list, the facts the pages read (docs/portal-approved/SPEC.md sections 3 and 5). */
   {
     seed(); await admin({ id: LEAD, set: { portal: {} } });
@@ -1164,6 +1264,26 @@ const notes = ['The site opens with your van.', 'their own words', 'slow to pay'
     }
     const truck = await pub('GET', { token: tH, biz: TRUCK });
     ok(truck._status === 200 && truck._json?.look?.short === 'Thomas Trucking' && Array.isArray(truck._json?.cards) && truck._json.client.business === 'Thomas Trucking', `biz is that business's own read, with its look (${truck._status})`, 'pb-biz-read');
+    /* a phone is the account's: every business and All businesses count the same ones, in my preview too */
+    lead().portal.pushDevices = 1;
+    const phones = []; for (const b of [undefined, LEAD, TRUCK]) for (const see of [() => pub('GET', b ? { token: tH, biz: b } : { token: tH }), () => preview(b ? { id: LEAD, biz: b } : { id: LEAD })]) phones.push(card(await see(), 'notifications')?.devices);
+    ok(phones.join() === '1,1,1,1,1,1', `the phone that has pings on is counted on All businesses and in every business (${phones.join()})`, 'devices-account');
+    lead().portal.pushDevices = 0;
+    /* a payment for a linked business, made from All businesses, is thanked there: once, and never one from before the account */
+    {
+      const inv = (id, amount, over = {}) => ({ id, label: 'Deposit', amount, dueAt: '2026-10-20', status: 'sent', sentAt: '2026-10-01T00:00:00.000Z', paidAt: '', ...over });
+      _stores.projects.push({ _id: 'ptk', leadId: TRUCK, name: 'Truck wrap', kind: 'print', stage: 'design', createdAt: '2026-09-01T00:00:00.000Z', invoices: [inv('tk0', 50, { status: 'paid', paidAt: '2020-01-01T00:00:00.000Z' }), inv('tk1', 150)] });
+      let m = await pub('GET', { token: tH });
+      ok(m._json?.paid === false && !L(TRUCK).portal.lastPaidSeenAt, `a payment from before this account is not news (${m._json?.paid})`, 'paid-since');
+      Object.assign(_stores.projects.at(-1).invoices[1], { status: 'paid', paidAt: new Date(Date.now() + 1000).toISOString() });
+      const looked = await preview({ id: LEAD });
+      ok(looked._json?.paid === true && !L(TRUCK).portal.lastPaidSeenAt, 'my preview reads it and stamps nothing', 'main-paid');
+      m = await pub('GET', { token: tH });
+      ok(m._json?.paid === true && L(TRUCK).portal.lastPaidSeenAt === _stores.projects.at(-1).invoices[1].paidAt && !JSON.stringify(m._json.account).includes('"paid"'), `paid for the second business: All businesses says it landed (${m._json?.paid}, ${L(TRUCK).portal.lastPaidSeenAt})`, 'main-paid');
+      m = await pub('GET', { token: tH }); const own = await pub('GET', { token: tH, biz: TRUCK });
+      ok(m._json?.paid === false && own._json?.paid === false, 'and says it once, there or in the business', 'main-paid');
+      _stores.projects.pop(); delete L(TRUCK).portal.lastPaidSeenAt;
+    }
     const other = await pub('GET', { token: tH, biz: L2 });
     const otherPost = await pub('POST', { token: tH }, { action: 'message', text: 'hello', biz: L2 });
     ok(other._status === 404 && otherPost._status === 404 && !(L(L2).portal.messages || []).length, `another account's business is the same 404 on a read and an action (${other._status}, ${otherPost._status})`, 'pb-biz-other');

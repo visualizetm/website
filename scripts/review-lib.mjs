@@ -21,7 +21,7 @@ export async function runReview(apiSrc = path.join(repoRoot, 'api')) {
   fs.writeFileSync(path.join(apiDst, '_lib', 'mongo.js'), fs.readFileSync(path.join(repoRoot, 'scripts', 'fake-mongo.js'), 'utf8'));
   process.env.SESSION_SECRET = 'test-not-real'; delete process.env.VERCEL; delete process.env.VAPID_PRIVATE_KEY;
   const load = async (rel) => import(pathToFileURL(path.join(apiDst, rel)).href);
-  const { _stores, _reset } = await load('_lib/mongo.js');
+  const { _stores, _reset, _log } = await load('_lib/mongo.js');
   const showcase = (await load('showcase.js')).default;
   const adminIndex = (await load('admin/index.js')).default;
   const { signSession } = await load('_lib/auth.js');
@@ -103,6 +103,24 @@ export async function runReview(apiSrc = path.join(repoRoot, 'api')) {
   let okCount = 1;
   for (let i = 0; i < 5; i++) { _stores.settings = _stores.settings.filter(d => d._id !== tenKey); const res = await pub('POST', { token: t2 }, { ...good, text: `${good.text} ${i}` }); if (res._status === 200) okCount++; }
   ok(okCount === 5 && lead().reviews.testimonials.length === 5, `five submissions a day are stored and the sixth is refused (${okCount} stored)`, 'rate-day');
+
+  /* Something of mine lands between the read and the write (a task, an approval of an older review): both are kept. And a review that
+   * never gets its turn says it did not save, stores nothing, pushes nothing, and can be sent again at once. */
+  {
+    const beforeWrite = (fn, every = false) => { const L = _stores.call_leads; let n = 0; let busy = false; L.find = function find(...a) { const last = _log.at(-1); if (!busy && last?.op === 'updateOne' && last.collection === 'call_leads' && (every || !n)) { busy = true; n += 1; fn(n); busy = false; } return Array.prototype.find.apply(this, a); }; return () => { delete L.find; }; };
+    const tasks = () => (lead().checklists || []).flatMap(l => l.items || []);
+    const start = async () => { seed(); await admin({ id: LEAD, set: { reviews: { ...lead().reviews, visualize: {} } } }); lead().reviews.testimonials = [{ id: 'old1', text: 'An older one that I am approving.', status: 'pending' }]; return lead().reviews.visualize.token; };
+    let tk = await start();
+    let undo = beforeWrite(() => { lead().checklists = [{ id: 'm1', name: 'Rob', items: [{ id: 'r1', text: 'Order the wrap' }] }]; lead().reviews.testimonials = [{ ...lead().reviews.testimonials[0], status: 'approved' }]; });
+    let one = await pub('POST', { token: tk }, good); undo();
+    ok(one._status === 200 && tasks().some(t => t.text === 'Order the wrap') && tasks().some(t => /^Review in from/.test(t.text)) && lead().reviews.testimonials.length === 2 && lead().reviews.testimonials[0].status === 'approved', `a task and an approval of mine that land while a review is being saved are kept (${one._status}, ${tasks().map(t => t.text).join(' | ')}, ${lead().reviews.testimonials.map(t => t.status).join()})`, 'review-lists');
+    tk = await start(); const pushes = () => _log.filter(e => e.collection === 'push_subscriptions' && e.op === 'find').length; const p0 = pushes();
+    undo = beforeWrite((n) => { lead().checklists = [{ id: `z${n}`, name: 'Rob', items: [] }]; }, true);
+    one = await pub('POST', { token: tk }, good); undo();
+    ok(one._status === 503 && one._json.error === 'That did not save. Try again.' && lead().reviews.testimonials.length === 1 && pushes() === p0, `a review that never gets its turn is a 503 that says so, with nothing stored and no push (${one._status} ${JSON.stringify(one._json)})`, 'review-lost');
+    one = await pub('POST', { token: tk }, good);
+    ok(one._status === 200 && lead().reviews.testimonials.length === 2, `and it can be sent again straight away (${one._status})`, 'review-again');
+  }
 
   /* 5. approve needs consent; approving stamps approvedAt; hide and feature */
   seed();
