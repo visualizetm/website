@@ -139,6 +139,8 @@ if (doing('reads')) {
     const d = first ? await device(who) : await known(who); await d.page.goto('about:blank'); await later(100); reset(); await d.go(p); await home(d); await later(2500); const n = count();
     ok(n.me === 1 && n.portal === 1 && n.forms <= 1 && n.tasks <= 1, `${name}: who they are 1, the portal 1, forms and tasks 1 at the most`, n); await d.ctx.close();
   }
+  /* What speaks a toast stands in the app from the first draw, with the app's own look, not on the bare page until the first one. */
+  { const t = await device('damian'); await t.go('/'); await home(t); ok(await t.page.evaluate(() => !!document.querySelector('.lay-root .v-toasts')), 'the toast region stands inside the app from the start'); await t.ctx.close(); }
   const d = await known('damian'); await d.page.goto('about:blank'); reset(); server.setDelay(700, ME); await d.go('/money'); await d.page.waitForSelector('[data-page], .pa-sec'); const me = gets(ME)[0]; const portal = gets(READ)[0];
   ok(me && portal && portal.at - me.at < 400, 'on a device that keeps its words the portal does not wait to hear who they are', { me: me?.at, portal: portal?.at }); await d.ctx.close();
   reset(); const n = await device(null); await n.go('/'); await n.page.waitForSelector('.ca-door form'); await later(300); ok(gets(READ).length === 0, 'signed out, the portal is never asked for'); await n.ctx.close();
