@@ -221,7 +221,7 @@ function PaySheet({ open, onClose, invoice }) {
                 const url = safeHref(m.url); const h = handleOf(m);
                 return (
                   <li key={m.id} className="pa-pay" data-pay={m.id}>
-                    <span className="pa-row-text"><span className="pa-row-title">{m.name}</span><span className="pa-row-line">{h || m.line}</span></span>
+                    <span className="pa-row-text"><span className="pa-row-title">{m.name}</span><span className="pa-row-line">{h.includes('@', 1) ? <>{h.split('@')[0]}@<wbr />{h.split('@')[1]}</> : h || m.line}</span></span>
                     <span className="pa-pay-do">
                       {url && <Button size="sm" variant="secondary" href={url} target="_blank" rel="noreferrer" aria-label={`Open ${m.name}`} {...payLink}>Open</Button>}
                       {h && <Button size="sm" variant="ghost" icon="Copy01" aria-label={`Copy ${m.name} ${h}`} title={`Copy ${h}`} onClick={async () => { if (await copyText(h)) toast.success(`Copied ${h}.`); else toast.info(h); }}>Copy</Button>}

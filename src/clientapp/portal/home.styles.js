@@ -66,6 +66,7 @@ export const homeStyles = `
   /* The phone's larger text (SPEC 1b): a button's words go to a second line before any of them is cut, and two buttons share a line
      only while both fit it whole. At the size a phone ships with nothing here shows. */
   :is(.pa-root, .v-sheet.pa-sheet) .v-btn--full, .pa-root .pa-bar .v-btn, .v-modal.pa-dialog .v-btn { white-space: normal; padding-top: var(--v-space-1); padding-bottom: var(--v-space-1); }
+  :is(.pa-root, .v-sheet.pa-sheet) .v-btn--full .v-btn-label, .pa-root .pa-bar .v-btn-label { white-space: normal; }
   .pa-root .pa-bar { flex-wrap: wrap; }
   .v-modal.pa-dialog .v-modal-foot > .v-btn { min-width: max-content; }
 

@@ -53,7 +53,8 @@ if (parts.length) {
     ok(most('Filled buttons, the most on a screen') === 1, `one filled button at most on every client screen (${rows.get('Filled buttons, the most on a screen')}) [score]`);
     ok(most('Tips, the most on a screen') <= 1, `one tip at most on every client screen (${rows.get('Tips, the most on a screen')}) [score]`);
   }
-  if (doing('taps')) for (const [k, n] of [['The pay sheet', 1], ['A message to Rob', 1], ['The first post to review', 2], ['Their logo file', 2]]) { const v = rows.get(`Taps to: ${k}`) || 'no row'; ok(Number(/^\d+/.exec(v)?.[0] ?? NaN) <= n && !/after a scroll/.test(v), `${k}: ${n} tap${n > 1 ? 's' : ''} at most, no scroll (${v}) [score]`); }
+  /* The three that wait on them are in reach without a scroll; the logo file is two taps (the map, L9), wherever its folder stands. */
+  if (doing('taps')) for (const [k, n, still] of [['The pay sheet', 1, 1], ['A message to Rob', 1, 1], ['The first post to review', 2, 1], ['Their logo file', 2, 0]]) { const v = rows.get(`Taps to: ${k}`) || 'no row'; ok(Number(/^\d+/.exec(v)?.[0] ?? NaN) <= n && !(still && /after a scroll/.test(v)), `${k}: ${n} tap${n > 1 ? 's' : ''} at most${still ? ', no scroll' : ''} (${v}) [score]`); }
 }
 
 if (!doing('back') && !doing('map') && !doing('tight')) done();
