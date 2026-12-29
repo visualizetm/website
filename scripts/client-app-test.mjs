@@ -296,6 +296,17 @@ console.log('\n7b. many at once');
   ok(late._status === 401 && !late._headers['Set-Cookie'], `a code being checked while I reset it opens nothing (${late._status})`, 'burst-reset');
 }
 
+/* The first code, set twice at the same moment (two taps, or two people with the link): one of them is the code, and the other is told
+ * there is one already and is not let in. After a reset the same, over the empty code a reset leaves. */
+console.log('\n7c. the first code, twice at once');
+for (const reset of [false, true]) {
+  seed(); if (reset) { await setCode(PORTAL, '7359', freshIp()); const l = lead(LEAD); l.portal.code = { ...l.portal.code, hash: '', salt: '', version: l.portal.code.version + 1 }; }
+  const from = reset ? 2 : 0; const rs = (await Promise.all(['4831', '7360', '2946'].map(c => app('POST', 'set', { body: { token: PORTAL, code: c, again: c }, ip: freshIp() })))).map(keep);
+  const won = ['4831', '7360', '2946'][rs.findIndex(r => r._status === 200)]; const c = lead(LEAD).portal.code;
+  ok(rs.map(r => r._status).sort().join() === '200,409,409' && rs.every(r => (r._status === 200) === !!r._headers['Set-Cookie']) && c.version === from + 1, `${reset ? 'after a reset' : 'the first time'}: one is set and one is in (${rs.map(r => r._status).join()}, version ${c.version})`, 'set-burst');
+  ok((await app('POST', 'signin', { body: { token: PORTAL, code: won || '4831' }, ip: freshIp() }))._status === 200, 'and it is the code of the one who got in', 'set-burst');
+}
+
 console.log('\n8. Reset code');
 {
   seed();

@@ -167,7 +167,9 @@ export async function handler(req, res) {
     if (isWeakCode(code)) return res.status(400).json({ error: 'weak' });
     const version = (Math.round(Number(lead.portal?.code?.version)) || 0) + 1;
     const { hash, salt } = hashCode(code);
-    await db.collection('call_leads').updateOne({ _id: lead._id }, { $set: { 'portal.code': { hash, salt, setAt: new Date().toISOString(), version, fails: 0, lockedUntil: '', locked: false }, updatedAt: new Date() } });
+    /* Over exactly what was read: of two sent at the same moment one is the code, and the other hears there is one already. */
+    const took = await db.collection('call_leads').updateOne({ _id: lead._id, ...asRead(lead, ['portal.code.hash', 'portal.code.version']) }, { $set: { 'portal.code': { hash, salt, setAt: new Date().toISOString(), version, fails: 0, lockedUntil: '', locked: false }, updatedAt: new Date() } });
+    if (!took.matchedCount) return res.status(409).json({ error: 'already set' });
     return signIn(res, lead, version);
   }
 

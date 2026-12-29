@@ -26,7 +26,7 @@ export function clientSignIn({ load, stores }) {
   const cookieOf = (res) => { const m = /^vz_client=([^;]+)/.exec(String(res._headers['Set-Cookie'] || '')); return m ? `vz_client=${m[1]}` : ''; };
   /* A deleted record is signed in too (the door then answers it the way it always has, the 404), so a test can still check that rule. */
   const leadOf = (token) => (stores.call_leads || []).find(l => l && (l.portal?.token === token || l.planner?.token === token)) || null;
-  return async function signIn(token) {
+  const signIn = async (token) => {
     if (!door) { door = (await load('_routes/app-public.js')).handler; session = await load('_lib/clientSession.js'); }
     const lead = typeof token === 'string' ? leadOf(token) : null;
     if (!lead) return '';
@@ -46,4 +46,7 @@ export function clientSignIn({ load, stores }) {
     cache.set(key, { cookie, hash: lead.portal?.code?.hash, version: lead.portal?.code?.version });
     return cookie;
   };
+  /* Two requests at once are one person on one phone: they sign in once and share it (the door sets a first code once). */
+  const busy = new Map();
+  return (token) => { if (!busy.has(token)) busy.set(token, signIn(token).finally(() => busy.delete(token))); return busy.get(token); };
 }
