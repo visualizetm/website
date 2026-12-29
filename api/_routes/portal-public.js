@@ -22,6 +22,7 @@ import { TOUR_STEPS, sanitizeTour, tourPlan, tourRead } from '../_lib/portalTour
 import { layoutOf, lookOf } from '../_lib/portalBlocks.js';
 import { shareOp, shareView, shareable } from '../_lib/formShare.js';
 import { nextActionFor, resolveNextAction } from '../_lib/nextAction.js';
+import { writeLists, notSaved } from '../_lib/listWrite.js';
 
 /* The client portal's public endpoint (client portal, prompt 1), served by
  * route from the existing public function: vercel.json rewrites /api/portal
@@ -279,7 +280,8 @@ export async function handler(req, res) {
 
 /* One answer on one approval (prompt 3): { action: 'approve', id, decision: 'approved' | 'changes', note }. The item must be on this
  * token's own record and still pending; twenty answers an hour per token (rate:papp). The answer writes the item, a Next up task on
- * the client due today at five and a push to Rob; the response is the item as the card will show it. */
+ * the client due today at five and a push to Rob; the response is the item as the card will show it. The answer and the task are one
+ * write over what was read, so two phones at once are one answer: the second finds it answered, with no second task or push. */
 const findApproval = (lead, id) => (Array.isArray(lead.portal?.approvals) ? lead.portal.approvals : []).find(a => a && a.id === id) || null;
 async function approve(db, lead, token, b, res) {
   const key = rateKey('papp', token);
@@ -295,14 +297,21 @@ async function approve(db, lead, token, b, res) {
   if (item.status !== 'pending') return res.status(409).json({ error: 'already answered' });
   await rateHit(db, key, st.hits);
   const now = new Date().toISOString();
-  const next = { ...item, status: decision, note: decision === 'changes' ? note : '', respondedAt: now };
-  const approvals = lead.portal.approvals.map(a => (a.id === id ? next : a));
+  let next = null;
   const business = String(lead.showcase?.displayName || lead.business || 'A client').slice(0, 120);
   const label = String(item.label || 'it').slice(0, 120);
   const text = decision === 'approved' ? `${business} approved ${label}` : `${business} wants changes on ${label}: ${note}`;
-  const due = zoneDateAt(zoneDayKey(Date.now()), 17, 0);
-  const lists = addTask(Array.isArray(lead.checklists) ? lead.checklists : [], (lead.checklists || []).find(l => l.name === 'Portal')?.id || '', { text, due: new Date(due).toISOString(), source: 'manual', listName: 'Portal' });
-  await db.collection('call_leads').updateOne({ _id: lead._id }, { $set: { 'portal.approvals': approvals, checklists: lists, updatedAt: new Date() } });
+  const saved = await writeLists(db.collection('call_leads'), lead._id, (doc) => {
+    const mine = findApproval(doc, id);
+    if (!mine) return { stop: 404 };
+    if (mine.status !== 'pending') return { stop: 409 };
+    next = { ...mine, status: decision, note: decision === 'changes' ? note : '', respondedAt: now };
+    const lists = portalTask(doc, { text });
+    return { $set: { 'portal.approvals': doc.portal.approvals.map(a => (a.id === id ? next : a)), checklists: lists, updatedAt: new Date() } };
+  }, { first: lead, also: ['portal.approvals'], projection: { checklists: 1, 'portal.approvals': 1 } });
+  if (saved.stop === 404) return res.status(404).json({ error: 'not found' });
+  if (saved.stop === 409) return res.status(409).json({ error: 'already answered' });
+  if (!saved.ok) return notSaved(res);
   try {
     const base = adminOrigin();
     await sendPush(db, { title: decision === 'approved' ? `${business} approved ${label}` : `${business} wants changes`, body: decision === 'approved' ? 'Signed off from their portal.' : `${label}: ${note}`.slice(0, 200), url: `${base}/clients?open=${String(lead._id)}`, category: 'client' });
@@ -342,11 +351,11 @@ async function reorder(db, lead, token, b, res) {
   const business = String(lead.showcase?.displayName || lead.business || 'A client').slice(0, 120);
   const subtotal = Math.round(items.reduce((n, i) => n + i.priceTotal, 0) * 100) / 100;
   const order = { source: 'client', status: 'new', leadId: String(lead._id), projectId: '', customer: { name: String(who?.askFor || business).slice(0, 200), email: String(who?.email || '').slice(0, 200), phone: String(who?.phone || '').slice(0, 60) }, items, subtotal, rush: false, dueAt: '', notes: note ? `From their portal: ${note}` : 'From their portal.', paid: null, createdAt: now, updatedAt: now };
-  const r = await db.collection('orders').insertOne(order);
   const summary = items.map(i => `${i.qty} x ${i.label}`).join(', ');
-  const due = zoneDateAt(zoneDayKey(Date.now()), 17, 0);
-  const lists = addTask(Array.isArray(lead.checklists) ? lead.checklists : [], (lead.checklists || []).find(l => l.name === 'Portal')?.id || '', { text: `Print reorder from ${business}: ${summary}. Send the payment link`, due: new Date(due).toISOString(), source: 'manual', listName: 'Portal' });
-  await db.collection('call_leads').updateOne({ _id: lead._id }, { $set: { checklists: lists, updatedAt: new Date() } });
+  /* The task first: when it does not save there is no order either, so trying again never makes two. */
+  const saved = await writeLists(db.collection('call_leads'), lead._id, (doc) => ({ $set: { checklists: portalTask(doc, { text: `Print reorder from ${business}: ${summary}. Send the payment link` }), updatedAt: new Date() } }), { first: lead });
+  if (!saved.ok) return notSaved(res);
+  const r = await db.collection('orders').insertOne(order);
   try {
     const base = adminOrigin();
     await sendPush(db, { title: `Print reorder from ${business}`, body: `${summary} (${money(subtotal)}). Send the payment link.`, url: `${base}/orders?open=${String(r.insertedId)}`, category: 'client' });
@@ -377,19 +386,21 @@ async function siteChange(db, lead, token, b, res) {
   if (b.image && !image) return res.status(400).json({ error: 'that image did not upload' });
   await rateHit(db, key, st.hits);
   const business = String(lead.business || lead.askFor || 'A client').slice(0, 80);
-  const due = zoneDateAt(zoneDayKey(Date.now()), 17, 0);
   const taskId = `sc${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
-  const lists = addTask(Array.isArray(lead.checklists) ? lead.checklists : [], (lead.checklists || []).find(l => l.name === 'Portal')?.id || '', { id: taskId, text: `Site change: ${text.slice(0, 60)}`, note: text.slice(0, 300), url: image, due: new Date(due).toISOString(), source: 'manual', listName: 'Portal' });
   const now = new Date().toISOString();
   const entry = { id: taskId, taskId, text: text.slice(0, 80), image: !!image, at: now };
-  const log = [...(Array.isArray(lead.portal?.siteChanges) ? lead.portal.siteChanges : []), entry].slice(-SITE_CHANGES_KEPT);
-  await db.collection('call_leads').updateOne({ _id: lead._id }, { $set: { checklists: lists, 'portal.siteChanges': log, updatedAt: new Date() } });
+  const saved = await writeLists(db.collection('call_leads'), lead._id, (doc) => {
+    const lists = portalTask(doc, { id: taskId, text: `Site change: ${text.slice(0, 60)}`, note: text.slice(0, 300), url: image });
+    const log = [...(Array.isArray(doc.portal?.siteChanges) ? doc.portal.siteChanges : []), entry].slice(-SITE_CHANGES_KEPT);
+    return { $set: { checklists: lists, 'portal.siteChanges': log, updatedAt: new Date() } };
+  }, { first: lead, also: ['portal.siteChanges'], projection: { checklists: 1, 'portal.siteChanges': 1 } });
+  if (!saved.ok) return notSaved(res);
   try {
     const base = adminOrigin();
     await sendPush(db, { title: `Site change from ${business}`, body: `${text.slice(0, 160)}${image ? ' (with a picture)' : ''}`, url: `${base}/clients/${encodeURIComponent(String(lead._id))}/tasks`, category: 'client' });
   } catch { /* the ask is stored; a push failure must not undo that */ }
   try { await portalChangeRow(db, lead, { text, image, taskId }); } catch { /* the task is the ask; the request row follows it */ }
-  const recent = siteChangesOf({ ...lead, checklists: lists, portal: { ...(lead.portal || {}), siteChanges: log } });
+  const recent = siteChangesOf({ ...lead, checklists: saved.set.checklists, portal: { ...(lead.portal || {}), siteChanges: saved.set['portal.siteChanges'] } });
   return res.status(200).json({ ok: true, recent, line: "Got it. I'll take a look and let you know when it's live." });
 }
 
@@ -442,8 +453,11 @@ async function message(db, lead, token, b, res) {
   const business = businessOf(lead);
   const id = `m${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
   const at = new Date().toISOString();
-  const lists = portalTask(lead, { text: `Reply to ${business}`, note: text.slice(0, 300) });
-  await db.collection('call_leads').updateOne({ _id: lead._id }, { $set: { checklists: lists, updatedAt: new Date() }, $push: { 'portal.messages': { $each: [{ id, text, at }], $slice: -MESSAGES_KEPT } } });
+  const saved = await writeLists(db.collection('call_leads'), lead._id, (doc) => {
+    const lists = portalTask(doc, { text: `Reply to ${business}`, note: text.slice(0, 300) });
+    return { $set: { checklists: lists, updatedAt: new Date() }, $push: { 'portal.messages': { $each: [{ id, text, at }], $slice: -MESSAGES_KEPT } } };
+  }, { first: lead });
+  if (!saved.ok) return notSaved(res);
   await pushRob(db, lead, `Message from ${business}`, text.slice(0, 160));
   return res.status(200).json({ ok: true, line: "Sent. I'll get back to you." });
 }
@@ -466,8 +480,9 @@ async function callRequest(db, lead, token, b, res) {
   const atMs = typeof b.start === 'string' ? Date.parse(b.start) : NaN;
   if (!Number.isFinite(atMs)) return res.status(400).json({ error: 'pick a time' });
   const now = Date.now();
-  const had = lead.portal?.callRequest;
-  if (had?.start && Date.parse(had.start) > now) return res.status(409).json({ error: 'You already asked for a time. I will confirm it soon.', pending: true });
+  const waits = (doc) => { const had = doc.portal?.callRequest; return !!had?.start && Date.parse(had.start) > now; };
+  const asked = () => res.status(409).json({ error: 'You already asked for a time. I will confirm it soon.', pending: true });
+  if (waits(lead)) return asked();
   const hit = await limited(db, 'pcall', token, CALL_RATE, DAY_MS, res, 'That is a few asks for one day. Message me and I will sort it.');
   if (!hit) return undefined;
   const start = new Date(atMs).toISOString();
@@ -477,8 +492,14 @@ async function callRequest(db, lead, token, b, res) {
   const business = businessOf(lead);
   const when = whenLine(atMs);
   const taskId = `cr${now.toString(36)}${Math.random().toString(36).slice(2, 8)}`;
-  const lists = portalTask(lead, { id: taskId, text: `Confirm call with ${business}`, note: `They asked for ${when}. Book it from their record.` });
-  await db.collection('call_leads').updateOne({ _id: lead._id }, { $set: { 'portal.callRequest': { start, at: new Date(now).toISOString(), taskId }, checklists: lists, updatedAt: new Date() } });
+  /* Read again here: the open times and Google took a moment, and a tick or a second ask may have landed in it. */
+  const saved = await writeLists(db.collection('call_leads'), lead._id, (doc) => {
+    if (waits(doc)) return { stop: 409 };
+    const lists = portalTask(doc, { id: taskId, text: `Confirm call with ${business}`, note: `They asked for ${when}. Book it from their record.` });
+    return { $set: { 'portal.callRequest': { start, at: new Date(now).toISOString(), taskId }, checklists: lists, updatedAt: new Date() } };
+  }, { projection: { checklists: 1, 'portal.callRequest': 1 } });
+  if (saved.stop === 409) return asked();
+  if (!saved.ok) return notSaved(res);
   await pushRob(db, lead, `${business} asked for a call`, `${when}. Book it or pick another time.`);
   return res.status(200).json({ ok: true, request: start, line: 'Asked. I confirm it, then Google emails you the invite with the Meet link.' });
 }
@@ -562,7 +583,8 @@ async function shareAction(db, lead, token, b, res) {
 /* A tick on one of her tasks (portal builder): { action: 'task_done', biz, listId, itemId, done }. Only an item marked for her
  * (client: true) on this business's record or one of its open projects, found by its list and its id; done and doneAt move
  * through the task rule's setTaskDone and nothing else in a checklist is writable from here. A tick that finishes the record's
- * pinned next action recomputes it on the same write. A done tick pushes me, the same push a form submit makes. */
+ * pinned next action recomputes it on the same write. A done tick pushes me, the same push a form submit makes. A tick that asks for
+ * what the task already is (a second tap, the other phone) answers how it stands and writes and pushes nothing. */
 const TASK_RATE = 120; // ticks an hour per client (rate:ptask)
 const shortId = (v) => (/^[A-Za-z0-9_-]{1,24}$/.test(String(v ?? '')) ? String(v) : '');
 async function taskDone(db, lead, token, b, res) {
@@ -571,21 +593,32 @@ async function taskDone(db, lead, token, b, res) {
   const hit = await limited(db, 'ptask', token, TASK_RATE, HOUR, res, 'Give it a minute and try again.');
   if (!hit) return undefined;
   const col = db.collection('call_leads');
-  const full = await col.findOne({ _id: lead._id }, { projection: { checklists: 1, nextAction: 1, business: 1, askFor: 1, stage: 1, meeting: 1, callStatus: 1, callbackAt: 1, deal: 1, bookedOutcome: 1 } });
-  let rec = holdsClientItem(full, listId, itemId) ? { col, doc: full } : null;
+  const LEAD_TICK = { checklists: 1, nextAction: 1, business: 1, askFor: 1, stage: 1, meeting: 1, callStatus: 1, callbackAt: 1, deal: 1, bookedOutcome: 1 };
+  const PROJECT_TICK = { checklists: 1, stage: 1, nextAction: 1, name: 1 };
+  const full = await col.findOne({ _id: lead._id }, { projection: LEAD_TICK });
+  let rec = holdsClientItem(full, listId, itemId) ? { col, doc: full, projection: LEAD_TICK } : null;
   if (!rec) {
-    const projects = await db.collection('projects').find({ leadId: String(lead._id), archived: { $ne: true } }).project({ checklists: 1, stage: 1, nextAction: 1, name: 1 }).limit(50).toArray();
+    const projects = await db.collection('projects').find({ leadId: String(lead._id), archived: { $ne: true } }).project(PROJECT_TICK).limit(50).toArray();
     const p = projects.find(x => x.stage !== 'delivered' && holdsClientItem(x, listId, itemId));
-    if (p) rec = { col: db.collection('projects'), doc: p };
+    if (p) rec = { col: db.collection('projects'), doc: p, projection: PROJECT_TICK };
   }
   if (!rec) return res.status(404).json({ error: 'not found' });
   await hit();
   const now = Date.now();
-  const lists = clientTick(rec.doc.checklists, listId, itemId, b.done, now);
-  const set = { checklists: lists, updatedAt: new Date(now) };
-  if (rec.doc.nextAction?.taskId === itemId && b.done) { try { set.nextAction = resolveNextAction({ ...rec.doc, checklists: lists, nextAction: null }, nextActionFor({ ...rec.doc, checklists: lists }, {}, now)); } catch { /* the cron repairs it */ } }
-  await rec.col.updateOne({ _id: rec.doc._id }, { $set: set });
-  const item = lists.flatMap(l => l.items).find(it => it.id === itemId);
+  const itemOf = (lists) => lists.find(l => l && String(l.id) === listId)?.items.find(it => it && String(it.id) === itemId);
+  const saved = await writeLists(rec.col, rec.doc._id, (doc) => {
+    if (!holdsClientItem(doc, listId, itemId)) return { stop: 404 };
+    const is = itemOf(doc.checklists);
+    if (!!is.done === b.done) return { stop: { ok: true, done: !!is.done, doneAt: String(is.doneAt || '') } };
+    const lists = clientTick(doc.checklists, listId, itemId, b.done, now);
+    const set = { checklists: lists, updatedAt: new Date(now) };
+    if (doc.nextAction?.taskId === itemId && b.done) { try { set.nextAction = resolveNextAction({ ...doc, checklists: lists, nextAction: null }, nextActionFor({ ...doc, checklists: lists }, {}, now)); } catch { /* the cron repairs it */ } }
+    return { $set: set };
+  }, { first: rec.doc, projection: rec.projection });
+  if (saved.stop?.ok) return res.status(200).json(saved.stop);
+  if (saved.stop) return res.status(404).json({ error: 'not found' });
+  if (!saved.ok) return notSaved(res);
+  const item = itemOf(saved.set.checklists);
   if (b.done) await pushRob(db, lead, `${businessOf(lead)} ticked a task`, String(item?.text || '').slice(0, 160));
   return res.status(200).json({ ok: true, done: !!item?.done, doneAt: item?.doneAt || '' });
 }
@@ -608,17 +641,23 @@ async function taskAdd(db, lead, token, b, res) {
   const col = db.collection('call_leads');
   const full = await col.findOne({ _id: lead._id }, { projection: { checklists: 1, business: 1, askFor: 1, contactName: 1 } });
   const first = firstNameOf(full || lead);
-  let lists = normalizeChecklists(full?.checklists || []);
-  if (!lists.some(l => l.id === FROM_CLIENT_LIST)) {
-    if (lists.length >= 10) return res.status(409).json({ error: 'That list is full.' });
-    lists = [...lists, { id: FROM_CLIENT_LIST, name: `From ${first || 'them'}`.slice(0, 80), templateId: '', items: [] }];
-  }
-  if ((lists.find(l => l.id === FROM_CLIENT_LIST)?.items || []).length >= 50) return res.status(409).json({ error: 'That list is full.' });
+  /* Her list on this record, made once: the lists with room for one more on it, or null when there is none. */
+  const room = (doc) => {
+    let lists = normalizeChecklists(doc?.checklists || []);
+    if (!lists.some(l => l.id === FROM_CLIENT_LIST)) {
+      if (lists.length >= 10) return null;
+      lists = [...lists, { id: FROM_CLIENT_LIST, name: `From ${first || 'them'}`.slice(0, 80), templateId: '', items: [] }];
+    }
+    return (lists.find(l => l.id === FROM_CLIENT_LIST)?.items || []).length >= 50 ? null : lists;
+  };
+  const isFull = () => res.status(409).json({ error: 'That list is full.' });
+  if (!room(full)) return isFull();
   await hit();
   const itemId = `ct${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
   const task = { id: itemId, text: title, client: who === 'me', share: who === 'rob', addedBy: 'client', due: who === 'rob' ? todayFive() : '', source: 'manual' };
-  lists = addTask(lists, FROM_CLIENT_LIST, task);
-  await col.updateOne({ _id: lead._id }, { $set: { checklists: lists, updatedAt: new Date() } });
+  const saved = await writeLists(col, lead._id, (doc) => { const lists = room(doc); return lists ? { $set: { checklists: addTask(lists, FROM_CLIENT_LIST, task), updatedAt: new Date() } } : { stop: 409 }; }, { first: full });
+  if (saved.stop === 409) return isFull();
+  if (!saved.ok) return notSaved(res);
   if (who === 'rob') await pushRob(db, lead, `${first || businessOf(lead)} added a task for you`, 'Open their tasks to see it.');
   return res.status(200).json({ ok: true, task: { listId: FROM_CLIENT_LIST, itemId, text: title, who, done: false }, line: who === 'me' ? 'Added. It is on your list.' : 'Added. I will see it on my list.' });
 }

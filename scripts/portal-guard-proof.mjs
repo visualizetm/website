@@ -22,6 +22,7 @@ const RP = '_routes/review-public.js'; // the review link's door: the app's revi
 const CD = '_lib/clientDevices.js'; // the device toggle, shared by the portal and the planner (Planner v2)
 const MT = '_lib/meetings.js'; // the next meeting rule (portal fixes, M1)
 const PA = '_lib/portalAccount.js'; // what needs them in one business, and the account (portal builder, portal next)
+const LW = '_lib/listWrite.js'; // every write of a record's lists from a client's door
 const PN = '_lib/portalNeeds.js'; // the one order of what needs them (portal next)
 const CUTS = {
   mint: [[CL, "token: !mint ? had.token : randomBytes(18).toString('base64url'),", "token: !mint ? had.token : randomBytes(6).toString('base64url'),"]],
@@ -104,8 +105,8 @@ const CUTS = {
   'approvals-shape': [[CL, "status: ['pending', 'approved', 'changes'].includes(a?.status) ? a.status : 'pending', note: str(a?.note, 400),", "status: str(a?.status, 20) || 'pending', note: str(a?.note, 400),"]],
   'approvals-days': [[PM, "export const APPROVAL_DAYS = 7;", "export const APPROVAL_DAYS = 7000;"]],
   'approve-write': [[PP, "  const next = { ...item, status: decision, note: decision === 'changes' ? note : '', respondedAt: now };", "  const next = { ...item, status: decision, note: decision === 'changes' ? String(b.note || '') : '', respondedAt: now };"]],
-  'approve-task': [[PP, "  const lists = addTask(Array.isArray(lead.checklists) ? lead.checklists : [], (lead.checklists || []).find(l => l.name === 'Portal')?.id || '', { text, due: new Date(due).toISOString(), source: 'manual', listName: 'Portal' });", "  const lists = Array.isArray(lead.checklists) ? lead.checklists : []; void addTask; void text; void due;"]],
-  'approve-pending': [[PP, "  if (item.status !== 'pending') return res.status(409).json({ error: 'already answered' });\n", ""]],
+  'approve-task': [[PP, "    const lists = portalTask(doc, { text });", "    const lists = Array.isArray(doc.checklists) ? doc.checklists : []; void text;"]],
+  'approve-pending': [[PP, "  if (item.status !== 'pending') return res.status(409).json({ error: 'already answered' });\n", ""], [PP, "    if (mine.status !== 'pending') return { stop: 409 };\n", ""]],
   'approve-note': [[PP, "  if (decision === 'changes' && !note) return res.status(400).json({ error: 'say what to change' });\n", ""]],
   'approve-own': [[PP, "const findApproval = (lead, id) => (Array.isArray(lead.portal?.approvals) ? lead.portal.approvals : []).find(a => a && a.id === id) || null;", "const findApproval = (lead, id) => ({ id, label: 'Their hero', status: 'pending' });"]],
   'approve-limit': [[PP, "const APPROVE_MAX = 20;", "const APPROVE_MAX = 200;"]],
@@ -114,7 +115,7 @@ const CUTS = {
   'reorder-price': [[PM, "const price = Array.isArray(p.sizes) && p.sizes.length ? p.sizes[0].price : p.price;", "const price = 0;"]],
   'reorder-package': [[PM, "if ((p.deliveredAt || p.stage === 'delivered') && PRINT_PACKAGES[p.packageId]) PRINT_PACKAGES[p.packageId].forEach(id => had.add(id));", "void p;"]],
   'reorder-order': [[PP, "priceTotal: Math.round(pick.price * qty * 100) / 100,", "priceTotal: 0,"]],
-  'reorder-task': [[PP, "  await db.collection('call_leads').updateOne({ _id: lead._id }, { $set: { checklists: lists, updatedAt: new Date() } });\n  try {\n    const base = adminOrigin();\n    await sendPush(db, { title: `Print reorder", "  void lists;\n  try {\n    const base = adminOrigin();\n    await sendPush(db, { title: `Print reorder"]],
+  'reorder-task': [[PP, "(doc) => ({ $set: { checklists: portalTask(doc, { text: `Print reorder from ${business}: ${summary}. Send the payment link` }), updatedAt: new Date() } })", "() => ({ $set: { updatedAt: new Date() } })"]],
   'reorder-own': [[PP, "    const pick = picks.find(p => p.id === String(w?.id || ''));", "    const pick = picks.find(p => p.id === String(w?.id || '')) || { id: String(w?.id || ''), label: String(w?.id || ''), price: 30 };"]],
   'reorder-qty': [[PP, "    if (!Number.isInteger(qty) || qty < 1 || qty > REORDER_MAX_QTY) return res.status(400).json({ error: `quantity must be 1 to ${REORDER_MAX_QTY}` });", "    if (!(qty > 0)) return res.status(400).json({ error: `quantity must be 1 to ${REORDER_MAX_QTY}` });"]],
   'reorder-limit': [[PP, "const REORDER_MAX = 5;", "const REORDER_MAX = 50;"]],
@@ -166,8 +167,8 @@ const CUTS = {
   /* Portal revamp: the three door actions (message, call_request, review), the open times read and the CRM's carry and clear. */
   'msg-whitelist': [[PP, "return res.status(200).json({ ok: true, line: \"Sent. I'll get back to you.\" });", "return res.status(200).json({ ok: true, line: \"Sent. I'll get back to you.\", messages: lead.portal?.messages || [] });"]],
   'msg-shape': [[PP, "const plainText = (v) => String(v ?? '').replace(/<\\/?[a-z!][^>]*>/gi, '')", "const plainText = (v) => String(v ?? '')"]],
-  'msg-session': [[PP, "await db.collection('call_leads').updateOne({ _id: lead._id }, { $set: { checklists: lists, updatedAt: new Date() }, $push: { 'portal.messages'", "await db.collection('call_leads').updateOne({ _id: b.leadId || lead._id }, { $set: { checklists: lists, updatedAt: new Date() }, $push: { 'portal.messages'"]],
-  'msg-task': [[PP, "const lists = portalTask(lead, { text: `Reply to ${business}`, note: text.slice(0, 300) });", "const lists = lead.checklists || [];"]],
+  'msg-session': [[PP, "const saved = await writeLists(db.collection('call_leads'), lead._id, (doc) => {\n    const lists = portalTask(doc, { text: `Reply to", "const saved = await writeLists(db.collection('call_leads'), b.leadId || lead._id, (doc) => {\n    const lists = portalTask(doc, { text: `Reply to"], [PP, "$slice: -MESSAGES_KEPT } } };\n  }, { first: lead });", "$slice: -MESSAGES_KEPT } } };\n  });"]],
+  'msg-task': [[PP, "const lists = portalTask(doc, { text: `Reply to ${business}`, note: text.slice(0, 300) });", "const lists = doc.checklists || [];"]],
   'msg-cap': [[PP, "  if (text.length > MESSAGE_MAX) return res.status(400).json({ error: `keep it to ${MESSAGE_MAX} characters` });\n", ""]],
   'msg-slice': [[PP, "$slice: -MESSAGES_KEPT", "$slice: -500"]],
   'msg-limit': [[PP, "const MESSAGE_RATE = 20;", "const MESSAGE_RATE = 2000;"]],
@@ -178,8 +179,8 @@ const CUTS = {
   'call-open': [[PP, "if (!open.slots.includes(start) || await slotBusyNow(db, atMs) === true)", "if (await slotBusyNow(db, atMs) === true)"]],
   'call-recheck': [[PP, "  const open = await openTimes(db, await teamDoc(db), now);\n  if (!open.slots.includes(start)", "  const open = { slots: [start] };\n  if (!open.slots.includes(start)"]],
   'call-session': [[PP, "  const home = await clientFor(db, req);\n  if (home?.signIn) return signInFirst(res);", "  if (req.body?.action === 'call_request') { const l = await db.collection('call_leads').findOne({ 'portal.token': String(req.query?.token || '') }); if (l) return callRequest(db, l, l.portal.token, req.body, res); }\n  const home = await clientFor(db, req);\n  if (home?.signIn) return signInFirst(res);"]],
-  'call-store': [[PP, "{ $set: { 'portal.callRequest': { start, at: new Date(now).toISOString(), taskId }, checklists: lists,", "{ $set: { 'portal.callRequest': { start, at: new Date(now).toISOString() }, checklists: lists,"]],
-  'call-task': [[PP, "const lists = portalTask(lead, { id: taskId, text: `Confirm call with ${business}`,", "const lists = portalTask(lead, { text: `Confirm call with ${business}`,"]],
+  'call-store': [[PP, "return { $set: { 'portal.callRequest': { start, at: new Date(now).toISOString(), taskId }, checklists: lists,", "return { $set: { 'portal.callRequest': { start, at: new Date(now).toISOString() }, checklists: lists,"]],
+  'call-task': [[PP, "const lists = portalTask(doc, { id: taskId, text: `Confirm call with ${business}`,", "const lists = portalTask(doc, { text: `Confirm call with ${business}`,"]],
   'call-no-book': [[PP, "{ $set: { 'portal.callRequest': { start, at: new Date(now).toISOString(), taskId },", "{ $set: { meeting: { date: start.slice(0, 10), time: '10:00', type: 'call' }, 'portal.callRequest': { start, at: new Date(now).toISOString(), taskId },"]],
   'call-one': [[PP, "  if (had?.start && Date.parse(had.start) > now) return res.status(409)", "  if (had?.start && Date.parse(had.start) < 0) return res.status(409)"]],
   'call-limit': [[PP, "const CALL_RATE = 5;", "const CALL_RATE = 500;"]],
@@ -216,6 +217,12 @@ const CUTS = {
   'fact-next': [[PM, "const after = at >= 0 ? stages[at + 1] : null;", "const after = at >= 0 ? stages[at] : null;"]],
   'fact-approved': [[PM, ".slice(0, APPROVALS_DONE_MAX)", ""]],
   'fact-biz-project': [[PA, "label: stages[at].label, n: at + 1, of: stages.length", "label: stages[at].label, n: at, of: stages.length"]],
+  /* Two at once: a write asks for the lists it was made from, takes another turn when they moved, and says so when it never got one. */
+  'lists-race': [[LW, "const r = await col.updateOne({ _id, ...asRead(doc, ['checklists', ...also]) }, update);", "const r = await col.updateOne({ _id }, update);"]],
+  'lists-lost': [[LW, "    if (r?.matchedCount) return { ok: true, doc, set: update.$set };\n  }\n  return { ok: false };", "    if (r?.matchedCount) return { ok: true, doc, set: update.$set };\n    if (turn === TURNS - 1) return { ok: true, doc, set: update.$set };\n  }\n  return { ok: false };"]], // a lost write answered as if it had saved
+  'approve-rest': [[PP, "{ first: lead, also: ['portal.approvals'], projection: { checklists: 1, 'portal.approvals': 1 } }", "{ first: lead, projection: { checklists: 1, 'portal.approvals': 1 } }"]],
+  'approve-once': [[PP, "    if (mine.status !== 'pending') return { stop: 409 };\n", ""]],
+  'tick-once': [[PP, "    if (!!is.done === b.done) return { stop: { ok: true, done: !!is.done, doneAt: String(is.doneAt || '') } };\n", ""]],
   'profile-shape': [[ST, "  calendlyLink: safeUrl(d.calendlyLink, 400),", "  calendlyLink: String(d.calendlyLink || ''),"]],
 };
 
