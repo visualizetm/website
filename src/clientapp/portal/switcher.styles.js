@@ -3,7 +3,7 @@
  * neutrals are the four layers: the page --v-ground, the side menu --v-surface-1, the current row and the menu --v-surface-2, a
  * hover inside the menu --v-surface-3. No shadows, no gradients; motion is opacity and transform only, none under Reduce motion. */
 export const switcherStyles = `
-  /* The switcher: the tile, the name at 17/600 on one line, the up and down chevron. One 44px button, or plain text alone. */
+  /* The switcher: the tile, the name at 17/600, the up and down chevron. One 44px button, or plain text alone. */
   .pa-switch { display: flex; align-items: center; gap: var(--v-space-2); min-width: 0; min-height: var(--v-tap); box-sizing: border-box; color: var(--v-text); }
   .pa-switch--plain { padding: 0 var(--v-space-2); }
   .pa-switch-btn { margin: 0; padding: 0 var(--v-space-2); border: 0; border-radius: 14px; background: transparent; font: inherit; text-align: left; cursor: pointer;
@@ -14,6 +14,7 @@ export const switcherStyles = `
   .pa-switch .pa-badge { border-radius: 8px; }
   .pa-badge--glyph::before { content: attr(data-initials); }
   .pa-switch-name { flex: 1 1 auto; min-width: 0; font-size: var(--v-text-lg); line-height: var(--v-lh-lg); font-weight: var(--v-weight-semibold); overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+  .pa-side .pa-switch-name { display: block; white-space: nowrap; text-overflow: ellipsis; } /* one line in the side menu, as the picture; two only on a phone, where larger text would cut it */
   .pa-switch-chev { flex: 0 0 auto; color: var(--v-text-2); }
 
   /* The list: the menu on a computer, the sheet on a phone. Each item a 52px row: a 36px tile, name, the waiting count, the check. */
