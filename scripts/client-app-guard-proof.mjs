@@ -45,6 +45,8 @@ const CUTS = [
     from: "{ $set: { 'portal.code.fails': 0, 'portal.code.lockedUntil': ''", to: "{ $set: { 'portal.code.lockedUntil': ''", expect: ['fails-clear'] },
   { name: 'crm-reads-hash', what: 'the CRM list read returns portal.code whole, hash and salt', file: '_lib/clientSession.js',
     from: "export function withoutCode(lead) {\n", to: "export function withoutCode(lead) {\n  return lead;\n", expect: ['crm-read', 'backup'] },
+  { name: 'linked-planner-link', what: "a linked business's old planner link opens the code door and gives it a code of its own", file: '_routes/app-public.js',
+    from: "  if (byPlanner?.portal?.homeId) return null; // nor does its old planner link: one account, one code\n", to: '', expect: ['linked-link'] },
   { name: 'crm-drops-code', what: 'a portal save from the CRM drops the code (the carry forward removed)', file: '_routes/call-leads.js',
     from: "        ...(had.code && typeof had.code === 'object' ? { code: had.code } : {}),", to: '', expect: ['crm-carry'] },
 ];

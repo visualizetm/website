@@ -11,6 +11,7 @@ import { dealOf } from '../deal.js';
 import { ZONE, zoneDayMs, DAY_KEY } from '../zone.js';
 import { serviceOf } from './templates.js';
 import { clientAppLink, retainerToOffer, clientProjects, planLines, payMethods, clientItems } from '../portalModules.js';
+import { plannerSendLink } from '../plannerLinks.js';
 import { nextInvoiceNumber } from './invoiceNumber.js';
 
 export const SITE = 'https://visualizestudio.org';
@@ -68,10 +69,11 @@ export function retainerPick(lead, project, projects) {
 }
 
 /**
- * resolveVars({ lead, project, invoice, projects, sets, settings, profile, now }) -> the flat map, dotted keys.
+ * resolveVars({ lead, project, invoice, projects, sets, settings, profile, home, now }) -> the flat map, dotted keys.
+ * home is the client a linked business belongs to (portal.homeId), read by loadContext for the planner link; null for everyone else.
  * settings is the emails document (api/_lib/email/settings.js emailSettingsOf), profile the profile document.
  */
-export function resolveVars({ lead, project = null, invoice = null, projects = [], sets = [], settings = {}, profile = {}, now = Date.now() } = {}) {
+export function resolveVars({ lead, project = null, invoice = null, projects = [], sets = [], settings = {}, profile = {}, home = null, now = Date.now() } = {}) {
   const v = {};
   const deal = dealOf(lead);
   const pk = packageVars(lead, project);
@@ -94,7 +96,8 @@ export function resolveVars({ lead, project = null, invoice = null, projects = [
   v['meeting.time'] = fmtMeeting(lead?.meeting?.date, lead?.meeting?.time);
   /* The client app (client app job): the setup link until the client has a code, then the app itself, no token. */
   v.portalLink = https(clientAppLink(lead, 'portal'));
-  v.plannerLink = https(clientAppLink(lead, 'planner'));
+  /* Portal next: Posts in their app when they have a portal (under the home's app for a linked business), else the planner's own address. */
+  v.plannerLink = https(plannerSendLink(lead, home).url);
   v.showcaseLink = lead?.showcase?.published && lead?.showcase?.slug ? `${SITE}/projects/${str(lead.showcase.slug, 80)}` : '';
   v.reviewLink = lead?.reviews?.visualize?.token ? `${SITE}/r/${str(lead.reviews.visualize.token, 64)}` : '';
   v.contractLink = https(deal.contractLink) || https(project?.links?.contract);

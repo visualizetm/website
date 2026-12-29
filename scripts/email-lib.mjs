@@ -822,6 +822,29 @@ export async function runEmail(apiSrc = path.join(repoRoot, 'api'), srcSrc = pat
       lead().planner = { enabled: true, token: 'plnrTESTtoken0123456789ab' };
       r = await admin('preview', 'POST', { templateId: 'retainer_month_ready', recordId: LEAD });
       ok(r._status === 200 && r._json.available === true && r._json.html.includes('/planner/plnrTESTtoken0123456789ab'), 'and opens it when it is on');
+      /* Portal next: with a portal the same button opens Posts in their app, and a linked business's opens under its home's. */
+      const month = () => admin('preview', 'POST', { templateId: 'retainer_month_ready', recordId: LEAD });
+      const APP = 'https://app.visualizeclients.com'; const HOME = '507f1f77bcf86cd799439079';
+      lead().portal = { token: 'prtlTESTtoken0123456789ab' };
+      r = await month();
+      ok(r._status === 200 && r._json.available === true && r._json.html.includes(`${APP}/c/prtlTESTtoken0123456789ab?next=%2Fposts`) && !r._json.html.includes('plnrTESTtoken'), 'with a portal and no code yet the button is their setup link, then Posts', 'planner-posts');
+      lead().portal.code = { hash: 'h', salt: 's', version: 1 };
+      r = await month();
+      ok(r._status === 200 && r._json.html.includes(`"${APP}/posts"`) && !/prtlTESTtoken|plnrTESTtoken/.test(dump(r._json)), 'with their code set it is Posts, and no token rides in the email', 'planner-posts');
+      lead().portal = { homeId: HOME, shown: true };
+      r = await month();
+      ok(r._json.available === false && r._json.lacking.includes('plannerLink'), 'a linked business whose home is not there has no link to send', 'planner-posts');
+      _stores.call_leads.push({ _id: HOME, business: 'The Home', askFor: 'Mike Ramirez', portal: { token: 'homeTESTtoken0123456789ab' } });
+      r = await month();
+      ok(r._status === 200 && r._json.available === true && r._json.html.includes(`${APP}/c/homeTESTtoken0123456789ab?next=%2Fb%2F${LEAD}%2Fposts`), "a linked business opens its Posts from its home's setup link", 'planner-posts');
+      _stores.call_leads.find(l => l._id === HOME).portal.code = { hash: 'homehash', salt: 'homesalt', version: 1 };
+      r = await month();
+      ok(r._status === 200 && r._json.html.includes(`"${APP}/b/${LEAD}/posts"`) && !/homeTESTtoken|plnrTESTtoken|homehash|homesalt/.test(dump(r._json)), "and once the home's code is set, its own path with no token, and nothing of the home's in the answer", 'planner-posts');
+      _stores.call_leads.find(l => l._id === HOME).deleted = true;
+      r = await month();
+      ok(r._json.available === false, 'a deleted home is no home', 'planner-home');
+      _stores.call_leads = _stores.call_leads.filter(l => l._id !== HOME);
+      delete lead().portal;
       delete lead().planner;
     }
     /* 17. The email rules (milestone 8): each rule on its day and not before, the cooldown from the newest send, the opt out, the stage,

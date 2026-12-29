@@ -118,6 +118,11 @@ console.log('\n2. the setup link');
   ok(p._status === 200 && p._json.step === 'set' && q._json?.step === 'set', 'a portal link and a planner link with no code yet say set');
   ok(JSON.stringify(Object.keys(p._json).sort()) === '["lock","step"]' && !JSON.stringify(p._json).includes('Kim'), `a token alone says only the step and the lock, nothing about the client (${Object.keys(p._json).join(', ')})`, 'token-data');
   ok(p._headers['Cache-Control'] === 'no-store', 'the door is no-store');
+  /* A business linked under another client signs in with that client's code: neither of its own old links opens, or could give it a code. */
+  const TRUCK = '507f1f77bcf86cd799439056'; const T_PORTAL = 'prtl_truck_token_abcdefghijk', T_PLAN = 'plnr_truck_token_abcdefghijk';
+  _stores.call_leads.push({ _id: TRUCK, business: 'Kims Truck', askFor: 'Kim Lee', stage: 'client', portal: { token: T_PORTAL, homeId: LEAD, shown: true }, planner: { enabled: true, token: T_PLAN } });
+  const old = []; for (const token of [T_PLAN, T_PORTAL]) { old.push(keep(await app('GET', 'token', { query: { token } })), await setCode(token, '4831', freshIp()), keep(await app('POST', 'signin', { body: { token, code: '4831' }, ip: freshIp() }))); }
+  ok(old[0]._status === 404 && old[3]._status === 404 && old.every(r => r._status >= 400 && !cookieOf(r)) && !lead(TRUCK).portal.code, `a linked business's old planner link and portal link open nothing and set no code (${old.map(r => r._status).join(' ')})`, 'linked-link');
   const routed = keep(await call(showcase, 'GET', { query: { r: 'app', a: 'token', token: PORTAL } }));
   ok(routed._status === 200 && routed._json?.step === 'set', 'api/showcase.js hands r=app to the code door (the /api/app/:action rewrite)');
 }
@@ -340,11 +345,16 @@ console.log('\n11. links, pushes and Rob\'s previews (milestone 5)');
   const L = () => lead(LEAD);
   ok(portalMods.CLIENT_APP_BASE === 'https://app.visualizeclients.com' && portalMods.portalUrl(L()) === `https://app.visualizeclients.com/c/${PORTAL}`, 'the setup link Rob sends is the app host plus the portal token');
   const before = resolveVars({ lead: L() });
-  ok(before.portalLink === `https://app.visualizeclients.com/c/${PORTAL}` && before.plannerLink === `https://app.visualizeclients.com/planner/${PLANNER}`, 'an email before the client has a code carries the setup link (the only token an email ever carries)', 'email-setup-link');
+  ok(before.portalLink === `https://app.visualizeclients.com/c/${PORTAL}` && before.plannerLink === `https://app.visualizeclients.com/c/${PORTAL}?next=%2Fposts`, 'an email before the client has a code carries the setup link (the only token an email ever carries), and the planner link is that link with Posts to open after it', 'email-setup-link');
+  const alone = resolveVars({ lead: lead(PLAN) });
+  ok(alone.portalLink === '' && alone.plannerLink === `https://app.visualizeclients.com/planner/${PLANNER_ONLY}`, "a planner with no portal keeps its own setup link", 'email-setup-link');
   await setCode(PORTAL, '4831');
   const after = resolveVars({ lead: L() });
-  ok(after.portalLink === 'https://app.visualizeclients.com/' && after.plannerLink === 'https://app.visualizeclients.com/planner' && !JSON.stringify(after).includes(PORTAL) && !JSON.stringify(after).includes(PLANNER), 'once the code is set, an email carries the app itself, no token', 'email-no-token');
-  ok(portalMods.portalPath(L()) === 'https://app.visualizeclients.com/' && portalMods.plannerLink(L()) === '/planner', "the way back is the panel's home and the portal's planner card is the app's own /planner, no token");
+  ok(after.portalLink === 'https://app.visualizeclients.com/' && after.plannerLink === 'https://app.visualizeclients.com/posts' && !JSON.stringify(after).includes(PORTAL) && !JSON.stringify(after).includes(PLANNER), 'once the code is set, an email carries the app itself and its Posts, no token', 'email-no-token');
+  await setCode(PLANNER_ONLY, '7359');
+  const aloneSet = resolveVars({ lead: lead(PLAN) });
+  ok(aloneSet.plannerLink === 'https://app.visualizeclients.com/planner' && !JSON.stringify(aloneSet).includes(PLANNER_ONLY), 'and a planner with no portal is the planner, no token', 'email-no-token');
+  ok(portalMods.portalPath(L()) === 'https://app.visualizeclients.com/' && portalMods.plannerLink(L()) === '/posts', "the way back is the panel's home and the portal's planner card is the app's own /posts, no token");
   ok(plannerPush.SITE === 'https://app.visualizeclients.com', 'the planner pushes open the app host');
   /* Rob's previews: the exact answer of the client's door, read by the admin, stamping nothing, never a client cookie. */
   const ck = cookieOf(await app('POST', 'signin', { body: { token: PORTAL, code: '4831' }, ip: freshIp() }));
