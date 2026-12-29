@@ -571,6 +571,15 @@ console.log('22. The screens themselves, run in node (scripts/hook-run.mjs): wha
   const f = draw(F.Files); const rows = f.out.filter(n => n.props?.row).map(n => n.props.row);
   ok(!!f.at('data-files-locked') && rows.some(r => r.title === 'Logo pack' && r.ready && !r.locked) && rows.some(r => r.title === 'Website login' && r.locked) && f.at('href', two.drive), 'so the page has the locked card, the logo pack to open, a dimmed website file and the Drive folder');
   eq(new Set(rows.filter(r => r.kind === 'file').map(r => r.key)).size, 2, 'and two projects with the same folder keep their rows apart');
+  const spot = (x, k, v) => x.out.findIndex(n => n.props && (v === undefined ? k in n.props : n.props[k] === v)); const firstRow = (x) => x.out.slice(spot(x, 'data-section', 'newest')).find(n => n.props?.row)?.props.row.title;
+  ok(spot(f, 'data-section', 'newest') >= 0 && spot(f, 'data-section', 'newest') < spot(f, 'data-files-locked') && spot(f, 'data-files-locked') < spot(f, 'data-section', 'folders') && firstRow(f) === 'Logo pack', 'the logo is the first row on the page, then the locked card, then the folders: nothing is above it');
+  const docs = [1, 2, 3].map(n => ({ id: `d${n}`, label: `Paper ${n}`, url: `https://x.example/${n}.pdf`, kind: 'pdf', addedAt: dayOff(-n) }));
+  portal({ byId: { files: two, documents: { items: docs } } });
+  const led = draw(F.Files); eq([firstRow(led), led.words.includes('Newest')], ['Logo pack', true], 'and it leads three papers with newer days');
+  portal({ byId: { files: two, brand_kit: { logoUrl: 'https://x.example/mark.png', colors: [], fonts: [] } } });
+  eq(firstRow(draw(F.Files)), 'Your logo', 'the logo I uploaded goes before a file that says logo');
+  portal({ byId: { files: { ...two, groups: [two.groups[0]] }, pay: { amountText: '$750' } } });
+  const shut = draw(F.Files); ok(shut.at('data-files-locked') && !shut.at('data-section', 'newest') && spot(shut, 'data-files-locked') < spot(shut, 'data-section', 'folders'), 'with nothing ready to open the locked card is the first thing there');
 
   /* Posts with my Notifications card off: the three switches are nowhere else. */
   eq([L.hasAlerts({ planner: {} }), L.hasAlerts({ notifications: {} }), L.hasAlerts({}, true), L.hasAlerts({}), L.hasAlerts(null)], [true, true, true, false, false], 'Alerts is theirs with pings or with Posts, and on All businesses');

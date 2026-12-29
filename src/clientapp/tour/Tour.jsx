@@ -109,9 +109,11 @@ function useInView(selector, bar, where) {
   }, [selector, bar, where]);
 }
 
-/** The ring itself: whatever the selector finds, wherever it is drawn, and never under an open sheet. A tab of the bar takes it inside. */
+/** The ring itself: whatever the selector finds, wherever it is drawn, and never under an open sheet. A tab of the bar takes it inside,
+ *  and the small box of a task is a little rounder under it. */
 const ringCss = (selector, tab) => `
   .pa-root:not(:has(${OPEN_SHEET})) :is(${selector}) { outline: 3px solid var(--v-text) !important; outline-offset: 3px !important; }
+  .pa-root:not(:has(${OPEN_SHEET})) .pa-task-box:is(${selector}) { border-radius: 8px; }
   ${tab ? `.pa-root:not(:has(${OPEN_SHEET})) .sh-tab:is(${selector}) { border-radius: 24px; outline-offset: -3px !important; }` : ''}`;
 
 /** The bar. Next step takes no tap for its first moment: it lands where they were tapping. */
@@ -136,7 +138,7 @@ export function TourBar() {
       <p className="v-sr-only" style={{ position: 'fixed', top: 0 }} role="status" aria-live="polite" aria-atomic="true">{said}</p>
       {tour.active && (
         <section className="tw-coach" ref={bar} aria-label={T.bar} data-tour="bar" data-step={tour.step} data-learned={tour.learned || undefined}>
-          <div className="tw-top"><p className="tw-k pa-num">{say}</p><IconButton icon="XClose" label={T.leave} onClick={tour.leave} data-action="tour-leave" /></div>
+          <div className="tw-top"><p className="tw-k">{say}</p><IconButton icon="XClose" label={T.leave} onClick={tour.leave} data-action="tour-leave" /></div>
           <p className="tw-say">{tour.line}</p>
           {tour.learned && <Button full className="tw-next" onClick={next} data-action="tour-next">{tour.last ? T.finish : T.next}</Button>}
           {selector && <style>{ringCss(selector, typeof tour.ring === 'object')}</style>}
@@ -162,17 +164,16 @@ export const tourStyles = `
   .tw-check { flex: none; width: 24px; height: 24px; box-sizing: border-box; border: 1.5px solid var(--v-border-strong); border-radius: 12px; display: inline-grid; place-items: center; }
   .tw-row.is-now .tw-check { border: 2px solid var(--pa-accent, var(--v-red)); }
   .tw-row.is-done .tw-check { border-color: transparent; background: var(--v-status-booked-soft); color: var(--v-status-booked-text); }
-  .pa-root .tw-skip { justify-self: start; }
 
   /* What says a thing is practice. */
-  .tw-tag { flex: none; display: inline-flex; align-items: center; min-height: 24px; box-sizing: border-box; padding: 0 10px; border-radius: 12px; background: var(--v-surface-3); color: var(--v-text-2); font-size: var(--v-text-xs); line-height: var(--v-lh-xs); font-weight: var(--v-weight-semibold); white-space: nowrap; }
+  .tw-tag { flex: none; display: inline-flex; align-items: center; min-height: 24px; box-sizing: border-box; padding: 0 10px; border-radius: 12px; background: var(--v-surface-3); color: var(--v-text-2); font-size: var(--v-text-xs); font-weight: var(--v-weight-semibold); white-space: nowrap; }
   .tw-pline { margin: 0 0 var(--v-space-2); font-size: var(--v-text-sm); line-height: var(--v-lh-sm); color: var(--v-text-2); text-align: center; }
   .v-sheet-foot:has(> .tw-pline) { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; } /* over its button, not beside it */
   .tw-on { flex: none; color: var(--v-status-booked-text); }
 
   /* The bar: over the page, above the menu, or above a screen's own bar. */
   .tw-coach { position: fixed; z-index: var(--v-z-tabbar); left: var(--v-space-4); right: var(--v-space-4); bottom: calc(var(--v-inset-bottom) + 102px); max-width: 560px; margin: 0 auto; box-sizing: border-box; display: grid; gap: var(--v-space-1); padding: var(--v-space-1) var(--v-space-4) var(--v-space-4); border: 1px solid var(--v-border-strong); border-radius: 20px; background: var(--v-surface-3); color: var(--v-text); animation: tw-in var(--v-dur-base) var(--v-ease-out) both; }
-  .pa-root.is-focused .tw-coach { bottom: max(calc(var(--v-inset-bottom) + 22px), calc(var(--pa-bar-h, 0px) + var(--v-space-2))); }
+  .pa-root.is-focused .tw-coach { bottom: max(calc(var(--v-inset-bottom) + 22px), calc(var(--pa-bar-h, 0px) + 7px)); }
   @keyframes tw-in { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
   @media (prefers-reduced-motion: reduce) { .tw-coach { animation: none; } }
   [data-v-motion='reduce'] .tw-coach { animation: none; }
@@ -183,7 +184,10 @@ export const tourStyles = `
   /* It stands back while a sheet asks for something, and while they type on the page. */
   .pa-root:has(${OPEN_SHEET}) .tw-coach, .pa-root:has(.pa-col :is(textarea, input:not([type='checkbox'], [type='radio'])):focus) .tw-coach { visibility: hidden; }
   /* Room under the page for it, and its messages at the top, where they cover neither it nor what it points at. */
-  @media (max-width: 1023px) { .pa-root.has-coach .pa-col { padding-bottom: calc(var(--pa-clear) + 200px); } }
+  @media (max-width: 1023px) {
+    .pa-root.has-coach .pa-col { padding-bottom: calc(var(--pa-clear) + 200px); }
+    .pa-root.is-focused.has-coach .pa-col { padding-bottom: calc(var(--v-inset-bottom) + var(--pa-bar-h, 0px) + 210px); } /* no menu there: the bar sits lower */
+  }
   .pa-root.has-coach .v-toasts { top: calc(var(--v-inset-top) + var(--v-space-4)); bottom: auto; }
   @media (min-width: 1024px) {
     .tw-coach { left: auto; right: var(--v-space-8); bottom: var(--v-space-8); width: 320px; margin: 0; }

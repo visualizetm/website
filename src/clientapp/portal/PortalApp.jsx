@@ -364,7 +364,7 @@ function Portal({ api = '/api/portal', base = '', root = base, hasMain = false, 
     const set = () => at.style.setProperty('--pa-bar-h', `${Math.round(slot.offsetHeight)}px`);
     set();
     const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(set);
-    ro?.observe(slot);
+    ro?.observe(slot, { box: 'border-box' }); // its line too: with Reduce motion that starts 2px thicker for a frame, and the inside never changes
     return () => { ro?.disconnect(); at.style.removeProperty('--pa-bar-h'); };
   }, [slot]);
 

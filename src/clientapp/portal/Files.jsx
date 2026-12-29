@@ -10,16 +10,19 @@ import { FoldCard, FoldRow, shortDay } from './pageParts';
 import Tip from './Tip';
 import '../icons';
 
-/* Files (portal next, SPEC 6). While the project's files are locked, that card is first, with its Pay (the gate runs on the server:
- * before then the door sends names and no link, so a locked file's one button is a dimmed Soon). A project paid already keeps its
- * files open under it (fileGroups). Then a card of three: Newest, said only
- * when three rows carry a real day, else Your files with the logo first. Then every folder, closed, with its count: the files by
- * folder, Brand kit (a color copies its code, the logo saves through src/lib/share.js, the fonts by name) and Documents. Last, the
- * Drive folder. A block on a page I built draws its own folder through `only`. */
+/* Files (portal next, SPEC 6). First a card of three they can open now: their logo leads it, always, so it is two taps from opening
+ * the app and never under a scroll; then the newest. It is called Newest only when three rows carry a real day, else Your files.
+ * While a project's files are locked, that card is next, with its Pay (the gate runs on the server: before then the door sends names
+ * and no link, so a locked file's one button is a dimmed Soon). A project paid already keeps its files open (fileGroups), so they are
+ * above it; with nothing ready to open yet the locked card is the first thing here. Then every folder, closed, with its count: the
+ * files by folder, Brand kit (a color copies its code, the logo saves through src/lib/share.js, the fonts by name) and Documents.
+ * Last, the Drive folder. A block on a page I built draws its own folder through `only`. */
 const C = COPY.clientApp.portal;
 const P = COPY.clientApp.pages;
 const KIND_ICON = { drive: 'Folder', link: 'Link01' };
 const FIRST = 3;
+/** A finished file that is their logo by its name: "Logo, full color", "Logo_pack". */
+const saysLogo = (r) => r.kind === 'file' && /(^|[^a-z])logos?([^a-z]|$)/i.test(r.title || '');
 
 /** One row: a tile, a name, a line, one button (or none). */
 function FileRow({ row }) {
@@ -88,30 +91,32 @@ export default function Files({ only = null }) {
     into('docs', P.docs, { key: `d-${d.id || d.url}`, kind: 'doc', title: d.label, line: day ? P.added(day) : P.kinds[d.kind] || P.kinds.link, folder: P.docs, icon: KIND_ICON[d.kind] || 'File06', at: day ? String(d.addedAt) : '', ready: !!href, action: href ? openBtn(href, d.label) : null });
   }
 
-  /* The first card: the logo, which is what they come for (the map, L9), then the newest by their real day, then what is ready to
-     open. It is only called Newest when three rows have a day. */
+  /* The first card: the logo, which is what they come for (the map, L9): the one I uploaded, else the finished file that says so. Then
+     the newest by their real day, then what else is ready to open. It is only called Newest when three rows have a day. */
   const ready = folders.flatMap(f => f.rows).filter(r => r.ready);
   const dated = ready.filter(r => r.at).sort((a, b) => b.at.localeCompare(a.at));
   const newest = dated.length >= FIRST;
-  const first = only ? [] : [...ready.filter(r => r.kind === 'logo'), ...dated.filter(r => r.kind !== 'logo'), ...ready.filter(r => r.kind !== 'logo' && !r.at)].slice(0, FIRST);
+  const lead = ready.find(r => r.kind === 'logo') || ready.find(saysLogo) || null;
+  const first = only ? [] : [...(lead ? [lead] : []), ...dated.filter(r => r !== lead), ...ready.filter(r => r !== lead && !r.at)].slice(0, FIRST);
+  const locked = files && !unlocked && (
+    <Card as="section" className="pa-sec" aria-labelledby="pa-flock-h" data-files-locked="true">
+      <div className="pa-cu">
+        <span className="pa-ftile is-off pa-cu-i" aria-hidden="true"><Icon icon="Lock01" size={22} /></span>
+        <h2 className="pa-cu-t" id="pa-flock-h">{C.locked}</h2>
+      </div>
+      {pay && <Button size="lg" full variant={mayPrimary ? 'primary' : 'secondary'} icon="CreditCard01" onClick={() => openSheet('pay')}>{P.pay(pay.amountText)}</Button>}
+    </Card>
+  );
   return (
     <div className={`pa-stack pa-pg${only ? '' : ' pa-pg--full'}`} data-page="files">
       {tip}
-      {files && !unlocked && (
-        <Card as="section" className="pa-sec" aria-labelledby="pa-flock-h" data-files-locked="true">
-          <div className="pa-cu">
-            <span className="pa-ftile is-off pa-cu-i" aria-hidden="true"><Icon icon="Lock01" size={22} /></span>
-            <h2 className="pa-cu-t" id="pa-flock-h">{C.locked}</h2>
-          </div>
-          {pay && <Button size="lg" full variant={mayPrimary ? 'primary' : 'secondary'} icon="CreditCard01" onClick={() => openSheet('pay')}>{P.pay(pay.amountText)}</Button>}
-        </Card>
-      )}
       {first.length > 0 && (
         <Card as="section" className="pa-sec" aria-labelledby="pa-newest-h" data-section="newest">
           <div className="pa-sec-head"><h2 className="pa-sec-h" id="pa-newest-h">{newest ? P.newest : P.files}</h2></div>
           <ul className="pa-list">{first.map(r => <FileRow key={r.key} row={{ ...r, line: r.line || r.folder }} />)}</ul>
         </Card>
       )}
+      {locked}
       {folders.length > 0 && (
         <FoldCard label={mine?.title || P.files} data-section="folders">
           {mine?.ref === 'files' && mine.title && <h2 className="pa-sec-h pa-fold-title">{mine.title}</h2>}
