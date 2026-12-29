@@ -219,6 +219,9 @@ export const PAGE_LINES = {
 export const homeLine = (n) => (Number(n) > 0 ? "Here's what needs you." : "You're all caught up.");
 /** The breadcrumb on a computer: "Legacy Therapy / Home", "All businesses / Home". */
 export const crumbOf = (place, page) => [place, page].filter(Boolean).join(' / ');
+/** The account's businesses with their counts as of now. The account is read once and what they do inside a business is not in it, so a
+ *  business read since then counts from its own answer: newer(id) is that business's list, or null when the account's read is the later one. */
+export const countedNow = (businesses, newer) => (Array.isArray(businesses) ? businesses : []).map((b) => { const own = newer(b.id); return Array.isArray(own) && own.length !== b.needsCount ? { ...b, needsCount: own.length } : b; });
 /** How many things wait on her on this Home: the Main portal's pooled needs, else Next up from you. */
 export const needsCountOf = (data, byId = {}) => (data?.account ? (Array.isArray(data.account.needs) ? data.account.needs.length : 0) : nextUpFrom(byId).length);
 

@@ -90,7 +90,8 @@ export const dropDraft = (id) => { KEPT.delete(String(id)); };
  *                 phone when she leaves, for the next open
  *    post         the door's write
  *    onRefused    a 400, 404 or 409: the door said no and retrying cannot change it (the screen decides what to say)
- *    onLeft       a save made as the screen closed has landed (the Home list reads again)
+ *    onLeft       the screen closed and a save of this visit is in, one made on the way out or one that landed while it was open: what
+ *                 the portal says about the form (5 of 12 answered) is older than it, so it reads again
  *  Returns { status, changed, flush, base, settle, hold, release }: changed is whether what is typed differs from what the door holds,
  *  base(groups) says what the door already holds (nothing saves until it differs),
  *  flush() saves now and answers true when everything typed is stored ('signedout' when the session is gone: the door has
@@ -106,6 +107,7 @@ export function useDraftSave({ id, groups, on, keepOnly = false, post, onRefused
   const inflight = useRef(null);
   const halted_ = useRef(''); // the key the door refused, for the way out (state is gone by then)
   const paused = useRef(false); // a send is going out: no save may land after it and make a draft of what was sent
+  const landed = useRef(false); // a save got through and nobody has read the portal since
   const signedOut = useRef(false); // a 401 sent the device to Sign in: no save on the way out (it would 401 again and lose the form's next path)
   const live = useRef({});
   live.current = { id, groups, key, post, onRefused, onLeft, on, keepOnly };
@@ -121,7 +123,7 @@ export function useDraftSave({ id, groups, on, keepOnly = false, post, onRefused
       setSaving(true);
       const r = await cur.post({ action: 'form_save', id: cur.id, groups: cur.groups });
       setSaving(false);
-      if (r.ok) { savedRef.current = cur.key; setSaved(cur.key); if (live.current.key === cur.key) dropDraft(cur.id); forgetFormsList(); return true; } // Home's cached list holds the old answer
+      if (r.ok) { landed.current = true; savedRef.current = cur.key; setSaved(cur.key); if (live.current.key === cur.key) dropDraft(cur.id); forgetFormsList(); return true; } // Home's cached list holds the old answer
       if (r.status === 401 || r.status === 403) { keepDraft(cur.id, cur.groups); signedOut.current = true; return 'signedout'; }
       if (r.status === 400 || r.status === 404 || r.status === 409) {
         if (r.status === 409) dropDraft(cur.id); else keepDraft(cur.id, cur.groups); // a 404 can be a business hidden for a moment
@@ -138,11 +140,11 @@ export function useDraftSave({ id, groups, on, keepOnly = false, post, onRefused
   const status = !shown ? 'idle' : on && saved !== null && key === halted && key !== saved ? 'failed' : auto;
 
   const base = useCallback((g) => { const k = JSON.stringify(g); savedRef.current = k; setSaved(k); setHalted(''); }, []);
-  const settle = useCallback(() => { const k = live.current.key; savedRef.current = k; setSaved(k); dropDraft(live.current.id); }, []);
+  const settle = useCallback(() => { const k = live.current.key; landed.current = false; savedRef.current = k; setSaved(k); dropDraft(live.current.id); }, []);
   const flush = useCallback(async () => {
     const cur = live.current;
-    if (!cur.on || savedRef.current === null || cur.key === savedRef.current) return true;
-    const r = await save();
+    const r = !cur.on || savedRef.current === null || cur.key === savedRef.current || await save();
+    landed.current = false; // whoever asked reads the portal itself
     return r === 'signedout' || r === 'refused' ? r : r === true;
   }, [save]);
 
@@ -150,7 +152,11 @@ export function useDraftSave({ id, groups, on, keepOnly = false, post, onRefused
   useEffect(() => () => {
     const cur = live.current;
     if (!(cur.on || cur.keepOnly) || savedRef.current === null) return;
-    if (cur.key === savedRef.current) { if (cur.keepOnly) dropDraft(cur.id); return; } // changed back to what she sent
+    if (cur.key === savedRef.current) { // all of it is stored already, or changed back to what she sent
+      if (cur.keepOnly) dropDraft(cur.id);
+      if (landed.current && !signedOut.current) cur.onLeft?.();
+      return;
+    }
     keepDraft(cur.id, cur.groups);
     if (cur.keepOnly || signedOut.current || paused.current || cur.key === halted_.current) return;
     save().then((ok) => { if (ok === true) { forgetFormsList(); cur.onLeft?.(); } });

@@ -76,6 +76,12 @@ eq(L.changeAreas({ progress: { site: { url: 'https://x.example' } } }).map(a => 
 eq(L.roundLine({ used: 1, max: 2 }), 'This starts round 2 of 2.', 'the round line');
 eq(L.roundLine({ used: 2, max: 2 }), '', 'no rounds left, no line');
 eq(L.roundLine(null), '', 'no revisions card, no line');
+{ /* The switcher's numbers: a business read since the account counts from its own list; one read before it, or never, keeps the account's. */
+  const list = [{ id: 'a', needsCount: 2, look: { short: 'A' } }, { id: 'b', needsCount: 1 }, { id: 'c', needsCount: 0 }];
+  const now = L.countedNow(list, (id) => ({ a: [{}], b: null, c: [{}, {}] }[id]));
+  eq(now.map(b => b.needsCount), [1, 1, 2], 'a business counts from its own newer list, else as the account said'); ok(now[0].look.short === 'A' && now[1] === list[1] && list[0].needsCount === 2, 'and nothing else about it changes');
+  eq([L.countedNow(null, () => []), L.countedNow(list, () => undefined)], [[], list], 'no list, or nothing newer, changes nothing');
+}
 
 console.log('5. The contact links, checked again at the render; the labels.');
 eq(L.smsLink('sms:5550100'), 'sms:5550100', 'an sms: with digits'); eq(L.smsLink('javascript:alert(1)'), '', 'anything else is no link'); eq(L.smsLink('sms:555;body=x'), '', 'no extras');
