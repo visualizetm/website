@@ -7,6 +7,7 @@ import { dayWords, monthlyOf } from '../../lib/portalApp';
 import { usePortal, usePrimary, OverrideCtx, Section, BigMoney, SegBar } from './parts';
 import { FoldCard, FoldRow, QuietLink, hasBlock, shortDay } from './pageParts';
 import Tip from './Tip';
+import { PayingLine } from './NextThing';
 import '../icons';
 
 /* Money (portal next, SPEC 6): what they owe, once, with the page's one filled button; then anything else that is due (each row
@@ -69,6 +70,7 @@ function Owed({ lead, today, soFar = '' }) {
       {mine?.text && <p className="pa-line pa-pre">{mine.text}</p>}
       <BigMoney text={lead.amountText} data-amount="due" />
       <p className="pa-line">{mine?.title ? `${lead.what}. ${head}.` : lead.what}</p>
+      <PayingLine pay={lead} />
       {canPay && <Button size="lg" full variant={mayPrimary ? 'primary' : 'secondary'} icon="CreditCard01" onClick={() => openSheet('pay', lead.row ? { invoice: lead.row } : undefined)}>{P.pay(lead.amountText)}</Button>}
       {soFar && <p className="pa-line pa-num" data-amount="so-far">{soFar}</p>}
     </Card>

@@ -6,6 +6,7 @@ import { newYorkDay } from '../../shared/portalNeeds';
 import { changeAreas, roundLine, smsLink, mailLink, nowPaid, paidLine, paidMayOpen, payLine } from '../../lib/portalApp';
 import { memo } from '../memory';
 import { usePortal, copyText } from './parts';
+import { usePaying, wentToPay } from './paying';
 import { OpenTimes } from './CallCard';
 import { formStyles } from '../forms/forms.styles';
 import { PRACTICE, WORDS as TOUR } from '../tour/practice';
@@ -50,7 +51,7 @@ function useTyped(open, name, empty) {
   return [value, set, sent];
 }
 
-function MessageSheet({ open, onClose, prefill = '', practice = false }) {
+function MessageSheet({ open, onClose, prefill = '', task = false, practice = false }) {
   const { post, toast, reload, byId } = usePortal();
   const [text, setText, sent] = useTyped(open, practice ? PRACTICE.message : `message|${prefill}`, prefill);
   const [busy, setBusy] = useState(false);
@@ -60,12 +61,13 @@ function MessageSheet({ open, onClose, prefill = '', practice = false }) {
     setBusy(true); const r = await post({ action: 'message', text: t.slice(0, MESSAGE_MAX), ...(practice ? { id: PRACTICE.message } : {}) }); setBusy(false);
     if (r.preview || r.status === 401) return;
     if (r.practice) { sent(); onClose(); return; } // the walkthrough says what it was for
-    if (r.ok) { sent(); toast.success(N.sent); onClose(); reload(); } else toast.error(failLine(r));
+    if (r.ok) { sent(); toast.success(task ? N.sentTick : N.sent); onClose(); reload(); } else toast.error(failLine(r));
   };
   return (
     <Sheet open={open} onClose={onClose} title="Message Rob" className="pa-sheet" footer={<>{practice && <PracticeLine />}<Button size="lg" full onClick={send} loading={busy} disabled={!text.trim()} icon="Send01" data-action="send-message">Send</Button></>}>
       <div className="pa-who"><Avatar name="Rob" size="md" /><span className="pa-row-text"><span className="pa-row-title">Rob</span><span className="pa-row-line">{N.readEvery}</span></span></div>
       <Textarea label="Your message" rows={5} maxLength={MESSAGE_MAX} value={text} onChange={(e) => setText(e.target.value.slice(0, MESSAGE_MAX))} hint={N.hintOf(text.length, MESSAGE_MAX)} />
+      {task && (sms || mail) && <p className="pa-line" data-send-files="true">{N.sendFiles(!!sms, !!mail)}</p>}
       {(sms || mail) && (
         <div className="pa-actions">
           {sms && <Button variant="secondary" icon="MessageCircle01" href={sms}>Text me</Button>}
@@ -163,7 +165,7 @@ const handleOf = (m) => (m.id === 'zelle' ? m.copy : m.id === 'cashapp' ? (/cash
 const OTHER = ['zelle', 'cashapp', 'venmo'];
 
 /* A card payment happens on Stripe, outside the app, and the portal learns of it on a later read (decision 65). So a tap on the card
- * button is remembered for half an hour, coming back to the app reads the portal again (three times, because Stripe can take a few
+ * button, on Open or on Zelle's Copy is remembered for half an hour, coming back to the app reads the portal again (three times, because Stripe can take a few
  * seconds to tell me), and the read that says it landed, or whose own row for it is paid now, opens Done: only while they are still at the Pay sheet, on a page or on the
  * list with no other sheet open, never over something they are writing. Anywhere else it stays the message at the bottom. */
 const PAID = memo('paid');
@@ -200,14 +202,15 @@ function usePaidLanding(atPay, otherSheet, onClose) {
 
 /* Pay (portal builder, the spec's sheet): the amount at 34px and the invoice line, one primary "Pay with card or Apple Pay",
  * then a row each for Zelle, Cash App and Venmo (Open when there is a link, Copy for the handle) and the line that I mark those
- * paid when they land. There is no "I paid" control. */
+ * paid when they land. Once they have opened one, that line tells them they are done if they paid. There is no "I paid" control. */
 function PaySheet({ open, onClose, invoice, otherSheet }) {
-  const { api, door, byId, toast, data, client, inert } = usePortal();
+  const { api, door, bizId, byId, toast, data, client, inert } = usePortal();
   usePaidLanding(open, otherSheet, onClose);
   /* Rob's preview: a pay link is a write, so it shows the pay toast and never opens (a middle click included). */
   const payLink = inert ? { onClick: (e) => { e.preventDefault(); inert('pay'); }, onAuxClick: (e) => e.preventDefault() } : {};
   const line = invoice || byId.pay || null;
-  const tried = () => { PAID.set('tried', { api, door, at: Date.now(), pay: line }); PAID.set('ready', true); };
+  const paying = usePaying(line, bizId);
+  const tried = () => { if (inert) return; PAID.set('tried', { api, door, at: Date.now(), pay: line }); PAID.set('ready', true); wentToPay(line, bizId); };
   /* Zelle (portal UX fixes): Copy amount, and the note that lets me match the payment to the business. */
   const short = line?.short || data?.look?.short || client?.business || 'Your business';
   const zelleNote = C.zelleNote(short, /deposit/i.test(String(line?.label || '')) ? 'deposit' : 'invoice');
@@ -232,13 +235,13 @@ function PaySheet({ open, onClose, invoice, otherSheet }) {
                   <li key={m.id} className="pa-pay" data-pay={m.id}>
                     <span className="pa-row-text"><span className="pa-row-title">{m.name}</span><span className="pa-row-line">{h.includes('@', 1) ? <>{h.split('@')[0]}@<wbr />{h.split('@')[1]}</> : h || m.line}</span></span>
                     <span className="pa-pay-do">
-                      {url && <Button size="sm" variant="secondary" href={url} target="_blank" rel="noreferrer" aria-label={`Open ${m.name}`} {...payLink}>Open</Button>}
-                      {h && <Button size="sm" variant="ghost" icon="Copy01" aria-label={`Copy ${m.name} ${h}`} title={`Copy ${h}`} onClick={async () => { if (await copyText(h)) toast.success(`Copied ${h}.`); else toast.info(h); }}>Copy</Button>}
+                      {url && <Button size="sm" variant="secondary" href={url} target="_blank" rel="noreferrer" aria-label={`Open ${m.name}`} onClick={tried} onAuxClick={tried} {...payLink}>Open</Button>}
+                      {h && <Button size="sm" variant="ghost" icon="Copy01" aria-label={`Copy ${m.name} ${h}`} title={`Copy ${h}`} onClick={async () => { if (m.id === 'zelle') tried(); if (await copyText(h)) toast.success(`Copied ${h}.`); else toast.info(h); }}>Copy</Button>}
                     </span>
                     {m.id === 'zelle' && amountDigits && (
                       <span className="pa-pay-extra" data-pay="zelle-extra">
                         <span className="pa-row-line">{zelleNote}</span>
-                        <Button size="sm" variant="secondary" icon="Copy01" data-action="copy-amount" aria-label={`Copy amount, ${amount}`} onClick={async () => { if (await copyText(amountDigits)) toast.success(`Copied ${amount}.`); else toast.info(amount); }}>{C.copyAmount}</Button>
+                        <Button size="sm" variant="secondary" icon="Copy01" data-action="copy-amount" aria-label={`Copy amount, ${amount}`} onClick={async () => { tried(); if (await copyText(amountDigits)) toast.success(`Copied ${amount}.`); else toast.info(amount); }}>{C.copyAmount}</Button>
                       </span>
                     )}
                   </li>
@@ -246,7 +249,7 @@ function PaySheet({ open, onClose, invoice, otherSheet }) {
               })}
             </ul>
           )}
-          {others.length > 0 && <p className="pa-line">{C.payOther}</p>}
+          {(paying || others.length > 0) && <p className={paying ? 'pa-say' : 'pa-line'} role="status" data-paying={paying || undefined}>{paying ? N.paying : C.payOther}</p>}
         </>}
     </Sheet>
   );
@@ -260,7 +263,7 @@ export default function Sheets({ sheet, onClose }) {
   const is = (k) => !!sheet && sheet.kind === k;
   return (
     <>
-      <MessageSheet open={is('message')} onClose={onClose} prefill={s.kind === 'message' ? s.text || '' : ''} practice={s.kind === 'message' && !!s.practice} />
+      <MessageSheet open={is('message')} onClose={onClose} prefill={s.kind === 'message' ? s.text || '' : ''} task={s.kind === 'message' && !!s.task} practice={s.kind === 'message' && !!s.practice} />
       <ChangeSheet open={is('change')} onClose={onClose} area={s.kind === 'change' ? s.area || '' : ''} onSent={s.kind === 'change' ? s.onSent : undefined} />
       <BookSheet open={is('book')} onClose={onClose} />
       <PaySheet open={is('pay')} onClose={onClose} invoice={s.kind === 'pay' ? s.invoice : null} otherSheet={!!sheet && sheet.kind !== 'pay'} />

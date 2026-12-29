@@ -444,6 +444,8 @@ export function paidLine(pay, plan) {
 export const payWaiting = (needs, card) => (Array.isArray(needs) ? needs : []).find(n => n?.kind === 'pay') || card || null;
 /** The Pay sheet for a payment on the list: its own amount, day and ways to pay, so the sheet says what the button said. */
 export const payInvoice = ({ label, amountText, methods, due, pastDue, short, n, of, biz } = {}) => ({ label, amountText, methods, due, pastDue, short, n, of, biz });
+/** One payment, the same wherever it is said: its business, its name, its amount and its day. */
+export const payKey = (pay, biz = '') => [pay?.biz || biz || '', pay?.label || '', pay?.amountText || '', String(pay?.due || '').slice(0, 10)].join('|');
 /** Whether a payment that just landed may open Done by itself: at the Pay sheet, or on Home or the list with nothing open over it. In
  *  the middle of anything else it stays the message at the bottom (decision 86: never over something they are typing). */
 export const paidMayOpen = ({ atPay = false, otherSheet = false, screen = '' } = {}) => atPay || (!otherSheet && (!screen || screen === 'home' || screen === 'needs'));

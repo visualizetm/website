@@ -492,13 +492,18 @@ console.log('20. What opens over Home: the icon and the path of each thing, the 
   eq([L.nowPaid(third, rows('paid')), L.nowPaid(third, rows('due')), L.nowPaid(third, rows('paid', { due: '2027-01-28' })), L.nowPaid({ due: '2026-12-28' }, rows('paid')), L.nowPaid(third, null), L.nowPaid(null, rows('paid'))], [true, false, false, false, false, false], 'a payment they went to make reads as paid by its own row, the same name and day, and by nothing else');
   eq([L.paidLine({ n: 3, of: 6 }, after), L.paidLine({ n: 2, of: 6 }, after), L.paidLine({ n: 3, of: 6 }, { ...after, nextDue: '' }), L.paidLine({ n: 6, of: 6 }, null)], ["That's 3 of 6. The next one is $200 on Thu, Jan 28.", "That's 2 of 6.", "That's 3 of 6.", "That's all 6."], 'and the next one only when it is the very next, with its day');
 
+  /* A payment they went to pay reads as on its way until it lands: the same payment and no other. */
+  const went = { label: 'Payment 3 of 6', amountText: '$200', due: '2026-12-28' };
+  eq([L.payKey(went, 'a') === L.payKey({ ...went, methods: [] }, 'a'), L.payKey(went, 'a') === L.payKey({ ...went, biz: 'a' })], [true, true], 'the same payment from the Pay sheet, Needs you, Money and All businesses is one payment');
+  eq([{ ...went, label: 'Payment 4 of 6' }, { ...went, due: '2027-01-28' }, { ...went, amountText: '$35' }].map(x => L.payKey(x, 'a') === L.payKey(went, 'a')).concat(L.payKey(went, 'b') === L.payKey(went, 'a')), [false, false, false, false], 'and another one, another day, another amount or another business is not');
+
   const mine = [{ itemId: 'r1', text: 'Mine from Rob, open' }, { itemId: 'c1', text: 'Theirs, done', addedBy: 'client', done: true }, { itemId: 'r2', text: 'From Rob, done', done: true }, { itemId: 'c2', text: 'Theirs, open', addedBy: 'client' }];
   eq(L.ownTasks(mine, [{ kind: 'task', itemId: 'r1' }]).map(t => t.itemId), ['c2', 'c1', 'r2'], 'Your tasks: theirs first, the done ones last, never one that is in the list above');
   eq(L.ownTasks(mine, []).map(t => t.itemId), ['c2', 'r1', 'c1', 'r2'], 'one of mine the list above does not hold stays reachable');
   eq([L.ownTasks(null, null), L.ownTasks([null], undefined)], [[], []], 'nothing, no list');
 
   /* The words these screens type are read for the same faults, and none of them promises when I answer. */
-  const typed = []; const fill = { artwork: ['Your card', 'Front'], tasksLeft: [2], about: ['Send photos'], gotIt: ['Dana'], paid: ['Dana'], asked: ['Thu, Dec 31 at 3:00 PM'], hintOf: [5, 1000], tooLong: [2] };
+  const typed = []; const fill = { artwork: ['Your card', 'Front'], tasksLeft: [2], ownLeft: [1], sendFiles: [true, true], about: ['Send photos'], gotIt: ['Dana'], paid: ['Dana'], asked: ['Thu, Dec 31 at 3:00 PM'], hintOf: [5, 1000], tooLong: [2] };
   for (const [k, v] of Object.entries(C)) typed.push(typeof v === 'function' ? v(...(fill[k] || [])) : v);
   said.push(...typed.map(x => (typeof x === 'string' ? x.replace(/ $/, '') : x))); // "About ...: " waits for what they type after it
   eq(typed.filter(x => /same day|within \d|in \d+ (minutes?|hours?|days?)\b|right away|get back to you/i.test(x)), [], 'no time I answer in is promised');

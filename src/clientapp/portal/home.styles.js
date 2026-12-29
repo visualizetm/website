@@ -108,6 +108,8 @@ export const homeStyles = `
   .ap-h { display: grid; gap: var(--v-space-2); }
   .pa-root [data-page] .pa-art.ap-art { margin: 0; border-radius: 20px; overflow: hidden; background: var(--v-surface-1); aspect-ratio: 16 / 10; }
   .pa-root [data-page] .pa-art.ap-art.is-in { aspect-ratio: auto; }
+  .ap-art > a { display: block; }
+  .ap-art > a:focus-visible { outline: 2px solid var(--v-border-focus); outline-offset: -2px; border-radius: 20px; }
   .ap-art img { display: block; position: static; width: 100%; height: auto; }
 
   /* Done. */

@@ -13,7 +13,7 @@ import '../icons';
 /* Files (portal next, SPEC 6). First a card of three they can open now: their logo leads it, always, so it is two taps from opening
  * the app and never under a scroll; then the newest. It is called Newest only when three rows carry a real day, else Your files.
  * While a project's files are locked, that card is next, with its Pay (the gate runs on the server: before then the door sends names
- * and no link, so a locked file's one button is a dimmed Soon). A project paid already keeps its files open (fileGroups), so they are
+ * and no link, so a locked file says when it opens and has no button; a file paid for with no link yet has a dimmed Soon). A project paid already keeps its files open (fileGroups), so they are
  * above it; with nothing ready to open yet the locked card is the first thing here. Then every folder, closed, with its count: the
  * files by folder, Brand kit (a color copies its code, the logo saves through src/lib/share.js, the fonts by name) and Documents.
  * Last, the Drive folder. A block on a page I built draws its own folder through `only`. */
@@ -77,8 +77,8 @@ export default function Files({ only = null }) {
     const brand = g.open && own === P.brandFiles; // open brand files and the kit are one folder, Brand kit; locked, the kit stays apart and usable
     const name = brand ? P.kit : own;
     g.items.forEach(({ label, href }, i) => {
-      into(brand ? 'kit' : `f:${name}`, name, { key: `${gi}-${g.group}-${i}`, kind: 'file', group: g.group, title: label, folder: name, icon: !g.open ? 'Lock01' : !brand && href && isImageUrl(href) ? 'Image01' : 'File06', locked: !href, ready: !!href, href,
-        action: href ? openBtn(href, label) : <Button size="md" variant="secondary" className="pa-soon" disabled aria-label={`${label}: ${g.open ? P.notReady : P.locked}`}>{P.soon}</Button> });
+      into(brand ? 'kit' : `f:${name}`, name, { key: `${gi}-${g.group}-${i}`, kind: 'file', group: g.group, title: label, folder: name, icon: !g.open ? 'Lock01' : !brand && href && isImageUrl(href) ? 'Image01' : 'File06', locked: !href, ready: !!href, href, line: g.open ? '' : P.locked,
+        action: href ? openBtn(href, label) : g.open ? <Button size="md" variant="secondary" className="pa-soon" disabled aria-label={`${label}: ${P.notReady}`}>{P.soon}</Button> : null });
     });
   });
   const has = (url) => folders.some(f => f.id === 'kit' && f.rows.some(r => r.href === url)); // the same picture is one row
@@ -102,7 +102,7 @@ export default function Files({ only = null }) {
     <Card as="section" className="pa-sec" aria-labelledby="pa-flock-h" data-files-locked="true">
       <div className="pa-cu">
         <span className="pa-ftile is-off pa-cu-i" aria-hidden="true"><Icon icon="Lock01" size={22} /></span>
-        <h2 className="pa-cu-t" id="pa-flock-h">{C.locked}</h2>
+        <h2 className="pa-cu-t" id="pa-flock-h">{C.locked(first.length > 0)}</h2>
       </div>
       {pay && <Button size="lg" full variant={mayPrimary ? 'primary' : 'secondary'} icon="CreditCard01" onClick={() => openSheet('pay')}>{P.pay(pay.amountText)}</Button>}
     </Card>

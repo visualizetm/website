@@ -53,14 +53,14 @@ const W = {
   steps: { code: 'Set your code', switch: 'Switch between businesses', needs: 'See what needs you', task: 'Add a task and tick it', approve: 'Approve a post', idea: 'Suggest an idea', find: 'Find payments and files', message: 'Message me' },
   switch: 'Tap the name at the top left, then pick a business.', switchWhy: 'Each business has its own pages. All businesses shows everything together.',
   needs: 'Anything I need from you shows up here. Open the practice one.', item: 'This is what one looks like. Read it, then tap Got it.', needsWhy: 'Anything I need from you shows up here first.',
-  task: 'Add a task for yourself. Try: Send Rob my logo.', tick: 'Now tick it off.', taskWhy: "That's your own list. Pick Rob when you add one and it goes to me.",
+  task: 'Add a task for yourself. Try: Send Rob my logo.', tick: 'Now tick it off.', taskWhy: 'Your list is at the end of Needs you. Pick Rob and it goes to me.',
   approve: 'I made this for you. Look it over, then tap Approve.', next: 'That is all it takes. Now the next one.', ask: "Pretend this one isn't right. Tap Ask for a change.", approveWhy: 'Nothing goes out without your yes, and I redo what you want changed.',
   idea: 'Got an idea for a post? Tap Suggest an idea and type anything.', ideaWhy: "That's how you ask for a post. I answer it right here.",
   find: 'This is where you pay. Now open Files.', findWhy: 'Finished files land here, and they are yours to keep.',
-  message: 'Tap the red button and write me anything.', messageWide: 'Tap Message Rob and write me anything.', messageWhy: "That's the fastest way to reach me.",
+  message: 'Tap the round red button and write me anything.', messageWide: 'Tap Message Rob and write me anything.', messageWhy: "That's the fastest way to reach me.",
   wont: "Practice, this won't be sent.", itemTitle: 'A practice item from me', itemLine: 'Open it to see how these work', page: 'A practice item', pageLine: 'When I need something from you, it opens like this: what I need, and why. One button does it.',
   set: 'A real one would be set to go out', redo: "I'll redo it and send it back here", logo: 'Send Rob my logo',
-  end: "You're all set.", endLine: "That's everything. Two things you can do now, or later from You.", alerts: 'Turn on alerts', home: 'Add to your Home Screen',
+  end: "You're all set.", endLine: "That's everything. Two things you can do now, or later from You, the circle at the top.", alerts: 'Turn on alerts', home: 'Add to your Home Screen',
   skipTitle: 'Skip the walkthrough?', skipLine: "You won't see this again. You can always message me.",
 };
 {
