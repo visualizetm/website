@@ -40,6 +40,7 @@ const nothingWaiting = (stores) => {
   for (const p of stores.posts) if (p.leadId === damian.lead && p.status === 'review') Object.assign(p, { status: 'approved', approvedAt: at, decidedAt: at });
   for (const l of stores.call_leads) if (l._id === damian.lead) { for (const a of l.portal.approvals) if (a.status === 'pending') Object.assign(a, { status: 'approved', respondedAt: at }); for (const c of l.checklists) if (c.id === 'photos') for (const t of c.items) Object.assign(t, { done: true, doneAt: at }); }
 };
+const ringing = (stores) => { for (const l of stores.call_leads) if (l._id === damian.lead) l.portal.pushDevices = 1; }; // a device with alerts on, as the push action counts it
 const noCode = (stores) => { for (const l of stores.call_leads) if (l._id === damian.lead) delete l.portal.code; };
 const paid = (stores) => { for (const p of stores.projects) if (p.leadId === damian.lead) for (const v of p.invoices) if (v.label === 'Payment 3 of 6') Object.assign(v, { status: 'paid', paidAt: at }); };
 
@@ -69,7 +70,7 @@ export const SCREENS = [
 
   /* Posts (milestone 3). */
   phone('4a-Posts', 3, '/posts'),
-  phone('state-posts-views-sheet', 3, '/posts', [tap('Other views')], { from: 'phone/4a-Posts' }),
+  phone('state-posts-views-sheet', 3, '/posts', [down(368), tap('Other views')], { from: 'phone/4a-Posts' }), // scrolled to it first: a tap that scrolls by itself leaves the page gliding under the picture
   phone('4a-Posts-scrolled', 3, '/posts', [bottom], { sameAs: 'phone/4a-Posts' }),
   phone('state-posts-month-scrolled', 3, '/posts', [tap('Other views'), pick('Month'), bottom]),
   phone('4e-Idea', 3, '/posts', [tap('Suggest an idea')]),
@@ -77,7 +78,7 @@ export const SCREENS = [
   phone('4b-Review', 3, '/posts/review'),
   phone('4c-Change', 3, '/posts/review', [tap('Ask for a change')], { from: 'phone/4b-Review' }),
   phone('state-post-sent-back', 3, '/posts/review', [pick('The words'), tap('Send to Rob')], { from: 'phone/4c-Change' }),
-  phone('state-post-approved', 3, '/posts/review', [tap('Approve')]),
+  phone('state-post-approved', 3, '/posts/review', [tap('Approve')], { serve: { data: ringing } }), // the picture's reminder line is true only on a phone that gets pings
   phone('4d-PostPage', 3, P4),
 
   /* The other pages (milestone 5). */
@@ -163,6 +164,7 @@ const postsOf = [
   { screen: ['4b', 'state-review'], part: '"From Rob"', kind: ['words', 'box'], why: 'behavior that had to stay', note: 'SPEC 1d and row J2 of the decisions: one name, From me' },
   { screen: ['4b', 'state-review'], part: '"Happy with this one?"', kind: 'box', why: 'behavior that had to stay', note: 'it follows From me on the same line' },
   { screen: ['4b', 'state-review'], part: '"northsidedetailing"', kind: ['words', 'box'], why: 'the server does not send it', note: 'their Instagram name: the business name is there' },
+  { screen: 'state-post-approved', part: /^"HASHTAGS"$|^"#winterwash #delaware"$|Copy/, kind: 'extra', why: 'behavior that had to stay', note: 'row J11 and decision 60: the hashtags are a second box with their own Copy' },
   { screen: '4e', part: 'box in "Your idea"', kind: ['border', 'ring'], why: 'behavior that had to stay', note: 'the sheet opens with the cursor in the box, as today, so the box is lit' },
   { screen: 'state-your-ideas', part: "Yes. It's in the plan for Sat, Jan 9.", kind: ['words', 'box'], why: 'the server does not send it', note: 'an idea has no planned day' },
   { screen: 'state-your-ideas', part: '"A video, Show my work"', kind: 'extra', why: 'behavior that had to stay', note: 'what an older idea was for stays said (row U1); the sheet does not ask any more' },

@@ -377,7 +377,7 @@ export const reviewStyles = `
   .pl-approved-ok.is-sent { color: var(--v-status-callback-text); }
   .pl-approved-title { margin: 0; font-family: var(--v-font-display); font-size: var(--v-text-2xl); line-height: var(--v-lh-2xl); letter-spacing: var(--v-ls-2xl); font-weight: var(--v-weight-bold); color: var(--v-text); text-transform: none; text-wrap: pretty; }
   .pl .pl-approved-remind { display: flex; align-items: center; gap: var(--v-space-3); padding: var(--v-space-3) 0; border-top: 1px solid var(--v-border); border-bottom: 1px solid var(--v-border); font-size: var(--v-text-md); line-height: var(--v-lh-md); font-weight: var(--v-weight-semibold); color: var(--v-text); }
-  .pl-approved-remind svg { flex: 0 0 auto; color: var(--v-text-2); }
+  .pl-approved-remind svg { flex: 0 0 auto; align-self: flex-start; color: var(--v-text-2); }
   .pl-approved-block { display: flex; flex-direction: column; gap: var(--v-space-2); }
   .pl-approved-block-head { display: flex; align-items: center; justify-content: space-between; gap: var(--v-space-2); }
   .pl-approved-block-head .pl-label { margin-bottom: 0; }
