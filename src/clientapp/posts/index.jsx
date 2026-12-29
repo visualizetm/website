@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import ChevronRight from '@untitled-ui/icons-react/build/esm/ChevronRight';
 import MessageTextSquare01 from '@untitled-ui/icons-react/build/esm/MessageTextSquare01';
 import { Card, ErrorState, Sheet, useMediaQuery } from '../../ui';
@@ -58,6 +59,12 @@ function PostsPage({ posts, onSuggest }) {
   const { go } = usePortal();
   const P = C().posts;
   const { all, queue, today, ui, setUi } = posts;
+  /* An old link to the ads, or to a day, opens the calendar on them, once: what they pick after that stays. */
+  const { key, state: from } = useLocation();
+  const { setMonth } = posts;
+  const seg = from?.seg === 'ads' ? 'ads' : ''; const month = from?.month || '';
+  const picks = !!(seg || month) && ui.pickedFrom !== key;
+  useLayoutEffect(() => { if (picks) { setUi({ pickedFrom: key, ...(seg ? { seg } : {}) }); if (month) setMonth(month); } }, [picks, key, seg, month, setUi, setMonth]);
   const wide = useMediaQuery('(min-width: 1024px)');
   const n = queue.length;
   useTitle(P.title, n ? P.needLine(n) : P.noneLine);
@@ -92,18 +99,19 @@ function PostsPage({ posts, onSuggest }) {
 /** Review, one at a time. Nothing waiting goes back to Posts; the last one ends on Back to Home. */
 function ReviewPage({ posts, toast, remind }) {
   const { go } = usePortal();
+  const { state: from } = useLocation(); // an old link names the post its review starts on
   const [pos, setPos] = useState(null);
   useTitle(pos ? C().review.of(pos.i, pos.n) : C().review.title);
   const home = useCallback(() => go('/'), [go]);
   const root = useCallback(() => go('/posts', { replace: true }), [go]);
-  return <ReviewScreen items={posts.all} client={posts.client} decide={posts.decide} onDone={home} onEmpty={root} onPos={setPos} toast={toast} today={posts.today} remind={remind} startAt={posts.ui.startAt || ''} />;
+  return <ReviewScreen items={posts.all} client={posts.client} decide={posts.decide} onDone={home} onEmpty={root} onPos={setPos} toast={toast} today={posts.today} remind={remind} startAt={from?.startAt || posts.ui.startAt || ''} />;
 }
 
 /** One post. */
 function OnePost({ posts, id, toast }) {
   const { go } = usePortal();
   const { item, ui, setUi } = posts;
-  useTitle(item?.kind === 'ad' ? item.ad?.name || C().kinds.ad : C().post.title);
+  useTitle(item?.kind === 'ad' ? C().kinds.ad : C().post.title);
   if (posts.itemState === 'loading') return <Skeleton kind="post" />;
   if (posts.itemState === 'error') return <Failed onRetry={posts.retry} />;
   if (!item) return <ErrorBox title={C().toast.stale} body={C().empty.gone} onRetry={() => go('/posts', { replace: true })} action={C().review.backPosts} />;

@@ -13,7 +13,7 @@ export const switcherStyles = `
   .pa-switch-btn:focus-visible { outline: 2px solid var(--v-border-focus); outline-offset: 2px; }
   .pa-switch .pa-badge { border-radius: 8px; }
   .pa-badge--glyph::before { content: attr(data-initials); }
-  .pa-switch-name { flex: 1 1 auto; min-width: 0; font-size: var(--v-text-lg); line-height: var(--v-lh-lg); font-weight: var(--v-weight-semibold); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pa-switch-name { flex: 1 1 auto; min-width: 0; font-size: var(--v-text-lg); line-height: var(--v-lh-lg); font-weight: var(--v-weight-semibold); overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
   .pa-switch-chev { flex: 0 0 auto; color: var(--v-text-2); }
 
   /* The list: the menu on a computer, the sheet on a phone. Each item a 52px row: a 36px tile, name, the waiting count, the check. */
@@ -24,7 +24,7 @@ export const switcherStyles = `
   .pa-switch-item:hover { background: var(--v-surface-3); }
   .pa-switch-item:focus-visible { outline: 2px solid var(--v-border-focus); outline-offset: -2px; }
   .pa-switch-item.is-on { font-weight: var(--v-weight-semibold); }
-  .pa-switch-item .pa-badge { border-radius: 10px; }
+  .pa-switch-item .pa-badge { border-radius: 8px; }
   .pa-switch-iname { flex: 1 1 auto; min-width: 0; font-size: var(--v-text-md); line-height: var(--v-lh-md); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .pa-switch-n { flex: 0 0 auto; color: var(--v-text-2); font-weight: var(--v-weight-semibold); font-variant-numeric: tabular-nums slashed-zero; text-align: right; }
   .pa-switch-check { flex: 0 0 auto; width: 18px; height: 18px; display: inline-grid; place-items: center; color: var(--v-text); }
@@ -43,7 +43,7 @@ export const switcherStyles = `
 
   /* The page head: one h1 (30px, 34 on a computer) and one plain line under it. */
   .pa-page-head { display: grid; gap: var(--v-space-1); margin: 0 0 var(--v-space-5); min-width: 0; }
-  .pa-root .pa-page-title { margin: 0; font-family: var(--v-font-display); font-size: var(--v-text-3xl); line-height: 36px; letter-spacing: var(--v-ls-3xl); font-weight: var(--v-weight-bold); overflow-wrap: anywhere; }
+  .pa-root .pa-page-title { margin: 0; font-family: var(--v-font-display); font-size: var(--v-text-3xl); line-height: var(--v-lh-3xl); letter-spacing: var(--v-ls-3xl); font-weight: var(--v-weight-bold); overflow-wrap: anywhere; }
   .pa-root .pa-page-line { margin: 0; color: var(--v-text-2); font-size: var(--v-text-sm); line-height: var(--v-lh-sm); font-weight: var(--v-weight-regular); }
 
   /* A computer (1024 and up): the 64px top bar (the breadcrumb on the left; the alerts bell and her avatar on the right), the page

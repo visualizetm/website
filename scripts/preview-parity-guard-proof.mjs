@@ -8,7 +8,8 @@
  * code changed shape, so update the cut; a cut that would change nothing fails the same way.
  *
  *   P1 control   a write control hidden in the preview again: Tasks' Add task behind `readOnly ? null :`
- *   P2 forms     her forms list turned off in the preview (useFormsList answers status 'off' when readOnly)
+ *   P2 forms     her forms list turned off in the preview (useFormsList answers status 'off' when readOnly): her question's screen
+ *                reads it
  *   P3 post      the preview's post() calling fetch (a write leaving the page) before it answers { preview: true }
  *   P4 projects  the Projects block back to a static ProgressBar per project (nothing to tap, no stages, no line)
  *
@@ -55,8 +56,9 @@ const CUTS = [
     why: "Tasks' Add task hidden in the preview again (readOnly ? null :)",
     only: { PARITY_PORTALS: 'legacy', PARITY_DEVICES: 'phone' },
     edits: [
-      { file: TASKS, from: `  const add = <Button size="md" variant="secondary" icon="Plus" onClick={() => openSheet('task')} data-action="task-add">{T.add}</Button>;`,
-        to: `  const add = usePortal().readOnly ? null : <Button size="md" variant="secondary" icon="Plus" onClick={() => openSheet('task')} data-action="task-add">{T.add}</Button>;` },
+      { file: TASKS, from: '  const { needs, openSheet, reload } = usePortal();', to: '  const { needs, openSheet, reload, readOnly } = usePortal();' },
+      { file: TASKS, from: `        <Button full variant="secondary" icon="Plus" onClick={() => openSheet('task')} data-action="task-add">{T.add}</Button>`,
+        to: `        {readOnly ? null : <Button full variant="secondary" icon="Plus" onClick={() => openSheet('task')} data-action="task-add">{T.add}</Button>}` },
     ],
     expect: /FAIL legacy phone \/tasks: controls differ/,
   },

@@ -110,8 +110,9 @@ export const formStyles = `
   .fm-open[hidden] { display: none; }
   .fm-block:focus { outline: none; }
   .fm-block:focus-visible { outline: 2px solid var(--v-border-focus); outline-offset: 2px; border-radius: var(--v-radius-lg); }
-  .frow { min-height: 60px; }
-  .frow .pa-row-title { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .frow { min-height: 60px; flex-wrap: wrap; row-gap: var(--v-space-1); }
+  .frow > .pa-row-text { flex: 1 1 9rem; }
+  .frow .pa-row-title { overflow-wrap: anywhere; }
   .frow-go { flex: 0 0 auto; color: var(--v-text); font-size: var(--v-text-sm); line-height: var(--v-lh-md); font-weight: var(--v-weight-semibold); }
   .frow .pa-chev { flex: 0 0 auto; }
   .fm-foot-links { display: flex; flex-wrap: wrap; gap: var(--v-space-2); }

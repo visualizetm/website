@@ -25,6 +25,14 @@ function stageCount(bar) {
 /** "Round 1 of 2" once a round is used, "2 rounds of changes" before, '' without rounds. */
 const roundOf = (rev) => { const used = Number(rev?.used) || 0; const max = Number(rev?.max) || 0; return !(max > 0) ? '' : used > 0 ? P.round(Math.min(used, max), max) : P.rounds(max); };
 
+/* The round's money words. The door says the extra price in its own line from the round before the last one on, and calls that one the
+ * last (it counts the rounds already used). Beside "Round 1 of 2" that reads as a mistake, so the card warns on the last round they
+ * have, and until then the panel under the Revisions stage says how many are left and what one more costs. */
+const extraOf = (rev) => /Extra rounds are [^.]+\./.exec(String(rev?.line || ''))?.[0] || '';
+const roundsOf = (rev) => { const used = Number(rev?.used) || 0; const max = Number(rev?.max) || 0; return { left: Math.max(0, max - used), last: max > 0 && used >= max }; };
+const lastWords = (rev) => (roundsOf(rev).last ? [P.lastRound, extraOf(rev)].filter(Boolean).join(' ') : '');
+const leftWords = (rev) => (roundsOf(rev).left ? [P.roundsLeft(roundsOf(rev).left), extraOf(rev)].filter(Boolean).join(' ') : '');
+
 /* Where we are: the segmented bar (decorative, the same said in words under it), "n of m done", then one chip per stage. A chip
  * opens one panel under the chips with my line for that stage and its own stamped date (stagePanel); a stage with no stamp shows
  * no date, never an invented one; a second tap closes it. Last, what happens next: the stage after this one, in its own line, left
@@ -46,7 +54,7 @@ export function StageProgress({ p, head = true, rev = null }) {
         <div className="pa-pj-head">
           <p className="pa-pj-name">{p.name}</p>
           {line && <p className="pa-line">{line}</p>}
-          {rev?.last && rev.line && <p className="pa-line pa-warn">{rev.line}</p>}
+          {lastWords(rev) && <p className="pa-line pa-warn">{lastWords(rev)}</p>}
         </div>
       )}
       {head && (
@@ -72,7 +80,7 @@ export function StageProgress({ p, head = true, rev = null }) {
           <>
             <p className="pa-prog-panel-h">{panel.label}<span className="pa-prog-panel-state"> {G.state[panel.state]}</span></p>
             {panel.text && <p className="pa-line pa-pre">{panel.text}</p>}
-            {panel.id === 'revisions' && <p className="pa-line">{C.roundExplain}</p>}
+            {panel.id === 'revisions' && <p className="pa-line">{[C.roundExplain, leftWords(rev)].filter(Boolean).join(' ')}</p>}
             {panel.at && shortDay(panel.at) && <p className="pa-row-line"><time dateTime={panel.at}>{G.on(shortDay(panel.at))}</time></p>}
           </>
         )}
@@ -119,8 +127,8 @@ function Cards({ only, list = null }) {
       {only && show('revisions') && rev && (
         <Section id="rev" title={P.roundsTitle} mod="revisions">
           <p className="pa-pj-name pa-num">{roundOf(rev)}</p>
-          <p className="pa-line">{C.roundExplain}</p>
-          {rev.last && rev.line && <p className="pa-line pa-warn">{rev.line}</p>}
+          <p className="pa-line">{[C.roundExplain, leftWords(rev)].filter(Boolean).join(' ')}</p>
+          {lastWords(rev) && <p className="pa-line pa-warn">{lastWords(rev)}</p>}
         </Section>
       )}
       {show('progress') && dels.length > 0 && (

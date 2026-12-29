@@ -1,7 +1,7 @@
 /* The planner screens' own styles (Planner v2, part 1; portal next, milestone 3): the week, the calendar, a post's page, an ad's facts and
  * the ideas. Read by the standalone page and by Posts inside the portal. Tokens only. */
 export const screenStyles = `
-  .pl-btn--sm { min-height: var(--v-tap); padding: 0 var(--v-space-2); gap: var(--v-space-1); }
+  .pl-btn--sm { min-height: var(--v-tap); padding: 0 var(--v-space-4); gap: var(--v-space-2); }
 
   /* Home */
   .pl-hello { display: flex; flex-direction: column; gap: var(--v-space-2); padding: var(--v-space-2) 0 var(--v-space-1); }
@@ -23,7 +23,7 @@ export const screenStyles = `
   .pl-bar { display: block; height: 8px; border-radius: var(--v-radius-pill); background: var(--v-surface-3); overflow: hidden; }
   .pl-bar-fill { display: block; height: 100%; border-radius: inherit; background: var(--v-red); transition: width var(--v-dur-slow) var(--v-ease-out); }
   /* Plan */
-  .pl-monthbar { display: flex; align-items: center; justify-content: space-between; gap: var(--v-space-2); }
+  .pl-monthbar { display: flex; align-items: center; justify-content: space-between; gap: var(--v-space-2); min-width: 0; }
   .pl-month { font-family: var(--v-font-display); font-size: var(--v-text-3xl); line-height: var(--v-lh-3xl); font-weight: var(--v-weight-bold); text-transform: var(--v-title-case, uppercase); letter-spacing: var(--v-ls-3xl); text-align: center; flex: 1; min-width: 0; }
   @media (max-width: 399px) { .pl-month { font-size: var(--v-text-2xl); line-height: var(--v-lh-2xl); } }
   .pl-cal { display: flex; flex-direction: column; gap: var(--v-space-1); }

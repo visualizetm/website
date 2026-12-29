@@ -34,6 +34,8 @@ function FileRow({ row }) {
     </li>
   );
 }
+/** "Print Files" reads as a name here, not a title: "Print files". */
+const sentence = (s) => s.charAt(0) + s.slice(1).toLowerCase();
 const Act = ({ verb, what, ...rest }) => <Button size="md" variant="secondary" aria-label={`${verb} ${what}`} {...rest}>{verb}</Button>;
 
 export default function Files({ only = null }) {
@@ -50,7 +52,7 @@ export default function Files({ only = null }) {
   if (!files && !kit && !docs.length) return only ? null : <div className="pa-stack pa-pg" data-page="files">{tip}<TabEmpty icon="Folder" title={C.filesEmpty} /></div>;
   const unlocked = !!files?.unlocked;
   const drive = unlocked ? safeHref(files?.drive) : '';
-  const colors = Array.isArray(kit?.colors) ? kit.colors.map(c => ({ ...c, hex: normalizeBrandColor(c.hex).hex })).filter(c => c.hex) : [];
+  const colors = Array.isArray(kit?.colors) ? kit.colors.map(c => ({ ...c, hex: normalizeBrandColor(c.hex).hex.toUpperCase() })).filter(c => c.hex) : [];
   const fonts = Array.isArray(kit?.fonts) ? kit.fonts : [];
   const logo = safeHref(kit?.logoUrl);
   const saveLogo = async () => {
@@ -59,33 +61,38 @@ export default function Files({ only = null }) {
     else if (r.outcome !== 'cancelled' && r.href) window.open(r.href, '_blank', 'noopener');
   };
   const copyHex = async (hex) => { const ok = await copyText(hex); toast[ok ? 'success' : 'info'](ok ? P.copied(hex) : P.copyByHand(hex)); };
-  const openBtn = (href, label) => <Act verb={isImageUrl(href) ? P.view : P.open_} what={label} href={href} target="_blank" rel="noreferrer" />;
+  const copyFont = async (name) => { const ok = await copyText(name); toast[ok ? 'success' : 'info'](ok ? P.copied(name) : P.fontByHand(name)); };
+  const openBtn = (href, label) => <Act verb={P.open_} what={label} href={href} target="_blank" rel="noreferrer" />;
 
   /* The folders in order, each { id, title, rows }; two groups that read as the same name are one folder. */
   const folders = [];
   const into = (id, title, row) => { let f = folders.find(x => x.id === id); if (!f) { f = { id, title, rows: [] }; folders.push(f); } f.rows.push({ ...row, cat: id }); };
   for (const g of files?.groups || []) {
-    const name = folderName(g.group);
+    const own = sentence(folderName(g.group));
+    const brand = unlocked && own === P.brandFiles; // open brand files and the kit are one folder, Brand kit; locked, the kit stays apart and usable
+    const name = brand ? P.kit : own;
     (g.items || []).forEach((it, i) => {
       const href = unlocked && it.url ? safeHref(it.url) : '';
-      into(`f:${name}`, name, { key: `${g.group}-${i}`, kind: 'file', group: g.group, title: it.label, folder: name, icon: !unlocked ? 'Lock01' : href && isImageUrl(href) ? 'Image01' : 'File06', locked: !href, ready: !!href,
+      into(brand ? 'kit' : `f:${name}`, name, { key: `${g.group}-${i}`, kind: 'file', group: g.group, title: it.label, folder: name, icon: !unlocked ? 'Lock01' : !brand && href && isImageUrl(href) ? 'Image01' : 'File06', locked: !href, ready: !!href, href,
         action: href ? openBtn(href, it.label) : <Button size="md" variant="secondary" className="pa-soon" disabled aria-label={`${it.label}: ${unlocked ? P.notReady : P.locked}`}>{P.soon}</Button> });
     });
   }
-  if (logo) into('kit', P.kit, { key: 'logo', kind: 'logo', title: P.logo, folder: P.kit, icon: 'Image01', ready: true, action: <Act verb={P.save} what={P.logo.toLowerCase()} onClick={saveLogo} /> });
+  const has = (url) => folders.some(f => f.id === 'kit' && f.rows.some(r => r.href === url)); // the same picture is one row
+  if (logo && !has(logo)) into('kit', P.kit, { key: 'logo', kind: 'logo', title: P.logo, folder: P.kit, icon: 'File06', ready: true, action: <Act verb={P.save} what={P.logo.toLowerCase()} onClick={saveLogo} /> });
   for (const c of colors) into('kit', P.kit, { key: `c-${c.hex}`, kind: 'color', title: c.hex, hex: c.hex, line: c.name || P.color, action: <Act verb={P.copy} what={c.name ? `${c.name}, ${c.hex}` : c.hex} onClick={() => copyHex(c.hex)} /> });
-  for (const f of fonts) into('kit', P.kit, { key: `t-${f}`, kind: 'font', title: f, line: P.font, icon: 'Type01', action: null });
+  for (const f of fonts) into('kit', P.kit, { key: `t-${f}`, kind: 'font', title: f, line: P.font, icon: 'Type01', action: <Act verb={P.copy} what={f} onClick={() => copyFont(f)} /> });
   for (const d of docs) {
     const href = safeHref(d.url);
     const day = shortDay(d.addedAt);
     into('docs', P.docs, { key: `d-${d.id || d.url}`, kind: 'doc', title: d.label, line: day ? P.added(day) : P.kinds[d.kind] || P.kinds.link, folder: P.docs, icon: KIND_ICON[d.kind] || 'File06', at: day ? String(d.addedAt) : '', ready: !!href, action: href ? openBtn(href, d.label) : null });
   }
 
-  /* The first card: the three newest when three rows have a real day, else the logo, what has a day, then what is ready to open. */
+  /* The first card: the logo, which is what they come for (the map, L9), then the newest by their real day, then what is ready to
+     open. It is only called Newest when three rows have a day. */
   const ready = folders.flatMap(f => f.rows).filter(r => r.ready);
   const dated = ready.filter(r => r.at).sort((a, b) => b.at.localeCompare(a.at));
   const newest = dated.length >= FIRST;
-  const first = only ? [] : (newest ? dated : [...ready.filter(r => r.kind === 'logo'), ...dated, ...ready.filter(r => r.kind !== 'logo' && !r.at)]).slice(0, FIRST);
+  const first = only ? [] : [...ready.filter(r => r.kind === 'logo'), ...dated.filter(r => r.kind !== 'logo'), ...ready.filter(r => r.kind !== 'logo' && !r.at)].slice(0, FIRST);
   return (
     <div className={`pa-stack pa-pg${only ? '' : ' pa-pg--full'}`} data-page="files">
       {tip}

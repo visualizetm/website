@@ -813,7 +813,7 @@ export const COPY = {
       /* Project */
       where: 'Where we are',
       round: (n, m) => `Round ${n} of ${m}`,
-      rounds: (m) => `${m} round${m === 1 ? '' : 's'} of changes`, roundsTitle: 'Rounds of changes',
+      rounds: (m) => `${m} round${m === 1 ? '' : 's'} of changes`, roundsTitle: 'Rounds of changes', roundsLeft: (n) => `${n} round${n === 1 ? '' : 's'} left.`, lastRound: 'This is your last included round.',
       next: 'What happens next',
       approve: 'Take a look at these', sentOn: (day) => `Sent ${day}`,
       requests: 'Your requests',
@@ -845,8 +845,8 @@ export const COPY = {
       newest: 'Newest', files: 'Your files', inside: 'inside', added: (day) => `Added ${day}`, kit: 'Brand kit', docs: 'Documents',
       logo: 'Your logo', color: 'Brand color', font: 'Your font',
       kinds: { doc: 'Doc', pdf: 'PDF', sheet: 'Sheet', drive: 'Drive folder', link: 'Link' },
-      open_: 'Open', view: 'View', save: 'Save', copy: 'Copy', soon: 'Soon', notReady: 'not ready yet', locked: "unlocks when you're paid in full",
-      logoSaved: 'Your logo is saved.', copied: (hex) => `${hex} copied.`, copyByHand: (hex) => `The color is ${hex}.`,
+      open_: 'Open', save: 'Save', copy: 'Copy', soon: 'Soon', notReady: 'not ready yet', locked: "unlocks when you're paid in full",
+      logoSaved: 'Your logo is saved.', copied: (hex) => `${hex} copied.`, copyByHand: (hex) => `The color is ${hex}.`, fontByHand: (name) => `The font is ${name}.`, brandFiles: 'Brand files',
       drive: 'Everything in one folder', driveLine: 'Opens your Google Drive',
       /* You */
       you: 'You', call: 'Book a call', callAsked: (when) => `You asked for ${when}`,
@@ -868,7 +868,7 @@ export const COPY = {
       },
       /* Order more prints */
       pickLine: "Pick what you need and I'll send you a payment link.", each: (price) => `${price} each`,
-      less: (what) => `One less: ${what}`, more: (what) => `One more: ${what}`, count: (n) => `${n} picked`,
+      less: 'One less', more: 'One more', count: (n) => `${n} picked`,
       noteLabel: 'Anything I should know?', notePlaceholder: 'A new address, a color change, a date you need it by',
       order: (total) => (total ? `Order, ${total}` : 'Order'),
       orderAsk: 'Send this order?', orderBody: (list, total) => `${list}. ${total} before any rush or extras. You pay nothing now. I'll send you a payment link.`, orderYes: 'Yes, send it', orderNo: 'Not yet',

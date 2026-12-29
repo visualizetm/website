@@ -68,7 +68,7 @@ export function CallCard({ b, primary }) {
       <div className="pa-actions" data-call-phase={card.phase}>
         {live && <span className="pa-bp" style={bpStyle(meet.color ? brandPrimary(meet.color) : '')}><Button variant={fill(true)} href={safeHref(meet.join)} target="_blank" rel="noreferrer" icon="Camera01" data-action="join">{joinLabel(card.kind)}</Button></span>}
         <Button variant="secondary" icon="Calendar" onClick={() => saveIcs(meet)} className="pa-ics" data-action="ics">{B.addCal}</Button>
-        <Button variant="ghost" onClick={() => openSheet('message', { text: C.anotherTimeText })} data-action="another-time">{C.anotherTime}</Button>
+        <Button full variant="ghost" onClick={() => openSheet('message', { text: C.anotherTimeText })} data-action="another-time">{C.anotherTime}</Button>
       </div>
     </Section>
   );

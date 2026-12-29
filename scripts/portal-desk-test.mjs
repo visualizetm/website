@@ -189,15 +189,22 @@ console.log('\n# side menu');
 /* A sheet on a computer: a centered dialog of 520, Escape closes it, focus goes back. */
 console.log('\n# one primary on Project');
 {
-  /* One primary per screen: Approve stays filled, Visit site is secondary (portal revamp follow up). */
+  /* One primary per screen. Portal next: the approval left Project for a screen of its own, so Project fills the one thing it waits
+     for (the answer to my question), with Visit site secondary, and the approval's screen fills Approve alone. */
   const { ctx, page: p } = await session(1440, { client: 'prtlTESTtoken0123456789abcd' });
   await go(p, '/app/project');
-  await p.locator('.pa-appr').first().waitFor({ timeout: 8000 }).catch(() => {});
+  await p.locator('[data-page="project"]').first().waitFor({ timeout: 8000 }).catch(() => {});
   await wait(p, 600);
-  const filled = await p.locator('.pa-main .v-btn--primary:not(.pa-msg)').evaluateAll(els => els.filter(e => e.offsetParent).map(e => e.textContent.trim()));
+  const filledOn = () => p.locator('.pa-root .v-btn--primary:not(.pa-msg)').evaluateAll(els => els.filter(e => e.offsetParent).map(e => e.textContent.trim()));
+  const filled = await filledOn();
   const visit = await p.locator('.pa-main a.v-btn', { hasText: 'Visit site' }).first().getAttribute('class').catch(() => '');
-  ok(filled.includes('Approve') && !filled.includes('Visit site'), `Approve is filled and Visit site is not (filled: ${filled.join(', ') || 'none'}) [primary]`);
+  ok(filled.join() === 'Send my answer', `one filled button on Project, Send my answer, and Visit site is not (filled: ${filled.join(', ') || 'none'}) [primary]`);
   ok(/v-btn--secondary/.test(visit || ''), `Visit site is secondary (${visit || 'not found'}) [primary]`);
+  await go(p, '/app/approve/ap0');
+  await p.locator('[data-page="approve"]').first().waitFor({ timeout: 8000 }).catch(() => {});
+  await wait(p, 600);
+  const onApproval = await filledOn();
+  ok(onApproval.join() === 'Approve' && await count(p.getByRole('button', { name: 'Ask for a change' })) === 1, `an approval's own screen fills Approve and nothing else (filled: ${onApproval.join(', ') || 'none'}) [primary]`);
   await ctx.close();
 }
 

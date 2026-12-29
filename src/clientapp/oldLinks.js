@@ -21,3 +21,19 @@ export function postsPathFor(pathname, search = '') {
   if (q.get('ideas') === '1' || q.get('tab') === 'ideas') return '/posts/ideas';
   return '/posts';
 }
+
+/** What the old address had picked on its calendar: 'ads', or '' for posts. A path can not carry it, so a signed in client's comes along
+ *  as the page opens and is dropped at sign in, where the calendar opens on posts. */
+export function oldSegOf(search = '') {
+  const q = new URLSearchParams(typeof search === 'string' ? search : '');
+  return q.get('tab') === 'ads' || q.get('seg') === 'ads' ? 'ads' : '';
+}
+
+/** Everything a path can not carry, for the page that opens: the ads, the month of a day, the post a review starts on. Null when there
+ *  is nothing. */
+export function oldPickOf(search = '') {
+  const q = new URLSearchParams(typeof search === 'string' ? search : '');
+  const day = q.get('day') || ''; const at = q.get('at') || ''; const seg = oldSegOf(search);
+  const pick = { ...(seg ? { seg } : {}), ...(/^\d{4}-(0[1-9]|1[0-2])-\d{2}$/.test(day) ? { month: day.slice(0, 7) } : {}), ...(q.get('review') === '1' && POST_ID.test(at) ? { startAt: at } : {}) };
+  return Object.keys(pick).length ? pick : null;
+}

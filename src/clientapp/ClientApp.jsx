@@ -8,7 +8,7 @@ import { standalone } from './device';
 import { DoorSkeleton, Expired, Failed, SetCode, SignIn, AddToHome } from './Door';
 import { appStyles } from './app.styles';
 import { relOf, rememberNext, safeNext, takeNext } from './nextPath';
-import { postsPathFor } from './oldLinks';
+import { postsPathFor, oldPickOf } from './oldLinks';
 import { forget } from './memory';
 import { isPortalPath } from './portal/routes';
 import { useTextSize } from './textSize';
@@ -131,6 +131,7 @@ export default function ClientApp() {
   const rel = relOf(pathname, APP_BASE);
   return (
     <>
+      <style>{uiStyles + appStyles}</style>
       <Suspense fallback={<Boot />}>
         <Routes>
           <Route path={appPath('/')} element={gate(home)} />
@@ -140,13 +141,12 @@ export default function ClientApp() {
           <Route path={`${APP_BASE}/c/:token`} element={gate(<TokenDoor me={me} onSignedIn={signedIn} />)} />
           <Route path={`${APP_BASE}/planner/:token`} element={gate(<TokenDoor me={me} onSignedIn={signedIn} />)} />
           {/* A client with a portal opens Posts; one with only a planner keeps its page. */}
-          <Route path={`${APP_BASE}/planner`} element={tabRoute(me?.portal ? <Navigate to={appPath(nowOf('/planner', search))} replace /> : <InMain><Planner api="/api/planner" onSignIn={signInAgain} back="" settingsHref={appPath('/settings')} textRob={me?.textRob || ''} /></InMain>)} />
+          <Route path={`${APP_BASE}/planner`} element={tabRoute(me?.portal ? <Navigate to={appPath(nowOf('/planner', search))} replace state={oldPickOf(search)} /> : <InMain><Planner api="/api/planner" onSignIn={signInAgain} back="" settingsHref={appPath('/settings')} textRob={me?.textRob || ''} /></InMain>)} />
           <Route path={`${APP_BASE}/settings`} element={tabRoute(me?.portal ? portalApp : <Settings me={me} onSignedOut={signedOut} />)} />
           {/* Every other path the portal has (src/clientapp/portal/routes.js), the same portal app each time so nothing loads again. */}
           <Route path="*" element={isPortalPath(rel) ? tabRoute(portalApp) : <Navigate to={appPath('/')} replace />} />
         </Routes>
       </Suspense>
-      <style>{uiStyles + appStyles}</style>
     </>
   );
 }

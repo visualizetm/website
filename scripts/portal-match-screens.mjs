@@ -16,6 +16,7 @@
  *   wait      words this screen has and what came before it lacks: until they are there it is "not built yet"
  *   hold      words of a screen that leaves by itself: measured the moment they are there, with motion on
  *   motion    with motion on (a skeleton is drawn plain without it); every other screen is opened with Reduce motion
+ *   browser   a function run in the page before the app, for what this browser cannot do itself (pings: scripts/push-ui-test.mjs)
  *   hour      the hour on the phone's own clock (the server's stays 5:30 PM)
  *   sameAs    the same page further down, or the same moment twice: what the other one already said is counted, not repeated
  *   demo      the design's own screen, not part of the app (SPEC.md 0)
@@ -45,6 +46,18 @@ const noCode = (stores) => { for (const l of stores.call_leads) if (l._id === da
 const paidLater = (stores) => {
   const went = () => stores.call_leads.some(l => l._id === damian.lead && l.checklists.some(c => c.items.some(t => t.id === 'm1' && t.done)));
   for (const p of stores.projects) if (p.leadId === damian.lead) for (const v of p.invoices) if (v.label === 'Payment 3 of 6') { const was = v.status; Object.defineProperties(v, { status: { enumerable: true, get: () => (went() ? 'paid' : was) }, paidAt: { enumerable: true, get: () => (went() ? at : '') } }); }
+};
+
+/* You with Leave a review on it: that row is there once the newest project is delivered, so here the logo project is the newest. */
+const delivered = { data: (stores) => { for (const p of stores.projects) if (p.leadId === damian.lead && p.stage === 'delivered') p.createdAt = new Date('2026-12-02T15:00:00Z'); } };
+/* The files in the picture are the logo project's. The door sends one project's, the newest under way that has any, so here the website has none yet. */
+const logoFiles = { data: (stores) => { for (const p of stores.projects) if (p.leadId === damian.lead && p.stage !== 'delivered') p.deliverables = []; } };
+/* A phone that can get pings, asked and answered yes, the way scripts/push-ui-test.mjs gives its page one. */
+const canPing = () => {
+  let sub = null; const mk = () => ({ endpoint: 'https://push.example/this-phone', unsubscribe: async () => { sub = null; return true; }, toJSON: () => ({ endpoint: 'https://push.example/this-phone', keys: { p256dh: 'k', auth: 'a' } }) });
+  const reg = { pushManager: { getSubscription: async () => sub, subscribe: async () => { sub = mk(); return sub; } } };
+  Object.defineProperty(navigator, 'serviceWorker', { configurable: true, value: { ready: Promise.resolve(reg), register: async () => reg, addEventListener() {}, controller: null } });
+  window.PushManager = window.PushManager || function PushManager() {}; window.Notification = Object.assign(function Notification() {}, { permission: 'default', requestPermission: async () => 'granted' });
 };
 
 export const SCREENS = [
@@ -89,14 +102,14 @@ export const SCREENS = [
   phone('5a-Project-scrolled', 5, '/project', [bottom], { from: 'phone/5a-Project', sameAs: 'phone/5a-Project' }),
   phone('5b-Money', 5, '/money'),
   phone('5b-Money-scrolled', 5, '/money', [bottom], { from: 'phone/5b-Money', sameAs: 'phone/5b-Money' }),
-  phone('5c-Files', 5, '/files'),
+  phone('5c-Files', 5, '/files', [], { serve: logoFiles }),
   phone('state-files-folder-open', 5, '/files', [tap('Brand kit'), down(27)], { from: 'phone/5c-Files' }),
-  phone('5d-You', 5, '/you'),
+  phone('5d-You', 5, '/you', [], { serve: delivered }),
   phone('state-you-prints', 5, '/you', [tap('Order more prints')], { from: 'phone/5d-You' }),
   phone('state-you-refer', 5, '/you', [tap('Refer someone')]),
-  phone('state-you-review', 5, '/you', [tap('Leave a review')]),
+  phone('state-you-review', 5, '/you', [tap('Leave a review')], { serve: delivered }),
   phone('state-you-settings', 5, '/you', [tap('Settings')]),
-  phone('5e-Alerts', 5, '/you', [tap('Alerts'), { role: 'switch', name: 'Pings on this phone' }]), // drawn with this phone's pings on: the test browser has no push, so milestone 5 gives it one here
+  phone('5e-Alerts', 5, '/you', [tap('Alerts'), { role: 'switch', name: 'Pings on this phone' }], { browser: canPing }), // drawn with this phone's pings on
 
   /* Opening the app (milestone 6). */
   phone('1b-Code', 6, `/c/${damian.token}`, [], { serve: { signedOut: true, data: noCode } }),
@@ -143,7 +156,7 @@ export const SCREENS = [
   computer('state-review', 8, '/posts', [tap('Review 3 posts')], { from: 'computer/1b-ComputerPosts' }),
   computer('state-project', 8, '/project'),
   computer('state-money', 8, '/money'),
-  computer('state-files', 8, '/files'),
+  computer('state-files', 8, '/files', [], { serve: logoFiles }),
   computer('2b-ComputerTwo', 8, '/', [], { account: 'sharon' }),
   computer('state-switcher', 8, '/', [tap('All businesses')], { account: 'sharon', from: 'computer/2b-ComputerTwo' }),
   computer('state-built-page', 8, TRUCKS, [], { account: 'sharon' }),
@@ -179,12 +192,12 @@ const homeOf = [
  *     for any), why: 'the server does not send it' or 'behavior that had to stay', note: 'which fact, or which behavior' }
  * Any other reason, or none, fails the run. A line nothing needed says so, and goes. What the server does not send is listed in the
  * header of scripts/portal-accounts.mjs (a post's title, an approval's why, a file's type and date, an idea's planned day).
- * A line is added by the milestone that built the screen and can say why: Home and what opens over it is homeOf, above. */
+ * A line is added by the milestone that built the screen and can say why: Home and what opens over it is homeOf, above; All businesses,
+ * the pages Rob built and the forms builtOf; Posts postsOf; Project to Alerts pagesOf. */
 const COUNTS = 'an open form always waits on them, so Thomas Trucking counts its questions too (SPEC section 3, needsOf): 2 there and 4 in all, where logic.js left the form out and said 1 and 3';
 const TWO = ['6a-TwoBusinesses', '2b-ComputerTwo'];
 const BUILT = ['6c-BuiltPage', 'state-built-form-open', 'state-built-page'];
-export const EXCEPT = [
-  ...homeOf,
+const builtOf = [
   /* All businesses, the pages Rob built, forms and asks. */
   { screen: TWO, part: 'things need you.', kind: 'words', why: 'behavior that had to stay', note: COUNTS },
   { screen: TWO, part: 'more things', kind: 'words', why: 'behavior that had to stay', note: COUNTS },
@@ -196,3 +209,48 @@ export const EXCEPT = [
   { screen: 'state-built-form-open', part: 'Close', kind: 'box', why: 'behavior that had to stay', note: 'Close shares its row with Open full screen (decision 52)' },
   { screen: 'state-built-form-open', part: 'Skip any you are not sure of.', kind: 'words', why: 'behavior that had to stay', note: "Rob's own line on that form (logic.js, FORMS.truck.line), the same words on the row, the open form and the full screen; the picture wrote another" },
 ];
+const postsOf = [
+  /* Posts. A post has no title of its own, so its first words stand in for one; the row under them says them too. */
+  { screen: ['4a', 'state-posts-month', '4d', '1b-ComputerPosts'], part: /Before and after, same truck|Saturday slots are open|60 seconds on the black truck|Salt season is here/, kind: ['words', 'box'], why: 'the server does not send it', note: 'a post has no title: the first words of its caption are its name' },
+  { screen: ['4a', 'state-posts-month', '1b-ComputerPosts'], part: /^"(7|2|3 need your yes|3 approved)"$|^mark in "December 2026"$/, kind: ['words', 'box'], why: 'behavior that had to stay', note: 'the calendar counts the month it shows, as today; the picture counts every month' },
+  { screen: ['4b', 'state-review'], part: '"From Rob"', kind: ['words', 'box'], why: 'behavior that had to stay', note: 'SPEC 1d and row J2 of the decisions: one name, From me' },
+  { screen: ['4b', 'state-review'], part: '"Happy with this one?"', kind: 'box', why: 'behavior that had to stay', note: 'it follows From me on the same line' },
+  { screen: ['4b', 'state-review'], part: '"northsidedetailing"', kind: ['words', 'box'], why: 'the server does not send it', note: 'their Instagram name: the business name is there' },
+  { screen: '4e', part: 'box in "Your idea"', kind: ['border', 'ring'], why: 'behavior that had to stay', note: 'the sheet opens with the cursor in the box, as today, so the box is lit' },
+  { screen: 'state-your-ideas', part: "Yes. It's in the plan for Sat, Jan 9.", kind: ['words', 'box'], why: 'the server does not send it', note: 'an idea has no planned day' },
+  { screen: 'state-your-ideas', part: '"A video, Show my work"', kind: 'extra', why: 'behavior that had to stay', note: 'what an older idea was for stays said (row U1); the sheet does not ask any more' },
+  { screen: 'state-your-ideas', part: /A video of the ceramic coat going on|Suggest an idea/, kind: 'box', why: 'behavior that had to stay', note: 'one line taller, and lower, by that line' },
+];
+const NOT_SENT = SENT;
+const pagesOf = [
+  /* Project. What happens next is the next stage's own line (stageNotes); the picture's sentence belongs to no field. It is one line shorter, so what follows sits 24px higher. */
+  { screen: ['5a', 'state-project'], part: /^"I (make your round 1 changes|put the real pages together)/, kind: ['missing', 'extra'], why: NOT_SENT, note: "no field for what is next; the next stage's own line says it" },
+  { screen: ['5a', 'state-project'], part: /^box "(Where we are|What happens next)"$/, kind: 'box', why: NOT_SENT, note: 'one line of words, not two' },
+  { screen: '5a', part: /"(Your requests|Make the logo bigger|Your feedback, Dec 26|I need more info|I asked:|Bigger on phones only, or on computers too\?|Your answer|Send my answer|Make the tagline shorter|Done|What you get|3 of 6 done|Logo, full color|Logo, one color|Home page|Services page|Contact page|Launch|Your website|northsidedetailing\.example|Visit site|Request a change|Things you approved( 2)?|2)"$/, kind: 'box', why: NOT_SENT, note: 'the 24px above' },
+  /* Money. Site Care's months are on a retainer project, which the invoices card leaves out, so the list is four rows, not five of seven. */
+  { screen: ['5b', 'state-money'], part: /"(Paid|Site Care, (December|November)|Dec 15|Nov 15|\$100|Payment 2 of 6|Show all 7)"$/, kind: 'missing', why: NOT_SENT, note: "Site Care's months" },
+  { screen: ['5b', 'state-money'], part: /"(Business cards, 250|Oct 9|\$35)"$/, kind: 'extra', why: NOT_SENT, note: "the fifth place in the picture is behind Site Care's months" },
+  { screen: ['5b', 'state-money'], part: '$480 paid of $1,280. $800 left, due before launch.', kind: 'extra', why: STAYS, note: 'decision 36: the one place the whole amount is said' },
+  { screen: ['5b', 'state-money'], part: 'Your website files unlock after the last payment.', kind: ['words', 'box'], why: NOT_SENT, note: "the plan card's own line has no project in it, and it fits on one line" },
+  { screen: ['5b', 'state-money'], part: /^box "(Your payment plan|Paid)"$/, kind: 'box', why: NOT_SENT, note: 'the shorter line, and four rows for six' },
+  { screen: ['5b', 'state-money'], part: /"(Paid|Payment [12] of 6|Nov 28|Oct 28|\$200|Stickers, 50 pack|Oct 20|\$45|Every month|Site Care: \$100 a month|Renews on the 15th\. Cancel with 30 days notice\.)"$/, kind: 'box', why: NOT_SENT, note: "what follows the shorter line and the months that are not sent" },
+  { screen: 'state-money', part: 'the page', kind: 'foot', why: NOT_SENT, note: 'the list ends before the window does' },
+  /* Files. A deliverable has no date and no type, and the folders are 01 to 04, so there is no Social posts folder and its two files are in Brand kit. */
+  { screen: ['5c', 'state-files'], part: /"(Logo, full color|Social post templates|Brand guide|Added Dec (22|18|11))"$/, kind: ['words', 'icon', 'box'], why: NOT_SENT, note: 'only a document has the day it was added, so the newest three are documents' },
+  { screen: ['5c', 'state-files'], part: /"(Social posts( 2)?|2)"$/, kind: 'missing', why: NOT_SENT, note: 'no such folder' },
+  { screen: ['5c', 'state-files'], part: /^"5"$/, kind: 'words', why: NOT_SENT, note: 'Brand kit holds the two files of Social posts' },
+  { screen: ['5c', 'state-files'], part: 'Everything is yours. Keep a copy somewhere safe.', kind: 'extra', why: STAYS, note: 'line L4 of the decisions: the last line on Files' },
+  { screen: ['5c', 'state-files'], part: /"(Brand kit|(Print files|Documents)( [23])?|[23]|Everything in one folder( Opens your Google Drive)?|Opens your Google Drive)"$/, kind: 'box', why: NOT_SENT, note: 'one folder fewer above' },
+  { screen: 'state-files-folder-open', part: '"PNG and SVG"', kind: 'missing', why: NOT_SENT, note: 'a file is one link, with no type' },
+  { screen: 'state-files-folder-open', part: /^"(Your blue|Your dark|Brand color)"$/, kind: ['missing', 'extra'], why: NOT_SENT, note: 'a brand color is a plain hex with no name' },
+  { screen: 'state-files-folder-open', part: /"(Post templates|Profile picture|Open)"$/, kind: 'extra', why: NOT_SENT, note: 'the two files of Social posts, in Brand kit' },
+  { screen: 'state-files-folder-open', part: /"(Logo, one color|Open|Copy|#1D4ED8|#0B1020|Inter|Your font)"$/, kind: 'box', why: NOT_SENT, note: 'a row without its type, and the two more files' },
+  /* You. */
+  { screen: '5d', part: /"(Book a call( Thu, Dec 31 at 3:00 PM)?|Thu, Dec 31 at 3:00 PM)"$/, kind: 'extra', why: STAYS, note: 'decision 29: the call keeps a row on You' },
+  { screen: '5d', part: /"(Alerts( Off)?|Off|Order more prints( Cards, stickers, vinyl)?|Cards, stickers, vinyl|Refer someone|Leave a review|Settings( Your code, this phone)?|Your code, this phone|Sign out)"$/, kind: 'box', why: STAYS, note: 'the rows under Book a call' },
+  { screen: '5d', part: 'box "Alerts"', kind: ['background', 'border', 'padding', 'radius'], why: STAYS, note: "the card is named by its first row, which is Book a call: this compares the card with the row Alerts" },
+  { screen: 'state-you-prints', part: '"$45 each"', kind: 'words', why: NOT_SENT, note: 'src/shared/pricing.js: a sticker pack is $40' },
+  { screen: 'state-you-refer', part: 'visualizestudio.org/?ref=northside', kind: ['words', 'box'], why: NOT_SENT, note: 'the word is in the link only once a showcase is published' },
+  { screen: 'state-you-review', part: /^button "[1-5] stars?"$/, kind: 'missing', why: STAYS, note: 'the five stars are real radios, one choice for a keyboard and a screen reader; drawn the same' },
+];
+export const EXCEPT = [...homeOf, ...builtOf, ...postsOf, ...pagesOf];

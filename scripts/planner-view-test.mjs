@@ -55,7 +55,7 @@ eq(V.weekDots([], '2026-12-31').map(d => d.key)[6], '2027-01-03', 'a week can ru
 eq(['review', 'approved', 'posted', 'live', 'finished'].map(s => V.statusKey({ status: s })), ['needs', 'approved', 'done', 'done', 'finished'], 'the status keys');
 eq(V.statusKey({ status: 'making', clientNote: 'x' }), 'changes', 'making with their note is Changes sent');
 eq(V.statusKey({ status: 'making' }), 'making', 'making without a note is making');
-eq(V.STATUS_TONE.needs + V.STATUS_TONE.approved + V.STATUS_TONE.done + V.STATUS_TONE.changes, 'wonprogressbookednew', 'the tones: needs red, approved blue, done green, changes amber');
+eq(V.STATUS_TONE.needs + V.STATUS_TONE.approved + V.STATUS_TONE.done + V.STATUS_TONE.changes, 'wonbookedbookednew', 'the tones: needs red, approved green like its date and its dot, done green, changes amber');
 
 /* The review queue and Post today */
 eq(V.reviewQueue(items).map(i => i.id), ['a', 'f'], 'the review queue is every item in review, in date order, ads included');

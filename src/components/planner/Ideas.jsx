@@ -64,7 +64,7 @@ export function IdeaSheet({ onSend, onClose, onPhotos = null }) {
       <button type="button" className="pl-btn pl-btn--lg pl-btn--full pl-send-idea" onClick={send} disabled={!body || busy || uploading} aria-busy={busy ? 'true' : undefined}><Send01 width={18} height={18} aria-hidden="true" />{busy ? S.sending : S.send}</button>
     )}>
       <label className="v-sr-only" htmlFor="pl-idea-text">{S.title}</label>
-      <textarea id="pl-idea-text" ref={boxRef} className="pl-textarea pl-idea-text" rows={5} maxLength={1000} value={text} placeholder={S.placeholder} onChange={(e) => { setText(e.target.value.slice(0, 1000)); if (error) setError(''); }} />
+      <div className="pl-textbox"><textarea id="pl-idea-text" ref={boxRef} className="pl-textarea pl-idea-text" rows={5} maxLength={1000} value={text} placeholder={S.placeholder} onChange={(e) => { setText(e.target.value.slice(0, 1000)); if (error) setError(''); }} /></div>
       <div className="pl-chips" role="radiogroup" aria-label={S.what}>
         {['post', 'video'].map(k => (
           <button key={k} type="button" role="radio" aria-checked={kind === k} className={`pl-chip${kind === k ? ' is-on' : ''}`} onClick={() => setKind(k)}>
@@ -108,8 +108,8 @@ function Idea({ s }) {
         {prog.steps.map(st => <li key={st.id} className={`pl-ideastep${st.done ? ' is-done' : ''}`}><span className="pl-ideastep-bar" aria-hidden="true" /><span className="pl-ideastep-l">{I.steps[st.id]}{st.done && <span className="v-sr-only">, done</span>}</span></li>)}
       </ol>
       <p className="pl-idea-line">{line}</p>
-      {/* What it is, said only when it is more than a post: a video, an ad, what an older idea was for. */}
-      {(s.kind === 'video' || s.kind === 'ad' || (goal && s.goal !== 'other')) && <p className="pl-muted">{[I.kinds[s.kind] || I.kinds.post, goal && s.goal !== 'other' ? goal.label : ''].filter(Boolean).join(', ')}</p>}
+      {/* What an older idea was for: the sheet does not ask any more, so a new one says its own words and nothing else. */}
+      {goal && s.goal !== 'other' && <p className="pl-muted">{[I.kinds[s.kind] || I.kinds.post, goal.label].join(', ')}</p>}
     </li>
   );
 }

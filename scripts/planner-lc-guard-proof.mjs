@@ -36,7 +36,7 @@ const BUILT = [
   { name: 'preview-saves', test: 'client-app-ui-test.mjs', flag: /with no Save/,
     edits: [['src/components/planner/Review.jsx', "const canSave = !ad && !preview && !!media", "const canSave = !ad && !!media"]] },
   { name: 'change-sheet-no-picture', test: 'carousel-ui-test.mjs', flag: /names the picture on view/,
-    edits: [['src/components/planner/Review.jsx', "slideLine={n > 1 ? R.pictureOf(slide + 1, n) : ''}", "slideLine=\"\""]] },
+    edits: [['src/components/planner/Review.jsx', "onSend={sendChange} slideLine={slideLine}", "onSend={sendChange} slideLine=\"\""]] },
   { name: 'phone-four-columns', test: 'planner-board-ui-test.mjs', flag: /one segment, All, With the client, Change asked/,
     edits: [['src/components/PlannerBoard.jsx', "  if (phone) {\n    const seg = PHONE_SEGS", "  if (phone && false) {\n    const seg = PHONE_SEGS"]] },
   { name: 'phone-editor-form', test: 'planner-board-ui-test.mjs', flag: /no field sits on the overview|rows are Kind/,

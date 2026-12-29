@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import Check from '@untitled-ui/icons-react/build/esm/Check';
 import Copy01 from '@untitled-ui/icons-react/build/esm/Copy01';
 import Download01 from '@untitled-ui/icons-react/build/esm/Download01';
@@ -60,7 +60,7 @@ export function ChangeSheet({ onClose, onSend, slideLine = '' }) {
       </ul>
       <div className="pl-field">
         <label className="pl-label" htmlFor="pl-change-note">{T.more}</label>
-        <textarea id="pl-change-note" className="pl-textarea" rows={3} maxLength={500} value={note} placeholder={T.notePlaceholder} onChange={(e) => { setNote(e.target.value.slice(0, 500)); setError(''); }} />
+        <div className="pl-textbox"><textarea id="pl-change-note" className="pl-textarea" rows={3} maxLength={500} value={note} placeholder={T.notePlaceholder} onChange={(e) => { setNote(e.target.value.slice(0, 500)); setError(''); }} /></div>
       </div>
       {error && <p className="pl-formerr" role="alert">{error}</p>}
     </Sheet>
@@ -230,7 +230,7 @@ export default function ReviewScreen({ items, client, decide, onDone, onEmpty, o
   const item = done ? null : byId[ids[idx]];
   const left = ids.length - idx - 1;
 
-  useEffect(() => { onPos?.(done || empty ? null : { i: idx + 1, n: ids.length }); }, [idx, done, empty, ids.length, onPos]);
+  useLayoutEffect(() => { onPos?.(done || empty ? null : { i: idx + 1, n: ids.length }); }, [idx, done, empty, ids.length, onPos]);
   useEffect(() => () => onPos?.(null), [onPos]);
   useEffect(() => { setSlide(0); setDraft('new'); topRef.current?.focus({ preventScroll: true }); try { window.scrollTo({ top: 0, behavior: 'instant' }); } catch { /* old browsers */ } }, [idx, phase]);
   useEffect(() => { if (empty) onEmpty?.(); }, [empty, onEmpty]);
@@ -337,6 +337,7 @@ export const reviewStyles = `
   .pl-rpost-kind { font-size: var(--v-text-xs); line-height: var(--v-lh-xs); color: var(--v-text-3); }
   .pl-rpost-media .pl-media, .pl-rpost-media .pl-car-track { border-radius: var(--v-radius-lg); }
   .pl-rpost-media .pl-car-slide { border-radius: 0; }
+  .pl-rpost-media:not(:has(.pl-car)) { overflow: hidden; border-radius: var(--v-radius-lg); }
   .pl-rpost-swipe { margin: 0; text-align: center; font-size: var(--v-text-sm); line-height: var(--v-lh-sm); color: var(--v-text-3); }
   /* On a computer the picture is 420 wide and the arrows stand beside it, off the design; on a phone they sit on it. */
   @media (min-width: 768px) {
@@ -368,7 +369,7 @@ export const reviewStyles = `
   .pl-approved-what { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
   .pl-approved-ok { display: inline-flex; align-items: center; gap: var(--v-space-1); font-size: var(--v-text-sm); line-height: var(--v-lh-sm); font-weight: var(--v-weight-semibold); color: var(--v-status-booked-text); }
   .pl-approved-ok.is-sent { color: var(--v-status-callback-text); }
-  .pl-approved-title { margin: 0; font-family: var(--v-font-display); font-size: var(--v-text-2xl); line-height: var(--v-lh-2xl); letter-spacing: var(--v-ls-2xl); font-weight: var(--v-weight-bold); color: var(--v-text); text-transform: none; text-wrap: balance; }
+  .pl-approved-title { margin: 0; font-family: var(--v-font-display); font-size: var(--v-text-2xl); line-height: var(--v-lh-2xl); letter-spacing: var(--v-ls-2xl); font-weight: var(--v-weight-bold); color: var(--v-text); text-transform: none; text-wrap: pretty; }
   .pl .pl-approved-remind { display: flex; align-items: center; gap: var(--v-space-3); padding: var(--v-space-3) 0; border-top: 1px solid var(--v-border); border-bottom: 1px solid var(--v-border); font-size: var(--v-text-md); line-height: var(--v-lh-md); font-weight: var(--v-weight-semibold); color: var(--v-text); }
   .pl-approved-remind svg { flex: 0 0 auto; color: var(--v-text-2); }
   .pl-approved-block { display: flex; flex-direction: column; gap: var(--v-space-2); }

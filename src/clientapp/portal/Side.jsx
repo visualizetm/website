@@ -59,9 +59,10 @@ export default function Side({ place, businesses = [], current = '', multi = fal
                 const short = b.look?.short || 'Business';
                 const n = Number(b.needsCount) || 0;
                 const label = n > 0 ? T.bizWaiting(short, n) : short;
+                const here = b.id === current;
                 return (
                   <li key={b.id}>
-                    <button type="button" className="pa-side-link pa-side-biz" data-side-biz={b.id} onClick={() => goApp(`/b/${b.id}`)} aria-label={label} {...(rail ? { title: label } : {})}>
+                    <button type="button" className={`pa-side-link pa-side-biz${here ? ' is-on' : ''}`} aria-current={here ? 'true' : undefined} data-side-biz={b.id} onClick={() => goApp(`/b/${b.id}`)} aria-label={label} {...(rail ? { title: label } : {})}>
                       <Tile look={b.look} size={28} /><span className="pa-side-text">{short}</span>
                       {n > 0 && <span className="pa-side-n pa-num" aria-hidden="true">{n}</span>}
                     </button>

@@ -31,6 +31,7 @@ function useRows() {
   const theirs = safeHref(byId.their_reviews?.googleLink); const show = safeHref(byId.showcase?.url);
   const built = (data?.layout?.tabs || []).length > 0;
   return {
+    needs: built && !main && { icon: 'CheckCircle', title: COPY.clientApp.switcher.needsYou, onClick: () => go('/needs') },
     call: !main && (byId.meetings?.at || asked || book?.live || safeHref(book?.url)) && { icon: 'Calendar', title: P.call, line: call, onClick: () => go('/call') },
     notifications: (byId.notifications || main) && { id: 'alerts', icon: 'Bell01', title: P.alerts, line: on ? P.on : P.off, onClick: () => go('/alerts') },
     reorder: byId.reorder && { icon: 'Printer', title: P.prints, line: printKinds(byId.reorder.picks), onClick: () => go('/prints') },
@@ -43,8 +44,9 @@ function useRows() {
     settings: { icon: 'Settings01', title: P.settings, line: P.settingsLine, onClick: () => go('/settings') },
   };
 }
-/* The page Rob built has no From me of its own, so You carries it (decision 48). Showcase lives on Project, so it is only a card. */
-const ORDER = ['call', 'notifications', 'reorder', 'referral', 'review', 'their_reviews', 'updates', 'again', 'settings'];
+/* The page Rob built has no From me of its own, so You carries it (decision 48), and Needs you beside it: with one thing or none
+   waiting nothing on his page leads there, and their requests, answers and past yeses live on it (decision 47). Showcase lives on Project, so it is only a card. */
+const ORDER = ['needs', 'call', 'notifications', 'reorder', 'referral', 'review', 'their_reviews', 'updates', 'again', 'settings'];
 
 export default function You({ only = null }) {
   const { client, data } = usePortal();

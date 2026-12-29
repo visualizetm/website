@@ -29,6 +29,7 @@ export const plannerStyles = `
   .pl-avatar img { width: 100%; height: 100%; object-fit: contain; }
 
   /* Buttons (the kit's Button look). */
+  .pl-btn > svg { flex: 0 0 auto; }
   .pl-btn { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: var(--v-space-2); min-height: var(--v-control-h); min-width: var(--v-tap); padding: 0 var(--v-space-4); border-radius: var(--v-radius-md); border: 1px solid var(--v-red-hover); background: var(--v-red-hover); color: var(--v-text-on-red); font-family: var(--v-font-body); font-size: var(--v-text-sm); line-height: var(--v-lh-sm); font-weight: var(--v-weight-bold); text-decoration: none; cursor: pointer; white-space: nowrap; -webkit-tap-highlight-color: transparent; touch-action: manipulation; transition: background var(--v-dur-fast) var(--v-ease-out), transform var(--v-dur-fast) var(--v-ease-out); }
   /* Hover keeps the red that holds 4.5:1 under white text (the lighter --v-red measured 4.27 at 17px bold, and a tap leaves :hover on a phone); only the border lifts. */
   .pl-btn:hover:not(:disabled) { border-color: var(--v-red); }
@@ -112,9 +113,12 @@ export const plannerStyles = `
   /* Fields. */
   .pl-field { display: flex; flex-direction: column; gap: var(--v-space-2); border: 0; padding: 0; margin: 0; min-width: 0; }
   .pl-field legend { padding: 0; }
-  .pl-textarea { width: 100%; min-height: var(--v-control-h); padding: var(--v-space-3); border-radius: var(--v-radius-md); border: 1px solid var(--v-border-strong); background: var(--v-surface-2); color: var(--v-text); font-family: var(--v-font-body); font-size: var(--v-text-md); line-height: var(--v-lh-md); }
-  .pl-textarea { resize: vertical; min-height: calc(var(--v-tap) * 2); }
-  .pl-textarea:focus { outline: 2px solid var(--v-border-focus); outline-offset: 0; }
+  /* The box and the words in it, as the kit draws a field. */
+  .pl-textbox { padding: var(--v-space-3); border: 1px solid var(--v-border); border-radius: var(--v-radius-md); background: var(--v-surface-2); }
+  .pl-textbox:focus-within { border-color: var(--v-border-focus); box-shadow: 0 0 0 3px var(--v-red-soft); }
+  .pl-textarea { display: block; box-sizing: border-box; width: 100%; padding: 0; border: 0; border-radius: 0; background: none; color: var(--v-text); font-family: var(--v-font-body); font-size: var(--v-text-md); line-height: var(--v-lh-md); }
+  .pl-textarea { resize: none; }
+  .pl-textarea:focus { outline: 0; }
   .pl-textarea::placeholder { color: var(--v-text-3); }
   .pl-formerr { margin: 0; color: var(--v-status-danger-text); font-size: var(--v-text-sm); line-height: var(--v-lh-sm); }
   .pl-hint { margin: 0; color: var(--v-text-3); font-size: var(--v-text-sm); line-height: var(--v-lh-sm); }
