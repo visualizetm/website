@@ -41,7 +41,7 @@ Paths in the map: a bare file name is in `src/clientapp/portal/`. `Door`, `Clien
 25. **One review form, not two.** The last row of Needs you and You, Leave a review open the same screen. Twenty characters at least and the consent stay as they are.
 26. **Paste it on Google** sits on the Done screen after a review is sent.
 27. **The delivered card** ("You're all set") becomes the caught up card. Its two buttons are Files in the menu and You, Leave a review.
-28. **Our call holds everything about a call:** Join from ten minutes before, "The Join button shows up here 10 minutes before." until then, Add to calendar, Need another time, Ask for a time with the open times, the line about a time they asked for, and the booking page link.
+28. **Our call holds everything about a call:** Join from ten minutes before, "The Join button shows up 10 minutes before." until then, Add to calendar, Need another time, Ask for a time with the open times, the line about a time they asked for, and the booking page link.
 29. **You gets a row, Book a call,** which says Our call once one is booked (decision 131). Its second line is the call's day and time, or "You asked for ...", or nothing. It opens Our call. This is the way in when the call is more than seven days out.
 30. **The call on All businesses** is the next thing from ten minutes before. Until then it is on that business's Home and on You there. A call card or a Book a call button stays on All businesses only when Rob saved it there; the page he never touched does not have them. The read does not say which it is, see "Stored, not sent".
 31. **Ask for a change** (Home's quick action) is Project, Your website, Request a change. With no website card the same button is at the foot of What you get, else at the foot of Where we are.
@@ -135,7 +135,7 @@ Paths in the map: a bare file name is in `src/clientapp/portal/`. `Door`, `Clien
 116. **No kept frame, no welcome.** With no name on this phone there is nothing to say, so the first open goes straight in. The welcome also plays after Sign in lands on Home.
 117. **The first welcome is a page of its own**, not a box over Home. Home under it is not drawn to a screen reader or the keyboard until they choose. Both buttons count as the first step, so no phone of theirs shows it twice.
 118. **Project waits for the portal and the forms together**, so a request never pushes the page down. A forms read that fails does not hold it.
-119. **What this phone keeps for the next open** is their first name, the place's name, initials and color, the brand color, and the menu's words. The list of businesses is not in it, because a tap there needs an id.
+119. **What this phone keeps for the next open** (beside which payment they went to make, decision 123) is their first name, the place's name, initials and color, the brand color, and the menu's words. The list of businesses is not in it, because a tap there needs an id.
 120. **A business I hid while it is open** says it is not showing right now, with Back to Home. A link that never was theirs still says it expired.
 121. **The app is read again on another tab's Sign out**, so a second tab never goes on with the last person's page.
 122. **My own line on All businesses** shows under the greeting when I typed one, in place of the count. The count of things is still on the first card and on each business.
@@ -144,7 +144,7 @@ Paths in the map: a bare file name is in `src/clientapp/portal/`. `Door`, `Clien
 
 Two people who had never seen the app were given a phone, the sample clients, and things to do. These are the words and the order that stopped them, and what they are now. Rob's approved pictures win everywhere else.
 
-123. **A payment they just went to make says so.** Both came back from Venmo to the same Pay button and did not know if they had paid. Once they open a way to pay, copy the Zelle address or copy the amount, that payment says "Already paid? You're done. It says paid here as soon as it lands." on the sheet, on Money, and where it is the next thing. It is kept on that phone until the app is closed, it is that one payment and no other, and nothing is written: there is still no "I paid" button and no promised time.
+123. **A payment they just went to make says so.** Both came back from Venmo to the same Pay button and did not know if they had paid. Once they open a way to pay, copy the Zelle address or copy the amount, that payment says "Already paid? You're done. It says paid here as soon as it lands." on the sheet, on Money, and where it is the next thing. That phone keeps it for three days, because coming back from Venmo can open the app from nothing, and Sign out clears it. It is that one payment and no other, and nothing is written to the database: there is still no "I paid" button and no promised time.
 124. **A note I sign says From Rob,** on a post, on Review and on Posts, as the approved pictures have it. "From me" over a note read as the client's own. Latest from me keeps its name.
 125. **Who posts it is said every time.** One of them thought I would post it, and nearly missed one due that day. After a yes: "You post it on its day. I'll remind you." only while a ping would come, else "You post it on its day, in 4 taps." The list is headed Approved, ready for you to post. The line at the foot says "You post it Wed, Dec 30." or "You post it today." The end of a review says the same.
 126. **Posts says when one is due today.** With nothing waiting for a yes and an approved post dated today, the line under the title is "Nothing needs your yes. You have a post to put up today."
@@ -253,7 +253,7 @@ Taps here count from the link or the icon.
 | H12 Leave a review, on that card | Home:180, goes to You's own form | You, Leave a review | 2 | 1 |
 | H13 Your next call: day, time, how | Home:185 | The small card Our call, within seven days. Further out, You, Book a call | 0, or 1 further out | 0 |
 | H14 Join | Home:193 | The next thing card from ten minutes before, and Our call | 1 | 1 |
-| H15 Join greyed, "Opens 10 min before" | Home:195 | Our call, the line "The Join button shows up here 10 minutes before." | 1 | 0 |
+| H15 Join greyed, "Opens 10 min before" | Home:195 | Our call, the line "The Join button shows up 10 minutes before." | 1 | 0 |
 | H16 Add to calendar | Home:194 | Our call, under the time | 2 | 1 |
 | H17 Need another time? Message me | Home:197 | Our call, under Add to calendar | 2 | 1 |
 | H18 "You asked for ..." | Home:190 | You, Book a call, its second line, and Our call | 1 | 0 |

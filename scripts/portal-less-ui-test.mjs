@@ -60,7 +60,7 @@ if (parts.length) {
 if (!doing('back') && !doing('map') && !doing('tight')) done();
 
 const server = await startPortalServer({ dist: DIST, api: API });
-const browser = await chromium.launch({ executablePath: EXE, args: ['--no-sandbox', '--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1'] });
+const browser = await chromium.launch({ executablePath: EXE, args: ['--no-sandbox', '--no-proxy-server', '--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1'] });
 /** One visit as a client: data(stores) changes the sample data first; biz opens one business of an account; big is the largest text. */
 async function visit(who, at = '/', { width = 390, height = width < 768 ? 844 : 900, data = null, big = false } = {}) {
   server.reset(); if (data) data(server.stores);
@@ -149,7 +149,8 @@ if (doing('back')) {
   const py = await visit('damian'); const q = py.page; await tap(q, '[data-section="next"] [data-action="pay"]'); const before = await has(q, '[data-paying]');
   await tap(q, named(q, /^Open Venmo$/, 'link')); const onSheet = await words(q, '[role="dialog"] [data-paying="true"]'); await tap(q, q.locator('[role="dialog"]').getByRole('button', { name: /^Close$/ }));
   const onHome = await words(q, '[data-section="next"] [data-paying="true"]'); await tap(q, '[data-tab="money"]'); const onMoney = await q.locator('main [data-paying="true"]').count();
-  ok(!before && /^Already paid\?/.test(onSheet) && onHome === onSheet && onMoney === 1, `back from Venmo the sheet, Home and Money say what happens next, for that payment only (${onSheet || 'nothing'}; ${onHome === onSheet ? 'the same on Home' : onHome || 'nothing on Home'}; ${onMoney} on Money) [back]`); if (!onHome) await fail(q, 'paying'); await py.close();
+  await q.goto(`${server.base}/app`, { waitUntil: 'load' }); await calm(q); const later = await words(q, '[data-section="next"] [data-paying="true"]');
+  ok(!before && /^Already paid\?/.test(onSheet) && onHome === onSheet && onMoney === 1 && later === onSheet, `back from Venmo the sheet, Home and Money say what happens next, for that payment only, and so does the app opened again (${onSheet || 'nothing'}; ${onHome === onSheet ? 'the same on Home' : onHome || 'nothing on Home'}; ${onMoney} on Money; ${later === onSheet ? 'the same' : later || 'nothing'} opened again) [back]`); if (!onHome) await fail(q, 'paying'); await py.close();
 }
 
 /* ── The map, row by row ── */
@@ -183,7 +184,7 @@ if (doing('map')) {
     await row(p, 'H26', await has(p, 'main [data-pay-open], main button:has-text("Pay"), main a:has-text("Pay")'), 'and has its own Pay'); await p.goBack(); await calm(p);
     await tap(p, '[data-action="see-all"]'); const lines = await p.locator('.pa-feed-i').count(); await row(p, 'H34', pathOf(p) === '/updates' && lines === 5, `See all has the older ones (${lines})`); await p.goBack(); await calm(p);
     await tap(p, '[data-card="call"]'); const call = await words(p, 'main');
-    await row(p, 'H15', /The Join button shows up here 10 minutes before\./.test(call), 'Our call says when Join opens'); await row(p, 'H16', /Add to calendar/.test(call), 'Add to calendar is under the time');
+    await row(p, 'H15', /The Join button shows up 10 minutes before\./.test(call), 'Our call says when Join opens'); await row(p, 'H16', /Add to calendar/.test(call), 'Add to calendar is under the time');
     await tap(p, named(p, /Need another time\?/).or(named(p, /Need another time\?/, 'link'))); await row(p, 'H17', await has(p, '[role="dialog"]') && /time/i.test(await p.locator('[role="dialog"] textarea').inputValue().catch(() => '')), 'Need another time? opens a message that already says so');
     await v.close();
   }

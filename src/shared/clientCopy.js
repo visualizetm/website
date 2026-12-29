@@ -50,7 +50,7 @@ export const CLIENT_COPY = {
       done: 'Done', paid: (first) => (first ? `Paid. Thank you, ${first}.` : 'Paid. Thank you.'),
       ping: 'Want a ping when the next one is ready?', pingOn: 'Turn on alerts', pingNo: 'Not now', pingIos: 'On an iPhone, pings need the app on your Home Screen first.', pingOk: 'Got it',
       /* Our call. */
-      ourCall: 'Our next call', joinSoon: 'The Join button shows up here 10 minutes before.', addCalendar: 'Add to calendar', calendarAdded: 'Added to your calendar.',
+      ourCall: 'Our next call', joinSoon: 'The Join button shows up 10 minutes before.', addCalendar: 'Add to calendar', calendarAdded: 'Added to your calendar.',
       joinCall: 'Join the call', noCall: 'No call booked yet.', askTimeLine: "Pick a time that works. I confirm it, then Google emails you the invite.", askThis: 'Ask for this time',
       asked: (when) => `You asked for ${when}. I'll confirm it, then Google emails you the invite.`, timeGone: 'That time just went. Pick another.',
       noTimes: 'No open times this week.', noTimesLine: "Message me and I'll find one.", timesFailed: 'I could not load my open times.', timesFailedLine: 'Check your connection and try again.',

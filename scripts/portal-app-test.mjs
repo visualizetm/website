@@ -496,6 +496,7 @@ console.log('20. What opens over Home: the icon and the path of each thing, the 
   const went = { label: 'Payment 3 of 6', amountText: '$200', due: '2026-12-28' };
   eq([L.payKey(went, 'a') === L.payKey({ ...went, methods: [] }, 'a'), L.payKey(went, 'a') === L.payKey({ ...went, biz: 'a' })], [true, true], 'the same payment from the Pay sheet, Needs you, Money and All businesses is one payment');
   eq([{ ...went, label: 'Payment 4 of 6' }, { ...went, due: '2027-01-28' }, { ...went, amountText: '$35' }].map(x => L.payKey(x, 'a') === L.payKey(went, 'a')).concat(L.payKey(went, 'b') === L.payKey(went, 'a')), [false, false, false, false], 'and another one, another day, another amount or another business is not');
+  const day = 86400000; eq([0, 1, 2.9, 3, 30, -1].map(d => L.stillPaying(100 * day, (100 + d) * day)).concat(L.stillPaying(undefined, day), L.stillPaying('x', day)), [true, true, true, false, false, false, false, false], 'it is said for three days and no longer');
 
   const mine = [{ itemId: 'r1', text: 'Mine from Rob, open' }, { itemId: 'c1', text: 'Theirs, done', addedBy: 'client', done: true }, { itemId: 'r2', text: 'From Rob, done', done: true }, { itemId: 'c2', text: 'Theirs, open', addedBy: 'client' }];
   eq(L.ownTasks(mine, [{ kind: 'task', itemId: 'r1' }]).map(t => t.itemId), ['c2', 'c1', 'r2'], 'Your tasks: theirs first, the done ones last, never one that is in the list above');

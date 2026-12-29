@@ -66,7 +66,8 @@ const W = {
 {
   const said = ['logic.js', 'screens.mjs'].map(f => fs.readFileSync(new URL(`../docs/portal-approved/code/${f}`, import.meta.url), 'utf8')).join('\n').replace(/\\'/g, "'");
   const missing = Object.values(W).flatMap(v => (typeof v === 'string' ? [v] : Object.values(v))).filter(t => !said.includes(t));
-  ok(!missing.length, 'every word this test looks for is the design\'s own', missing);
+  const since = [W.taskWhy, W.message, W.endLine]; // decision 127: three lines two people stopped at, and nothing else
+  ok(missing.length === since.length && missing.every(t => since.includes(t)), 'every word this test looks for is the design\'s own, but the three that changed since', missing);
 }
 
 /* ── The clients: who, what is changed before they open the app, their steps, and what is different on their screens ── */

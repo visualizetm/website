@@ -216,7 +216,7 @@ for (const width of [390, 1440]) {
   await p.waitForTimeout(600);
   const hers = await callOf(p);
   ok(hers.when === 'Wed, Dec 23 at 7:30 PM' && hers.biz === TRUCK && /Thomas Trucking/.test(hers.words), `Main shows her next call, the trucking one, Wed, Dec 23 at 7:30 PM in New York (${hers.when})`);
-  ok(hers.phase === 'early' && hers.ics === 1 && hers.join === 0 && /The Join button shows up here 10 minutes before/.test(hers.words) && /Google Meet · 30 min/.test(hers.words), `the call is days out: Google Meet · 30 min, Add to calendar, no Join yet and the line that says when it opens (${hers.words.slice(0, 140)})`);
+  ok(hers.phase === 'early' && hers.ics === 1 && hers.join === 0 && /The Join button shows up 10 minutes before/.test(hers.words) && /Google Meet · 30 min/.test(hers.words), `the call is days out: Google Meet · 30 min, Add to calendar, no Join yet and the line that says when it opens (${hers.words.slice(0, 140)})`);
   await shot(p, 'call', width);
   {
     /* Rob's preview of her Main: the same next call, the same Add to calendar, and nothing posted. */

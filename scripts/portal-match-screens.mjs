@@ -194,7 +194,7 @@ const homeOf = [
   { screen: '3g-CaughtUp', part: /^(button |icon in )?"(Your tasks|1 on your own list)/, kind: 'extra', why: STAYS, note: 'decision 20: with nothing waiting the card still leads to their own list' },
   { screen: '3g-CaughtUp', part: /You're all caught up|Project|Revisions|Step 3 of 6|Our call|Thu, 3:00 PM|Dec 31|Posts|going out|This week|Latest from me|See all|Dec 27/, kind: 'box', why: STAYS, note: 'lower by the row to their own list (decision 20); 3a measures the same cards in their places' },
   { screen: ['3c-Pay', 'state-pay'], part: 'in the note so I can match it.', kind: ['words', 'box'], why: SENT, note: 'the note says the business by its full name; a short name for it is not sent (it is said when the page has one)' },
-  { screen: 'state-our-call', part: '"The Join button shows up here 10 minutes before."', kind: 'extra', why: STAYS, note: 'decision 28: why there is no Join yet' },
+  { screen: 'state-our-call', part: '"The Join button shows up 10 minutes before."', kind: 'extra', why: STAYS, note: 'decision 28: why there is no Join yet' },
   { screen: 'state-our-call', part: /"Our next call"|"Add to calendar"|"Need another time\? Message me"/, kind: 'box', why: STAYS, note: 'lower by that line' },
   { screen: ['3b-Needs', ...ON_TASKS], part: /^"(Then I print it|To finish your Services page)"$/, kind: 'missing', why: SENT, note: 'why it waits is not sent (decision 74)' },
   { screen: ['3b-Needs', ...ON_TASKS], part: /Payment 3 of 6 is due today|Approve your business card|Send me the photos|Your tasks|1 left|Your own list|Pick a photo|Due Wed, Dec 30|Tell the crew|Add a task/, kind: 'box', why: SENT, note: 'higher by the two lines that are not sent' },

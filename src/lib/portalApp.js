@@ -446,6 +446,8 @@ export const payWaiting = (needs, card) => (Array.isArray(needs) ? needs : []).f
 export const payInvoice = ({ label, amountText, methods, due, pastDue, short, n, of, biz } = {}) => ({ label, amountText, methods, due, pastDue, short, n, of, biz });
 /** One payment, the same wherever it is said: its business, its name, its amount and its day. */
 export const payKey = (pay, biz = '') => [pay?.biz || biz || '', pay?.label || '', pay?.amountText || '', String(pay?.due || '').slice(0, 10)].join('|');
+/** How long the note that they went to pay it stands: three days, then Pay stands alone again. */
+export const stillPaying = (at, now) => Number.isFinite(at) && now - at < 3 * 86400000 && now - at > -60000;
 /** Whether a payment that just landed may open Done by itself: at the Pay sheet, or on Home or the list with nothing open over it. In
  *  the middle of anything else it stays the message at the bottom (decision 86: never over something they are typing). */
 export const paidMayOpen = ({ atPay = false, otherSheet = false, screen = '' } = {}) => atPay || (!otherSheet && (!screen || screen === 'home' || screen === 'needs'));
