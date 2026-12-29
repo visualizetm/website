@@ -157,6 +157,7 @@ ok(row.via === 'link' && row.senderName === 'Dana from the front desk' && row.co
 ok(!_stores.forms.find(f => String(f._id) === testi.id).status || stored().status === 'draft', 'a link response never marks the form sent or answered');
 const pushes = JSON.stringify([...rob(), ...client()]);
 ok(rob().length === 1 && rob()[0].title === 'New testimonial for Legacy Therapy' && client().length === 1 && client()[0].leadId === HOME, `Rob gets "New testimonial for Legacy Therapy" and Sharon's account one push (${rob()[0]?.title})`);
+ok(client()[0]?.url === 'https://app.visualizeclients.com/', `and it opens the business the form is for, here her first page (${client()[0]?.url})`);
 ok(!pushes.includes('Zebra') && !pushes.includes('Dana') && !pushes.includes('J.R.') && !pushes.includes('Coaching'), 'no push carries an answer, a name or the sender');
 P.clock.now = () => NIGHT; client().length = 0;
 await app('share_submit', 'POST', { body: { token: TOKEN1, senderName: 'Eli', answers: good() }, cookie: C1 });
@@ -164,6 +165,20 @@ ok(client().length === 0 && rob().length === 2, 'in the client quiet hours Sharo
 P.clock.now = () => NOON;
 r = asResponder(await app('share_submit', 'POST', { body: { token: TOKEN1, senderName: 'Fay', answers: good({ [NAME]: '', file: 'https://res.cloudinary.com/vzcloud/image/upload/v1/a.png' }) }, cookie: C1 }));
 ok(r._status === 400 && r._json.missing.some(m => m.field === NAME), 'a wrong shaped answer counts as unanswered');
+
+/* The form of her second business: its push opens that business, and while I hide the business from her there is no push at all. */
+{
+  const n = [client().length, rob().length]; const theirs = await create(TRUCK, 'testimonials'); const by = (label) => theirs.fields.find(f => f.label === label).id;
+  const at = tokenOf((await admin('PATCH', { a: 'share' }, { id: theirs.id, op: 'on' }))._json?.share?.link);
+  await admin('PATCH', { a: 'share' }, { id: theirs.id, op: 'pinRequired', value: false });
+  const send = () => app('share_submit', 'POST', { body: { token: at, senderName: 'Moe', answers: { [by('Name or initials to show')]: 'M.', [by('What changed for you?')]: 'On time', [by('Okay to post this on the website?')]: ['Yes, okay to post'] } } });
+  const a = await send(); const truck = _stores.call_leads.find(l => String(l._id) === TRUCK);
+  ok(a._status === 200 && client().length === n[0] + 1 && client().at(-1).url === `https://app.visualizeclients.com/b/${TRUCK}`, `an answer for her second business opens that business (${a._status}, ${client().at(-1)?.url}) [share-biz]`);
+  truck.portal.shown = false;
+  const b = await send();
+  ok(b._status === 200 && client().length === n[0] + 1 && rob().length === n[1] + 2, `a business I keep hidden from her pushes me and never her (${b._status}, ${client().length - n[0]}) [share-biz]`);
+  truck.portal.shown = true; client().length = n[0]; rob().length = n[1]; _stores.form_responses = _stores.form_responses.filter(x => x.formId !== theirs.id); _stores.forms = _stores.forms.filter(x => String(x._id) !== theirs.id);
+}
 
 /* A form with an upload question: the responder never sees it and an upload never rides in. */
 const up = await create(HOME, '');

@@ -677,6 +677,24 @@ export async function runPortal(apiSrc = path.join(repoRoot, 'api')) {
   const pw = _stores.projects.find(p => p._id === 'p1'); pw.invoices = [{ id: 'invB', label: 'Balance', amount: 300, dueAt: '2026-10-20', status: 'sent', sentAt: '2026-10-10T00:00:00.000Z' }, { id: 'invC', label: 'Draft', amount: 50, dueAt: '2026-11-01', status: 'draft', sentAt: '' }];
   let keys = cp.clientPushKeys(lead(), _stores.projects, T0);
   ok(keys.length === 4 && keys.includes('needs:ct1') && keys.includes('appr:apA:2026-10-11T00:00:00.000Z') && keys.includes('files:p0') && keys.includes('inv:invB:2026-10-10T00:00:00.000Z'), `the keys: the open client task, the pending approval, the paid files, the sent unpaid invoice (${keys.join(' ')})`, 'push-keys');
+  /* only what Needs you shows them: never a task they wrote for themselves, a plan's payment that is weeks away, or a card I switched off */
+  {
+    const was = structuredClone([lead(), pw]); const day = (n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10); const now = Date.now();
+    lead().checklists.push({ id: 'fromclient', name: 'From Dan', items: [{ id: 'own1', text: 'Order more towels', done: false, client: true, addedBy: 'client' }] });
+    let k = cp.clientPushKeys(lead(), _stores.projects, now);
+    ok(k.includes('needs:ct1') && !k.includes('needs:own1'), `a task they added for themselves pings nobody (${k.join(' ')})`, 'push-own-task');
+    pw.plan = { months: 6, monthly: 200 }; pw.invoices = [2, 33, 64, 95].map((n, i) => ({ id: `mo${i + 3}`, label: `Payment ${i + 3} of 6`, amount: 200, dueAt: day(n), status: 'sent', sentAt: '2026-10-10T00:00:00.000Z' }));
+    k = cp.clientPushKeys(lead(), _stores.projects, now);
+    ok(k.filter(x => x.startsWith('inv:')).join() === 'inv:mo3:2026-10-10T00:00:00.000Z', `a plan's payments ping one at a time, the one that waits now (${k.join(' ')})`, 'push-owed');
+    pw.invoices = pw.invoices.slice(1);
+    k = cp.clientPushKeys(lead(), _stores.projects, now);
+    ok(!k.some(x => x.startsWith('inv:')), `and the next one says nothing until a week before its day (${k.join(' ')})`, 'push-owed');
+    pw.plan = null; lead().portal.modules = { needs_you: 'off', approvals: 'off', pay: 'off', files: 'off' };
+    k = cp.clientPushKeys(lead(), _stores.projects, now);
+    ok(k.length === 0, `a card I switched off never pings (${k.join(' ')})`, 'push-cards-off');
+    const put = (doc, old) => { for (const f of Object.keys(doc)) delete doc[f]; Object.assign(doc, old); };
+    put(lead(), was[0]); put(pw, was[1]);
+  }
   let msg = cp.clientPushMessage(lead(), keys);
   ok(msg.title === '3 things need you' && msg.body === '1 thing to do, 1 thing to approve, your files are ready, 1 payment to make.' && msg.url === 'https://app.visualizeclients.com/' && !msg.url.includes(lead().portal.token), `one message for the batch, the panel's home on the app host as the link, no token (${JSON.stringify(msg)})`, 'push-message');
   msg = cp.clientPushMessage(lead(), ['files:p0']);

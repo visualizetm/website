@@ -112,10 +112,10 @@ const stageLine = (p, kind) => {
     default: return kind === 'retainer' ? 'Running' : 'In progress';
   }
 };
-/** The open items the client has to do, on the client and its active projects, in list order. */
+/** The open items the client has to do for me, on the client and its active projects, in list order; one they wrote for themselves is not mine to ask for. */
 export function clientItems(client, projects) {
   const out = [];
-  const take = (record, owner) => (Array.isArray(record?.checklists) ? record.checklists : []).forEach(l => (Array.isArray(l?.items) ? l.items : []).forEach(it => { if (it && it.client && !it.done) out.push({ id: str(it.id, 24), text: str(it.text, 300), url: /^https:\/\/[^\s]+$/i.test(String(it.url || '')) ? String(it.url).slice(0, 400) : '', owner }); }));
+  const take = (record, owner) => (Array.isArray(record?.checklists) ? record.checklists : []).forEach(l => (Array.isArray(l?.items) ? l.items : []).forEach(it => { if (it && it.client && !it.done && it.addedBy !== 'client') out.push({ id: str(it.id, 24), text: str(it.text, 300), url: /^https:\/\/[^\s]+$/i.test(String(it.url || '')) ? String(it.url).slice(0, 400) : '', owner }); }));
   take(client, '');
   for (const p of clientProjects(client, projects).filter(p => p.stage !== 'delivered')) take(p, str(p.name, 80));
   return out;
@@ -318,7 +318,7 @@ export const PORTAL_MODULES = [
         label: str(line.label, 120) || 'Invoice', amountText: money(line.amount), amount: Number(line.amount) || 0, due: dateOf(line.dueAt),
         pastDue: invoiceStatus(line) === 'past-due', plan: !!project.plan?.months, ...place, methods,
         hint: methods.some(m => m.id !== 'card') ? 'Sent one of these? It shows as paid once I see it.' : '',
-        _sentAt: str(line.sentAt, 40), // when I sent it, for the order of what needs them (needsOf); cardOf drops it, so it never leaves
+        _id: str(line.id, 40), _sentAt: str(line.sentAt, 40), // which line and when I sent it, for what needs them (needsOf) and its push; cardOf drops both, so they never leave
       };
     },
   },

@@ -8,8 +8,8 @@
  * Several businesses on one account (the portal builder): the devices are the home lead's, so a linked business the client can see
  * asks the home lead whether there is one to ring and opens its own page, /b/<id>. What was pushed and when stays on the business,
  * so its six hours are its own. A business that is not shown pushes nothing. */
-import { clientItems, approvalsOf, filesProject, paidInFull, portalPath, clientProjects, CLIENT_APP_BASE } from './portalModules.js';
-import { invoicesOf } from './invoices.js';
+import { clientItems, approvalsOf, filesProject, paidInFull, portalPath, portalStateOf, CLIENT_APP_BASE } from './portalModules.js';
+import { owedPayment } from './portalAccount.js';
 import { sendClientPush } from './notify.js';
 import { appBase, deviceLeadId } from './clientDevices.js';
 import { leadKey } from './clientSession.js';
@@ -22,16 +22,17 @@ export const SITE = CLIENT_APP_BASE;
 /* The sender, swappable so a test can watch it; nothing else writes here. */
 export const senders = { client: sendClientPush };
 
-const isPaidLine = (l) => l?.status === 'paid' || !!l?.ledgerId;
-
-/** Every key that could earn a push right now, from what the portal shows. */
+/** Every key that could earn a push right now, from what the portal shows and nothing else: a card I switched off says nothing, a task
+ *  they wrote for themselves is no news to them (clientItems leaves it out), and of the invoices it is the one payment Needs you asks
+ *  for (owedPayment), so a plan's later payments each ping when their turn comes. */
 export function clientPushKeys(lead, projects, now = Date.now()) {
-  const keys = [];
-  for (const it of clientItems(lead, projects)) keys.push(`needs:${it.id}`);
-  for (const a of approvalsOf(lead, now)) if (a.status === 'pending') keys.push(`appr:${a.id}:${a.requestedAt || ''}`);
-  const fp = filesProject(lead, projects);
+  const keys = []; const on = (id) => portalStateOf(lead, id) !== 'off';
+  if (on('needs_you')) for (const it of clientItems(lead, projects)) keys.push(`needs:${it.id}`);
+  if (on('approvals')) for (const a of approvalsOf(lead, now)) if (a.status === 'pending') keys.push(`appr:${a.id}:${a.requestedAt || ''}`);
+  const fp = on('files') ? filesProject(lead, projects) : null;
   if (fp && paidInFull(fp, now)) keys.push(`files:${String(fp._id)}`);
-  for (const p of clientProjects(lead, projects)) for (const l of invoicesOf(p)) if (l.sentAt && l.status !== 'draft' && !isPaidLine(l)) keys.push(`inv:${l.id}:${l.sentAt}`);
+  const pay = owedPayment(lead, projects, {}, now);
+  if (pay) keys.push(`inv:${pay._id}:${pay._sentAt}`);
   return keys;
 }
 
@@ -64,7 +65,7 @@ export async function clientPushTick(db, leadId, { now = Date.now() } = {}) {
   const lead = await leads.findOne({ _id: leadId, deleted: { $ne: true } }, { projection: { business: 1, portal: 1, checklists: 1 } });
   const holder = lead ? await portalHolder(leads, lead) : null;
   if (!holder || !(Number(holder.portal?.pushDevices) > 0) || !portalPath(holder)) return { sent: false, reason: 'no devices' };
-  const projects = await db.collection('projects').find({ leadId: String(lead._id) }).project({ leadId: 1, name: 1, kind: 1, stage: 1, archived: 1, createdAt: 1, invoices: 1, deliveredAt: 1, deliverables: 1, checklists: 1 }).limit(50).toArray();
+  const projects = await db.collection('projects').find({ leadId: String(lead._id) }).project({ leadId: 1, name: 1, kind: 1, stage: 1, archived: 1, createdAt: 1, invoices: 1, schedule: 1, plan: 1, deliveredAt: 1, deliverables: 1, checklists: 1 }).limit(50).toArray();
   const keys = clientPushKeys(lead, projects, now);
   const seen = new Set(Array.isArray(lead.portal.pushSeen) ? lead.portal.pushSeen : []);
   const fresh = keys.filter(k => !seen.has(k));

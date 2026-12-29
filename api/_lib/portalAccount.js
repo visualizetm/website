@@ -79,10 +79,15 @@ const estimateOf = (f) => { const n = Number(f?.estimateMin); return Number.isIn
  * would leave out an extra round that is past due, or another project's deposit. Each project is asked twice through the card's own
  * rule: as it is, and with its installments and any $0 line set aside. The oldest answer that is owed (payOwed) and that Rob really
  * sent is the one on the list. Still one payment at a time: the next one shows when this one is paid. */
-const owedPayment = (lead, projects, resolve, today) => clientProjects(lead, projects)
+export function owedPayment(lead, projects, settings = {}, now = Date.now()) {
+  if (portalStateOf(lead, 'pay') === 'off') return null;
+  const today = newYorkDay(now);
+  const resolve = (list) => { try { return portalModuleOf('pay').resolve(lead, list, settings); } catch { return null; } };
+  return clientProjects(lead, projects)
   .flatMap(p => [p, { ...p, plan: null, invoices: invoicesOf(p).filter(l => (!p.plan?.months || l.extra) && Number(l.amount) > 0) }])
   .map(p => resolve([p])).filter(c => c && c._sentAt && payOwed(c, today))
   .sort((a, b) => (a.due || '9999').localeCompare(b.due || '9999') || a._sentAt.localeCompare(b._sentAt))[0] || null;
+}
 /** The most one business puts on the list. Cut here and nowhere else, so its own list, its count on Main and its share of the pool are
  *  always the same number. */
 export const NEEDS_MAX = 40;
@@ -92,12 +97,12 @@ export function needsOf(lead, { projects = [], settings = {}, forms = [], drafts
   const today = newYorkDay(now);
   const out = [];
   const on = (id) => portalStateOf(lead, id) !== 'off';
-  const card = (id, list = projects) => { if (!on(id)) return null; try { return portalModuleOf(id).resolve(lead, list, settings); } catch { return null; } };
+  const card = (id) => { if (!on(id)) return null; try { return portalModuleOf(id).resolve(lead, projects, settings); } catch { return null; } };
   /* title and verb are GOING: the screens before milestone 4 (blocks.jsx, NeedsBlock) still print them, and the new ones say
      needWords(item) instead. Take both keys off every item, payNeedTitle and ask with them, once no screen reads them. */
   const add = (item) => out.push({ ...tag, ...item });
   if (on('approvals')) for (const a of approvalsOf(lead, now)) if (a.status === 'pending') add({ id: `ap-${a.id}`, kind: 'approval', title: `Approve: ${a.label}`, verb: 'Review', label: a.label, due: '', pastDue: false, sentAt: a.requestedAt, ref: a.id, url: a.url, back: a.back });
-  const pay = owedPayment(lead, projects, (list) => card('pay', list), today);
+  const pay = owedPayment(lead, projects, settings, now);
   if (pay) add({ id: 'pay', kind: 'pay', title: payNeedTitle(pay.label, pay.amountText), verb: `Pay ${pay.amountText}`, label: pay.label, due: pay.due, pastDue: pay.pastDue, sentAt: pay._sentAt, amountText: pay.amountText, ...(pay.n ? { n: pay.n, of: pay.of } : {}), methods: Array.isArray(pay.methods) ? pay.methods : [] });
   if (on('needs_you')) {
     const take = (record, owner) => (Array.isArray(record?.checklists) ? record.checklists : []).forEach(l => (Array.isArray(l?.items) ? l.items : []).forEach(it => {

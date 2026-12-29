@@ -36,6 +36,7 @@ const CUTS = {
   'upload': { what: 'an upload riding in through a share link', edits: [[LIB, "fields: (Array.isArray(form?.fields) ? form.fields : []).filter(f => f.type !== 'file') });", 'fields: Array.isArray(form?.fields) ? form.fields : [] });'], [LIB, "file: () => '' };", 'file: (v) => v };']] },
   'cap': { what: 'more than 200 link responses on a form', edits: [[LIB, "if ((await linkCount(db, form)) >= LINK_RESPONSES) return { ok: false, status: 409, error: 'full' };", "if ((await linkCount(db, form)) >= LINK_RESPONSES * 10) return { ok: false, status: 409, error: 'full' };"]] },
   'push-text': { what: 'Rob\'s push carrying the answers', edits: [[LIB, "body: 'From a shared link. Open the form to read it.'", 'body: `${senderName}: ${JSON.stringify(a.groups[0])}`.slice(0, 300)']] },
+  'share-biz': { what: "the push about a team member's answer going to the account's first page, hidden business or not", edits: [[LIB, "await tellClient(db, lead._id, (l) => (appBase(l) ? '' : '/'), { title:", "await formSenders.client(db, String(target.home._id), { url: `${CLIENT_APP_BASE}/`, title:"]] },
   'client-quiet': { what: 'the client pushed in her quiet hours', edits: [[LIB, '  if (!clientQuiet(now)) {\n', '  {\n']] },
   'weak-mint': { what: 'a minted PIN that may be weak', edits: [[LIB, 'if (!isWeakCode(p)) return p;', 'return p;']] },
   'weak-typed': { what: 'Rob typing a weak PIN', edits: [[LIB, "      if (isWeakCode(pin)) return { status: 400, error: 'That PIN is too easy to guess. Pick another.' };\n", '']] },
