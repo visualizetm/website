@@ -84,7 +84,9 @@ for (const width of [390, 1280]) {
   /* Sharon first: the Main portal, the pay sheet, a tick. */
   await go(sp, '/app'); await until(sp, '[data-block="businesses"]', 8000); await wait(sp, 400);
   ok(await count(sp.locator('.pa-biz[data-biz="L40"]')) === 1 && await count(sp.locator('.pa-biz[data-biz="L41"]')) === 1, 'Main shows a card for each shown business (L40, L41)');
-  ok(await count(sp.locator('[data-block="needs"] .pa-count')) === 1, 'Needs you carries its count');
+  /* Portal next: the count is the line under the greeting, the first thing is the card and the rest are behind its one row. */
+  const top = sp.locator('[data-block="needs"] [data-section="next"]');
+  ok(await count(top) === 1 && /3 things need you\./.test(await text(sp.locator('body'))) && /2 more things/.test(await text(top)), `Needs you carries its count: 3 things under the greeting, 2 more behind the first (${(await text(top)).replace(/\s+/g, ' ').slice(0, 90)})`);
   await shot(sp, 'main', width);
   ok(await click(sp.getByRole('button', { name: 'Pay $150' })), 'Needs you\'s top item is one primary verb, Pay $150');
   await wait(sp, 600);

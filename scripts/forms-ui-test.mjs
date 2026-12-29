@@ -7,19 +7,21 @@
  *           {first name} showing the link buttons, with nothing posted to ?a=sent until one is used; one client's Requests (Open,
  *           All, Done), a row's sheet, Need more info asking for the question (Ask {first name}); Copy as prompt putting markdown
  *           with the business and a request title and no task id on the clipboard; every client's Requests at /requests.
- *   Client  Home's "Rob needs a few things" with Start and Keep going; the form screen restoring its draft, Add another
+ *   Client  Home's one next thing (Start, or Continue once it is begun) and the list behind it; the form screen restoring its draft, Add another
  *           change, "Send 2 changes to Rob" posting form_submit; Testimonials refusing a send without the consent box; the
- *           Project tab's Your requests with "Rob asked:" and a reply posting form_reply; Rob's preview with no Save, Send or
+ *           Project tab's Your requests with "I asked:" and a reply posting form_reply; Rob's preview with no Save, Send or
  *           reply control.
  *   Asks    (portal asks, [asks]) the form saves itself: one form_save after about a second and a half, the chip reads Saving then
- *           Saved, Done for now goes Home and her words are there when she comes back; the ask card on Home (the Rob needs
- *           pill, the question, a textarea, Send to Rob) saves itself and sends with form_submit; a row reads 5 of 12 answered.
+ *           Saved, Done for now goes Home and her words are there when she comes back; an ask leads Home and opens on its own
+ *           screen (the question, a textarea, Send to Rob), saves itself and sends with form_submit; a row reads 5 of 12 answered.
  * Each check names its hook; a missing hook is a FAIL line, never a crash, so the walk runs to the end and prints its counts.
  *   AUDIT_BASE=http://127.0.0.1:4330 PW_CHROME=/opt/pw-browsers/chromium node scripts/forms-ui-test.mjs
  *   FORMS_SHOTS=<dir> also saves every step at deviceScaleFactor 2. */
 import fs from 'fs';
 import { chromium } from 'playwright-core';
-import { mockRoutes, appSignIn, PORTAL_TOKEN } from './audit-fixtures.mjs';
+import { mockRoutes, appSignIn, PORTAL_TOKEN, PORTAL_RESOLVE } from './audit-fixtures.mjs';
+import { formsStore, formsDoorHandler } from './audit-forms-fixtures.mjs';
+import { needsOf, ownNeeds } from '../api/_lib/portalAccount.js';
 import { openSection } from './audit-screens.mjs';
 import { FIELD_TYPES } from '../src/shared/formFields.js';
 
@@ -55,6 +57,20 @@ async function session(width, { client = '' } = {}) {
   const errors = []; page.on('pageerror', (e) => errors.push(String(e)));
   return { ctx, page, writes, answers, errors };
 }
+/* What needs them, as the door answers it: the server's own rule (needsOf in api/_lib/portalAccount.js) over the forms this page's store
+   holds, read again at every load, so Home's next thing and the list behind it are never typed here. */
+const needsOfStore = (store) => ownNeeds(needsOf({ _id: 'L12', portal: {} }, { forms: store.forms.filter(f => f.leadId === 'L12' && !f.deleted), drafts: store.responses.filter(r => r.leadId === 'L12' && r.draft) }));
+async function withForms(page, store) {
+  await page.route('**/api/portal**', async (r) => {
+    const json = (o, status = 200) => r.fulfill({ status, contentType: 'application/json', body: JSON.stringify(o) });
+    const u = new URL(r.request().url());
+    if (r.request().method() === 'GET') return u.searchParams.has('view') ? r.fallback() : json({ ...PORTAL_RESOLVE, needs: needsOfStore(store) });
+    let b = {}; try { b = JSON.parse(r.request().postData() || '{}'); } catch { b = {}; }
+    if (!String(b.action || '').startsWith('form_')) return r.fallback();
+    const out = formsDoorHandler(store, b); return json(out.body, out.status);
+  });
+}
+const flat = (t) => t.replace(/\s+/g, ' ').trim();
 const go = (p, path) => p.goto(BASE + path, { waitUntil: 'domcontentloaded', timeout: 15000 }).catch(() => {});
 const sentPosts = (writes) => writes.filter(w => /\/api\/admin\/forms/.test(w.url) && /[?&]a=sent\b/.test(w.url));
 const doorPosts = (writes, action) => writes.filter(w => /\/api\/portal/.test(w.url) && w.body?.action === action);
@@ -194,15 +210,30 @@ for (const width of [390, 1280]) {
     await S.ctx.close();
   }
 
-  /* The client: Home's card, the form with its draft, Add another change, the send. */
+  /* The client: Home's next thing and the list behind it, the form with its draft, Add another change, the send. */
   {
     const S = await session(width, { client: PORTAL_TOKEN }); const p = S.page;
-    await go(p, '/app'); await until(p, '[data-forms="home-card"]', 8000); await wait(p, 600);
-    const card = p.locator('[data-forms="home-card"]');
-    const cardText = await text(card);
-    ok(await count(card) === 1 && /Rob needs a few things/.test(cardText), 'Home shows "Rob needs a few things" (data-forms="home-card") [C]');
-    ok(await count(control(card, /^Start/)) >= 1 && await count(control(card, /^Keep going/)) >= 1, 'with Start, and Keep going for the one with a draft (portal asks renamed Fill it in and Finish the form) [C]');
-    await shot(p, 'home-card', width);
+    const store = formsStore(); await withForms(p, store);
+    await go(p, '/app'); await until(p, '[data-section="next"]', 8000); await wait(p, 600);
+    const next = p.locator('[data-section="next"]');
+    const n = needsOfStore(store).length;
+    ok(await count(next) === 1 && await next.getAttribute('data-kind') === 'form' && await count(control(next, /^Continue$/)) === 1 && await count(control(next, /^Start$/)) === 0, `Home leads with one thing, the form due first, and Continue since it has a draft (${flat(await text(next)).slice(0, 90)}) [C]`);
+    ok(n === 4 && new RegExp(`${n} things need you`).test(await text(p.locator('body'))) && /3 more things/.test(await text(next)), `the line under the greeting counts all ${n}, and the card leads to the other three [C]`);
+    await shot(p, 'home', width);
+    await click(next.locator('[data-action="more"]')); await until(p, '[data-page="needs"] [data-need]', 5000); await wait(p, 400);
+    const rows = p.locator('[data-page="needs"] [data-need="form"]');
+    const words = (await rows.allInnerTexts().catch(() => [])).map(flat);
+    ok(words.length === 3 && words.some(w => /testimonial/i.test(w) && /\d+ questions/.test(w) && !/answered/.test(w)) && words.some(w => /5 of 12 answered/.test(w)), `the list has a row for each form: one not begun says its questions, one with a draft how far it is (${words.join(' | ')}) [C]`);
+    await shot(p, 'needs', width);
+    store.forms = store.forms.filter(f => f.id === 'FM12b');
+    await go(p, '/app'); await until(p, '[data-section="next"]', 8000); await wait(p, 600);
+    ok(await count(control(next, /^Start$/)) === 1, 'and a form nobody has begun leads with Start [C]');
+    await click(control(next, /^Start$/)); await until(p, '[data-forms="form"]', 6000); await wait(p, 300);
+    ok(new URL(p.url()).pathname === '/app/forms/FM12b', `which opens its own screen (${new URL(p.url()).pathname}) [C]`);
+    await S.ctx.close();
+  }
+  {
+    const S = await session(width, { client: PORTAL_TOKEN }); const p = S.page;
 
     await go(p, '/app/forms/FM12a'); await until(p, '[data-forms="form"]', 8000); await wait(p, 700);
     const form = p.locator('[data-forms="form"]');
@@ -258,7 +289,7 @@ for (const width of [390, 1280]) {
     const yr = p.locator('[data-forms="your-requests"]');
     const yt = await text(yr);
     ok(await count(yr) === 1 && /Your requests/.test(yt), 'the Project tab shows Your requests (data-forms="your-requests") [C]');
-    ok(/Rob asked:/.test(yt) && /dark navy/.test(yt), 'with "Rob asked:" and his question [C]');
+    ok(/I asked:/.test(yt) && /dark navy/.test(yt), 'with "I asked:" (Rob speaks as I in their app) and his question [C]');
     await shot(p, 'your-requests', width);
     const item = yr.locator('[data-request="q121"]');
     ok(await count(item) === 1 && !/frq12/.test(await text(yr)), 'the request waiting on them (data-request="q121"), with no task id on the page [C]');
@@ -311,44 +342,44 @@ for (const width of [390, 1280]) {
     await S.ctx.close();
   }
 
-  /* Portal asks: the ask card on Home (an ask row as the door's Home list answers it, C2), autosaving as she types and sent with
-     Send to Rob; a form's row with its answered line and Keep going. The list is answered here, every other action falls back. */
+  /* Portal asks: an ask leads Home when nothing has a day before it, and opens on its own screen: the question, one box that saves
+     itself as she types, and Send to Rob. A form she has begun is a row with its answered line. What needs her, the list and every
+     form action are the store's own answers (withForms). The ask's id is what the server makes, 24 hex characters. */
   {
     const S = await session(width, { client: PORTAL_TOKEN }); const p = S.page;
-    const Q = 'Do you want your MC number on the site?';
-    const list = { forms: [
-      { id: 'FMASK1', title: Q, intro: '', mode: 'collect', dueAt: '', status: 'sent', hasDraft: false, kind: 'ask', question: Q, fieldId: 'a1', answer: '', answered: 0, total: 1, state: 'new' },
-      { id: 'FMTRK1', title: 'Business questions', intro: 'A few questions about your business.', mode: 'collect', dueAt: '', status: 'sent', hasDraft: true, kind: '', question: '', fieldId: '', answer: '', answered: 5, total: 12, state: 'progress' },
-    ], requests: [] };
-    await p.route('**/api/portal**', async (r) => {
-      let b = {}; try { b = JSON.parse(r.request().postData() || '{}'); } catch { b = {}; }
-      const json = (o) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(o) });
-      if (r.request().method() === 'POST' && b.action === 'form_get' && !b.id) return json(list);
-      if (r.request().method() === 'POST' && b.id === 'FMASK1' && b.action === 'form_save') return json({ ok: true });
-      if (r.request().method() === 'POST' && b.id === 'FMASK1' && b.action === 'form_submit') { list.forms = list.forms.filter(f => f.id !== 'FMASK1'); return json({ ok: true, responseId: 'R1', requests: [], extraRound: false, line: 'Thanks. I have it.' }); }
-      return r.fallback();
-    });
-    await go(p, '/app'); await until(p, '[data-forms="ask"]', 8000); await wait(p, 700);
-    const ask = p.locator('[data-forms="ask"][data-form-id="FMASK1"]');
-    ok(await count(ask) === 1 && (await text(ask)).includes(Q) && /Rob needs/.test(await text(ask)), 'the ask card on Home: the Rob needs pill and the question [asks]');
-    ok(await count(ask.locator('textarea')) === 1 && await count(control(ask, /^Send to Rob$/)) === 1, 'with a textarea and Send to Rob [asks]');
-    const row = p.locator('[data-forms="home-row"]').filter({ hasText: 'Business questions' });
-    ok(await count(row) === 1 && /5 of 12 answered/.test(await text(row)) && await count(control(row, /^Keep going$/)) === 1, 'a form row reads 5 of 12 answered with Keep going [asks]');
-    const kinds = await p.locator('[data-forms="ask"], [data-forms="home-row"]').evaluateAll(els => els.map(e => e.getAttribute('data-forms')));
-    ok(kinds[0] === 'ask', `the ask comes first (${kinds.join(',')}) [asks]`);
-    await shot(p, 'ask-card', width);
+    const Q = 'Do you want your MC number on the site?'; const ASK = 'a5c0de00000000000000a5c1';
+    const store = formsStore(); const doc = (id) => store.forms.find(f => f.id === id);
+    store.forms = [{ ...doc('FM12t'), dueAt: '', sentAt: new Date(Date.now() - 3600e3).toISOString() }, { ...doc('FM12q'), _id: ASK, id: ASK, title: Q, fields: [{ ...doc('FM12q').fields[0], id: 'a1', label: Q }], sentAt: new Date(Date.now() - 864e5).toISOString() }];
+    await withForms(p, store);
+    await go(p, '/app'); await until(p, '[data-section="next"]', 8000); await wait(p, 700);
+    const next = p.locator('[data-section="next"]');
+    ok(await count(next) === 1 && await next.getAttribute('data-kind') === 'ask' && (await text(next)).includes(Q) && await count(control(next, /^Answer it$/)) === 1, `the ask leads Home: the question itself and Answer it (${flat(await text(next)).slice(0, 90)}) [asks]`);
+    await click(next.locator('[data-action="more"]')); await until(p, '[data-page="needs"] [data-need]', 5000); await wait(p, 400);
+    const kinds = await p.locator('[data-page="needs"] [data-need]').evaluateAll(els => els.map(e => e.getAttribute('data-need')));
+    ok(kinds.join(',') === 'ask,form', `the ask comes first, asked before the form was sent (${kinds.join(',')}) [asks]`);
+    const row = p.locator('[data-page="needs"] [data-need="form"]');
+    ok(await count(row) === 1 && /business questions/i.test(await text(row)) && /5 of 12 answered/.test(await text(row)), `the form row reads 5 of 12 answered (${flat(await text(row))}) [asks]`);
+    await click(row); await until(p, '[data-forms="form"][data-form-id="FM12t"], [data-forms="form"]', 6000); await wait(p, 400);
+    ok(new URL(p.url()).pathname === '/app/forms/FM12t' && /5 of 12 answered/.test(await text(p.locator('[data-forms="form"]'))), 'and a tap keeps going where she was [asks]');
+    await go(p, '/app'); await until(p, '[data-section="next"]', 8000); await wait(p, 500);
+    await click(control(next, /^Answer it$/)); await until(p, '[data-forms="ask"]', 6000); await wait(p, 500);
+    const ask = p.locator(`[data-forms="ask"][data-form-id="${ASK}"]`);
+    ok(new URL(p.url()).pathname === `/app/ask/${ASK}` && await count(ask) === 1 && (await text(ask)).includes(Q) && !/Rob needs/.test(await text(ask)), 'Answer it opens the ask on its own screen, its question the heading [asks]');
+    ok(await count(ask.locator('textarea')) === 1 && await count(control(p, /^Send to Rob$/)) === 1, 'with a textarea and Send to Rob [asks]');
+    await shot(p, 'ask', width);
     S.writes.length = 0;
     const ANS = `Yes, show MC 123456 (${width})`;
     await ask.locator('textarea').first().fill(ANS).catch(() => {});
     await wait(p, 900);
     ok(doorPosts(S.writes, 'form_save').length === 0, 'nothing saved before the debounce [asks]');
     await wait(p, 1700);
-    const saves = doorPosts(S.writes, 'form_save').filter(w => w.body?.id === 'FMASK1');
+    const saves = doorPosts(S.writes, 'form_save').filter(w => w.body?.id === ASK);
     ok(saves.length === 1 && saves[0].body?.groups?.[0]?.a1 === ANS, `the ask's answer saves itself, once, under its field id (${saves.length}) [asks]`);
-    await click(control(ask, /^Send to Rob$/)); await wait(p, 900);
-    const sub = doorPosts(S.writes, 'form_submit').filter(w => w.body?.id === 'FMASK1');
+    await click(control(p, /^Send to Rob$/)); await wait(p, 900);
+    const sub = doorPosts(S.writes, 'form_submit').filter(w => w.body?.id === ASK);
     ok(sub.length === 1 && sub[0].body?.groups?.[0]?.a1 === ANS, 'Send to Rob posts form_submit with her answer [asks]');
-    ok(S.errors.length === 0, `no page errors on the ask card (${S.errors.join('; ').slice(0, 120)})`);
+    ok(await count(p.locator('[data-forms="ask"]')) === 0 && /Back to Home/.test(await text(p.locator('body'))), 'then the Done screen, with the way Home [asks]');
+    ok(S.errors.length === 0, `no page errors on the ask (${S.errors.join('; ').slice(0, 120)})`);
     await S.ctx.close();
   }
 

@@ -53,6 +53,13 @@ for (const width of (process.env.SHARE_WIDTHS || '390,1280').split(',').map(Numb
     const { ctx, page: p, errors, writes } = await session(width, { client: PORTAL_ACCT_TOKEN });
     await go(p, '/app/b/L41');
     const col = p.locator('[data-collect="true"]');
+    /* Portal next (decision 47): a form on a page Rob built starts as one closed row, which says how many came in. A tap opens it where
+       it sits: Add yours, what came in, and the team's link. */
+    const row = p.locator('[data-form-block="FM41t"] [data-forms="open-row"]');
+    await row.waitFor({ timeout: 8000 }).catch(() => {});
+    const rowText = (await text(row)).replace(/\s+/g, ' ');
+    ok(await count(row) === 1 && /3 collected/.test(rowText) && await count(col) === 0 && await count(p.locator('[data-block="team-link"]')) === 0 && !writes.some(w => w.body?.action === 'share_view_pin'), `Sharon: the form starts as one closed row with its count, and no PIN is read yet (${rowText}) [Sharon]`);
+    await click(row);
     await col.waitFor({ timeout: 8000 }).catch(() => {});
     ok(await count(col) === 1, 'Sharon: the Collected block on her trucking business (data-collect) [Sharon]');
     const num = col.locator('.pa-cnum');

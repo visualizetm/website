@@ -71,8 +71,9 @@ const admin = async (method, query, body) => { const res = fakeRes(); await admi
 
 const HOME = '6b0ef2f24a5bc2f1c4a203e3'; const TRUCK = '6b24accf511b676de9da78f2';
 const MEET = 'https://meet.google.com/abc-defg-hij';
+/* She was shown around months ago (tips wait for the walkthrough to finish, so an account that is new has none). */
 _stores.call_leads = [
-  { _id: HOME, business: 'Legacy Therapy', askFor: 'Sharon Thomas', stage: 'client', clientSince: '2026-09-01T12:00:00.000Z', portal: { token: 'ptokWALKhomeaaaaaaaaaaaa', businesses: [TRUCK], look: { short: 'Legacy Therapy', initials: 'LT', color: '#6d28d9', status: 'Supervision site' } } },
+  { _id: HOME, business: 'Legacy Therapy', askFor: 'Sharon Thomas', stage: 'client', clientSince: '2026-09-01T12:00:00.000Z', portal: { token: 'ptokWALKhomeaaaaaaaaaaaa', businesses: [TRUCK], tour: { v: 1, done: ['code', 'switch', 'needs', 'task', 'approve', 'idea', 'find', 'message'], startedAt: '2026-10-01T12:00:00.000Z', finishedAt: '2026-10-01T12:05:00.000Z', how: 'done' }, look: { short: 'Legacy Therapy', initials: 'LT', color: '#6d28d9', status: 'Supervision site' } } },
   { _id: TRUCK, business: "Sharon's trucking business", askFor: 'Sharon Thomas', stage: 'client', clientSince: '2026-12-10T12:00:00.000Z',
     meeting: { date: '2026-12-23', time: '19:30', type: 'call', gcal: { meetUrl: MEET } },
     portal: { homeId: HOME, shown: true, look: { short: 'Thomas Trucking', initials: 'TT', color: '#047857', status: 'Getting started' } } },
