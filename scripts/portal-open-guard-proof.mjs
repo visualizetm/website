@@ -30,7 +30,7 @@ const CUTS = {
   'early-skeleton': { what: 'a skeleton from the first moment', only: 'waits', flag: /300ms in, no skeleton/, edits: [
     [OPEN, "(ms < 500 ? 'quiet' : ms < 5000", "(ms < 5 ? 'quiet' : ms < 5000"]] },
   'page-fails-whole': { what: 'one part taking the page with it', only: 'waits', flag: /one failed card says so in its own place/, edits: [
-    ['src/clientapp/portal/Home.jsx', '<Part title={N.latest}><LatestFromMe /></Part>', '<LatestFromMe />']] },
+    ['src/clientapp/portal/Home.jsx', '<Part title={N.latest} more={<SeeUpdates />}><LatestFromMe /></Part>', '<LatestFromMe />']] },
 };
 
 const only = (process.env.GUARD_ONLY || '').split(',').map(x => x.trim()).filter(Boolean);

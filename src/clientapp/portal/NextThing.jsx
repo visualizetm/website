@@ -144,15 +144,18 @@ export function StatusCards() {
   );
 }
 
+/** The link in its head, there when the card itself did not load too. */
+export function SeeUpdates() { const { go } = usePortal(); return <button type="button" className="qlink qlink--end" onClick={() => go('/updates')} data-action="see-all">{C.seeAll}</button>; }
+
 export function LatestFromMe() {
-  const { byId, data, go } = usePortal();
+  const { byId, data } = usePortal();
   if (!data || data.account) return null;
-  if (!byId.home) return <PartFailed title={C.latest} />; // the door always sends this part: without it, it broke on its side
+  if (!byId.home) return <PartFailed title={C.latest} more={<SeeUpdates />} />; // the door always sends this part: without it, it broke on its side
   const top = (Array.isArray(byId.home.feed) ? byId.home.feed : [])[0];
   if (!top) return null; // no update yet, no card (SPEC section 4)
   return (
     <Card as="section" className="pa-sec" aria-labelledby="pa-latest-h" data-section="feed">
-      <div className="pa-sec-head"><h2 className="pa-sec-h" id="pa-latest-h">{C.latest}</h2><button type="button" className="qlink qlink--end" onClick={() => go('/updates')} data-action="see-all">{C.seeAll}</button></div>
+      <div className="pa-sec-head"><h2 className="pa-sec-h" id="pa-latest-h">{C.latest}</h2><SeeUpdates /></div>
       <div className="lt"><p className="lt-t">{feedWords(top)}</p>{shortDate(top.at) && <p className="lt-at pa-num">{shortDate(top.at)}</p>}</div>
     </Card>
   );

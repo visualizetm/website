@@ -104,12 +104,12 @@ export function RowLink({ href, onClick, icon, title, line, trailing, className 
   return <div className={`pa-row pa-row--static ${className}`.trim()} {...rest}>{inner}</div>;
 }
 
-/** One part of a page that did not load, in its own place, with its own way to try again. */
-export function PartFailed({ title = '', onRetry }) {
+/** One part of a page that did not load, in its own place, with its own way to try again. `more` is the link its head always has. */
+export function PartFailed({ title = '', more = null, onRetry }) {
   const { reload } = usePortal();
   return (
     <Card as="section" className="pa-sec" aria-label={title || COPY.clientApp.now.partFailed} data-part-failed="true">
-      {title && <div className="pa-sec-head"><h2 className="pa-sec-h">{title}</h2></div>}
+      {title && <div className="pa-sec-head"><h2 className="pa-sec-h">{title}</h2>{more}</div>}
       <p className="pa-line" role="status">{COPY.clientApp.now.partFailed}</p>
       <div className="pa-actions"><Button variant="secondary" onClick={() => { onRetry?.(); reload(); }}>{COPY.clientApp.now.tryAgain}</Button></div>
     </Card>
@@ -118,13 +118,13 @@ export function PartFailed({ title = '', onRetry }) {
 
 /** One card on its own feet: if it breaks, it alone says so and the rest of the page stays (SPEC section 8). Try again asks the door
  *  again, and any new answer draws the card anew. */
-function Broken({ title, reset }) {
+function Broken({ title, more, reset }) {
   const { door } = usePortal();
   const on = useRef(door);
   useEffect(() => { if (on.current !== door) reset(); }, [door, reset]);
-  return <PartFailed title={title} />;
+  return <PartFailed title={title} more={more} />;
 }
-export const Part = ({ title = '', children }) => <ErrorBoundary label={title || 'a part of the page'} fallback={(_, reset) => <Broken title={title} reset={reset} />}>{children}</ErrorBoundary>;
+export const Part = ({ title = '', more = null, children }) => <ErrorBoundary label={title || 'a part of the page'} fallback={(_, reset) => <Broken title={title} more={more} reset={reset} />}>{children}</ErrorBoundary>;
 
 /** A page's own shape while it loads (src/clientapp/skelShapes.js: home, posts or rows), and after five seconds the line that says why
  *  it takes long. The page's first markup draws the same boxes before the app is here, so nothing moves when this takes over. */

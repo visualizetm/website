@@ -5,7 +5,7 @@ import { CLIENT_COPY as COPY } from '../../shared/clientCopy';
 import { dueWords } from '../../lib/portalApp';
 import { usePortal, usePrimary, Part, Section } from './parts';
 import CallCard from './CallCard';
-import NextThing, { LatestFromMe, StatusCards } from './NextThing';
+import NextThing, { LatestFromMe, SeeUpdates, StatusCards } from './NextThing';
 
 /* Home (portal next, docs/portal-approved/SPEC.md section 4). The frame (PortalApp) draws the greeting and the one line under it;
  * Home is, in this order: the one next thing, at most three small cards with no action in any, and Latest from me. Everything else
@@ -49,7 +49,7 @@ export default function Home({ only = null, lead = null }) {
     <div className="pa-grid pa-home hm" data-home="grid">
       <div className="pa-gi" data-span="2">{lead}<Part title={N.nextThing}><NextThing items={needs} quiet={!!lead} /></Part></div>
       <div className="pa-gi hm-side" data-span="1"><Part title={N.atAGlance}><StatusCards /></Part></div>
-      <div className="pa-gi" data-span="2"><Part title={N.latest}><LatestFromMe /></Part></div>
+      <div className="pa-gi" data-span="2"><Part title={N.latest} more={<SeeUpdates />}><LatestFromMe /></Part></div>
     </div>
   );
 }
