@@ -257,6 +257,11 @@ for (const width of [390, 1280]) {
     const { ctx, page } = await client(width);
     /* Less Clutter: Calendar's list is the default; a carousel row names it and its thumbnail carries the stack; the feed is a view in the more menu. */
     await page.goto(`${BASE}/app/planner?tab=calendar`, { waitUntil: 'domcontentloaded' });
+    /* Portal next: a computer opens on the month (picture 1b), so its list is picked from the other views. */
+    if (width >= 1024) {
+      ok(await until(page, '.pl-cal') && await page.locator('.pl-frow').count() === 0, 'a computer opens the calendar on the month');
+      await page.locator('.pl-cal-more').click(); await page.getByRole('radio', { name: COPY.planner.calendar.view.list }).first().click();
+    }
     await until(page, '.pl-frow');
     const row = page.locator('.pl-frow').filter({ hasText: 'Four kitchens' }).first();
     ok(/Carousel, 4 slides/.test(await row.locator('.v-stretch').getAttribute('aria-label')) && await row.locator('.pl-media-stack[aria-label="4 pictures"]').count() === 1, 'a carousel row names it (Carousel, 4 slides) and its thumbnail carries the stack and the count');

@@ -113,9 +113,12 @@ export const plannerStyles = `
   /* Fields. */
   .pl-field { display: flex; flex-direction: column; gap: var(--v-space-2); border: 0; padding: 0; margin: 0; min-width: 0; }
   .pl-field legend { padding: 0; }
-  .pl-textarea { width: 100%; min-height: var(--v-control-h); padding: var(--v-space-3); border-radius: var(--v-radius-md); border: 1px solid var(--v-border-strong); background: var(--v-surface-2); color: var(--v-text); font-family: var(--v-font-body); font-size: var(--v-text-md); line-height: var(--v-lh-md); }
-  .pl-textarea { resize: vertical; min-height: calc(var(--v-tap) * 2); }
-  .pl-textarea:focus { outline: 2px solid var(--v-border-focus); outline-offset: 0; }
+  /* The box and the words in it, as the kit draws a field. */
+  .pl-textbox { padding: var(--v-space-3); border: 1px solid var(--v-border); border-radius: var(--v-radius-md); background: var(--v-surface-2); }
+  .pl-textbox:focus-within { border-color: var(--v-border-focus); box-shadow: 0 0 0 3px var(--v-red-soft); }
+  .pl-textarea { display: block; box-sizing: border-box; width: 100%; padding: 0; border: 0; border-radius: 0; background: none; color: var(--v-text); font-family: var(--v-font-body); font-size: var(--v-text-md); line-height: var(--v-lh-md); }
+  .pl-textarea { resize: none; }
+  .pl-textarea:focus { outline: 0; }
   .pl-textarea::placeholder { color: var(--v-text-3); }
   .pl-formerr { margin: 0; color: var(--v-status-danger-text); font-size: var(--v-text-sm); line-height: var(--v-lh-sm); }
   .pl-hint { margin: 0; color: var(--v-text-3); font-size: var(--v-text-sm); line-height: var(--v-lh-sm); }

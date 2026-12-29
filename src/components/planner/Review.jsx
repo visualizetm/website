@@ -60,7 +60,7 @@ export function ChangeSheet({ onClose, onSend, slideLine = '' }) {
       </ul>
       <div className="pl-field">
         <label className="pl-label" htmlFor="pl-change-note">{T.more}</label>
-        <textarea id="pl-change-note" className="pl-textarea" rows={3} maxLength={500} value={note} placeholder={T.notePlaceholder} onChange={(e) => { setNote(e.target.value.slice(0, 500)); setError(''); }} />
+        <div className="pl-textbox"><textarea id="pl-change-note" className="pl-textarea" rows={3} maxLength={500} value={note} placeholder={T.notePlaceholder} onChange={(e) => { setNote(e.target.value.slice(0, 500)); setError(''); }} /></div>
       </div>
       {error && <p className="pl-formerr" role="alert">{error}</p>}
     </Sheet>
@@ -337,6 +337,7 @@ export const reviewStyles = `
   .pl-rpost-kind { font-size: var(--v-text-xs); line-height: var(--v-lh-xs); color: var(--v-text-3); }
   .pl-rpost-media .pl-media, .pl-rpost-media .pl-car-track { border-radius: var(--v-radius-lg); }
   .pl-rpost-media .pl-car-slide { border-radius: 0; }
+  .pl-rpost-media:not(:has(.pl-car)) { overflow: hidden; border-radius: var(--v-radius-lg); }
   .pl-rpost-swipe { margin: 0; text-align: center; font-size: var(--v-text-sm); line-height: var(--v-lh-sm); color: var(--v-text-3); }
   /* On a computer the picture is 420 wide and the arrows stand beside it, off the design; on a phone they sit on it. */
   @media (min-width: 768px) {

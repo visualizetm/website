@@ -324,15 +324,15 @@ function Portal({ api = '/api/portal', base = '', root = base, hasMain = false, 
               <span className="pa-top-end" aria-hidden="true" />
             </header>
           )}
-          {focused && wide && (
-            <section className="pa-focus-top" aria-label={pageWord}>
-              <Button variant="ghost" icon="ArrowLeft" onClick={back} className="pa-back pa-back--word">{S.back}</Button>
-              <h1 className={route.own ? 'v-sr-only' : 'pa-page-title pa-focus-title'}>{pageWord}</h1>
-            </section>
-          )}
           {!online && <p className="pa-offline" role="status">{offlineLine(LAST_AT.get(api))}</p>}
           <BarSlotCtx.Provider value={focused ? slot : null}>
           <main key={route.replace || rel} className="pa-main" aria-label={pageWord}>
+            {focused && wide && (
+              <div className="pa-focus-top">
+                <Button variant="ghost" icon="ArrowLeft" onClick={back} className="pa-back pa-back--word">{S.back}</Button>
+                <h1 className={route.own ? 'v-sr-only' : 'pa-page-title pa-focus-title'}>{pageWord}</h1>
+              </div>
+            )}
             {showHead && (
               <div className="pa-page-head" data-page={atHome ? 'home' : tab}>
                 <h1 className={`pa-page-title${atHome ? ' pa-hello' : ''}`}>{pageTitle}</h1>
