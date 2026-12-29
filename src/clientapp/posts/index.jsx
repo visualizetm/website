@@ -19,6 +19,7 @@ import { plannerStyles } from '../../components/planner/styles';
 import { screenStyles } from '../../components/planner/screenStyles';
 import { lcStyles } from '../../components/planner/lc.styles';
 import { postsStyles } from './posts.styles';
+import { PRACTICE, WORDS as TOUR, practicePosts } from '../tour/practice';
 import usePosts, { doorOf } from './usePosts';
 
 /*
@@ -28,6 +29,7 @@ import usePosts, { doorOf } from './usePosts';
  *   /posts/review    the waiting posts one after another (focused)
  *   /posts/<id>      one post (focused)
  *   /posts/ideas     what they sent me and where each one is (focused)
+ *   /posts/practice  the walkthrough's two practice posts, on the review's own screen (focused)
  *
  * The screens are the planner's own (src/components/planner/), the same ones the standalone page draws; this file gives them the
  * portal's frame: its page column, its toast, its sheet, its bar at the bottom, its Back and its paths. The shell draws the title,
@@ -121,6 +123,19 @@ function ReviewPage({ posts, toast, remind, typed }) {
   return <ReviewScreen items={posts.all} client={posts.client} decide={decide} onEmpty={root} onPos={setPos} toast={toast} today={posts.today} remind={remind} startAt={from?.startAt || posts.ui.startAt || ''} end={end} drafts={{ get: (id) => note(id).draft, set: (id, v) => note(id).onDraft(v) }} />;
 }
 
+/** The walkthrough's review: its two practice posts on the very same screen. An answer to one never leaves the browser (the first line
+ *  of usePosts' write), and after the second the walkthrough itself goes on, so there is no end here. */
+function PracticeReview({ posts, toast, remind }) {
+  const { client, data, goApp, tour } = usePortal();
+  useTitle(TOUR.page.title);
+  const [items] = useState(() => practicePosts(posts.today));
+  const look = tour?.look;
+  const onPos = useCallback((p) => { if (p) look?.(p.i); }, [look]);
+  const home = useCallback(() => goApp('/', { replace: true }), [goApp]);
+  const who = posts.client || { displayName: data?.look?.short || client.business || '', logoUrl: data?.look?.logo || client.logoUrl || '' };
+  return <ReviewScreen items={items} client={who} decide={posts.decide} onDone={home} onEmpty={home} onPos={onPos} toast={toast} today={posts.today} remind={remind} />;
+}
+
 /** One post. */
 function OnePost({ posts, id, toast }) {
   const { go } = usePortal();
@@ -146,12 +161,12 @@ const LOADING = { posts: 'posts', 'posts-review': 'review', post: 'post', 'posts
 
 /**
  * @param {object} p
- * @param {'posts'|'posts-review'|'post'|'posts-ideas'} [p.screen]
+ * @param {'posts'|'posts-review'|'post'|'posts-ideas'|'posts-practice'} [p.screen]
  * @param {string} [p.id] the post, for the 'post' screen
  */
 export default function PostsScreens({ screen = 'posts', id = '' }) {
-  const { api, plannerApi, bizId, readOnly = false, inert, toast: kit, reload, signIn, byId, pulls = 0 } = usePortal();
-  const [suggesting, setSuggesting] = useState(false);
+  const { api, plannerApi, bizId, readOnly = false, inert, toast: kit, reload, signIn, byId, pulls = 0, tour } = usePortal();
+  const [suggesting, setSuggesting] = useState(''); // '' | 'real' | 'practice', said the moment the sheet opens
   const toast = useCallback((text, tone = '') => (tone === 'error' ? kit.error : tone === 'info' ? kit.info : kit.success)(text), [kit]);
   /* A decision landed: the count in the menu and on Home follow, quietly. */
   const posts = usePosts({ api: plannerApi || plannerOf(api), biz: bizId || bizOf(api), readOnly, inert, onSignIn: signIn || reload, onChange: reload, post: screen === 'post' ? id : '' });
@@ -164,9 +179,11 @@ export default function PostsScreens({ screen = 'posts', id = '' }) {
      for a change one per post. */
   const door = doorOf(plannerApi || plannerOf(api), bizId || bizOf(api));
   const typed = (name) => { const key = `${door}|${name}`; const m = memo('typed'); return { draft: m.get(key) || null, onDraft: (v) => { m.set(key, v); }, sent: () => { m.delete(key); } }; };
+  const practice = suggesting === 'practice';
   const idea = typed('idea');
   const suggest = async (fields) => {
-    const r = await posts.suggest(fields);
+    const r = await posts.suggest(practice ? { ...fields, id: PRACTICE.idea } : fields);
+    if (r === 'practice') return true; // the walkthrough says what it was for
     if (r === true) { idea.sent(); toast(C().toast.ideaSent); }
     return r;
   };
@@ -175,9 +192,10 @@ export default function PostsScreens({ screen = 'posts', id = '' }) {
   const opened = useRef(false);
   if (posts.state === 'ready' && (posts.queue.length > 0 || posts.fresh)) opened.current = true;
   const ready = posts.state === 'ready' && (screen !== 'posts-review' || opened.current);
-  const props = { posts, toast, remind, id, typed, onSuggest: () => setSuggesting(true) };
+  const props = { posts, toast, remind, id, typed, onSuggest: () => setSuggesting(tour?.opens('idea') ? 'practice' : 'real') };
   let body;
-  if (posts.state === 'error' || posts.state === 'dead') body = <Failed onRetry={posts.retry} />;
+  if (screen === 'posts-practice') body = <PracticeReview {...props} />; // its posts are here already
+  else if (posts.state === 'error' || posts.state === 'dead') body = <Failed onRetry={posts.retry} />;
   else if (!ready) body = <Skeleton kind={LOADING[screen] || 'posts'} />;
   else if (screen === 'posts-review') body = <ReviewPage {...props} />;
   else if (screen === 'post') body = <OnePost key={id} {...props} />;
@@ -186,7 +204,7 @@ export default function PostsScreens({ screen = 'posts', id = '' }) {
   return (
     <PlaceCtx.Provider value={PLACE}>
       <div className="pl pl-in" data-page="posts" data-screen={screen} data-state={posts.state}>{body}</div>
-      {suggesting && <IdeaSheet onSend={suggest} onClose={() => setSuggesting(false)} onPhotos={readOnly ? () => inert?.('upload') : null} draft={idea.draft} onDraft={idea.onDraft} />}
+      {suggesting && <IdeaSheet onSend={suggest} onClose={() => setSuggesting('')} practice={practice} onPhotos={readOnly ? () => inert?.('upload') : null} draft={practice ? null : idea.draft} onDraft={practice ? null : idea.onDraft} />}
       <style>{styles}</style>
     </PlaceCtx.Provider>
   );

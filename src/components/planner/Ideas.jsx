@@ -23,7 +23,7 @@ export const SuggestButton = ({ onClick }) => <button type="button" className="p
  * same `suggest` write as the old composer (a subject from the first line, the rest as details, goal other). A send that failed keeps
  * every word, and in the portal so does closing it: `draft` is what it opens with, `onDraft` is told every change ({ kind, text, photos }).
  * `onPhotos` stands in for the upload in Rob's preview, which adds nothing. */
-export function IdeaSheet({ onSend, onClose, onPhotos = null, draft = null, onDraft = null }) {
+export function IdeaSheet({ onSend, onClose, onPhotos = null, draft = null, onDraft = null, practice = false }) {
   const I = COPY.planner.ideas;
   const S = COPY.planner.ideaSheet;
   const [kind, setKind] = useState(draft?.kind || 'post');
@@ -62,10 +62,9 @@ export function IdeaSheet({ onSend, onClose, onPhotos = null, draft = null, onDr
     if (r === true) onClose();
     else if (r !== 'preview') setError(r === 400 ? I.needSubject : r === 429 ? I.tooMany : COPY.planner.toast.failed);
   };
+  const sendIt = <button type="button" className="pl-btn pl-btn--lg pl-btn--full pl-send-idea" onClick={send} disabled={!body || busy || uploading} aria-busy={busy ? 'true' : undefined}><Send01 width={18} height={18} aria-hidden="true" />{busy ? S.sending : S.send}</button>;
   return (
-    <Sheet title={S.title} onClose={onClose} busy={busy} className="pl-ideasheet" foot={(
-      <button type="button" className="pl-btn pl-btn--lg pl-btn--full pl-send-idea" onClick={send} disabled={!body || busy || uploading} aria-busy={busy ? 'true' : undefined}><Send01 width={18} height={18} aria-hidden="true" />{busy ? S.sending : S.send}</button>
-    )}>
+    <Sheet title={S.title} onClose={onClose} busy={busy} className="pl-ideasheet" foot={practice ? <><p className="tw-pline" role="note">{COPY.clientApp.tour.wontSend}</p>{sendIt}</> : sendIt}>
       <label className="v-sr-only" htmlFor="pl-idea-text">{S.title}</label>
       <div className="pl-textbox"><textarea id="pl-idea-text" ref={boxRef} className="pl-textarea pl-idea-text" rows={5} maxLength={1000} value={text} placeholder={S.placeholder} onChange={(e) => { setText(e.target.value.slice(0, 1000)); if (error) setError(''); }} /></div>
       <div className="pl-chips" role="radiogroup" aria-label={S.what} onKeyDown={radioKeys}>
@@ -85,7 +84,7 @@ export function IdeaSheet({ onSend, onClose, onPhotos = null, draft = null, onDr
           ))}
         </div>
       )}
-      {(cloudinaryEnabled || onPhotos) && photos.length < PHOTO_MAX && (
+      {!practice && (cloudinaryEnabled || onPhotos) && photos.length < PHOTO_MAX && (
         <button type="button" className="pl-btn pl-btn--secondary pl-addphotos" onClick={() => (onPhotos ? onPhotos() : fileRef.current?.click())} disabled={uploading} aria-busy={uploading ? 'true' : undefined}>
           <Camera01 width={16} height={16} aria-hidden="true" />{uploading ? I.uploading : S.addPhotos}
         </button>

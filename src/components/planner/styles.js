@@ -64,6 +64,9 @@ export const plannerStyles = `
   .pl-media--empty { display: flex; align-items: center; justify-content: center; }
   .pl-media-empty { display: flex; flex-direction: column; align-items: center; gap: var(--v-space-2); padding: var(--v-space-3); color: var(--v-text-2); text-align: center; }
   .pl-media-text { font-size: var(--v-text-sm); line-height: var(--v-lh-sm); }
+  .pl-shape { background: var(--v-surface-2); }
+  .pl-shape svg { display: block; width: 100%; height: 100%; fill: var(--v-border); }
+  .pl-shape-line { fill: var(--v-border-strong); }
   .pl-media-play { position: absolute; right: var(--v-space-1); top: var(--v-space-1); display: inline-flex; padding: var(--v-space-1); border-radius: var(--v-radius-pill); background: var(--v-overlay); color: var(--v-text); }
   /* Carousel posts (carousel job): the cover's stack and count on a thumbnail, and the carousel itself on native scroll snap. */
   .pl-media-stack { position: absolute; right: var(--v-space-1); top: var(--v-space-1); display: inline-flex; align-items: center; gap: 2px; padding: 2px var(--v-space-1); border-radius: var(--v-radius-pill); background: var(--v-overlay); color: var(--v-text); font-size: var(--v-text-xs); font-weight: var(--v-weight-semibold); line-height: 1.2; }
