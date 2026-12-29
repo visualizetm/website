@@ -4,7 +4,7 @@
  *   1. LogoSpinner: the computed animation turns the icon once every 1.1 s, linear; under prefers-reduced-motion
  *      it does not rotate (a still icon with an opacity pulse); the parser painted splash is in the built
  *      dist/index.html, is there before any JS runs, and is gone after mount; Home's layout shift is 0.
- *   2. Every logo on Home, /start, a planner page, the admin login, and the admin sidebar open and collapsed, at 390
+ *   2. Every logo on Home, /start, the client app's door, the admin login, and the admin sidebar open and collapsed, at 390
  *      and 1280: its box is at least the brand minimum, it is not stretched (ratio within 1 percent of the file's),
  *      its letters have 4.5:1 against the ground it sits on, and half the V cap height of clear space around it
  *      holds no other text, image or control.
@@ -100,7 +100,7 @@ const measure = (RATIOS) => {
 const targets = [
   { id: 'home', path: '/', session: false },
   { id: 'start', path: '/start', session: false },
-  { id: 'planner', path: '/planner/plnrTESTtoken0123456789abcdEF', session: false },
+  { id: 'client-app-door', path: '/app', session: false }, // the client app's own logo is on its sign in; an old /planner/<token> link opens this same card
   { id: 'admin-login', path: '/admin', session: false },
   { id: 'admin-sidebar-open', path: '/admin', session: true, widths: [1280] },
   { id: 'admin-sidebar-collapsed', path: '/admin', session: true, collapsed: true, widths: [1280] },

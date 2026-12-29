@@ -10,6 +10,7 @@
 import http from 'node:http';
 import { computeAnalytics } from '../src/lib/analytics.js';
 import { REVIEW_TOKEN, REVIEW_RESOLVE, PORTAL_TOKEN, PORTAL_RESOLVE } from './audit-fixtures.mjs';
+import { SAMPLE_TOKENS, sampleAnswer, samplePicture } from './sample-answers.mjs';
 import { gzipSync } from 'node:zlib';
 import { readFileSync, existsSync, statSync } from 'node:fs';
 import { join, extname, resolve } from 'node:path';
@@ -43,6 +44,10 @@ const DOCS_STORE = docsStore();
 let currentBody = '';
 function api(req, res, url) {
   const p = url.pathname; const m = req.method;
+  /* The client app, signed in: a request that carries a sample client's cookie is answered by the real handlers over that account
+     (scripts/sample-answers.mjs), so Lighthouse measures the pages a client opens. */
+  const as = SAMPLE_TOKENS[(/(?:^|;\s*)vz_client=([^;]+)/.exec(req.headers.cookie || '') || [])[1]];
+  if (as && /^\/api\/(app\/|portal$|planner$)/.test(p)) return sampleAnswer({ as, method: m, path: p + url.search, body: currentBody }).then((a) => setTimeout(() => send(res, a.status, a.body, a.contentType, a.headers), m === 'GET' ? DELAY : 0), () => json(res, { error: 'the sample accounts did not answer' }, 500));
   const get = (name) => setTimeout(() => json(res, PAYLOADS[name]()), m === 'GET' ? DELAY : 0);
   if (p === '/api/admin/session') return json(res, { authed: true });
   if (p === '/api/admin/login' || p === '/api/admin/logout') return json(res, { ok: true });
@@ -113,6 +118,7 @@ const server = http.createServer((req, res) => {
     const chunks = []; req.on('data', (c) => chunks.push(c)); req.on('end', () => { currentBody = Buffer.concat(chunks).toString('utf8'); api(req, res, url); });
     return;
   }
+  const pic = samplePicture(url.pathname); if (pic) return send(res, 200, pic.body, pic.contentType); // a picture the sample accounts name
   let file = join(DIST, decodeURIComponent(url.pathname));
   if (!existsSync(file) || statSync(file).isDirectory()) file = join(DIST, 'index.html');
   const ext = extname(file);
