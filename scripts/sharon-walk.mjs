@@ -251,7 +251,8 @@ for (const width of [390, 1440]) {
     await p.waitForTimeout(900);
     const box = await full.first().boundingBox().catch(() => null);
     const vh = await p.evaluate(() => window.innerHeight);
-    ok(new URL(p.url()).pathname === `/app/b/${TRUCK}/forms/${bq?.id}` && !!box && box.y >= -2 && box.y < vh * 0.6 && /0 of 12 answered/.test(await text(full.locator('.fm-head'))), `a tap opens the form in her trucking business, from its top, 0 of 12 answered (${new URL(p.url()).pathname}, top at ${box ? Math.round(box.y) : 'none'} of ${vh}; ${(await text(full.locator('.fm-head'))).replace(/\s+/g, ' ')})`);
+    const named = await full.getByLabel(/^Business name/).first().inputValue().catch(() => '');
+    ok(new URL(p.url()).pathname === `/app/b/${TRUCK}/forms/${bq?.id}` && !!box && box.y >= -2 && box.y < vh * 0.6 && /1 of 12 answered/.test(await text(full.locator('.fm-head'))) && named === "Sharon's trucking business", `a tap opens the form in her trucking business, from its top, 1 of 12 answered: its first box holds the name on file, ${named} (${new URL(p.url()).pathname}, top at ${box ? Math.round(box.y) : 'none'} of ${vh}; ${(await text(full.locator('.fm-head'))).replace(/\s+/g, ' ')})`);
     ok((await text(full.locator('#fm-title'))) === 'Business questions', 'and its title is Business questions');
     await p.getByRole('button', { name: 'Back', exact: true }).first().click().catch(() => {});
     await p.locator('[data-page="needs"]').waitFor({ timeout: 6000 }).catch(() => {});
