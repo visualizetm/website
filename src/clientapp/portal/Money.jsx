@@ -70,7 +70,7 @@ function Owed({ lead, today, soFar = '' }) {
       <BigMoney text={lead.amountText} data-amount="due" />
       <p className="pa-line">{mine?.title ? `${lead.what}. ${head}.` : lead.what}</p>
       {canPay && <Button size="lg" full variant={mayPrimary ? 'primary' : 'secondary'} icon="CreditCard01" onClick={() => openSheet('pay', lead.row ? { invoice: lead.row } : undefined)}>{P.pay(lead.amountText)}</Button>}
-      {soFar && <p className="pa-line pa-num" data-amount="so-far">{soFar}</p>}
+      {soFar && <p className="pa-line" data-amount="so-far">{soFar}</p>}
     </Card>
   );
 }
@@ -85,7 +85,7 @@ function Clear({ later, plan, soFar = '' }) {
         <div>
           <h2 className="pa-cu-t" id="pa-clear-h">{P.clear}</h2>
           {amount && <p className="pa-line">{P.nextOne(amount, dayWords(later?.due || plan?.nextDue))}</p>}
-          {soFar && <p className="pa-line pa-num">{soFar}</p>}
+          {soFar && <p className="pa-line">{soFar}</p>}
           {later && <QuietLink onClick={() => openSheet('pay')}>{P.payEarly}</QuietLink>}
         </div>
       </div>
@@ -112,7 +112,7 @@ function Paid({ inv, rows }) {
   const sorted = rows.map((r, i) => ({ r, i })).sort((a, b) => String(b.r.paidAt || '').localeCompare(String(a.r.paidAt || '')) || b.i - a.i).map(x => x.r);
   return (
     <Section id="paid" title={P.paid} mod="invoices">
-      <p className="pa-line pa-num" data-amount="paid">{P.paidOf(inv.paidText, inv.totalText)}. {inv.line}</p>
+      <p className="pa-line" data-amount="paid">{P.paidOf(inv.paidText, inv.totalText)}. {inv.line}</p>
       <ul className="pa-list">
         {(all ? sorted : sorted.slice(0, NEWEST)).map(r => (
           <li key={r.id} className="pa-inv" data-status="paid">
@@ -137,7 +137,7 @@ function Plan({ plan, today, later = null }) {
   return (
     <Section id="plan" title={P.plan} mod="plan" action={<span className="pa-row-line pa-num">{P.planPaid(paid, dots.length)}</span>}>
       <SegBar segments={dots.map((d, i) => ({ id: `p${i}`, state: d === 'paid' ? 'done' : i === paid ? 'now' : 'next' }))} />
-      {next && <p className="pa-say pa-num">{next}</p>}
+      {next && <p className="pa-say">{next}</p>}
       {plan.line && <p className="pa-line">{plan.line}</p>}
       {later && <QuietLink onClick={() => openSheet('pay')}>{P.payEarly}</QuietLink>}
     </Section>
@@ -152,7 +152,7 @@ function AfterPlans({ plans }) {
       <ul className="pa-list">
         {plans.map(r => (
           <li key={r.id} className="pa-plan" data-plan={r.id}>
-            <span className="pa-row-text"><span className="pa-row-title">{r.label}: <span className="pa-num">{money(r.price)}</span> {P.aMonth}</span><span className="pa-row-line">{r.included.join(', ')}</span></span>
+            <span className="pa-row-text"><span className="pa-row-title">{r.label}: {money(r.price)} {P.aMonth}</span><span className="pa-row-line">{r.included.join(', ')}</span></span>
             <Button size="md" variant="secondary" onClick={() => openSheet('message', { text: C.askAbout(r.label) })}>{P.ask}</Button>
           </li>
         ))}
@@ -194,7 +194,7 @@ export default function Money({ only = null }) {
       {show('invoices') && inv && paidRows.length > 0 && <Paid inv={inv} rows={paidRows} />}
       {show('retainer') && active && (
         <Section id="after" title={P.monthly} mod="retainer">
-          <p className="pa-pj-name pa-num">{active.name}: {active.priceText}</p>
+          <p className="pa-pj-name">{active.name}: {active.priceText}</p>
           {retainerLine(active) && <p className="pa-line">{retainerLine(active)}</p>}
         </Section>
       )}

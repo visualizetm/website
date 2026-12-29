@@ -127,7 +127,7 @@ function Cards({ only, list = null }) {
       {!only && <YourRequests list={list} />}
       {only && show('revisions') && rev && (
         <Section id="rev" title={P.roundsTitle} mod="revisions">
-          <p className="pa-pj-name pa-num">{roundOf(rev)}</p>
+          <p className="pa-pj-name">{roundOf(rev)}</p>
           <p className="pa-line">{[C.roundExplain, leftWords(rev)].filter(Boolean).join(' ')}</p>
           {lastWords(rev) && <p className="pa-line pa-warn">{lastWords(rev)}</p>}
         </Section>
