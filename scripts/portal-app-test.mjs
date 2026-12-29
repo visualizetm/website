@@ -615,6 +615,16 @@ console.log('22. The screens themselves, run in node (scripts/hook-run.mjs): wha
   /* Work they sent back stands beside their other requests, so it says I have it like they do; an old one says nothing it does not know. */
   const now = Date.parse('2026-12-28T12:00:00Z'); const back = (days) => F.requestRows({ approvals: [{ id: 'a', label: 'Business card', status: 'changes', said: 'Bigger number', at: new Date(now - days * 864e5).toISOString() }], now });
   eq([back(1).open.map(r => r.pill), back(20).done.map(r => r.pill)], [['I have it'], ['']], 'an approval they sent back carries I have it for two weeks');
+  eq([F.requestRows({ approvals: [{ id: 'a', label: 'Home', status: 'changes', said: 'Softer, like lavender?', at: new Date(now).toISOString() }], now }).open[0].line], ['You asked for changes: Softer, like lavender? Dec 28'], 'and their own question mark ends it, with no comma after');
+  /* One change asked for on their site is a line on their record and a request of mine: they see it once. */
+  const at = new Date(now).toISOString(); const site = [{ id: 'sc1', text: 'Make the blue darker', at, image: false, done: false }, { id: 'sc0', text: 'An older one', at, image: true, done: true }];
+  const mine = (o = {}) => ({ id: 'r1', responseId: 'x', formTitle: 'Ask for a change', title: 'Make the blue darker', page: '', files: [], status: 'new', createdAt: at, updatedAt: at, ...o });
+  const both = F.requestRows({ requests: [mine()], siteChanges: site, now });
+  eq([both.open.map(r => [r.title, r.line, r.pill, r.kind]), both.done.map(r => r.title)], [[['Make the blue darker', 'Your website, Dec 28', 'I have it', 'form']], ['An older one']], 'a change on their site is one row, in its own words, and one with no request of mine still shows');
+  eq(F.requestRows({ requests: [mine({ status: 'need_info', question: 'Which blue?' })], siteChanges: site, now }).open.map(r => [r.status, r.question]), [['need_info', 'Which blue?']], 'and my question about it is on that row');
+  eq(F.requestRows({ requests: [], siteChanges: site, now }).open.map(r => r.line), ['Your website, Dec 28'], 'when my requests could not be read, their own line stands');
+  eq(F.requestRows({ requests: [mine({ formTitle: 'Your feedback' })], siteChanges: site, now }).open.length, 2, 'the same words sent through a form are another ask');
+  ok(/formTitle: 'Ask for a change'/.test(fs.readFileSync(path.join(ROOT, 'api/_lib/forms.js'), 'utf8')), 'the door names a site change the way the page looks for it');
   delete globalThis.__stub;
 }
 

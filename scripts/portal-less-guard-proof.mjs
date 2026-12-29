@@ -5,7 +5,8 @@
  * FAILS. A cut whose source is not found is itself a failure, so a renamed guard cannot make this pass quietly.
  *   fourth-card   a fourth card on Home: the cap of three taken out, so the posts stay beside the project, the call and the payment
  *   late-first    an approval above an overdue payment: the one order puts a look before what is late (in the file and its mirror)
- *   node scripts/portal-less-guard-proof.mjs           both, in New York and in Tokyo as the test itself runs
+ *   asked-twice   a change asked for on their site listed twice: the line on the record beside the request that is the same ask
+ *   node scripts/portal-less-guard-proof.mjs           all, in New York and in Tokyo as the test itself runs
  *   GUARD_ONLY=late-first node scripts/portal-less-guard-proof.mjs */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -18,6 +19,7 @@ const ORDER = "(it.kind === 'review' ? 4 : it.pastDue ? 0 :"; const LOOK_FIRST =
 const CUTS = {
   'fourth-card': { what: 'a fourth card on Home', flag: /all four true: three, and the posts are the one that goes/, edits: [[APP, "return out.length > 3 ? out.filter(x => x.id !== 'posts') : out;", 'return out;']] },
   'late-first': { what: 'an approval above an overdue payment', flag: /an overdue payment is above an approval, even one sent first/, edits: ['src/shared/portalNeeds.js', 'api/_lib/portalNeeds.js'].map(f => [f, ORDER, LOOK_FIRST]) },
+  'asked-twice': { what: 'a change on their site listed twice', flag: /a change on their site is one row/, edits: [['src/clientapp/forms/YourRequests.jsx', 'siteChanges.filter(s => !asked.has(String(s.text).trim()))', 'siteChanges']] },
 };
 
 const only = (process.env.GUARD_ONLY || '').split(',').map(s => s.trim()).filter(Boolean);

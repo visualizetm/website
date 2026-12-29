@@ -74,12 +74,17 @@ function Request({ q, onChanged, primary }) {
 }
 
 const stampOf = (v) => Date.parse(v || '') || 0;
+const join = (...parts) => parts.filter(Boolean).reduce((a, b) => `${a}${/[.?!]$/.test(a) ? '' : ','} ${b}`);
+/* A change asked for on their site is kept twice, as a line on their record and as a request of mine (portalChangeRow names it so).
+ * It is one thing to them: my request stands, since only it can carry a question, in the site change's own words. */
+const SITE_ASK = 'Ask for a change';
 /** Every row of Your requests in one shape, in reading order: { open, done }. */
 export function requestRows({ requests = [], siteChanges = [], approvals = [], now = Date.now() } = {}) {
+  const asked = new Set(requests.filter(q => q.formTitle === SITE_ASK).map(q => String(q.title).trim()));
   const rows = [
-    ...requests.map(q => ({ ...q, kind: 'form', line: [q.page, q.formTitle, shortDay(q.createdAt)].filter(Boolean).join(', '), pill: P.reqStatus[q.status] || P.reqStatus.new, sort: stampOf(q.updatedAt || q.createdAt) })),
-    ...siteChanges.map(s => ({ id: s.id, kind: 'site', title: s.text, status: s.done ? 'done' : 'new', line: P.siteAsk(shortDay(s.at), !!s.image), pill: s.done ? P.reqStatus.done : P.siteOpen, sort: stampOf(s.at) })),
-    ...approvals.map(a => ({ a, fresh: now - stampOf(a.at) < SENT_BACK_FRESH })).map(({ a, fresh }) => ({ id: a.id, kind: 'approval', title: a.label, status: fresh ? 'working' : 'done', line: [P.sentBack(a.said), shortDay(a.at)].filter(Boolean).join(', '), pill: fresh ? P.reqStatus.new : '', sort: stampOf(a.at) })),
+    ...requests.map(q => ({ ...q, kind: 'form', line: q.formTitle === SITE_ASK ? P.siteAsk(shortDay(q.createdAt), !!q.files?.length) : [q.page, q.formTitle, shortDay(q.createdAt)].filter(Boolean).join(', '), pill: P.reqStatus[q.status] || P.reqStatus.new, sort: stampOf(q.updatedAt || q.createdAt) })),
+    ...siteChanges.filter(s => !asked.has(String(s.text).trim())).map(s => ({ id: s.id, kind: 'site', title: s.text, status: s.done ? 'done' : 'new', line: P.siteAsk(shortDay(s.at), !!s.image), pill: s.done ? P.reqStatus.done : P.siteOpen, sort: stampOf(s.at) })),
+    ...approvals.map(a => ({ a, fresh: now - stampOf(a.at) < SENT_BACK_FRESH })).map(({ a, fresh }) => ({ id: a.id, kind: 'approval', title: a.label, status: fresh ? 'working' : 'done', line: join(P.sentBack(a.said), shortDay(a.at)), pill: fresh ? P.reqStatus.new : '', sort: stampOf(a.at) })),
   ].sort((a, b) => (RANK[a.status] ?? 1) - (RANK[b.status] ?? 1) || b.sort - a.sort);
   return { open: rows.filter(q => q.status !== 'done'), done: rows.filter(q => q.status === 'done') };
 }
