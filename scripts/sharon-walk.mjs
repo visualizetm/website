@@ -251,7 +251,7 @@ for (const width of [390, 1440]) {
     await p.waitForTimeout(900);
     const box = await full.first().boundingBox().catch(() => null);
     const vh = await p.evaluate(() => window.innerHeight);
-    ok(new URL(p.url()).pathname === `/app/b/${TRUCK}/forms/${bq?.id}` && !!box && box.y >= -2 && box.y < vh * 0.6 && /0 of 12 answered/.test(await text(full.locator('.fm-head'))), `a tap opens the form in her trucking business, from its top, 0 of 12 answered (${new URL(p.url()).pathname}, top at ${box ? Math.round(box.y) : 'none'} of ${vh})`);
+    ok(new URL(p.url()).pathname === `/app/b/${TRUCK}/forms/${bq?.id}` && !!box && box.y >= -2 && box.y < vh * 0.6 && /0 of 12 answered/.test(await text(full.locator('.fm-head'))), `a tap opens the form in her trucking business, from its top, 0 of 12 answered (${new URL(p.url()).pathname}, top at ${box ? Math.round(box.y) : 'none'} of ${vh}; ${(await text(full.locator('.fm-head'))).replace(/\s+/g, ' ')})`);
     ok((await text(full.locator('#fm-title'))) === 'Business questions', 'and its title is Business questions');
     await p.getByRole('button', { name: 'Back', exact: true }).first().click().catch(() => {});
     await p.locator('[data-page="needs"]').waitFor({ timeout: 6000 }).catch(() => {});
@@ -426,7 +426,7 @@ for (const width of [390, 1440]) {
     await p.locator('[data-page="needs"]').waitFor({ timeout: 10000 }).catch(() => {});
     await p.waitForTimeout(900);
     const needLine = (await text(needRow(p))).replace(/\s+/g, ' ');
-    ok(/Business questions.{0,80}3 of 12 answered/.test(needLine), `Main's Needs you now says 3 of 12 answered (${needLine})`);
+    ok(/Finish your business questions.{0,80}3 of 12 answered/.test(needLine), `Main's Needs you now says 3 of 12 answered (${needLine})`);
     await go(p, `/app/b/${TRUCK}`);
     const backRow = await openRow(p, bq?.id);
     ok(/3 of 12 answered/.test(backRow) && /Continue/.test(backRow), `its row says so too, with Continue (${backRow})`);
@@ -493,7 +493,7 @@ for (const width of [390, 1440]) {
   await reviewRow.first().click().catch(() => {});
   const review = p.locator('[data-page="review"]');
   await review.waitFor({ timeout: 6000 }).catch(() => {});
-  ok(await count(review.getByRole('radio')) === 5 && await count(review.getByRole('button', { name: 'Send review' })) === 1, 'its screen: five stars and Send review');
+  ok(await count(review.getByRole('radio')) === 5 && await count(review.getByRole('button', { name: 'Send my review' })) === 1, 'its screen: five stars and Send my review');
   await shot(p, 'review-ask', width);
   await go(p, `/app/b/${HOME}/tasks`);
   await needsPage.waitFor({ timeout: 8000 }).catch(() => {});

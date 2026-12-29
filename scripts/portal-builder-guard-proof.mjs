@@ -97,6 +97,8 @@ const PURE = {
   'no-card-twice': [RULE, 'if (seen.has(key)) return false;', '', 'draws once on a tab'],
   'one-call-card': [RULE, 'if (isCallBlock(b)) return b === call;', 'if (isCallBlock(b)) return true;', 'are one card'],
   'task-not-twice': [RULE, 't.done || !above.has(String(t.itemId))', 'true', 'is in Needs you, not in their list too'],
+  'shown-not-counted': [RULE, 'i === 0 || !shown(n)', 'true', 'are not counted again'],
+  'main-counts-all': [RULE, '!n.biz && list.some', 'list.some', 'All businesses keeps every one'],
   'tip-not-done': [['src/clientapp/portal/tipRule.js'], "if (held === '1' || done) return false;", "if (held === '1') return false;", 'never one they have done'],
   'tip-one-a-day': [['src/clientapp/portal/tipRule.js'], " || lastNew !== today;", ' || true;', 'waits for another day'],
 };
