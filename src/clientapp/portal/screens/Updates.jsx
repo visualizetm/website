@@ -2,17 +2,19 @@ import { Card } from '../../../ui';
 import { COPY } from '../../../shared/copy';
 import { shortDate } from '../../../lib/portalApp';
 import { usePortal, EmptyLine } from '../parts';
+import { PartFailed } from '../NextThing';
 
-/* Latest from me (/updates, over Home). First version: every line of today's From Rob, newest first, as the door sent it. */
-const C = COPY.clientApp.portal;
+/* Latest from me (/updates, over Home): everything I wrote or did that they should know, newest first, as the door sent it. */
+const C = COPY.clientApp.now;
 export default function Updates() {
-  const { byId } = usePortal();
+  const { byId, data } = usePortal();
   const feed = Array.isArray(byId.home?.feed) ? byId.home.feed : [];
+  if (!byId.home && data && !data.account) return <PartFailed />;
   return (
-    <Card className="pa-sec" data-section="feed">
+    <Card as="section" className="pa-sec hm-t" aria-label={C.everything} data-section="feed">
       {feed.length
         ? <ul className="pa-feed">{feed.map(e => <li key={e.id} className="pa-feed-i"><span className="pa-dot" aria-hidden="true" /><span className="pa-feed-text">{e.text}</span><span className="pa-feed-at">{shortDate(e.at)}</span></li>)}</ul>
-        : <EmptyLine icon="MessageCircle01" line={C.feedEmpty} />}
+        : <EmptyLine icon="MessageCircle01" line={C.noUpdates} />}
     </Card>
   );
 }

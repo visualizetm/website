@@ -773,6 +773,38 @@ export const COPY = {
     },
     /* Portal next: Home and the screens that open over it. */
     now: {
+      nextThing: 'The next thing', nextForYou: 'Next for you', pastDue: 'Past due',
+      caughtUp: "You're all caught up", caughtUpLabel: 'All caught up', willShow: "I'll put it here when I need something.",
+      yourTasks: 'Your tasks', ownList: 'Your own list. Only you tick these.', tasksLeft: (n) => (n > 0 ? `${n} left` : 'All done'), addOne: 'Add one',
+      atAGlance: 'At a glance', openCall: 'Open our call',
+      latest: 'Latest from me', seeAll: 'See all', everything: 'Everything from me', noUpdates: "Nothing new from me yet. I'll post here as things move.",
+      partFailed: "This part didn't load. Everything else is fine.", tryAgain: 'Try again',
+      backHome: 'Back to Home',
+      /* The Approve screen. */
+      side: 'Which side', front: 'Front', backSide: 'Back', openArtwork: 'Open the artwork', newTab: 'Opens in a new tab', artwork: (name, side) => `${name}${side ? `, ${side}` : ''}`,
+      askChange: 'Ask for a change', approve: 'Approve', approveBar: 'Your answer',
+      finalBody: 'This one is final: once it goes, I start on it.', yesApprove: 'Yes, approve it', notYet: 'Not yet',
+      approved: "Approved. I'll take it from here.",
+      changeSent: 'Sent. I make the change next.', changeSentLine: 'The new version comes back here for your yes.',
+      alreadyApproved: 'You approved this one already.', alreadyChange: "You asked for a change on this one. The new version comes back here for your yes.", noApproval: "There's nothing to approve here right now.",
+      tooManyAnswers: 'That is a lot of answers. Give it an hour.', failed: 'That did not go through. Try again.',
+      /* A task from me. */
+      openLink: 'Open the link', messageAbout: 'Message me about this', about: (t) => `About "${t}": `, didThis: 'I did this',
+      gotIt: (first) => (first ? `Got it. Thank you, ${first}.` : 'Got it. Thank you.'), takeIt: 'I take it from here.',
+      taskDone: 'You did this one already. Thank you.', noTask: "There's nothing to do here right now.", tooManyTicks: 'That is a lot of ticks. Give it a minute.',
+      /* The Done screen and the one time it asks about pings. */
+      done: 'Done', paid: (first) => (first ? `Paid. Thank you, ${first}.` : 'Paid. Thank you.'),
+      ping: 'Want a ping when the next one is ready?', pingOn: 'Turn on alerts', pingNo: 'Not now', pingIos: 'On an iPhone, pings need the app on your Home Screen first.', pingOk: 'Got it',
+      /* Our call. */
+      ourCall: 'Our next call', joinSoon: 'Join opens 10 minutes before.', addCalendar: 'Add to calendar', calendarAdded: 'Added to your calendar.',
+      joinCall: 'Join the call', noCall: 'No call booked yet.', askTimeLine: "Pick a time that works. I confirm it, then Google emails you the invite.", askThis: 'Ask for this time',
+      asked: (when) => `You asked for ${when}. I'll confirm it, then Google emails you the invite.`, timeGone: 'That time just went. Pick another.',
+      noTimes: 'No open times this week.', noTimesLine: "Message me and I'll find one.", timesFailed: 'I could not load my open times.', timesFailedLine: 'Check your connection and try again.',
+      openTimes: 'Open times', bookingPage: 'Open my booking page',
+      /* The sheets. */
+      readEvery: 'I read every one myself', sent: 'Sent. I read every one.', changeFollow: 'Sent. Follow it on the Project page.', hintOf: (n, max) => `${n} of ${max}.`, tooLong: (n) => `${n} letter${n === 1 ? '' : 's'} too long for this one. Shorten it a little.`,
+      noPay: 'No way to pay here yet.', noPayLine: "Message me and I'll send you a link.",
+      addedForMe: 'Added. It is on my list.', taskHelp: 'I see the ones for me on my list.', workingOn: "What I'm working on",
     },
 
     /* Portal next: Project, Money, Files, You and what You opens. */
