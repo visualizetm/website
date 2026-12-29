@@ -1,16 +1,19 @@
 import { useId, useState } from 'react';
-import { Button, ConfirmDialog, SegmentedControl, ProgressBar, Icon } from '../../ui';
+import { Button, Icon } from '../../ui';
 import { safeHref } from '../../lib/safeUrl';
 import { COPY } from '../../shared/copy';
-import { projectBar, stagePanel, doneLine, isImageUrl, shortDate } from '../../lib/portalApp';
+import { projectBar, stagePanel, doneLine } from '../../lib/portalApp';
 import { usePortal, Section, RowLink, TabEmpty, SegBar } from './parts';
-import YourRequests from '../forms/YourRequests';
+import { FoldCard, hasBlock, shortDay } from './pageParts';
+import { useFormsList } from '../forms/formsData';
+import YourRequests, { ThingsYouApproved, YourAnswers } from '../forms/YourRequests';
 
-/* Project (portal revamp 2): cards on the dashboard look. Needs your OK (the real artwork, Front and Back when there are two,
- * Approve behind its confirm and Ask for a change, both through the door's approve action), Where we are, Revisions, What you
- * get, Your website, Concepts and Answered. Every card is a title and its content; none opens a page, so none carries an arrow. */
+/* Project (portal next, SPEC 6): where we are and what happens next, then Your requests, What you get, Your website, Concepts and
+ * their page on my site, and, closed, Things you approved and Your answers. What waits for their yes is not here: it is the next
+ * thing on Home and its own screen (/approve/<id>). A block on a page I built draws one card of these through `only`. */
 const C = COPY.clientApp.portal;
-const P = COPY.clientApp.progress;
+const G = COPY.clientApp.progress;
+const P = COPY.clientApp.pages;
 
 /** The stages in words and for the bar: a project standing on its last stage (delivered) is finished, so every segment reads
  *  done and the count is m of m. Otherwise the bar's own states. */
@@ -19,176 +22,155 @@ function stageCount(bar) {
   const finished = segs.length > 1 && bar.at === segs.length - 1;
   return { segments: finished ? segs.map(s => ({ ...s, state: 'done' })) : segs, done: finished ? segs.length : segs.filter(s => s.state === 'done').length, of: segs.length };
 }
+/** "Round 1 of 2" once a round is used, "2 rounds of changes" before, '' without rounds. */
+const roundOf = (rev) => { const used = Number(rev?.used) || 0; const max = Number(rev?.max) || 0; return !(max > 0) ? '' : used > 0 ? P.round(Math.min(used, max), max) : P.rounds(max); };
 
-/* Where we are: the segmented bar (decorative, the same said in words beside it), "n of m done", then one chip per stage. A chip
- * opens one panel under the chips with Rob's line for that stage and its own stamped date (stagePanel); a stage with no stamp shows
- * no date, never an invented one; a second tap closes it. StageProgress is drawn from a plain project { name, line?, stages, stage }
- * (stage the stage id), so a projects block on a layout draws exactly what this tab draws (preview exact job). `head` false leaves
- * out the name, the bar and the count when the row above already shows them. */
-export function StageProgress({ p, head = true }) {
+/* Where we are: the segmented bar (decorative, the same said in words under it), "n of m done", then one chip per stage. A chip
+ * opens one panel under the chips with my line for that stage and its own stamped date (stagePanel); a stage with no stamp shows
+ * no date, never an invented one; a second tap closes it. Last, what happens next: the stage after this one, in its own line, left
+ * out when the door sends none. StageProgress is drawn from a plain project { name, line?, stages, stage, next? } (stage the stage
+ * id), so a projects block on a layout draws exactly what this page draws. `head` false leaves out the name, the bar and the count
+ * when the row above already shows them; `rev` (the revisions card) says the round under the name in place of the project's line. */
+export function StageProgress({ p, head = true, rev = null }) {
   const [open, setOpen] = useState('');
   const panelId = useId();
   const bar = projectBar(p);
   if (!bar) return null;
   const panel = open ? stagePanel(p, open) : null;
   const n = stageCount(bar);
+  const line = roundOf(rev) || p.line;
+  const next = p.next?.line || p.next?.label || '';
   return (
     <div className="pa-pj">
       {head && (
         <div className="pa-pj-head">
           <p className="pa-pj-name">{p.name}</p>
-          {p.line && <p className="pa-line">{p.line}</p>}
+          {line && <p className="pa-line">{line}</p>}
+          {rev?.last && rev.line && <p className="pa-line pa-warn">{rev.line}</p>}
         </div>
       )}
       {head && (
         <div className="pa-pj-bar">
           <SegBar segments={n.segments} />
-          <p className="pa-pj-meta"><span>{P.now(bar.now)}</span><span className="pa-num">{n.done} of {n.of} done</span></p>
+          <p className="pa-pj-meta"><span>{G.now(bar.now)}</span><span className="pa-num">{n.done} of {n.of} done</span></p>
         </div>
       )}
-      <ul className="pa-prog" aria-label={P.stages}>
+      <ul className="pa-prog" aria-label={G.stages}>
         {bar.segments.map(s => (
           <li key={s.id}>
             <button type="button" data-stage={s.id} className={`pa-prog-stage is-${s.state}${open === s.id ? ' is-open' : ''}`} aria-expanded={open === s.id} aria-controls={panelId}
               aria-current={s.state === 'now' ? 'step' : undefined} onClick={() => setOpen(o => (o === s.id ? '' : s.id))}>
               <span className="pa-prog-dot" aria-hidden="true">{s.state === 'done' && <Icon icon="Check" size={12} />}</span>
               <span className="pa-prog-label">{s.label}</span>
-              <span className="pa-prog-state v-sr-only">, {P.state[s.state]}</span>
+              <span className="pa-prog-state v-sr-only">, {G.state[s.state]}</span>
             </button>
           </li>
         ))}
       </ul>
-      <div id={panelId} className="pa-prog-panel" data-portal={panel ? 'stage-panel' : undefined} role="region" aria-label={panel ? panel.label : P.stages} hidden={!panel}>
+      <div id={panelId} className="pa-prog-panel" data-portal={panel ? 'stage-panel' : undefined} role="region" aria-label={panel ? panel.label : G.stages} hidden={!panel}>
         {panel && (
           <>
-            <p className="pa-prog-panel-h">{panel.label}<span className="pa-prog-panel-state"> {P.state[panel.state]}</span></p>
+            <p className="pa-prog-panel-h">{panel.label}<span className="pa-prog-panel-state"> {G.state[panel.state]}</span></p>
             {panel.text && <p className="pa-line pa-pre">{panel.text}</p>}
-            {panel.at && shortDate(panel.at) && <p className="pa-row-line"><time dateTime={panel.at}>{P.on(shortDate(panel.at))}</time></p>}
+            {panel.id === 'revisions' && <p className="pa-line">{C.roundExplain}</p>}
+            {panel.at && shortDay(panel.at) && <p className="pa-row-line"><time dateTime={panel.at}>{G.on(shortDay(panel.at))}</time></p>}
           </>
         )}
       </div>
+      {head && next && <div className="pa-nexthap" data-next={p.next.id}><span className="pa-nexthap-k">{P.next}</span><p className="pa-say">{next}</p></div>}
     </div>
   );
 }
 
-function Approval({ a }) {
-  const { post, toast, reload, openSheet } = usePortal();
-  const [side, setSide] = useState('front');
-  const [asking, setAsking] = useState(false);
-  const front = safeHref(a.url); const back = safeHref(a.back);
-  const shown = side === 'back' && back ? back : front;
-  const approve = async () => {
-    const r = await post({ action: 'approve', id: a.id, decision: 'approved' });
-    if (r.preview) return true; // Rob's preview: post showed its own toast and sent nothing; the dialog closes, nothing moves
-    if (r.ok) { toast.success(`Approved. I'll take it from here.`); reload(); return true; }
-    toast.error(r.status === 429 ? 'That is a lot of answers. Give it an hour.' : r.status === 409 ? 'That one is already answered.' : 'That did not go through. Try again.');
-    return false;
-  };
+/** What waits for their yes, on a page I built that asks for it here: one row each, opening its own screen. */
+function Waiting({ items }) {
+  const { go } = usePortal();
   return (
-    <li className="pa-appr" data-approval={a.id}>
-      <p className="pa-appr-label">{a.label}</p>
-      {shown && isImageUrl(shown) ? (
-        <figure className="pa-art img-fit img-fit--16x10 img-fit--contain"><img src={shown} width="800" height="500" alt={`${a.label}${back ? `, ${side}` : ''}`} loading="lazy" decoding="async" /></figure>
-      ) : front ? <RowLink href={front} className="pa-trow" icon="Image01" title="Open the artwork" line="Opens in a new tab" trailing={<Icon icon="LinkExternal01" size="var(--v-icon-sm)" />} /> : null}
-      {back && isImageUrl(back) && <SegmentedControl label={`${a.label}: which side`} value={side} onChange={setSide} options={[{ id: 'front', label: 'Front' }, { id: 'back', label: 'Back' }]} full />}
-      <div className="pa-actions">
-        <Button icon="Check" onClick={() => setAsking(true)}>Approve</Button>
-        <Button variant="secondary" onClick={() => openSheet('change', { area: `ap:${a.id}` })}>Ask for a change</Button>
-      </div>
-      <ConfirmDialog className="pa-dialog" open={asking} onClose={() => setAsking(false)} onConfirm={async () => { const ok = await approve(); if (ok) setAsking(false); }} title={`Approve ${a.label}?`} body="This one is final: once it goes, I start on it." confirmLabel="Yes, approve it" cancelLabel="Not yet" />
-    </li>
+    <Section id="ok" title={P.approve} count={items.length} mod="approvals">
+      <ul className="pa-list">
+        {items.map(a => <li key={a.id}><RowLink className="pa-trow" icon="Image01" title={a.label} line={shortDay(a.requestedAt) ? P.sentOn(shortDay(a.requestedAt)) : ''} data-approval={a.id} onClick={() => go(`/approve/${a.id}`)} trailing={<Icon icon="ChevronRight" size={18} className="pa-chev" />} /></li>)}
+      </ul>
+    </Section>
   );
 }
 
-/** Revisions: the rounds as the segmented bar (one segment a round) when they fit as segments, else the kit's bar. */
-const ROUND_SEGS = 12;
-function Rounds({ rev }) {
-  const used = Number(rev.used) || 0; const max = Number(rev.max) || 0;
-  const words = `${used} of ${max} rounds used`;
-  return (
-    <>
-      <p className="pa-pj-name pa-num">{words}</p>
-      {max <= ROUND_SEGS
-        ? <SegBar segments={Array.from({ length: max }, (_, i) => ({ id: `r${i}`, state: i < used ? 'done' : 'next' }))} />
-        : <ProgressBar value={Math.min(100, Math.round((used / max) * 100))} label={words} />}
-    </>
-  );
-}
-
-export default function Project({ only = null }) {
-  const { byId, openSheet } = usePortal();
+function Cards({ only, list = null }) {
+  const { byId, data, openSheet } = usePortal();
   const show = (...ids) => !only || ids.some(i => only.includes(i)); // a card block shows one module's section (portal builder)
-  const items = Array.isArray(byId.approvals?.items) ? byId.approvals.items : [];
-  const pending = items.filter(a => a.status === 'pending');
-  const answered = items.filter(a => a.status !== 'pending');
-  const p = byId.progress; const bar = projectBar(p); const rev = byId.revisions;
+  const pending = (Array.isArray(byId.approvals?.items) ? byId.approvals.items : []).filter(a => a.status === 'pending');
+  const p = byId.progress; const bar = projectBar(p); const rev = byId.revisions && Number(byId.revisions.max) > 0 ? byId.revisions : null;
   const dels = Array.isArray(p?.included) ? p.included : [];
   const site = safeHref(p?.site?.url);
-  const recent = Array.isArray(byId.site_changes?.recent) ? byId.site_changes.recent : [];
   const concepts = byId.concepts && safeHref(byId.concepts.url) ? byId.concepts : null;
-  if (!only && !pending.length && !answered.length && !bar && !concepts && !rev) return <div className="pa-stack"><YourRequests /><TabEmpty icon="Briefcase01" title={C.projectEmpty} /></div>;
+  const showcase = safeHref(byId.showcase?.url);
+  /* Request a change is on Your website; with no website it is at the foot of What you get, else of Where we are. */
+  const change = <div className="pa-actions"><Button variant="secondary" onClick={() => openSheet('change', { area: 'else' })}>{P.change}</Button></div>;
+  const siteHere = !!site && (show('site_changes') || (!!only && only.includes('progress') && !hasBlock(data, 'site_changes')));
   return (
-    <div className="pa-stack" data-page="project">
-      {!only && <YourRequests />}
-      {show('approvals') && pending.length > 0 && (
-        <Section id="ok" title="Needs your OK" count={pending.length} mod="approvals">
-          <ul className="pa-list pa-appr-list">{pending.map(a => <Approval key={a.id} a={a} />)}</ul>
-        </Section>
-      )}
+    <>
+      {only && show('approvals') && pending.length > 0 && <Waiting items={pending} />}
       {show('progress') && bar && (
-        <Section id="where" title="Where we are" mod="progress">
-          <StageProgress p={p} />
+        <Section id="where" title={P.where} mod="progress">
+          <StageProgress p={p} rev={rev} />
+          {!site && !dels.length && change}
         </Section>
       )}
-      {show('revisions') && rev && Number(rev.max) > 0 && (
-        <Section id="rev" title="Revisions" mod="revisions">
-          <Rounds rev={rev} />
+      {!only && <YourRequests list={list} />}
+      {only && show('revisions') && rev && (
+        <Section id="rev" title={P.roundsTitle} mod="revisions">
+          <p className="pa-pj-name pa-num">{roundOf(rev)}</p>
           <p className="pa-line">{C.roundExplain}</p>
           {rev.last && rev.line && <p className="pa-line pa-warn">{rev.line}</p>}
         </Section>
       )}
       {show('progress') && dels.length > 0 && (
-        <Section id="get" title="What you get" action={<span className="pa-pj-count pa-num">{doneLine(dels)}</span>}>
-          <ul className="pa-checks">{dels.map((d, i) => <li key={`${d.label}-${i}`} className={`pa-check${d.done ? ' is-done' : ''}`}><span className="pa-check-box" aria-hidden="true">{d.done && <Icon icon="Check" size={14} />}</span><span>{d.label}</span><span className="v-sr-only">{d.done ? ', done' : ', not done yet'}</span></li>)}</ul>
+        <Section id="get" title={P.get} action={<span className="pa-pj-count pa-num">{doneLine(dels)}</span>}>
+          <ul className="pa-checks">{dels.map((d, i) => <li key={`${d.label}-${i}`} className={`pa-check${d.done ? ' is-done' : ''}`}><span className="pa-check-box" aria-hidden="true">{d.done && <Icon icon="Check" size={14} />}</span><span>{d.label}</span><span className="v-sr-only">{d.done ? P.isDone : P.notDone}</span></li>)}</ul>
+          {!site && change}
         </Section>
       )}
-      {show('progress', 'site_changes') && site && (
-        <Section id="site" title="Your website" mod="site_changes">
+      {siteHere && (
+        <Section id="site" title={P.site} mod="site_changes">
           <p className="pa-line pa-url">{site.replace(/^https?:\/\//, '').replace(/\/$/, '')}</p>
           <div className="pa-actions">
-            <Button variant="secondary" href={site} target="_blank" rel="noreferrer" iconEnd="LinkExternal01">Visit site</Button>
-            <Button variant="secondary" onClick={() => openSheet('change', { area: 'website' })}>Request a change</Button>
+            <Button variant="secondary" href={site} target="_blank" rel="noreferrer" iconEnd="LinkExternal01">{P.visit}</Button>
+            <Button variant="secondary" onClick={() => openSheet('change', { area: 'website' })}>{P.change}</Button>
           </div>
-          {recent.length > 0 && (
-            <ul className="pa-list">
-              {recent.map(r => (
-                <li key={r.id} className="pa-row pa-row--static pa-trow">
-                  <span className={`pa-ftile${r.done ? ' is-ok' : ''}`} aria-hidden="true"><Icon icon={r.done ? 'CheckCircle' : 'Globe01'} size={18} /></span>
-                  <span className="pa-row-text"><span className="pa-row-title">{r.text}</span><span className="pa-row-line">{shortDate(r.at)}{r.image ? ', with a picture' : ''}</span></span>
-                  <span className={`pa-tag${r.done ? ' is-done' : ''}`}>{r.done ? 'Done' : 'Open'}</span>
-                </li>
-              ))}
-            </ul>
-          )}
         </Section>
       )}
-      {show('concepts') && concepts && (
-        <Section id="concepts" title="Concepts" mod="concepts">
-          <RowLink href={concepts.url} external={false} className="pa-trow" icon="Palette" title={concepts.name} line={concepts.stateLabel} trailing={<Icon icon="ChevronRight" size="var(--v-icon-sm)" />} />
+      {only && show('concepts') && concepts && (
+        <Section id="concepts" title={P.concepts} mod="concepts">
+          <RowLink href={concepts.url} external={false} className="pa-trow" icon="Palette" title={concepts.name || P.concepts} line={concepts.stateLabel} trailing={<Icon icon="ChevronRight" size={18} className="pa-chev" />} />
         </Section>
       )}
-      {show('approvals') && answered.length > 0 && (
-        <Section id="answered" title="Answered">
+      {!only && (concepts || showcase) && (
+        <FoldCard label={P.more} data-section="concepts">
           <ul className="pa-list">
-            {answered.map(a => (
-              <li key={a.id} className="pa-row pa-row--static pa-trow">
-                <span className={`pa-ftile${a.status === 'approved' ? ' is-ok' : ''}`} aria-hidden="true"><Icon icon={a.status === 'approved' ? 'CheckCircle' : 'MessageTextSquare01'} size={18} /></span>
-                <span className="pa-row-text"><span className="pa-row-title">{a.label}</span><span className="pa-row-line">{a.status === 'approved' ? 'You approved this' : `You asked for changes: ${a.note}`}</span></span>
-              </li>
-            ))}
+            {concepts && <li><RowLink href={concepts.url} external={false} className="pa-trow" icon="Palette" title={P.concepts} line={[concepts.name === P.concepts ? '' : concepts.name, concepts.stateLabel].filter(Boolean).join(', ')} data-ref="concepts" trailing={<Icon icon="ChevronRight" size={18} className="pa-chev" />} /></li>}
+            {showcase && <li><RowLink href={showcase} className="pa-trow" icon="Globe01" title={P.show} line={P.showLine} data-ref="showcase" trailing={<Icon icon="LinkExternal01" size={18} className="pa-chev" />} /></li>}
           </ul>
-        </Section>
+        </FoldCard>
       )}
+    </>
+  );
+}
+
+/** The whole page: one read of the forms door for both Your requests and Your answers. */
+function Page() {
+  const { byId } = usePortal();
+  const list = useFormsList();
+  const bare = !projectBar(byId.progress) && !byId.concepts && !byId.showcase;
+  return (
+    <div className="pa-stack pa-pg pa-pg--full" data-page="project">
+      {bare && <TabEmpty icon="Briefcase01" title={C.projectEmpty} />}
+      <Cards only={null} list={list} />
+      <ThingsYouApproved />
+      <YourAnswers list={list} />
     </div>
   );
+}
+
+export default function Project({ only = null }) {
+  if (!only) return <Page />;
+  return <div className="pa-stack pa-pg" data-page="project"><Cards only={only} /></div>;
 }
