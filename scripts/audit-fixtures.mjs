@@ -938,11 +938,20 @@ export const PORTAL_RESOLVE = {
   ],
   pinned: false, unlocked: true, paid: false,
 };
+/* What waits on them, as the door sends it beside the cards (ownNeeds, api/_lib/portalAccount.js): the payment, the two approvals and their own task. */
+{
+  const card = (id) => PORTAL_RESOLVE.cards.find(c => c.id === id); const pay = card('pay');
+  PORTAL_RESOLVE.needs = [
+    { id: 'pay', kind: 'pay', title: 'Pay $200', verb: `Pay ${pay.amountText}`, label: pay.label, due: pay.due, pastDue: false, sentAt: '', amountText: pay.amountText, n: 3, of: 6, methods: pay.methods },
+    { id: 't-tp1', kind: 'task', title: 'Send me your opening hours', verb: 'Done', label: 'Send me your opening hours', due: '2026-12-22', pastDue: false, sentAt: '', owner: '', listId: 'tlp', itemId: 'tp1', project: 'Website' },
+    ...card('approvals').items.filter(a => a.status === 'pending').map(a => ({ id: `ap-${a.id}`, kind: 'approval', title: `Approve: ${a.label}`, verb: 'Review', label: a.label, due: '', pastDue: false, sentAt: a.requestedAt, ref: a.id, url: a.url, back: a.back })),
+  ];
+}
 /* The same portal paid in full (the audit's ?paid=1): every file link, the Drive folder first, no pay or plan card. */
-export const PORTAL_PAID_RESOLVE = { ...PORTAL_RESOLVE, cards: PORTAL_RESOLVE.cards.filter(c => c.id !== 'pay' && c.id !== 'plan').map(c => (c.id === 'invoices' ? { ...c, paid: 1200, paidText: '$1,200', pct: 100, line: 'Paid in full. Thank you!', rows: c.rows.map(r => ({ ...r, status: 'paid', methods: [] })) } : c.id === 'files' ? { ...c, unlocked: true, line: 'Everything is yours. Keep a copy somewhere safe.', drive: 'https://drive.google.com/drive/folders/fixture', groups: [{ group: 'logo', items: [{ label: 'Logo, full colour', url: 'https://drive.google.com/file/d/fixture-logo' }, { label: 'Logo, one colour', url: 'https://drive.google.com/file/d/fixture-logo-1c' }] }, { group: 'web', items: [{ label: 'Site source', url: 'https://github.com/fixture/site' }] }] } : c)), paid: true };
+export const PORTAL_PAID_RESOLVE = { ...PORTAL_RESOLVE, needs: PORTAL_RESOLVE.needs.filter(n => n.kind !== 'pay'), cards: PORTAL_RESOLVE.cards.filter(c => c.id !== 'pay' && c.id !== 'plan').map(c => (c.id === 'invoices' ? { ...c, paid: 1200, paidText: '$1,200', pct: 100, line: 'Paid in full. Thank you!', rows: c.rows.map(r => ({ ...r, status: 'paid', methods: [] })) } : c.id === 'files' ? { ...c, unlocked: true, line: 'Everything is yours. Keep a copy somewhere safe.', drive: 'https://drive.google.com/drive/folders/fixture', groups: [{ group: 'logo', items: [{ label: 'Logo, full colour', url: 'https://drive.google.com/file/d/fixture-logo' }, { label: 'Logo, one colour', url: 'https://drive.google.com/file/d/fixture-logo-1c' }] }, { group: 'web', items: [{ label: 'Site source', url: 'https://github.com/fixture/site' }] }] } : c)), paid: true };
 /* The empty home (prompt 4, the audit's ?empty=1): nothing but the always offered cards, so the page shows one card. */
-export const PORTAL_EMPTY_RESOLVE = { ...PORTAL_RESOLVE, cards: PORTAL_RESOLVE.cards.filter(c => ['home', 'contact', 'book', 'notifications'].includes(c.id)) };
-export const PORTAL_PIN_RESOLVE = { ...PORTAL_RESOLVE, cards: [...PORTAL_RESOLVE.cards.map(c => (c.sensitive ? { id: c.id, title: c.title, sensitive: true, locked: true } : c)), { id: 'secret', title: 'Secret', sensitive: true, locked: true }], pinned: true, unlocked: false };
+export const PORTAL_EMPTY_RESOLVE = { ...PORTAL_RESOLVE, needs: [], cards: PORTAL_RESOLVE.cards.filter(c => ['home', 'contact', 'book', 'notifications'].includes(c.id)) };
+export const PORTAL_PIN_RESOLVE = { ...PORTAL_RESOLVE, needs: PORTAL_RESOLVE.needs.filter(n => n.kind !== 'pay'), cards: [...PORTAL_RESOLVE.cards.map(c => (c.sensitive ? { id: c.id, title: c.title, sensitive: true, locked: true } : c)), { id: 'secret', title: 'Secret', sensitive: true, locked: true }], pinned: true, unlocked: false };
 export const PORTAL_PIN = '1234';
 /* The portal builder's fixtures: the Main portal's answer, and each business's own read (?biz=). */
 const ACCT_PAY = [{ id: 'card', name: 'Card or Apple Pay', line: 'Pay securely through Stripe', url: 'https://buy.stripe.com/fixture-legacy' }, { id: 'zelle', name: 'Zelle', line: "Send it here and I'll confirm", copy: 'contact@visualizeclients.com', kind: 'email' }, { id: 'cashapp', name: 'Cash App', line: '$visualize, the amount filled in', url: 'https://cash.app/$visualize/150' }, { id: 'venmo', name: 'Venmo', line: '@visualize, the amount filled in', url: 'https://venmo.com/u/visualize?txn=pay&amount=150' }];

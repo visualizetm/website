@@ -244,6 +244,7 @@ const baseTokens = `
  * Spacing, targets and icons are not type and do not move; a 44px target is a minimum, so it grows with its words.
  * A tab's label is the one size with a lower ceiling, 1.15: with five in the pill, Project and Money touch at about 1.18 on a 360px
  * phone (measured from the font's own widths), and the iPhone's own tab bars do not grow their labels at all.
+ * Under 360px with five tabs there is no room to grow at all, so those labels read --v-tab-narrow, which stays 11.
  * Two more sizes on a client's screen come from the public site's src/index.css and not from a token, both 16px, so both are scaled here
  * too, from the same 16: the page's own size, which any words with no size of their own inherit, and what is typed in a field on a phone,
  * which the site sets with !important so an iPhone does not zoom in on it. The scale is never under 1, so a field is never under 16. */
@@ -253,7 +254,7 @@ const TAB_SCALE = `min(${SCALE}, 1.15)`;
 const clientType = () => [...new Map([...baseTokens.matchAll(TYPE_PX)].map((m) => [m[1], m[2]]))]
   .map(([name, px]) => `${name}: calc(${px}px * ${/-tab$/.test(name) ? TAB_SCALE : SCALE});`).join(' ');
 const SITE_SIZE = `font-size: calc(16px * ${SCALE})`;
-export const tokenStyles = `${baseTokens}  html[data-v-app='client'] .lay-root { ${clientType()} }
+export const tokenStyles = `${baseTokens}  html[data-v-app='client'] .lay-root { ${clientType()} --v-tab-narrow: 11px; }
   html[data-v-app='client'] body { ${SITE_SIZE}; }
   @media (max-width: 768px) { html[data-v-app='client'] .lay-root :is(input, textarea, select) { ${SITE_SIZE} !important; } }
 `;
