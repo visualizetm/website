@@ -33,7 +33,7 @@ export const homeStyles = `
   .pa-hero-eyebrow { margin: 0; font-size: var(--v-text-sm); line-height: var(--v-lh-sm); font-weight: var(--v-weight-semibold); color: var(--v-text-2); }
   .pa-hero-count { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--v-space-2); font-size: var(--v-text-lg); line-height: var(--v-lh-lg); font-weight: var(--v-weight-semibold); color: var(--v-text); }
   .pa-hero .pa-count.pa-hero-n { min-width: 0; height: auto; padding: 0; border-radius: 0; background: none; color: inherit; text-align: left;
-    font-family: var(--v-font-display); font-size: 44px; line-height: 48px; font-weight: var(--v-weight-bold); letter-spacing: -0.02em; font-variant-numeric: tabular-nums slashed-zero; }
+    font-family: var(--v-font-display); font-size: calc(var(--v-text-2xl) * 1.8333); line-height: calc(var(--v-lh-2xl) * 1.6); font-weight: var(--v-weight-bold); letter-spacing: -0.02em; font-variant-numeric: tabular-nums slashed-zero; }
   .pa-hero .pa-need-top { padding: 0; border-radius: 0; background: none; }
   /* Urgency is in the words (Past due); the colour only backs it up. */
   .pa-root .is-late, .pa-sheet .is-late { color: var(--v-status-danger-text); font-weight: var(--v-weight-semibold); }
