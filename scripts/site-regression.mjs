@@ -541,7 +541,8 @@ await step('13. Planner: Home, Review (approve one into Approved, ask for a chan
   if (!done.includes(COPY.planner.review.doneTitle) || !done.includes(COPY.planner.review.doneLine(1, 1))) throw new Error(`the end does not sum up the two answers (${done.replace(/\s+/g, ' ').slice(0, 120)})`);
   await page.locator('.pl-back-home').click();
   await page.waitForSelector('.pl-hey', { timeout: 4000 });
-  if ((await page.locator('.pl-lead').first().innerText()).trim() !== COPY.planner.posts.noneLine) throw new Error('Home did not settle on nothing needing their yes after the last answer');
+  const due = new Date().getDate() === 4 ? COPY.planner.posts.todayLine(1) : COPY.planner.posts.noneLine; // RG1, approved above, is dated the 4th
+  if ((await page.locator('.pl-lead').first().innerText()).trim() !== due) throw new Error('Home did not settle on nothing needing their yes after the last answer');
   if (await page.locator('.pl-tab[data-tab="review"] .pl-tab-badge').count()) throw new Error('the red count stayed with nothing waiting');
 
   // Calendar, the list: the three posts of the month as flat rows.

@@ -2,7 +2,7 @@ import ChevronRight from '@untitled-ui/icons-react/build/esm/ChevronRight';
 import { COPY } from '../../shared/copy';
 import { Empty, FlatRow } from './parts';
 import { DayRows, dayWhat } from './Plan';
-import { weekDots, dayTone, readyToPost, rowWhen, rowTitle, shortDate, itemsOn, weekSpan } from '../../lib/plannerView';
+import { weekDots, dayTone, readyToPost, toPostToday, rowWhen, rowTitle, shortDate, itemsOn, weekSpan } from '../../lib/plannerView';
 
 /* The top of a client's posts (Planner v2's Home; Less Clutter; portal next, milestone 3), in this order: one filled Review button
  * while anything waits, Ready to post (approved posts due today or next, three at most, each with Post it), This week (seven days, a
@@ -62,7 +62,7 @@ export function ThisWeek({ items, today, day, onDay, onOpen }) {
 
 /** My welcome, once and last. */
 export function FromMe({ text }) {
-  return text ? <section className="pl-sec pl-fromme" aria-labelledby="pl-fromme-h"><h2 className="pl-sec-h" id="pl-fromme-h">{COPY.planner.posts.fromMe}</h2><p className="pl-words">{text}</p></section> : null;
+  return text ? <section className="pl-sec pl-fromme" aria-labelledby="pl-fromme-h"><h2 className="pl-sec-h" id="pl-fromme-h">{COPY.planner.posts.fromRob}</h2><p className="pl-words">{text}</p></section> : null;
 }
 /** Nothing is made yet, this month or near it. */
 export function OnTheWay() {
@@ -78,7 +78,7 @@ export default function HomeScreen({ client, items, queue, today, day, onDay, on
     <>
       <div className="pl-hello">
         <h1 className="pl-hey">{C.home.hey(client?.firstName)}</h1>
-        <p className="pl-lead" role="status">{n ? C.posts.needLine(n) : C.posts.noneLine}</p>
+        <p className="pl-lead" role="status">{n ? C.posts.needLine(n) : toPostToday(items, today) ? C.posts.todayLine(toPostToday(items, today)) : C.posts.noneLine}</p>
       </div>
       <ReviewButton n={n} onReview={onReview} />
       {!items.length && <OnTheWay />}

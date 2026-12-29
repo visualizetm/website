@@ -12,6 +12,7 @@ export const appStyles = `
   .ca-door-help { margin: 0; text-align: center; font-size: var(--v-text-sm); line-height: var(--v-lh-sm); color: var(--v-text-3); overflow-wrap: anywhere; }
   .ca-door-link { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 var(--v-space-2); color: var(--v-text-2); text-decoration: underline; text-underline-offset: 3px; }
   .ca-door-who { display: flex; flex-direction: column; gap: var(--v-space-2); }
+  .ca-door .v-field:not(.has-error) .v-field-shell:focus-within { border-color: var(--v-text); box-shadow: 0 0 0 3px var(--v-surface-3); } /* the cursor is in the box from the start: red there read as a mistake */
   .ca-page { min-height: 100vh; min-height: 100dvh; background: var(--v-ground); color: var(--v-text); font-family: var(--v-font-body); }
   .ca-bar { position: sticky; top: 0; z-index: 2; display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; gap: var(--v-space-2); min-height: 60px; padding: calc(var(--v-space-2) + env(safe-area-inset-top, 0px)) var(--v-space-4) var(--v-space-2); background: var(--v-bar); border-bottom: 1px solid var(--v-border); box-sizing: border-box; }
   .ca-bar-title { margin: 0; text-align: center; font-size: var(--v-text-lg); line-height: var(--v-lh-lg); font-weight: var(--v-weight-semibold); }

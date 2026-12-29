@@ -8,7 +8,7 @@ The people who use it run small businesses. They open it on a phone, between job
 
 **1c. One filled button per screen.** Everything else is secondary, a row or a text link.
 
-**1d. Words.** One name per thing: **Needs you** (anything I need from them), **Your tasks** (their own list), **From me** and **Latest from me** (updates), **Posts**, **Payments**, **Files**. Never: module, block, asset, pending, submit, simply, oops, please note. Rob writes as "I", never "we" and never "Rob needs". Buttons named Message Rob and Send to Rob keep those names. The reason comes first ("To finish your Services page, I need 5 or 6 photos"). Buttons say the result. Errors say what happened and what to do. No promised reply time.
+**1d. Words.** One name per thing: **Needs you** (anything I need from them), **Your tasks** (their own list), **Latest from me** (updates), **From Rob** (a note I sign on one post), **Posts**, **Payments**, **Files**. Never: module, block, asset, pending, submit, simply, oops, please note. Rob writes as "I", never "we" and never "Rob needs". Buttons named Message Rob and Send to Rob keep those names. The reason comes first ("To finish your Services page, I need 5 or 6 photos"). Buttons say the result. Errors say what happened and what to do. No promised reply time.
 
 **1e. Motion.** Opacity and transform, easing out, from the tokens, nothing with Reduce motion. A sheet rises once in 260ms. Things people do often barely move.
 
@@ -65,7 +65,7 @@ The walkthrough does not describe the task list. It opens it, puts a ring on Add
 | Your tasks | Their own list. Only they tick it | Your list, Checklist, To do |
 | What I'm working on | My tasks that I chose to show them | What Rob is on |
 | Latest from me | Updates, newest first | From Rob, Activity, Feed, News |
-| From me | A note from me on one thing, such as a post | From Rob, Rob says |
+| From Rob | A note I sign on one thing, such as a post, as the approved pictures have it (decision 124) | From me, Rob says |
 | Posts | Everything about their social posts | Planner, Content planner, Content |
 | Payments | What they paid and what is owed. The page is called Money | Invoices, Billing, Balance |
 | Files | Everything I made or hold for them | Assets, Deliverables, Documents as a page |

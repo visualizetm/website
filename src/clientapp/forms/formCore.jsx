@@ -74,6 +74,7 @@ export const UploadingNote = ({ on }) => (on ? <p className="fm-note" role="stat
 /** The form's state and every action on it. See the head of this file. */
 export function useFormState({ load, readOnly = false, preview = false, done, scope = '', onSent = null }) {
   const toast = useToast();
+  const leave = (tone, text) => { toast[tone](text); done.home?.({ tone, text }); }; // Home can be another portal with messages of its own, so the words go along
   /* gone is the client's own closed form (the door's 409); elsewhere is a form this account cannot open (the one 404: another
      client's, a draft, or none), told as not on this account with a way to sign out, never as closed. */
   const [status, setStatus] = useState('loading'); // loading | ready | failed | gone | elsewhere
@@ -96,7 +97,7 @@ export function useFormState({ load, readOnly = false, preview = false, done, sc
     id: form?.id || '', groups, on: status === 'ready' && !readOnly && !preview && !resend && !!done.home, keepOnly: status === 'ready' && !readOnly && !preview && resend, post: done.post,
     onRefused: (r) => {
       if (r.status === 409 && r.data?.error === 'closed') { forgetFormsList(); setStatus('gone'); }
-      else if (r.status === 409) { forgetFormsList(); toast.info('You already answered this one. Thank you.'); done.home?.(); }
+      else if (r.status === 409) { forgetFormsList(); leave('info', 'You already answered this one. Thank you.'); }
       else if (r.status === 404) setStatus('elsewhere');
       else toast.error(failLine(r));
     },
@@ -192,12 +193,12 @@ export function useFormState({ load, readOnly = false, preview = false, done, sc
     if (r.preview) return; // Rob's preview: the post showed its toast, nothing was sent
     if (r.ok) {
       draftSave.settle(); dropDraft(form.id); forgetFormsList(); draftSave.release();
-      if (onSent) onSent(r); else { toast.success(r.data?.line || 'Sent. Thank you.'); done.home(); }
+      if (onSent) onSent(r); else leave('success', r.data?.line || 'Sent. Thank you.');
       return;
     }
     if (r.status === 400 && Array.isArray(r.data?.missing) && r.data.missing.length) { markMissing(r.data.missing, indexOf); return; }
     if (r.status === 409 && r.data?.error === 'closed') { forgetFormsList(); setStatus('gone'); return; }
-    if (r.status === 409) { forgetFormsList(); toast.info('You already answered this one. Thank you.'); done.home(); return; }
+    if (r.status === 409) { forgetFormsList(); leave('info', 'You already answered this one. Thank you.'); return; }
     if (r.status === 404) { setStatus('elsewhere'); return; }
     if (r.status !== 401) toast.error(failLine(r));
   };
@@ -206,7 +207,7 @@ export function useFormState({ load, readOnly = false, preview = false, done, sc
     if (busy) return;
     if (uploading) { toast.info(A.uploading); return; }
     /* A form she sent already: Rob's copy stays as she sent it, and what she changed waits here for Send changes. */
-    if (resend) { if (!preview && draftSave.changed) toast.info(A.doneUnsent); done.home(); return; }
+    if (resend) { if (!preview && draftSave.changed) leave('info', A.doneUnsent); else done.home(); return; }
     /* Rob's preview: nothing saves, so the toast says so instead of Saved, then Home as for her. */
     if (preview) { done.inert?.('send'); done.home(); return; }
     setBusy('save');
@@ -217,8 +218,7 @@ export function useFormState({ load, readOnly = false, preview = false, done, sc
     /* The door said no (closed, not hers, already answered): onRefused has already chosen the screen and the words. */
     if (ok === 'refused') return;
     forgetFormsList();
-    if (ok) toast.success(form.status === 'answered' ? A.doneSavedMore : A.doneSaved); else toast.info(A.doneKept); // another set of one they sent waits in Your answers, not on Home
-    done.home();
+    if (ok) leave('success', form.status === 'answered' ? A.doneSavedMore : A.doneSaved); else leave('info', A.doneKept); // another set of one they sent waits in Your answers, not on Home
   };
   const retry = () => { setStatus('loading'); setGen(g => g + 1); };
   /** Read the form again without the skeleton (after a send on the page: her sent answers, or a fresh group). */

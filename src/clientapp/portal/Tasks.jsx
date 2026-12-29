@@ -114,7 +114,7 @@ export default function TaskCards() {
       <Card as="section" className="pa-sec" aria-labelledby="tk-mine-h" data-portal="my-tasks">
         <div className="pa-sec-head">
           <h2 className="pa-sec-h" id="tk-mine-h">{N.yourTasks}</h2>
-          {own.length > 0 && <span className="pa-row-line pa-num" aria-live="polite">{N.tasksLeft(left)}</span>}
+          {own.length > 0 && (left > 0 || !play || play.done) && <span className="pa-row-line pa-num" aria-live="polite">{N.tasksLeft(left)}</span>}
         </div>
         <p className="pa-line">{mine.length ? N.ownList : T.mineEmpty}</p>
         {mine.length > 0 && <MyTasks list={mine} label={N.yourTasks} onTicked={() => { ticked.current = true; }} onLeft={setLeftNow} />}

@@ -66,8 +66,8 @@ const shape = (f) => {
 export const frameOf = ({ first, place, initials, color, brand, main, own, tabs }) => shape({ first, place, initials, color, brand, main, own, tabs: (tabs || []).map(t => t?.label) });
 export function readFrame() { try { const f = JSON.parse(localStorage.getItem(FRAME_KEY) || 'null'); return f?.v === 1 && typeof f.first === 'string' && Array.isArray(f.tabs) ? shape(f) : null; } catch { return null; } }
 export function keepFrame(f) { try { localStorage.setItem(FRAME_KEY, JSON.stringify(f)); } catch { /* storage off: the next open waits for the door */ } }
-/* What this device keeps about tips and what they have done (portal/tipRule.js) says a business by its id, so it goes with the names. */
-const dropTips = () => { try { Object.keys(localStorage).filter(k => /^vz-(tip|did)/.test(k)).forEach(k => localStorage.removeItem(k)); } catch { /* storage off */ } };
+/* What this device keeps about tips and what they have done (portal/tipRule.js) says a business by its id, so it goes with the names; so does what they went to pay (portal/paying.js). */
+const dropTips = () => { try { Object.keys(localStorage).filter(k => /^vz-(tip|did|paying)/.test(k)).forEach(k => localStorage.removeItem(k)); } catch { /* storage off */ } };
 /** Gone from the device and from this page: the words index.html wrote on it before the app was here, and a hello still standing. */
 export function clearFrame() {
   try { localStorage.removeItem(FRAME_KEY); } catch { /* storage off */ }

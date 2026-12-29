@@ -9,8 +9,8 @@ import { usePortal, usePrimary, Section, BizBadge, bpStyle } from './parts';
 
 /* Our call (portal next, SPEC section 5 and docs/PORTAL-NEXT-DECISIONS.md, decision 28): the card and the open times, both on /call.
  * The call card on a page Rob built is BuiltCards' own; its Ask for a time opens /call.
- *   The card   the day and time, how we talk, Join from ten minutes before (the card's one filled button), "Join opens 10 minutes
- *              before." until then, Add to calendar, and Need another time
+ *   The card   the day and time, how we talk, Join from ten minutes before (the card's one filled button), when the Join button
+ *              shows up until then, Add to calendar, and Need another time
  *   The times  start times only from the door (`?view=times`), and Ask for this time (`call_request`). It never books: I confirm it,
  *              and Google emails the invite. A time that went meanwhile says so and the times are read again. */
 const C = COPY.clientApp.now;

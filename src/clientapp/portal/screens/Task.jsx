@@ -54,7 +54,7 @@ export default function Task({ id }) {
       <div className="ap-h"><h2 className="big-t">{w.title}</h2>{(w.line || who) && <p className={`lead${w.late ? ' is-late' : ''}`}>{[who, w.line].filter(Boolean).join(' · ')}</p>}</div>
       <div className="stackb">
         {href ? <Button size="lg" full href={href} target="_blank" rel="noreferrer" icon="LinkExternal01" data-action="open-link">{C.openLink}</Button>
-          : <Button size="lg" full icon="MessageCircle01" onClick={() => openSheet('message', { text: C.about(w.title) })} data-action="message-about">{C.messageAbout}</Button>}
+          : <Button size="lg" full icon="MessageCircle01" onClick={() => openSheet('message', { text: C.about(w.title), task: true })} data-action="message-about">{C.messageAbout}</Button>}
         <Button size="lg" full variant="secondary" onClick={tick} data-action="did-this">{C.didThis}</Button>
       </div>
     </div>

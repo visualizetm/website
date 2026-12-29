@@ -166,7 +166,7 @@ const CUTS = {
   'activity-cap': [[PP, "const ACTIVITY_KEPT = 50;", "const ACTIVITY_KEPT = 500;"]],
   'activity-carry': [[CL, "        activity: Array.isArray(had.activity) ? had.activity : [], // the ring of views and taps, written only by the public door\n", ""]],
   /* Portal revamp, the registry (milestone 5): the invoices card, What you get, Your website, the feed and the back image. */
-  'invoices-summary': [[PM, "      const line = left <= 0 ? 'Paid in full. Thank you!' : live ?", "      const line = left <= 0 ? 'Paid in full. Thank you!' : false ?"]],
+  'invoices-summary': [[PM, "      const line = left <= 0 ? 'Paid in full. Thank you!' : live && !late ?", "      const line = left <= 0 ? 'Paid in full. Thank you!' : false ?"]],
   'invoices-rows': [[PM, "      const rows = sent.sort((a, b) => (dateOf(a.l.dueAt) || '9999').localeCompare(dateOf(b.l.dueAt) || '9999')).slice(0, 30)", "      const rows = sent.slice(0, 30)"]],
   'invoices-private': [[PM, "        return { id: `r${i + 1}`, label:", "        return { id: str(l.id, 40), label:"]],
   'progress-included': [[PM, ".map(d => ({ label: str(d.label, 120), done: !!d.done }));", ".map(d => ({ label: str(d.label, 120), done: !!d.done, url: str(d.url || d.link, 400) }));"]],

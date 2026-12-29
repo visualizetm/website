@@ -352,7 +352,7 @@ export const PORTAL_MODULES = [
       for (const p of clientProjects(client, projects)) {
         const lines = planLines(p); if (!lines.length) continue;
         const paid = lines.filter(l => isPaid(l)).length; const next = lines.find(l => !isPaid(l)); if (!next) continue;
-        return { n: paid + 1, of: lines.length, nextAmountText: money(next.amount), nextDue: dateOf(next.dueAt), dots: lines.map(l => (isPaid(l) ? 'paid' : 'open')), line: 'Your files unlock after the last payment.' };
+        return { n: paid + 1, of: lines.length, nextAmountText: money(next.amount), nextDue: dateOf(next.dueAt), dots: lines.map(l => (isPaid(l) ? 'paid' : 'open')), line: `Your ${p.kind === 'web' ? 'website ' : ''}files unlock after the last payment.` };
       }
       return null;
     },
@@ -371,7 +371,8 @@ export const PORTAL_MODULES = [
       const paid = lines.filter(({ l }) => isPaid(l)).reduce((n, { l }) => n + cents(l.amount), 0) / 100;
       const left = Math.round((total - paid) * 100) / 100;
       const live = mine.some(p => p.stage !== 'delivered' && !p.deliveredAt);
-      const line = left <= 0 ? 'Paid in full. Thank you!' : live ? `${money(left)} left, due before launch.` : `${money(left)} left.`;
+      const late = sent.some(({ l }) => invoiceStatus(l) === 'past-due'); // late and "due before launch" are never said together
+      const line = left <= 0 ? 'Paid in full. Thank you!' : live && !late ? `${money(left)} left, due before launch.` : `${money(left)} left.`;
       const rows = sent.sort((a, b) => (dateOf(a.l.dueAt) || '9999').localeCompare(dateOf(b.l.dueAt) || '9999')).slice(0, 30).map(({ l }, i) => {
         const status = invoiceStatus(l);
         /* A row's id is its place, never the line's own id (an invoice id stays on the server). */

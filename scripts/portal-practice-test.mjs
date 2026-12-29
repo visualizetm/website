@@ -179,9 +179,12 @@ section('7. The words');
   const table = /const CO = (\{.*\});/.exec(src)?.[1] || '';
   const theirs = [...table.matchAll(/'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)"/g)].map(m => m[1] ?? m[2]).filter(x => x.length > 3);
   const said = Object.values(WORDS.say).flatMap(o => Object.values(o).map(v => (typeof v === 'function' ? v('Files') : v)));
-  const missing = theirs.filter(l => !said.includes(l));
-  ok(theirs.length === 19 && missing.length === 0, `all ${theirs.length} lines of the design's, word for word (${missing.join(' | ') || 'none missing'})`);
-  const extra = said.filter(l => !theirs.includes(l));
+  /* Two lines changed after two people took the walkthrough (decision 127): both looked for the list, and one reached for the red Pay button. */
+  const NOW = { "That's your own list. Pick Rob when you add one and it goes to me.": WORDS.say.task.why, 'Tap the red button and write me anything.': WORDS.say.message.go };
+  ok(WORDS.say.task.why === 'Your list is at the end of Needs you. Pick Rob and it goes to me.' && WORDS.say.message.go === 'Tap the round red button and write me anything.' && Object.keys(NOW).every(l => theirs.includes(l)), 'the two lines that changed say where the list is and which red button');
+  const missing = theirs.filter(l => !said.includes(NOW[l] || l));
+  ok(theirs.length === 19 && missing.length === 0, `all ${theirs.length} lines of the design's, word for word but those two (${missing.join(' | ') || 'none missing'})`);
+  const extra = said.filter(l => !theirs.includes(l) && !Object.values(NOW).includes(l));
   eq(extra.sort(), [WORDS.say.find.both, WORDS.say.find.none, WORDS.say.find.pay].sort(), 'and three more, only for a portal he arranged his own way');
   const all = []; const walk = (v) => { if (typeof v === 'string') all.push(v); else if (typeof v === 'function') all.push(String(v(2, 7))); else if (v && typeof v === 'object') Object.values(v).forEach(walk); }; walk(WORDS);
   ok(!all.some(l => /[\u2014\u2013]/.test(l)), `no em dash in any of it (${all.length} lines)`);

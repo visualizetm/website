@@ -192,10 +192,10 @@ const homeOf = [
   { screen: 'state-menu-folded', part: 'button "Message Rob"', kind: ['border', 'padding'], why: STAYS, note: 'the drawing leaves room for the words it hides, so its icon sits 4px off the middle; the button is the same size and its icon is centred' },
   { screen: '3g-CaughtUp', part: /I put 3 new posts up|You approved your business card/, kind: ['missing', 'extra', 'words', 'box'], why: SENT, note: `${POSTS_UP}; with nothing waiting it is their own yes, on the day they gave it` },
   { screen: '3g-CaughtUp', part: '"Dec 27"', kind: 'words', why: SENT, note: 'the day of that line' },
-  { screen: '3g-CaughtUp', part: /^(button |icon in )?"(Your tasks|1 left)/, kind: 'extra', why: STAYS, note: 'decision 20: with nothing waiting the card still leads to their own list' },
+  { screen: '3g-CaughtUp', part: /^(button |icon in )?"(Your tasks|1 on your own list)/, kind: 'extra', why: STAYS, note: 'decision 20: with nothing waiting the card still leads to their own list' },
   { screen: '3g-CaughtUp', part: /You're all caught up|Project|Revisions|Step 3 of 6|Our call|Thu, 3:00 PM|Dec 31|Posts|going out|This week|Latest from me|See all|Dec 27/, kind: 'box', why: STAYS, note: 'lower by the row to their own list (decision 20); 3a measures the same cards in their places' },
   { screen: ['3c-Pay', 'state-pay'], part: 'in the note so I can match it.', kind: ['words', 'box'], why: SENT, note: 'the note says the business by its full name; a short name for it is not sent (it is said when the page has one)' },
-  { screen: 'state-our-call', part: '"Join opens 10 minutes before."', kind: 'extra', why: STAYS, note: 'decision 28: why there is no Join yet' },
+  { screen: 'state-our-call', part: '"The Join button shows up 10 minutes before."', kind: 'extra', why: STAYS, note: 'decision 28: why there is no Join yet' },
   { screen: 'state-our-call', part: /"Our next call"|"Add to calendar"|"Need another time\? Message me"/, kind: 'box', why: STAYS, note: 'lower by that line' },
   { screen: ['3b-Needs', ...ON_TASKS], part: /^"(Then I print it|To finish your Services page)"$/, kind: 'missing', why: SENT, note: 'why it waits is not sent (decision 74)' },
   { screen: ['3b-Needs', ...ON_TASKS], part: /Payment 3 of 6 is due today|Approve your business card|Send me the photos|Your tasks|1 left|Your own list|Pick a photo|Due Wed, Dec 30|Tell the crew|Add a task/, kind: 'box', why: SENT, note: 'higher by the two lines that are not sent' },
@@ -232,8 +232,6 @@ const postsOf = [
   /* Posts. A post has no title of its own, so its first words stand in for one; the row under them says them too. */
   { screen: ['4a', 'state-posts-month', '4d', '1b-ComputerPosts', ...ON_POSTS], part: /Before and after, same truck|Saturday slots are open|60 seconds on the black truck|Salt season is here/, kind: ['words', 'box'], why: 'the server does not send it', note: 'a post has no title: the first line of its caption is its name, cut where the row ends' },
   { screen: ['4a', 'state-posts-month', '1b-ComputerPosts', ...ON_POSTS], part: /^"(7|2|3 need your yes|3 approved)"$|^mark in "December 2026"$/, kind: ['words', 'box'], why: 'behavior that had to stay', note: 'the calendar counts the month it shows, as today; the picture counts every month' },
-  { screen: ['4b', 'state-review', ...ON_POST], part: '"From Rob"', kind: ['words', 'box'], why: 'behavior that had to stay', note: 'SPEC 1d and row J2 of the decisions: one name, From me' },
-  { screen: ['4b', 'state-review', ...ON_POST], part: /^"(Happy with this one\?|Is this one good to go\?|Pretend something is off here\.)"$/, kind: 'box', why: 'behavior that had to stay', note: 'it follows From me on the same line' },
   { screen: ['4b', 'state-review', ...ON_POST], part: '"northsidedetailing"', kind: ['words', 'box'], why: 'the server does not send it', note: 'their Instagram name: the business name is there' },
   { screen: 'state-post-approved', part: /^"HASHTAGS"$|^"#winterwash #delaware"$|Copy/, kind: 'extra', why: 'behavior that had to stay', note: 'row J11 and decision 60: the hashtags are a second box with their own Copy' },
   { screen: '4e', part: 'box in "Your idea"', kind: ['border', 'ring'], why: 'behavior that had to stay', note: 'the sheet opens with the cursor in the box, as today, so the box is lit' },
@@ -251,7 +249,6 @@ const pagesOf = [
   { screen: ['5b', 'state-money', 'walk-16'], part: /"(Paid|Site Care, (December|November)|Dec 15|Nov 15|\$100|Payment 2 of 6|Show all 7)"$/, kind: 'missing', why: NOT_SENT, note: "Site Care's months; without them the list is under six rows, so nothing is behind Show all" },
   { screen: ['5b', 'state-money', 'walk-16'], part: /"(Business cards, 250|Oct 9|\$35)"$/, kind: 'extra', why: NOT_SENT, note: "the fifth place in the picture is behind Site Care's months" },
   { screen: ['5b', 'state-money', 'walk-16'], part: '$480 paid of $1,280. $800 left, due before launch.', kind: 'extra', why: STAYS, note: 'decision 36: the one place the whole amount is said' },
-  { screen: ['5b', 'state-money', 'walk-16'], part: 'Your website files unlock after the last payment.', kind: ['words', 'box'], why: NOT_SENT, note: "the plan card's own line has no project in it, and it fits on one line" },
   { screen: ['5b', 'state-money', 'walk-16'], part: /^box "(Your payment plan|Paid)"$/, kind: 'box', why: NOT_SENT, note: 'the shorter line, and four rows for six' },
   { screen: ['5b', 'state-money', 'walk-16'], part: /"(Paid|Payment [12] of 6|Nov 28|Oct 28|\$200|Stickers, 50 pack|Oct 20|\$45|Every month|Site Care: \$100 a month|Renews on the 15th\. Cancel with 30 days notice\.)"$/, kind: 'box', why: NOT_SENT, note: "what follows the shorter line and the months that are not sent" },
   { screen: 'state-money', part: 'the page', kind: 'foot', why: NOT_SENT, note: 'the list ends before the window does' },
@@ -267,9 +264,9 @@ const pagesOf = [
   { screen: 'state-files-folder-open', part: /"(Social post templates|Profile picture|Open)"$/, kind: 'extra', why: NOT_SENT, note: 'the two files of Social posts, in Brand kit' },
   { screen: 'state-files-folder-open', part: /"(Logo, one color|Open|Copy|#1D4ED8|#0B1020|Inter|Your font)"$/, kind: 'box', why: NOT_SENT, note: 'a row without its type, and the two more files' },
   /* You. */
-  { screen: '5d', part: /"(Book a call( Thu, Dec 31 at 3:00 PM)?|Thu, Dec 31 at 3:00 PM)"$/, kind: 'extra', why: STAYS, note: 'decision 29: the call keeps a row on You' },
-  { screen: '5d', part: /"(Alerts( Off)?|Off|Order more prints( Cards, stickers, vinyl)?|Cards, stickers, vinyl|Refer someone|Leave a review|Show me around again|Settings( Your code, this phone)?|Your code, this phone|Sign out)"$/, kind: 'box', why: STAYS, note: 'the rows under Book a call' },
-  { screen: '5d', part: 'box "Alerts"', kind: ['background', 'border', 'padding', 'radius'], why: STAYS, note: "the card is named by its first row, which is Book a call: this compares the card with the row Alerts" },
+  { screen: '5d', part: /"(Our call( Thu, Dec 31 at 3:00 PM)?|Thu, Dec 31 at 3:00 PM)"$/, kind: 'extra', why: STAYS, note: 'decisions 29 and 131: the call keeps a row on You, by its name' },
+  { screen: '5d', part: /"(Alerts( Off)?|Off|Order more prints( Cards, stickers, vinyl)?|Cards, stickers, vinyl|Refer someone|Leave a review|Show me around again|Settings( Your code, this phone)?|Your code, this phone|Sign out)"$/, kind: 'box', why: STAYS, note: 'the rows under Our call' },
+  { screen: '5d', part: 'box "Alerts"', kind: ['background', 'border', 'padding', 'radius'], why: STAYS, note: "the card is named by its first row, which is Our call: this compares the card with the row Alerts" },
   { screen: 'state-you-prints', part: '"$45 each"', kind: 'words', why: NOT_SENT, note: 'src/shared/pricing.js: a sticker pack is $40' },
   { screen: 'state-you-refer', part: 'visualizestudio.org/?ref=northside', kind: ['words', 'box'], why: NOT_SENT, note: 'the word is in the link only once a showcase is published' },
   { screen: 'state-you-review', part: /^button "[1-5] stars?"$/, kind: 'missing', why: STAYS, note: 'the five stars are real radios, one choice for a keyboard and a screen reader; drawn the same' },
@@ -294,4 +291,17 @@ const tourOf = [
   { screen: 'walk-19', part: /^(button |icon in )?"(Text me|Email me)"$/, kind: 'missing', why: STAYS, note: 'a practice message has no way out of the app: a tap on either would open Messages or Mail for real' },
   { screen: 'walk-19', part: /"(Message Rob|Practice, this won't be sent\.|Send)"$/, kind: 'box', why: STAYS, note: 'the sheet is shorter by those two buttons' },
 ];
-export const EXCEPT = [...homeOf, ...builtOf, ...postsOf, ...pagesOf, ...openOf, ...tourOf];
+/* What two people taking it for the first time changed (docs/PORTAL-NEXT-DECISIONS.md, decisions 123 to 136): each is a word that stopped one of them. */
+const TWICE = ['words', 'box'];
+const firstTimeOf = [
+  { screen: '3d', part: 'button "Open the artwork: Your business card, Front"', kind: 'extra', why: STAYS, note: 'decision 132: the picture opens full size with a tap' },
+  { screen: ['4a', 'state-posts-month', '1b-ComputerPosts', ...ON_POSTS], part: '"Ready to post"', kind: TWICE, why: STAYS, note: 'decision 125: one of them thought I post them, so it says they do' },
+  { screen: ['state-post-approved', 'walk-09'], part: "\"I'll remind you when it's time\"", kind: TWICE, why: STAYS, note: 'decision 125: who posts it is said first' },
+  { screen: '4d', part: 'It lands in your photos.', kind: TWICE, why: STAYS, note: 'the browser that takes these pictures has no share sheet, so its file is a download and it says so; a phone says the words of the picture' },
+  { screen: '4d', part: 'I made it. You said yes. It goes out Dec 28.', kind: TWICE, why: STAYS, note: 'decision 125: who posts it, and when it is today' },
+  { screen: ['walk-05', 'walk-3-sheet'], part: 'I see the ones for me on my list.', kind: TWICE, why: STAYS, note: 'decision 127: both read "me" as themselves, one line under a choice called Me' },
+  { screen: 'walk-07', part: "That's your own list. Pick Rob when you add one", kind: TWICE, why: STAYS, note: 'decision 127: where the list is; one of them looked for it' },
+  { screen: 'walk-18', part: 'Tap the red button and write me anything.', kind: TWICE, why: STAYS, note: 'decision 127: Pay is red too, right behind it' },
+  { screen: ['walk-21', '1e'], part: "That's everything. Two things you can do now, or later", kind: TWICE, why: STAYS, note: 'decision 127: where You is' },
+];
+export const EXCEPT = [...homeOf, ...builtOf, ...postsOf, ...pagesOf, ...openOf, ...tourOf, ...firstTimeOf];

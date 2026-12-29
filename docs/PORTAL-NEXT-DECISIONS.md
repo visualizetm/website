@@ -41,8 +41,8 @@ Paths in the map: a bare file name is in `src/clientapp/portal/`. `Door`, `Clien
 25. **One review form, not two.** The last row of Needs you and You, Leave a review open the same screen. Twenty characters at least and the consent stay as they are.
 26. **Paste it on Google** sits on the Done screen after a review is sent.
 27. **The delivered card** ("You're all set") becomes the caught up card. Its two buttons are Files in the menu and You, Leave a review.
-28. **Our call holds everything about a call:** Join from ten minutes before, "Join opens 10 minutes before." until then, Add to calendar, Need another time, Ask for a time with the open times, the line about a time they asked for, and the booking page link.
-29. **You gets a row, Book a call.** Its second line is the call's day and time, or "You asked for ...", or nothing. It opens Our call. This is the way in when the call is more than seven days out.
+28. **Our call holds everything about a call:** Join from ten minutes before, "The Join button shows up 10 minutes before." until then, Add to calendar, Need another time, Ask for a time with the open times, the line about a time they asked for, and the booking page link.
+29. **You gets a row, Book a call,** which says Our call once one is booked (decision 131). Its second line is the call's day and time, or "You asked for ...", or nothing. It opens Our call. This is the way in when the call is more than seven days out.
 30. **The call on All businesses** is the next thing from ten minutes before. Until then it is on that business's Home and on You there. A call card or a Book a call button stays on All businesses only when Rob saved it there; the page he never touched does not have them. The read does not say which it is, see "Stored, not sent".
 31. **Ask for a change** (Home's quick action) is Project, Your website, Request a change. With no website card the same button is at the foot of What you get, else at the foot of Where we are.
 32. **An approval that is not a picture** shows "Open the artwork" where the picture would be.
@@ -53,7 +53,7 @@ Paths in the map: a bare file name is in `src/clientapp/portal/`. `Door`, `Clien
 37. **The plans after launch** are a closed row, After launch, last on Money. It opens the plans in place with Ask about this.
 38. **Locked files.** While files are locked, that card is right under the first card on Files (what they can open now, their logo first), with its Pay. With nothing ready to open yet it is first. (It used to be first always, which pushed their logo under a scroll; SPEC 6 leads Files with Newest.)
 39. **Newest.** Files carry no date. With no date to sort by, the first card is headed "Your files", the logo first, three rows at most. "Newest" is said only when the rows have real dates.
-40. **The file filter** is replaced by the folders. Soon stays on a file's row inside its folder. Logo, colors and fonts are in Brand kit. Links Rob added are in Documents.
+40. **The file filter** is replaced by the folders. Soon stays on a file that is paid for and has no link yet; a locked one says when it opens instead (decision 128). Logo, colors and fonts are in Brand kit. Links Rob added are in Documents.
 41. **Your Google reviews** is a row on You, after Leave a review, only when there is a link.
 42. **You draws only the rows this client has.** Order more prints, Refer someone, Leave a review and Book a call follow the card the server sends, as today.
 43. **The order's note, its confirm and the 30 seconds to undo** stay on Order more prints. The order waiting out its 30 seconds has to be held above the screen: today the send on close (`pagehide`, You.jsx) stops listening when You closes, so an order made, then left, then the app shut would be lost.
@@ -61,12 +61,12 @@ Paths in the map: a bare file name is in `src/clientapp/portal/`. `Door`, `Clien
 45. **Alerts with two or more businesses that have Posts:** one set of three switches for each, headed by the business name, because they are stored per business.
 46. **Add to your Home Screen** after setting a code moves to the end of the walkthrough, to Settings, and to Alerts on an iPhone, because the welcome comes right after the code.
 47. **A page Rob built has no Project page.** Your requests with its answer box, Your answers and Things you approved are on its Needs you, under Your tasks. The push "Rob has a question" opens `/project`, which is his first tab there, so for such a page it has to open `/needs`. The same goes for the review ask and the open asks: today they lead his first tab (`LayoutAsks`, PortalApp.jsx:214); now they are the next thing or rows in Needs you, as on every Home.
-48. **From me on a page Rob built** is a row on You, From me, opening Latest from me. The frame adds nothing else to his page.
+48. **Latest from me on a page Rob built** is a row on You with that name, opening Latest from me. The frame adds nothing else to his page.
 49. **His own Needs you card.** When Rob placed a Needs you block or card, that one draws as the next thing, in his place, and the frame leaves its own copy out.
 50. **Cards of his that belong to You** (alerts, prints, refer, review) draw as one row that opens the one screen, so there is never a second copy of a form or a switch.
 51. **Collected and the team link** are inside the form block once it is open.
 52. **Open full screen** is a text link at the foot of an open form block, beside Close.
-53. **Rob's planner welcome** is the last thing on Posts, headed From me.
+53. **Rob's planner welcome** is the last thing on Posts, headed From Rob (decision 124).
 54. **The day of a post.** "Post it in 4 taps" still shows only on its day or later (`canPostIt`), because that is behavior. The chip is on all three rows as drawn. A later post's page shows the whole post and "You can post it on Sat, Jan 2."
 55. **A waiting post in the calendar** opens its page with one button, Review this post, as drawn. Today it opens Review itself.
 56. **A day with one post** opens that post. A day with more lists them under the month, as today. A day with none does nothing when tapped. Its label says "Nothing going out" in the week and "Nothing on this day" in the month.
@@ -135,12 +135,32 @@ Paths in the map: a bare file name is in `src/clientapp/portal/`. `Door`, `Clien
 116. **No kept frame, no welcome.** With no name on this phone there is nothing to say, so the first open goes straight in. The welcome also plays after Sign in lands on Home.
 117. **The first welcome is a page of its own**, not a box over Home. Home under it is not drawn to a screen reader or the keyboard until they choose. Both buttons count as the first step, so no phone of theirs shows it twice.
 118. **Project waits for the portal and the forms together**, so a request never pushes the page down. A forms read that fails does not hold it.
-119. **What this phone keeps for the next open** is their first name, the place's name, initials and color, the brand color, and the menu's words. The list of businesses is not in it, because a tap there needs an id.
+119. **What this phone keeps for the next open** (beside which payment they went to make, decision 123) is their first name, the place's name, initials and color, the brand color, and the menu's words. The list of businesses is not in it, because a tap there needs an id.
 120. **A business I hid while it is open** says it is not showing right now, with Back to Home. A link that never was theirs still says it expired.
 121. **The app is read again on another tab's Sign out**, so a second tab never goes on with the last person's page.
 122. **My own line on All businesses** shows under the greeting when I typed one, in place of the count. The count of things is still on the first card and on each business.
-123. **The line that closes Files** (Everything is yours. Keep a copy somewhere safe.) is 13px and one line, like the design's other closing line, Made by Visualize. No picture draws it.
-124. **A client's filled button goes darker under the pointer.** White on the kit's lighter hover red is 4.27:1, under the 4.5:1 every client word has. The CRM keeps the kit's hover.
+
+### What two people taking it for the first time changed
+
+Two people who had never seen the app were given a phone, the sample clients, and things to do. These are the words and the order that stopped them, and what they are now. Rob's approved pictures win everywhere else.
+
+123. **A payment they just went to make says so.** Both came back from Venmo to the same Pay button and did not know if they had paid. Once they open a way to pay, copy the Zelle address or copy the amount, that payment says "Already paid? You're done. It says paid here as soon as it lands." on the sheet, on Money, and where it is the next thing. That phone keeps it for three days, because coming back from Venmo can open the app from nothing, and Sign out clears it. It is that one payment and no other, and nothing is written to the database: there is still no "I paid" button and no promised time.
+124. **A note I sign says From Rob,** on a post, on Review and on Posts, as the approved pictures have it. "From me" over a note read as the client's own. Latest from me keeps its name.
+125. **Who posts it is said every time.** One of them thought I would post it, and nearly missed one due that day. After a yes: "You post it on its day. I'll remind you." only while a ping would come, else "You post it on its day, in 4 taps." The list is headed Approved, ready for you to post. The line at the foot says "You post it Wed, Dec 30." or "You post it today." The end of a review says the same.
+126. **Posts says when one is due today.** With nothing waiting for a yes and an approved post dated today, the line under the title is "Nothing needs your yes. You have a post to put up today."
+127. **Two lines of the walkthrough.** "Your list is at the end of Needs you. Pick Rob and it goes to me." because one looked for the list, and "Tap the round red button" because the page behind it has another red one. The last card says where You is: "You, the circle at the top." In Add a task, "Pick Rob and it goes on my list." replaces a line where both read "me" as themselves.
+128. **A locked file says when it opens.** It had a dimmed Soon, which one of them kept tapping. Now its row says "Opens when the project is paid in full" and has no button.
+129. **Photos for a task.** Message me, opened from a task, says "Photos or files? Text or email them to me." over those two buttons, because one of them looked for a way to attach. What I hear back says how to finish: "Sent. When it is all done, tap I did this."
+130. **How to turn alerts back on, and how to add the app, are written out,** with the menus named, because one of them stopped at each.
+131. **You says Our call when one is booked,** Book a call when not. It opens the same page.
+132. **The proof opens full size with a tap.** One of them tapped the picture to read the small words and nothing happened.
+133. **Saved for later is said on All businesses too.** Done for now on a form opened from there went back to All businesses without the words that it had saved, because that page has messages of its own. A real bug, fixed.
+134. **Late and "due before launch" are never said together** on Money. With something late the line is only what is left.
+135. **The code page's box is lit white, not red,** before anything is typed. Red read as a mistake. A wrong code is still red.
+136. **Your own list on Home** reads "1 on your own list", because "1 left" beside "You're all caught up" said two things. "Add one" opens Add a task at once.
+137. **A step done in the same moment as an empty look** at what is still to be saved was not sent until the next page (seen on a computer, on Files): someone who closed the app there was asked to do it again. It goes out at once now. portal-tour-ui-test's back part holds it.
+138. **The line that closes Files** (Everything is yours. Keep a copy somewhere safe.) is 13px and one line, like the design's other closing line, Made by Visualize. No picture draws it.
+139. **A client's filled button goes darker under the pointer.** White on the kit's lighter hover red is 4.27:1, under the 4.5:1 every client word has. The CRM keeps the kit's hover.
 
 ## The map
 
@@ -214,7 +234,7 @@ Taps here count from the link or the icon.
 | S7 The pages in the side menu | Side:38 | The same, with Posts second and its count | 1 | 1 |
 | S8 A count beside a page in the side menu | Not there: Side:38 draws the icon and the word | On Posts, how many wait for their yes. Home has none, its line says "5 things need you." | 0 | no way today |
 | S9 Needs you, a row for each business | Side:52 | The same rows, each opens that business's Home | 1 | 1 |
-| S10 From Rob, the newest line | Side:74 | Latest from me on Home. On a page Rob built, You, From me | 0, or 2 on a built page | 0 |
+| S10 From Rob, the newest line | Side:74 | Latest from me on Home. On a page Rob built, You, Latest from me | 0, or 2 on a built page | 0 |
 | S11 You in the side menu | Side:81 | The same place | 1 | 1 |
 | S12 Message Rob in the side menu | Side:84 | The same place | 1 | 1 |
 
@@ -236,7 +256,7 @@ Taps here count from the link or the icon.
 | H12 Leave a review, on that card | Home:180, goes to You's own form | You, Leave a review | 2 | 1 |
 | H13 Your next call: day, time, how | Home:185 | The small card Our call, within seven days. Further out, You, Book a call | 0, or 1 further out | 0 |
 | H14 Join | Home:193 | The next thing card from ten minutes before, and Our call | 1 | 1 |
-| H15 Join greyed, "Opens 10 min before" | Home:195 | Our call, the line "Join opens 10 minutes before." | 1 | 0 |
+| H15 Join greyed, "Opens 10 min before" | Home:195 | Our call, the line "The Join button shows up 10 minutes before." | 1 | 0 |
 | H16 Add to calendar | Home:194 | Our call, under the time | 2 | 1 |
 | H17 Need another time? Message me | Home:197 | Our call, under Add to calendar | 2 | 1 |
 | H18 "You asked for ..." | Home:190 | You, Book a call, its second line, and Our call | 1 | 0 |
@@ -308,13 +328,13 @@ Taps here count from the link or the icon.
 | What it is | Where it lives now | Where it lives in the new design | Taps, new | Taps, today |
 |---|---|---|---|---|
 | L1 "No files yet" | Files:44 | Files, the same | 1 | 1 |
-| L2 "Your files unlock when you're paid in full" | Files:87 | Files, right under the first card while locked. First when nothing is ready to open | 1 | 1 |
+| L2 "Your files unlock when you're paid in full" | Files:87 | "Your files open when the project is paid in full", or "The rest of your files open" when one can be opened already. Files, right under the first card while locked. First when nothing is ready to open | 1 | 1 |
 | L3 Pay on that card | Files:91 | The same card | 2 | 2 |
 | L4 "Everything is yours. Keep a copy somewhere safe." | Files:94 | Files, the last line on the page | 1 | 1 |
 | L5 The filter by kind | Files:95 | The folders, closed, each with its count | 2 | 2 |
 | L6 Everything, in one folder (Drive) | Files:100 | Files, last card | 2 | 2 |
 | L7 A file, View or Open | Files:61 | Files, first card for three of them, else inside its folder | 2 or 3 | 2 |
-| L8 Soon, on a file not ready | Files:66 | Inside its folder, on the file's row | 2 | 1 |
+| L8 Soon, on a file not ready | Files:66 | Inside its folder, on the file's row. A locked one says "Opens when the project is paid in full" and has no button | 2 | 1 |
 | L9 The logo, Save | Files:70 | Files, first card, first row. Also in Brand kit | 2 | 2 |
 | L10 A color, Copy | Files:71 | Files, Brand kit, the color's row | 3 | 2 |
 | L11 A font's name | Files:72 | Files, Brand kit, the font's row | 2 | 1 |
@@ -442,7 +462,7 @@ Taps here count from the link or the icon.
 | X18 "No way to pay here yet." | sheets:197 | The same sheet, with "Message me and I'll send you a link." | 1 or 2 | 1 |
 | X19 "For Zelle, Cash App or Venmo, I mark it paid as soon as it lands." | sheets:222 | The same sheet, last line | 1 or 2 | 1 |
 | X20 Add a task: what, Me or Rob, Add task | sheets:131 | The same sheet, from Needs you or a tasks block | 3 | 2 on a built page, no way with one business |
-| X21 "Rob sees the ones for him on his list." | sheets:164 | The same sheet, "I see the ones for me on my list." | 2 | 1 |
+| X21 "Rob sees the ones for him on his list." | sheets:164 | The same sheet, "Pick Rob and it goes on my list." | 2 | 1 |
 | X22 Close, drag down, Escape | the kit's Sheet | The same. What they typed is kept until it is sent | 2 | 2 |
 
 ### What Rob can put on a page he built: the 12 block types (B)
@@ -559,11 +579,11 @@ Today's taps start on the portal's Home and include Open on the Content planner 
 | N6 "You're all set for this week." | planner/Home:24 | Posts, "Nothing needs your yes right now." | 1 | 1 |
 | N7 Review 3 posts | planner/Home:27 | Posts, first button. Also "Review 3 posts" on Home or in Needs you | 1 or 2 | 2 |
 | N8 "Your month is on the way" | planner/Home:29 | Posts, under the title, when nothing is made yet | 1 | 1 |
-| N9 Ready to post, three at most | planner/Home:31 | Posts, under the button | 1 | 1 |
+| N9 Ready to post, three at most | planner/Home:31 | Posts, under the button, headed Approved, ready for you to post | 1 | 1 |
 | N10 Post it | planner/Home:43 | The same row, opens the post | 2 | 2 |
 | N11 This week, a day | planner/Home:52, goes to the calendar | Posts, This week, opens that day's post (decision 56) | 2 | 2 |
 | N12 "Nothing on Oct 6 to Oct 12." | planner/Home:66 | Posts, under the week | 1 | 1 |
-| N13 From Rob, his welcome | planner/Home:70 | Posts, last on the page, From me | 1 | 1 |
+| N13 From Rob, his welcome | planner/Home:70 | Posts, last on the page, From Rob | 1 | 1 |
 
 ### The planner's calendar (O)
 
@@ -592,7 +612,7 @@ Today's taps start on the portal's Home and include Open on the Content planner 
 | G3 First draft and New version, What changed | planner/PostPage:187 | A two way switch above the picture | 3 | 3 |
 | G4 The picture, or many with arrows and swipe | planner/parts:117 | The same, with 44px arrows on a phone too | 2 | 2 |
 | G5 Caption and hashtags, Copy | planner/PostPage:194 | The same card, one Copy for both | 3 | 3 |
-| G6 From Rob, his note | planner/PostPage:204 | Above the picture, From me | 2 | 2 |
+| G6 From Rob, his note | planner/PostPage:204 | Above the picture, From Rob | 2 | 2 |
 | G7 What you asked for | planner/PostPage:205 | Under the picture | 2 | 2 |
 | G8 "I am working on this one." and the other settled lines | planner/PostPage:207 | The line at the foot, in the drawn words | 2 | 2 |
 | G9 Post it in 4 taps, 1: Save the picture, or "Save the 4 pictures" one by one with Try again on one that failed | planner/PostPage:64 | The same card, first step | 3 | 3 |
@@ -601,7 +621,7 @@ Today's taps start on the portal's Home and include Open on the Content planner 
 | G12 2: Copy the caption | planner/PostPage:87 | The same card, second step | 4 | 4 |
 | G13 3: Open Instagram | planner/PostPage:114 | The same card, third step | 5 | 5 |
 | G14 4: Tell Rob it's up | planner/PostPage:88 | The same card, "Tell me it's up" | 6 | 6 |
-| G15 "Rob made it · You approved it · Goes up Oct 6" | planner/PostPage:129 | The line at the foot, "I made it. You said yes. It goes out Wed, Dec 30." | 2 | 2 |
+| G15 "Rob made it · You approved it · Goes up Oct 6" | planner/PostPage:129 | The line at the foot, "I made it. You said yes. You post it Wed, Dec 30." | 2 | 2 |
 | G16 Approve and Ask for a change on a waiting post's page | planner/PostPage:214 | Review this post, then the same two in Review | 4 | 3 |
 | G17 "That one is not waiting on you any more." | pages/Planner.jsx:213 | Only when the post is gone. A post in another month now opens | 1 | 1 |
 | G18 An ad: its name, where it stands, the picture, what it says, who sees it | planner/Ads:16 | The ad's page, from the calendar card, Ads | 3 | 4 |
@@ -615,14 +635,14 @@ Today's taps start on the portal's Home and include Open on the Content planner 
 | What it is | Where it lives now | Where it lives in the new design | Taps, new | Taps, today |
 |---|---|---|---|---|
 | J1 "1 of 3", the segments, close | planner/Review:203 | The title and the segments (4b). Back in place of the X | 2 | 2 |
-| J2 From Rob, his note on this post | planner/Review:258 | Above the post, From me | 2 | 2 |
+| J2 From Rob, his note on this post | planner/Review:258 | Above the post, From Rob | 2 | 2 |
 | J3 The post as it will look | planner/Review:76 | The same, with the business name where the sample has a handle | 2 | 2 |
 | J4 Approve | planner/Review:266 | The bottom bar, filled | 3 | 3 |
 | J5 Ask for a change: four reasons, a line, Send to Rob | planner/Review:29 | The bottom bar, then What should change? (4c) | 5 | 5 |
 | J6 "Pick a reason or write a line and I will redo it." | planner/Review:36 | The button waits for a reason or a line, so the words are its hint | 3 | 4 |
 | J7 What did not go through, Try again | planner/Review:260 | The same, above the bar. What they typed stays | 4 | 4 |
 | J8 Approved: how it goes out, and when | planner/Review:127 | The approved state, in place (`state-post-approved`) | 3 | 3 |
-| J9 "I'll remind you when it's time" | planner/Review:135 | The approved state, only when alerts are on | 3 | 3 |
+| J9 "I'll remind you when it's time" | planner/Review:135 | The approved state, "You post it on its day. I'll remind you.", the reminder only when alerts are on (decision 125) | 3 | 3 |
 | J10 Caption, Copy | planner/Review:138 | The approved state | 4 | 4 |
 | J11 Hashtags, Copy | planner/Review:144 | The approved state, a box under Caption | 4 | 4 |
 | J12 Save, or Save 5 | planner/Review:150 | The approved state's bottom bar | 4 | 4 |

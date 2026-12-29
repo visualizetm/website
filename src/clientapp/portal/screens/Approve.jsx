@@ -17,13 +17,13 @@ import '../../icons';
  * how and leads back to Home. */
 const C = COPY.clientApp.now;
 
-/** The picture at its own shape. A link that is not a picture, or a picture that did not load, is one row that opens it. */
+/** The picture at its own shape; a tap opens it full size, for the small words. A link that is not a picture, or a picture that did not load, is one row that opens it. */
 function Artwork({ url, alt }) {
   const [state, setState] = useState('loading'); // loading | in | failed
   const href = safeHref(url);
   if (!href) return null;
   if (!isImageUrl(href) || state === 'failed') return <RowLink href={href} className="pa-trow ap-open" icon="Image01" title={C.openArtwork} line={C.newTab} trailing={<Icon icon="LinkExternal01" size="var(--v-icon-sm)" />} />;
-  return <figure className={`pa-art ap-art img-fit${state === 'in' ? ' is-in' : ''}`} aria-busy={state === 'loading' || undefined}><img src={href} alt={alt} decoding="async" onLoad={() => setState('in')} onError={() => setState('failed')} /></figure>;
+  return <figure className={`pa-art ap-art img-fit${state === 'in' ? ' is-in' : ''}`} aria-busy={state === 'loading' || undefined}><a href={href} target="_blank" rel="noreferrer" aria-label={`${C.openArtwork}: ${alt}`}><img src={href} alt={alt} decoding="async" onLoad={() => setState('in')} onError={() => setState('failed')} /></a></figure>;
 }
 
 export default function Approve({ id }) {

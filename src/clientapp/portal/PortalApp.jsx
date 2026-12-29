@@ -210,6 +210,8 @@ function Portal({ api = '/api/portal', base = '', root = base, hasMain = false, 
   const signedOff = useCallback(() => { forget(); if (signIn.current) signIn.current(); else setState('expired'); }, []);
   /* A payment landed since their last visit: thank them as the answer that says so arrives, never from the kept copy on the way
      back (the server moved its stamp on this read, so it says it once). When they paid from the Pay sheet, its Done screen says it. */
+  /* What they were told as they left one of their businesses for here (useGoHome): its message went with it, so it is said here. */
+  useEffect(() => { const s = memo('home').get('say'); if (s) { memo('home').delete('say'); toast[s.tone](s.text); } }, [toast]);
   const thank = useCallback((d) => { if (d?.paid && !memo('paid').get('ready')) toast.success(C.paidThanks); }, [toast]);
   useEffect(() => {
     if (!known) return undefined;

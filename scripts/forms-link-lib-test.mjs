@@ -374,7 +374,7 @@ console.log('Back to Home from a form or a question goes where they came from');
   h.out(); F.memo('home').set('from', 'main'); h.out();
   ok(went.join() === 'go / replace,app /', `the business's own Home, or All businesses when it was opened from there (${went.join()})`);
   const files = ['forms/FormScreen.jsx', 'portal/screens/Ask.jsx', 'portal/DoneScreen.jsx'].map(f => fs.readFileSync(path.join(ROOT, 'src/clientapp', f), 'utf8'));
-  ok(files.every(s => !/onHome/.test(s)) && /home: \(\) => \{ reload\(\); goHome\(\); \}/.test(files[0]) && /const home = useGoHome\(\);/.test(files[2]), 'and the form, the question and the Done screen take that one way, none of their own');
+  ok(files.every(s => !/onHome/.test(s)) && /home: \(say\) => \{ reload\(\); goHome\(say\); \}/.test(files[0]) && /const home = useGoHome\(\);/.test(files[2]), 'and the form, the question and the Done screen take that one way, none of their own');
   h.unmount(); delete globalThis.__stub;
 }
 

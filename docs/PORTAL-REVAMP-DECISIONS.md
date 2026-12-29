@@ -43,7 +43,8 @@ mockup is silent.
 20. **Files filter categories** are her folder names (same names merge), Brand kit and Documents; the Drive row shows under
     All only. Hidden when one category or none.
 21. **A file row's one button** is Open (View for an image), Copy for a colour, Save for the logo ("Save your logo"); a font
-    has none. Soon (dimmed, disabled, "not ready yet") covers a locked file and an unlocked file with no link yet.
+    has none. Soon (dimmed, disabled, "not ready yet") covers an unlocked file with no link yet; a locked file says when it
+    opens instead (docs/PORTAL-NEXT-DECISIONS.md, decision 128).
 22. **The locked line's Pay follows `usePrimary`**, so a screen still has one filled button.
 23. **Filters wrap to a second line** instead of scrolling sideways (rule: nothing scrolls sideways); at 320 the Files
     filter can take three lines.

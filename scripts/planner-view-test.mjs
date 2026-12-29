@@ -180,7 +180,9 @@ eq([0, 1, 2, 5, 6].map(V.reviewMinutes), [1, 1, 1, 2, 2], 'about half a minute a
   eq([V.monthDot({ kind: 'ad', status: 'live' }), V.monthDot({ kind: 'ad', status: 'review' })], ['ad', 'needs'], 'an ad is blue until it needs them');
   eq([V.monthDots(month, '2026-12-28'), V.monthDots(month, '2026-12-20'), V.monthDots(month, '2026-12-20', 'ads')], [['ok'], [], ['ad']], 'the month draws the segment on view only');
   eq(['review', 'approved', 'posted', 'making'].map(st => V.footOf(P('p', '2026-12-28', st, { postedAt: '2026-12-29T01:00:00.000Z' })).id), ['needs', 'approved', 'posted', 'making'], "the line at a post's foot");
-  eq(V.footOf(P('p', '2026-12-28', 'approved')), { id: 'approved', date: 'Dec 28' }, 'approved says the day it goes out');
+  eq(V.footOf(P('p', '2026-12-28', 'approved')), { id: 'approved', date: 'Dec 28' }, 'approved says the day they post it');
+  eq(['2026-12-28', '2026-12-29', '2026-12-30', ''].map(d => V.footOf(P('p', d, 'approved'), '2026-12-29').date), ['today', 'today', 'Dec 30', ''], 'and today when it is that day, or past it');
+  eq([P('a', '2026-12-29', 'approved'), P('b', '2026-12-29', 'review'), P('c', '2026-12-28', 'approved'), P('d', '2026-12-29', 'approved', { kind: 'ad' })].map((x, i, all) => V.toPostToday(all.slice(0, i + 1), '2026-12-29')), [1, 1, 1, 1], 'a post to put up today is an approved post of kind post dated today, and only that');
   { /* The day it went up is theirs: 8 PM in New York is already tomorrow in London, and the server's stamp is London's. */
     const evening = new Date(2026, 11, 28, 20, 0); const early = new Date(2026, 11, 28, 0, 30);
     eq([evening, early].map(d => V.footOf(P('p', '2026-12-28', 'posted', { postedAt: d.toISOString() })).date), ['Dec 28', 'Dec 28'], 'posted says the day it was where they are, late at night too');

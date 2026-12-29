@@ -7,7 +7,8 @@
  *           every client screen. taps: 1 to pay and to message Rob, 2 to the first post and to the logo file. Every number is what
  *           scripts/portal-score.mjs prints: this file runs it and reads its table, and counts nothing by itself.
  *   back    everything opened over Home (the next thing of every kind, Needs you, Our call, Latest from me, You) comes Back to Home
- *           with the scroll where it was, by the bar's Back, by the device's own and by Escape on a computer.
+ *           with the scroll where it was, by the bar's Back, by the device's own and by Escape on a computer; what they are told
+ *           as they leave comes along to All businesses, and a payment they went to make says what happens next.
  *   map     what the old Home had and where it lives now, row by row: docs/PORTAL-NEXT-DECISIONS.md, the map, H1 to H35.
  *   tight   320 px wide with the phone's text at its largest (a scale of 1.35, src/clientapp/textSize.js): no word cut, no two words
  *           or controls touching, nothing sideways, and every control still 44 px, on every page, screen and sheet.
@@ -59,7 +60,7 @@ if (parts.length) {
 if (!doing('back') && !doing('map') && !doing('tight')) done();
 
 const server = await startPortalServer({ dist: DIST, api: API });
-const browser = await chromium.launch({ executablePath: EXE, args: ['--no-sandbox', '--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1'] });
+const browser = await chromium.launch({ executablePath: EXE, args: ['--no-sandbox', '--no-proxy-server', '--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1'] });
 /** One visit as a client: data(stores) changes the sample data first; biz opens one business of an account; big is the largest text. */
 async function visit(who, at = '/', { width = 390, height = width < 768 ? 844 : 900, data = null, big = false } = {}) {
   server.reset(); if (data) data(server.stores);
@@ -139,6 +140,17 @@ if (doing('back')) {
   for (const at of ['/needs', '/call', '/updates', '/approve/card', '/task/x', '/you']) { const c = await visit('damian', at); await barBack(c.page); ok(pathOf(c.page) === '/', `${at} opened cold: Back goes to Home (${pathOf(c.page)}) [back]`); await c.close(); }
   const d = await visit('damian', '/', { width: 1440 }); await tap(d.page, '[data-card="call"]'); const over = pathOf(d.page); await d.page.keyboard.press('Escape'); await calm(d.page);
   ok(over === '/call' && pathOf(d.page) === '/', `on a computer Escape is the same Back (${over} then ${pathOf(d.page)}) [back]`); await d.close();
+  /* What they are told as they leave goes along: All businesses is a portal of its own, with messages of its own. */
+  const both = await visit('sharon'); const s = both.page; if (!await tap(s, '[data-section="next"] [data-action="form"]')) { await tap(s, '[data-section="next"] [data-action="more"]'); await tap(s, '[data-need="form"]'); }
+  const inForm = pathOf(s); await s.locator('textarea, input[type="text"]').filter({ visible: true }).first().fill('Open since 2014').catch(() => {});
+  await named(s, /^Done for now$/).click().catch(() => {}); const said = await s.getByText(/^Saved\. Finish it any time from Home\.$/).first().waitFor({ timeout: 5000 }).then(() => true).catch(() => false);
+  ok(/\/forms\//.test(inForm) && said && pathOf(s) === '/', `Done for now on a form opened from All businesses comes back there and says it saved (${inForm} then ${pathOf(s)}, ${said ? 'said' : 'not said'}) [back]`); if (!said) await fail(s, 'done-for-now'); await both.close();
+  /* A payment they went to make: it says what happens now wherever it waits, and only that payment. */
+  const py = await visit('damian'); const q = py.page; await tap(q, '[data-section="next"] [data-action="pay"]'); const before = await has(q, '[data-paying]');
+  await tap(q, named(q, /^Open Venmo$/, 'link')); const onSheet = await words(q, '[role="dialog"] [data-paying="true"]'); await tap(q, q.locator('[role="dialog"]').getByRole('button', { name: /^Close$/ }));
+  const onHome = await words(q, '[data-section="next"] [data-paying="true"]'); await tap(q, '[data-tab="money"]'); const onMoney = await q.locator('main [data-paying="true"]').count();
+  await q.goto(`${server.base}/app`, { waitUntil: 'load' }); await calm(q); const later = await words(q, '[data-section="next"] [data-paying="true"]');
+  ok(!before && /^Already paid\?/.test(onSheet) && onHome === onSheet && onMoney === 1 && later === onSheet, `back from Venmo the sheet, Home and Money say what happens next, for that payment only, and so does the app opened again (${onSheet || 'nothing'}; ${onHome === onSheet ? 'the same on Home' : onHome || 'nothing on Home'}; ${onMoney} on Money; ${later === onSheet ? 'the same' : later || 'nothing'} opened again) [back]`); if (!onHome) await fail(q, 'paying'); await py.close();
 }
 
 /* ── The map, row by row ── */
@@ -172,7 +184,7 @@ if (doing('map')) {
     await row(p, 'H26', await has(p, 'main [data-pay-open], main button:has-text("Pay"), main a:has-text("Pay")'), 'and has its own Pay'); await p.goBack(); await calm(p);
     await tap(p, '[data-action="see-all"]'); const lines = await p.locator('.pa-feed-i').count(); await row(p, 'H34', pathOf(p) === '/updates' && lines === 5, `See all has the older ones (${lines})`); await p.goBack(); await calm(p);
     await tap(p, '[data-card="call"]'); const call = await words(p, 'main');
-    await row(p, 'H15', /Join opens 10 minutes before\./.test(call), 'Our call says when Join opens'); await row(p, 'H16', /Add to calendar/.test(call), 'Add to calendar is under the time');
+    await row(p, 'H15', /The Join button shows up 10 minutes before\./.test(call), 'Our call says when Join opens'); await row(p, 'H16', /Add to calendar/.test(call), 'Add to calendar is under the time');
     await tap(p, named(p, /Need another time\?/).or(named(p, /Need another time\?/, 'link'))); await row(p, 'H17', await has(p, '[role="dialog"]') && /time/i.test(await p.locator('[role="dialog"] textarea').inputValue().catch(() => '')), 'Need another time? opens a message that already says so');
     await v.close();
   }
@@ -194,7 +206,7 @@ if (doing('map')) {
     await row(p, 'H24', /\$200 due/.test(await words(p, '[data-card="pay"]')), 'and the money owed is a small card meanwhile');
     await tap(p, '[data-card="pay"]'); await row(p, 'H31', pathOf(p) === '/money' && await has(p, 'main button:has-text("Pay"), main a:has-text("Pay")'), `which opens Money and its Pay (${pathOf(p)})`); await v.close(); }
   { const v = await visit('damian', '/you'); const p = v.page; const you = await words(p, '[data-page="you"]');
-    await row(p, 'H18', /Book a call/.test(you), 'Book a call is a row on You');
+    await row(p, 'H18', /Our call/.test(you) && !/Book a call/.test(you), 'with a call booked, Our call is a row on You');
     await v.close(); }
   { /* The review ask goes out with the work, so its row is there for the account whose work is delivered. */
     const v = await visit('everything', '/you'); const p = v.page; await row(p, 'H12', await tap(p, named(p, /^Leave a review/)) && pathOf(p) === '/review' && await has(p, '.pa-root button, .pa-root textarea'), `Leave a review is a row on You and opens its own screen (${pathOf(p)})`); await v.close(); }

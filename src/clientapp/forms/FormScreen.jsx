@@ -71,7 +71,7 @@ function FormBody({ load, readOnly, preview = false, standalone, done, onSent = 
     body = (
       <Card className="pa-sec" data-forms="wrong-account">
         <EmptyState size="sm" icon="User01" title={FC.elsewhere.title} description={FC.elsewhere.lead}
-          action={live ? { label: FC.elsewhere.home, onClick: done.home } : null}
+          action={live ? { label: FC.elsewhere.home, onClick: () => done.home() } : null}
           secondary={live && done.signOut ? { label: leaving ? FC.elsewhere.signingOut : FC.elsewhere.signOut, onClick: leave } : null} />
       </Card>
     );
@@ -130,7 +130,7 @@ function PortalForm({ id, portal }) {
   const goHome = useGoHome();
   const [sent, setSent] = useState(null); // the door's line, once the form is in
   const load = useCallback(() => (preview ? previewGet(previewPartUrl(api, 'form', { form: id })) : post({ action: 'form_get', id })), [preview, api, post, id]);
-  const done = useMemo(() => ({ post, home: () => { reload(); goHome(); }, refresh: reload, signOut: onSignedOut || null, tell: toast.error, inert: preview ? inert : null }), [post, goHome, reload, onSignedOut, toast, preview, inert]);
+  const done = useMemo(() => ({ post, home: (say) => { reload(); goHome(say); }, refresh: reload, signOut: onSignedOut || null, tell: toast.error, inert: preview ? inert : null }), [post, goHome, reload, onSignedOut, toast, preview, inert]);
   /* The portal reads the door as the Done screen lands, so Home is already up to date when they get there. */
   const onSent = useCallback((r) => { setSent(String(r.data?.line || B.thanksLine)); reload(); }, [reload]);
   if (sent !== null) return <DoneScreen title={B.thanks(client?.firstName)} line={sent} icon="Check" />;

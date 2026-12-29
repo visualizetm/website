@@ -6,7 +6,7 @@ import { IgPost, StatusPill, Sheet, Media, platformNames } from './parts';
 import { CopyBlock, DraftWords, Drafts, NoteLine } from './Review';
 import { AdFacts, adWhen } from './Ads';
 import { canPostIt, postItSteps, captionText, hasPrevious, longWhen, postableOn, footOf, kindOf, shortTitle } from '../../lib/plannerView';
-import { saveMedia, saveMany } from '../../lib/share';
+import { canShareFiles, saveMedia, saveMany } from '../../lib/share';
 import { slidesOf, carouselAllowed } from '../../shared/slides';
 
 /* A post's page (Planner v2, part 1 F; Less Clutter; portal next, milestone 3): focused. The picture, the title and when it goes out.
@@ -81,7 +81,7 @@ function PostIt({ item, client, decide, toast, ticks, onTick }) {
     }
   };
   const title = (id) => (id !== 'save' ? P.steps[id] : many ? (failed.length ? K.retry(failed[0]) : P.steps.saveMany(pics.length)) : video ? P.steps.saveVideo : P.steps.save);
-  const help = (s) => (s.id === 'save' && !s.available ? P.saveOff : many && s.id === 'save' ? K.saveHelp : many && s.id === 'open' ? K.openHelp(pics.length) : video && s.id === 'open' ? P.stepHelp.openVideo : P.stepHelp[s.id]);
+  const help = (s) => (s.id === 'save' && !s.available ? P.saveOff : many && s.id === 'save' ? K.saveHelp : many && s.id === 'open' ? K.openHelp(pics.length) : video && s.id === 'open' ? P.stepHelp.openVideo : s.id === 'save' && !canShareFiles() ? P.stepHelp.saveFile : P.stepHelp[s.id]); // with no share sheet the file is a download
   return (
     <section className="pl-sec pl-postit" aria-labelledby="pl-postit-h">
       <h2 className="pl-sec-h" id="pl-postit-h">{P.postItTitle}</h2>
@@ -130,7 +130,7 @@ export default function PostPage({ item, client, today, decide, toast, onReview 
   const postable = !!decide && !isAd && (canPostIt(item, today) || !!ticks.posted || (could.current && item.status === 'posted'));
   const showWhole = !postable || whole;
   const when = isAd ? adWhen(item) : [longWhen(item, today) || P.noDate, platformNames(item).join(', ')].filter(Boolean).join(', ');
-  const foot = footOf(item);
+  const foot = footOf(item, today);
   const line = P.foot[foot.id];
   const later = postableOn(item, today);
   return (

@@ -6,6 +6,7 @@ import { brandPrimary, callNext, doingLine, feedWords, homeCards, needIcon, need
 import { memo } from '../memory';
 import { usePortal, usePrimary, OverrideCtx, BizBadge, SegBar, bpStyle, PartFailed } from './parts';
 import { useCall } from './CallCard';
+import { usePaying } from './paying';
 
 /* The one next thing, and the small pieces around it (portal next, docs/portal-approved/SPEC.md sections 3 and 4). Every Home draws
  * these: a business's own, All businesses, and a page Rob built.
@@ -25,10 +26,15 @@ const C = COPY.clientApp.now;
 
 /** Where "Back to Home" goes when something opened from All businesses is finished: back there, not to that business's Home. */
 export const cameFromMain = () => memo('home').get('from') === 'main';
-/** That way home, the one every Done screen and every form takes. */
+/** That way home, the one every Done screen and every form takes. say, { tone, text }, is what they were just told: All businesses is a
+ *  portal of its own and the message at the bottom goes with this one, so it is said there (PortalApp.jsx). */
 export function useGoHome() {
   const { go, goApp } = usePortal();
-  return useCallback(() => (cameFromMain() ? goApp('/') : go('/', { replace: true })), [go, goApp]);
+  return useCallback((say = null) => {
+    if (!cameFromMain()) { go('/', { replace: true }); return; }
+    if (say) memo('home').set('say', say);
+    goApp('/');
+  }, [go, goApp]);
 }
 
 export function useOpenNeed() {
@@ -60,11 +66,11 @@ export function NeedRow({ item }) {
   );
 }
 
-/** Their own tasks from the foot of a card that has nothing else to lead to: "Your tasks" and "1 left", or "Add one" (decision 20). Not on
+/** Their own tasks from the foot of a card that has nothing else to lead to: "Your tasks" and "1 on your own list", or "Add one", which opens the sheet over the list (decision 20). Not on
  *  All businesses, whose tasks live in each business, and not on a portal whose own blocks already hold the list. This row asks
  *  for them, so only a Home with nothing waiting reads them; the count is there once they have landed. */
 function TasksRow() {
-  const { data, needs, go, askTasks } = usePortal();
+  const { data, needs, go, openSheet, askTasks } = usePortal();
   const holds = (data?.layout?.tabs || []).some(t => (t.blocks || []).some(b => b?.type === 'tasks'));
   const off = !data || !!data.account || holds;
   useEffect(() => { if (!off) askTasks?.(); }, [off, askTasks]);
@@ -72,9 +78,9 @@ function TasksRow() {
   const mine = Array.isArray(data.tasks?.mine) ? ownTasks(data.tasks.mine, needs) : null;
   const left = mine ? mine.filter(t => !t.done).length : 0;
   return (
-    <button type="button" className="pa-row nx-more" onClick={() => go('/needs')} data-portal="tasks-row">
+    <button type="button" className="pa-row nx-more" onClick={() => { go('/needs'); if (mine && !left) openSheet('task'); }} data-portal="tasks-row">
       <span className="pa-row-text"><span className="pa-row-title">{C.yourTasks}</span></span>
-      {mine && <span className="pa-row-line pa-num">{left ? C.tasksLeft(left) : C.addOne}</span>}
+      {mine && <span className="pa-row-line pa-num">{left ? C.ownLeft(left) : C.addOne}</span>}
       <Icon icon="ChevronRight" size="var(--v-icon-md)" className="pa-chev" />
     </button>
   );
@@ -96,6 +102,12 @@ export function CaughtUp({ line = '', foot = true }) {
 
 export { PartFailed };
 
+/** Under a payment they went off to pay on this visit: they are done, it only has to land. */
+export function PayingLine({ pay }) {
+  const { bizId } = usePortal();
+  return usePaying(pay, bizId) ? <p className="pa-line" data-paying="true">{C.paying}</p> : null;
+}
+
 export default function NextThing({ items }) {
   const { go, goApp } = usePortal();
   const ov = useContext(OverrideCtx); // a Needs you block of Rob's: his title and words over the same card (decision 49)
@@ -115,7 +127,7 @@ export default function NextThing({ items }) {
     <Card as="section" className="pa-sec pa-hero nx" aria-label={C.nextThing} data-section="next" data-kind={item.kind} data-biz={item.biz || undefined} style={{ padding: 'var(--v-space-5) var(--v-space-4) var(--v-space-2)' }}>
       <div className="nx-top"><Mark item={item} /><p className="nx-k">{mine?.title || (w.late ? C.pastDue : C.nextForYou)}</p></div>
       {mine?.text && <p className="pa-line pa-pre nx-own">{mine.text}</p>}
-      <div className="nx-b"><h2 className="nx-t">{w.title}</h2>{w.line && <p className={`pa-line${w.late ? ' is-late' : ''}`}>{w.line}</p>}</div>
+      <div className="nx-b"><h2 className="nx-t">{w.title}</h2>{w.line && <p className={`pa-line${w.late ? ' is-late' : ''}`}>{w.line}</p>}{item.kind === 'pay' && <PayingLine pay={item} />}</div>
       <span className="pa-bp" style={bpStyle(item.biz && item.color ? brandPrimary(item.color) : '')}>
         {!call ? <Button size="lg" full variant={variant} onClick={() => open(item)} data-action={item.kind}>{w.verb}</Button>
           : w.join ? <Button size="lg" full variant={variant} href={w.join} target="_blank" rel="noreferrer" data-action="join">{w.verb}</Button>

@@ -103,7 +103,7 @@ export function DraftWords({ item, asked }) {
   );
 }
 /** My note on a post, one line. */
-export const NoteLine = ({ text }) => (text ? <p className="pl-robnote-line"><span className="pl-fromrob-who">{COPY.planner.review.fromMe}</span> {text}</p> : null);
+export const NoteLine = ({ text }) => (text ? <p className="pl-robnote-line"><span className="pl-fromrob-who">{COPY.planner.review.fromRob}</span> {text}</p> : null);
 
 const kindLine = (item) => {
   if (item.shape) return TOUR.post.kind;
@@ -162,7 +162,7 @@ export function CopyBlock({ id, label, text, action, className, said, toast, qui
 const practised = (item, left) => !!item.shape && left < 1;
 const NextButton = ({ left, onNext }) => <button type="button" className="pl-btn pl-btn--lg pl-next" onClick={(e) => onNext(e)}>{left > 0 ? COPY.planner.approved.next(left) : COPY.planner.approved.done}</button>;
 
-/** Approved: how it goes out. The day and time in words; the reminder line while a ping would really come (`remind`); the caption and
+/** Approved: how it goes out. The day and time in words; who posts it, and the reminder while a ping would really come (`remind`); the caption and
  *  the hashtags each with its own Copy; Save and Next. An ad shows only its day and Next (I run ads; they never post one). */
 export function ApprovedCard({ item, client, today, left, onNext, toast, remind = false, preview = false }) {
   const A = COPY.planner.approved;
@@ -191,7 +191,7 @@ export function ApprovedCard({ item, client, today, left, onNext, toast, remind 
   return (
     <div className="pl-approved" data-approved={item.id}>
       <Answered item={item} icon={Check} word={A.approved} line={item.shape ? TOUR.post.approved : ad ? A.adFrom(when) : A.setFor(when)} />
-      {!ad && remind && <p className="pl-approved-remind"><Bell01 width={18} height={18} aria-hidden="true" />{A.remind}</p>}
+      {!ad && <p className="pl-approved-remind"><Bell01 width={18} height={18} aria-hidden="true" />{remind ? A.remind : A.youPost}</p>}
       {!ad && caption && <CopyBlock id={`pl-cap-${item.id}`} label={A.caption} text={caption} action={A.copyCaption} className="pl-copy-caption" said={T.captionCopied} toast={toast} />}
       {!ad && tags && <CopyBlock id={`pl-tags-${item.id}`} label={A.hashtags} text={tags} action={A.copyTags} className="pl-copy-tags" said={T.tagsCopied} toast={toast} />}
       {!practised(item, left) && <ActionBar label={A.approved}>

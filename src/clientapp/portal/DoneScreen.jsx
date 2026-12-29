@@ -7,6 +7,7 @@ import { needPath, nextVerb } from '../../lib/portalApp';
 import { needsHomeScreenForPush } from '../device';
 import { usePortal } from './parts';
 import { usePings } from './usePings';
+import { isPaying } from './paying';
 import { useGoHome, useOpenNeed } from './NextThing';
 
 /* Done (portal next, SPEC section 5): the one screen after an approve, a payment or a send. What happened, what comes next only when
@@ -49,7 +50,7 @@ function PingCard() {
 }
 
 export default function DoneScreen({ title, line = '', icon = 'Check', fresh = false, ask = true, children = null }) {
-  const { needs, reload, setTitle, readOnly } = usePortal();
+  const { needs, bizId, reload, setTitle, readOnly } = usePortal();
   const open = useOpenNeed();
   const home = useGoHome();
   const { pathname } = useLocation();
@@ -59,7 +60,7 @@ export default function DoneScreen({ title, line = '', icon = 'Check', fresh = f
   useEffect(() => { setTitle(C.done); window.scrollTo(0, 0); head.current?.focus({ preventScroll: true }); return () => setTitle(''); }, [setTitle]); // Undo on a task puts its own title back
   useEffect(() => { if (!fresh) again.current(); }, [fresh]);
   const here = (n) => { const p = needPath(n); return !!p && p !== '/needs' && pathname.endsWith(p) && !(p === '/review' && pathname.endsWith('/posts/review')); };
-  const next = (needs || []).find(n => !here(n)) || null;
+  const next = (needs || []).find(n => !here(n) && !(n.kind === 'pay' && isPaying(n, bizId))) || null; // one they just went to pay waits for me, not for them
   const w = next ? needWords(next, { todayKey: newYorkDay(Date.now()) }) : null;
   return (
     <div className="pa-stack dn" data-done="true">
@@ -67,7 +68,7 @@ export default function DoneScreen({ title, line = '', icon = 'Check', fresh = f
       <div className="stackb">
         {next && <Button size="lg" full onClick={() => open(next, { replace: true })} data-action="next" data-kind={next.kind}>{nextVerb(next, w)}</Button>}
         {children}
-        <Button size={next ? 'md' : 'lg'} full variant={next ? 'ghost' : 'primary'} onClick={home} data-action="home">{C.backHome}</Button>
+        <Button size={next ? 'md' : 'lg'} full variant={next ? 'ghost' : 'primary'} onClick={() => home()} data-action="home">{C.backHome}</Button>
       </div>
       {first && <PingCard />}
     </div>

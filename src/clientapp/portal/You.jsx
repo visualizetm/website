@@ -33,19 +33,19 @@ function useRows() {
   const built = (data?.layout?.tabs || []).length > 0;
   return {
     needs: built && !main && { icon: 'CheckCircle', title: COPY.clientApp.portal.needsYou, onClick: () => go('/needs') },
-    call: !main && (byId.meetings?.at || asked || book?.live || safeHref(book?.url)) && { icon: 'Calendar', title: P.call, line: call, onClick: () => go('/call') },
+    call: !main && (byId.meetings?.at || asked || book?.live || safeHref(book?.url)) && { icon: 'Calendar', title: byId.meetings?.at ? P.ourCall : P.call, line: call, onClick: () => go('/call') },
     notifications: hasAlerts(byId, main) && { id: 'alerts', icon: 'Bell01', title: P.alerts, line: on ? P.on : P.off, onClick: () => go('/alerts') },
     reorder: byId.reorder && { icon: 'Printer', title: P.prints, line: printKinds(byId.reorder.picks), onClick: () => go('/prints') },
     referral: safeHref(byId.referral?.url) && { id: 'refer', icon: 'Users01', title: P.refer, onClick: () => go('/refer') },
     review: (byId.review || data?.account?.review) && { icon: 'Star01', title: P.review, onClick: () => go('/review') },
     their_reviews: theirs && { id: 'links', icon: 'Star01', title: P.google, line: byId.their_reviews.line || P.googleLine, href: theirs },
     showcase: show && { icon: 'Globe01', title: P.show, line: P.showLine, href: show },
-    updates: built && !main && { icon: 'ClockRewind', title: P.fromMe, onClick: () => go('/updates') },
+    updates: built && !main && { icon: 'ClockRewind', title: COPY.clientApp.now.latest, onClick: () => go('/updates') },
     again: typeof showAround === 'function' && { icon: 'CursorClick01', title: P.again, onClick: showAround },
     settings: { icon: 'Settings01', title: P.settings, line: P.settingsLine, onClick: () => go('/settings') },
   };
 }
-/* The page Rob built has no From me of its own, so You carries it (decision 48), and Needs you beside it: with one thing or none
+/* The page Rob built has no Latest from me of its own, so You carries it (decision 48), and Needs you beside it: with one thing or none
    waiting nothing on his page leads there, and their requests, answers and past yeses live on it (decision 47). Showcase lives on Project, so it is only a card. */
 const ORDER = ['needs', 'call', 'notifications', 'reorder', 'referral', 'review', 'their_reviews', 'updates', 'again', 'settings'];
 
