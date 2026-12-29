@@ -99,8 +99,8 @@ export const EMAIL_TEMPLATES = [
   },
   {
     id: 'retainer_month_ready', name: 'Retainer month ready', group: 'client', class: 'transactional', when: "A retainer month's posts are ready in the planner", autoDefault: 'off', needs: ['plannerLink'],
-    subject: "This month's posts are ready", preheader: 'Open your planner.',
-    blocks: [E('Your planner'), H('This month is ready, {{firstName}}'), T("This month's posts for {{business}} are in your planner. Have a look, save what you like to your phone, and leave me ideas there any time."), B('Open your planner', '{{plannerLink}}')],
+    subject: "This month's posts are ready", preheader: 'Open your posts.',
+    blocks: [E('Your posts'), H('This month is ready, {{firstName}}'), T("This month's posts for {{business}} are ready. Have a look, save what you like to your phone, and leave me ideas there any time."), B('Open your posts', '{{plannerLink}}')],
   },
   /* The lead emails (milestone 5): marketing, so they carry the opt out link and stop at an opt out. */
   {

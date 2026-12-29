@@ -464,7 +464,7 @@ export const PORTAL_MODULES = [
   },
   {
     id: 'planner', title: 'Content planner', order: 50, sensitive: false, defaultState: 'auto',
-    auto: 'Shows when the planner is on and has its link: this week\'s posts, how many need them, the ads live. Opens the planner with a way back.',
+    auto: 'Shows when the planner is on and has its link: this week\'s posts, how many need them, the ads live. Opens Posts, the page in their menu.',
     fields: ['url', 'posts', 'needYou', 'adsLive', 'line', 'waiting', 'goingOut'],
     resolve(client, projects, settings, ctx = {}) {
       const url = plannerLink(client);

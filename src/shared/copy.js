@@ -33,7 +33,7 @@ export const COPY = {
     'planner.month': { title: 'No posts for this month yet', description: 'Add the first one, or copy last month across and edit from there.', action: 'Add post' },
     /* Tasks (planner dashboard and task system, milestone 5) */
     'tasks.first': { title: 'No tasks yet', description: 'Start with a template and the dates fill themselves in, or make a blank checklist.', action: 'Start with a template' },
-    'planner.off': { title: 'The planner is off for this client', description: 'Turn it on above and they get a private link to read captions, approve posts, and ask for changes.', action: 'Turn it on' },
+    'planner.off': { title: 'The planner is off for this client', description: 'Turn it on above and they can read captions, approve posts, and ask for changes.', action: 'Turn it on' },
     /* Leads */
     'leads.none': { title: 'No open leads', description: 'Add one, import a spreadsheet, or check Booked and Clients. Everyone might just be further down the pipeline.', action: 'Add lead', secondary: 'Import spreadsheet' },
     'leads.filter': { title: 'Nothing matches', description: 'Loosen a filter or clear the search.', action: 'Clear all' },
@@ -220,15 +220,13 @@ export const COPY = {
       body: 'Check with Rob for a current one.',
       email: 'contact@visualizeclients.com',
     },
-    heading: 'Your planner',
-    /* The top bar on the four tab roots. */
-    from: (month) => `Your planner from Rob · ${month}`,
+    heading: 'Your posts',
     backToPortal: 'Back to your portal',
     back: 'Back',
     /* Less Clutter: three labelled tabs and the + (Suggest an idea). The older ids still name the screens they became. */
     tabs: { home: 'Home', review: 'Review', calendar: 'Calendar', plan: 'Calendar', ads: 'Ads', ideas: 'Your ideas' },
-    tabsNav: 'Planner',
-    fromRob: 'Your planner from Rob',
+    tabsNav: 'Posts',
+    fromRob: 'Your posts from Rob',
     waiting: (n) => `${n} waiting for your yes`,
     settingsOpen: 'Settings',
     ideaSheet: {
@@ -442,8 +440,8 @@ export const COPY = {
       deviceOff: 'Alerts are off for this device',
       deviceOnLine: 'I will only ping you when something needs you.',
       deviceOffLine: 'Turn them on and I will ping you when there is something to look at.',
-      iphoneHint: 'On an iPhone, alerts work from your Home Screen: tap Share, then Add to Home Screen, and open the planner from there.',
-      unsupported: 'This browser cannot show alerts. Open the planner in Safari or Chrome on your phone.',
+      iphoneHint: 'On an iPhone, alerts work from your Home Screen: tap Share, then Add to Home Screen, and open it from there.',
+      unsupported: 'This browser cannot show alerts. Open this page in Safari or Chrome on your phone.',
       turnOn: 'Turn on alerts',
       turnOff: 'Turn off on this device',
       switches: { review: 'New posts to review', today: 'Post today', ideas: 'I answer one of your ideas' },
@@ -474,7 +472,7 @@ export const COPY = {
       tagsCopied: 'Hashtags copied.',
     },
     error: {
-      title: 'The planner did not load',
+      title: 'Your posts did not load',
       body: 'Something went wrong on the way. Try again.',
       retry: 'Try again',
     },

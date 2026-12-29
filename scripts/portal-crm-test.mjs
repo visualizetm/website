@@ -20,9 +20,9 @@ const d = P.newDocument(' Brand guide ', 'https://x.example/g', 'weird', 0);
 ok(d.label === 'Brand guide' && d.kind === 'link' && d.addedAt === '1970-01-01T00:00:00.000Z' && d.id.startsWith('d'), 'a new document trims the label, defaults an unknown kind to link and stamps addedAt');
 /* the send message from the cards that render now (prompt 3) */
 const cards = [{ id: 'home' }, { id: 'files' }, { id: 'planner' }, { id: 'book' }];
-ok(P.portalSummary(cards) === 'Your portal has your files, the content planner and a quick way to book a call.', `the summary names the cards in one sentence (${P.portalSummary(cards)})`);
+ok(P.portalSummary(cards) === 'Your portal has your files, your posts and a quick way to book a call.', `the summary names the cards in one sentence (${P.portalSummary(cards)})`);
 ok(P.portalSummary([{ id: 'home' }, { id: 'pay' }]) === 'Your portal has your invoice.' && P.portalSummary([]) === '' && /and 2 more\.$/.test(P.portalSummary(['needs_you', 'pay', 'approvals', 'concepts', 'planner', 'progress', 'revisions'].map(id => ({ id })))), 'one card, no cards, and more than five');
-ok(P.portalMessage(lead, cards).startsWith("Hey Dan! Here's your page with me. Your portal has your files, the content planner and a quick way to book a call. Save it") && P.portalMessage(lead, cards).endsWith(P.portalUrl(lead)), 'the message carries the summary and the link');
+ok(P.portalMessage(lead, cards).startsWith("Hey Dan! Here's your page with me. Your portal has your files, your posts and a quick way to book a call. Save it") && P.portalMessage(lead, cards).endsWith(P.portalUrl(lead)), 'the message carries the summary and the link');
 ok(P.portalMessage(lead).includes('everything about your work in one place') && !/\bwe\b/i.test(P.portalMessage(lead, cards)), 'without the cards the message keeps its plain line; never we');
 const msg = P.portalMessage(lead, [{ id: 'planner', url: '/planner/x?from=portal' }, { id: 'concepts', url: '/concepts/y?from=portal' }, { id: 'review', url: '/r/z?from=portal' }]);
 ok(msg.split(lead.portal.token).length === 2 && msg.endsWith(P.portalUrl(lead)) && !/\/(planner|concepts|r)\//.test(msg), 'the Send portal message carries the portal link once and no other page\'s url');
@@ -92,5 +92,17 @@ const hid = tourIs({ v: 1, done: [], startedAt: '2026-12-28T15:00:00.000Z' }, ho
 ok(words(pair) === 'Walkthrough: 1 of 8 done' && words(hid) === 'Walkthrough: 1 of 4 done', `the steps come from every business they see, a hidden one adds none (${words(pair)}; ${words(hid)})`);
 ok(tourOfAccount([homeL, under('B', true)], under('B', true), []) === null && tourOfAccount([], { _id: 'N', portal: {} }, []) === null && tourOfAccount([], { _id: 'N' }, []) === null, 'no line on a business under someone else, and none with no portal');
 ok(words(tourOfAccount(undefined, solo, undefined)) === 'Walkthrough: not started', 'with no list to read yet the record itself is enough');
+
+/* Portal next: a client has Posts, not a planner. What they read outside the app's own copy (the page a client with no portal has,
+ * the message I send, the retainer email) says so, and none of it promises when I answer. */
+import { EMAIL_TEMPLATES } from '../src/shared/emailTemplates.js';
+const said = (v, at = '', out = []) => { if (typeof v === 'string') out.push([at, v]); else if (typeof v === 'function') out.push([at, String(v(2, 'Mon', 'x'))]); else if (v && typeof v === 'object') for (const k of Object.keys(v)) said(v[k], at ? `${at}.${k}` : k, out); return out; };
+const { board: _mine, ...theirs } = COPY.planner;
+const month = EMAIL_TEMPLATES.find(t => t.id === 'retainer_month_ready');
+const read = [...said(theirs, 'planner'), ...said(P.PORTAL_PHRASES, 'phrases'), ...said({ subject: month.subject, preheader: month.preheader, blocks: month.blocks }, 'retainer')];
+const old = read.filter(([, t]) => /\bplanner\b/i.test(t.replace(/\{\{[a-zA-Z]+\}\}/g, '')));
+ok(read.length > 100 && old.length === 0, `nothing a client reads calls it the planner (${read.length} lines read${old.length ? `; ${old.map(x => x.join(': ')).join(' | ')}` : ''})`);
+const soonest = read.filter(([, t]) => /same day|usually|within (a|\d)|right away/i.test(t));
+ok(soonest.length === 0, `and nothing there promises when I answer (${soonest.map(x => x.join(': ')).join(' | ') || 'none'})`);
 
 console.log(bad ? `\n${bad} failed.` : '\nAll checks pass.'); process.exit(bad ? 1 : 0);
