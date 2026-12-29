@@ -76,7 +76,7 @@ export const pagesStyles = `
   .pa-root .pa-pg .is-late { color: var(--v-status-danger-text); }
   @media (min-width: 1024px) {
     .pa-stack.pa-pg--full { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
-    .pa-pg--full > .pa-tip { grid-column: 1 / -1; }
+    .pa-pg--full > .pa-tip, .pa-pg--full > .pa-endline { grid-column: 1 / -1; } /* the last line is under both columns, never a place in one */
   }
   .pa-lead { margin: 0; color: var(--v-text-2); font-size: var(--v-text-md); line-height: var(--v-lh-md); text-wrap: pretty; }
   .pa-say { margin: 0; color: var(--v-text); font-size: var(--v-text-md); line-height: var(--v-lh-md); overflow-wrap: anywhere; }
