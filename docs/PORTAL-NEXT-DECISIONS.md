@@ -114,6 +114,14 @@ Paths in the map: a bare file name is in `src/clientapp/portal/`. `Door`, `Clien
 95. **The last included round** is warned about on the last round only; before that the count is under Revisions.
 96. **Latest from me** is worded where it is drawn, from stamped facts only.
 97. **Under 360px with five pages in the menu** the names stay 11px at any text size; every other size grows.
+98. **Two things at once.** Every client door that changes a lead's lists writes over exactly the lists it read and reads again when they moved (`writeLists`, api/_lib/listWrite.js), eight turns, then "That did not save. Try again." with nothing stored. An approval is answered once, inside that write; a second answer is 409. Rob's own whole list saves are as they were.
+99. **One payment, one invoice.** Stripe sends up to three events for one card payment. The payment's own id (`paymentIntentId` on the stored event) makes them one; without it, the same client and amount within half an hour is the same payment.
+100. **The code's locks count before they compare**, so guesses sent together meet the same limits as guesses sent in a row. The numbers and the words are the same.
+101. **Reset code forgets their phones' pings; Sign out turns this phone's off** before it leaves, and a print order still waiting goes first.
+102. **A sent form they change and leave** keeps the changes on the phone and says they are not sent. A send holds the form for fifteen seconds at most (`forms.sendingAt`), so two at once are one answer and a send that dies leaves it theirs to send again.
+103. **Files shows every project of theirs**, each open or locked by its own payment. A paused plan says it is paused and offers nothing.
+104. **The end of a review is the Done screen** in the portal; the page a client without a portal keeps has its own.
+105. **The folded menu's Message Rob** has its icon in the middle; in the drawing it sits 4px off, by the room of the words it hides.
 
 ## The map
 
