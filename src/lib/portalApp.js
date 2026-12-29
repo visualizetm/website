@@ -439,6 +439,12 @@ export function paidLine(pay, plan) {
   return n === of ? `That's all ${of}.` : `That's ${n} of ${of}.${day ? ` The next one is ${plan.nextAmountText} on ${day}.` : ''}`;
 }
 
+/** The payment they went to make is paid on this read, told by its own row: the same name and day, now paid. The door says `paid` once
+ *  only, and an answer that a newer read overtook is never used, so the row is what stays true. */
+export function nowPaid(pay, invoices) {
+  return !!pay?.label && (Array.isArray(invoices?.rows) ? invoices.rows : []).some(r => r?.status === 'paid' && r.label === pay.label && String(r.due || '') === String(pay.due || ''));
+}
+
 const theirs = (t) => t?.addedBy === 'client';
 /** The rows of Your tasks on Needs you: the ones they wrote, then any I gave them that are already ticked (so a wrong tick can be
  *  undone), what is open first. One I gave them that still waits is in the list above, so it is left out here, unless that list does

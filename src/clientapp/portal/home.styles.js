@@ -63,6 +63,12 @@ export const homeStyles = `
   .pa-root .qlink--end { margin: calc(var(--v-space-3) * -1) 0; text-align: right; }
   .stackb { display: grid; gap: var(--v-space-2); }
 
+  /* The phone's larger text (SPEC 1b): a button's words go to a second line before any of them is cut, and two buttons share a line
+     only while both fit it whole. At the size a phone ships with nothing here shows. */
+  :is(.pa-root, .v-sheet.pa-sheet) .v-btn--full, .pa-root .pa-bar .v-btn, .v-modal.pa-dialog .v-btn { white-space: normal; padding-top: var(--v-space-1); padding-bottom: var(--v-space-1); }
+  .pa-root .pa-bar { flex-wrap: wrap; }
+  .v-modal.pa-dialog .v-modal-foot > .v-btn { min-width: max-content; }
+
   /* The next thing: what it is and why it is first, one filled button, and the way to the rest. */
   .pa-root .nx { gap: 0; }
   .nx-top { display: flex; align-items: center; gap: var(--v-space-3); min-height: 36px; }
@@ -123,6 +129,10 @@ export const homeStyles = `
   .v-sheet.pa-sheet.v-sheet--side.v-sheet--side { border: 1px solid var(--v-border-strong); border-bottom: 0; border-radius: 24px; }
   .v-sheet.pa-sheet.v-sheet--side .v-sheet-head { border-bottom: 0; padding-top: var(--v-space-3); }
   .v-sheet.pa-sheet .v-sheet-foot > .v-btn { flex: 1 1 auto; }
+  /* A way to pay keeps its name and handle whole: Open and Copy go under them when the line is full. */
+  .v-sheet.pa-sheet .pa-pay > .pa-row-text { flex: 1 1 auto; max-width: 100%; }
+  .v-sheet.pa-sheet .pa-pay .pa-row-line { overflow-wrap: anywhere; }
+  .v-sheet.pa-sheet .pa-pay-do { margin-left: auto; }
 
   /* A business card: its tile and the arrow on top, the name and status, then what waits there in words. */
   .v-card.pa-biz { grid-template-columns: auto 1fr auto; grid-template-areas: 'badge . go' 'text text text' 'pill pill pill'; align-items: start; gap: var(--v-space-3); padding: var(--pa-edge); min-height: 0; }

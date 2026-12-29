@@ -3,7 +3,7 @@ import { Sheet, Button, Textarea, Input, Chip, Avatar, EmptyState } from '../../
 import { safeHref } from '../../lib/safeUrl';
 import { COPY } from '../../shared/copy';
 import { newYorkDay } from '../../shared/portalNeeds';
-import { changeAreas, roundLine, smsLink, mailLink, paidLine, payLine } from '../../lib/portalApp';
+import { changeAreas, roundLine, smsLink, mailLink, nowPaid, paidLine, payLine } from '../../lib/portalApp';
 import { memo } from '../memory';
 import { usePortal, copyText } from './parts';
 import { OpenTimes } from './CallCard';
@@ -155,7 +155,7 @@ const OTHER = ['zelle', 'cashapp', 'venmo'];
 
 /* A card payment happens on Stripe, outside the app, and the portal learns of it on a later read (decision 65). So a tap on the card
  * button is remembered for half an hour, coming back to the app reads the portal again (three times, because Stripe can take a few
- * seconds to tell me), and the read that says it landed opens Done: only while they are still at the Pay sheet, on a page or on the
+ * seconds to tell me), and the read that says it landed, or whose own row for it is paid now, opens Done: only while they are still at the Pay sheet, on a page or on the
  * list, never over something they are writing. Anywhere else it stays the message at the bottom. */
 const PAID = memo('paid');
 const TRY_MS = 30 * 60e3;
@@ -181,7 +181,7 @@ function usePaidLanding(atPay, onClose) {
   useEffect(() => { PAID.set('ready', calm && PAID.get('tried')?.api === api); });
   useEffect(() => {
     const tried = PAID.get('tried');
-    if (!door?.paid || !tried || tried.api !== api || tried.door === door) return;
+    if (!tried || tried.api !== api || tried.door === door || !(door?.paid || nowPaid(tried.pay, byId.invoices))) return;
     PAID.delete('tried');
     if (!calm) return;
     PAID.set('done', { title: N.paid(String(client?.firstName || '').trim()), line: paidLine(tried.pay, byId.plan) });
