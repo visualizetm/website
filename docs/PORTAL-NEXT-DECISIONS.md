@@ -1,6 +1,6 @@
 # Client portal, next: decisions and the map
 
-Milestone 0 of docs/PORTAL-NEXT-PROMPT.md. The design is docs/portal-approved/ and SPEC.md there is the authority. This file says where every part of today's portal and planner goes, so nothing is lost. Written by reading the code at commit 7cbdd7c and the approved pictures. No test or browser was run for it.
+Milestone 0 of docs/PORTAL-NEXT-PROMPT.md. The design is docs/portal-approved/ and SPEC.md there is the authority. This file says where every part of today's portal and planner goes, so nothing is lost. Written by reading the code at commit 7cbdd7c and the approved pictures. No test or browser was run for it. A second pass by someone who did not write it read the code again, with `code/screens.mjs`, `code/logic.js` and 28 of the phone pictures (not the walkthrough or the computer ones).
 
 Paths in the map: a bare file name is in `src/clientapp/portal/`. `Door`, `ClientApp`, `Settings` are in `src/clientapp/`, `forms/` in `src/clientapp/forms/`, `share/` in `src/clientapp/share/`, `planner/` in `src/components/planner/`.
 
@@ -26,13 +26,16 @@ Paths in the map: a bare file name is in `src/clientapp/portal/`. `Door`, `Clien
 16. Book a call lives on the Our call screen and on You. Concepts and the showcase page live on Project (SPEC 12).
 17. `/tasks` goes to `/needs`. Tasks Rob shares stay under theirs, read only (SPEC 3).
 18. A planner with no portal keeps the old standalone page (SPEC 2).
-19. No promised reply time, no "Rob needs", no "we" (SPEC 1d), so today's lines that say them get new words, not a new place.
+19. No promised reply time, no "Rob needs", no "we" (SPEC 1d), so today's lines that say them get new words, not a new place. All of them, since a grep for one misses the rest:
+    - reply times: `COPY.clientApp.portal.replies` and `sentIt`, the `message` answer "Sent. I usually reply the same day." (portal-public.js:401), and the pay card's `hint` (portalModules.js:304)
+    - "Rob needs": `COPY.clientApp.asks.pill`, "Rob needs a few things" (FormsHomeCard.jsx:49), and the push titled "Rob needs something from you" (clientPush.js:42)
+    - "we": "Message me and we will find one." (sheets.jsx:116) and "since we started" (`theirReviewsLine`, portalModules.js)
 
 ### Needed to fill the map
 
 20. **Your tasks when little is waiting.** The design's way in is the "4 more things" row, which draws only with two or more. With one thing or none, the same row says "Your tasks" and "1 left" (or "Add one"), at the foot of the next thing card or the caught up card. A page whose blocks already hold a tasks list does not get it.
 21. **Needs you on All businesses** is the list alone. Your tasks and Add a task belong to one business, so they are on that business's Needs you.
-22. **A task from Rob that is for them** is in the list. Their own tasks are under Your tasks. A task they ticked stays ticked at the foot of Your tasks, so a wrong tick can be undone.
+22. **A task from Rob that is for them** is in the list. Their own tasks are under Your tasks. A task they ticked stays ticked at the foot of Your tasks, so a wrong tick can be undone. `needs_you` sends both kinds with nothing to tell them apart. `view=tasks` does tell them (`addedBy`), so on one business split by that read. For All businesses see "Stored, not sent".
 23. **A task's one button.** With a link it is "Open the link". Without one it is "Message me about this", the Message Rob sheet with today's start of the message. Nothing sent says which verb fits, so the sample's "Text me the photos" is not guessed.
 24. **An ask** is one row in Needs you that opens its own screen: the question, one box that saves as they type, Send to Rob.
 25. **One review form, not two.** The last row of Needs you and You, Leave a review open the same screen. Twenty characters at least and the consent stay as they are.
@@ -40,24 +43,24 @@ Paths in the map: a bare file name is in `src/clientapp/portal/`. `Door`, `Clien
 27. **The delivered card** ("You're all set") becomes the caught up card. Its two buttons are Files in the menu and You, Leave a review.
 28. **Our call holds everything about a call:** Join from ten minutes before, "Join opens 10 minutes before." until then, Add to calendar, Need another time, Ask for a time with the open times, the line about a time they asked for, and the booking page link.
 29. **You gets a row, Book a call.** Its second line is the call's day and time, or "You asked for ...", or nothing. It opens Our call. This is the way in when the call is more than seven days out.
-30. **The call on All businesses** is the next thing from ten minutes before. Until then it is on that business's Home and on You there. A call card or a Book a call button stays on All businesses only when Rob saved it there; the page he never touched does not have them.
+30. **The call on All businesses** is the next thing from ten minutes before. Until then it is on that business's Home and on You there. A call card or a Book a call button stays on All businesses only when Rob saved it there; the page he never touched does not have them. The read does not say which it is, see "Stored, not sent".
 31. **Ask for a change** (Home's quick action) is Project, Your website, Request a change. With no website card the same button is at the foot of What you get, else at the foot of Where we are.
 32. **An approval that is not a picture** shows "Open the artwork" where the picture would be.
 33. **An approval they sent back** and **site changes they asked for** are rows in Project, Your requests.
 34. **The rounds line** ("A round is one batch of changes, sent together.") is in the panel under the Revisions stage. The last round's warning stays on the card, under the round.
 35. **More than one open payment.** The first is the owed card. The rest are rows under it headed "Also due", each opening its own Pay sheet. The All, Paid and Due filter goes, because what is owed is on top and what is paid is below.
-36. **"$X paid of $Y"** is one line at the top of the Paid card.
+36. **"$X paid of $Y"** is one line at the top of the Paid card, then the server's own line (`invoices.line`): "$X left, due before launch.", "$X left." or "Paid in full. Thank you!" With nothing paid yet there is no Paid card, so both lines sit under the owed card.
 37. **The plans after launch** are a closed row, After launch, last on Money. It opens the plans in place with Ask about this.
 38. **Locked files.** While files are locked, that card is first on Files, above everything, with its Pay.
 39. **Newest.** Files carry no date. With no date to sort by, the first card is headed "Your files", the logo first, three rows at most. "Newest" is said only when the rows have real dates.
 40. **The file filter** is replaced by the folders. Soon stays on a file's row inside its folder. Logo, colors and fonts are in Brand kit. Links Rob added are in Documents.
 41. **Your Google reviews** is a row on You, after Leave a review, only when there is a link.
 42. **You draws only the rows this client has.** Order more prints, Refer someone, Leave a review and Book a call follow the card the server sends, as today.
-43. **The order's note, its confirm and the 30 seconds to undo** stay on Order more prints.
+43. **The order's note, its confirm and the 30 seconds to undo** stay on Order more prints. The order waiting out its 30 seconds has to be held above the screen: today the send on close (`pagehide`, You.jsx) stops listening when You closes, so an order made, then left, then the app shut would be lost.
 44. **The bell** (computer only, as today) opens Alerts, not You. You on All businesses gets Alerts too.
 45. **Alerts with two or more businesses that have Posts:** one set of three switches for each, headed by the business name, because they are stored per business.
 46. **Add to your Home Screen** after setting a code moves to the end of the walkthrough, to Settings, and to Alerts on an iPhone, because the welcome comes right after the code.
-47. **A page Rob built has no Project page.** Your requests with its answer box, Your answers and Things you approved are on its Needs you, under Your tasks.
+47. **A page Rob built has no Project page.** Your requests with its answer box, Your answers and Things you approved are on its Needs you, under Your tasks. The push "Rob has a question" opens `/project`, which is his first tab there, so for such a page it has to open `/needs`. The same goes for the review ask and the open asks: today they lead his first tab (`LayoutAsks`, PortalApp.jsx:214); now they are the next thing or rows in Needs you, as on every Home.
 48. **From me on a page Rob built** is a row on You, From me, opening Latest from me. The frame adds nothing else to his page.
 49. **His own Needs you card.** When Rob placed a Needs you block or card, that one draws as the next thing, in his place, and the frame leaves its own copy out.
 50. **Cards of his that belong to You** (alerts, prints, refer, review) draw as one row that opens the one screen, so there is never a second copy of a form or a switch.
@@ -66,7 +69,7 @@ Paths in the map: a bare file name is in `src/clientapp/portal/`. `Door`, `Clien
 53. **Rob's planner welcome** is the last thing on Posts, headed From me.
 54. **The day of a post.** "Post it in 4 taps" still shows only on its day or later (`canPostIt`), because that is behavior. The chip is on all three rows as drawn. A later post's page shows the whole post and "You can post it on Sat, Jan 2."
 55. **A waiting post in the calendar** opens its page with one button, Review this post, as drawn. Today it opens Review itself.
-56. **A day with one post** opens that post. A day with more lists them under the month, as today.
+56. **A day with one post** opens that post. A day with more lists them under the month, as today. A day with none does nothing when tapped. Its label says "Nothing going out" in the week and "Nothing on this day" in the month.
 57. **The calendar list** has no headings, as drawn. The rows say their day. Posts already behind today come last, under "Earlier this month".
 58. **Ads.** What the ad says, who sees it, its results and its budget are on the ad's page, reached from the calendar card, Ads.
 59. **First draft and New version** are a two way switch above the picture on the post's page. What they asked for is under the picture.
@@ -74,15 +77,29 @@ Paths in the map: a bare file name is in `src/clientapp/portal/`. `Door`, `Clien
 61. **Add photos** (three at most) is a secondary button in the Your idea sheet, under Post and Video.
 62. **Asking for a change on a post** needs a reason or a written line, either one, as today.
 63. **"About 1 minute"** is not said. The drawn line is "3 posts need your yes."
-64. **A linked business's old planner link** says "This link expired.", as its portal link does. One account, one code.
+64. **A linked business's old planner link** opens that business's Posts, `/b/<its id>/posts`, after the account's one code (SPEC 2: it lands on the matching Posts screen). Signed in to that account it goes straight there. When the account has no code yet it says "This link expired.", so a link meant for one business can never set the code for all of them. This is a server change: today `tokenLead` (app-public.js:55) checks `portal.homeId` only for a portal token, so this link offers to set a second code on the linked business. Its portal link still says "This link expired.", as today.
 65. **The Done screen after paying** opens on the read that first says the payment landed, when they paid from the Pay sheet this visit. Any other time it is today's message, "Paid, thank you.", at the bottom.
-66. **The paths of the screens over Home** (an approval, a task, an ask, Our call, Latest from me) and of You's own screens are not named by SPEC.md. Milestone 4 and 5 name them and teach them to the back tree. This map uses their titles.
+66. **The paths of the screens over Home** (an approval, a task, an ask, Our call, Latest from me) and of You's own screens are not named by SPEC.md. Milestone 4 and 5 name them and teach them to the back tree. This map uses their titles. The same paths, `/needs` and the Posts paths have to be added to `PREVIEW` in Preview.jsx and `TAB_PATH` in PreviewFrame.jsx, or Rob's preview opens on Home instead.
+67. **Posts on an account with All businesses.** All businesses has no menu, so `/posts` and its forms with no business in front open the home business's: `/b/<home id>/posts`. The home business is first in `account.businesses` and the doors take its id as `biz`.
+68. **Posts that are not there** (the planner off, no token, or its module off): `/posts`, its forms and `/planner` open Home, never a dead page.
+69. **A form with no headings, or six questions or fewer,** is one open section with no section row, as the form block does today.
 
 ## The map
 
 Taps are counted from the app open and signed in, on Home, on a phone, and include the tap that finishes or shows the thing. 0 means it is on screen with no tap. "1 or 2" means one tap when it is the next thing on Home, two through the list. Every row starts with a letter and a number, so a builder or a test can name it.
 
-Rob's previews draw the same screens and save nothing, so they have no rows. Their two links are under Old links.
+A pick the screen needs counts as a tap (a star, a reason, a time, one plus). Typing and anything optional do not. A count is for one business's Home. From All businesses it is one more, that business's card, except for what is in its own list (rows W1 to W15).
+
+The scoreboard, and the rows that hold it. Nothing below may take more:
+
+| Goal | Taps | Rows |
+|---|---|---|
+| The pay sheet, when a payment is first in the list | 1 | H7, W4, X14 |
+| A message to me | 1 | F8, S12, X1, A5 |
+| The first post to review | 2, or 1 when posts are first | N7, J1 |
+| The logo file | 2 | L9 |
+
+Rob's previews draw the same screens and save nothing, so they have no rows. Their links are under Old links. The frame around the preview (Device, Portal, Tab, Reload, Change what they see, Open it in a new tab, Retry, Open the CRM) stays as it is, plus the one control SPEC 11 adds.
 
 ### Getting in (D)
 
@@ -113,7 +130,7 @@ Taps here count from the link or the icon.
 | F5 The bell, computer only | PortalApp:242, opens You | Computer top bar, opens Alerts | 1 | 1 |
 | F6 "Business / Page" on a computer | PortalApp:234 | Computer top bar, the same | 0 | 0 |
 | F7 The menu: Home, Project, Money, Files, or Rob's own tabs | PortalApp:271 | The menu: Home, Posts with its count, Project, Money, Files, or Rob's tabs with Posts second | 1 | 1 |
-| F8 Message Rob, the round red button | PortalApp:272 | Beside the menu, and alone at the bottom right on a page with one tab (6a), where today it is missing | 1 | 1 |
+| F8 Message Rob, the round red button | PortalApp:272 | Beside the menu, and alone at the bottom right on a page with one tab (6a), as today | 1 | 1 |
 | F9 Back and the title on a screen that opened | PortalApp:253 | Top left on every screen that opens over a page | 1 | 1 |
 | F10 The swipe from the left edge | PortalApp:115, does nothing today: `useEdgeBack` looks for `.sh-col` and `.sh-content`, which the portal never draws | Every screen with a Back. It has to be built, not only kept | 1 | no way today |
 | F11 Escape on a computer | PortalApp:117 | The same: closes the sheet, else goes back | 1 | 1 |
@@ -137,7 +154,7 @@ Taps here count from the link or the icon.
 | S5 A business and its count | Switcher:62 | In the switcher, the count from the one Needs you list | 2 | 2 |
 | S6 Close the menu, Open the menu | Side:35 | Top of the side menu, the same | 1 | 1 |
 | S7 The pages in the side menu | Side:38 | The same, with Posts second and its count | 1 | 1 |
-| S8 The count beside Home in the side menu | Side:38 | Home's line says it, "5 things need you.". The side menu's count is on Posts | 0 | 0 |
+| S8 A count beside a page in the side menu | Not there: Side:38 draws the icon and the word | On Posts, how many wait for their yes. Home has none, its line says "5 things need you." | 0 | no way today |
 | S9 Needs you, a row for each business | Side:52 | The same rows, each opens that business's Home | 1 | 1 |
 | S10 From Rob, the newest line | Side:74 | Latest from me on Home. On a page Rob built, You, From me | 0, or 2 on a built page | 0 |
 | S11 You in the side menu | Side:81 | The same place | 1 | 1 |
@@ -147,8 +164,8 @@ Taps here count from the link or the icon.
 
 | What it is | Where it lives now | Where it lives in the new design | Taps, new | Taps, today |
 |---|---|---|---|---|
-| H1 The review ask on top | Home:254 | Last in Needs you, rows R1 to R6 | 1 or 2 | 0 |
-| H2 Each ask as a card | Home:71 | One row each in Needs you, rows Q1 to Q3 | 1 or 2 | 0 |
+| H1 The review ask on top | Home:254, and on top of a page Rob built (PortalApp:214) | Last in Needs you, rows R1 to R6 | 1 or 2 | 0 |
+| H2 Each ask as a card | Home:71, and on top of a page Rob built (PortalApp:214) | One row each in Needs you, rows Q1 to Q3 | 1 or 2 | 0 |
 | H3 The card of forms | Home:71 | One row each in Needs you, rows Q4 to Q9 | 1 or 2 | 0 |
 | H4 "3 things need you" with the first one large | Home:149 | The next thing card: Next for you or Past due, one filled button | 0 | 0 |
 | H5 The other things as rows | Home:160 | "4 more things" on that card, opens Needs you | 1 | 0 |
@@ -194,10 +211,11 @@ Taps here count from the link or the icon.
 | P5 Open the artwork, when it is not a picture | Project:92 | The Approve screen, in the picture's place | 2 or 3 | 2 |
 | P6 Approve, then Yes, approve it or Not yet | Project:95 | The Approve screen's bottom bar, then one confirm, then Done | 3 or 4 | 3 |
 | P7 Ask for a change, on an approval | Project:96 | The Approve screen's bottom bar, opens the sheet with that item picked | 2 or 3 | 2 |
-| P8 Where we are: the name, the bar, "Now: Revisions" | Project:138 | Project, first card | 1 | 1 |
+| P8 Where we are: the name, the bar, "Now: Revisions", "2 of 6 done" | Project:138 | Project, first card, the same four | 1 | 1 |
+| P21 The project's own line, "I'm building it out" (`progress.line`) | Project:39 | The same card, under the name. In the revisions stage the round is said there instead. Also the caught up card's line | 1 | 1 |
 | P9 A stage, each one a button | Project:52 | The same card, tap a stage | 2 | 2 |
 | P10 A stage's line and its date | Project:61 | The panel under the stages | 2 | 2 |
-| P11 "1 of 2 rounds used" and its bar | Project:143 | "Round 1 of 2" beside the project's name, only in the revisions stage | 1 | 1 |
+| P11 "1 of 2 rounds used" and its bar | Project:143 | "Round 1 of 2" beside the project's name, only in the revisions stage. With none used yet, "2 rounds of changes" | 1 | 1 |
 | P12 "A round is one batch of changes, sent together." | Project:146 | The panel under the Revisions stage | 2 | 1 |
 | P13 The last round's warning | Project:147 | Where we are, under the round | 1 | 1 |
 | P14 What you get, "3 of 6 done" | Project:150 | Project, third card | 1 | 1 |
@@ -213,7 +231,7 @@ Taps here count from the link or the icon.
 | What it is | Where it lives now | Where it lives in the new design | Taps, new | Taps, today |
 |---|---|---|---|---|
 | M1 "Nothing to pay" | Money:32 | Money, "Nothing owed right now" | 1 | 1 |
-| M2 Paid: the figure, of the total | Money:49 | Money, the first line of the Paid card | 1 | 1 |
+| M2 Paid: the figure, of the total, and what is left ("$X left, due before launch.") | Money:49 | Money, the first two lines of the Paid card, or under the owed card with nothing paid yet (decision 36) | 1 | 1 |
 | M3 Due now: the amount, what it is, its day | Money:55 | Money, first card | 1 | 1 |
 | M4 Pay $X | Money:61 | Money, first card, the page's one filled button | 2 | 2 |
 | M5 "Nothing due right now" | Money:63 | Money, "Nothing owed right now" and the next date when it is known | 1 | 1 |
@@ -253,8 +271,8 @@ Taps here count from the link or the icon.
 | Y3 "Add me to your Home Screen to get pings." on an iPhone | You:64 | Alerts, in place of the switch, with how to add it | 2 | 1 |
 | Y4 Need more cards printed?: each item and how many | You:92 | You, Order more prints, minus and plus on each | 2 | 1 |
 | Y5 Anything I should know? on an order | You:134 | Order more prints, under the list | 2 | 1 |
-| Y6 Order, then Yes, send it or Not yet | You:135 | Order more prints, the button at the bottom, then the confirm | 4 | 3 |
-| Y7 Undo for 30 seconds after an order | You:112 | The message at the bottom, on any page | 5 | 4 |
+| Y6 Order, then Yes, send it or Not yet | You:135 | Order more prints, one plus, the button at the bottom, then the confirm | 5 | 3, the number is typed |
+| Y7 Undo for 30 seconds after an order | You:112 | The message at the bottom, on any page (decision 43) | 6 | 4 |
 | Y8 Know someone who needs this?: their link, Copy my link | You:151 | You, Refer someone | 3 | 2 |
 | Y9 Share, on their link | You:166 | You, Refer someone | 3 | 2 |
 | Y10 Your Google reviews | You:207 | You, a row after Leave a review | 2 | 2 |
@@ -262,6 +280,7 @@ Taps here count from the link or the icon.
 | Y12 Keep me on your Home Screen, Install | You:172 | You, Settings, Add to your Home Screen | 3 | 2 |
 | Y13 Settings | You:212 | You, last row | 2 | 2 |
 | Y14 Sign out | You:213 | You, under the card | 2 | 2 |
+| Y15 Why alerts did not turn on or off: blocked in the browser, no permission, not set up on my end, too many changes, did not go through | You:66 | Alerts, one line under the switch it is about. The switch goes back | 3 | 2 |
 
 ### Settings (T)
 
@@ -291,7 +310,8 @@ Taps here count from the link or the icon.
 |---|---|---|---|---|
 | Q1 An ask: the question and the box that saves | AskCard:61 | Its own screen over Home, from its row in Needs you | 1 or 2 | 0 |
 | Q2 Send to Rob, on an ask | AskCard:74 | That screen's one filled button, then Done | 2 or 3 | 1 |
-| Q3 When an ask is due | AskCard:65 | The second line of its row in Needs you | 0 or 1 | 0 |
+| Q3 "Saving", "Saved" or not saved yet, on an ask | AskCard:65 | Its own screen, beside the title | 1 or 2 | 0 |
+| Q37 When an ask is due. Rob's one tap ask has no day, so mostly there is none | blocks:439, on All businesses only | The second line of its row in Needs you, only when it has a day | 0 or 1 | 0 |
 | Q4 "Rob needs a few things" | forms/FormsHomeCard:49 | Needs you, the page itself. The words go (SPEC 1d) | 1 | 0 |
 | Q5 A form's name, intro, how far, when due | forms/FormsHomeCard:60 | Its row in Needs you: the name, "5 of 12 answered · Due Wed". The intro is on the form | 1 | 0 |
 | Q6 Start, Keep going | forms/FormsHomeCard:69 | The row itself, or the next thing's button | 1 or 2 | 1 |
@@ -301,11 +321,12 @@ Taps here count from the link or the icon.
 | Q10 A request and where it stands | forms/YourRequests:36 | Project, Your requests | 1 | 1 |
 | Q11 "Rob asked: ...", Your answer, Send my answer | forms/YourRequests:49 | Project, Your requests: "I asked:", the box, Send my answer | 2 | 2 |
 | Q12 Show 3 more done | forms/YourRequests:86 | Project, Your requests, the last row | 2 | 2 |
-| Q13 A form full screen: title, saved, how far | forms/FormScreen:68 | The Questions screen over Home (3e) | 1 or 2 | 1 |
-| Q14 Its intro, due day, round line and what is required | forms/FormScreen:71 | The same screen, first card, under the title | 1 or 2 | 1 |
-| Q15 Its questions, split by headings | forms/InlineForm:154 for sections, forms/FormScreen:82 as one long page | The same screen, sections, one open at a time | 1 or 2 | 1 |
+| Q13 A form full screen: title, "Saving", "Saved" or not saved yet, how far | forms/FormScreen:68 | The Questions screen over Home (3e), the same | 1 or 2 | 1 |
+| Q14 Its intro, due day, round line and what is required | forms/FormScreen:72 | The same screen, first card, under the title | 1 or 2 | 1 |
+| Q15 Its questions, split by headings | forms/InlineForm:154 for sections, forms/FormScreen:82 as one long page | The same screen, sections, one open at a time. Short forms are one open section (decision 69) | 1 or 2 | 1 |
 | Q16 Add another, Remove, with Undo | forms/FormScreen:82 | Inside its section, the same | 2 or 3 | 2 |
 | Q17 Send to Rob, Send changes, "Send 2 changes to Rob" | forms/FormScreen:101 | The same screen, the bottom bar, then Done | 2 or 3 | 2 |
+| Q36 "You sent this already. Change anything, then tap Send changes.", "2 changes ready.", and the line at twenty, the most one form takes | forms/FormScreen:71, 97, 105 | The same screen, the same spots | 1 or 2 | 1 |
 | Q18 Done for now | forms/FormScreen:103 | The bottom bar, beside Send to Rob | 2 or 3 | 2 |
 | Q19 "This form is closed." and Back to Home | forms/FormScreen:52 | The same screen | 1 | 1 |
 | Q20 "This form is not on this account.", Back to Home, Not you? Sign out | forms/FormScreen:53 | The same screen | 1 | 1 |
@@ -313,7 +334,7 @@ Taps here count from the link or the icon.
 | Q22 Every kind of question: short, page, long, date, link, one choice, many, chips, color | forms/fields:79 | The same fields inside a section | 1 or 2 | 1 |
 | Q23 Photos: Add a photo, "2 of 6", Remove | forms/fields:28 | The same field, with a real percent while it goes up | 2 or 3 | 2 |
 | Q24 A form on a page Rob built | forms/InlineForm:179 | One closed row, "6 of 12 answered", Continue, opens in place | 1 | 0 |
-| Q25 Send to Rob, on that form | forms/InlineForm:206 | At the foot of the open form | 2 | 1 |
+| Q25 Send to Rob, on that form | forms/InlineForm:206 | At the foot of the open form. After it the row closes and says "Sent. I have your answers." | 2 | 1 |
 | Q26 Open full screen | forms/InlineForm:209 | A text link at the foot of the open form, beside Close | 2 | 1 |
 | Q27 That form failed, Try again | forms/InlineForm:129 | In the open form's place | 2 | 1 |
 | Q28 Collected: how many, the newest five, or none yet | blocks:246 | Inside the open form block, under Add yours | 1 | 0 |
@@ -349,7 +370,7 @@ Taps here count from the link or the icon.
 | X4 Email me | sheets:49 | The same sheet | 2 | 2 |
 | X5 Ask for a change: what it is about, as chips | sheets:77 | The same sheet, from the Approve screen or Project | 2 | 1 |
 | X6 Your changes, "Put every change in this one message.", the round line | sheets:80 | The same sheet | 2 | 1 |
-| X7 Send changes | sheets:76 | The same sheet, then Done | 3 | 2 |
+| X7 Send changes | sheets:76 | The same sheet. From the Approve screen, then Done. From Project, a message at the bottom and a row in Your requests | 3 | 2 |
 | X8 Book a call: the open times by day | sheets:119 | Our call, Ask for a time, the times in place | 3 | 1 |
 | X9 Ask for this time | sheets:124 | Our call, under the times | 5 | 3 |
 | X10 "That time just went. Pick another." | sheets:110 | Our call, above the times | 5 | 3 |
@@ -426,7 +447,7 @@ What the server sends, the page it is on, and what a card block of it draws on a
 | C18 `their_reviews` | You, Your pages | You, Your Google reviews. A block draws that row | 1 | 1 |
 | C19 `meetings` | Home | The small card Our call, and Our call. A block draws the call card, as in 6c | 0 | 0 |
 | C20 `approvals` | Home and Project | The next thing, Needs you and the Approve screen. Things you approved on Project. A block draws a row for each one waiting | 0 | 0 |
-| C21 `notifications` | You | You, Alerts. A block draws one row that opens it | 1 | 1 |
+| C21 `notifications` | You | You, Alerts. A block draws one row that opens it | 2 | 1 |
 | C22 `referral` | You | You, Refer someone. A block draws one row that opens it | 2 | 1 |
 | C23 `site_changes` | Project | Project, Your website and Your requests. A block draws Your website | 1 | 1 |
 | C24 `reorder` | You | You, Order more prints. A block draws one row that opens it | 2 | 1 |
@@ -464,6 +485,7 @@ SPEC.md does not change this page. It is not in the signed in app. Taps count fr
 | E5 Your name, the questions, the consent | share/SharePage:148 | The same | 0 | 0 |
 | E6 Send to (the client's first name) | share/SharePage:182 | The same | 1 | 1 |
 | E7 "Sent. Thank you.", Add another, I'm done | share/SharePage:60 | The same | 2 | 2 |
+| E8 Who collects this and why, "Your answers stay on this device until you send them.", the PIN asked for again after a while, and what did not send | share/SharePage:59, 102, 174, 183 | The same | 0 | 0 |
 
 ### The planner's Home (N)
 
@@ -508,14 +530,14 @@ Today's taps start on the portal's Home and include Open on the Content planner 
 | What it is | Where it lives now | Where it lives in the new design | Taps, new | Taps, today |
 |---|---|---|---|---|
 | G1 The small picture, the title, the day and time | planner/PostPage:175 | The same, top of the page (4d) | 2 | 2 |
-| G2 See the whole post, the eye | planner/PostPage:182, a sheet | The same button, opens the post in place | 3 | 3 |
+| G2 See the whole post, the eye | planner/PostPage:182, a sheet | The same button, opens the post in place, and closes it | 3 | 3 |
 | G3 First draft and New version, What changed | planner/PostPage:187 | A two way switch above the picture | 3 | 3 |
 | G4 The picture, or many with arrows and swipe | planner/parts:117 | The same, with 44px arrows on a phone too | 2 | 2 |
 | G5 Caption and hashtags, Copy | planner/PostPage:194 | The same card, one Copy for both | 3 | 3 |
 | G6 From Rob, his note | planner/PostPage:204 | Above the picture, From me | 2 | 2 |
 | G7 What you asked for | planner/PostPage:205 | Under the picture | 2 | 2 |
 | G8 "I am working on this one." and the other settled lines | planner/PostPage:207 | The line at the foot, in the drawn words | 2 | 2 |
-| G9 Post it in 4 taps, 1: Save the picture | planner/PostPage:64 | The same card, first step | 3 | 3 |
+| G9 Post it in 4 taps, 1: Save the picture, or "Save the 4 pictures" one by one with Try again on one that failed | planner/PostPage:64 | The same card, first step | 3 | 3 |
 | G10 Press and hold to save, Open the file instead | planner/PostPage:37 | The same small sheet, when the phone cannot save by itself | 4 | 4 |
 | G11 "Saving is off for this one. Ask me for the file." | planner/PostPage:107 | The first step's own line | 2 | 2 |
 | G12 2: Copy the caption | planner/PostPage:87 | The same card, second step | 4 | 4 |
@@ -606,10 +628,10 @@ Every action the server takes from the app, and the control that sends it.
 | V4 `message` | The Message Rob sheet, Send | The same | 2 | 2 |
 | V5 `call_request` | The book sheet, Ask for this time | Our call, Ask for this time | 5 | 3 |
 | V6 `review` | The review ask, and You's own form | The one Leave a review screen, Send my review | 3 or 4 | 2 |
-| V7 `reorder` | You, Order, Yes, send it | You, Order more prints, the button, Yes, send it | 4 | 3 |
+| V7 `reorder` | You, Order, Yes, send it | You, Order more prints, one plus, the button, Yes, send it | 5 | 3 |
 | V8 `push_on` | You, Pings from Rob | You, Alerts, Pings on this phone, and the one ask on the first Done screen | 3 | 2 |
 | V9 `push_off` | You, Pings from Rob | You, Alerts, Pings on this phone | 3 | 2 |
-| V10 `task_done` | Home's list, a tasks block, All businesses | A task's screen, I did this, and the box in Your tasks | 2 | 1 |
+| V10 `task_done` | Home's list, a tasks block, All businesses | A task's screen, I did this, and the box in Your tasks | 2 or 3 | 1 |
 | V11 `task_add` | The Add a task sheet | The same sheet, Add task | 3 | 2 on a built page, no way with one business |
 | V12 `form_get` | Reads when Home, Project or a form opens | The same reads, asked for once a visit and shared | 0 | 0 |
 | V13 `form_save` | Every form and ask, as they type | The same | 1 or 2 | 0 |
@@ -622,6 +644,7 @@ Every action the server takes from the app, and the control that sends it.
 | V20 `pin` | No control sends it | No control. The door keeps it | 0, no control | 0, no control |
 | V21 the read `view=times` | The book sheet, when it opens | Our call, when Ask for a time opens | 3 | 1 |
 | V22 the read `view=tasks` | Home, when it opens | The same read, for Needs you | 0 | 0 |
+| V23 the read `GET /api/portal`, and the same with `?biz=` | Every screen, up to seven times on a page Rob built | The same read, asked for once a visit and shared (SPEC 8) | 0 | 0 |
 
 ### What the app can send: the code door and the planner's door (Z)
 
@@ -637,11 +660,13 @@ Every action the server takes from the app, and the control that sends it.
 | Z8 `share_submit` | The team page, its Send button | The same | 1 | 1 |
 | Z9 planner `approve` | Review and a post's page, Approve | Review only, Approve | 2 or 3 | 3 |
 | Z10 planner `request-change` | Review and a post's page | Review only, What should change?, Send to Rob | 4 or 5 | 5 |
-| Z11 planner `posted` | A post's page, Tell Rob it's up | The same card, Tell me it's up | 3 | 3 |
+| Z11 planner `posted` | A post's page, Tell Rob it's up | The same card, Tell me it's up | 3, or 6 after the other three steps | 3, or 6 after the other three steps |
 | Z12 planner `suggest` | The idea sheet, its icon | The idea sheet, Send to Rob | 3 | 3 |
 | Z13 planner `push_on` | The gear's sheet | You, Alerts, through the portal door, so the device stays on the account | 3 | 3 |
 | Z14 planner `push_off` | The gear's sheet | You, Alerts, through the portal door | 3 | 3 |
 | Z15 planner `alerts` | The gear's sheet, three switches | You, Alerts, three switches, to the planner door with that business | 3 | 3 |
+| Z16 the read `GET /api/planner?month=` | The planner, one month at a time | Posts, with that business (`biz`). Two months when the week crosses into the next one | 1 | 1 |
+| Z17 the read `GET /api/push-key` | You and the gear's sheet, when alerts are turned on | You, Alerts, and the one ask on the first Done screen | 3 | 2 |
 
 ## Facts the design shows that the server does not send
 
@@ -659,7 +684,6 @@ Nothing here is invented. Each says what is drawn instead.
 | The day a planned idea goes out, and my answer to it ("Yes. It's in the plan for Sat, Jan 9.") | "It's in the plan." An answer shows only when I said no, as today |
 | Site Care in the paid list ("Site Care, December") | Left out. The Paid card holds project payments only |
 | "I finished your logo files." in Latest from me | Left out. A file has no finished day. The other lines come from real dates |
-| "The rest is due before launch." | Left out |
 | The sent day behind "ties by the order they were sent", for tasks and approvals without one | A tie keeps the order the record has. Forms, invoices and approvals use their sent day |
 | Typed words under What happens next | The next stage's own line: Rob's, else the plain default |
 | What is going on in each business, "Website: Build", on its card | What Rob typed as that business's status. With none, the line is left out |
@@ -673,6 +697,8 @@ Nothing here is invented. Each says what is drawn instead.
 
 | The design shows | Field on the server | Until it is sent |
 |---|---|---|
+| Which tasks on All businesses they gave themselves, so the count leaves them out (decision 22) | `addedBy` on the task, in `needsOf` (portalAccount.js:75). `view=tasks` already sends it | Their own task counts as one thing there |
+| Whether Rob ever saved the All businesses page (decision 30) | One flag beside `main` in `accountRead`. Today a page he never saved comes as `defaultMain()` with nothing to say so | A layout equal to `defaultMain()` counts as never saved |
 | The day a payment was made ("Dec 15"), newest first | `paidAt` on the invoice line | The name and the amount, in due order |
 | The day a document was added | `addedAt` on the document | The name alone |
 | "I put 3 new posts up for you to look at. Dec 27" | `reviewAt` on the post | Left out of Latest from me |
@@ -686,8 +712,9 @@ Nothing here is invented. Each says what is drawn instead.
 |---|---|
 | "Round 1 of 2" | In the revisions stage, and only when the project has a number of rounds |
 | "Payment 3 of 6", "That's 3 of 6. The next one is $X on (its day)." | When there is a payment plan. After the last payment the plan is gone, so say "Paid. Thank you," and their first name |
-| "Renews on the 15th." | When Rob typed it that way. A bare date is turned into words |
-| "I'll remind you when it's time" | When alerts are on for this account and "A post goes up today" is on |
+| "Renews on the 15th." | When the plan has a bill day. With a next bill date the server says "Renews 2027-01-15", so turn the day into words. With neither it says "the 1st", which nobody set, so leave the line out |
+| "The rest is due before launch." | While a project is still going and something is left. The server's words carry the amount: "$X left, due before launch." |
+| "I'll remind you when it's time" | When this account has a device with alerts on and "A post goes up today" is on for that business |
 | "Your website files unlock after the last payment." | While files are locked. The server's words are "Your files" |
 | Your answers | Forms sent in the last 14 days. Older ones are not sent |
 | Colors, fonts and the logo | After a delivered brand project |
@@ -697,6 +724,7 @@ Nothing here is invented. Each says what is drawn instead.
 | The design shows | What is counted today |
 |---|---|
 | "Review 3 posts", the count on Posts, "3 posts need your yes." | `needYou` is this week only and counts ads. It has to be every post waiting, any month, by the rule in `reviewQueue` |
+| "5 things need you.", and "2 things for you" on a business | `needsCount` and `sortNeeds` leave out posts and the review ask, and count a call within a day. Each has to be the length of the one Needs you list (decisions 5 to 7) |
 | "3 going out, This week" | `posts` counts every status. It has to be approved posts dated this week |
 | Ready to post and This week across a month's end | The planner's read is one month. Dec 28 to Jan 3 needs both |
 
@@ -709,16 +737,18 @@ Signed out, every kept path opens after the code. "The code" is Sign in, or Set 
 | `/` | `/` | The code, then `/` |
 | `/project`, `/money`, `/files`, `/you` | The same path. On a page Rob built, the first three open his first tab, as today | The code, then the same |
 | `/t/:tab` | The same path | The code, then the same |
-| `/forms/:id` | The form, over Home | The code, then the form |
+| `/forms/:id` | The form, over Home. An ask opens its own screen | The code, then the same |
 | `/tasks` | `/needs` | The code, then `/needs` |
 | `/b/:biz` | That business's Home | The code, then the same |
 | `/b/:biz/project`, `/money`, `/files`, `/you`, `/t/:tab`, `/forms/:id` | The same path | The code, then the same |
 | `/b/:biz/tasks` | `/b/:biz/needs` | The code, then `/b/:biz/needs` |
 | `/settings` | `/settings` | The code, then Home: SPEC 2 does not add it to `safeNext` |
+| `/posts`, `/planner` and every form of them, on an account with All businesses | The same screen under `/b/<home id>` (decision 67) | The code, then the same |
+| `/posts`, `/planner` and every form of them, when Posts is not there | `/` (decision 68) | The code, then `/` |
 | `/planner`, `/planner?tab=home` | `/posts` | The code, then `/posts` |
-| `/planner?tab=calendar`, `?tab=plan`, `?tab=posts`, `?day=` | `/posts` | The code, then `/posts` |
+| `/planner?tab=calendar`, `?tab=plan`, `?tab=posts`, `?day=<date>` | `/posts`, on that date's month | The code, then `/posts` |
 | `/planner?tab=ads`, `?seg=ads` | `/posts` with Ads picked | The code, then `/posts` |
-| `/planner?review=1` | `/posts/review` | The code, then `/posts/review` |
+| `/planner?review=1` | `/posts/review`, or `/posts` when nothing waits any more | The code, then the same |
 | `/planner?review=1&at=<id>` | `/posts/review`, starting at that post | The code, then `/posts/review`, from the first |
 | `/planner?post=<24 hex id>` | `/posts/<id>` | The code, then `/posts/<id>` |
 | `/planner?post=` with anything else | `/posts` | The code, then `/posts` |
@@ -726,14 +756,24 @@ Signed out, every kept path opens after the code. "The code" is Sign in, or Set 
 | `/planner?from=portal` | `/posts`, the rest dropped | The code, then `/posts` |
 | `/planner` and all its forms, for a planner with no portal | The old page, as today | The code, then the old page |
 | `/planner/:token` | `/posts`, or `/planner` with no portal | The code, then `/posts`, or `/planner` with no portal |
-| `/planner/:token` of a linked business | `/posts` of the signed in account | "This link expired." |
-| `/planner/:token` of another client | The signed in account's own `/posts` | That client's code screen |
+| `/planner/:token` of a linked business | `/b/<its id>/posts` when it is on this account (decision 64) | The account's code, then the same. "This link expired." when the account has no code yet |
+| `/planner/:token` or `/c/:token` of another client | That client's code screen, as today | The same |
 | `/c/:token` | `/` | Set your code or Sign in, then `/` |
 | `/c/:token?next=<path>` | The path, when `safeNext` knows it, else `/` | The code, then the same |
 | `/f/:token` | The team's page, as today | The team's page, as today |
 | `/c/...` and `/planner/...` on the public site or the CRM's host | Sent to the same path on the app's host, as today | The same |
 | Anything else | `/` | The code, then `/` |
 | `/preview/portal/:id` and its tabs (Rob, on the CRM) | The same | The CRM's sign in |
-| `/preview/planner/:id` (Rob, on the CRM) | The portal preview, open on Posts | The CRM's sign in |
+| `/preview/planner/:id` (Rob, on the CRM) | The portal preview, open on Posts. The old page for a planner with no portal | The CRM's sign in |
+| `/preview/forms/:id` (Rob, on the CRM) | The same | The CRM's sign in |
 
 Pushes already on a phone use `/planner?review=1`, `/planner?post=`, `/planner?tab=ideas`, `/`, `/project`, `/forms/:id` and `/b/:biz`, so they land by the rows above. New ones use the Posts paths, under `/b/:biz` for a linked business.
+
+What a push does today that a builder has to know:
+
+- A planner push carries no business and looks for devices on that business's own record (plannerPush.js:35, 36), so a linked business reaches nobody. SPEC 2 fixes these.
+- "Several posts today" opens `/planner` and "Rob answered your idea" opens `/planner?tab=ideas`: they become `/posts` and `/posts/ideas`.
+- The sender itself already goes to the home lead's devices (`clientSubs`, notify.js:40). It is the check before it (`devicesOf`) that stops a planner push.
+- Two more gaps for a linked business that SPEC.md does not name. clientPush.js checks `pushDevices` on the business's own record, which is never set, so its payments, approvals and files push nobody. "Rob has a question" (api/_lib/forms.js:257) opens `/project` and "A form is due tomorrow" (api/_lib/forms.js:313) opens `/`: both reach the phone but open the account's own page, not that business.
+- A tap loads the page afresh in the window that is open (`navigate`, public/sw.js), so words not yet saved have to be saved as the page hides. The welcome never plays there (SPEC 8).
+- When the phone swaps its push address, public/sw.js tells only the CRM's door, so a client's device goes quiet until alerts are turned on again.

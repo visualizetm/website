@@ -18,7 +18,19 @@ The people who use it run small businesses. They open it on a phone, between job
 The Approve screen: the title says what it is and Back is top left (where), the bar at the bottom says Ask for a change and Approve (what), and the Done screen after it has one filled button to the next thing and Back to Home (where next). A screen that ends with only a tick has failed this rule.
 
 **Home is status and the next thing.**
-Home shows one card with one thing to do, up to three small cards with no buttons in them, and the newest update. A form, a review box, a list of quick buttons or a second thing to do never goes on Home. It goes in Needs you.
+Home shows one card with one thing to do, up to three small cards with no buttons in them, and the newest update. A form, a review box, a list of quick buttons or a second thing to do never goes on Home. It goes in Needs you. A page Rob built is the one exception: under the next thing, his tasks, steps and forms stay in the order he put them, each form a closed row.
+
+**One list, one order.**
+Needs you is the only list of what I need, and the count on Home is its length. Late first, then the soonest due, then posts and approvals, then the rest, the review last. A call is never in it, and neither is a task they gave themselves. "2 things for you" on a business is the length of its list. The number on Posts counts posts only.
+
+**A tap opens it over where they were.**
+Tapping "Approve your business card" on All businesses opens that screen right there, and Back returns to All businesses. It never moves them to another business or another page of the menu first.
+
+**Ask twice only when it cannot be taken back.**
+Approving a design asks once more, because I go ahead with it. An order for prints asks too. Approving a post does not, and neither does sending a form or a message.
+
+**Ask for alerts once, at the right moment.**
+After the first real approve, payment or send, the Done screen offers alerts. The walkthrough's last screen offers it too. Never when the app opens, and never a second time after that. You, Alerts always has the switch.
 
 **Show a little, open the rest.**
 Money shows what is owed, then five past payments and Show all. Files shows three files, then folders that start closed. If a list can grow, show the first few and one row that opens the rest, with the number on it: "4 more things".
@@ -27,7 +39,7 @@ Money shows what is owed, then five past payments and Show all. Files shows thre
 Going back to Posts shows the posts from last time at once and updates them quietly. If the payments do not load, that one card says so with Try again, and the rest of Home stays. Never clear a page to fetch it again, and never say "You're all caught up" before that is known.
 
 **Teach by doing.**
-The walkthrough does not describe the task list. It opens it, puts a ring on Add a task, and moves on when they have added one. A tip is one line above the thing it is about, one on a screen, and it never shows for something they have already done.
+The walkthrough does not describe the task list. It opens it, puts a ring on Add a task, and moves on when they have added one. A tip is one line above the thing it is about, one on a screen and at most one new one a day, and it never shows for something they have already done. Practice uses a sample and never leaves the browser.
 
 ## Waiting
 
