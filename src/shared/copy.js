@@ -785,7 +785,7 @@ export const COPY = {
       bizStep: (project, stage) => `${project}: ${stage}`, bizOpen: (name, pill) => `${name}, ${pill}. Open`,
       /* A page Rob built: his cards that are a screen of their own draw as one row each. */
       call: 'Our next call', icsTitle: 'Call with Rob', phoneTitle: 'Phone call with Rob', bookTitle: 'Book a call', book: 'Book a call', addCal: 'Add to calendar', join: 'Join',
-      waitingOk: 'Waiting for your OK', answeredOk: 'What you told me', youApproved: 'You approved this', youAsked: (note) => (note ? `You asked for changes: ${note}` : 'You asked for changes'),
+      waitingOk: 'Waiting for your OK', tasks: 'Your tasks', tasksLeft: (n) => (n > 0 ? `${n} left` : 'All done'), emptyPage: "Nothing here yet. I'll put things here as they come.",
       posts: 'Your posts', postsWait: (n) => (n === 1 ? '1 post needs your yes' : `${n} posts need your yes`), postsOut: (n) => `${n} going out this week`,
       concepts: 'Your concepts', showcase: 'Your page on my site', showcaseLine: 'On visualizestudio.org', theirReviews: 'Your Google reviews', theirReviewsLine: 'Opens Google',
       review: 'How did I do?', reviewLine: 'Leave a review', alerts: 'Alerts', alertsLine: 'What I ping you about', prints: 'Order prints', printsLine: 'More of what I printed for you', refer: 'Refer a friend', referLine: 'Your link to share',

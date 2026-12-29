@@ -99,8 +99,9 @@ eq(B.lookOf({ business: 'Thomas Trucking', brand: { primary: '#123456', logoLink
 eq(['javascript:alert(1)', 'http://x.test/a.png', 'https://x.test/a b.png', ''].map(l => 'logo' in B.lookOf({ business: 'T', brand: { logoLink: l } })), [false, false, false, false], 'a logo link that is not plain https is no logo: the initials show');
 const main = B.sanitizeMain({ greet: 'G'.repeat(120), intro: 'I'.repeat(300), layout: { tabs: [{ blocks: [{ type: 'needs' }, { type: 'businesses' }, { type: 'nope' }] }] } }, { check });
 eq([main.greet.length, main.intro.length, main.layout.tabs[0].blocks.map(b => b.type)], [80, 200, ['needs', 'businesses']], 'the Main portal: greet 80, intro 200, needs and businesses kept');
-eq(B.sanitizeMain({}, { check }).layout, B.defaultMain().layout, 'no Main layout is the default: Needs you, Businesses, Next call, Book a call');
-eq(B.defaultMain().layout.tabs[0].blocks.map(b => `${b.type}${b.ref ? `:${b.ref}` : ''}${b.action ? `:${b.action}` : ''}`), ['needs', 'businesses', 'card:meetings', 'button:calendly'], 'the default Main portal');
+eq(B.sanitizeMain({}, { check }).layout, B.defaultMain().layout, 'no Main layout is the default: the next thing and the businesses');
+/* Portal next, decision 30: the next call and Book a call are on All businesses only when Rob put them there. */
+eq(B.defaultMain().layout.tabs[0].blocks.map(b => `${b.type}${b.ref ? `:${b.ref}` : ''}${b.action ? `:${b.action}` : ''}`), ['needs', 'businesses'], 'the default Main portal');
 const tpls = B.sanitizeTemplates([{ name: 'Trucking', kind: 'business', layout: { tabs: [{ blocks: [{ type: 'needs' }, { type: 'divider' }] }] } }, { name: '', layout: { tabs: [{}] } }, { name: 'Bad', layout: null }, { id: 'x', name: 'Main', kind: 'main', layout: { tabs: [{ blocks: [{ type: 'needs' }] }] } }], { check });
 eq(tpls.map(t => `${t.name}:${t.kind}:${t.layout.tabs[0].blocks.map(b => b.type).join('+')}`), ['Trucking:business:divider', 'Main:main:needs'], 'templates: a name and a layout each, sanitized for their kind');
 eq(B.sanitizeTemplates(many(30, i => ({ name: `T${i}`, layout: { tabs: [{}] } })), { check }).length, 20, 'at most twenty templates');
@@ -238,6 +239,64 @@ console.log('9. Tips (inline forms job): a block\'s own tip, Show tips, the stoc
   eq(PB2.resetTips(d.layout).tabs[0].blocks.map(b => b.id), ['a', 'b'], 'and nothing else');
   eq(PB2.stockTipKey({ type: 'form', ref: 'q' }, [{ id: 'q', kind: 'ask' }]), 'ask', 'the builder\'s placeholder for an ask is the ask\'s tip');
   eq(PB2.mainDraft({ portal: { main: { tipsOn: false } } }).tipsOn, false, 'the Main draft reads Show tips off');
+}
+
+console.log('10. Portal next: Start open, an untouched All businesses, what a page draws and when a tip shows.');
+{
+  const PB3 = await load('src/lib/portalBuilder.js');
+  const R = await load('src/clientapp/portal/blockRule.js');
+  const T = await load('src/clientapp/portal/tipRule.js');
+  /* Start open: a boolean on a form block and nowhere else. */
+  eq(one({ type: 'form', ref: 'f1', startOpen: true })?.startOpen, true, 'Start open is kept on a form block');
+  ok(['yes', 1, 'true', false, null, {}].every(v => !('startOpen' in one({ type: 'form', ref: 'f1', startOpen: v }))), 'anything but true stores nothing, so a form starts as one row');
+  ok([{ type: 'tasks' }, { type: 'text', text: 'x' }, { type: 'card', ref: 'pay' }, { type: 'button', action: 'form', ref: 'f1' }, { type: 'steps', steps: ['a', 'b'] }].every(b => !('startOpen' in one({ ...b, startOpen: true }))), 'and no other block keeps it');
+  eq(S.sanitizeLayout({ tabs: [{ blocks: [{ type: 'form', ref: 'f1', startOpen: true }] }] }).tabs[0].blocks[0].startOpen, true, 'the builder keeps it the same way the server does');
+  const six = { tabs: [{ id: 'h', blocks: many(6, i => ({ id: `b${i}`, type: 'divider' })) }, { id: 'x', blocks: many(7, i => ({ id: `c${i}`, type: 'divider' })) }] };
+  eq([PB3.tabIsLong(six, 'h'), PB3.tabIsLong(six, 'x'), PB3.tabIsLong(six, 'nope'), PB3.canAddBlock(six, 'x')], [false, true, false, true], 'the note shows over six blocks, on that tab only, and never stops him adding one');
+
+  /* All businesses: the four blocks it used to start with, saved along with a greeting, are nobody's choice. */
+  const was = () => [{ id: 'm-needs', type: 'needs' }, { id: 'm-businesses', type: 'businesses' }, { id: 'd-meetings', type: 'card', ref: 'meetings' }, { id: 'm-book', type: 'button', action: 'calendly', label: 'Book a call' }];
+  const mainOf = (blocks, extra = {}) => ({ greet: 'Hi Sharon', ...extra, layout: { tabs: [{ id: 'main', name: 'Home', icon: 'home', blocks }] } });
+  const drawn = (m) => B.sanitizeMain(m, { check }).layout.tabs[0].blocks.map(b => b.id);
+  eq(drawn(mainOf(was())), ['m-needs', 'm-businesses'], 'the old start, saved with only a greeting, reads as never touched');
+  eq(B.sanitizeMain(mainOf(was()), { check }).greet, 'Hi Sharon', 'and his greeting stays');
+  eq(drawn(mainOf(was().slice(0, 3))), ['m-needs', 'm-businesses', 'd-meetings'], 'once he changed it, it is his: the call card stays');
+  eq(drawn(mainOf(was().map(b => (b.id === 'd-meetings' ? { ...b, title: 'Our next call' } : b)))).length, 4, 'a title of his on one of them is a change');
+  eq(drawn(mainOf(was().map(b => (b.id === 'm-book' ? { ...b, url: 'https://calendly.com/rob' } : b)))).length, 4, 'and so is his own link on the button');
+  eq([PB3.mainDraft({ portal: { main: mainOf(was()) } }).custom, PB3.mainDraft({ portal: { main: mainOf(was()) } }).layout.tabs[0].blocks.length, PB3.mainDraft({ portal: { main: mainOf(was().slice(0, 3)) } }).custom], [false, 2, true], 'the builder opens on what they see');
+
+  /* What a page draws: his order, the next thing once, nothing twice. */
+  const ids = (list, o) => { const r = R.pageBlocks(list, o); return [r.lead, r.blocks.map(b => b.id).join(' ')]; };
+  const b = (id, type, rest = {}) => ({ id, type, ...rest });
+  const page = [b('a', 'steps'), b('b', 'text'), b('c', 'tasks'), b('d', 'form', { ref: 'f1' }), b('e', 'card', { ref: 'meetings' })];
+  eq(ids(page, { first: true, booked: true, callCard: true }), [true, 'a b c d e'], 'his first tab: the next thing above his blocks, his blocks in his order');
+  eq(ids(page, { booked: true, callCard: true }), [false, 'a b c d e'], 'his other tabs are his blocks alone');
+  eq(ids([b('a', 'text'), b('n', 'card', { ref: 'needs_you' })], { first: true }), [false, 'a n'], 'his own Needs you card draws in his place, and the frame leaves its copy out');
+  eq(ids([b('a', 'text'), b('n', 'needs'), b('m', 'card', { ref: 'needs_you' }), b('k', 'needs')], { first: true }), [false, 'a n'], 'and once, however many he placed');
+  eq(ids([b('m', 'card', { ref: 'meetings' }), b('k', 'card', { ref: 'book' })], { booked: true, callCard: true })[1], 'm', 'Next call and Book a call are one card: the call when there is one');
+  eq(ids([b('m', 'card', { ref: 'meetings' }), b('k', 'card', { ref: 'book' })], { callCard: true })[1], 'k', 'else the way to book one');
+  eq(ids([b('m', 'card', { ref: 'meetings' }), b('u', 'button', { action: 'calendly' }), b('r', 'button', { action: 'request' }), b('p', 'button', { action: 'pay' })], { booked: true, callCard: true })[1], 'm p', 'his Book a call buttons go when the call card covers them');
+  eq(ids([b('m', 'card', { ref: 'meetings' }), b('u', 'button', { action: 'calendly' })], {})[1], 'm u', 'and stay when it has nothing to say');
+  eq(ids([b('x', 'card', { ref: 'pay' }), b('y', 'card', { ref: 'pay' }), b('z', 'card', { ref: 'invoices' }), b('f', 'form', { ref: 'f1' }), b('g', 'form', { ref: 'f1' }), b('h', 'form', { ref: 'f2' }), b('t', 'tasks'), b('v', 'tasks')])[1], 'x z f h t', 'the same card, form or list draws once on a tab');
+  eq(ids([b('a', 'text'), b('b', 'text'), b('c', 'divider'), b('d', 'divider'), b('e', 'button', { action: 'link' }), b('f', 'button', { action: 'link' })])[1], 'a b c d e f', 'his words, lines and links may repeat');
+  eq([R.pageBlocks(null), R.pageBlocks([null, b('a', 'text')]).blocks.length], [{ lead: false, blocks: [] }, 1], 'a tab with nothing on it is no error');
+  /* Their list holds what is not already the next thing or a row in Needs you. */
+  const mine = [{ itemId: '1', text: 'mine, open' }, { itemId: '2', text: 'theirs', addedBy: 'client' }, { itemId: '3', text: 'mine, ticked', done: true }, { itemId: '4', text: 'past the forty' }];
+  const need = [{ kind: 'task', itemId: '1' }, { kind: 'task', itemId: '3' }, { kind: 'pay', itemId: '4' }];
+  eq(R.listTasks(mine, need).map(t => t.itemId), ['2', '3', '4'], 'a task of mine that waits is in Needs you, not in their list too');
+  eq([R.listTasks(mine, null).length, R.listTasks(mine, undefined).length, R.listTasks(null, need).length], [4, 4, 0], 'with no list to look in, every task shows here');
+
+  /* Tips: one on a page, none for a thing done, one new one a day. */
+  const day = { today: '2026-12-29', lastNew: '' };
+  const at = (list, o = day) => T.pickTip(list, o)?.id || '';
+  eq(at([{ id: 'a' }, { id: 'b' }]), 'a', 'the first in the page\'s order');
+  eq(at([{ id: 'a' }, { id: 'b', own: true }]), 'b', 'Rob\'s own words come before a stock line');
+  eq(at([{ id: 'a', done: true }, { id: 'b', held: '1' }, { id: 'c' }]), 'c', 'never one they have done or one they hid');
+  eq(at([{ id: 'a' }], { ...day, lastNew: day.today }), '', 'a second new one waits for another day');
+  eq(at([{ id: 'a' }, { id: 'b', held: 'seen' }], { ...day, lastNew: day.today }), 'b', 'one shown before may come back');
+  eq(at([{ id: 'a' }], { ...day, lastNew: day.today, daily: false }), 'a', 'Rob\'s preview has no daily limit');
+  eq([T.tipDone('form', { form: { state: 'sent' } }), T.tipDone('form', { form: { state: 'draft' } }), T.tipDone('tasks', { tasks: { mine: [{ done: true }] } }), T.tipDone('call', { byId: {} }), T.tipDone('steps', { did: true }), T.tipDone('steps', {})], [true, false, true, true, true, false], 'done: a form they sent, a task they ticked, no call to join, a step they opened');
+  eq([T.tipKey('b1', '/api/portal'), T.tipKey('b1', '/api/portal', true)], ['vz-tip:/api/portal:b1', 'vz-tip:preview:/api/portal:b1'], 'a tip they hid before stays hidden, and Rob\'s preview keeps its own');
 }
 
 console.log(`\n${passes} passed, ${fails} failed`);

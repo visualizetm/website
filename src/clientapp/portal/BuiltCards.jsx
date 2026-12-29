@@ -30,8 +30,10 @@ const joinLabel = (kind) => (kind === 'meet' ? C.joinWith('Google Meet') : kind 
 
 /** Whether the call card has anything to say: a call, a time they asked for, or a way to book one. */
 export const callDraws = (byId) => !!(byId.meetings?.at || byId.book?.request || byId.book?.live || safeHref(byId.book?.url));
-/** Whether it would draw a filled button: Join, Add to calendar, or Book a call. */
-export const callWants = (byId) => !!(byId.meetings?.at || (!byId.book?.request && (byId.book?.live || safeHref(byId.book?.url))));
+/** Whether it would draw a filled button now: Join once it opens, else a way to book when no call is booked or asked for. */
+export const callWants = (byId, now = Date.now()) => (byId.meetings?.at
+  ? callCardState({ ...byId.meetings, join: safeHref(byId.meetings.join) }, now).joinOpen
+  : !byId.book?.request && !!(byId.book?.live || safeHref(byId.book?.url)));
 
 /** Our next call: when it is, what it runs on, Join from ten minutes before, Add to calendar, and Message me for another time. With
  *  none booked, the time they asked for or Book a call. It follows the clock while a call is on it. */
@@ -73,21 +75,19 @@ export function CallCard({ b, primary }) {
   );
 }
 
-/** A row for each thing waiting for their OK, opening it on its own screen; what they already answered stays under it, as plain
- *  rows, since a page Rob built has no Project page to keep it. */
+/** A row for each thing waiting for their OK, opening it on its own screen. What they already answered is Things you approved, on
+ *  Needs you (decision 47), so with nothing waiting this draws nothing. */
 export function ApprovalsCard({ b }) {
   const { byId, needs, go } = usePortal();
-  const items = Array.isArray(byId.approvals?.items) ? byId.approvals.items : [];
-  const wait = items.filter(a => a.status === 'pending'); const done = items.filter(a => a.status !== 'pending');
-  if (!items.length) return null;
+  const wait = (Array.isArray(byId.approvals?.items) ? byId.approvals.items : []).filter(a => a.status === 'pending');
+  if (!wait.length) return null;
   return (
-    <Section id={`ok-${b.id}`} title={wait.length ? B.waitingOk : B.answeredOk} count={wait.length} mod="approvals">
+    <Section id={`ok-${b.id}`} title={B.waitingOk} count={wait.length} mod="approvals">
       <ul className="pa-list">
         {wait.map(a => {
           const w = needWords((needs || []).find(n => n.kind === 'approval' && n.ref === a.id) || { kind: 'approval', label: a.label }, {});
           return <li key={a.id}><RowLink onClick={() => go(`/approve/${encodeURIComponent(a.id)}`)} icon="Image01" className="pa-trow" title={w.title} line={w.line} trailing={chevron} data-approval={a.id} /></li>;
         })}
-        {done.slice(0, 5).map(a => <li key={a.id}><RowLink icon={a.status === 'approved' ? 'CheckCircle' : 'MessageTextSquare01'} className="pa-trow" title={a.label} line={a.status === 'approved' ? B.youApproved : B.youAsked(a.note)} /></li>)}
       </ul>
     </Section>
   );
@@ -113,6 +113,8 @@ function rowOf(ref, byId, go) {
   }
 }
 export const ROW_CARDS = ['planner', 'review', 'notifications', 'reorder', 'referral', 'concepts', 'showcase', 'their_reviews'];
+/** Whether a row card has anywhere to go. */
+export const rowDraws = (ref, byId) => !!rowOf(ref, byId, () => {});
 export function RowCard({ b }) {
   const { byId, go } = usePortal();
   const r = rowOf(b.ref, byId, go);

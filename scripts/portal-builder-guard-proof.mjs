@@ -3,9 +3,12 @@
  * every guard: copy api/ to a temp tree, put the guard back as its fault in the real source, run the same checks
  * (scripts/portal-lib.mjs, the pb- guards) and require that the guard's own check FAILS. A cut that finds nothing to remove is
  * itself a failure. The older portal guards are portal-guard-proof.mjs's.
+ * Then the block schema and the page it draws (portal next): each rule put back as its fault in a copy of api/ and src/, and
+ * scripts/portal-blocks-test.mjs, run on that copy, must fail on the check that names it.
  *   node scripts/portal-builder-guard-proof.mjs */
 import fs from 'fs';
 import path from 'path';
+import { spawnSync } from 'child_process';
 import { runPortal, repoRoot } from './portal-lib.mjs';
 
 const PA = '_lib/portalAccount.js';
@@ -37,7 +40,7 @@ const CUTS = {
     [FL, "find({ leadId: String(lead._id), deleted: { $ne: true }, status: { $in: answered ? ['sent', 'answered'] : ['sent'] } }, limit)", "find({ deleted: { $ne: true }, status: { $in: answered ? ['sent', 'answered'] : ['sent'] } }, limit)"],
     [FL, " || String(form.leadId) !== String(lead._id)) return false;", ") return false;"],
   ],
-  'pb-biz-read': [[PP, 'if (look || lay.custom) extra.look = lookOf(lead);', '']],
+  'pb-biz-read': [[PP, 'if (look || lay.custom) extra.look = lookOf(lead);', 'if (false) extra.look = lookOf(lead);']],
   'pb-biz-other': [[PA, "if (!lead || lead.portal?.homeId !== String(home._id) || lead.portal?.shown !== true) return null;", "if (!lead || lead.portal?.shown !== true) return null;"]],
   'pb-biz-hidden': [[PA, "if (!lead || lead.portal?.homeId !== String(home._id) || lead.portal?.shown !== true) return null;", "if (!lead || lead.portal?.homeId !== String(home._id)) return null;"]],
   'pb-biz-cast': [[PA, "const id = idStr(biz);\n  if (!id) return null;\n  if (id === String(home._id)) return home;\n  const lead = await db.collection('call_leads').findOne({ _id: leadKey(id),", "const id = biz;\n  if (!id) return null;\n  if (id === String(home._id)) return home;\n  const lead = await db.collection('call_leads').findOne({ _id: id,"]],
@@ -80,5 +83,40 @@ for (const guard of guards) {
   else { console.log(`FAIL ${guard}: every check still passes with the guard cut out`); bad++; }
   fs.rmSync(path.dirname(apiCopy), { recursive: true, force: true });
 }
-console.log(bad ? `\n${bad} guard(s) not proven.` : `\nEvery guard proven: ${guards.length} cut in turn, each one's check fails.`);
+/* The pure half: [the files the fault goes in, from, to, words of the check that must fail]. A fault in the schema goes in both copies,
+ * so the mirror check is not what catches it. */
+const BOTH = ['src/shared/portalBlocks.js', 'api/_lib/portalBlocks.js'];
+const RULE = ['src/clientapp/portal/blockRule.js'];
+const PURE = {
+  'start-open-only-true': [BOTH, '...(b.startOpen === true ? { startOpen: true } : {})', '...(b.startOpen ? { startOpen: true } : {})', 'anything but true stores nothing'],
+  'start-open-kept': [BOTH, '...(b.startOpen === true ? { startOpen: true } : {})', '', 'Start open is kept on a form block'],
+  'start-open-forms-only': [BOTH, "if (type === 'tasks') return b.hideRob === true ? { ...out, hideRob: true } : out;", "if (type === 'tasks') return { ...out, ...(b.hideRob === true ? { hideRob: true } : {}), ...(b.startOpen === true ? { startOpen: true } : {}) };", 'and no other block keeps it'],
+  'main-untouched': [BOTH, 'mainUntouched(m.layout) ? defaultMain().layout : ', '', 'reads as never touched'],
+  'main-his-own': [BOTH, 'return JSON.stringify(sanitizeLayout(layout,', 'return true || JSON.stringify(sanitizeLayout(layout,', 'once he changed it, it is his'],
+  'next-thing-once': [RULE, 'lead: first && !blocks.some(isNextBlock)', 'lead: first', 'the frame leaves its copy out'],
+  'no-card-twice': [RULE, 'if (seen.has(key)) return false;', '', 'draws once on a tab'],
+  'one-call-card': [RULE, 'if (isCallBlock(b)) return b === call;', 'if (isCallBlock(b)) return true;', 'are one card'],
+  'task-not-twice': [RULE, 't.done || !above.has(String(t.itemId))', 'true', 'is in Needs you, not in their list too'],
+  'tip-not-done': [['src/clientapp/portal/tipRule.js'], "if (held === '1' || done) return false;", "if (held === '1') return false;", 'never one they have done'],
+  'tip-one-a-day': [['src/clientapp/portal/tipRule.js'], " || lastNew !== today;", ' || true;', 'waits for another day'],
+};
+for (const [name, [files, from, to, words]] of Object.entries(PURE)) {
+  const copy = fs.mkdtempSync(path.join(tmpBase, 'pb-pure-'));
+  for (const d of ['api', 'src']) fs.cpSync(path.join(repoRoot, d), path.join(copy, d), { recursive: true });
+  let found = true;
+  for (const f of files) {
+    const p = path.join(copy, f); const src = fs.readFileSync(p, 'utf8');
+    if (!src.includes(from)) { console.log(`FAIL ${name}: the cut found nothing to remove in ${f}`); found = false; bad++; break; }
+    fs.writeFileSync(p, src.replace(from, () => to));
+  }
+  if (found) {
+    const run = spawnSync(process.execPath, [path.join(repoRoot, 'scripts/portal-blocks-test.mjs')], { env: { ...process.env, PORTAL_BLOCKS_ROOT: copy }, encoding: 'utf8' });
+    const hit = String(run.stdout).split('\n').find(l => l.startsWith('FAIL') && l.includes(words));
+    if (hit) console.log(`ok   ${name}: without it, "${words}" fails`);
+    else { console.log(`FAIL ${name}: "${words}" still passes with the fault in${run.stderr ? ` (${run.stderr.slice(0, 120)})` : ''}`); bad++; }
+  }
+  fs.rmSync(copy, { recursive: true, force: true });
+}
+
+console.log(bad ? `\n${bad} guard(s) not proven.` : `\nEvery guard proven: ${guards.length + Object.keys(PURE).length} cut in turn, each one's check fails.`);
 process.exit(bad ? 1 : 0);
