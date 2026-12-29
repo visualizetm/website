@@ -112,6 +112,7 @@ ok(!unset.length, `no token is read with nothing to fall back on whose value was
 
 console.log('3. What Home waits for.');
 for (const f of walk('src/clientapp')) if (f !== FRAME) ok(!/\buiStyles\b/.test(code(f)), `${f} does not carry the CRM's stylesheet`);
+ok(/<style>\{appUiStyles \+ appStyles\}/.test(read('src/clientapp/ClientApp.jsx')) && /<style>\{\(readOnly \? appUiStyles : ''\) \+/.test(read('src/clientapp/portal/PortalApp.jsx')), 'the kit is on the page once: from ClientApp, and from the portal only in a preview, which has no ClientApp');
 const APP = 'src/clientapp/portal/PortalApp.jsx';
 const first = closure(['src/clientapp/ClientApp.jsx', APP]);
 const chain = (f) => { const c = []; for (let x = f; x; x = first.get(x)) c.unshift(path.basename(x)); return c.join(' > '); };

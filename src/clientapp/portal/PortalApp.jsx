@@ -567,7 +567,8 @@ function Portal({ api = '/api/portal', base = '', root = base, hasMain = false, 
         {firstTime && <FirstTime name={client.firstName || client.business} tabs={data?.account ? pagesOfSteps(data.tour?.steps) : tabs} onGone={greeted} />}
         {/* The sheets' own chunk is asked for once their portal is in, so it never holds Home up and is there by the first tap. */}
         {(data || sheet) && <ErrorBoundary label="the client's sheets" fallback={() => <SheetFailed open={!!sheet} onClose={closeSheet} />}><Suspense fallback={null}><Sheets sheet={sheet} onClose={closeSheet} /></Suspense></ErrorBoundary>}
-        <style>{appUiStyles + edgeBackStyles + tabBarStyles + portalStyles + tipStyles + switcherStyles + homeStyles}</style>
+        {/* The kit's sheet is on the page already, from ClientApp; Rob's preview has no ClientApp round it. */}
+        <style>{(readOnly ? appUiStyles : '') + edgeBackStyles + tabBarStyles + portalStyles + tipStyles + switcherStyles + homeStyles}</style>
         <ErrorBoundary label="the pages' look" fallback={() => null}><Suspense fallback={null}><PagesLook /></Suspense></ErrorBoundary>
         {(tour.showing || !!data?.tour || route.screen === 'tour-end') && <Tour part="look" />}
       </div>
