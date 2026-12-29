@@ -174,7 +174,6 @@ export const CLIENT_COPY = {
       loading: 'Loading the form',
     },
     asks: {
-      pill: 'Rob needs',
       answerLabel: 'Your answer',
       send: 'Send to Rob',
       thanks: 'Thank you. I have it.',
@@ -186,19 +185,12 @@ export const CLIENT_COPY = {
       uploading: 'Your photos are still going up. They need to finish first.',
       sendChanges: 'Send changes',
       sentLine: 'You sent this already. Change anything, then tap Send changes.',
-      lookOver: 'Look over your answers',
-      answered: (a, t) => `${a} of ${t} answered`,
     },
     tasks: {
-      rowLine: (left, total) => (total ? (left ? `${left} left` : 'All done') : 'Nothing on your list yet'),
-      mine: 'Your list',
-      left: (n) => `${n} left`,
       mineEmpty: 'Nothing on your list.',
       youAdded: 'You added this',
       states: { next: 'Up next', progress: 'In progress', done: 'Done' },
       add: 'Add a task',
-      emptyTitle: 'No tasks yet',
-      emptyLine: 'Add anything you need to do, or anything you need from me.',
       failed: 'I could not load your tasks.',
       failedLine: 'Check your connection and try again.',
       sheetTitle: 'Add a task',
@@ -206,7 +198,6 @@ export const CLIENT_COPY = {
       who: "Who's doing it?",
       me: 'Me',
       rob: 'Rob',
-      help: 'Rob sees the ones for him on his list.',
       addTask: 'Add task',
       added: 'Added.',
       badTitle: 'Give it a name, up to 120 characters.',
@@ -261,7 +252,6 @@ export const CLIENT_COPY = {
       failed: 'That did not load', failedLine: 'Check the connection and try again.',
       expired: 'This link expired.', expiredLine: "Message me and I'll send you a new one.",
       hidden: "This one isn't showing right now.", hiddenLine: 'Everything else is on Home.',
-      offline: "You're offline, showing what I had.",
       paidThanks: 'Paid, thank you.',
       postsLine: (n) => (n === 1 ? '1 post needs your yes.' : `${n} posts need your yes.`),
       oneMessage: 'Put every change in this one message.',
@@ -271,14 +261,11 @@ export const CLIENT_COPY = {
       roundExplain: 'A round is one batch of changes, sent together.',
       locked: "Your files unlock when you're paid in full",
       askAbout: (plan) => `Hi Rob, I would like to hear more about ${plan}.`,
-      preview: 'Preview as the client. Nothing here changes anything.',
       /* The portal builder: the Main portal, a business portal, its blocks and the pay sheet. */
-      caughtUp: "You're all caught up.",
       needsYou: 'Needs you', businesses: 'Your businesses',
       working: 'What I am working on', projects: 'Your projects',
       payCard: 'Pay with card or Apple Pay', payOther: 'For Zelle, Cash App or Venmo, I mark it paid as soon as it lands.',
       tickedUndo: (t) => `Done: ${t}.`, untickedUndo: (t) => `Not done: ${t}.`,
-      formView: 'View what you sent',
       /* Collected and Let your team add some (portal fixes, M4): a collect form's answers and its share link, on her form block. */
       collected: 'Collected', fromTeam: (n) => `${n} from your team`, fromYou: 'from you', fromWho: (who) => `from ${who}`,
       collectedNone: 'Nothing yet. Add the first one yourself, or let your team add some.',
@@ -290,12 +277,7 @@ export const CLIENT_COPY = {
       shareOff: 'Team link off.', shareOnDone: 'Team link on.', shareMsg: (biz, title, link, pin) => `${title} for ${biz}: ${link} PIN ${pin}`, shareMsgOpen: (biz, title, link) => `${title} for ${biz}: ${link}`, copyLink: 'Copy the link',
       stepOf: (n, m) => `Step ${n} of ${m}`, stepsAria: (n, m, label) => `Step ${n} of ${m}: ${label}`,
       fileAsk: 'I have a file for you: ',
-      /* The dashboard Home (portal revamp 2): the hero's count, the cards' words, urgency in words. */
-      needsCount: (n) => (n === 1 ? 'thing needs you' : 'things need you'),
-      pastDue: 'Past due', dueOn: (date) => `Due ${date}`,
       joinWith: (what) => `Join with ${what}`, askTime: 'Ask for a time',
-      openProject: 'Open Project',
-      paidOf: (total) => (total ? `paid of ${total}` : 'paid'),
       bizNeeds: (n) => (n > 0 ? `${n} thing${n === 1 ? '' : 's'} for you` : 'All caught up'),
     },
     /* Rob's read only preview on the admin host (this line speaks to Rob). */
@@ -344,7 +326,6 @@ export const CLIENT_COPY = {
     share: {
       notOpen: "This link isn't open", notOpenLine: 'Ask whoever sent it for a new link.',
       full: 'This form is full.', fullLine: 'Thank you. It has all the answers it can take.',
-      shared: (who) => `${who || 'Someone'} shared this with you.`,
       /* Portal UX fixes: who is collecting what, and how long it takes, above the PIN; who to ask under it. */
       collecting: (who, biz, what, mins) => `${who && biz ? `${who} at ${biz}` : who || biz || 'Someone'} is collecting ${what}.${mins ? ` It takes about ${mins} minute${mins === 1 ? '' : 's'}.` : ''}`,
       pinFrom: (who) => `Enter the PIN ${who || 'they'} sent you.`, noPin: (who) => `No PIN? Ask ${who || 'whoever sent the link'} for it.`,
@@ -362,11 +343,8 @@ export const CLIENT_COPY = {
     server: 'Something went wrong on my side. Try again in a minute.',
     home: { ios: 'Tap Share, then Add to Home Screen. Open me from the icon and sign in once with your code.', other: "Add me to your Home Screen from your browser's menu, then sign in once with your code." },
     settings: {
-      title: 'Settings', back: 'Back', who: (name) => (name ? `Signed in as ${name}` : 'Signed in'), made: 'Made by Visualize.',
-      pings: 'Pings', pingsIos: 'Add me to your Home Screen to get pings.', pingsOff: 'This browser cannot get pings. Open me in Safari or Chrome.',
-      pingsLine: 'Turn them on from Alerts, under You.',
-      code: 'Your code', codeLine: 'Forgot it? Text me and I will reset it. You set a new one from the link I send.',
-      signOut: 'Sign out', signingOut: 'Signing out', link: 'Settings',
+      title: 'Settings', back: 'Back', link: 'Settings',
+      pingsIos: 'Add me to your Home Screen to get pings.',
     },
     /* The walkthrough and its practice (portal next, SPEC section 9; src/clientapp/tour/). say holds one step's lines: what to do, in at
      * most two lines, and why once they have done it, word for word the approved design's (docs/portal-approved/code/logic.js, CO). */
