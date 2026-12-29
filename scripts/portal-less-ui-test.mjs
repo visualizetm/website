@@ -14,8 +14,8 @@
  *
  *   PW_CHROME=/opt/pw-browsers/chromium node scripts/portal-less-ui-test.mjs            ./dist and ./api, all of it
  *   AUDIT_DIST=<dist> AUDIT_API=<api>          another build or another copy of api/
- *   LESS_ONLY=back,map,tight                   some of it: home, screens, taps, back, map, tight (screens and taps walk every screen a
- *                                              tap leads to, several minutes each)
+ *   LESS_ONLY=back,map,tight                   some of it: home, screens, taps, back, map, tight (screens opens every screen a tap leads
+ *                                              to, about a quarter of an hour; the others are a few minutes each)
  *   LESS_SHOTS=<dir>                           the screens of tight, and of a check that failed */
 import fs from 'node:fs';
 import path from 'node:path';
