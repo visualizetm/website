@@ -58,7 +58,8 @@ const later = (ms) => new Promise(r => setTimeout(r, ms));
 
 async function device(who, { width = 390, reduce = false } = {}) {
   const ctx = await browser.newContext({ viewport: { width, height: width > 1000 ? 900 : 844 }, isMobile: width < 1000, hasTouch: width < 1000, serviceWorkers: 'block', timezoneId: 'America/New_York', locale: 'en-US', reducedMotion: reduce ? 'reduce' : 'no-preference' });
-  await ctx.addInitScript(clockInit); await ctx.addInitScript(() => { const h = Number(localStorage.getItem('__hours') || 0); if (h) globalThis.__vzPin.off += h * 3600000; });
+  await ctx.addInitScript(clockInit); /* The server's own clock script runs again in every page, so the hours asked for sit on top of whatever it sets. */
+  await ctx.addInitScript(() => { const p = globalThis.__vzPin; let base = p.off; let h = 0; try { h = Number(localStorage.getItem('__hours') || 0); } catch { /* an empty page keeps nothing */ } p.extra = h * 3600000; Object.defineProperty(p, 'off', { get: () => base + p.extra, set: (v) => { base = v; } }); });
   await ctx.addInitScript(watch);
   if (who) await ctx.addCookies([server.cookieFor(who)]);
   const page = await ctx.newPage(); const errors = []; page.on('pageerror', e => errors.push(e.message));
@@ -104,13 +105,13 @@ if (doing('hello')) {
   await d.go('/posts'); await d.forget(); await page.locator('.v-tabbar, nav').getByText('Home', { exact: true }).first().click(); await home(d); ok((await d.see()).wel === null, 'never between pages');
   await page.goto('about:blank'); await page.goBack(); await home(d); ok((await d.see()).wel === null, 'never on Back');
   /* The clock: from one part of the day to the next, in the page and at the next open. */
-  await page.evaluate(() => localStorage.setItem('__hours', String(18.5 - 0.02))); await d.go('/posts'); await later(300); await d.forget(); await d.go('/'); await home(d); await page.waitForFunction(() => window.__see.gone); ok(/Good afternoon, Damian/.test((await d.see()).words), 'in the afternoon it says good afternoon', (await d.see()).words);
-  await page.evaluate(() => { globalThis.__vzPin.off += 5 * 3600000; document.dispatchEvent(new Event('visibilitychange')); }); await later(150);
-  ok(await page.getByRole('heading', { name: 'Good evening, Damian' }).count() === 1, 'and the hello on the page follows the clock when they come back');
-  await page.evaluate(() => localStorage.setItem('__hours', '24')); await d.go('/'); await home(d); ok((await d.see()).wel !== null, 'the next day has its own');
-  const wrong = [];
-  for (let h = 0; h < 24; h++) { await page.evaluate((x) => { localStorage.setItem('__hours', String(x)); localStorage.removeItem('vz_app_part'); }, h + 1); await d.go('/', { waitUntil: 'commit' }); const r = await page.evaluate(() => [localStorage.getItem('vz_app_part'), Date.now()]); if (r[0] !== partKey(r[1])) wrong.push([h, r[0], partKey(r[1])]); }
-  ok(!wrong.length, "the page's own part of the day is partKey's, all 24 hours", wrong.slice(0, 3));
+  await page.evaluate(() => localStorage.setItem('__hours', String(18.5 - 0.02))); await d.go('/'); await home(d); await page.waitForFunction(() => window.__see.gone, null, { timeout: 4000 }).catch(() => {}); ok(/Good morning, Damian/.test((await d.see()).words), 'a minute before noon the next day it says good morning', (await d.see()).words);
+  await page.evaluate(() => { globalThis.__vzPin.extra += 2 * 60000; document.dispatchEvent(new Event('visibilitychange')); }); await later(150);
+  ok(await page.getByRole('heading', { name: 'Good afternoon, Damian' }).count() === 1, 'and at 12:01 the hello on the page says good afternoon when they come back', await page.locator('h1').allInnerTexts());
+  await page.evaluate(() => localStorage.setItem('__hours', '24')); await d.go('/'); await home(d); await later(100); ok((await d.see()).wel !== null, 'the next evening has its own');
+  const wrong = []; const parts = []; // four: this evening until five in the morning, then tomorrow's three
+  for (let h = 0; h < 24; h++) { await page.evaluate((x) => { localStorage.setItem('__hours', String(x)); localStorage.removeItem('vz_app_part'); }, h + 1); await d.go('/', { waitUntil: 'commit' }); const r = await page.evaluate(() => [localStorage.getItem('vz_app_part'), Date.now()]); parts.push(r[0]); if (r[0] !== partKey(r[1])) wrong.push([h, r[0], partKey(r[1])]); }
+  ok(!wrong.length && new Set(parts).size === 4, "the page's own part of the day is partKey's, all 24 hours", wrong.slice(0, 3));
   ok(!d.errors.length, 'no error in the page', d.errors[0]); await d.ctx.close();
 
   const r = await known('damian', { reduce: true }); await r.go('/'); await home(r); ok((await r.see()).wel === null, 'none under Reduce motion'); await r.ctx.close();
@@ -188,7 +189,7 @@ if (doing('frame')) {
   /* The session is gone. */
   reset(); server.failNext(READ, 401); server.failNext(ME, 401); for (const l of server.stores.call_leads) if (l._id === D.lead) l.portal.code = { ...l.portal.code, version: (l.portal.code.version || 1) + 1 };
   await d.go('/money'); await page.waitForSelector('.ca-door form', { timeout: 6000 }).catch(() => {}); ok(await page.locator('.ca-door form').count() === 1 && await d.kept() === null, 'a reset code lands on Sign in and the kept frame is gone'); ok(!/Damian|Northside/.test(await d.text()), 'with no name on it'); await d.ctx.close();
-  reset(); const x = await known('damian'); await x.go('/money'); await x.page.waitForSelector('.pa-pg'); server.failNext(/view=tasks|^\/api\/portal/, 401); await x.page.evaluate(() => { globalThis.__vzPin.off += 120000; document.dispatchEvent(new Event('visibilitychange')); }); await x.page.waitForFunction(() => !localStorage.getItem('vz_app_frame'), null, { timeout: 4000 }).catch(() => {}); ok(await x.kept() === null, 'a 401 from any read clears it'); await x.ctx.close();
+  reset(); const x = await known('damian'); await x.go('/money'); await x.page.waitForSelector('.pa-pg'); server.failNext(/view=tasks|^\/api\/portal/, 401); await x.page.evaluate(() => { globalThis.__vzPin.extra += 120000; document.dispatchEvent(new Event('visibilitychange')); }); await x.page.waitForFunction(() => !localStorage.getItem('vz_app_frame'), null, { timeout: 4000 }).catch(() => {}); ok(await x.kept() === null, 'a 401 from any read clears it'); await x.ctx.close();
   reset(); const o = await known('damian'); await o.go('/you'); await o.page.getByRole('button', { name: /^Sign out/ }).first().click(); await later(300); const sure = o.page.locator('[role="alertdialog"], [role="dialog"]').getByRole('button', { name: /^Sign out/ }); if (await sure.count()) await sure.first().click();
   await o.page.waitForSelector('.ca-door form', { timeout: 6000 }).catch(() => {}); ok(await o.kept() === null && await o.page.locator('.ca-door form').count() === 1, 'Sign out clears it'); await o.ctx.close();
 }

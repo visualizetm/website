@@ -102,6 +102,8 @@
         if (seg !== 'f') {
           var me = E['/api/app/me'] = get('/api/app/me');
           pre('core'); pre(page);
+          // The first date written on a page is slow on a phone, so its words are woken while the files are still on their way.
+          setTimeout(function () { try { day.toLocaleTimeString('en-US', { hour: 'numeric', timeZoneName: 'short' }); Intl.DateTimeFormat().resolvedOptions(); } catch (e) {} }, 50);
           // Pages Rob built, and All businesses, are drawn by a file of their own: a menu with other words than the usual five says so now.
           if (kept && !biz && (kept.main || /^(?!(Home|Posts|Project|Money|Files)$)/m.test((kept.tabs || []).join('\n')))) pre('built');
           if (!door) {
