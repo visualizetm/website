@@ -8,7 +8,7 @@ import { zoneDayKey, zoneDateAt } from '../_lib/zone.js';
 import { addTask, normalizeChecklists } from '../_lib/taskRules.js';
 import { sendPush } from '../_lib/notify.js';
 import { nextMeetingOf, soonestMeeting } from '../_lib/meetings.js';
-import { PORTAL_MODULE_IDS, portalStateOf, portalModuleOf, portalCards, portalClient, unseenPayment, reorderPicks, REORDER_MAX_QTY, SITE_CHANGE_MAX, SITE_CHANGE_PLANS, SITE_CHANGES_KEPT, activeRetainer, clientProjects, isWebProject, siteChangesOf, approvalsDone, plannerLink, tourHas } from '../_lib/portalModules.js';
+import { PORTAL_MODULE_IDS, portalStateOf, portalModuleOf, portalCards, portalClient, unseenPayment, reorderPicks, REORDER_MAX_QTY, SITE_CHANGE_MAX, SITE_CHANGE_PLANS, SITE_CHANGES_KEPT, activeRetainer, clientProjects, isWebProject, siteChangesOf, approvalsDone, tourHas } from '../_lib/portalModules.js';
 import { safeUrl } from '../_lib/url.js';
 import { toggleClientPush } from '../_lib/clientDevices.js';
 import { sessionLead, signInFirst } from '../_lib/clientSession.js';
@@ -89,14 +89,18 @@ async function clientFor(db, req) {
   return tokenStr(lead.portal?.token) && lead.deleted !== true ? lead : null;
 }
 
+/** Every post waiting for their yes in one business, whatever its month: the one read behind the list, Main's counts and the posts
+ *  card, so a busy planner cannot push an old waiting post past a limit in one of them and not in the others. Whether the planner is on
+ *  is needsOf's question and the card's. */
+const waitingPosts = (db, lead) => db.collection('posts').find({ leadId: String(lead._id), status: 'review', deleted: { $ne: true } }).project(POST_PROJECTION).limit(400).toArray();
 /** What waits on them in one business (portal next): the open forms and asks with how far they are, their waiting posts, and
- *  everything needsOf reads off the record. One list for that business's Home, for Main and for the counts. posts is what the
- *  caller already has; without it only the waiting ones are read. */
-async function needsFor(db, lead, { projects, settings, posts = null }) {
+ *  everything needsOf reads off the record. One list for that business's Home, for Main and for the counts. waiting is
+ *  waitingPosts, when the caller has it already. */
+async function needsFor(db, lead, { projects, settings, waiting = null }) {
   const forms = await openFormsOf(db, lead, { answered: false, projection: NEED_FORM_PROJECTION }); // inline forms job: a placed draft is on Needs you too
   const [drafts, mine] = await Promise.all([
     forms.length ? db.collection('form_responses').find({ leadId: String(lead._id), draft: true, formId: { $in: forms.map(f => String(f._id)) } }).project({ formId: 1, answers: 1 }).toArray() : [],
-    posts || (plannerLink(lead) ? db.collection('posts').find({ leadId: String(lead._id), status: 'review', deleted: { $ne: true } }).project(POST_PROJECTION).limit(400).toArray() : []),
+    waiting || waitingPosts(db, lead),
   ]);
   return needsOf(lead, { projects, settings, forms, drafts, posts: mine });
 }
@@ -104,10 +108,11 @@ async function needsFor(db, lead, { projects, settings, posts = null }) {
 /** What GET answers for one client, exactly (client app job): the signed in client's read, and Rob's read only preview
  *  (api/_routes/client-app.js, preview: true), which stamps nothing: no view, no activity, no paid thanks moved. */
 export async function portalRead(db, lead, { preview = false, token = lead.portal?.token, look = false, meeting: given, needs: own = true } = {}) {
-    const [profile, projects, posts, sets, orders] = await Promise.all([
+    const [profile, projects, waiting, others, sets, orders] = await Promise.all([
       db.collection('settings').findOne({ _id: 'profile' }),
       db.collection('projects').find({ leadId: String(lead._id) }).project(PROJECT_PROJECTION).limit(50).toArray(),
-      db.collection('posts').find({ leadId: String(lead._id), deleted: { $ne: true } }).project(POST_PROJECTION).sort({ date: -1 }).limit(400).toArray(), // newest first, so the cap only ever drops old ones
+      waitingPosts(db, lead),
+      db.collection('posts').find({ leadId: String(lead._id), status: { $ne: 'review' }, deleted: { $ne: true } }).project(POST_PROJECTION).sort({ date: -1 }).limit(400).toArray(), // newest first, so the cap only ever drops old ones
       db.collection('concept_sets').find({ leadId: String(lead._id), deleted: { $ne: true } }).project(SET_PROJECTION).limit(40).toArray(),
       db.collection('orders').find({ leadId: String(lead._id), archived: { $ne: true } }).project(ORDER_PROJECTION).limit(100).toArray(),
     ]);
@@ -116,7 +121,7 @@ export async function portalRead(db, lead, { preview = false, token = lead.porta
     /* Portal fixes M1: the next meeting is one rule, nextMeetingOf (the CRM's own meeting, else Calendly by email, the sooner
      * wins); the Main portal passes the soonest across its businesses instead. */
     const meeting = given !== undefined ? given : await nextMeetingOf(db, lead);
-    const ctx = { posts, sets, orders, todayKey: zoneDayKey(Date.now()), meeting, bookLive: true }; // bookLive: the app's Book a call sheet reads the open times through this door
+    const ctx = { posts: [...waiting, ...others], sets, orders, todayKey: zoneDayKey(Date.now()), meeting, bookLive: true }; // bookLive: the app's Book a call sheet reads the open times through this door
     const key = rateKey('pview', lead.portal?.token ? lead.portal.token : `${token}:${String(lead._id)}`); // a linked business has no token of its own: the home's, with its id
     const st = preview ? { exceeded: true } : await rateState(db, key, { max: 1, windowMs: HOUR });
     if (!st.exceeded) {
@@ -130,7 +135,7 @@ export async function portalRead(db, lead, { preview = false, token = lead.porta
     if (paidAt && !preview) await db.collection('call_leads').updateOne({ _id: lead._id }, { $set: { 'portal.lastPaidSeenAt': paidAt } });
     /* The portal builder: a layout Rob saved rides along with what its live blocks read (forms, tasks, projects); a lead with no
      * layout answers exactly as before and draws today's four tabs. A business on an account also carries its look. */
-    const needs = own ? ownNeeds(await needsFor(db, lead, { projects, settings, posts })) : null; // Main has the pool instead (account.needs)
+    const needs = own ? ownNeeds(await needsFor(db, lead, { projects, settings, waiting })) : null; // Main has the pool instead (account.needs)
     /* Things they approved (portal next): every answer they gave, whatever its age, while Approvals is on for them. No key without one. */
     const answers = portalStateOf(lead, 'approvals') === 'off' ? [] : approvalsDone(lead);
     const lay = layoutOf(lead, { check: CHECK });
@@ -223,8 +228,10 @@ export async function handler(req, res) {
   const token = home.portal.token; // the per client limiter keys and the unlock token: the account's, whichever business is open
   const b = req.body && typeof req.body === 'object' ? req.body : {};
   /* The portal builder: every read and action may name a business (biz) on this account; accountLead resolves it or it is the
-   * same 404 as a client with no portal. Every action below then runs on that business's own record. */
-  const biz = req.query?.biz !== undefined ? req.query.biz : b.biz;
+   * same 404 as a client with no portal. Every action below then runs on that business's own record. The address wins; an empty
+   * ?biz= names nothing, so the body's still counts and a write can never land on the home by a blank. */
+  const asked = req.query?.biz;
+  const biz = asked === undefined || asked === '' ? (b.biz ?? asked) : asked;
 
   if (req.method === 'GET') {
     if (req.query?.view === 'times') return times(db, token, res);

@@ -22,6 +22,7 @@ import { ownUpload, openFormsOf } from './forms.js';
 import { setTaskDone, normalizeChecklists } from './taskRules.js';
 import { sanitizeLayout, sanitizeLook, sanitizeMain, sanitizeTemplates, defaultMain, lookOf, layoutOf } from './portalBlocks.js';
 import { portalModuleOf, portalStateOf, clientProjects, codeIsSet, stagesFor, newestActiveProject, projectStagesOf, approvalsOf, plannerLink, stampDay } from './portalModules.js';
+import { invoicesOf } from './invoices.js';
 import { newYorkDay, orderNeeds, payOwed, postsWaiting } from './portalNeeds.js';
 import { answeredCount } from './formFields.js';
 
@@ -74,30 +75,37 @@ const daysOf = (v, today) => { const due = stampDay(v); return { due, pastDue: !
 /* Portal UX fixes: "Pay the $150 deposit" when the invoice is a deposit, else "Pay: <label>". Goes with title and verb below. */
 export const payNeedTitle = (label, amountText) => (/deposit/i.test(String(label || '')) && amountText ? `Pay the ${amountText} deposit` : `Pay: ${str(label, 120) || amountText || 'your invoice'}`);
 const estimateOf = (f) => { const n = Number(f?.estimateMin); return Number.isInteger(n) && n >= 1 && n <= 120 ? n : 0; };
-/* Why, and the link: a task's note and link leave the server only when the task is marked for them and Rob typed it himself. A task
- * the server wrote (a request, a site change, a message, a call to confirm, a reorder, an email, an idea) holds somebody's own
- * words in its note, so it goes without one even when Rob hands it to them. Its id has a prefix, or its words open like this. */
-const SERVER_ID = /^(fr|sc|cr)[a-z0-9]{9,}$/;
-const SERVER_TEXT = /^(Reply to |Site change: |Confirm call with |Print reorder from |New idea: |Build the concept$)/;
-const robTyped = (it) => it.client === true && it.addedBy !== 'client' && !it.emailId && it.source !== 'suggestion' && !SERVER_ID.test(String(it.id || '')) && !SERVER_TEXT.test(String(it.text || ''));
+/* The payment that waits. The pay card shows one line, and on a payment plan that is always the next installment, so on its own it
+ * would leave out an extra round that is past due, or another project's deposit. Each project is asked twice through the card's own
+ * rule: as it is, and with its installments and any $0 line set aside. The oldest answer that is owed (payOwed) and that Rob really
+ * sent is the one on the list. Still one payment at a time: the next one shows when this one is paid. */
+const owedPayment = (lead, projects, resolve, today) => clientProjects(lead, projects)
+  .flatMap(p => [p, { ...p, plan: null, invoices: invoicesOf(p).filter(l => (!p.plan?.months || l.extra) && Number(l.amount) > 0) }])
+  .map(p => resolve([p])).filter(c => c && c._sentAt && payOwed(c, today))
+  .sort((a, b) => (a.due || '9999').localeCompare(b.due || '9999') || a._sentAt.localeCompare(b._sentAt))[0] || null;
+/** The most one business puts on the list. Cut here and nowhere else, so its own list, its count on Main and its share of the pool are
+ *  always the same number. */
+export const NEEDS_MAX = 40;
 export function needsOf(lead, { projects = [], settings = {}, forms = [], drafts = [], posts = [], now = Date.now() } = {}) {
   const look = lookOf(lead);
   const tag = { biz: String(lead._id), initials: look.initials, color: look.color, short: look.short };
   const today = newYorkDay(now);
   const out = [];
   const on = (id) => portalStateOf(lead, id) !== 'off';
-  const card = (id) => { if (!on(id)) return null; try { return portalModuleOf(id).resolve(lead, projects, settings); } catch { return null; } };
+  const card = (id, list = projects) => { if (!on(id)) return null; try { return portalModuleOf(id).resolve(lead, list, settings); } catch { return null; } };
   /* title and verb are GOING: the screens before milestone 4 (blocks.jsx, NeedsBlock) still print them, and the new ones say
      needWords(item) instead. Take both keys off every item, payNeedTitle and ask with them, once no screen reads them. */
   const add = (item) => out.push({ ...tag, ...item });
   if (on('approvals')) for (const a of approvalsOf(lead, now)) if (a.status === 'pending') add({ id: `ap-${a.id}`, kind: 'approval', title: `Approve: ${a.label}`, verb: 'Review', label: a.label, due: '', pastDue: false, sentAt: a.requestedAt, ref: a.id, url: a.url, back: a.back });
-  const pay = card('pay');
-  if (payOwed(pay, today)) add({ id: 'pay', kind: 'pay', title: payNeedTitle(pay.label, pay.amountText), verb: `Pay ${pay.amountText}`, label: pay.label, due: pay.due, pastDue: pay.pastDue, sentAt: pay._sentAt || '', amountText: pay.amountText, ...(pay.n ? { n: pay.n, of: pay.of } : {}), methods: Array.isArray(pay.methods) ? pay.methods : [] });
+  const pay = owedPayment(lead, projects, (list) => card('pay', list), today);
+  if (pay) add({ id: 'pay', kind: 'pay', title: payNeedTitle(pay.label, pay.amountText), verb: `Pay ${pay.amountText}`, label: pay.label, due: pay.due, pastDue: pay.pastDue, sentAt: pay._sentAt, amountText: pay.amountText, ...(pay.n ? { n: pay.n, of: pay.of } : {}), methods: Array.isArray(pay.methods) ? pay.methods : [] });
   if (on('needs_you')) {
     const take = (record, owner) => (Array.isArray(record?.checklists) ? record.checklists : []).forEach(l => (Array.isArray(l?.items) ? l.items : []).forEach(it => {
       if (!it || !it.client || it.done || it.addedBy === 'client' || !str(it.text, 300)) return;
-      const why = robTyped(it) ? str(it.note, 300) : ''; const href = robTyped(it) ? safeUrl(it.url, 400) : '';
-      add({ id: `t-${str(it.id, 24)}`, kind: 'task', title: str(it.text, 140), verb: 'Done', label: str(it.text, 300), ...daysOf(it.due, today), sentAt: '', ...(why ? { why } : {}), ...(href ? { href } : {}), owner, listId: str(l.id, 24), itemId: str(it.id, 24), project: record === lead ? '' : String(record._id) });
+      /* The link is the task's "Link for them", which the needs_you card carries too. The note never leaves: Rob writes it for himself
+         ("they are slow to pay"), the box does not say they can read it, and Portal tasks hands them a task that already has one. */
+      const href = /^https:/i.test(String(it.url || '')) ? safeUrl(it.url, 400) : '';
+      add({ id: `t-${str(it.id, 24)}`, kind: 'task', title: str(it.text, 140), verb: 'Done', label: str(it.text, 300), ...daysOf(it.due, today), sentAt: '', ...(href ? { href } : {}), owner, listId: str(l.id, 24), itemId: str(it.id, 24), project: record === lead ? '' : String(record._id) });
     }));
     take(lead, '');
     for (const p of clientProjects(lead, projects).filter(p => p.stage !== 'delivered')) take(p, str(p.name, 80));
@@ -123,12 +131,10 @@ export function needsOf(lead, { projects = [], settings = {}, forms = [], drafts
   /* The review ask, always last. Its link stays on the review card: that one holds a token. */
   const review = card('review');
   if (review) add({ id: 'review', kind: 'review', title: 'How did I do?', verb: 'Leave a review', due: '', pastDue: false, sentAt: '', site: review.site === true, delivered: review.delivered === true });
-  return orderNeeds(out);
+  return orderNeeds(out).slice(0, NEEDS_MAX);
 }
-/** The most a list carries, on Main and on one business alike. */
-export const NEEDS_MAX = 40;
 /** One business's own list for its own read: no badge, no name and no id of the record, since there is only the one. */
-export const ownNeeds = (needs) => needs.slice(0, NEEDS_MAX).map(({ biz, initials, color, short, ...n }) => n);
+export const ownNeeds = (needs) => needs.map(({ biz, initials, color, short, ...n }) => n);
 /** Where a business's newest open project stands, for its card on All businesses: its name, the step it is on and that step's
  *  place on the track. null with no open project, a step that is not on its track, or the project switched off for them. */
 export function projectNow(lead, projects) {
@@ -203,13 +209,13 @@ export async function blockData(db, lead, projects, layout) {
 /** The Main portal's read: the greeting, each shown business with its look and how many things wait there, the pooled needs. */
 export async function accountRead(db, home, businesses, perBusiness) {
   const main = sanitizeMain(home.portal?.main, { check: CHECK });
-  const needs = orderNeeds(perBusiness.flatMap(x => x.needs)); // one pool in the one order, each item keeping its business's badge
+  const needs = orderNeeds(perBusiness.flatMap(x => x.needs)); // one pool in the one order, each item keeping its business's badge; never cut again, so it is exactly the counts added up
   return {
     account: {
       greet: main.greet, intro: main.intro,
       ...(perBusiness.find(x => x.review)?.review ? { review: perBusiness.find(x => x.review).review } : {}),
       businesses: businesses.map((b, i) => ({ id: String(b._id), look: lookOf(b), needsCount: perBusiness[i].needs.length, ...(perBusiness[i].project ? { project: perBusiness[i].project } : {}) })),
-      needs: needs.slice(0, NEEDS_MAX),
+      needs,
     },
     main: { layout: main.layout, ...(main.tipsOn === false ? { tipsOn: false } : {}) }, // inline forms job: Show tips off on Main
   };

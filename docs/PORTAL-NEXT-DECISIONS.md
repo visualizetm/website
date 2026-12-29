@@ -84,6 +84,19 @@ Paths in the map: a bare file name is in `src/clientapp/portal/`. `Door`, `Clien
 68. **Posts that are not there** (the planner off, no token, or its module off): `/posts`, its forms and `/planner` open Home, never a dead page.
 69. **A form with no headings, or six questions or fewer,** is one open section with no section row, as the form block does today.
 
+### Made while building milestones 1 and 2
+
+70. **Four small cards are true at once:** the posts card is the one dropped, because the menu already counts posts.
+71. **A plan payment** is on the list only from 7 days before its day. An unsent payment is never asked for, and an overdue one on another project is never hidden behind the plan.
+72. **Text size:** the menu's labels stop growing at 1.15 so five fit at 320. Rob's previews stay at scale 1.
+73. **A call leads Home** until an hour after its start, the same rule the CRM uses.
+74. **A task's note never leaves the server.** SPEC 4 asks for "why, if the task carries a note", but a note Rob wrote for the client and one he wrote for himself are stored in the same field, and one test note read "slow to pay". The task shows its due day instead. A reason needs its own field with a label that says the client reads it: Rob's call.
+75. **A business hidden from the client is quiet.** None of its pushes go out, and a push about a second business opens that business.
+76. **Scheduled pushes about waiting things keep 9 PM to 8 AM New York quiet.** A push from Rob's own tap still goes at once.
+77. **A push that failed to send is not sent again.** Each is claimed first, so two sweeps at once can never ring a phone twice.
+78. **The old planner link of a linked business** opens nothing by itself. Its posts open through the account, after the code.
+79. **Kinds on the one list:** pay, form, ask, posts, approval, task, review. A call is never on it (it leads Home instead), and neither is a task they added for themselves.
+
 ## The map
 
 Taps are counted from the app open and signed in, on Home, on a phone, and include the tap that finishes or shows the thing. 0 means it is on screen with no tap. "1 or 2" means one tap when it is the next thing on Home, two through the list. Every row starts with a letter and a number, so a builder or a test can name it.
@@ -702,7 +715,7 @@ Nothing here is invented. Each says what is drawn instead.
 | The day a payment was made ("Dec 15"), newest first | `paidAt` on the invoice line | The name and the amount, in due order |
 | The day a document was added | `addedAt` on the document | The name alone |
 | "I put 3 new posts up for you to look at. Dec 27" | `reviewAt` on the post | Left out of Latest from me |
-| Why, on a task ("To finish your Services page") | `note` on the task. Send it only for a task marked for them, because Rob writes private notes there too | The due day, else nothing |
+| Why, on a task ("To finish your Services page") | Not sent. `note` on the task is Rob's own ("they are slow to pay"): the box never says they can read it, and Portal tasks hands them a task that already has one. A reason needs words Rob knows they read, which nothing stored can tell apart today | The due day, else nothing |
 | Things you approved from longer ago, and when | The approval's answer day. Today they go after seven days, and all of them go once nothing is waiting | What is sent, with its day |
 | "6 of 12 answered" on a closed form row of a built page | The count is worked out for the form's own read | The form's own read, never the flat 50 percent the built read sends |
 
