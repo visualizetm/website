@@ -3,6 +3,8 @@
  * action, the carry in the lead PATCH). For every cut: copy api/ to a temp tree under .tmp-verify/, put that one fault back (exact
  * string replacements, each must be found), run scripts/portal-tour-test.mjs against the copy (PORTAL_TOUR_ROOT) and require the
  * named check to FAIL. A cut whose source text is missing is a failure itself, and so is a copy that throws.
+ * A cut with `src: true` is on the practice layer (src/clientapp/tour/practice.js): its copy is of src/, and the test is
+ * scripts/portal-practice-test.mjs (PRACTICE_ROOT).
  *   node scripts/portal-tour-guard-proof.mjs
  *   GUARD_ONLY=final,carry node scripts/portal-tour-guard-proof.mjs */
 import fs from 'fs';
@@ -14,6 +16,7 @@ const DOOR = '_routes/portal-public.js';
 const LEADS = '_routes/call-leads.js';
 const TOUR = '_lib/portalTour.js';
 const ACC = '_lib/portalAccount.js';
+const PRACTICE = 'clientapp/tour/practice.js';
 
 const CUTS = {
   final: { what: 'the finished check removed, so a skip or a step after the end writes again', expect: /after that a skip, a finish and a step all answer ok and write nothing anywhere/,
@@ -44,19 +47,28 @@ const CUTS = {
     edits: [[ACC, "    if (lead.portal?.homeId) return err(res, 409, 'The walkthrough belongs to", "    if (false) return err(res, 409, 'The walkthrough belongs to"]] },
   reset: { what: 'Show it again clearing more than the walkthrough', expect: /Show it again clears it and nothing else/,
     edits: [[ACC, "{ $unset: { 'portal.tour': '' }, $set: { updatedAt: now } }", "{ $unset: { 'portal.tour': '', 'portal.hours': '' }, $set: { updatedAt: now } }"]] },
+  ids: { src: true, what: 'nothing taken for practice, so all of it goes to the door', expect: /every write the walkthrough's own controls make is practice/,
+    edits: [[PRACTICE, "typeof v === 'string' && v.startsWith(OURS)", 'false']] },
+  words: { src: true, what: 'a real task taken for practice because of its words', expect: /a real one never is, whatever its words say/,
+    edits: [[PRACTICE, '[b?.id, b?.itemId, b?.postId].some(', '[b?.id, b?.itemId, b?.postId, b?.title, b?.text].some(']] },
+  late: { src: true, what: 'a practice write with no step running let through to the door', expect: /with no step running a practice write is still answered here/,
+    edits: [[PRACTICE, '  if (!isPractice(body)) return null;', '  if (!isPractice(body) || !tourNow().step) return null;']] },
 };
 
 const names = process.env.GUARD_ONLY ? Object.keys(CUTS).filter(k => process.env.GUARD_ONLY.split(',').includes(k)) : Object.keys(CUTS);
-const run = (root) => spawnSync('node', ['scripts/portal-tour-test.mjs'], { cwd: repoRoot, encoding: 'utf8', env: { ...process.env, ...(root ? { PORTAL_TOUR_ROOT: root } : {}) } });
-const base = run('');
-if (base.status !== 0) { console.log('The real source must pass first:\n' + (base.stdout + base.stderr).split('\n').filter(l => /FAIL|Error/.test(l)).join('\n')); process.exit(1); }
+const run = (root, src) => spawnSync('node', [`scripts/portal-${src ? 'practice' : 'tour'}-test.mjs`], { cwd: repoRoot, encoding: 'utf8', env: { ...process.env, ...(root ? { [src ? 'PRACTICE_ROOT' : 'PORTAL_TOUR_ROOT']: root } : {}) } });
+for (const src of [false, true]) {
+  if (!names.some(n => !!CUTS[n].src === src)) continue;
+  const base = run('', src);
+  if (base.status !== 0) { console.log('The real source must pass first:\n' + (base.stdout + base.stderr).split('\n').filter(l => /FAIL|Error/.test(l)).join('\n')); process.exit(1); }
+}
 
 let bad = 0;
 const tmpBase = path.join(repoRoot, '.tmp-verify'); fs.mkdirSync(tmpBase, { recursive: true });
 for (const name of names) {
   const cut = CUTS[name];
-  const dir = fs.mkdtempSync(path.join(tmpBase, 'tour-cut-')); const api = path.join(dir, 'api');
-  fs.cpSync(path.join(repoRoot, 'api'), api, { recursive: true });
+  const dir = fs.mkdtempSync(path.join(tmpBase, 'tour-cut-')); const tree = cut.src ? 'src' : 'api'; const api = path.join(dir, tree);
+  fs.cpSync(path.join(repoRoot, tree), api, { recursive: true });
   let found = true;
   for (const [file, from, to] of cut.edits) {
     const p = path.join(api, file); const src = fs.readFileSync(p, 'utf8');
@@ -64,7 +76,7 @@ for (const name of names) {
     fs.writeFileSync(p, src.replace(from, () => to));
   }
   if (found) {
-    const r = run(dir); const failed = r.stdout.split('\n').filter(l => l.startsWith('  FAIL')); const hit = failed.find(l => cut.expect.test(l));
+    const r = run(dir, cut.src); const failed = r.stdout.split('\n').filter(l => l.startsWith('  FAIL')); const hit = failed.find(l => cut.expect.test(l));
     if (r.status !== 0 && hit) console.log(`ok   ${name}: ${cut.what}: ${failed.length} check(s) fail (${hit.trim().slice(5, 90)})`);
     else { console.log(`FAIL ${name}: ${cut.what}: ${r.status === 0 ? 'every check still passes' : `the named check did not fail (${failed[0] || r.stderr.split('\n').find(l => /Error/.test(l)) || 'no output'})`}`); bad++; }
   }
