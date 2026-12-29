@@ -31,7 +31,7 @@ function useRows() {
   const theirs = safeHref(byId.their_reviews?.googleLink); const show = safeHref(byId.showcase?.url);
   const built = (data?.layout?.tabs || []).length > 0;
   return {
-    needs: built && !main && { icon: 'CheckCircle', title: COPY.clientApp.switcher.needsYou, onClick: () => go('/needs') },
+    needs: built && !main && { icon: 'CheckCircle', title: COPY.clientApp.portal.needsYou, onClick: () => go('/needs') },
     call: !main && (byId.meetings?.at || asked || book?.live || safeHref(book?.url)) && { icon: 'Calendar', title: P.call, line: call, onClick: () => go('/call') },
     notifications: (byId.notifications || main) && { id: 'alerts', icon: 'Bell01', title: P.alerts, line: on ? P.on : P.off, onClick: () => go('/alerts') },
     reorder: byId.reorder && { icon: 'Printer', title: P.prints, line: printKinds(byId.reorder.picks), onClick: () => go('/prints') },
