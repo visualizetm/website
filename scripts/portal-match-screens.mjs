@@ -195,14 +195,18 @@ const homeOf = [
   { screen: '3g-CaughtUp', part: /^(button |icon in )?"(Your tasks|1 on your own list)/, kind: 'extra', why: STAYS, note: 'decision 20: with nothing waiting the card still leads to their own list' },
   { screen: '3g-CaughtUp', part: /You're all caught up|Project|Revisions|Step 3 of 6|Our call|Thu, 3:00 PM|Dec 31|Posts|going out|This week|Latest from me|See all|Dec 27/, kind: 'box', why: STAYS, note: 'lower by the row to their own list (decision 20); 3a measures the same cards in their places' },
   { screen: ['3c-Pay', 'state-pay'], part: 'in the note so I can match it.', kind: ['words', 'box'], why: SENT, note: 'the note says the business by its full name; a short name for it is not sent (it is said when the page has one)' },
-  { screen: 'state-our-call', part: '"The Join button shows up 10 minutes before."', kind: 'extra', why: STAYS, note: 'decision 28: why there is no Join yet' },
+  { screen: 'state-our-call', part: '"The Join button shows up 10 minutes before."', kind: 'extra', why: STAYS, note: 'decision 28: why there is no Join yet, on two lines at 390' },
   { screen: 'state-our-call', part: /"Our next call"|"Add to calendar"|"Need another time\? Message me"/, kind: 'box', why: STAYS, note: 'lower by that line' },
   { screen: ['3b-Needs', ...ON_TASKS], part: /^"(Then I print it|To finish your Services page)"$/, kind: 'missing', why: SENT, note: 'why it waits is not sent (decision 74)' },
   { screen: ['3b-Needs', ...ON_TASKS], part: /Payment 3 of 6 is due today|Approve your business card|Send me the photos|Your tasks|1 left|Your own list|Pick a photo|Due Wed, Dec 30|Tell the crew|Add a task/, kind: 'box', why: SENT, note: 'higher by the two lines that are not sent' },
   { screen: '3d-Approve', part: /^"Check the name and number/, kind: 'missing', why: SENT, note: 'what happens after a yes is not sent (decision 74)' },
   { screen: '3d-Approve', part: /after "Check the name and number|"Front"|"Back"/, kind: 'box', why: SENT, note: 'higher by that line' },
-  { screen: 'state-latest-from-me', part: /I finished your logo files|I got your payment of \$100|I started your website|Nov 28|is delivered|for your OK|You approved your logo|Dec 11/, kind: ['missing', 'extra'], why: SENT, note: 'five lines are sent, newest first; files have no day of their own (a delivery is said by its project\'s name) and a Site Care payment is not among the updates, so older lines are the ones that differ' },
-  { screen: 'state-latest-from-me', part: /I put 3 new posts up|Dec (15|18)/, kind: ['words', 'box'], why: SENT, note: POSTS_UP },
+  { screen: 'state-latest-from-me', part: /I finished your logo files|I got your payment of \$100|I started your website|Nov 28|is delivered|for your OK|You approved your logo|Dec 11/, kind: ['missing', 'extra', 'words'], why: SENT, note: 'five lines are sent, newest first; files have no day of their own (a delivery is said by its project\'s name) and a Site Care payment is not among the updates, so older lines are the ones that differ' },
+  { screen: 'state-latest-from-me', part: /I put 3 new posts up|Dec (15|18)/, kind: ['missing', 'words', 'box'], why: SENT, note: POSTS_UP },
+  { screen: 'state-latest-from-me', part: '"What\'s new, from Rob."', kind: 'extra', why: STAYS, note: 'decision 155: whose news it is; someone who saw this page for five seconds asked who "me" is' },
+  { screen: 'state-latest-from-me', part: /I got your payment|I started your website|Nov 28|Dec (22|27)/, kind: 'box', why: STAYS, note: 'lower by that line' },
+  { screen: 'state-approve-change-sheet', part: '"This starts round 2 of 2.', kind: ['missing', 'extra'], why: STAYS, note: 'decision 157: the same line, and after it what a round is and that this one is the last included; he closed the sheet over it' },
+  { screen: 'state-approve-change-sheet', part: /^box "Ask for a change"$|"Send changes"$/, kind: 'box', why: STAYS, note: 'taller, and lower, by those two lines' },
   { screen: 'state-latest-from-me', part: /You approved the home page design/, kind: ['words', 'box'], why: STAYS, note: 'an update says a thing by the name its ask gave it, "Approve your home page design" (feedWords)' },
 ];
 
@@ -253,7 +257,7 @@ const pagesOf = [
   { screen: ['5b', 'state-money', 'walk-16'], part: /"(Paid|Payment [12] of 6|Nov 28|Oct 28|\$200|Stickers, 50 pack|Oct 20|\$45|Every month|Site Care: \$100 a month|Renews on the 15th\. Cancel with 30 days notice\.)"$/, kind: 'box', why: NOT_SENT, note: "what follows the shorter line and the months that are not sent" },
   { screen: 'state-money', part: 'the page', kind: 'foot', why: NOT_SENT, note: 'the list ends before the window does' },
   /* Files. A deliverable has no date and no type, and the folders are 01 to 04, so there is no Social posts folder and its two files are in Brand kit. */
-  { screen: ['5c', 'state-files', 'walk-17'], part: /"(Social post templates|Brand guide|Added Dec (22|18|11))"$/, kind: ['words', 'icon', 'box'], why: NOT_SENT, note: 'only a document has the day it was added: the logo is first, with its folder for a day, and the newest after it are documents' },
+  { screen: ['5c', 'state-files', 'walk-17'], part: /"(Social post templates|Brand guide|Added Dec (22|18|11))"$/, kind: ['words', 'icon', 'box'], why: NOT_SENT, note: 'only a document has the day it was added: the logo is first, with its folder for a day, and the newest after it are documents, so the card holds other files than the picture' },
   { screen: ['5c', 'state-files', 'walk-17'], part: /"(Social posts( 2)?|2)"$/, kind: 'missing', why: NOT_SENT, note: 'no such folder' },
   { screen: ['5c', 'state-files', 'walk-17'], part: /^"5"$/, kind: 'words', why: NOT_SENT, note: 'Brand kit holds the two files of Social posts' },
   { screen: ['5c', 'state-files', 'walk-17'], part: 'Everything is yours. Keep a copy somewhere safe.', kind: 'extra', why: STAYS, note: 'line L4 of the decisions: the last line on Files, under both columns on a computer' },
@@ -276,7 +280,7 @@ const openOf = [
   { screen: ['2a-Morning', '2b-Afternoon', '2c-Evening'], part: /^(button|picture in) "Good (morning|afternoon|evening), Damian 5 things need you\."$|^icon in the cover$/, kind: ['missing', 'extra'], why: STAYS, note: "the welcome is the page's own first markup, there before any button could work: a tap, a key or a scroll anywhere skips it, and its mark is drawn in the page so it waits for no file; pixel for pixel the same" },
   { screen: ['2e-Loading', '2f-Failed'], part: /^picture in the top$|^"ND"$|^box in the top$/, kind: ['missing', 'extra', 'padding'], why: STAYS, note: 'before the portal answers the badge has their initials and color: a phone never keeps a link, and the logo is one' },
   { screen: ['2e-Loading', '2f-Failed'], part: /^(box )?"3"$/, kind: 'missing', why: STAYS, note: 'nor a count: how many posts wait is known when the portal answers' },
-  { screen: '1b-Code', part: /^the page$|"(Set your code|Pick four digits you will remember\. This is how you get in\.|YOUR CODE|Your code|Next)"$/, kind: ['start', 'missing', 'extra'], why: STAYS, note: 'the code is a page of its own, with no app under it to cover: the same card, 18px lower as one piece, because the last line in the picture is about the demo; the box is lit, the cursor is in it' },
+  { screen: '1b-Code', part: /^the page$|"(Set your code|Pick four digits you will remember\. This is how you get in\.|YOUR CODE|Your code|Next)"$/, kind: ['start', 'missing', 'extra'], why: STAYS, note: 'the code is a page of its own, with no app under it to cover: the same card, 18px lower as one piece, because the last line in the picture is about the demo; the box is lit, in white (decision 135), because the cursor is in it' },
 ];
 /* The walkthrough (milestone 7). What it stands on is in the lines above; these are its own. */
 const DRAWN = 'SPEC 9: a practice post is a neutral shape made from the tokens, so it is drawn on the page and no file is behind it; the same shape in the same place';
@@ -300,7 +304,7 @@ const firstTimeOf = [
   { screen: '4d', part: 'It lands in your photos.', kind: TWICE, why: STAYS, note: 'the browser that takes these pictures has no share sheet, so its file is a download and it says so; a phone says the words of the picture' },
   { screen: '4d', part: 'I made it. You said yes. It goes out Dec 28.', kind: TWICE, why: STAYS, note: 'decision 125: who posts it, and when it is today' },
   { screen: ['walk-05', 'walk-3-sheet'], part: 'I see the ones for me on my list.', kind: TWICE, why: STAYS, note: 'decisions 127 and 142: all four read "me" and "my" as themselves, one line under a choice called Me' },
-  { screen: 'walk-07', part: "That's your own list. Pick Rob when you add one", kind: TWICE, why: STAYS, note: 'decisions 127 and 143: where the list is, and how to get to it; three of them looked for it' },
+  { screen: 'walk-07', part: "That's your own list. Pick Rob when you add one", kind: TWICE, why: STAYS, note: 'decisions 127 and 156: the way back to the list, by the row that leads to it; five of them looked for it' },
   { screen: 'walk-18', part: 'Tap the red button and write me anything.', kind: TWICE, why: STAYS, note: 'decision 127: Pay is red too, right behind it' },
   { screen: ['walk-21', '1e'], part: "That's everything. Two things you can do now, or later", kind: TWICE, why: STAYS, note: 'decisions 127 and 144: where You is' },
   { screen: '3e', part: '"It saves as you type."', kind: 'extra', why: STAYS, note: 'decision 146: both people in the second round stopped at Done for now, not knowing if it keeps their words' },

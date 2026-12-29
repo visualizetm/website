@@ -15,6 +15,7 @@
  */
 import { CLIENT_COPY as COPY } from '../../shared/clientCopy.js';
 import { CARD_TAB } from '../../shared/portalCards.js';
+import { moreLine } from '../../shared/portalNeeds.js';
 import { memo } from '../memory.js';
 
 /** Every word of it. The other files here read the words from this one place. */
@@ -143,13 +144,18 @@ export function findPages(tabs, layout) {
   return { from: list[0] || null, to: null, go: F.none, why: F.none };
 }
 
+/** The way to Needs you, where their own list is, said by the row they will see: the last one of the first card on Home, or on a portal
+ *  Rob built, whose Home may have no such card, the row on You. `needs` is the door's list; call is true while our call is the card itself,
+ *  so all of the list is under it (NextThing.jsx). */
+export const listWay = (needs, layout, call = false) => (layout ? WORDS.way.you : WORDS.way.home(moreLine((Array.isArray(needs) ? needs.length : 0) - (call ? 0 : 1)) || COPY.clientApp.now.yourTasks));
+
 /** What the bar says this moment: the one thing to do, or what it was for once it is done. wide is a computer, where Message Rob is a
- *  button with its name; onItem is the practice item's own screen; find is findPages's. */
-export function lineOf(s, { wide = false, onItem = false, find = null } = {}) {
+ *  button with its name; onItem is the practice item's own screen; find is findPages's; way is listWay's. */
+export function lineOf(s, { wide = false, onItem = false, find = null, way = '' } = {}) {
   const L = WORDS.say[s?.step];
   if (!L) return '';
   if (s.step === 'find') return (s.learned ? find?.why : find?.go) || (s.learned ? L.why : L.pay);
-  if (s.learned) return L.why;
+  if (s.learned) return s.step === 'task' ? L.why(way || WORDS.way.you) : L.why;
   if (s.step === 'needs') return onItem ? L.item : L.go;
   if (s.step === 'task') return s.at === 1 ? L.tick : L.go;
   if (s.step === 'approve') return [L.go, L.next, L.ask][s.at] || L.go;

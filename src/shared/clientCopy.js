@@ -30,7 +30,7 @@ export const CLIENT_COPY = {
       caughtUp: "You're all caught up", caughtUpLabel: 'All caught up', willShow: "I'll put it here when I need something.",
       yourTasks: 'Your tasks', ownList: 'Your own list. Only you tick these.', tasksLeft: (n) => (n > 0 ? `${n} left` : 'All done'), ownLeft: (n) => `${n} on your own list`, addOne: 'Add one',
       atAGlance: 'At a glance', openCall: 'Open our call',
-      latest: 'Latest from me', latestLine: 'What I sent and did, newest first', seeAll: 'See all', everything: 'Everything from me', noUpdates: "Nothing new from me yet. I'll post here as things move.",
+      latest: 'Latest from me', latestLine: "What's new, from Rob", seeAll: 'See all', everything: 'Everything from me', noUpdates: "Nothing new from me yet. I'll post here as things move.",
       partFailed: "This part didn't load. Everything else is fine.", tryAgain: 'Try again',
       backHome: 'Back to Home',
       /* The Approve screen. */
@@ -357,12 +357,13 @@ export const CLIENT_COPY = {
       say: {
         switch: { go: 'Tap the name at the top left, then pick a business.', why: 'Each business has its own pages. All businesses shows everything together.' },
         needs: { go: 'Anything I need from you shows up here. Open the practice one.', item: 'This is what one looks like. Read it, then tap Got it.', why: 'Anything I need from you shows up here first.' },
-        task: { go: 'Add a task for yourself. Try: Send Rob my logo.', tick: 'Now tick it off.', why: 'This page opens from the top card on Home. Your list is at the end.' },
+        task: { go: 'Add a task for yourself. Try: Send Rob my logo.', tick: 'Now tick it off.', why: (way) => `To come back, tap ${way}. Your list is at the end.` },
         approve: { go: 'I made this for you. Look it over, then tap Approve.', next: 'That is all it takes. Now the next one.', ask: "Pretend this one isn't right. Tap Ask for a change.", why: 'Nothing goes out without your yes, and I redo what you want changed.' },
         idea: { go: 'Got an idea for a post? Tap Suggest an idea and type anything.', why: "That's how you ask for a post. I answer it right here." },
         find: { go: (files) => `This is where you pay. Now open ${files}.`, why: 'Finished files land here, and they are yours to keep.', both: 'You pay here, and your finished files are on this page too.', pay: 'This is where you pay.', none: "When there's something to pay, it's the first thing on Home." },
         message: { go: 'Tap the round red button and write me anything.', wide: 'Tap Message Rob and write me anything.', why: "That's the fastest way to reach me." },
       },
+      way: { home: (row) => `"${row}" on Home`, you: 'your initials and Needs you' }, // back to Needs you, where their own list is
       tag: 'Practice', wontSend: "Practice, this won't be sent.",
       item: { title: 'A practice item from me', line: 'Open it to see how these work', open: 'Open it' },
       page: { title: 'Practice', heading: 'A practice item', line: 'When I need something from you, it opens like this: what I need, and why. One button does it.', got: 'Got it' },

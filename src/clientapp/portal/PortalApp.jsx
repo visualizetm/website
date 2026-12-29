@@ -8,7 +8,7 @@ import { useHead } from '../../marketing/useHead';
 import { CLIENT_COPY as COPY } from '../../shared/clientCopy';
 import { needsLine } from '../../shared/portalNeeds';
 import { layoutTabs } from '../../shared/portalCards';
-import { PORTAL_TABS, cardsByTab, brandPrimary, offlineLine, greetingOf, initialsOf, partKey, PAGE_LINES, welcomeLine, crumbOf, needsCountOf, pagesOfSteps } from '../../lib/portalApp';
+import { PORTAL_TABS, cardsByTab, brandPrimary, offlineLine, greetingOf, initialsOf, partKey, PAGE_LINES, welcomeLine, crumbOf, needsCountOf, countedNow, callNext, pagesOfSteps } from '../../lib/portalApp';
 import { memo, forget } from '../memory';
 import { askForms, keptForms } from '../forms/formsList';
 import { frameOf, get, keepFrame, landed, playedAt, readOnce, useWait, waited, warm, welcome } from '../open';
@@ -73,6 +73,8 @@ let played = false; // the welcome Rob picked in his preview has been shown on t
 const LAST_AT = memo('portal-at'); // when that answer was read, for the offline line
 /** The Main portal's door for a business read (?biz= dropped): the account's businesses for the sidebar. */
 const mainApiOf = (api) => api.replace(/([?&])biz=[^&]*&?/, '$1').replace(/[?&]$/, '');
+/** And back: one business's door on that account. */
+const bizApiOf = (main, id) => `${main}${main.includes('?') ? '&' : '?'}biz=${encodeURIComponent(id)}`;
 /** Her tasks read beside the door's (portal asks job): ?view=tasks on her door, view=tasks on Rob's preview read; biz carried. */
 export const tasksApiOf = (api) => (/[?&]view=portal(&|$)/.test(api) ? api.replace(/([?&])view=portal(&|$)/, '$1view=tasks$2') : `${api}${api.includes('?') ? '&' : '?'}view=tasks`);
 
@@ -333,7 +335,7 @@ function Portal({ api = '/api/portal', base = '', root = base, hasMain = false, 
     [api, plannerApi, bizId, view, data, groups, needs, counts, readOnly, inert, go, goApp, back, post, reload, openSheet, toast, settingsPath, onSignedOut, tasksState, askTasks, wide, pulls, route.screen, setTitle, state]);
 
   /* The walkthrough (src/clientapp/tour/): it joins what every screen reads. `showAround` starts it again from You. */
-  const tour = useTour({ data, state, route, rel, tab, tabs, layout, bizId, readOnly, wide, location, api, post, goApp, reload, toast });
+  const tour = useTour({ data, call: !!callNext(groups.byId.meetings), state, route, rel, tab, tabs, layout, bizId, readOnly, wide, location, api, post, goApp, reload, toast });
   tourRef.current = tour;
   const { meet, start, replay: restart } = tour;
   const replay = useCallback(async () => { await TourLook.load().catch(() => {}); await restart(); }, [restart]); // its look is here before its card is
@@ -350,12 +352,15 @@ function Portal({ api = '/api/portal', base = '', root = base, hasMain = false, 
   useEffect(() => {
     if (!wantAcct) return undefined;
     let live = true;
-    readOnce(mainApi).then((r) => { const d = r.ok ? r.data : null; if (live && d?.account) { if (!readOnly) LAST.set(mainApi, d); setAcct(d.account); thank(d); } });
+    readOnce(mainApi).then((r) => { const d = r.ok ? r.data : null; if (live && d?.account) { if (!readOnly) LAST.set(mainApi, d); LAST_AT.set(mainApi, new Date().toISOString()); setAcct(d.account); thank(d); } });
     return () => { live = false; };
   }, [mainApi, wantAcct, readOnly, acctTry, thank]);
   /* The menu offers All businesses and the place they are on while that read runs (or after it failed), so it is never a dead end. */
   const retryAcct = useCallback(() => { if (mainApi && !acct) setAcctTry(n => n + 1); }, [mainApi, acct]);
-  const account = data?.account || acct;
+  const businesses = data?.account?.businesses || countedNow(acct?.businesses, (id) => {
+    const door = bizApiOf(mainApi, id);
+    return LAST_AT.get(door) > LAST_AT.get(mainApi) ? (door === api ? data : LAST.get(door))?.needs : null;
+  });
   const kept = !data && !bizId && !readOnly ? frame : null; // what the device kept is the account's own place, never a business's
   const seen = !data && bizId ? (acct?.businesses || []).find(b => b.id === bizId)?.look || null : null; // on their way in from All businesses
   /* The business colour drives the strip, the badge, the current tab and steps; the primary button only when white reads on it. */
@@ -500,7 +505,7 @@ function Portal({ api = '/api/portal', base = '', root = base, hasMain = false, 
       <div className={`lay-root pa-root${focused ? ' is-focused' : ''}${tour.active ? ' has-coach' : ''}`} data-v-type="crm" data-v-theme="dark" data-chrome={focused ? 'focused' : 'tabs'} data-screen={route.screen} data-tab={atYou ? 'you' : tab} data-preview={readOnly ? 'true' : undefined}
         data-portal={data?.account ? 'main' : look ? 'business' : undefined} data-tabs={tabs.length < 2 ? 'one' : tabs.length > 4 ? 'five' : undefined} data-brand={brand ? 'true' : undefined} data-primary={primary ? 'brand' : 'kit'} style={rootStyle}>
         {wide && (
-          <Side place={place} waiting={phase !== 'quiet'} businesses={account?.businesses || []} current={current} multi={multi} onSwitchOpen={retryAcct} atYou={atYou} tabs={tabs} tab={tab} go={go} goApp={goApp} onMessage={() => openSheet('message')} />
+          <Side place={place} waiting={phase !== 'quiet'} businesses={businesses} current={current} multi={multi} onSwitchOpen={retryAcct} atYou={atYou} tabs={tabs} tab={tab} go={go} goApp={goApp} onMessage={() => openSheet('message')} />
         )}
         <div className={`pa-col${look && hasMain ? ' pa-col--push' : ''}`} key={base}>
           {look && <div className="pa-bizbar" aria-hidden="true" />}
@@ -522,7 +527,7 @@ function Portal({ api = '/api/portal', base = '', root = base, hasMain = false, 
           )}
           {!focused && !wide && (
             <header className="pa-phone-top">
-              <Switcher place={place} waiting={phase !== 'quiet'} businesses={account?.businesses || []} current={current} multi={multi} onOpen={retryAcct} mode="sheet" goApp={goApp} className="pa-top-switch" />
+              <Switcher place={place} waiting={phase !== 'quiet'} businesses={businesses} current={current} multi={multi} onOpen={retryAcct} mode="sheet" goApp={goApp} className="pa-top-switch" />
               {youButton}
             </header>
           )}

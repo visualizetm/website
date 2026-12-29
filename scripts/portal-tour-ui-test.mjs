@@ -53,7 +53,7 @@ const W = {
   steps: { code: 'Set your code', switch: 'Switch between businesses', needs: 'See what needs you', task: 'Add a task and tick it', approve: 'Approve a post', idea: 'Suggest an idea', find: 'Find payments and files', message: 'Message me' },
   switch: 'Tap the name at the top left, then pick a business.', switchWhy: 'Each business has its own pages. All businesses shows everything together.',
   needs: 'Anything I need from you shows up here. Open the practice one.', item: 'This is what one looks like. Read it, then tap Got it.', needsWhy: 'Anything I need from you shows up here first.',
-  task: 'Add a task for yourself. Try: Send Rob my logo.', tick: 'Now tick it off.', taskWhy: 'This page opens from the top card on Home. Your list is at the end.',
+  task: 'Add a task for yourself. Try: Send Rob my logo.', tick: 'Now tick it off.', taskWhy: 'To come back, tap your initials and Needs you. Your list is at the end.', // on a page Rob built; on the app's own Home it names the row there (wayBack)
   approve: 'I made this for you. Look it over, then tap Approve.', next: 'That is all it takes. Now the next one.', ask: "Pretend this one isn't right. Tap Ask for a change.", approveWhy: 'Nothing goes out without your yes, and I redo what you want changed.',
   idea: 'Got an idea for a post? Tap Suggest an idea and type anything.', ideaWhy: "That's how you ask for a post. I answer it right here.",
   find: 'This is where you pay. Now open Files.', findWhy: 'Finished files land here, and they are yours to keep.',
@@ -66,7 +66,7 @@ const W = {
 {
   const said = ['logic.js', 'screens.mjs'].map(f => fs.readFileSync(new URL(`../docs/portal-approved/code/${f}`, import.meta.url), 'utf8')).join('\n').replace(/\\'/g, "'");
   const missing = Object.values(W).flatMap(v => (typeof v === 'string' ? [v] : Object.values(v))).filter(t => !said.includes(t));
-  const since = [W.taskWhy, W.message, W.endLine]; // decision 127: three lines two people stopped at, and nothing else
+  const since = [W.taskWhy, W.message, W.endLine]; // decisions 127 and 156: three lines people stopped at, and nothing else
   ok(missing.length === since.length && missing.every(t => since.includes(t)), 'every word this test looks for is the design\'s own, but the three that changed since', missing);
 }
 
@@ -89,12 +89,14 @@ const built = (layout) => (st) => { leadIn(st, D.lead).portal.layout = structure
 const leadIn = (st, id) => st.call_leads.find(l => String(l._id) === id);
 const SEVEN = ['code', 'needs', 'task', 'approve', 'idea', 'find', 'message'];
 const CLIENTS = {
-  plain: { as: 'damian', steps: SEVEN, pay: 'Pay $200', files: 'Files', money: '/money', filesAt: '/files' },
+  plain: { as: 'damian', back: '4 more things', steps: SEVEN, pay: 'Pay $200', files: 'Files', money: '/money', filesAt: '/files' },
   pages: { as: 'damian', change: built(PAGES), steps: SEVEN, pay: 'Pay $200', files: 'Files', money: '/money', filesAt: '/t/files' },
   handy: { as: 'damian', change: built(HANDY), steps: SEVEN, pay: 'Pay $200', files: 'Downloads', money: '/t/paying', filesAt: '/t/gets' },
-  noplanner: { as: 'damian', change: (st) => { leadIn(st, D.lead).planner.enabled = false; }, steps: ['code', 'needs', 'task', 'find', 'message'], pay: 'Pay $200', files: 'Files', money: '/money', filesAt: '/files' },
-  two: { as: 'sharon', steps: ['code', 'switch', 'needs', 'task', 'find', 'message'], pay: 'Pay $150', files: 'Files', place: `/b/${S.lead}`, money: `/b/${S.lead}/money`, filesAt: `/b/${S.lead}/files` },
+  noplanner: { as: 'damian', change: (st) => { leadIn(st, D.lead).planner.enabled = false; }, back: '3 more things', steps: ['code', 'needs', 'task', 'find', 'message'], pay: 'Pay $200', files: 'Files', money: '/money', filesAt: '/files' },
+  two: { as: 'sharon', back: '1 more thing', steps: ['code', 'switch', 'needs', 'task', 'find', 'message'], pay: 'Pay $150', files: 'Files', place: `/b/${S.lead}`, money: `/b/${S.lead}/money`, filesAt: `/b/${S.lead}/files` },
 };
+/** What it says once their task is ticked: the way back to their list, by the very row their Home has. */
+const wayBack = (v) => (v.c.back ? W.taskWhy.replace('your initials and Needs you', `"${v.c.back}" on Home`) : W.taskWhy);
 
 const s = await startPortalServer({ dist: process.env.TOUR_DIST || 'dist', api: process.env.TOUR_API || 'api', account: 'all', tour: false });
 const browser = await chromium.launch({ executablePath: EXE, args: ['--no-sandbox', '--no-proxy-server', '--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1'] });
@@ -288,7 +290,7 @@ const DO = {
     }); three(v, 'task, adding');
     const r = await screen(v, 'tick', { step: nth(v, 'task'), line: W.tick, ring: W.logo, tag: true, path: place(v, '/needs') }); if (who === 'rob') ok(r.text.includes('For Rob'), `${v.tag} task: picked for Rob, it says so`);
     await practice(v, 'ticking it', () => tap(v, W.logo, 'checkbox')); three(v, 'task, ticking');
-    await why(v, 'task', W.taskWhy, { tag: true }); ok(await (await find(v, W.logo, 'checkbox')).getAttribute('aria-checked') === 'true', `${v.tag} task: it is ticked`);
+    await why(v, 'task', wayBack(v), { tag: true }); ok(await (await find(v, W.logo, 'checkbox')).getAttribute('aria-checked') === 'true', `${v.tag} task: it is ticked`);
   },
   async approve(v) {
     await practice(v, 'approving a post', () => tap(v, 'Approve')); three(v, 'approve, yes');
@@ -339,6 +341,7 @@ async function whole(name, sizes, o = {}) {
     await onHome(v, c.steps[1]); await begin(v, c.steps[1]);
     await walk(v, c.steps[1], { who: width >= 1024 ? 'rob' : 'me', ...o }); await finish(v);
     const r = await read(v); ok(at(v) === '/' && !r.card && !r.exists && !r.rings.length, `${v.tag} after Done: Home, and nothing of it is left`, [at(v), r.card, r.exists]);
+    if (c.back && !c.place) { await tap(v, c.back); ok(at(v) === '/needs' && (await read(v)).text.includes('Your tasks'), `${v.tag} the way it named, "${c.back}", is on Home and leads to their list`, at(v)); await v.p.goBack(); await calm(v); }
     const sent = wrote(v.start); const steps = c.steps.length - 1;
     ok(sent.length === steps + 1 && sent.every(q => q.action === 'tour' && q.status === 200), `${v.tag} the whole walkthrough: ${steps} steps and one finish are all it ever sent`, sent.map(word));
     const t = tourOf(c); ok(t?.v === 1 && t.finishedAt && t.how === 'done' && JSON.stringify(t.done.filter(d => d !== 'code')) === JSON.stringify(c.steps.slice(1)), `${v.tag} portal.tour: every step they have, finished`, t);
@@ -467,7 +470,7 @@ part('hurry', async () => {
   await twice('Next step'); await is('Next step', S2(3), W.task);
   await twice('Add a task'); ok((await read(v)).dialog === 'Add a task', 'a double tap on Add a task opens its sheet once'); await write(v, 'What needs doing?', W.logo);
   await twice('Add task'); await is('Add task', S2(3), W.tick); ok(await v.p.getByRole('checkbox', { name: W.logo }).count() === 1, 'one practice task, not two');
-  await twice(W.logo, 'checkbox'); await is('the box', S2(3), W.taskWhy); ok(await (await find(v, W.logo, 'checkbox')).getAttribute('aria-checked') === 'true', 'and it stays ticked');
+  await twice(W.logo, 'checkbox'); await is('the box', S2(3), wayBack(v)); ok(await (await find(v, W.logo, 'checkbox')).getAttribute('aria-checked') === 'true', 'and it stays ticked');
   await twice('Next step'); await is('Next step', S2(4), W.approve);
   await twice('Approve'); await is('Approve', S2(4), W.next);
   await twice('Next post, 1 left'); await is('Next post', S2(4), W.ask);
@@ -522,6 +525,16 @@ part('skip', async () => {
   }
 });
 
+/* ── Alerts the phone is blocking: the steps to unblock them stay on the page ── */
+part('blocked', async () => {
+  const c = CLIENTS.plain; const no = () => { window.Notification = Object.assign(function Notification() {}, { permission: 'denied', requestPermission: async () => 'denied' }); };
+  const v = await open(c, { tour: { done: c.steps.filter(x => x !== 'message') }, init: no }); v.tag = '390 blocked'; await begin(v, 'message'); await DO.message(v); await tap(v, 'Finish');
+  const said = () => v.p.locator('[data-section="alerts"] [role="status"]').innerText().then(t => t.trim()).catch(() => ''); ok(await said() === '', 'nothing about it before they tap');
+  await tap(v, /^Turn on alerts/); const first = await said(); await v.p.waitForTimeout(5000); const later = await said();
+  ok(/^Your phone is blocking alerts from this app\. Open its Settings/.test(first) && later === first, 'with alerts blocked, how to allow them is under the row, and still there five seconds later', [first, later]); await shot(v, 'blocked');
+  ok(await v.p.locator('.v-toast').count() === 0, 'and no message over the button'); ok(!v.errors.length, 'no script error', v.errors); await v.done();
+});
+
 /* ── Over means over; again is all practice; Rob's preview is not theirs ── */
 part('over', async () => {
   const c = CLIENTS.plain; const v = await open(c, { tour: { done: c.steps.filter(x => x !== 'message') } }); await begin(v, 'message'); await DO.message(v); await finish(v); const kept = JSON.stringify(tourOf(c));
@@ -568,7 +581,7 @@ part('reader', async () => {
     for (const id of v.c.steps.slice(1)) {
       if (id === 'switch') { await told('Start', W.switch); await press(/^All businesses/); await press(/^(TT )?Thomas Trucking/); await told('picking a business', W.switchWhy); }
       if (id === 'needs') { await told(v.c.steps[1] === 'needs' ? 'Start' : 'Next step', W.needs); await press('Open it'); await told('Open it', W.item); await press('Got it'); await told('Got it', W.needsWhy); }
-      if (id === 'task') { await told('Next step', W.task); await press('Add a task'); await type(W.logo); await press('Add task'); await told('Add task', W.tick); await press(W.logo, 'Space'); await told('ticking it', W.taskWhy); }
+      if (id === 'task') { await told('Next step', W.task); await press('Add a task'); await type(W.logo); await press('Add task'); await told('Add task', W.tick); await press(W.logo, 'Space'); await told('ticking it', wayBack(v)); }
       if (id === 'approve') { await told('Next step', W.approve); await press('Approve'); await told('Approve', W.next); await press('Next post, 1 left'); await told('Next post', W.ask); await press('Ask for a change'); await press(/^The (picture|words)/, 'Space'); await press('Send to Rob'); await told('Send to Rob', W.approveWhy); }
       if (id === 'idea') { await told('Next step', W.idea); await press('Suggest an idea'); await type('A before and after'); await press('Send to Rob'); await told('Send to Rob', W.ideaWhy); }
       if (id === 'find') { await told('Next step', W.find.replace('Files', v.c.files)); await press(new RegExp(`^${v.c.files}`)); await told('opening Files', W.findWhy); }

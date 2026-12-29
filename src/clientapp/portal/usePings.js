@@ -7,7 +7,8 @@
  *   supported   this browser can get pings (an iPhone in Safari cannot until the app is on its Home Screen: needsHomeScreenForPush)
  *   toggle()    turns them on or off. A change that did not go through leaves the switch where it was
  *   note        one line on what happened, for under the switch: turned on, turned off, or why not. '' until they tap
- * Without a place for the note, pass { say: 'toast' } and it goes out as a message at the bottom.
+ * Without a place for the note, pass { say: 'toast' } and it goes out as a message at the bottom. All but one: how to unblock alerts is
+ * steps to follow, so it stays, as the note, and every place draws it.
  */
 import { useEffect, useRef, useState } from 'react';
 import { CLIENT_COPY as COPY } from '../../shared/clientCopy';
@@ -61,7 +62,7 @@ export function usePings({ say = 'note' } = {}) {
     const [next, words, good] = await (on ? turnOff() : turnOn()).catch(() => [on, P.failed]);
     if (!live.current) return;
     setBusy(false); setOn(next); if (good) reload?.(); // the count of their phones moved with it
-    if (say === 'toast') toast[good ? 'success' : 'info'](words); else setNote(words);
+    if (say === 'toast' && words !== P.blocked) toast[good ? 'success' : 'info'](words); else setNote(words); // blocked is steps to follow in their phone's Settings: gone in four seconds, nobody could
   };
   return { on, busy, supported, toggle, note };
 }

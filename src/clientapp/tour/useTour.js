@@ -12,7 +12,7 @@
  */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import { previewPartUrl, previewGet } from '../previewApi';
-import { PRACTICE, WORDS as T, isPractice, tourNow, tell, onTour, nextOf, findPages, lineOf, ringOf } from './practice.js';
+import { PRACTICE, WORDS as T, isPractice, tourNow, tell, onTour, nextOf, findPages, lineOf, listWay, ringOf } from './practice.js';
 
 /* Where each step opens. Switching, what needs them and the message start at the app's own Home; the others inside the first business
    that has what they need (plan.on, empty with one business). */
@@ -54,9 +54,10 @@ const send = async (post) => {
  * @param {Function} o.post        the portal's one write; `goApp(path, { replace, tour })` its way to any place in the app
  * @param {Function} o.reload      reads the portal again; `toast` the portal's messages; `api` the door's address
  */
-export function useTour({ data, state, route, rel, tab, tabs, layout, bizId, readOnly, wide, location, api, post, goApp, reload, toast }) {
+export function useTour({ data, call, state, route, rel, tab, tabs, layout, bizId, readOnly, wide, location, api, post, goApp, reload, toast }) {
   const s = useSyncExternalStore(onTour, tourNow, tourNow);
   const find = useMemo(() => findPages(tabs, layout), [tabs, layout]);
+  const way = listWay(data?.needs, layout, call);
 
   const live = !!s.step && s.step !== 'end' && state === 'ready';
   const active = live && (location.state?.tour === s.step || (s.learned && s.key === location.key));
@@ -178,11 +179,11 @@ export function useTour({ data, state, route, rel, tab, tabs, layout, bizId, rea
       card, item, active, showing: card || active,
       filled: card || (active && s.learned), // its own button is then the screen's one filled button
       step: s.step, learned: s.learned, task: active ? s.task : null,
-      line: active ? lineOf(s, { wide, onItem, find }) : '', ring: active ? ringOf(s, { onItem, find }) : '',
+      line: active ? lineOf(s, { wide, onItem, find, way }) : '', ring: active ? ringOf(s, { onItem, find }) : '',
       n: Math.max(1, list.indexOf(s.step) + 1), of: list.length, last: !left,
       rows: list.map(id => ({ id, title: T.steps[id] || '', done: s.done.includes(id), now: id === left })),
       doneN: list.filter(id => s.done.includes(id)).length, started: list.some(id => id !== 'code' && s.done.includes(id)),
       met: s.met, meet, start, next, leave, skip, got, replay, opens, look,
     };
-  }, [steps, s, card, item, active, wide, onItem, find, left, meet, start, next, leave, skip, got, replay, opens, look]);
+  }, [steps, s, card, item, active, wide, onItem, find, way, left, meet, start, next, leave, skip, got, replay, opens, look]);
 }

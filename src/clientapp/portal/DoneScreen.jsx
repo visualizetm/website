@@ -32,7 +32,7 @@ const asked = () => { if (askedThisVisit) return true; try { return window.local
 const markAsked = () => { askedThisVisit = true; try { window.localStorage.setItem(ASKED, '1'); } catch { /* storage refused: once this visit */ } };
 
 function PingCard() {
-  const { on, busy, supported, toggle } = usePings({ say: 'toast' });
+  const { on, busy, supported, toggle, note } = usePings({ say: 'toast' });
   const [closed, setClosed] = useState(false);
   const ios = needsHomeScreenForPush();
   const show = !closed && !on && (supported || ios);
@@ -45,6 +45,7 @@ function PingCard() {
         {ios ? <Button variant="secondary" onClick={() => setClosed(true)}>{C.pingOk}</Button>
           : <><Button variant="secondary" onClick={toggle} loading={busy} data-action="pings">{C.pingOn}</Button><Button variant="ghost" onClick={() => setClosed(true)}>{C.pingNo}</Button></>}
       </div>
+      <p className={note ? 'pa-line' : 'v-sr-only'} role="status" aria-live="polite">{note}</p>
     </Card>
   );
 }

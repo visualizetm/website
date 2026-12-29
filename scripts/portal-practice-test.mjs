@@ -23,7 +23,7 @@ const P = await import(pathToFileURL(path.join(ROOT, 'src/clientapp/tour/practic
 const { memo, forget } = await import(pathToFileURL(path.join(ROOT, 'src/clientapp/memory.js')).href);
 const T = await import(pathToFileURL(path.join(ROOT, 'src/shared/portalTour.js')).href);
 const { COPY } = await import(pathToFileURL(path.join(ROOT, 'src/shared/copy.js')).href);
-const { PRACTICE, EMPTY, turn, isPractice, answerPractice, tell, tourNow, onTour, nextOf, findPages, lineOf, ringOf, selectorOf, RINGS, practicePosts, WORDS } = P;
+const { PRACTICE, EMPTY, turn, isPractice, answerPractice, tell, tourNow, onTour, nextOf, findPages, lineOf, listWay, ringOf, selectorOf, RINGS, practicePosts, WORDS } = P;
 const run = (s, ...evs) => evs.reduce(turn, s);
 const HEX = '507f1f77bcf86cd799439071';
 const DAMIAN = { v: 1, steps: ['code', 'needs', 'task', 'approve', 'idea', 'find', 'message'], done: ['code'], started: false, on: {} };
@@ -162,7 +162,10 @@ section('6. What the bar says and rings');
   eq(both(at('idea')), [S.idea.go, 'suggest'], 'idea: Suggest an idea');
   eq(both(at('find'), { find }), ['This is where you pay. Now open Files.', { tab: 'files' }], 'find: the page to open, in the menu');
   eq([both(at('message')), both(at('message'), { wide: true })], [[S.message.go, 'message'], [S.message.wide, 'message']], 'message: the red button on a phone, its name on a computer');
-  ok(DAMIAN.steps.slice(1).concat('switch').every(step => lineOf(at(step, 0, true), { find }) === S[step].why && ringOf(at(step, 0, true), { find }) === ''), 'once a step is done it says why, and nothing is ringed');
+  ok(DAMIAN.steps.slice(1).concat('switch').every(step => lineOf(at(step, 0, true), { find }) === (step === 'task' ? S.task.why(WORDS.way.you) : S[step].why) && ringOf(at(step, 0, true), { find }) === ''), 'once a step is done it says why, and nothing is ringed');
+  /* The way back to their own list is the row they will see: how many more under the first thing, all of them under our call, Your tasks with nothing else waiting, You on a page I built. */
+  const some = [{}, {}, {}]; const wayOf = (...a) => lineOf(at('task', 0, true), { way: listWay(...a) });
+  eq([wayOf(some), wayOf(some.slice(1)), wayOf(some, null, true), wayOf(some.slice(2)), wayOf([]), wayOf(undefined), wayOf(some, { tabs: [] })], ['"2 more things" on Home', '"1 more thing" on Home', '"3 more things" on Home', '"Your tasks" on Home', '"Your tasks" on Home', '"Your tasks" on Home', 'your initials and Needs you'].map(x => `To come back, tap ${x}. Your list is at the end.`), 'task done: the way back to the list names the row on their Home, or You on a page I built');
   ok(lineOf(EMPTY) === '' && ringOf(EMPTY) === '' && lineOf(at('end')) === '' && ringOf(null) === '', 'with no step it says and rings nothing');
   ok(Object.keys(RINGS).every(k => selectorOf(k) === RINGS[k]) && ['switch', 'open', 'gotit', 'add', 'tick', 'approve', 'next', 'ask', 'suggest', 'message'].join() === Object.keys(RINGS).sort((x, y) => ['switch', 'open', 'gotit', 'add', 'tick', 'approve', 'next', 'ask', 'suggest', 'message'].indexOf(x) - ['switch', 'open', 'gotit', 'add', 'tick', 'approve', 'next', 'ask', 'suggest', 'message'].indexOf(y)).join(), 'every ring it can ask for has its control');
   eq([selectorOf({ tab: 'files' }), selectorOf({ tab: 'x"] , body { display:none } [a="' }), selectorOf('toString'), selectorOf('')], ['.sh-tab[data-tab="files"], .pa-side-tab[data-tab="files"]', '', '', ''], 'a page\'s ring is its tab, and only a plain id ever reaches the stylesheet');
@@ -179,9 +182,9 @@ section('7. The words');
   const table = /const CO = (\{.*\});/.exec(src)?.[1] || '';
   const theirs = [...table.matchAll(/'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)"/g)].map(m => m[1] ?? m[2]).filter(x => x.length > 3);
   const said = Object.values(WORDS.say).flatMap(o => Object.values(o).map(v => (typeof v === 'function' ? v('Files') : v)));
-  /* Two lines changed after people took the walkthrough (decisions 127 and 144): they looked for the list, and one reached for the red Pay button. */
-  const NOW = { "That's your own list. Pick Rob when you add one and it goes to me.": WORDS.say.task.why, 'Tap the red button and write me anything.': WORDS.say.message.go };
-  ok(WORDS.say.task.why === 'This page opens from the top card on Home. Your list is at the end.' && WORDS.say.message.go === 'Tap the round red button and write me anything.' && Object.keys(NOW).every(l => theirs.includes(l)), 'the two lines that changed say where the list is and which red button');
+  /* Two lines changed after people took the walkthrough (decisions 127 and 156): they looked for the list, and one reached for the red Pay button. */
+  const NOW = { "That's your own list. Pick Rob when you add one and it goes to me.": WORDS.say.task.why('Files'), 'Tap the red button and write me anything.': WORDS.say.message.go };
+  ok(WORDS.say.task.why('your initials') === 'To come back, tap your initials. Your list is at the end.' && WORDS.say.message.go === 'Tap the round red button and write me anything.' && Object.keys(NOW).every(l => theirs.includes(l)), 'the two lines that changed say where the list is and which red button');
   const missing = theirs.filter(l => !said.includes(NOW[l] || l));
   ok(theirs.length === 19 && missing.length === 0, `all ${theirs.length} lines of the design's, word for word but those two (${missing.join(' | ') || 'none missing'})`);
   const extra = said.filter(l => !theirs.includes(l) && !Object.values(NOW).includes(l));
