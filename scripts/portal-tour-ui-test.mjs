@@ -128,8 +128,9 @@ async function open(c, { width = 390, height = width >= 1024 ? 900 : 844, path =
   const p = await ctx.newPage(); p.setDefaultTimeout(5000);
   const v = { c, p, ctx, width, wide: width >= 1024, tag: `${width}`, busy: 0, out: [], errors: [], taps: 0, n: 0, base: {} };
   visits.add(v);
-  p.on('request', (r) => { v.busy++; if (!r.url().startsWith(s.base) && /^(https?|wss?):/.test(r.url())) v.out.push(r.url()); });
-  for (const e of ['requestfinished', 'requestfailed']) p.on(e, () => { v.busy--; });
+  /* On its way until it is answered: an answer the app has no use for any more is never read, and is then never `finished`. */
+  const way = new Set(); p.on('request', (r) => { way.add(r); v.busy = way.size; if (!r.url().startsWith(s.base) && /^(https?|wss?):/.test(r.url())) v.out.push(r.url()); });
+  const came = (r) => { way.delete(r); v.busy = way.size; }; p.on('response', (r) => came(r.request())); for (const e of ['requestfinished', 'requestfailed']) p.on(e, came);
   p.on('pageerror', e => v.errors.push(String(e))); p.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) v.errors.push(m.text().slice(0, 200)); });
   v.done = async () => { visits.delete(v); await ctx.close(); };
   await p.goto(s.base + path, { waitUntil: 'load' });
@@ -456,7 +457,7 @@ part('sheets', async () => {
 part('hurry', async () => {
   const v = await open(CLIENTS.plain, { motion: 'no-preference' });
   /* Two taps on the same spot of glass, 90ms apart, whatever is under the second one. */
-  const twice = async (name, role) => { await calm(v); const e = typeof name === 'string' || name instanceof RegExp ? await find(v, name, role) : name; const b = await e.boundingBox(); const x = b.x + b.width / 2; const y = b.y + b.height / 2; await v.p.touchscreen.tap(x, y); await v.p.waitForTimeout(90); await v.p.touchscreen.tap(x, y); await calm(v); };
+  const twice = async (name, role, gap = 90) => { await calm(v); const e = typeof name === 'string' || name instanceof RegExp ? await find(v, name, role) : name; const b = await e.boundingBox(); const x = b.x + b.width / 2; const y = b.y + b.height / 2; await v.p.touchscreen.tap(x, y); await v.p.waitForTimeout(gap); await v.p.touchscreen.tap(x, y); await calm(v); };
   const is = async (what, step, line) => { const r = await read(v); ok(r.step === step && r.line === line, `a double tap on ${what} moves one step`, [r.step, r.line, r.dialog]); };
   const S2 = (n) => `Step ${n} of 7`;
   await twice(/^Start: /); await is('Start', S2(2), W.needs);
@@ -469,6 +470,8 @@ part('hurry', async () => {
   await twice('Next step'); await is('Next step', S2(4), W.approve);
   await twice('Approve'); await is('Approve', S2(4), W.next);
   await twice('Next post, 1 left'); await is('Next post', S2(4), W.ask);
+  /* The sheet slides up under the thumb, so where the second tap lands is a matter of milliseconds: a few of them. */
+  for (const gap of [60, 90, 40, 75]) { await twice('Ask for a change', undefined, gap); const on = await v.p.locator('[role="radio"][aria-checked="true"]').count(); ok(on === 0 && (await read(v)).dialog === 'What should change?', `a double tap on Ask for a change picks nothing (${gap}ms)`, on); await tap(v, 'Close'); }
   await twice('Ask for a change'); await pickReason(v); await twice('Send to Rob'); await is('Send to Rob', S2(4), W.approveWhy);
   await twice('Next step'); await is('Next step', S2(5), W.idea);
   await twice('Suggest an idea'); await write(v, /your idea/i, 'A before and after'); await twice('Send to Rob'); await is('Send to Rob', S2(5), W.ideaWhy);

@@ -79,6 +79,8 @@ const BUILT = {
     edits: CUTS['no-key'].edits.map(([f, a, b]) => [`api/${f}`, a, b]) },
   'ui-tap': { what: 'the second tap of a double tap answering the screen it lands on', part: 'hurry', expect: /a double tap on Start moves one step/,
     edits: [['src/clientapp/tour/useTour.js', "page.style.pointerEvents = 'none'; const t", 'const t']] },
+  'ui-pick': { what: 'the second tap on Ask for a change picking a reason in the sheet that opens', part: 'hurry', expect: /a double tap on Ask for a change picks nothing/,
+    edits: [['src/components/planner/Review.jsx', 'if (e?.detail > 1) return;', '']] },
   'ui-sheet': { what: 'a sheet left open over the page Back went to', part: 'sheets', expect: /390 task: Back with the sheet open lands on a whole screen/,
     edits: [['src/clientapp/portal/PortalApp.jsx', "if (navType === 'POP') setSheet(null);", '']] },
   'ui-said': { what: 'the step said only by a status that arrives with its words', part: 'reader', expect: /390 reader: after Start the focus is somewhere and it says/,
