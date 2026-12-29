@@ -19,7 +19,7 @@
  * whatever the page behind it is doing. src/clientapp/open.js (welcome) writes its one line when the answer is in and lets it go
  * from 700ms on; the script ends it on a tap.
  */
-import { tokenOf } from '../shell/bootFrame.js';
+import { tokenOf } from '../shell/bootCss.js';
 import { CLIENT_COPY } from '../shared/clientCopy.js';
 import { SHAPES, skelCss } from './skelShapes.js';
 

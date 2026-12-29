@@ -10,9 +10,9 @@ A new session picks up from here. Read docs/PORTAL-NEXT-PROMPT.md (the job), doc
 | 3 Posts in the portal | done: 143 browser checks, every Posts picture matches, a second agent tried to break it and fixed eleven things | e264d80 |
 | 4 Home and what opens over it | merged; every picture matches but one failed card, which milestone 6 builds; fresh reviewers found 36 faults over milestones 2 to 5 and all but the six lines below are fixed | c42aed4 |
 | 5 Project, Money, Files, You, Alerts | merged; every picture matches but You, which waits for the walkthrough's row | 3c40885 |
-| 6 Opening the app | merged: one wait, the kept frame, skeletons, failures, the welcome and the first time screen; a second agent is trying to break it and its first fixes are in | fa12eb9, 78ad2bc |
+| 6 Opening the app | done: one wait, the kept frame, skeletons, failures, the welcome and the first time screen; Home on the slow phone waits for less code and no hidden letters | fa12eb9, 78ad2bc, ef9b706 |
 | 7 The walkthrough | done: the practice layer, the card, the bar, the steps and Rob's side; 1,942 browser checks by an agent that did not build it | 3ce93a8 |
-| 8 The computer, the match, the gate, the merge | the whole job read against SPEC.md by three fresh reviewers (16 faults, 15 fixed, the last was these notes), nobody reached another client's data; the match loop is running; then the glance test, the first timer, the gate and the merge | 8556f37 |
+| 8 The computer, the match, the gate, the merge | the whole job read against SPEC.md by three fresh reviewers (16 faults, all fixed), nobody reached another client's data; three rounds of new people (20 pages shown for five seconds, Damian and Sharon from their text message), decisions 123 to 160 are what they changed; all 93 pictures match or have a written reason; the gate runs on 68b30f9 | 8556f37, 68b30f9 |
 
 ## Next
 
@@ -27,6 +27,6 @@ Next: client logos, docs/CLIENT-LOGO-TILES-PROMPT.md. Its part 1 is what this jo
 ## Found on the way, not part of this job
 
 - The Barlow Condensed font files have the same fault Inter had: hardly any plain letters in them.
-- src/shell/bootFrame.js:19 splits the token text wrongly, so the CRM's loading frame is dark in the light theme.
+- src/shell/bootCss.js:5 splits the token text wrongly, so the CRM's loading frame is dark in the light theme.
 - 26 places read `var(--v-text-1)`, which is defined nowhere.
 - email-test's check "the reminders cron runs the rules" reads the real clock and fails between about 7 PM and midnight New York, on main as well. Run it in the day.

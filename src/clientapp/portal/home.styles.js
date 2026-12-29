@@ -177,4 +177,18 @@ export const homeStyles = `
   @media (prefers-reduced-motion: reduce) { .ft { transition: none; } }
   .pa-noicon { display: block; width: 20px; height: 20px; }
   .pa-head-wait { display: flex; align-items: center; min-height: var(--v-lh-3xl); }
+  /* A type tile: an icon in a small rounded tile one step up from the card. Paid and done read green, late reads red, a locked
+     file dims; the word beside it always says the same. */
+  .pa-root .pa-ftile { flex: 0 0 auto; width: 36px; height: 36px; box-sizing: border-box; border-radius: 12px; display: inline-grid; place-items: center;
+    background: var(--v-surface-2); color: var(--v-text-2); }
+  .pa-root .pa-ftile.is-ok { background: var(--v-status-booked-soft); color: var(--v-status-booked-text); }
+  .pa-root .pa-ftile.is-late { background: var(--v-status-danger-soft); color: var(--v-status-danger-text); }
+  .pa-root .pa-ftile.is-off { color: var(--v-text-3); }
+  /* A row with a tile: the kit row's icon becomes it, every row 44px or taller, the meta line in --v-text-2. */
+  .pa-root .pa-trow { min-height: 52px; }
+  .pa-root .pa-trow .pa-row-icon { width: 36px; height: 36px; border-radius: 12px; background: var(--v-surface-2); color: var(--v-text-2); display: inline-grid; place-items: center; }
+  .pa-root [data-page] .pa-row-line { color: var(--v-text-2); }
+  /* The line under a step or a stage. */
+  .pa-root .pa-prog-panel { border-radius: 16px; padding: var(--v-space-4); background: var(--v-surface-2); }
+  .pa-root .pa-prog-panel-state { font-weight: var(--v-weight-regular); }
 `;

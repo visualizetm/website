@@ -22,7 +22,6 @@ import Switcher from './Switcher';
 import { portalStyles } from './portal.styles';
 import { switcherStyles } from './switcher.styles';
 import { homeStyles } from './home.styles';
-import { pagesStyles } from './pages.styles';
 import Home from './Home';
 import FirstTime from './FirstTime';
 import { tipStyles } from './Tip';
@@ -85,25 +84,28 @@ const FRAME = { col: '.pa-root', content: '.pa-col', along: '.pa-bar-slot' };
 
 /* Every screen by the name routes.js gives it. Only Home comes with the shell, so the first open waits for nothing else; every other
  * page, what opens over a page, the pages Rob built and the sheets are each a chunk of their own (docs/PORTAL-NEXT-PLAN-OPENING.md). */
-const PAGES = { project: later(() => import('./Project.jsx')), money: later(() => import('./Money.jsx')), files: later(() => import('./Files.jsx')) };
+/** The look those share (pages.styles.js): each brings it along, so a page is never here before its look is, and Home never waits for it. */
+const PagesLook = later(() => import('./PagesLook.jsx'));
+const page = (load) => later(async () => (await Promise.all([load(), PagesLook.load()]))[0]);
+const PAGES = { project: page(() => import('./Project.jsx')), money: page(() => import('./Money.jsx')), files: page(() => import('./Files.jsx')) };
 const Blocks = later(() => import('./blocks.jsx'));
-const Sheets = later(() => import('./sheets.jsx'));
-const Posts = later(() => import('../posts/index.jsx'));
+const Sheets = page(() => import('./sheets.jsx'));
+const Posts = page(() => import('../posts/index.jsx'));
 const SCREENS = {
-  form: later(() => import('../forms/FormScreen.jsx')), you: later(() => import('./You.jsx')),
+  form: page(() => import('../forms/FormScreen.jsx')), you: page(() => import('./You.jsx')),
   posts: Posts, 'posts-review': Posts, post: Posts, 'posts-ideas': Posts,
-  needs: later(() => import('./screens/Needs.jsx')), approve: later(() => import('./screens/Approve.jsx')), task: later(() => import('./screens/Task.jsx')),
-  ask: later(() => import('./screens/Ask.jsx')), call: later(() => import('./screens/Call.jsx')), updates: later(() => import('./screens/Updates.jsx')),
-  alerts: later(() => import('./screens/Alerts.jsx')), prints: later(() => import('./screens/Prints.jsx')), refer: later(() => import('./screens/Refer.jsx')),
-  review: later(() => import('./screens/Review.jsx')), settings: later(() => import('./screens/Settings.jsx')),
-  'posts-practice': Posts, 'tour-end': later(() => import('../tour/TourEnd.jsx')),
+  needs: page(() => import('./screens/Needs.jsx')), approve: page(() => import('./screens/Approve.jsx')), task: page(() => import('./screens/Task.jsx')),
+  ask: page(() => import('./screens/Ask.jsx')), call: page(() => import('./screens/Call.jsx')), updates: page(() => import('./screens/Updates.jsx')),
+  alerts: page(() => import('./screens/Alerts.jsx')), prints: page(() => import('./screens/Prints.jsx')), refer: page(() => import('./screens/Refer.jsx')),
+  review: page(() => import('./screens/Review.jsx')), settings: page(() => import('./screens/Settings.jsx')),
+  'posts-practice': Posts, 'tour-end': page(() => import('../tour/TourEnd.jsx')),
 };
 /** The walkthrough's look (src/clientapp/tour/Tour.jsx): a file only a client who still has it waits for. If it does not come, the app
  *  is simply without it. */
 const TourLook = later(() => import('../tour/Tour.jsx'));
 const Tour = (props) => <ErrorBoundary label="the walkthrough" fallback={() => null}><Suspense fallback={null}><TourLook {...props} /></Suspense></ErrorBoundary>;
 /** What a page of his blocks may draw from another file (pieces.js); blocks.jsx takes them from usePortal(). */
-const PIECES = { ...PAGES, tour: Tour, tasks: later(() => import('./TasksBlock.jsx')), icons: later(() => import('../icons').then(() => ({ default: () => null }))), form: later(() => import('../forms/InlineForm.jsx')), stages: later(() => import('./Project.jsx').then(m => ({ default: m.StageProgress }))) };
+const PIECES = { ...PAGES, tour: Tour, tasks: page(() => import('./TasksBlock.jsx')), icons: later(() => import('../icons').then(() => ({ default: () => null }))), form: page(() => import('../forms/InlineForm.jsx')), stages: page(() => import('./Project.jsx').then(m => ({ default: m.StageProgress }))) };
 /** One of his pages as one part: here when its blocks and the files they draw from are. One for each page, so it is the same one again. */
 const BUILT = new WeakMap();
 const together = (all) => ({ here: () => all.every(p => p.here()), load: () => Promise.all(all.map(p => p.load())) });
@@ -565,7 +567,8 @@ function Portal({ api = '/api/portal', base = '', root = base, hasMain = false, 
         {firstTime && <FirstTime name={client.firstName || client.business} tabs={data?.account ? pagesOfSteps(data.tour?.steps) : tabs} onGone={greeted} />}
         {/* The sheets' own chunk is asked for once their portal is in, so it never holds Home up and is there by the first tap. */}
         {(data || sheet) && <ErrorBoundary label="the client's sheets" fallback={() => <SheetFailed open={!!sheet} onClose={closeSheet} />}><Suspense fallback={null}><Sheets sheet={sheet} onClose={closeSheet} /></Suspense></ErrorBoundary>}
-        <style>{appUiStyles + edgeBackStyles + tabBarStyles + portalStyles + tipStyles + switcherStyles + homeStyles + pagesStyles}</style>
+        <style>{appUiStyles + edgeBackStyles + tabBarStyles + portalStyles + tipStyles + switcherStyles + homeStyles}</style>
+        <ErrorBoundary label="the pages' look" fallback={() => null}><Suspense fallback={null}><PagesLook /></Suspense></ErrorBoundary>
         {(tour.showing || !!data?.tour || route.screen === 'tour-end') && <Tour part="look" />}
       </div>
     </PortalCtx.Provider>

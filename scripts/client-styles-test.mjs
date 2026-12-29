@@ -8,13 +8,16 @@
  *   3. Everything under src/clientapp/ reads appUiStyles, and what Home waits for never reaches the admin's words, the CRM's menu, the
  *      block schema, the portal's registry, the price list, the invoices, or a page that has a file of its own.
  *   4. The file maps: src/shared/portalCards.js has no imports, and COPY.clientApp is CLIENT_COPY's own object.
+ *   7. The build takes the comments and the indents out of the stylesheets (src/shell/trimStyles.js) and changes no rule: every style
+ *      template in src/ reads the same to a CSS parser before and after.
  *
  *   node scripts/client-styles-test.mjs        (CLIENT_STYLES_ROOT=<copy> runs it against a copy, the guard proof's way) */
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { build } from 'esbuild';
+import { build, transform } from 'esbuild';
+import { parseAst } from 'rollup/parseAst';
 const ROOT = process.env.CLIENT_STYLES_ROOT ? path.resolve(process.env.CLIENT_STYLES_ROOT) : path.resolve(new URL('..', import.meta.url).pathname);
 const load = (p) => import(pathToFileURL(path.join(ROOT, p)).href);
 const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
@@ -113,11 +116,12 @@ const APP = 'src/clientapp/portal/PortalApp.jsx';
 const first = closure(['src/clientapp/ClientApp.jsx', APP]);
 const chain = (f) => { const c = []; for (let x = f; x; x = first.get(x)) c.unshift(path.basename(x)); return c.join(' > '); };
 const HEAVY = ['src/ui/icons.jsx', 'src/shared/semantics.js', 'src/shared/copy.js', 'src/shell/nav.js', 'src/shared/portalModules.js', 'src/shared/portalBlocks.js', 'src/shared/pricing.js', 'src/lib/invoices.js', INDEX,
+  'src/clientapp/portal/PagesLook.jsx', 'src/clientapp/portal/pages.styles.js', 'src/shell/bootCss.js',
   ...['Project', 'Money', 'Files', 'You', 'blocks', 'sheets', 'Tasks', 'TasksBlock'].map(n => `src/clientapp/portal/${n}.jsx`), 'src/clientapp/tour/Tour.jsx', 'src/clientapp/icons.js', 'src/clientapp/forms/forms.styles.js', 'src/clientapp/forms/FormScreen.jsx', 'src/clientapp/posts/index.jsx', 'src/clientapp/share/SharePage.jsx'];
 for (const f of HEAVY) { ok(fs.existsSync(path.join(ROOT, f)), `${f} is still where this check looks`); ok(!first.has(f), `Home does not wait for ${f}${first.has(f) ? ` (${chain(f)})` : ''}`); }
 ok([...first.keys()].every(f => !/^src\/(pages|room)\//.test(f) && !/^src\/clientapp\/portal\/screens\//.test(f)), 'and for no page of the CRM, the site or the Call Room, and no screen that opens over it');
 ok(first.has('src/clientapp/portal/Home.jsx') && first.has('src/shared/clientCopy.js') && first.has('src/shared/portalCards.js') && first.has('src/ui/appStyles.js'), 'Home, its words, the card maps and its stylesheet come with the shell');
-for (const n of ['Project', 'Money', 'Files', 'You', 'blocks', 'sheets', 'TasksBlock']) ok(new RegExp(`later\\(\\(\\) => import\\('\\./${n}\\.jsx'\\)\\)`).test(read(APP)), `${n} is a file of its own`);
+for (const n of ['Project', 'Money', 'Files', 'You', 'blocks', 'sheets', 'TasksBlock']) ok(new RegExp(`(?:later|page)\\(\\(\\) => import\\('\\./${n}\\.jsx'\\)\\)`).test(read(APP)), `${n} is a file of its own`);
 /* All businesses draws from blocks.jsx, so what only a page of his blocks needs is not that file's either: it comes with the block that draws it (pieces.js). */
 const main = closure(['src/clientapp/ClientApp.jsx', APP, 'src/clientapp/portal/blocks.jsx']);
 for (const f of ['src/clientapp/portal/Tasks.jsx', 'src/clientapp/portal/TasksBlock.jsx', 'src/clientapp/icons.js', 'src/clientapp/forms/forms.styles.js', 'src/clientapp/tour/Tour.jsx']) ok(!main.has(f), `nor does All businesses for ${f}`);
@@ -158,6 +162,23 @@ console.log('6. How a sheet moves.');
   const sum = rule.replace(/var\(--v-dur-(\w+)\)/g, (_, n) => ms(n));
   const took = /^[\d\s+*/.]+$/.test(sum) ? Function(`return ${sum}`)() : NaN;
   ok(took === 260 && !/\dms/.test(rule), `a client's sheet rises in 260ms, made of the kit's own times (${rule || 'no rule'} is ${took})`);
+}
+
+console.log('7. The stylesheets lose their comments in the build, and nothing else.');
+{
+  const { trimStyles, styleTemplates } = await load('src/shell/trimStyles.js'); let sheets = 0, before = 0, after = 0; const bad = [], left = [];
+  const sheet = (js) => styleTemplates(parseAst(js)).map(t => ({ name: t.name, css: t.quasis.map(q => js.slice(q.start, q.end)).join('x0').replace(/\\([`$\\])/g, '$1') })); // x0 stands where a value goes in
+  const flat = async (css) => (await transform(css, { loader: 'css', minify: true, logLevel: 'silent' })).code;
+  for (const f of walk('src')) {
+    const js = (await transform(read(f), { loader: 'jsx', jsx: 'automatic' })).code; const cut = trimStyles(js, parseAst); if (cut === null) continue;
+    const a = sheet(js); const b = sheet(cut); before += js.length; after += cut.length;
+    if (a.length !== b.length) { bad.push(f); continue; }
+    for (let i = 0; i < a.length; i++) { sheets++; if (await flat(a[i].css) !== await flat(b[i].css)) bad.push(`${f} ${a[i].name}`); if (/\/\*/.test(b[i].css)) left.push(`${f} ${a[i].name}`); }
+  }
+  ok(sheets > 150 && !bad.length, `all ${sheets} sheets say the same without them${bad.length ? `: ${bad.join(', ')}` : ''}`);
+  ok(!left.length, `none keeps a comment${left.length ? `: ${left.join(', ')}` : ''}`);
+  ok(before - after > 50 * 1024 && /plugins: \[react\(\), vzTrimStyles\(\)/.test(vite), `and the build runs it (${Math.round((before - after) / 1024)} KB of them)`);
+  ok(trimStyles("const a = '/* kept */'; const xStyles = `\n  .a { color: red; } /* gone */\n  .b { width: ${w /* mine */}px; }\n`;", parseAst) === "const a = '/* kept */'; const xStyles = `\n.a { color: red; }\n.b { width: ${w /* mine */}px; }\n`;", 'only a stylesheet is touched, and never what is between ${ }');
 }
 
 console.log(`\nclient-styles-test: ${passes} passed, ${fails} failed`);

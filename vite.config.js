@@ -2,7 +2,9 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
-import { BOOT_CSS, BOOT_FRAME_HTML } from './src/shell/bootFrame.js';
+import { BOOT_FRAME_HTML } from './src/shell/bootFrame.js';
+import { BOOT_CSS } from './src/shell/bootCss.js';
+import { trimStyles } from './src/shell/trimStyles.js';
 import { APP_BOOT_CSS, APP_BOOT_HTML } from './src/clientapp/appBoot.js';
 import { logoSpinnerStyles } from './src/ui/logoSpinner.styles.js';
 
@@ -27,6 +29,19 @@ function vzBootFrame() {
         .replace('<!-- vz-boot-css -->', `<style id="vz-boot-css">${BOOT_CSS}${SPLASH_CSS}${APP_BOOT_CSS}</style>`)
         .replace('<!-- vz-app -->', APP_BOOT_HTML)
         .replace('<!-- vz-boot -->', BOOT_FRAME_HTML + SPLASH_HTML);
+    },
+  };
+}
+
+/* The stylesheets without my comments and indents in them (src/shell/trimStyles.js): the build only, never the source or the dev server. */
+function vzTrimStyles() {
+  return {
+    name: 'vz-trim-styles',
+    apply: 'build',
+    transform(code, id) {
+      if (!/\/src\/.*\.jsx?$/.test(id)) return null;
+      const out = trimStyles(code, (c) => this.parse(c));
+      return out === null ? null : { code: out, map: null };
     },
   };
 }
@@ -131,7 +146,7 @@ function vzAppPreload() {
 }
 
 export default defineConfig({
-  plugins: [react(), vzBootFrame(), vzAdminPreload(), vzHomePreload(), vzAppPreload(), vzCspHash()],
+  plugins: [react(), vzTrimStyles(), vzBootFrame(), vzAdminPreload(), vzHomePreload(), vzAppPreload(), vzCspHash()],
   base: '/',
   build: {
     // Chunks under 4KB merge into another (Prompt 15): icons shared by several lazy screens were becoming
@@ -160,8 +175,15 @@ export default defineConfig({
           // The icons the client's other pages draw (src/clientapp/icons.js), its look, and what its cards are built from: files with no imports of
           // their own, so naming them brings nothing else along. Fewer files to ask for, and none that comes only for one icon.
           if (/@untitled-ui.*\/(Camera01|ClockRewind|CursorClick01|Globe01|Lock01|Palette|Printer|Receipt|Settings01|Share01|Type01|Users01)\.js$/.test(id)) return 'glyphs-more';
-          if (/\/src\/clientapp\/(portal\/((portal|home|pages|switcher)\.styles|tipRule|pieces)|app\.styles|skelShapes|nextPath|textSize)\.js$|\/src\/shared\/clientCode\.js$/.test(id)) return 'client-look';
+          if (/\/src\/clientapp\/(portal\/((portal|home|switcher)\.styles|tipRule|pieces)|app\.styles|skelShapes|nextPath|textSize)\.js$|\/src\/shared\/clientCode\.js$/.test(id)) return 'client-look';
+          // What every page but Home shares: its look and its helpers, one file those pages bring with them.
+          if (/\/src\/(clientapp\/portal\/(PagesLook\.jsx|pages\.styles\.js)|lib\/portalPages\.js)$/.test(id)) return 'client-pages';
           if (/\/src\/(shared\/portalNeeds|lib\/(portalApp|portalIcs))\.js$/.test(id)) return 'client-cards';
+          /* What the chunk floor folded into the entry, so every host's first page carried it: the landing's glow and icons only a few
+           * screens draw. The tokens are the CRM's and the client app's, never the public site's. */
+          if (/\/src\/lib\/spotlight\.js$/.test(id)) return 'spotlight';
+          if (/@untitled-ui.*\/(DotsHorizontal|Lightbulb02|MarkerPin01|MessageTextSquare01|Play)\.js$/.test(id)) return 'glyphs-few';
+          if (/\/src\/ui\/tokens\.js$/.test(id)) return 'tokens';
           return undefined;
         },
       },

@@ -1,20 +1,11 @@
 /* The styles of Project, Money, Files, You and what You opens (portal next, SPEC 6; docs/portal-approved is the picture).
- * --v-* tokens only, dark only, read under .pa-root and drawn after portal.styles.js, so a rule here restyles the base one.
+ * --v-* tokens only, dark only, read under .pa-root and drawn after home.styles.js, so a rule here restyles the base one. Home waits for
+ * none of it: PagesLook.jsx is a file the other pages bring with them, so what Home and All businesses draw too (the type tile, a
+ * row's meta line, a step's panel) is at the end of home.styles.js.
  * Neutrals are the four layers (--v-ground, --v-surface-1/2/3) and --v-text/-2/-3; the accent is --pa-accent. No shadows, no
  * gradients; motion is opacity and transform only and stops under Reduce motion. */
 export const pagesStyles = `
-  /* A type tile: an icon in a small rounded tile one step up from the card. Paid and done read green, late reads red, a locked
-     file dims; the word beside it always says the same. */
-  .pa-root .pa-ftile { flex: 0 0 auto; width: 36px; height: 36px; box-sizing: border-box; border-radius: 12px; display: inline-grid; place-items: center;
-    background: var(--v-surface-2); color: var(--v-text-2); }
-  .pa-root .pa-ftile.is-ok { background: var(--v-status-booked-soft); color: var(--v-status-booked-text); }
-  .pa-root .pa-ftile.is-late { background: var(--v-status-danger-soft); color: var(--v-status-danger-text); }
-  .pa-root .pa-ftile.is-off { color: var(--v-text-3); }
   .pa-root .pa-ftile.pa-swatch-chip { height: 36px; background: var(--pa-swatch); border: 1px solid var(--v-border); }
-  /* A row on these pages: the kit row's icon becomes the tile, every row 44px or taller, the meta line in --v-text-2. */
-  .pa-root .pa-trow { min-height: 52px; }
-  .pa-root .pa-trow .pa-row-icon { width: 36px; height: 36px; border-radius: 12px; background: var(--v-surface-2); color: var(--v-text-2); display: inline-grid; place-items: center; }
-  .pa-root [data-page] .pa-row-line { color: var(--v-text-2); }
   .pa-root .pa-late { color: var(--v-status-danger-text); }
   .pa-root [data-page] .pa-url { font-variant-numeric: tabular-nums slashed-zero; }
 
@@ -43,8 +34,6 @@ export const pagesStyles = `
     background: transparent; border: 2px solid var(--v-text-3); box-shadow: none; color: var(--v-text); }
   .pa-root .pa-prog-stage.is-done .pa-prog-dot { border: 0; background: var(--v-text); color: var(--v-ground); }
   .pa-root .pa-prog-stage.is-now .pa-prog-dot { border: 2px solid var(--pa-accent); background: var(--pa-accent); outline: 4px solid color-mix(in srgb, var(--pa-accent) 14%, transparent); }
-  .pa-root .pa-prog-panel { border-radius: 16px; padding: var(--v-space-4); background: var(--v-surface-2); }
-  .pa-root .pa-prog-panel-state { font-weight: var(--v-weight-regular); }
   /* What you get: the checks one step up, the count on the header's right. */
   .pa-root [data-page] .pa-check { min-height: var(--v-tap); }
   .pa-root [data-page] .pa-check-box { width: 22px; height: 22px; border-radius: 7px; }

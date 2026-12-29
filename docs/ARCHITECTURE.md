@@ -51,7 +51,7 @@ reports/                   one build report per prompt
 scripts/                   layout-audit, feel-audit, a11y-audit, regression, render-profile, lighthouse, mock-server, audit-fixtures, audit-screens, fetch-fonts, hex-count, css-orphans, dates-test, migrate-mongo
 src/
   ui/                      the component kit (index.js exports everything and uiStyles); ErrorBoundary, motion, RecordSkeleton, useOnline
-  shell/                   AppShell, Sidebar (the Home list), TopBar, TabBar (four tabs and the +), QuickAdd, CommandBar (Search), NotificationsDrawer, BootFrame and bootFrame.js, appearance.js, ShellCrash, nav.js, notifications.js, shortcuts.js, install.js, storage.js, search.js
+  shell/                   AppShell, Sidebar (the Home list), TopBar, TabBar (four tabs and the +), QuickAdd, CommandBar (Search), NotificationsDrawer, BootFrame and bootFrame.js, bootCss.js and trimStyles.js (the build's), appearance.js, ShellCrash, nav.js, notifications.js, shortcuts.js, install.js, storage.js, search.js
   pages/                   one file per admin screen (each a lazy chunk) plus the marketing pages (lazy too)
   components/              shared lead and client components, LeadPicker, imports
   lib/                     pure logic: leads, calls, defaultLead, booked, projects, orders, reviews, events, exports, ics, socials, spreadsheet
