@@ -215,7 +215,7 @@ const CUTS = {
   'needs-off': [[PA, "  if (on('approvals')) for (const a of approvalsOf(lead, now))", "  for (const a of approvalsOf(lead, now))"]],
   'needs-owed': [[PA, "filter(c => c && c._sentAt && payOwed(c, today))", "filter(c => c && c._sentAt)"]],
   'needs-past-plan': [[PA, "  .flatMap(p => [p, { ...p, plan: null, invoices: invoicesOf(p).filter(l => (!p.plan?.months || l.extra) && Number(l.amount) > 0) }])", "  .flatMap(p => [p])"]], // only the card's own line, so a plan hides an overdue extra round
-  'needs-unsent': [[PA, "filter(c => c && c._sentAt && payOwed(c, today))", "filter(c => c && payOwed(c, today))"]],
+  'needs-unsent': [[PA, "filter(c => c && c._sentAt && payOwed(c, today))", "filter(c => c && payOwed(c, today))"], [PM, "      if (next?.sentAt) line = next;", "      if (next) line = next;"]], // held twice: the list asks, and the card never brings one
   'needs-count': [[PA, "      needs,\n", "      needs: needs.slice(0, NEEDS_MAX),\n"]], // the pool cut a second time, so Main holds fewer than the counts add up to
   'needs-old-post': [[PP, "      waitingPosts(db, lead),\n", "      [],\n"], [PP, "status: { $ne: 'review' }, deleted", "deleted"], [PP, "needsFor(db, lead, { projects, settings, waiting })", "needsFor(db, lead, { projects, settings, waiting: others })"]], // the newest four hundred of every post, so an old waiting one drops out of the business's own count
   'needs-review': [[PA, "  if (review) add({ id: 'review', kind: 'review',", "  if (review) add({ id: 'review', kind: 'review', url: review.url,"]],
