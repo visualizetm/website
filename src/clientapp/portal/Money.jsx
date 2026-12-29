@@ -8,6 +8,7 @@ import { usePortal, usePrimary, OverrideCtx, Section, BigMoney, SegBar } from '.
 import { FoldCard, FoldRow, QuietLink, hasBlock, shortDay } from './pageParts';
 import Tip from './Tip';
 import { PayingLine } from './NextThing';
+import { usePaying } from './paying';
 import '../icons';
 
 /* Money (portal next, SPEC 6): what they owe, once, with the page's one filled button; then anything else that is due (each row
@@ -54,8 +55,9 @@ export function retainerLine(ret, now = Date.now()) {
 }
 
 function Owed({ lead, today, soFar = '' }) {
-  const { openSheet } = usePortal();
+  const { openSheet, bizId } = usePortal();
   const mayPrimary = usePrimary(); // one filled button per screen (portal UX fixes)
+  const paying = usePaying(lead, bizId);
   const ov = useContext(OverrideCtx);
   const mine = ov?.ref === 'pay' ? ov : null; // my own title and words on a page I built
   const late = lateOf(lead, today);
@@ -71,7 +73,7 @@ function Owed({ lead, today, soFar = '' }) {
       <BigMoney text={lead.amountText} data-amount="due" />
       <p className="pa-line">{mine?.title ? `${lead.what}. ${head}.` : lead.what}</p>
       <PayingLine pay={lead} />
-      {canPay && <Button size="lg" full variant={mayPrimary ? 'primary' : 'secondary'} icon="CreditCard01" onClick={() => openSheet('pay', lead.row ? { invoice: lead.row } : undefined)}>{P.pay(lead.amountText)}</Button>}
+      {canPay && <Button size="lg" full variant={mayPrimary && !paying ? 'primary' : 'secondary'} icon="CreditCard01" onClick={() => openSheet('pay', lead.row ? { invoice: lead.row } : undefined)}>{P.pay(lead.amountText)}</Button>}
       {soFar && <p className="pa-line" data-amount="so-far">{soFar}</p>}
     </Card>
   );

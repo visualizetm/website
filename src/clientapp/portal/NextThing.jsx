@@ -56,11 +56,13 @@ const Mark = ({ item, size = 36 }) => (item.biz ? <BizBadge look={item} size={si
 
 export function NeedRow({ item }) {
   const open = useOpenNeed();
+  const { bizId } = usePortal();
+  const paying = usePaying(item.kind === 'pay' ? item : null, bizId);
   const w = needWords(item, { todayKey: newYorkDay(Date.now()), place: item.biz ? item.short : '' });
   return (
     <button type="button" className="pa-row nrow" onClick={() => open(item)} data-need={item.kind} data-biz={item.biz || undefined}>
       <Mark item={item} />
-      <span className="pa-row-text"><span className="pa-row-title">{w.title}</span>{w.line && <span className={`pa-row-line${w.late ? ' is-late' : ''}`}>{w.line}</span>}</span>
+      <span className="pa-row-text"><span className="pa-row-title">{w.title}</span>{w.line && <span className={`pa-row-line${w.late ? ' is-late' : ''}`}>{w.line}</span>}{paying && <span className="pa-row-line" data-paying="true">{C.paying}</span>}</span>
       <Icon icon="ChevronRight" size="var(--v-icon-md)" className="pa-chev" />
     </button>
   );
@@ -109,19 +111,20 @@ export function PayingLine({ pay }) {
 }
 
 export default function NextThing({ items }) {
-  const { go, goApp } = usePortal();
+  const { go, goApp, bizId } = usePortal();
   const ov = useContext(OverrideCtx); // a Needs you block of Rob's: his title and words over the same card (decision 49)
   const mine = ov && [].concat(ov.ref).includes('needs_you') ? ov : null;
   const mayPrimary = usePrimary();
   const open = useOpenNeed();
   const { meet, now } = useCall();
+  const paying = usePaying(items?.[0]?.kind === 'pay' ? items[0] : null, bizId);
   if (!Array.isArray(items)) return <PartFailed title={C.nextThing} />;
   const call = callNext(meet, now);
   const item = call ? { ...meet, ...call } : items[0];
   if (!item) return <CaughtUp />;
   const w = call || needWords(item, { todayKey: newYorkDay(Date.now()), place: item.biz ? item.short : '' });
   const more = items.length - (call ? 0 : 1);
-  const variant = mayPrimary ? 'primary' : 'secondary';
+  const variant = mayPrimary && (call || !paying) ? 'primary' : 'secondary'; // they went to pay it: a big Pay under "You're done" says two things
   const toCall = () => (item.biz ? goApp(`/b/${item.biz}/call`) : go('/call'));
   return (
     <Card as="section" className="pa-sec pa-hero nx" aria-label={C.nextThing} data-section="next" data-kind={item.kind} data-biz={item.biz || undefined} style={{ padding: 'var(--v-space-5) var(--v-space-4) var(--v-space-2)' }}>

@@ -149,8 +149,14 @@ if (doing('back')) {
   const py = await visit('damian'); const q = py.page; await tap(q, '[data-section="next"] [data-action="pay"]'); const before = await has(q, '[data-paying]');
   await tap(q, named(q, /^Open Venmo$/, 'link')); const onSheet = await words(q, '[role="dialog"] [data-paying="true"]'); await tap(q, q.locator('[role="dialog"]').getByRole('button', { name: /^Close$/ }));
   const onHome = await words(q, '[data-section="next"] [data-paying="true"]'); await tap(q, '[data-tab="money"]'); const onMoney = await q.locator('main [data-paying="true"]').count();
+  const loud = async () => q.locator('main .v-btn--primary').filter({ hasText: /^Pay \$/ }).count(); const big = [await loud()];
+  await tap(q, '[data-tab="files"]'); const onFiles = await q.locator('[data-files-locked] [data-paying="true"]').count(); big.push(await loud()); await tap(q, '[data-files-locked] .v-btn');
+  const above = await q.locator('[role="dialog"] [data-paying="true"] ~ *, [role="dialog"] .pa-paid ~ *').filter({ has: q.locator('[data-pay="venmo"]') }).count(); const card = await has(q, '[role="dialog"] [data-pay="card"].v-btn--primary');
+  await tap(q, q.locator('[role="dialog"]').getByRole('button', { name: /^Close$/ })); await q.goto(`${server.base}/app/needs`, { waitUntil: 'load' }); await calm(q); const inList = await words(q, '[data-need="pay"] [data-paying="true"]');
   await q.goto(`${server.base}/app`, { waitUntil: 'load' }); await calm(q); const later = await words(q, '[data-section="next"] [data-paying="true"]');
-  ok(!before && /^Already paid\?/.test(onSheet) && onHome === onSheet && onMoney === 1 && later === onSheet, `back from Venmo the sheet, Home and Money say what happens next, for that payment only, and so does the app opened again (${onSheet || 'nothing'}; ${onHome === onSheet ? 'the same on Home' : onHome || 'nothing on Home'}; ${onMoney} on Money; ${later === onSheet ? 'the same' : later || 'nothing'} opened again) [back]`); if (!onHome) await fail(q, 'paying'); await py.close();
+  ok(!before && /^Already paid\?/.test(onSheet) && onHome === onSheet && onMoney === 1 && later === onSheet, `back from Venmo the sheet, Home and Money say what happens next, for that payment only, and so does the app opened again (${onSheet || 'nothing'}; ${onHome === onSheet ? 'the same on Home' : onHome || 'nothing on Home'}; ${onMoney} on Money; ${later === onSheet ? 'the same' : later || 'nothing'} opened again) [back]`); if (!onHome) await fail(q, 'paying');
+  big.push(await (async () => { await q.goto(`${server.base}/app`, { waitUntil: 'load' }); await calm(q); return loud(); })());
+  ok(onFiles === 1 && inList === onSheet && above > 0 && !card && big.every(n => n === 0), `and on Files and in Needs you too, over the ways to pay in the sheet, with no filled Pay left to press twice (${onFiles} on Files; ${inList === onSheet ? 'the same in the list' : inList || 'nothing in the list'}; ${above ? 'first' : 'not first'} in the sheet; filled Pay on Money, Files, Home: ${big.join(', ')}${card ? ', and the card button' : ''}) [back]`); await py.close();
 }
 
 /* ── The map, row by row ── */
