@@ -283,11 +283,14 @@ export const SCREENS = [
   { id: 'mkt-app-set-again', screen: 'Client app (marketing)', label: 'Set your code, the same four again', path: '/app/c/appSETtoken0123456789abcdef', session: false, static: true, marketing: true, app: true, feel: true, region: '.ca-door, .ca-page', client: '', act: async (p) => { await p.getByLabel('Four digits').fill('4831').catch(() => {}); await click(p.getByRole('button', { name: 'Next' })); await p.waitForTimeout(300); await p.mouse.move(0, 0); } },
   { id: 'mkt-app-home-card', screen: 'Client app (marketing)', label: 'the Add to Home Screen card, once, after the code is set', path: '/app/c/appSETtoken0123456789abcdef', session: false, static: true, marketing: true, app: true, feel: true, region: '.ca-door, .ca-page', client: '', act: async (p) => { await p.getByLabel('Four digits').fill('4831').catch(() => {}); await click(p.getByRole('button', { name: 'Next' })); await p.getByLabel('The same four again').fill('4831').catch(() => {}); await click(p.getByRole('button', { name: 'Save my code' })); await p.waitForSelector('text=Keep me on your Home Screen', { timeout: 4000 }).catch(() => {}); await p.mouse.move(0, 0); } },
   { id: 'mkt-app-expired', screen: 'Client app (marketing)', label: 'a dead link: the expired state', path: '/app/c/deadTOKENxxxxxxxxxxxxxxxx', session: false, static: true, marketing: true, app: true, feel: true, region: '.ca-door, .ca-page', client: '' },
-  { id: 'mkt-app-settings', screen: 'Client app (marketing)', label: 'Settings: pings, the code and Sign out', path: '/app/settings', session: false, static: true, marketing: true, app: true, feel: true, region: '.ca-door, .ca-page', client: 'prtlTESTtoken0123456789abcd' },
+  { id: 'mkt-app-settings', screen: 'Client app (marketing)', label: 'Settings under You, for a client with a portal: pings, the code and Sign out', path: '/app/settings', session: false, static: true, marketing: true, app: true, feel: true, region: '.pa-root', client: 'prtlTESTtoken0123456789abcd' },
+  { id: 'mkt-app-settings-planner', screen: 'Client app (marketing)', label: "Settings on its own page, for a client with only a planner", path: '/app/settings', session: false, static: true, marketing: true, app: true, feel: true, region: '.ca-door, .ca-page', client: 'plnrTESTtoken0123456789abcdEF' },
   /* Rob's read only previews (client app job): the admin host's /preview/portal/:id and /preview/planner/:id, the same screens with no write control. */
   { id: 'mkt-app-preview-portal', screen: 'Client app (marketing)', label: "Rob's read only preview of the portal", path: '/admin/preview/portal/L12', session: false, static: true, marketing: true, app: true },
   { id: 'mkt-app-preview-portal-project', screen: 'Client app (marketing)', label: "Rob's read only preview of the portal's Project", path: '/admin/preview/portal/L12/project', session: false, static: true, marketing: true, app: true },
-  { id: 'mkt-app-preview-planner', screen: 'Client app (marketing)', label: "Rob's read only preview of the planner", path: '/admin/preview/planner/L11', session: false, static: true, marketing: true, app: true },
+  { id: 'mkt-app-preview-posts', screen: 'Client app (marketing)', label: "Rob's read only preview of Posts, opened from the old planner preview's path", path: '/admin/preview/planner/L12', session: false, static: true, marketing: true, app: true },
+  { id: 'mkt-app-preview-needs', screen: 'Client app (marketing)', label: "Rob's read only preview of Needs you", path: '/admin/preview/portal/L12/needs', session: false, static: true, marketing: true, app: true },
+  { id: 'mkt-app-preview-planner', screen: 'Client app (marketing)', label: "Rob's read only preview of the planner, for a client with a planner and no portal", path: '/admin/preview/planner/L11', session: false, static: true, marketing: true, app: true },
   { id: 'mkt-app-preview-planner-carousel', screen: 'Client app (marketing)', label: "Rob's read only preview of a carousel post (carousel job)", path: '/admin/preview/planner/L11?post=PO31', session: false, static: true, marketing: true, app: true },
   /* The portal app (portal revamp, src/clientapp/portal/): four tabs, You, and the four sheets, each a state of its own. */
   { id: 'mkt-portal', screen: 'Client portal (marketing)', label: 'Home: the hello, Next up, the project, the call, quick actions, the planner, From Rob', path: '/app', session: false, static: true, marketing: true, app: true, client: 'prtlTESTtoken0123456789abcd' },
@@ -295,6 +298,26 @@ export const SCREENS = [
   { id: 'mkt-portal-money', screen: 'Client portal (marketing)', label: 'Money: the summary, invoices, the plan, after launch', path: '/app/money', session: false, static: true, marketing: true, app: true, client: 'prtlTESTtoken0123456789abcd' },
   { id: 'mkt-portal-files', screen: 'Client portal (marketing)', label: 'Files: locked until paid, the folders, the brand kit, documents', path: '/app/files', session: false, static: true, marketing: true, app: true, client: 'prtlTESTtoken0123456789abcd' },
   { id: 'mkt-portal-you', screen: 'Client portal (marketing)', label: 'You: the review, alerts, the reorder, the referral, Settings, Sign out', path: '/app/you', session: false, static: true, marketing: true, app: true, client: 'prtlTESTtoken0123456789abcd' },
+  /* Posts, a page of the portal, and every screen that opens over a page (src/clientapp/portal/routes.js): each its own path, with
+     Back and its title in place of the menu. */
+  ...[
+    ['mkt-portal-posts', 'Posts: the page, second in the menu', '/app/posts'],
+    ['mkt-portal-posts-review', 'Posts: the review, over Posts', '/app/posts/review'],
+    ['mkt-portal-posts-ideas', 'Posts: their ideas, over Posts', '/app/posts/ideas'],
+    ['mkt-portal-needs', 'Needs you, over Home', '/app/needs'],
+    ['mkt-portal-approve', 'one thing to approve, over Home', '/app/approve/ap0'],
+    ['mkt-portal-approve-gone', 'something that no longer needs a yes: the one honest line', '/app/approve/notthere'],
+    ['mkt-portal-task', 'one of their tasks, over Home', '/app/task/tp1'],
+    ['mkt-portal-ask', 'a question that is no longer open, over Home', '/app/ask/0123456789abcdef01234567'],
+    ['mkt-portal-call', 'Our call, over Home', '/app/call'],
+    ['mkt-portal-updates', 'Latest from me, over Home', '/app/updates'],
+    ['mkt-portal-alerts', 'Alerts, over You', '/app/alerts'],
+    ['mkt-portal-prints', 'Order more prints, over You', '/app/prints'],
+    ['mkt-portal-refer', 'Refer someone, over You', '/app/refer'],
+    ['mkt-portal-review', 'Leave a review, over You', '/app/review'],
+  ].map(([id, label, path]) => ({ id, screen: 'Client portal (marketing)', label, path, session: false, static: true, marketing: true, app: true, client: 'prtlTESTtoken0123456789abcd' })),
+  { id: 'mkt-portal-needs-main', screen: 'Client portal (marketing)', label: 'Needs you from All businesses', path: '/app/needs', session: false, static: true, marketing: true, app: true, client: 'prtlACCTtoken0123456789abcd' },
+  { id: 'mkt-portal-biz-settings', screen: 'Client portal (marketing)', label: 'Settings inside one business, over its You', path: '/app/b/L41/settings', session: false, static: true, marketing: true, app: true, client: 'prtlACCTtoken0123456789abcd' },
   { id: 'mkt-portal-paid', screen: 'Client portal (marketing)', label: 'paid in full: Files unlocked, the paid thanks', path: '/app/files?paid=1', session: false, static: true, marketing: true, app: true, client: 'prtlTESTtoken0123456789abcd' },
   { id: 'mkt-portal-empty', screen: 'Client portal (marketing)', label: 'nothing needs them: Home with only what is always offered', path: '/app?empty=1', session: false, static: true, marketing: true, app: true, client: 'prtlTESTtoken0123456789abcd' },
   { id: 'mkt-portal-empty-project', screen: 'Client portal (marketing)', label: 'nothing on Project yet: the one line empty state', path: '/app/project?empty=1', session: false, static: true, marketing: true, app: true, client: 'prtlTESTtoken0123456789abcd' },
@@ -376,7 +399,7 @@ export const SCREENS = [
       { ...base, id: 'mkt-planner-ideas', label: 'Your ideas, the tracker (the old Ideas link)', path: `${T}?tab=ideas` },
       { ...base, id: 'mkt-planner-suggest', label: 'Suggest an idea, the sheet from the round +', path: T, detail: true, region: '[role="dialog"]', act: async (p) => { await click(p.locator('.pl-fab')); await p.waitForSelector('[role="dialog"]', { timeout: 3000 }).catch(() => {}); } },
       { ...base, id: 'mkt-planner-alerts', label: 'the Settings sheet from the gear (Tell me when)', path: T, detail: true, region: '[role="dialog"]', act: async (p) => { await click(p.locator('.pl-gear')); await p.waitForSelector('[role="dialog"]', { timeout: 3000 }).catch(() => {}); } },
-      { ...base, client: 'prtlTESTtoken0123456789abcd', id: 'mkt-planner-dead', label: 'a signed in client whose planner is not active', path: '/app/planner' },
+      { ...base, client: 'prtlTESTtoken0123456789abcd', id: 'mkt-planner-dead', label: "the planner's old address for a client with a portal: Posts, with a planner that does not answer", path: '/app/planner' },
       /* Carousel job: a carousel's post page waiting on them, moved to slide 3 by the arrow keys, ready to post (Save 5 to photos),
          one slide that did not save (its fetch refused), Review opening on a carousel (plnrCARO: only the carousel waits) with
          its change sheet, and Rob's read only preview of the same post. The feed, calendar and list entries above carry the stack

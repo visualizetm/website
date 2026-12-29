@@ -5,6 +5,7 @@ import { ADMIN_HOME } from '../lib/adminPaths';
 import { PORTAL_TABS } from '../lib/portalApp';
 import { BUILD, previewGet } from './previewApi';
 import { layoutTabs } from './portal/blocks';
+import { matchPortal, PORTAL_SUBPATHS } from './portal/routes';
 
 /* Rob's frame page (preview exact job, docs/PREVIEW-EXACT-DECISIONS.md, contracts 1 to 4): /preview/portal/:id[/b/:biz][/<tab>]
  * on the admin host. The CRM's look, dark, a bar of controls (Device, Portal, Tab, Reload, Build and Read at) over her app in an
@@ -16,8 +17,6 @@ import { layoutTabs } from './portal/blocks';
  * this page where she went (a same origin message), so the Portal and Tab controls follow her. */
 const P = COPY.clientApp.preview;
 /* Copy this page needs that copy.js does not have yet (Rob's words). */
-const YOU_TAB = 'You';
-const FORM_TAB = 'Form';
 const FAILED_TITLE = 'The preview did not load';
 const FAILED_LINE = 'Check the connection and try again.';
 const OPEN_CRM = 'Open the CRM';
@@ -27,9 +26,12 @@ export const DEVICES = { phone: { w: 390, h: 844 }, tablet: { w: 768, h: 1024 },
 const DEVICE_IDS = Object.keys(DEVICES);
 const MAIN = ':main'; // the Main portal's option: a colon is never in a business id
 const BIZ_ID = /^[A-Za-z0-9_-]{1,64}$/;
-/* Her tab paths, the same set the preview route accepts after the portal (and /b/:biz). */
-const TAB_PATH = /^\/(?:project|money|files|you|tasks|t\/[A-Za-z0-9_-]{1,32}|forms\/[A-Za-z0-9_-]{1,64})?$/;
-const DEFAULT_TABS = [...PORTAL_TABS.map(t => ({ id: t.path, label: t.label })), { id: '/you', label: YOU_TAB }];
+/* Every path her app has (src/clientapp/portal/routes.js), after the portal and /b/:biz. */
+const TAB_PATH = new RegExp(`^\\/(?:${PORTAL_SUBPATHS})?$`);
+/* What the Tab control offers besides her pages: the two screens Rob checks most. Any other one she opens inside joins the list by
+   its own title while she is on it. */
+const OVER = ['/needs', '/you'].map(id => ({ id, label: matchPortal(id).title }));
+const POSTS = { id: '/posts', label: matchPortal('/posts').title };
 
 export const cleanDevice = (v) => (DEVICE_IDS.includes(v) ? v : 'phone');
 export const cleanBiz = (v) => (BIZ_ID.test(String(v || '')) ? String(v) : '');
@@ -117,14 +119,18 @@ export default function PreviewFrame({ id, prefix = '', pathBiz = '', pathTab = 
     return opts;
   }, [account, biz]);
   const layout = biz ? (bizRead.key === biz ? bizRead.data?.layout || null : null) : account ? data?.main?.layout || null : data?.layout || null;
+  /* Posts is second when the portal on view has the planner's card, exactly as her menu draws it. */
+  const cards = biz ? (bizRead.key === biz ? bizRead.data?.cards : null) : account ? null : data?.cards;
+  const hasPosts = Array.isArray(cards) && cards.some(c => c && c.id === 'planner');
   const tabs = useMemo(() => {
-    const list = layout?.tabs?.length ? layoutTabs(layout).map(t => ({ id: t.path, label: t.label })) : DEFAULT_TABS;
+    const [first, ...rest] = layout?.tabs?.length ? layoutTabs(layout).map(t => ({ id: t.path, label: t.label })) : PORTAL_TABS.map(t => ({ id: t.path, label: t.label }));
+    const list = [first, ...(hasPosts ? [POSTS] : []), ...rest, ...OVER];
     if (list.some(t => t.id === tab)) return list;
-    return [...list, { id: tab, label: tab.startsWith('/forms/') ? FORM_TAB : tab.startsWith('/t/') ? tab.slice(3) : tab }];
-  }, [layout, tab]);
+    return [...list, { id: tab, label: matchPortal(tab).title || tab.slice(3) }];
+  }, [layout, tab, hasPosts]);
   const name = data?.client?.firstName || data?.client?.business || 'Client';
-  /* Portal tasks (inline forms job): on her Tasks screen, or a tab holding a tasks block, the bar links to the CRM page that picks what shows there. */
-  const tasksHere = tab === '/tasks' || (() => { const ts = Array.isArray(layout?.tabs) ? layout.tabs : []; const t = tab === '/' ? ts[0] : ts.find(x => `/t/${x.id}` === tab); return !!t && (Array.isArray(t.blocks) ? t.blocks : []).some(b => b && b.type === 'tasks'); })();
+  /* Portal tasks (inline forms job): on her Needs you screen, or a tab holding a tasks block, the bar links to the CRM page that picks what shows there. */
+  const tasksHere = tab === '/needs' || tab === '/tasks' || (() => { const ts = Array.isArray(layout?.tabs) ? layout.tabs : []; const t = tab === '/' ? ts[0] : ts.find(x => `/t/${x.id}` === tab); return !!t && (Array.isArray(t.blocks) ? t.blocks : []).some(b => b && b.type === 'tasks'); })();
   const tasksHref = `${ADMIN_HOME === '/' ? '' : ADMIN_HOME}/clients/${encodeURIComponent(id)}/portal-tasks${biz ? `?biz=${encodeURIComponent(biz)}` : ''}`;
 
   const onDevice = useCallback((v) => setPick(p => ({ ...p, device: cleanDevice(v) })), []);

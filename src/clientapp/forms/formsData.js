@@ -5,10 +5,11 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAutoSave, SAVE_CHIP_LABEL } from '../../lib/useAutoSave';
 import { usePortal } from '../portal/parts';
 import { previewPartUrl, previewGet } from '../previewApi';
+import { memo } from '../memory';
 
 /* The last answer per door, in memory: a tab change paints at once and only reads again when the portal reloaded or the
  * answer is older than half a minute (form_get is 120 an hour, and every tab change remounts the screen). */
-const LIST = new Map();
+const LIST = memo('forms');
 const FRESH_MS = 30000;
 
 /** The door's `form_get {}`: { status: 'loading' | 'ready' | 'failed', forms, requests, retry, refresh }. In Rob's preview
@@ -46,7 +47,7 @@ export function useFormsList() {
 /* One form's own read (form_get { id }) for the form drawn on her page (InlineForm.jsx, inline forms job), on the same half minute:
    a tab change paints it again without a read, and any save or send clears it with the list, so a read after typing is always
    fresh. Never in Rob's preview, which always reads fresh. */
-const VIEWS = new Map();
+const VIEWS = memo('form-views');
 export const cachedView = (api, id) => { const hit = VIEWS.get(`${api}|${id}`); return hit && Date.now() - hit.at < FRESH_MS ? hit.data : null; };
 export const keepView = (api, id, data) => { VIEWS.set(`${api}|${id}`, { data, at: Date.now() }); };
 
@@ -77,8 +78,9 @@ export const failLine = (r) => (r.status === 429 ? 'That is a lot for one day. T
   : r.status === 0 ? 'You look offline. Try again when you have a signal.' : 'That did not go through. Try again.');
 
 /* Kept text (portal asks job, part 2): a save that failed keeps what she typed here, keyed by form id, and the next open of the
- * same form (or ask) starts from it, the way docSave's pendingFor keeps a doc's text. Memory only: a reload starts from the door. */
-const KEPT = new Map();
+ * same form (or ask) starts from it, the way docSave's pendingFor keeps a doc's text. Memory only: a reload starts from the door,
+ * and Sign out empties it (src/clientapp/memory.js). A 401 empties it too, before the save it stopped keeps its own text here. */
+const KEPT = memo('form-drafts');
 export const keptDraft = (id) => (KEPT.has(String(id)) ? KEPT.get(String(id)) : null);
 export const keepDraft = (id, groups) => { KEPT.set(String(id), groups); };
 export const dropDraft = (id) => { KEPT.delete(String(id)); };

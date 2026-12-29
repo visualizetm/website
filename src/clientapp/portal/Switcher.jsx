@@ -61,7 +61,7 @@ function SwitchList({ items, current, onPick, onTab }) {
           <li key={it.id} role="none">
             <button type="button" role="menuitemradio" aria-checked={on} tabIndex={on ? 0 : -1} data-biz={it.id} className={`pa-switch-item${on ? ' is-on' : ''}`}
               onClick={() => onPick(it)} aria-label={it.count > 0 ? S.waiting(it.name, it.count) : undefined} {...(on ? { 'data-autofocus': '' } : {})}>
-              <Tile look={it.look} all={!!it.all} size={28} />
+              <Tile look={it.look} all={!!it.all} size={36} />
               <span className="pa-switch-iname">{it.name}</span>
               {it.count > 0 && <span className="pa-switch-n pa-num" aria-hidden="true">{it.count}</span>}
               <span className="pa-switch-check" aria-hidden="true">{on && <Icon icon="Check" size={18} />}</span>
@@ -130,7 +130,7 @@ export default function Switcher({ place, businesses = [], current = '', multi =
         {!rail && <><span className="pa-switch-name">{name}</span><Icon icon="ChevronSelectorVertical" size={18} className="pa-switch-chev" /></>}
       </button>
       {mode === 'menu'
-        ? <Popover open={open} onClose={close} anchorRef={btnRef} align="start" width={rail ? 264 : 232} className="pa-switch-pop">{list}</Popover>
+        ? <Popover open={open} onClose={close} anchorRef={btnRef} align="start" width={280} className="pa-switch-pop">{list}</Popover>
         : <Sheet open={open} onClose={() => setOpen(false)} title={S.sheetTitle} className="pa-sheet pa-switch-sheet">{list}</Sheet>}
     </>
   );

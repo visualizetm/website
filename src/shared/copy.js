@@ -832,7 +832,20 @@ export const COPY = {
       bizWaiting: (name, n) => `${name}, ${n} waiting`,
       message: 'Message Rob', you: 'You',
       /* The side menu of portal revamp 2: the pages, Needs you per business, the newest line From Rob. */
-      places: 'Pages', needsYou: 'Needs you', fromRob: 'From Rob', alerts: 'Alerts', menu: 'Your app',
+      places: 'Pages', needsYou: 'Needs you', alerts: 'Alerts', menu: 'Your app',
+      /* Posts in the menu (portal next): how many wait for a yes, said whole. */
+      postsWaiting: (n) => `Posts, ${n} need${n === 1 ? 's' : ''} your yes`,
+    },
+    /* The frame around every page (portal next, docs/portal-approved/SPEC.md sections 2, 5 and 10): Back with its word on a
+       computer, and what a screen says when the one thing it was opened for is not there any more. */
+    screens: {
+      back: 'Back',
+      gone: "There's nothing waiting here. Anything I need from you is on Home.",
+      noCall: 'No call booked right now.',
+      noAlerts: 'There are no alerts to set up right now.',
+      noPrints: 'Nothing to order again right now.',
+      noRefer: "There's no link to share right now.",
+      noReview: 'Nothing to review right now. If you already sent one, thank you.',
     },
     /* The business switcher (portal revamp 2): one button at the top left on a computer, the top bar's left on a phone. */
     switcher: {
@@ -862,6 +875,7 @@ export const COPY = {
       expired: 'This link expired.', expiredLine: "Message me and I'll send you a new one.",
       offline: "You're offline, showing what I had.",
       paidThanks: 'Paid, thank you.',
+      postsLine: (n) => (n === 1 ? '1 post needs your yes.' : `${n} posts need your yes.`),
       replies: 'Usually replies the same day',
       oneMessage: 'Put every change in this one message.',
       bookLine: 'Pick a time. I confirm it, then Google emails you the invite with the Meet link.',

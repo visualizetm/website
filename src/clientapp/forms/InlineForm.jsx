@@ -7,6 +7,7 @@ import { usePortal } from '../portal/parts';
 import { Question } from './fields';
 import { chipWord, cachedView, keepView } from './formsData';
 import { useFormState, answerFilled } from './formCore';
+import { memo } from '../memory';
 import { formStyles } from './forms.styles';
 
 const IF = COPY.clientApp.inlineForm;
@@ -30,13 +31,14 @@ const A = COPY.clientApp.asks;
  * Main's Needs you opens a placed form by its business's Home with the form scrolled into view: wantForm() before the move, and
  * the block that holds that form (or that block id) takes it once it has loaded. */
 
-let WANT = null; // { form, block }: the form Main's Needs you asked for, taken once
+const WANT = memo('form-want'); // { form, block } under 'it': the form Main's Needs you asked for, taken once
 /** Main's Needs you: the next form block drawn for this form (or this block) scrolls itself into view. */
-export const wantForm = (form, block = '') => { WANT = { form: String(form || ''), block: String(block || '') }; };
+export const wantForm = (form, block = '') => { WANT.set('it', { form: String(form || ''), block: String(block || '') }); };
 const takeWant = (formId, blockId) => {
-  if (!WANT) return false;
-  const hit = (WANT.block && WANT.block === blockId) || (!WANT.block && WANT.form === formId) || (WANT.block && WANT.form === formId);
-  if (hit) WANT = null;
+  const want = WANT.get('it');
+  if (!want) return false;
+  const hit = (want.block && want.block === blockId) || (!want.block && want.form === formId) || (want.block && want.form === formId);
+  if (hit) WANT.clear();
   return hit;
 };
 
