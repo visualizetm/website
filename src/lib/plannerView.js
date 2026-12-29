@@ -180,6 +180,8 @@ export function ideaProgress(s) {
 
 /** Can they post it now: an approved post of kind post, dated today or earlier. */
 export const canPostIt = (item, today) => kindOf(item) === 'post' && item?.status === 'approved' && !!item?.date && item.date <= today;
+/** How many they have to put up today: said on Posts when nothing there needs a yes. */
+export const toPostToday = (items, today) => (items || []).filter(i => canPostIt(i, today) && i.date === today).length;
 /** The four Post it steps, each with whether it can be done here: Save the picture (a picture or video they may download), Copy the
  *  caption (words to copy), Open Instagram, I posted it. */
 export function postItSteps(item) {
@@ -331,11 +333,11 @@ export const monthDots = (items, key, seg = 'posts') => itemsOn(items, key).filt
 /** The day of a stamp on their own calendar: marked up at 9 PM in New York is that evening, not the next day in London. */
 const stampDay = (at) => { const d = new Date(at || NaN); return Number.isNaN(d.getTime()) ? '' : dayKey(d); };
 /** What a post's page says at its foot, as one key and the short date when it is one: the words live in COPY.planner.post.foot. */
-export function footOf(item) {
+export function footOf(item, today = '') {
   const s = item?.status || 'making';
   if (kindOf(item) === 'ad' && s !== 'review') return { id: s === 'finished' ? 'adDone' : 'ad', date: '' };
   if (s === 'review') return { id: 'needs', date: '' };
-  if (s === 'approved') return { id: 'approved', date: shortDate(item?.date) };
+  if (s === 'approved') return { id: 'approved', date: item?.date && item.date <= today ? 'today' : shortDate(item?.date) };
   if (s === 'posted') return { id: 'posted', date: shortDate(stampDay(item?.postedAt)) || shortDate(item?.date) };
   return { id: item?.clientNote ? 'changes' : 'making', date: '' };
 }

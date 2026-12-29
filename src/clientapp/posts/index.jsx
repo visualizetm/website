@@ -18,6 +18,7 @@ import PostPage from '../../components/planner/PostPage';
 import { plannerStyles } from '../../components/planner/styles';
 import { screenStyles } from '../../components/planner/screenStyles';
 import { lcStyles } from '../../components/planner/lc.styles';
+import { toPostToday } from '../../lib/plannerView';
 import { postsStyles } from './posts.styles';
 import { PRACTICE, WORDS as TOUR, practicePosts } from '../tour/practice';
 import usePosts, { doorOf } from './usePosts';
@@ -72,7 +73,8 @@ function PostsPage({ posts, onSuggest }) {
   useLayoutEffect(() => { if (picks) { setUi({ pickedFrom: key, ...(seg ? { seg } : {}) }); if (month) setMonth(month); } }, [picks, key, seg, month, setUi, setMonth]);
   const wide = useMediaQuery('(min-width: 1024px)');
   const n = queue.length;
-  useTitle(P.title, n ? P.needLine(n) : P.noneLine);
+  const mine = toPostToday(all, today);
+  useTitle(P.title, n ? P.needLine(n) : mine ? P.todayLine(mine) : P.noneLine);
   const open = (item) => go(`/posts/${item.id}`);
   const review = () => { setUi({ startAt: '' }); go('/posts/review'); };
   return (

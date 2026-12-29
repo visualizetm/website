@@ -191,7 +191,7 @@ await part('review', async () => {
   await tap(p, '[data-action="home"]');
   ok(await lands(p, '/app') && await until(() => menuSays(p), v => v === 'Posts') === 'Posts', 'Back to Home, and the menu has no number left', [at(p), await menuSays(p)]);
   await go(p, '/app/posts/review');
-  ok(await lands(p, '/app/posts') && await until(() => text(p, '.pa-page-line'), v => v === P.posts.noneLine) === P.posts.noneLine && await count(p, '.pl-review-now') === 0, 'a review link with nothing waiting is Posts, and it says so', [at(p), await text(p, '.pa-page-line')]);
+  ok(await lands(p, '/app/posts') && await until(() => text(p, '.pa-page-line'), v => v === P.posts.todayLine(1)) === P.posts.todayLine(1) && await count(p, '.pl-review-now') === 0, 'a review link with nothing waiting is Posts, and it says so', [at(p), await text(p, '.pa-page-line')]);
   await p.done();
   /* A post Rob took back while it was open. */
   s.reset(); const q = await open('damian'); await go(q, '/app/posts/review'); await ready(q, 'posts-review');
@@ -294,7 +294,7 @@ await part('trouble', async () => {
   ok(kept === P.home.reviewN(2) && await until(() => text(p, '.pl-review-now'), v => v === P.home.reviewN(1)) === P.home.reviewN(1), 'a read that failed keeps what was there, and the next visit reads again', [kept, await text(p, '.pl-review-now')]);
   /* A pull reads the posts, not only the portal around them. */
   postOf(WAIT[2]).status = 'approved'; const cdp = await p.context().newCDPSession(p); await p.evaluate(() => window.scrollTo(0, 0)); await swipe(cdp, p, 200, 100, 202, 340);
-  ok(await until(() => text(p, '.pa-page-line'), v => v === P.posts.noneLine) === P.posts.noneLine && await count(p, '.pl-review-now') === 0, 'a pull on Posts reads the posts again', await text(p, '.pa-page-line'));
+  ok(await until(() => text(p, '.pa-page-line'), v => v === P.posts.todayLine(1)) === P.posts.todayLine(1) && await count(p, '.pl-review-now') === 0, 'a pull on Posts reads the posts again', await text(p, '.pa-page-line'));
   /* Rob turns the planner off while they are in it: no page that only fails. */
   leadOf(D.lead).planner.enabled = false; await later(); await until(() => count(p, '.pl[data-page="posts"]'), v => v === 0);
   ok(await count(p, '.pl[data-page="posts"]') === 0 && await menuSays(p) === '' && await count(p, '.pa-error') === 0, 'the planner turned off meanwhile: Posts leaves the menu and Home is there', await text(p, '.pa-col'));
