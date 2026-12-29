@@ -136,7 +136,8 @@ const start = () => ReactDOM.createRoot(document.getElementById('root')).render(
   </React.StrictMode>
 );
 const first = appReady();
-if (first) first.then(start, start); else start();
+/* A client whose phone could not fetch the app is told so by the page itself (src/clientapp/appBoot.js): nothing else is here to say it. */
+if (first) first.then(start, () => { document.documentElement.dataset.vzApp = 'late'; }); else start();
 
 // PWA: the service worker handles web push, notification deep links, and the offline shell (public/sw.js).
 // Registered once the first paint is behind us and the browser is idle (Prompt 15): installing the

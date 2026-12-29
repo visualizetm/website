@@ -68,6 +68,7 @@ const SILENT = new Set(['form_get', 'share_view_pin']);
 const LAST = memo('portal'); // the last answer per door, in memory: a repeat visit paints at once and reads again (never in Rob's preview)
 let begun = false; // the app has drawn a page since it was opened: from then on a page comes in, the first one is simply there
 const LAST_AT = memo('portal-at'); // when that answer was read, for the offline line
+const MET = memo('first-welcome'); // they answered the first welcome since the app was opened: a read the server made before it heard so does not bring it back
 /** The Main portal's door for a business read (?biz= dropped): the account's businesses for the sidebar. */
 const mainApiOf = (api) => api.replace(/([?&])biz=[^&]*&?/, '$1').replace(/[?&]$/, '');
 /** Her tasks read beside the door's (portal asks job): ?view=tasks on her door, view=tasks on Rob's preview read; biz carried. */
@@ -194,6 +195,7 @@ function Portal({ api = '/api/portal', base = '', root = base, hasMain = false, 
   /* A payment landed since their last visit: thank them as the answer that says so arrives, never from the kept copy on the way
      back (the server moved its stamp on this read, so it says it once). When they paid from the Pay sheet, its Done screen says it. */
   const thank = useCallback((d) => { if (d?.paid && !memo('paid').get('ready')) toast.success(C.paidThanks); }, [toast]);
+  const fresh = useRef(false); // the door has just answered, and what this device keeps is not written from that answer yet
   useEffect(() => {
     if (!known) return undefined;
     let live = true;
@@ -204,7 +206,7 @@ function Portal({ api = '/api/portal', base = '', root = base, hasMain = false, 
       if (r.status === 401) { signedOff(); return; }
       if (r.status === 404) { LAST.delete(api); setState('expired'); return; }
       if (!r.ok) { if (!had) setState('failed'); return; }
-      const d = r.data; if (!readOnly) LAST.set(api, d); LAST_AT.set(api, new Date().toISOString()); setData(d); setState('ready'); thank(d);
+      const d = r.data; fresh.current = true; if (!readOnly) LAST.set(api, d); LAST_AT.set(api, new Date().toISOString()); setData(d); setState('ready'); thank(d);
     });
     return () => { live = false; };
   }, [api, gen, known, signedOff, thank, readOnly]);
@@ -398,11 +400,13 @@ function Portal({ api = '/api/portal', base = '', root = base, hasMain = false, 
   }
 
   /* What this device may keep for the next open, from the account's own place and never from a business inside it. Not before the
-     first welcome has been answered: that screen comes before any other. */
-  const notWelcomed = !!data?.tour && !data.tour.started;
+     first welcome has been answered: that screen comes before any other. Once for each answer of the door, so a tab that only draws
+     again never puts back what Sign out in another one cleared. */
+  const notWelcomed = !!data?.tour && !data.tour.started && !MET.has('yes');
   const keep = known && !readOnly && state === 'ready' && !!data && !bizId && !notWelcomed;
   useEffect(() => {
-    if (!keep) return;
+    if (!keep || !fresh.current) return;
+    fresh.current = false;
     keepFrame(frameOf({ first: client.firstName || client.business, place: placeName, initials: place.look?.initials, color: place.look?.color, brand, main: atMain, own: !!data.account?.greet, tabs }));
   });
   /* The welcome in front of Home (src/clientapp/open.js): the same hello, its one line once the answer is in, and free to go as soon
@@ -414,7 +418,7 @@ function Portal({ api = '/api/portal', base = '', root = base, hasMain = false, 
   useEffect(() => { if (hello && standing) welcome.ready(); }, [hello, standing]);
   const firstTime = notWelcomed && !readOnly && !bizId && atHome && state === 'ready';
   const greeted = useCallback(() => {
-    welcome.mark(partKey());
+    welcome.mark(partKey()); MET.set('yes', true);
     setData((d) => { const n = d?.tour ? { ...d, tour: { ...d.tour, started: true } } : d; if (n) LAST.set(api, n); return n; });
   }, [api]);
   /* The other pages once this one is up, one after another, so a first tap has nothing to wait for. Not when they asked for less data. */

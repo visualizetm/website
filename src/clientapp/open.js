@@ -63,9 +63,20 @@ const shape = (f) => {
 /** What the next open may be drawn from. first is the name the greeting uses; main is All businesses; own says the greeting is
  *  Rob's own words for this account, so the usual one is not drawn in their place (the words themselves are not kept). */
 export const frameOf = ({ first, place, initials, color, brand, main, own, tabs }) => shape({ first, place, initials, color, brand, main, own, tabs: (tabs || []).map(t => t?.label) });
-export function readFrame() { try { const f = JSON.parse(localStorage.getItem(FRAME_KEY) || 'null'); return f?.v === 1 ? shape(f) : null; } catch { return null; } }
+export function readFrame() { try { const f = JSON.parse(localStorage.getItem(FRAME_KEY) || 'null'); return f?.v === 1 && typeof f.first === 'string' && Array.isArray(f.tabs) ? shape(f) : null; } catch { return null; } }
 export function keepFrame(f) { try { localStorage.setItem(FRAME_KEY, JSON.stringify(f)); } catch { /* storage off: the next open waits for the door */ } }
-export function clearFrame() { try { localStorage.removeItem(FRAME_KEY); } catch { /* storage off */ } }
+/** Gone from the device and from this page: the words index.html wrote on it before the app was here, and a hello still standing. */
+export function clearFrame() {
+  try { localStorage.removeItem(FRAME_KEY); } catch { /* storage off */ }
+  welcome.stop();
+  ['hi', 'you', 'place', 'in', 'mark', 'ink'].forEach(n => page()?.style.removeProperty(`--vz-${n}`));
+}
+/** Another tab of this browser signed out, or signed someone else in: what it keeps changed under this one. Returns the way to stop. */
+export function onFrameChange(fn) {
+  const heard = (e) => { if (e.key === FRAME_KEY || e.key === null) fn(); };
+  window.addEventListener('storage', heard);
+  return () => window.removeEventListener('storage', heard);
+}
 
 /** What a wait looks like after this long: nothing new, then the page's own shape, then a line about the connection, then what to do. */
 export const waitPhase = (ms) => (ms < 500 ? 'quiet' : ms < 5000 ? 'skeleton' : ms < STOP_MS ? 'slow' : 'late');
@@ -107,6 +118,8 @@ export const welcome = {
   /** Its words: the hello as the page itself will say it, and the line, which stays empty until it is known to be true. */
   say({ hi = '', line = '' }) { if (!this.on()) return; if (hi) write('.vz-wel-h', hi); write('.vz-wel-l', line); },
   skip() { const a = motion(); if (a && a.currentTime < UP_AT) a.currentTime = UP_AT; },
+  /** It is not theirs any more: gone at once, and its words with it. */
+  stop() { if (this.on()) delete page().dataset.vzWel; write('.vz-wel-h', ''); write('.vz-wel-l', ''); },
   /** The page behind it is ready. With no animation there is nothing to let go. */
   ready() { const a = motion(); if (a) setTimeout(() => this.skip(), Math.max(0, LEAST - a.currentTime)); },
   /** They have been welcomed in this part of the day, whichever way it was. True when it is the first time. */
