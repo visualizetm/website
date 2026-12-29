@@ -32,7 +32,7 @@ function FileRow({ row }) {
         ? <span className="pa-ftile pa-swatch-chip" style={{ '--pa-swatch': row.hex }} aria-hidden="true" />
         : <span className={`pa-ftile${row.locked ? ' is-off' : ''}`} aria-hidden="true"><Icon icon={row.icon} size={18} /></span>}
       <span className="pa-row-text">
-        <span className={`pa-row-title${row.hex ? ' pa-swatch-hex' : ''}`}>{row.title}</span>
+        <span className="pa-row-title">{row.title}</span>
         {row.line && <span className="pa-row-line">{row.line}</span>}
       </span>
       {row.action}

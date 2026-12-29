@@ -50,7 +50,7 @@ export function CardArrow({ onClick, href, label }) {
 
 /** A business's tile: its logo, else its initials on its colour; `all` is All businesses' 2x2 grid. */
 export function Tile({ look, all = false, size = 32 }) {
-  if (all) return <span className="pa-badge pa-tile-all" style={{ '--pa-mark': `${size}px` }} aria-hidden="true"><Icon icon="Grid01" size={Math.round(size * 0.55)} /></span>;
+  if (all) return <span className="pa-badge pa-tile-all" style={{ '--pa-mark': `${size}px` }} aria-hidden="true"><Icon icon="Grid01" size={size > 30 ? 18 : 16} /></span>;
   return <BizBadge look={look} size={size} />;
 }
 

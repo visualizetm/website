@@ -70,7 +70,7 @@ export function IdeaSheet({ onSend, onClose, onPhotos = null, draft = null, onDr
       <div className="pl-chips" role="radiogroup" aria-label={S.what} onKeyDown={radioKeys}>
         {['post', 'video'].map(k => (
           <button key={k} type="button" role="radio" aria-checked={kind === k} className={`pl-chip${kind === k ? ' is-on' : ''}`} onClick={() => setKind(k)}>
-            {kind === k && <Check width={16} height={16} aria-hidden="true" />}{S.kinds[k]}
+            {kind === k && <Check width={14} height={14} aria-hidden="true" />}{S.kinds[k]}
           </button>
         ))}
       </div>

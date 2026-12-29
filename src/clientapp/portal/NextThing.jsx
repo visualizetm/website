@@ -140,7 +140,7 @@ export function StatusCards() {
       {cards.map(c => (
         <Card key={c.id} className={`st${c.segments ? ' st--w' : ''}`} onClick={() => go(OPENS[c.id] || '/')} data-card={c.id} style={{ padding: '14px var(--v-space-4)' }}>
           <span className="st-k"><Icon icon={c.icon} size={18} />{c.title}</span>
-          <span className="st-v pa-num">{c.value}</span>
+          <span className="st-v">{c.value}</span>
           {c.segments && <span className="st-seg"><SegBar segments={c.segments} /></span>}
           {c.line && <span className="st-l">{c.line}</span>}
         </Card>
@@ -161,7 +161,7 @@ export function LatestFromMe() {
   return (
     <Card as="section" className="pa-sec" aria-labelledby="pa-latest-h" data-section="feed">
       <div className="pa-sec-head"><h2 className="pa-sec-h" id="pa-latest-h">{C.latest}</h2><SeeUpdates /></div>
-      <div className="lt"><p className="lt-t">{feedWords(top)}</p>{shortDate(top.at) && <p className="lt-at pa-num">{shortDate(top.at)}</p>}</div>
+      <div className="lt"><p className="lt-t">{feedWords(top)}</p>{shortDate(top.at) && <p className="lt-at">{shortDate(top.at)}</p>}</div>
     </Card>
   );
 }

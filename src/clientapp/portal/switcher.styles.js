@@ -8,7 +8,7 @@ export const switcherStyles = `
   .pa-switch--plain { padding: 0 var(--v-space-2); }
   .pa-switch-btn { margin: 0; padding: 0 var(--v-space-2); border: 0; border-radius: 14px; background: transparent; font: inherit; text-align: left; cursor: pointer;
     -webkit-tap-highlight-color: transparent; transition: background var(--v-dur-fast) var(--v-ease-out), transform var(--v-dur-fast) var(--v-ease-out); }
-  .pa-switch-btn:hover, .pa-switch-btn[aria-expanded='true'] { background: var(--v-surface-2); }
+  .pa-switch-btn:hover:not([aria-expanded='true']) { background: var(--v-surface-2); }
   .pa-switch-btn:active { transform: scale(0.98); }
   .pa-switch-btn:focus-visible { outline: 2px solid var(--v-border-focus); outline-offset: 2px; }
   .pa-switch .pa-badge { border-radius: 8px; }
@@ -29,7 +29,7 @@ export const switcherStyles = `
   .pa-switch-iname { flex: 1 1 auto; min-width: 0; font-size: var(--v-text-md); line-height: var(--v-lh-md); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .pa-switch-n { flex: 0 0 auto; color: var(--v-text-2); font-weight: var(--v-weight-semibold); font-variant-numeric: tabular-nums slashed-zero; text-align: right; }
   .pa-switch-check { flex: 0 0 auto; width: 18px; height: 18px; display: inline-grid; place-items: center; color: var(--v-text); }
-  .v-pop.pa-switch-pop { padding: var(--v-space-2) 0; border-radius: 20px; background: var(--v-surface-2); border: 1px solid var(--v-border-strong); box-shadow: none; }
+  .v-pop.pa-switch-pop { padding: var(--v-space-2) 0; border-radius: 20px; background: var(--v-surface-2); border: 1px solid var(--v-border-strong); box-shadow: none; margin-top: -2px; } /* 4px under the switcher, not the kit's 6 */
   .v-pop.pa-switch-pop .pa-switch-item { border-radius: 0; } /* the rows run the menu's width, as the picture: their own 12px is the inset */
   .v-sheet.pa-switch-sheet .pa-switch-item:hover { background: var(--v-surface-2); }
   /* In the sheet the tiles sit on the title's edge: the rows' own padding is pulled back. */
@@ -99,6 +99,6 @@ export const switcherStyles = `
     .pa-side[data-side-state='rail'] .pa-side-n { position: absolute; top: 0; right: 0; min-width: 18px; height: 18px; padding: 0 var(--v-space-1); box-sizing: border-box; border-radius: var(--v-radius-pill);
       background: var(--v-red); color: var(--v-text-on-red); font-size: var(--v-text-xs); line-height: 18px; font-weight: var(--v-weight-bold); text-align: center; }
     .pa-side[data-side-state='rail'] .pa-side-foot { justify-items: center; }
-    .pa-side[data-side-state='rail'] .pa-side-foot .pa-side-msg { width: 100%; border-radius: 14px; }
+    .pa-side[data-side-state='rail'] .pa-side-foot .pa-side-msg { --v-icon-md: 14px; width: 100%; border-radius: 14px; }
   }
 `;

@@ -442,8 +442,10 @@ async function run(args) {
 }
 class NotHere extends Error {}
 
-/* A step: { role, name } taps it, { type, text } fills the field with that label, { scroll } moves the page. A finger's tap: it must be reachable. */
+/* A step: { role, name } taps it, { type, text } fills the field with that label, { scroll } moves the page, { left } waits for a message to leave by itself (it
+ * stays five seconds, and a picture taken at its last moment has it one time and not the next). A finger's tap: it must be reachable. */
 async function step(page, t) {
+  if (t.left) { const till = performance.now() + 9000; while (await page.evaluate(w => document.body.innerText.includes(w), t.left)) { if (performance.now() > till) throw new NotHere(`"${t.left}" never leaves`); await page.waitForTimeout(100); } return; }
   if (t.scroll !== undefined) { await page.evaluate(async n => { const m = document.querySelector('main'); let e = null; for (let p = m && m.parentElement; p && p !== document.body; p = p.parentElement) if (/auto|scroll/.test(getComputedStyle(p).overflowY)) { e = p; break; } e = e || document.scrollingElement; for (let i = 0; i < 12; i++) { const to = Math.min(n === 'end' ? Infinity : n, e.scrollHeight - e.clientHeight); if (i > 1 && Math.abs(e.scrollTop - to) < 1.5) break; e.scrollTo({ top: to, behavior: 'instant' }); await new Promise(r => { requestAnimationFrame(() => requestAnimationFrame(r)); }); } /* a page with smooth scrolling is not caught on its way, and one that grows as it goes is followed to its end */ }, t.scroll); return; }
   /* The walkthrough takes no tap for 400ms after each of its steps (useTour.js, 5), so a second tap of a double tap does nothing: nobody taps that fast. */
   if (!t.type && await page.evaluate(() => !!document.querySelector('[data-tour="bar"]'))) await page.waitForTimeout(450);

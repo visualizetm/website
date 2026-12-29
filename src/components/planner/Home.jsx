@@ -2,7 +2,7 @@ import ChevronRight from '@untitled-ui/icons-react/build/esm/ChevronRight';
 import { COPY } from '../../shared/copy';
 import { Empty, FlatRow } from './parts';
 import { DayRows, dayWhat } from './Plan';
-import { weekDots, dayTone, readyToPost, rowWhen, shortTitle, shortDate, itemsOn, weekSpan } from '../../lib/plannerView';
+import { weekDots, dayTone, readyToPost, rowWhen, rowTitle, shortDate, itemsOn, weekSpan } from '../../lib/plannerView';
 
 /* The top of a client's posts (Planner v2's Home; Less Clutter; portal next, milestone 3), in this order: one filled Review button
  * while anything waits, Ready to post (approved posts due today or next, three at most, each with Post it), This week (seven days, a
@@ -23,7 +23,7 @@ export function ReadyToPost({ items, today, onOpen }) {
       <h2 className="pl-sec-h" id="pl-ready-h">{H.readyTitle}</h2>
       <ul className="pl-flat">
         {ready.map(item => (
-          <FlatRow key={item.id} item={item} title={shortTitle(item)} when={rowWhen(item, today)} tone="green" onOpen={onOpen} label={`${H.postIt}: ${shortTitle(item)}, ${rowWhen(item, today)}`}
+          <FlatRow key={item.id} item={item} title={rowTitle(item)} when={rowWhen(item, today)} tone="green" onOpen={onOpen} label={`${H.postIt}: ${rowTitle(item)}, ${rowWhen(item, today)}`}
             end={<span className="pl-frow-end pl-postit-chip" aria-hidden="true">{H.postIt}<ChevronRight width={16} height={16} /></span>} />
         ))}
       </ul>

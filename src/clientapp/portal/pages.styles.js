@@ -76,7 +76,7 @@ export const pagesStyles = `
   .pa-root .pa-pg .is-late { color: var(--v-status-danger-text); }
   @media (min-width: 1024px) {
     .pa-stack.pa-pg--full { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
-    .pa-pg--full > .pa-tip { grid-column: 1 / -1; }
+    .pa-pg--full > .pa-tip, .pa-pg--full > .pa-endline { grid-column: 1 / -1; } /* the last line is under both columns, never a place in one */
   }
   .pa-lead { margin: 0; color: var(--v-text-2); font-size: var(--v-text-md); line-height: var(--v-lh-md); text-wrap: pretty; }
   .pa-say { margin: 0; color: var(--v-text); font-size: var(--v-text-md); line-height: var(--v-lh-md); overflow-wrap: anywhere; }
@@ -92,7 +92,7 @@ export const pagesStyles = `
   .pa-fold-title { margin: 0; }
   .pa-fold-words { padding-top: var(--v-space-3); }
   /* The small underlined button under a list. */
-  .pa-qlink { justify-self: start; min-height: var(--v-tap); padding: 0; border: 0; background: transparent; color: var(--v-text-2); font: inherit; font-size: var(--v-text-sm); line-height: var(--v-lh-sm);
+  .pa-qlink { justify-self: start; min-height: var(--v-tap); padding: 0; border: 0; background: transparent; color: var(--v-text-2); font: inherit; font-size: var(--v-text-sm); line-height: normal;
     font-weight: var(--v-weight-semibold); text-align: left; text-decoration: underline; text-decoration-color: var(--v-border-strong); text-underline-offset: 4px; cursor: pointer; }
   .pa-qlink:hover { color: var(--v-text); }
   .pa-qlink:focus-visible { outline: 2px solid var(--v-border-focus); outline-offset: 2px; border-radius: var(--v-radius-sm); }
@@ -105,7 +105,7 @@ export const pagesStyles = `
   .pa-cu-t { margin: 0; font-size: var(--v-text-xl); line-height: var(--v-lh-xl); letter-spacing: var(--v-ls-xl); font-weight: var(--v-weight-bold); text-wrap: balance; }
   .pa-cu .pa-line { margin-top: var(--v-space-1); }
   .pa-root .pa-tallrow { min-height: 60px; }
-  .pa-endline { text-align: center; }
+  .pa-endline, .pa-made { text-align: center; text-wrap: balance; font-size: var(--v-text-xs); line-height: var(--v-lh-xs); } /* the line that closes a page: on one line on a phone, never a word alone */
   .pa-root .fm-reqs .fm-reply-send { justify-self: stretch; width: 100%; }
 
   /* You: who they are, then the rows. A screen with its own head says what it asks, large. */
@@ -115,7 +115,7 @@ export const pagesStyles = `
   .pa-shead { display: grid; gap: var(--v-space-2); }
   .pa-shead-t { margin: 0; color: var(--v-text); font-size: var(--v-text-2xl); line-height: var(--v-lh-2xl); letter-spacing: var(--v-ls-2xl); font-weight: var(--v-weight-bold); text-wrap: balance; overflow-wrap: anywhere; }
   .pa-a2hs { padding: 0 0 var(--v-space-3) calc(36px + var(--v-space-3)); }
-  .pa-made { margin-top: var(--v-space-6); text-align: center; font-size: var(--v-text-xs); line-height: var(--v-lh-xs); }
+  .pa-made { margin-top: var(--v-space-6); }
   /* Alerts: this phone's switch, then the three under their heading, a hairline over each. */
   .pa-tell-no { display: grid; gap: var(--v-space-1); }
   .pa-tell-skel { display: grid; gap: var(--v-space-3); }

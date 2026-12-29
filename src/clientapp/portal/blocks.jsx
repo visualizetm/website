@@ -414,7 +414,7 @@ function BusinessesBlock({ b }) {
               <Card className="pa-biz" data-biz={x.id}>
                 <button type="button" className="pa-biz-btn v-stretch" onClick={() => goApp(`/b/${x.id}`)} aria-label={B.bizOpen(x.look.short)} aria-describedby={`${hid}-${x.id}`} />
                 <BizBadge look={x.look} size={40} />
-                <span className="pa-arrow-dot pa-biz-go" aria-hidden="true"><Icon icon="ArrowRight" size={18} /></span>
+                <span className="pa-arrow-dot pa-biz-go" aria-hidden="true"><Icon icon="ArrowRight" size={16} /></span>
                 <span className="pa-row-text"><span className="pa-biz-title">{x.look.short}</span>{line && <span className="pa-row-line">{line}</span>}</span>
                 <span className={`pa-bizpill ${x.needsCount > 0 ? 'is-needs' : 'is-set'}`} id={`${hid}-${x.id}`}>{pill}</span>
               </Card>

@@ -8,7 +8,8 @@
  *   at        the address inside the client app ('/' is /app here). Opening it has to stay there, or the screen is "not built yet".
  *   taps      tap(name) a button or a link by the name a screen reader hears (all of it, else how it starts); tick(name) a box;
  *             pick(name) one of several; type(label, text) into the field with that label; bottom the end of the page; down(n)
- *             n pixels. The first one that is not there makes the screen "not built yet", with the name of what is missing.
+ *             n pixels; left(words) waits until a message has left by itself. The first one that is not there makes the screen
+ *             "not built yet", with the name of what is missing.
  *   from      starts where another screen ended (its key), in the same page when it was just measured. A walk is one visit.
  *   account   damian or sharon (scripts/portal-accounts.mjs)
  *   serve     what scripts/portal-serve.mjs is asked for: tour false (they never saw the walkthrough), delay [[ms, /which/]],
@@ -27,7 +28,7 @@
 import { ACCOUNTS } from './portal-accounts.mjs';
 
 const tap = (name) => ({ role: 'button|link|menuitem|menuitemradio|tab', name }); const tick = (name) => ({ role: 'checkbox', name }); const pick = (name) => ({ role: 'radio|button|menuitemradio', name });
-const type = (label, text) => ({ type: label, text }); const down = (n) => ({ scroll: n }); const bottom = { scroll: 'end' };
+const type = (label, text) => ({ type: label, text }); const left = (words) => ({ left: words }); const down = (n) => ({ scroll: n }); const bottom = { scroll: 'end' };
 const screen = (folder, width) => (id, milestone, at, taps = [], more = {}) => ({ id, key: `${folder}/${id}`, pic: `${folder}/${id}.png`, width, account: 'damian', at, taps, milestone, ...more });
 const phone = screen('phone', 390); const computer = screen('computer', 1440);
 const { damian, sharon } = ACCOUNTS; const P4 = `/posts/${damian.lead.slice(0, 2)}${(0xa4).toString(16).padStart(22, '0')}`; const TRUCKS = `/b/${sharon.linked}`;
@@ -86,7 +87,7 @@ export const SCREENS = [
   phone('state-approve-confirm', 4, '/needs', [tap('Approve your business card'), tap('Approve')]),
   phone('3e-Questions', 4, `/forms/${damian.form}`),
   phone('3e-Questions-scrolled', 4, `/forms/${damian.form}`, [bottom], { from: 'phone/3e-Questions', sameAs: 'phone/3e-Questions' }),
-  phone('3f-Finished', 4, '/', [tap('Pay $200'), tap('Pay with card or Apple Pay'), tap('Close'), tap('4 more things'), tick('Pick a photo for the About page'), tap('Back')], { serve: { data: paidLater } }), // the card's page opens in its own tab; the read that says it landed opens Done (decision 65)
+  phone('3f-Finished', 4, '/', [tap('Pay $200'), tap('Pay with card or Apple Pay'), tap('Close'), tap('4 more things'), tick('Pick a photo for the About page'), tap('Back'), left('Done: Pick a photo')], { serve: { data: paidLater } }), // the card's page opens in its own tab; the read that says it landed opens Done (decision 65)
   phone('3g-CaughtUp', 4, '/', [], { serve: { data: nothingWaiting }, wait: "You're all caught up" }),
   phone('5f-Message', 4, '/', [tap('Message Rob')]),
   phone('6a-TwoBusinesses', 4, '/', [], { account: 'sharon' }),
@@ -98,7 +99,7 @@ export const SCREENS = [
 
   /* Posts (milestone 3). */
   phone('4a-Posts', 3, '/posts'),
-  phone('state-posts-views-sheet', 3, '/posts', [down(368), tap('Other views')], { from: 'phone/4a-Posts' }), // scrolled to it first: a tap that scrolls by itself leaves the page gliding under the picture
+  phone('state-posts-views-sheet', 3, '/posts', [down(342), tap('Other views')], { from: 'phone/4a-Posts' }), // scrolled to it first: a tap that scrolls by itself leaves the page gliding under the picture
   phone('4a-Posts-scrolled', 3, '/posts', [bottom], { sameAs: 'phone/4a-Posts' }),
   phone('state-posts-month-scrolled', 3, '/posts', [tap('Other views'), pick('Month'), bottom]),
   phone('4e-Idea', 3, '/posts', [tap('Suggest an idea')]),
@@ -149,7 +150,7 @@ export const SCREENS = [
   phone('walk-11-post-change-sheet', 7, '/', [tap('Ask for a change'), pick('The words')], { serve: first, from: 'phone/walk-10-post-change' }),
   phone('walk-12-post-learned', 7, '/', [tap('Send to Rob')], { serve: first, from: 'phone/walk-11-post-change-sheet' }),
   phone('walk-13-idea', 7, '/', [tap('Next step'), down(260)], { serve: first, from: 'phone/walk-12-post-learned' }),
-  phone('walk-14-idea-sheet', 7, '/', [tap('Suggest an idea'), type('Your idea', 'A before and after'), down(190)], { serve: first, from: 'phone/walk-13-idea' }),
+  phone('walk-14-idea-sheet', 7, '/', [tap('Suggest an idea'), type('Your idea', 'A before and after'), down(192)], { serve: first, from: 'phone/walk-13-idea' }),
   phone('walk-15-idea-learned', 7, '/', [tap('Send to Rob'), down(192)], { serve: first, from: 'phone/walk-14-idea-sheet' }),
   phone('walk-16-money', 7, '/', [tap('Next step')], { serve: first, from: 'phone/walk-15-idea-learned' }),
   phone('walk-17-files-learned', 7, '/', [tap('Files')], { serve: first, from: 'phone/walk-16-money' }),
@@ -158,7 +159,7 @@ export const SCREENS = [
   phone('walk-20-message-learned', 7, '/', [tap('Send')], { serve: first, from: 'phone/walk-19-message-sheet' }),
   phone('walk-21-all-set', 7, '/', [tap('Finish')], { serve: first, from: 'phone/walk-20-message-learned' }),
   phone('1e-AllSet', 7, '/', [], { serve: first, from: 'phone/walk-21-all-set', sameAs: 'phone/walk-21-all-set' }),
-  phone('walk-skip-confirm', 7, '/', [down(252), tap('Skip the walkthrough')], { serve: first, from: 'phone/1c-Walk' }),
+  phone('walk-skip-confirm', 7, '/', [down(254), tap('Skip the walkthrough')], { serve: first, from: 'phone/1c-Walk' }),
 
   /* On a computer (milestone 8). */
   computer('1a-Computer', 8, '/'),
@@ -174,7 +175,7 @@ export const SCREENS = [
   computer('state-built-page', 8, TRUCKS, [], { account: 'sharon' }),
   computer('2a-ComputerFirst', 8, '/', [], { serve: first, wait: 'Show me around' }),
   computer('walk-1-needs', 8, '/', [tap('Show me around')], { serve: first, from: 'computer/2a-ComputerFirst' }),
-  computer('walk-2-tasks', 8, '/', [tap('Open it'), tap('Got it'), tap('Next step')], { serve: first, from: 'computer/walk-1-needs' }),
+  computer('walk-2-tasks', 8, '/', [tap('Open it'), tap('Got it'), tap('Next step'), down(2)], { serve: first, from: 'computer/walk-1-needs' }),
   computer('walk-3-sheet', 8, '/', [tap('Add a task'), type('What needs doing?', 'Send Rob my logo')], { serve: first, from: 'computer/walk-2-tasks' }),
   computer('walk-4-post', 8, '/', [tap('Add task'), tick('Send Rob my logo'), tap('Next step')], { serve: first, from: 'computer/walk-3-sheet' }),
 ];
@@ -200,8 +201,9 @@ const homeOf = [
   { screen: ['3b-Needs', ...ON_TASKS], part: /Payment 3 of 6 is due today|Approve your business card|Send me the photos|Your tasks|1 left|Your own list|Pick a photo|Due Wed, Dec 30|Tell the crew|Add a task/, kind: 'box', why: SENT, note: 'higher by the two lines that are not sent' },
   { screen: '3d-Approve', part: /^"Check the name and number/, kind: 'missing', why: SENT, note: 'what happens after a yes is not sent (decision 74)' },
   { screen: '3d-Approve', part: /after "Check the name and number|"Front"|"Back"/, kind: 'box', why: SENT, note: 'higher by that line' },
-  { screen: 'state-latest-from-me', part: /I finished your logo files|I got your payment of \$100|I started your website|Nov 28|is delivered|for your OK|You approved your logo|Dec 11/, kind: ['missing', 'extra'], why: SENT, note: 'five lines are sent, newest first; files have no day of their own, so older lines are the ones left out' },
-  { screen: 'state-latest-from-me', part: /I put 3 new posts up|You approved the home page design|Dec (15|18)/, kind: ['words', 'box'], why: SENT, note: POSTS_UP },
+  { screen: 'state-latest-from-me', part: /I finished your logo files|I got your payment of \$100|I started your website|Nov 28|is delivered|for your OK|You approved your logo|Dec 11/, kind: ['missing', 'extra'], why: SENT, note: 'five lines are sent, newest first; files have no day of their own (a delivery is said by its project\'s name) and a Site Care payment is not among the updates, so older lines are the ones that differ' },
+  { screen: 'state-latest-from-me', part: /I put 3 new posts up|Dec (15|18)/, kind: ['words', 'box'], why: SENT, note: POSTS_UP },
+  { screen: 'state-latest-from-me', part: /You approved the home page design/, kind: ['words', 'box'], why: STAYS, note: 'an update says a thing by the name its ask gave it, "Approve your home page design" (feedWords)' },
 ];
 
 /* THE DIFFERENCES THAT ARE ALLOWED, printed on every run. One line each:
@@ -228,7 +230,7 @@ const builtOf = [
 ];
 const postsOf = [
   /* Posts. A post has no title of its own, so its first words stand in for one; the row under them says them too. */
-  { screen: ['4a', 'state-posts-month', '4d', '1b-ComputerPosts', ...ON_POSTS], part: /Before and after, same truck|Saturday slots are open|60 seconds on the black truck|Salt season is here/, kind: ['words', 'box'], why: 'the server does not send it', note: 'a post has no title: the first words of its caption are its name' },
+  { screen: ['4a', 'state-posts-month', '4d', '1b-ComputerPosts', ...ON_POSTS], part: /Before and after, same truck|Saturday slots are open|60 seconds on the black truck|Salt season is here/, kind: ['words', 'box'], why: 'the server does not send it', note: 'a post has no title: the first line of its caption is its name, cut where the row ends' },
   { screen: ['4a', 'state-posts-month', '1b-ComputerPosts', ...ON_POSTS], part: /^"(7|2|3 need your yes|3 approved)"$|^mark in "December 2026"$/, kind: ['words', 'box'], why: 'behavior that had to stay', note: 'the calendar counts the month it shows, as today; the picture counts every month' },
   { screen: ['4b', 'state-review', ...ON_POST], part: '"From Rob"', kind: ['words', 'box'], why: 'behavior that had to stay', note: 'SPEC 1d and row J2 of the decisions: one name, From me' },
   { screen: ['4b', 'state-review', ...ON_POST], part: /^"(Happy with this one\?|Is this one good to go\?|Pretend something is off here\.)"$/, kind: 'box', why: 'behavior that had to stay', note: 'it follows From me on the same line' },
@@ -246,7 +248,7 @@ const pagesOf = [
   { screen: ['5a', 'state-project'], part: /^box "(Where we are|What happens next)"$/, kind: 'box', why: NOT_SENT, note: 'one line of words, not two' },
   { screen: '5a', part: /"(Your requests|Make the logo bigger|Your feedback, Dec 26|I need more info|I asked:|Bigger on phones only, or on computers too\?|Your answer|Send my answer|Make the tagline shorter|Done|What you get|3 of 6 done|Logo, full color|Logo, one color|Home page|Services page|Contact page|Launch|Your website|northsidedetailing\.example|Visit site|Request a change|Things you approved( 2)?|2)"$/, kind: 'box', why: NOT_SENT, note: 'the 24px above' },
   /* Money. Site Care's months are on a retainer project, which the invoices card leaves out, so the list is four rows, not five of seven. */
-  { screen: ['5b', 'state-money', 'walk-16'], part: /"(Paid|Site Care, (December|November)|Dec 15|Nov 15|\$100|Payment 2 of 6|Show all 7)"$/, kind: 'missing', why: NOT_SENT, note: "Site Care's months" },
+  { screen: ['5b', 'state-money', 'walk-16'], part: /"(Paid|Site Care, (December|November)|Dec 15|Nov 15|\$100|Payment 2 of 6|Show all 7)"$/, kind: 'missing', why: NOT_SENT, note: "Site Care's months; without them the list is under six rows, so nothing is behind Show all" },
   { screen: ['5b', 'state-money', 'walk-16'], part: /"(Business cards, 250|Oct 9|\$35)"$/, kind: 'extra', why: NOT_SENT, note: "the fifth place in the picture is behind Site Care's months" },
   { screen: ['5b', 'state-money', 'walk-16'], part: '$480 paid of $1,280. $800 left, due before launch.', kind: 'extra', why: STAYS, note: 'decision 36: the one place the whole amount is said' },
   { screen: ['5b', 'state-money', 'walk-16'], part: 'Your website files unlock after the last payment.', kind: ['words', 'box'], why: NOT_SENT, note: "the plan card's own line has no project in it, and it fits on one line" },
@@ -257,12 +259,12 @@ const pagesOf = [
   { screen: ['5c', 'state-files', 'walk-17'], part: /"(Social post templates|Brand guide|Added Dec (22|18|11))"$/, kind: ['words', 'icon', 'box'], why: NOT_SENT, note: 'only a document has the day it was added: the logo is first, with its folder for a day, and the newest after it are documents' },
   { screen: ['5c', 'state-files', 'walk-17'], part: /"(Social posts( 2)?|2)"$/, kind: 'missing', why: NOT_SENT, note: 'no such folder' },
   { screen: ['5c', 'state-files', 'walk-17'], part: /^"5"$/, kind: 'words', why: NOT_SENT, note: 'Brand kit holds the two files of Social posts' },
-  { screen: ['5c', 'state-files', 'walk-17'], part: 'Everything is yours. Keep a copy somewhere safe.', kind: 'extra', why: STAYS, note: 'line L4 of the decisions: the last line on Files' },
+  { screen: ['5c', 'state-files', 'walk-17'], part: 'Everything is yours. Keep a copy somewhere safe.', kind: 'extra', why: STAYS, note: 'line L4 of the decisions: the last line on Files, under both columns on a computer' },
   { screen: ['5c', 'state-files', 'walk-17'], part: /"(Brand kit|(Print files|Documents)( [23])?|[23]|Everything in one folder( Opens your Google Drive)?|Opens your Google Drive)"$/, kind: 'box', why: NOT_SENT, note: 'one folder fewer above' },
   { screen: 'state-files-folder-open', part: '"PNG and SVG"', kind: 'missing', why: NOT_SENT, note: 'a file is one link, with no type' },
   { screen: 'state-files-folder-open', part: '"Logo, full color"', kind: 'box', why: NOT_SENT, note: 'its name alone in the row, without that second line under it' },
   { screen: 'state-files-folder-open', part: /^"(Your blue|Your dark|Brand color)"$/, kind: ['missing', 'extra'], why: NOT_SENT, note: 'a brand color is a plain hex with no name' },
-  { screen: 'state-files-folder-open', part: /"(Post templates|Profile picture|Open)"$/, kind: 'extra', why: NOT_SENT, note: 'the two files of Social posts, in Brand kit' },
+  { screen: 'state-files-folder-open', part: /"(Social post templates|Profile picture|Open)"$/, kind: 'extra', why: NOT_SENT, note: 'the two files of Social posts, in Brand kit' },
   { screen: 'state-files-folder-open', part: /"(Logo, one color|Open|Copy|#1D4ED8|#0B1020|Inter|Your font)"$/, kind: 'box', why: NOT_SENT, note: 'a row without its type, and the two more files' },
   /* You. */
   { screen: '5d', part: /"(Book a call( Thu, Dec 31 at 3:00 PM)?|Thu, Dec 31 at 3:00 PM)"$/, kind: 'extra', why: STAYS, note: 'decision 29: the call keeps a row on You' },
@@ -277,7 +279,7 @@ const openOf = [
   { screen: ['2a-Morning', '2b-Afternoon', '2c-Evening'], part: /^(button|picture in) "Good (morning|afternoon|evening), Damian 5 things need you\."$|^icon in the cover$/, kind: ['missing', 'extra'], why: STAYS, note: "the welcome is the page's own first markup, there before any button could work: a tap, a key or a scroll anywhere skips it, and its mark is drawn in the page so it waits for no file; pixel for pixel the same" },
   { screen: ['2e-Loading', '2f-Failed'], part: /^picture in the top$|^"ND"$|^box in the top$/, kind: ['missing', 'extra', 'padding'], why: STAYS, note: 'before the portal answers the badge has their initials and color: a phone never keeps a link, and the logo is one' },
   { screen: ['2e-Loading', '2f-Failed'], part: /^(box )?"3"$/, kind: 'missing', why: STAYS, note: 'nor a count: how many posts wait is known when the portal answers' },
-  { screen: '1b-Code', part: /^the page$|"(Set your code|Pick four digits you will remember\. This is how you get in\.|YOUR CODE|Your code|Next)"$/, kind: ['start', 'missing', 'extra'], why: STAYS, note: 'the code is a page of its own, with no app under it to cover: the same card, 17px lower, because the last line in the picture is about the demo; the box is lit, the cursor is in it' },
+  { screen: '1b-Code', part: /^the page$|"(Set your code|Pick four digits you will remember\. This is how you get in\.|YOUR CODE|Your code|Next)"$/, kind: ['start', 'missing', 'extra'], why: STAYS, note: 'the code is a page of its own, with no app under it to cover: the same card, 18px lower as one piece, because the last line in the picture is about the demo; the box is lit, the cursor is in it' },
 ];
 /* The walkthrough (milestone 7). What it stands on is in the lines above; these are its own. */
 const DRAWN = 'SPEC 9: a practice post is a neutral shape made from the tokens, so it is drawn on the page and no file is behind it; the same shape in the same place';

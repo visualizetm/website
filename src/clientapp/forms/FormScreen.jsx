@@ -85,7 +85,7 @@ function FormBody({ load, readOnly, preview = false, standalone, done, onSent = 
         </div>
         {resend && !readOnly && <p className="pa-line" data-forms="sent-line">{A.sentLine}</p>}
         {form.intro && <p className="pa-line">{form.intro}</p>}
-        {!readOnly && count.total > 0 && <ProgressBar className="fm-bar" size="sm" tone="progress" value={(count.answered / count.total) * 100} label={progress} />}
+        {!readOnly && count.total > 0 && <ProgressBar className="fm-bar" size="sm" tone="progress" value={Math.round((count.answered / count.total) * 100)} label={progress} />}
         {(pill || (change && view.round?.line)) && (
           <div className="fm-meta">
             {pill && <Pill tone={due.tone} label={due.label} icon="Calendar" size="sm" />}

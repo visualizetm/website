@@ -65,8 +65,8 @@ export const plannerStyles = `
   .pl-media-empty { display: flex; flex-direction: column; align-items: center; gap: var(--v-space-2); padding: var(--v-space-3); color: var(--v-text-2); text-align: center; }
   .pl-media-text { font-size: var(--v-text-sm); line-height: var(--v-lh-sm); }
   .pl-shape { background: var(--v-surface-2); }
-  .pl-shape svg { display: block; width: 100%; height: 100%; fill: var(--v-border); }
-  .pl-shape-line { fill: var(--v-border-strong); }
+  .pl-shape svg { display: block; width: 100%; height: 100%; fill: color-mix(in srgb, var(--v-text) 7%, var(--v-surface-2)); }
+  .pl-shape-line { fill: color-mix(in srgb, var(--v-text) 11%, var(--v-surface-2)); } /* only a little lighter than the shape over it */
   .pl-media-play { position: absolute; right: var(--v-space-1); top: var(--v-space-1); display: inline-flex; padding: var(--v-space-1); border-radius: var(--v-radius-pill); background: var(--v-overlay); color: var(--v-text); }
   /* Carousel posts (carousel job): the cover's stack and count on a thumbnail, and the carousel itself on native scroll snap. */
   .pl-media-stack { position: absolute; right: var(--v-space-1); top: var(--v-space-1); display: inline-flex; align-items: center; gap: 2px; padding: 2px var(--v-space-1); border-radius: var(--v-radius-pill); background: var(--v-overlay); color: var(--v-text); font-size: var(--v-text-xs); font-weight: var(--v-weight-semibold); line-height: 1.2; }
@@ -120,7 +120,7 @@ export const plannerStyles = `
   .pl-textbox { padding: var(--v-space-3); border: 1px solid var(--v-border); border-radius: var(--v-radius-md); background: var(--v-surface-2); }
   .pl-textbox:focus-within { border-color: var(--v-border-focus); box-shadow: 0 0 0 3px var(--v-red-soft); }
   .pl-textarea { display: block; box-sizing: border-box; width: 100%; padding: 0; border: 0; border-radius: 0; background: none; color: var(--v-text); font-family: var(--v-font-body); font-size: var(--v-text-md); line-height: var(--v-lh-md); }
-  .pl-textarea { resize: none; }
+  .pl-textarea { resize: vertical; }
   .pl-textarea:focus { outline: 0; }
   .pl-textarea::placeholder { color: var(--v-text-3); }
   .pl-formerr { margin: 0; color: var(--v-status-danger-text); font-size: var(--v-text-sm); line-height: var(--v-lh-sm); }

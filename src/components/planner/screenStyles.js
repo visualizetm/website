@@ -54,6 +54,7 @@ export const screenStyles = `
   .pl-step-btn:disabled { cursor: default; }
   .pl-step-btn:disabled .pl-step-title, .pl-step.is-done .pl-step-title { color: var(--v-text-2); }
   .pl-step-n { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 32px; height: 32px; border-radius: 50%; background: var(--v-surface-3); color: var(--v-text); font-weight: var(--v-weight-bold); font-size: var(--v-text-sm); }
+  .pl-step-n:not(.is-done) { padding-top: 1px; box-sizing: border-box; } /* the number's own line is an odd height: this keeps all four on the same pixel */
   .pl-step-n.is-done { background: var(--v-status-booked-soft); color: var(--v-status-booked-text); }
   .pl-step-text { display: flex; flex-direction: column; min-width: 0; }
   .pl-step-title { font-weight: var(--v-weight-bold); font-size: var(--v-text-md); line-height: var(--v-lh-md); }
