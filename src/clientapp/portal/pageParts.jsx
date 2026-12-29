@@ -90,8 +90,8 @@ export function HomeScreenRow({ as: As = 'li' }) {
 
 /** Sign out, the quiet full width button at the foot of You and of Settings. Rob's preview shows its toast and signs no one out. */
 export function SignOut() {
-  const { inert, onSignedOut } = usePortal();
+  const { inert, onSignedOut, toast } = usePortal();
   const [busy, setBusy] = useState(false);
-  const go = async () => { if (inert) { inert('signOut'); return; } setBusy(true); const out = await signOut(); setBusy(false); if (out) onSignedOut?.(); };
+  const go = async () => { if (inert) { inert('signOut'); return; } setBusy(true); const out = await signOut('/api/portal', toast.error); setBusy(false); if (out) onSignedOut?.(); };
   return <Button variant="ghost" full onClick={go} loading={busy} data-action="sign-out">{busy ? P.signingOut : P.signOut}</Button>;
 }

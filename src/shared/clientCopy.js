@@ -104,7 +104,7 @@ export const CLIENT_COPY = {
       you: 'You', call: 'Book a call', callAsked: (when) => `You asked for ${when}`,
       alerts: 'Alerts', on: 'On', off: 'Off',
       prints: 'Order more prints', printKinds: [['card', 'Cards'], ['sticker', 'Stickers'], ['vinyl', 'Vinyl']], refer: 'Refer someone', review: 'Leave a review', google: 'Your Google reviews', googleLine: 'Open on Google', fromMe: 'From me', again: 'Show me around again',
-      settings: 'Settings', settingsLine: 'Your code, this phone', signOut: 'Sign out', signingOut: 'Signing out', who: (name) => (name ? `Signed in as ${name}` : 'Signed in'), made: 'Made by Visualize.',
+      settings: 'Settings', settingsLine: 'Your code, this phone', signOut: 'Sign out', signingOut: 'Signing out', stillIn: "You're still signed in. Check your connection, then tap Sign out again.", who: (name) => (name ? `Signed in as ${name}` : 'Signed in'), made: 'Made by Visualize.',
       /* Alerts */
       pings: 'Pings on this phone', pingsLine: 'I ping you when I need something or your files are ready.',
       pingsIos: 'First, add this app to your Home Screen. Tap Share, then Add to Home Screen. Open it from there and turn pings on here.',

@@ -66,7 +66,7 @@ function FormBody({ load, readOnly, preview = false, standalone, done, onSent = 
   /* The kit's EmptyState takes { label, onClick }: the closed card used to pass a Button element, which drew an empty button. */
   else if (status === 'gone') body = <Card className="pa-sec" data-forms="closed"><EmptyState size="sm" icon="ClipboardCheck" title={FC.closed.title} description={FC.closed.lead} action={done.home && !readOnly ? { label: FC.closed.home, onClick: done.home } : null} /></Card>;
   else if (status === 'elsewhere') {
-    const leave = async () => { if (leaving) return; if (preview) { done.inert?.('signOut'); return; } setLeaving(true); if (await signOut()) done.signOut(); else setLeaving(false); };
+    const leave = async () => { if (leaving) return; if (preview) { done.inert?.('signOut'); return; } setLeaving(true); if (await signOut('/api/portal', done.tell)) done.signOut(); else setLeaving(false); };
     const live = done.home && !readOnly;
     body = (
       <Card className="pa-sec" data-forms="wrong-account">
@@ -126,11 +126,11 @@ function FormBody({ load, readOnly, preview = false, standalone, done, onSent = 
 /** In the portal: the door's form_get { id }, and its writes. In Rob's preview the form comes from the admin read (`part=form`),
  *  always fresh, and every write goes through the portal's post (the preview toast, nothing sent). */
 function PortalForm({ id, portal }) {
-  const { api, post, reload, client, onSignedOut, readOnly: preview, inert } = portal;
+  const { api, post, reload, client, onSignedOut, toast, readOnly: preview, inert } = portal;
   const goHome = useGoHome();
   const [sent, setSent] = useState(null); // the door's line, once the form is in
   const load = useCallback(() => (preview ? previewGet(previewPartUrl(api, 'form', { form: id })) : post({ action: 'form_get', id })), [preview, api, post, id]);
-  const done = useMemo(() => ({ post, home: () => { reload(); goHome(); }, refresh: reload, signOut: onSignedOut || null, inert: preview ? inert : null }), [post, goHome, reload, onSignedOut, preview, inert]);
+  const done = useMemo(() => ({ post, home: () => { reload(); goHome(); }, refresh: reload, signOut: onSignedOut || null, tell: toast.error, inert: preview ? inert : null }), [post, goHome, reload, onSignedOut, toast, preview, inert]);
   /* The portal reads the door as the Done screen lands, so Home is already up to date when they get there. */
   const onSent = useCallback((r) => { setSent(String(r.data?.line || B.thanksLine)); reload(); }, [reload]);
   if (sent !== null) return <DoneScreen title={B.thanks(client?.firstName)} line={sent} icon="Check" />;

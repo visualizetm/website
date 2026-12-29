@@ -22,8 +22,8 @@ const Line = ({ icon, title, line, note = false }) => (
 
 export default function Settings({ me, onSignedOut }) {
   const navigate = useNavigate();
-  const [busy, setBusy] = useState(false);
-  const leave = async () => { setBusy(true); const out = await signOut('/api/planner'); setBusy(false); if (out) onSignedOut(); };
+  const [busy, setBusy] = useState(false); const [said, setSaid] = useState('');
+  const leave = async () => { setBusy(true); setSaid(''); const out = await signOut('/api/planner', setSaid); setBusy(false); if (out) onSignedOut(); };
   const back = () => { if (window.history.state?.idx > 0) navigate(-1); else navigate(appPath(me?.portal ? '/you' : '/planner'), { replace: true }); };
   return (
     <main className="lay-root ca-page" data-v-type="crm" aria-label={C.title}>
@@ -38,6 +38,7 @@ export default function Settings({ me, onSignedOut }) {
           <Line icon="Bell01" title={P.pings} line={needsHomeScreenForPush() ? C.pingsIos : pushSupported() ? P.plannerPings : P.pingsNo} note />
           <Line icon="Lock01" title={P.code} line={P.codeLine} />
           <Button variant="ghost" className="ca-signout" onClick={leave} loading={busy}>{busy ? P.signingOut : P.signOut}</Button>
+          {said && <p className="ca-who" role="alert">{said}</p>}
           <p className="ca-made">{P.made}</p>
         </Stack>
       </Reveal>

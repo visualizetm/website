@@ -473,6 +473,12 @@ console.log('\n11b. Sign out in the app: what is theirs goes with them');
   ok(did.join(', ') === '/api/planner push_off https://push.example/this-phone, /api/app/signout, /api/portal push_off https://push.example/this-phone, /api/app/signout' && gone === 2, `pings on this phone stop before the session does, at the door that holds them (${did.join(', ')})`, 'signout-pings');
   did.length = 0; slow = true; const from = Date.now(); await signOut(); const took = Date.now() - from;
   ok(did.at(-1) === '/api/app/signout' && took < 2500, `a door that does not answer about pings holds Sign out for a second at most (${took} ms)`, 'signout-pings-slow');
+  /* With no connection the door never hears it and the session is as open as it was: they are told, and they are still signed in. */
+  const words = []; const online = globalThis.fetch; globalThis.fetch = async (url) => { did.push(url); throw new TypeError('Failed to fetch'); };
+  did.length = 0; sub = null; slow = false; const offline = await signOut('/api/portal', (w) => words.push(w));
+  globalThis.fetch = async () => ({ ok: false, status: 500, json: async () => ({}) }); const down = await signOut('/api/portal', (w) => words.push(w)); globalThis.fetch = online;
+  ok(offline === false && down === false && did.join() === '/api/app/signout' && words.length === 2 && words.every(w => /still signed in/.test(w)), `a sign out the door did not hear is not one: "${words[0]}"`, 'signout-offline');
+  ok(await signOut('/api/portal', (w) => words.push(w)) === true && words.length === 2, 'the next tap, back online, signs out and says nothing more', 'signout-offline');
   globalThis.setTimeout = real.setTimeout; globalThis.clearTimeout = real.clearTimeout; globalThis.fetch = real.fetch; delete globalThis.window;
   if (real.navigator) Object.defineProperty(globalThis, 'navigator', real.navigator); else delete globalThis.navigator;
 
@@ -480,6 +486,8 @@ console.log('\n11b. Sign out in the app: what is theirs goes with them');
   const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap(e => (e.isDirectory() ? walk(path.join(d, e.name)) : /\.jsx?$/.test(e.name) ? [path.join(d, e.name)] : []));
   const files = walk(path.join(repoRoot, 'src/clientapp')).map(f => [path.relative(path.join(repoRoot, 'src/clientapp'), f), fs.readFileSync(f, 'utf8')]);
   ok(files.filter(([, s]) => /appApi\.signOut\(/.test(s)).map(([f]) => f).join() === 'signOut.js', 'no screen signs out by itself: they all go through signOut.js', 'signout-one-way');
+  const ways = files.flatMap(([f, s]) => (s.match(/await signOut\([^)]*\)/g) || []).map(c => [f, c]));
+  ok(ways.length === 3 && ways.every(([, c]) => /^await signOut\('\/api\/(portal|planner)', [\w.]+\)$/.test(c)), `and each of them has somewhere to say it did not go (${ways.map(w => w.join(': ')).join('; ')})`, 'signout-offline');
   const maps = files.filter(([f, s]) => f !== 'memory.js' && /^(?:export )?(?:const|let) \w+ = new Map\(/m.test(s)).map(([f]) => f).sort();
   ok(maps.join() === 'open.js,portal/Tip.jsx,posts/usePosts.js', `every other Map the app keeps outside a screen is made by memo(), so a review and the prints they picked go too (${maps.join(', ')}: the answers asked for early, which forget() drops, which tips this visit showed, and the screens listening)`, 'forget-everything');
   ok(memo('review') === memo('review') && memo('prints') === kept, 'the prints they picked are one of those');
