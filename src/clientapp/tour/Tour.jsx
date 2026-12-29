@@ -140,7 +140,7 @@ export const tourStyles = `
   .tw-h { margin: 0; font-family: var(--v-font-display); font-size: var(--v-text-2xl); line-height: var(--v-lh-2xl); letter-spacing: var(--v-ls-2xl); font-weight: var(--v-weight-bold); color: var(--v-text); text-wrap: balance; }
   .tw-prog { display: flex; align-items: center; gap: var(--v-space-3); margin: var(--v-space-2) 0 var(--v-space-1); }
   .tw-prog .pa-segbar { flex: 1 1 auto; }
-  .tw-n { font-size: var(--v-text-sm); line-height: var(--v-lh-sm); color: var(--v-text-2); white-space: nowrap; }
+  .tw-n { font-size: var(--v-text-sm); line-height: var(--v-lh-md); color: var(--v-text-2); white-space: nowrap; }
   .tw-list { list-style: none; margin: 0; padding: 0; }
   .tw-row { display: flex; align-items: center; gap: var(--v-space-3); min-height: 48px; font-size: var(--v-text-md); line-height: var(--v-lh-md); color: var(--v-text-2); }
   .tw-row.is-now { min-height: 60px; color: var(--v-text); font-weight: var(--v-weight-semibold); }
@@ -148,7 +148,7 @@ export const tourStyles = `
   .tw-row .v-btn { flex: none; }
   .tw-t { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
   .tw-check { flex: none; width: 24px; height: 24px; box-sizing: border-box; border: 1.5px solid var(--v-border-strong); border-radius: 12px; display: inline-grid; place-items: center; }
-  .tw-row.is-now .tw-check { border: 2px solid var(--v-red); }
+  .tw-row.is-now .tw-check { border: 2px solid var(--pa-accent, var(--v-red)); }
   .tw-row.is-done .tw-check { border-color: transparent; background: var(--v-status-booked-soft); color: var(--v-status-booked-text); }
   .pa-root .tw-skip { justify-self: start; }
 
@@ -165,7 +165,7 @@ export const tourStyles = `
   @media (prefers-reduced-motion: reduce) { .tw-coach { animation: none; } }
   [data-v-motion='reduce'] .tw-coach { animation: none; }
   .tw-top { display: flex; align-items: center; justify-content: space-between; min-height: var(--v-tap); margin-right: -10px; }
-  .tw-k { margin: 0; font-size: var(--v-text-sm); line-height: var(--v-lh-sm); font-weight: var(--v-weight-semibold); color: var(--v-text-2); }
+  .tw-k { margin: 0; font-size: var(--v-text-sm); line-height: var(--v-lh-md); font-weight: var(--v-weight-semibold); color: var(--v-text-2); }
   .tw-say { margin: 0; font-size: var(--v-text-md); line-height: var(--v-lh-md); text-wrap: pretty; overflow-wrap: anywhere; }
   .tw-coach .tw-next { margin-top: var(--v-space-3); }
   /* It stands back while a sheet asks for something, and while they type on the page. */
