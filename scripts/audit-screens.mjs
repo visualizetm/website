@@ -362,18 +362,17 @@ export const SCREENS = [
     const base = { screen: 'Client portal, opening (marketing)', session: false, static: true, marketing: true, app: true, client: SAMPLE.damian, path: '/app' };
     const never = () => new Promise(() => {});
     const said = (change) => async (r) => { const a = await sampleAnswer({ as: 'damian', method: 'GET', path: '/api/portal' }); const d = JSON.parse(a.body); change(d); return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(d) }); };
-    const opens = (answer, shows, { path = '/app', hello = false, held = false } = {}) => async (p) => {
+    const opens = (answer, shows, { path = '/app', hello = false } = {}) => async (p) => {
       await p.waitForFunction(() => localStorage.getItem('vz_app_frame'), null, { timeout: 8000 });
       const read = (u) => u.pathname === '/api/portal' && !u.searchParams.get('view'); const door = (r) => (r.request().method() === 'GET' ? answer(r) : r.fallback());
       if (answer) await p.route(read, door);
       await p.evaluate((hello) => { const d = new Date(); const h = d.getHours(); if (hello) localStorage.removeItem('vz_app_part'); else localStorage.setItem('vz_app_part', `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')} ${h < 12 ? 'morning' : h < 17 ? 'afternoon' : 'evening'}`); }, hello);
       await p.goto(new URL(path, p.url()).href, { waitUntil: 'commit' });
-      if (held) await p.evaluate(async () => { for (let i = 0; i < 80; i++) { const a = document.getAnimations().find(x => x.animationName === 'vz-up'); if (a) { a.pause(); return; } await new Promise(r => setTimeout(r, 16)); } });
       await p.waitForSelector(shows, { timeout: 18000 }).catch(() => {});
       if (answer) await p.unroute(read, door);
     };
     return [
-      { ...base, id: 'mkt-portal-open-welcome', label: 'the welcome, held still: the hello and what needs them (none under Reduce motion)', act: opens(null, '.hm .nx', { hello: true, held: true }) },
+      { ...base, id: 'mkt-portal-open-welcome', label: 'Home once the welcome has gone up: nothing of it stays over the page', act: async (p) => { await opens(null, '.hm .nx', { hello: true })(p); await p.waitForFunction(() => !document.documentElement.dataset.vzWel, null, { timeout: 4000 }).catch(() => {}); }, needs: '.hm .nx' },
       { ...base, id: 'mkt-portal-open-first', label: 'the very first welcome: Show me around', act: async (p) => { await p.evaluate(() => localStorage.setItem('vz_app_frame', '{}')); await opens(said(d => { d.tour = { ...d.tour, started: false, done: false }; }), '[data-first-time]')(p); }, needs: '[data-first-time]' },
       { ...base, id: 'mkt-portal-open-home', label: 'Home on its way: its own shape', act: opens(never, '[data-skeleton="home"]'), needs: '[data-skeleton="home"]' },
       { ...base, id: 'mkt-portal-open-posts', label: 'Posts on its way: its own shape', act: opens(never, '[data-skeleton="posts"]', { path: '/app/posts' }), needs: '[data-skeleton="posts"]' },
