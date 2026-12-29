@@ -16,6 +16,14 @@ const CUTS = {
   'amount-match': [[ST, "  if (!pick) for (const p of mine) { const item = invoicesOf(p).find(s => open(s) && Math.abs(Number(s.amount) - row.amount) < 0.01 && String(s.dueAt) <= today); if (item) { pick = { p, item }; break; } }\n", ""]],
   'fallback-oldest': [[ST, "    if (sent[0]) pick = { ...sent[0], mismatch: `Paid $${row.amount} against $${Number(sent[0].item.amount) || 0} (${row.id})` };", "    if (sent[0] && false) pick = { ...sent[0], mismatch: `Paid $${row.amount} against $${Number(sent[0].item.amount) || 0} (${row.id})` };"]],
   'mismatch-note': [[ST, "...(mismatch ? { stripeMismatch: mismatch } : {})", "...({})"]],
+  /* One payment, two or three events. */
+  'one-payment': [[ST, "const had = await samePayment(db, row, purchases);", "const had = null; void samePayment;"]],
+  'one-payment-race': [[ST, "...(last ? {} : asRead(fresh, ['purchases']))", ""]],
+  'two-payments': [[ST, " && !(intent && evs.some(e => e.paymentIntentId))", ""]],
+  'no-intent': [[ST, " && evs.every(e => e.type !== row.type)", ""]],
+  'no-intent-window': [[ST, " && evs.some(near)", " && (evs.some(near) || true)"]],
+  'link-moves': [[ST, "const moved = row.paymentLinkId ? await markLine(db, row, fresh, had.id, true) : null;", "const moved = null;"]],
+  'lines-race': [[ST, "updateOne({ _id: p._id, ...asRead(p, ['invoices']) }", "updateOne({ _id: p._id }"]],
 };
 const base = await runStripePay();
 const baseFails = base.filter(r => !r.ok);
