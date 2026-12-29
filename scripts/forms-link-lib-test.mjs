@@ -238,9 +238,9 @@ console.log('plannerSendLink: the link a client opens their posts with');
 
 /* The form while they answer it: the app's own hooks (useFormState, useDraftSave), run by scripts/hook-run.mjs on a clock run by hand. */
 const F = await hooks({ root: ROOT,
-  from: { 'src/clientapp/forms/formCore.jsx': ['useFormState'], 'src/clientapp/forms/formsData.js': ['dueOf', 'chipWord', 'keptDraft', 'keepDraft'], 'src/clientapp/memory.js': ['memo', 'forget'], 'src/clientapp/portal/NextThing.jsx': ['useGoHome'] },
-  stubs: { '/ui$': ['useToast', 'Card', 'SkeletonBlock', 'SkeletonText', 'motionReduced', 'Input', 'Textarea', 'Checkbox', 'Chip', 'Button', 'IconButton', 'Icon', 'addIcons'],
-    '(^\\./parts|/portal/parts)$': ['usePortal', 'usePrimary', 'OverrideCtx', 'BizBadge', 'SegBar', 'bpStyle', 'PartFailed', 'Part', 'Skel'], '^\\./CallCard$': ['useCall'] } });
+  from: { 'src/clientapp/forms/formCore.jsx': ['useFormState'], 'src/clientapp/forms/formsData.js': ['dueOf', 'chipWord', 'keptDraft', 'keepDraft'], 'src/clientapp/memory.js': ['memo', 'forget'], 'src/clientapp/portal/NextThing.jsx': ['useGoHome'], 'src/clientapp/forms/YourRequests.jsx': ['answerRows'] },
+  stubs: { '/ui$': ['useToast', 'Card', 'SkeletonBlock', 'SkeletonText', 'motionReduced', 'Input', 'Textarea', 'Checkbox', 'Chip', 'Button', 'IconButton', 'Icon', 'addIcons', 'Pill', 'ErrorState'],
+    '(^\\./parts|/portal/parts)$': ['usePortal', 'usePrimary', 'OverrideCtx', 'BizBadge', 'SegBar', 'bpStyle', 'PartFailed', 'Part', 'Skel', 'RowLink'], '^\\./CallCard$': ['useCall'] } });
 const Q = (id, type = 'long') => ({ id, type, label: id, required: false });
 const OPEN = () => ({ form: { id: 'f1', mode: 'collect', fields: [Q('a1'), Q('ph', 'file')] }, draft: { groups: [{ a1: 'old' }] } });
 const SENT = () => ({ form: { id: 'f1', mode: 'collect', fields: [Q('a1'), Q('a2')] }, sent: { groups: [{ a1: 'one', a2: 'two' }] } });
@@ -320,6 +320,19 @@ console.log('photos on their way up: Send waits for them');
   const src = (f) => fs.readFileSync(path.join(ROOT, 'src/clientapp/forms', f), 'utf8');
   ok(/onUploading\?\.\(1\);[\s\S]*onChange\(\[\.\.\.list, \.\.\.got\][^\n]*\n\s*onUploading\?\.\(-1\);/.test(src('fields.jsx')) && /onUploading=\{st\.onUploading\}/.test(src('Sections.jsx')), 'the photo question tells the form as it starts, and again only once its answer holds them');
   ok(['FormScreen.jsx', 'InlineForm.jsx'].every(f => /disabled=\{st\.uploading \|\|[^}]*\} onClick=\{st\.send\}/.test(src(f)) && /<UploadingNote on=\{st\.uploading\} \/>/.test(src(f))), 'and Send is off meanwhile, with the line over it, full screen and on a page');
+}
+
+console.log('a form that takes another: a second set they began and left is still in Your answers');
+{
+  /* form_get's own rows (formsHome): sent once and for good, sent and open for another, the same with a second set begun, never sent, a question. */
+  const door = [{ id: 'a', title: 'Business questions', kind: '', status: 'answered', state: 'sent', hasDraft: false, answered: 5, total: 5 }, { id: 'b', title: 'Website change request', kind: '', status: 'answered', state: 'new', hasDraft: false, answered: 0, total: 4 },
+    { id: 'c', title: 'Your feedback', kind: '', status: 'answered', state: 'progress', hasDraft: true, answered: 1, total: 4 }, { id: 'd', title: 'New form', kind: '', status: 'sent', state: 'progress', hasDraft: true, answered: 1, total: 4 }, { id: 'e', title: 'A question', kind: 'ask', status: 'answered', state: 'new', hasDraft: false, answered: 1, total: 1 }];
+  const rows = F.answerRows(door);
+  ok(rows.map(r => r.id).join() === 'a,b,c' && rows[2].line === '1 of 4 answered, not sent yet' && rows[1].line === 'Send another', `the forms they sent, each a way in, with how far the one they began is (${rows.map(r => `${r.title}: ${r.line}`).join('; ')})`);
+  for (const [status, words] of [['sent', 'Saved. Finish it any time from Home.'], ['answered', 'Saved. Finish it any time from Your answers.']]) {
+    F.forget(); const t = await formOpen({ form: { ...OPEN().form, allowRepeat: true, status } });
+    await t.type('a1', 'one more thing'); await t.st().later(); ok(t.home === 1 && t.told.join() === words, `Done for now on a form ${status === 'sent' ? 'never sent' : 'sent before'} says where it waits (${t.told.join()})`); await t.close();
+  }
 }
 
 console.log('a save the door refuses: 404 keeps the words, only an answered form lets them go');

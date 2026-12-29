@@ -217,7 +217,7 @@ export function useFormState({ load, readOnly = false, preview = false, done, sc
     /* The door said no (closed, not hers, already answered): onRefused has already chosen the screen and the words. */
     if (ok === 'refused') return;
     forgetFormsList();
-    if (ok) toast.success(A.doneSaved); else toast.info(A.doneKept);
+    if (ok) toast.success(form.status === 'answered' ? A.doneSavedMore : A.doneSaved); else toast.info(A.doneKept); // another set of one they sent waits in Your answers, not on Home
     done.home();
   };
   const retry = () => { setStatus('loading'); setGen(g => g + 1); };

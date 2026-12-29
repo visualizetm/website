@@ -81,7 +81,7 @@ export const CLIENT_COPY = {
       site: 'Your website', visit: 'Visit site', change: 'Request a change',
       showing: 'Concepts and your page', concepts: 'Concepts', show: 'Your page on my site', showLine: 'Your work, for everyone to see',
       approved: 'Things you approved', approvedOn: (day) => `You approved this${day ? ` ${day}` : ''}`,
-      answers: 'Your answers', lookOver: 'Look it over, or change an answer', sendMore: 'Send another',
+      answers: 'Your answers', lookOver: 'Look it over, or change an answer', sendMore: 'Send another', halfDone: (a, t) => `${a} of ${t} answered, not sent yet`,
       /* Money */
       due: (n, late) => (n === 1 ? `One payment is ${late ? 'past due' : 'due'}.` : `${n} payments are due${late ? `, ${late} past due` : ''}.`),
       paidUp: 'You are paid up.',
@@ -180,6 +180,7 @@ export const CLIENT_COPY = {
       thanks: 'Thank you. I have it.',
       doneForNow: 'Done for now',
       doneSaved: 'Saved. Finish it any time from Home.',
+      doneSavedMore: 'Saved. Finish it any time from Your answers.',
       doneKept: 'Not saved yet. I kept your answers on this phone and will try again.',
       doneUnsent: 'Not sent yet. I kept your changes on this phone. Open this again to send them.',
       uploading: 'Your photos are still going up. They need to finish first.',

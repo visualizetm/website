@@ -128,17 +128,22 @@ export function ThingsYouApproved() {
   );
 }
 
+/** The rows of Your answers: every form they sent once, whatever they do with it next. A second set they began and left says how far
+ *  it is: the list on Home only holds forms never sent, so this row is their way back to it. */
+export const answerRows = (forms = []) => forms.filter(f => f.kind !== 'ask' && f.status === 'answered')
+  .map(f => ({ id: f.id, title: f.title, line: f.state === 'sent' ? P.lookOver : f.hasDraft ? P.halfDone(f.answered, f.total) : P.sendMore }));
+
 /** Your answers, closed: the forms they sent. A row opens the form's own screen: their answers, and Send changes or another one. */
 export const YourAnswers = withList(function Answers({ list }) {
   const { go } = usePortal();
-  const forms = (list.status === 'ready' ? list.forms : []).filter(f => f.kind !== 'ask' && (f.state === 'sent' || (f.status === 'answered' && !f.hasDraft)));
+  const forms = answerRows(list.status === 'ready' ? list.forms : []);
   if (!forms.length) return null;
   return (
     <FoldCard label={P.answers} className="pa-pg" data-section="answers">
       <FoldRow title={P.answers} count={forms.length}>
         <ul className="pa-list pa-infold">
           {forms.map(f => (
-            <li key={f.id}><RowLink className="pa-trow" icon="ClipboardCheck" title={f.title} line={f.state === 'sent' ? P.lookOver : P.sendMore} onClick={() => go(`/forms/${f.id}`)} trailing={<Icon icon="ChevronRight" size={18} className="pa-chev" />} /></li>
+            <li key={f.id}><RowLink className="pa-trow" icon="ClipboardCheck" title={f.title} line={f.line} onClick={() => go(`/forms/${f.id}`)} trailing={<Icon icon="ChevronRight" size={18} className="pa-chev" />} /></li>
           ))}
         </ul>
       </FoldRow>
