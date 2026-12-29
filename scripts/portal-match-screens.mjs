@@ -173,7 +173,7 @@ const SENT = 'the server does not send it'; const STAYS = 'behavior that had to 
 const POSTS_UP = 'when I put posts up is stored and not sent, so Latest from me starts with the approval I sent (docs/PORTAL-NEXT-DECISIONS.md, Left out of Latest from me)';
 const homeOf = [
   { screen: ['3a-Home', '1a-Computer', 'state-menu-folded'], part: '"I put 3 new posts up for you to look at."', kind: ['words', 'box'], why: SENT, note: POSTS_UP },
-  { screen: 'state-menu-folded', part: '""', kind: 'words', why: STAYS, note: 'every icon button has a name: the drawing has none on the folded menu\'s You' },
+  { screen: 'state-menu-folded', part: /^button in "\d"$/, kind: 'words', why: STAYS, note: 'every icon button has a name: the drawing has none on the folded menu\'s You' },
   { screen: 'state-menu-folded', part: 'button "Message Rob"', kind: ['border', 'padding'], why: STAYS, note: 'the drawing leaves room for the words it hides, so its icon sits 4px off the middle; the button is the same size and its icon is centred' },
   { screen: '3g-CaughtUp', part: /I put 3 new posts up|You approved your business card/, kind: ['missing', 'extra', 'words', 'box'], why: SENT, note: `${POSTS_UP}; with nothing waiting it is their own yes, on the day they gave it` },
   { screen: '3g-CaughtUp', part: '"Dec 27"', kind: 'words', why: SENT, note: 'the day of that line' },
