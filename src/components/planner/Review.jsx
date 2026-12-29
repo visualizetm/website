@@ -380,7 +380,7 @@ export const reviewStyles = `
   .pl-done-title { margin: 0; font-family: var(--v-font-display); font-size: var(--v-text-2xl); line-height: var(--v-lh-2xl); letter-spacing: var(--v-ls-2xl); font-weight: var(--v-weight-bold); color: var(--v-text); text-transform: none; }
   .pl-done .pl-btn { margin-top: var(--v-space-4); }
   .pl-reason { justify-content: space-between; }
-  .pl-reason svg { flex: 0 0 auto; color: var(--v-red-highlight); }
+  .pl-reason svg { flex: 0 0 auto; }
   .pl-approved { display: flex; flex-direction: column; gap: var(--v-space-4); }
   .pl-approved-head { display: flex; align-items: center; gap: var(--v-space-3); }
   .pl-approved-thumb { flex: 0 0 72px; width: 72px; height: 72px; border-radius: var(--v-radius-md); overflow: hidden; }

@@ -293,7 +293,7 @@ export const portalStyles = `
   /* There the names also keep the size they ship at (src/ui/tokens.js): at the largest text two of them would touch. */
   @media (max-width: 339px) { .pa-root[data-tabs='five'] .sh-tabs-row { width: calc(100% - 2 * var(--v-space-3)); gap: var(--v-space-2); } }
   /* The number on Posts' icon: how many wait for a yes. The same red circle as the side menu's rail. */
-  .pa-tab-n { position: absolute; top: -5px; right: 2px; min-width: 18px; height: 18px; padding: 0 var(--v-space-1); box-sizing: border-box; border-radius: var(--v-radius-pill);
+  .pa-tab-n { position: absolute; top: -4px; right: 2px; min-width: 18px; height: 18px; padding: 0 5px; box-sizing: border-box; border-radius: var(--v-radius-pill);
     background: var(--v-red); color: var(--v-text-on-red); font-size: var(--v-text-tab, 11px); line-height: 11px; font-weight: var(--v-weight-bold); display: grid; place-items: center; box-shadow: 0 0 0 2px var(--v-surface-2); }
 
   /* One short message at a time, at the bottom: over the pill, at the foot of a focused screen, over a screen's own bar when it has one,
