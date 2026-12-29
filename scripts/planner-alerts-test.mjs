@@ -120,6 +120,14 @@ seed();
   const bad = await P({ action: 'push_on', subscription: { endpoint: 'http://not-https.example/x', keys: { p256dh: 'a', auth: 'b' } } });
   const noKeys = await P({ action: 'push_on', subscription: { endpoint: sub(3).endpoint } });
   ok(bad._status === 400 && noKeys._status === 400, 'an endpoint that is not https, or no keys, is a 400');
+  /* The address is one my server calls later, so it is a push service's own name and never a machine of ours. */
+  const before = _stores.push_subscriptions.length; const { endpointOf } = await import(pathToFileURL(path.join(apiDst, '_lib/clientDevices.js')).href);
+  const inside = ['127.0.0.1', '127.1', '2130706433', '0x7f.0.0.1', '10.0.0.8', '169.254.169.254', '192.168.1.4', '8.8.8.8', '[::1]', '[::ffff:10.0.0.1]', '[fd00::1]', 'localhost', 'localhost.', 'metadata', 'app.localhost', 'printer.local', 'metadata.google.internal', 'nas.lan', 'x.home.arpa', 'user:pw@push.example'].map(h => `https://${h}/push/abcdefghij`);
+  ok(inside.every(e => endpointOf(e) === ''), `a number, this machine, a name of the inside and a login are no endpoint (kept: ${inside.filter(endpointOf).join(', ') || 'none'})`);
+  const loop = await P({ action: 'push_on', subscription: { ...sub(7), endpoint: inside[0] } });
+  ok(loop._status === 400 && _stores.push_subscriptions.length === before, `and the door saves none of them (got ${loop._status})`);
+  const real = ['https://fcm.googleapis.com/fcm/send/abc:APA91b', 'https://updates.push.services.mozilla.com/wpush/v2/gAAAA', 'https://web.push.apple.com/QGk0abcdef', 'https://wns2-by3p.notify.windows.com/w/?token=BQYAAA%3d', 'https://jmt17.google.com/fcm/send/abc'];
+  ok(real.every(e => endpointOf(e) === e), 'every phone and browser there is keeps the address its own maker gave it');
   /* Another client cannot switch this client's device off. */
   const theirs = await call(planner, 'POST', { query: { token: 'plnr_other_token_abcdefghijkl' }, body: { action: 'push_off', endpoint: sub(1).endpoint } });
   ok(theirs._status === 200 && _stores.push_subscriptions.some(r => r.subscription.endpoint === sub(1).endpoint), 'another client\'s push_off leaves this client\'s device alone');

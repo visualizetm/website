@@ -18,7 +18,14 @@ export const appBase = (lead) => (homeIdOf(lead) ? `/b/${encodeURIComponent(Stri
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 export const PUSH_MAX = 10;
-const endpointOf = (v) => { const e = String(v || '').trim(); return /^https:\/\/[^\s]{10,1000}$/.test(e) ? e : ''; };
+/* The server calls this address when it pushes, so it is https at a public name, as every push service's is: never a number (the URL
+ * reader writes 127.1 and 0x7f.1 out as one), this machine, or a name that only means something inside a network. */
+const PUBLIC_NAME = /^(?=.*\.[a-z][a-z0-9-]*$)(?!.*\.(localhost|local|internal|lan|home|corp|intranet|home\.arpa)$)[a-z0-9.-]+$/;
+export const endpointOf = (v) => {
+  const e = String(v || '').trim();
+  if (!/^https:\/\/[^\s]{10,1000}$/.test(e)) return '';
+  try { const u = new URL(e); return PUBLIC_NAME.test(u.hostname) && !u.username && !u.password ? e : ''; } catch { return ''; }
+};
 
 export async function toggleClientPush(db, lead, token, b, res, { limiter = 'ppsh', field = 'portal' } = {}) {
   const key = rateKey(limiter, token);
