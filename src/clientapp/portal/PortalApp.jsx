@@ -126,6 +126,9 @@ function Portal({ api = '/api/portal', base = '', root = base, hasMain = false, 
   const tab = tabs.some(t => t.id === route.page) ? route.page : route.page === 'posts' && !data ? 'posts' : tabs[0].id;
   const lTab = layout ? layout.tabs.find(t => t.id === tab) || layout.tabs[0] : null;
   const atYou = YOU_SCREENS.includes(route.screen);
+  /* All businesses has no Posts of its own: the path opens the person's own business, the first one the account lists (decision 67). */
+  const postsAt = data?.account && asked.page === 'posts' ? data.account.businesses?.[0]?.id || '' : '';
+  useEffect(() => { if (postsAt) navigate(`${root}/b/${postsAt}${rel}`, { replace: true, state: location.state }); }, [postsAt, navigate, root, rel, location.state]);
   useEffect(() => { if (route.replace) navigate(`${base}${route.replace}`, { replace: true, state: location.state }); }, [route.replace, navigate, base, location.state]);
   /* A screen opened by a tap starts at its top; the browser puts the scroll back itself on a Back. */
   useLayoutEffect(() => { if (navType !== 'POP') window.scrollTo(0, 0); }, [location.key, navType]);

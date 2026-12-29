@@ -59,10 +59,12 @@ function PostsPage({ posts, onSuggest }) {
   const { go } = usePortal();
   const P = C().posts;
   const { all, queue, today, ui, setUi } = posts;
-  /* An old link to the ads opens the calendar on them, once: what they pick after that stays. */
+  /* An old link to the ads, or to a day, opens the calendar on them, once: what they pick after that stays. */
   const { key, state: from } = useLocation();
-  const wantAds = from?.seg === 'ads' && ui.adsFrom !== key;
-  useLayoutEffect(() => { if (wantAds) setUi({ seg: 'ads', adsFrom: key }); }, [wantAds, key, setUi]);
+  const { setMonth } = posts;
+  const seg = from?.seg === 'ads' ? 'ads' : ''; const month = from?.month || '';
+  const picks = !!(seg || month) && ui.pickedFrom !== key;
+  useLayoutEffect(() => { if (picks) { setUi({ pickedFrom: key, ...(seg ? { seg } : {}) }); if (month) setMonth(month); } }, [picks, key, seg, month, setUi, setMonth]);
   const wide = useMediaQuery('(min-width: 1024px)');
   const n = queue.length;
   useTitle(P.title, n ? P.needLine(n) : P.noneLine);
@@ -97,11 +99,12 @@ function PostsPage({ posts, onSuggest }) {
 /** Review, one at a time. Nothing waiting goes back to Posts; the last one ends on Back to Home. */
 function ReviewPage({ posts, toast, remind }) {
   const { go } = usePortal();
+  const { state: from } = useLocation(); // an old link names the post its review starts on
   const [pos, setPos] = useState(null);
   useTitle(pos ? C().review.of(pos.i, pos.n) : C().review.title);
   const home = useCallback(() => go('/'), [go]);
   const root = useCallback(() => go('/posts', { replace: true }), [go]);
-  return <ReviewScreen items={posts.all} client={posts.client} decide={posts.decide} onDone={home} onEmpty={root} onPos={setPos} toast={toast} today={posts.today} remind={remind} startAt={posts.ui.startAt || ''} />;
+  return <ReviewScreen items={posts.all} client={posts.client} decide={posts.decide} onDone={home} onEmpty={root} onPos={setPos} toast={toast} today={posts.today} remind={remind} startAt={from?.startAt || posts.ui.startAt || ''} />;
 }
 
 /** One post. */

@@ -122,6 +122,21 @@ export function Carousel({ slides, onIndex }) {
   const n = slides.length;
   useEffect(() => { onIndex?.(at); }, [at, onIndex]);
   useEffect(() => () => cancelAnimationFrame(raf.current), []);
+  /* A drag past the first or the last picture stops here: some browsers take it as their own Back, whatever overscroll-behavior says,
+     and one careless swipe would leave the review. */
+  useEffect(() => {
+    const el = ref.current; if (!el) return undefined;
+    let from = null;
+    const start = (e) => { const t = e.touches[0]; from = e.touches.length === 1 ? { x: t.clientX, y: t.clientY } : null; };
+    const move = (e) => {
+      if (!from || !e.cancelable) return;
+      const dx = e.touches[0].clientX - from.x; const dy = Math.abs(e.touches[0].clientY - from.y);
+      if ((dx > dy && el.scrollLeft <= 0) || (-dx > dy && el.scrollLeft >= el.scrollWidth - el.clientWidth - 1)) e.preventDefault();
+    };
+    el.addEventListener('touchstart', start, { passive: true });
+    el.addEventListener('touchmove', move, { passive: false });
+    return () => { el.removeEventListener('touchstart', start); el.removeEventListener('touchmove', move); };
+  }, []);
   const onScroll = () => { cancelAnimationFrame(raf.current); raf.current = requestAnimationFrame(() => { const el = ref.current; if (el) setAt(viewing(el.scrollLeft, el.clientWidth, n)); }); };
   const go = (k) => {
     const el = ref.current; if (!el) return;
