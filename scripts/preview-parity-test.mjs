@@ -13,6 +13,7 @@
  *   text       the same visible text (dates and times masked)
  *   controls   the same set of controls, by role and accessible name (the aria snapshot of the app's root)
  *   blocks     the same [data-block] order
+ *   where      both ended on the same place in the app (an old path such as /tasks lands on Needs you for both)
  *   pixels     a full page screenshot of each, dates masked, under 1% of pixels apart
  *   writes     no POST, PATCH, PUT or DELETE leaves the preview page, it never calls her door (/api/portal, /api/app), and the
  *              fake database takes no write while the preview is open (the store is snapshot before and after)
@@ -123,8 +124,8 @@ if (!setupOk) { console.log('setup failed, nothing to compare'); finish(); }
 
 /* The portals and their tabs. Her paths sit under /app; the preview's under /admin/preview/portal/<home>, bare. */
 const PORTALS = pick('PARITY_PORTALS', [
-  { id: 'main', her: '/app', pv: `/admin/preview/portal/${HOME}`, tabs: ['', '/you'] },
-  { id: 'legacy', her: `/app/b/${HOME}`, pv: `/admin/preview/portal/${HOME}/b/${HOME}`, tabs: ['', '/project', '/money', '/files', '/tasks', '/you', `/forms/${intake?.id}`, `/forms/${askForm?.id}`] },
+  { id: 'main', her: '/app', pv: `/admin/preview/portal/${HOME}`, tabs: ['', '/needs', '/you'] },
+  { id: 'legacy', her: `/app/b/${HOME}`, pv: `/admin/preview/portal/${HOME}/b/${HOME}`, tabs: ['', '/project', '/money', '/files', '/tasks', '/updates', '/you', '/alerts', '/settings', '/review', `/forms/${intake?.id}`, `/forms/${askForm?.id}`] },
   { id: 'trucking', her: `/app/b/${TRUCK}`, pv: `/admin/preview/portal/${HOME}/b/${TRUCK}`, tabs: ['', '/t/money', '/tasks', '/you'] },
 ]);
 const DEVICES = pick('PARITY_DEVICES', [
@@ -259,6 +260,8 @@ async function capture(p) {
 }
 /** The preview toast for this verb, on screen within a few seconds. */
 const toastFor = (p, verb) => p.getByText(TOAST(verb), { exact: false }).first().waitFor({ timeout: 4000 }).then(() => true).catch(() => false);
+/** Where in the app a page ended up, whoever is looking: /tasks lands on /needs for both. */
+const placeOf = (p, base) => new URL(p.url()).pathname.replace(base, '') || '/';
 const sheetOf = (p) => p.locator('[role="dialog"], .v-sheet, .pa-sheet').last();
 
 const summary = [];
@@ -275,14 +278,15 @@ for (const portal of PORTALS) {
     for (const tab of portal.tabs) {
       const where = `${tag} ${tab || '/'}`;
       await go(H.page, portal.her + tab);
-      const her = await capture(H.page);
+      const her = await capture(H.page); const herAt = placeOf(H.page, portal.her);
       await H.page.goto('about:blank').catch(() => {}); // her page quiet while the preview is open, so any write is the preview's
       const mark = dbMark();
       await go(P.page, bare(portal.pv + tab));
-      const pv = await capture(P.page);
+      const pv = await capture(P.page); const pvAt = placeOf(P.page, portal.pv);
       const db = dbSince(mark);
       stats.tabs++;
       ok(her.root && pv.root, `${where}: both screens drew her app (hers ${her.root}, preview ${pv.root})`);
+      ok(herAt === pvAt, `${where}: ended on different screens, hers ${herAt} / preview ${pvAt}`);
       ok(her.text === pv.text, `${where}: text differs, ${firstDiff(her.text, pv.text)}`);
       const cd = diffList(her.controls, pv.controls);
       ok(!cd.onlyHers.length && !cd.onlyPreview.length, `${where}: controls differ, only hers [${cd.onlyHers.slice(0, 5).join(', ')}] only the preview's [${cd.onlyPreview.slice(0, 5).join(', ')}]`);
@@ -300,12 +304,12 @@ for (const portal of PORTALS) {
     /* 2. The new pieces reach what she sees: Main counts the form she started; Legacy's Home lists the ask and the form; the
           trucking layout's Projects block opens each project's stages with Rob's line, and its Steps block carries the line. */
     if (portal.id === 'main') {
-      await go(P.page, bare(portal.pv)); await settle(P.page);
+      await go(P.page, bare(`${portal.pv}/needs`)); await settle(P.page); // Home draws the one next thing; everything waiting is on Needs you
       const t = await text(P.page.locator(ROOT));
-      ok(/\b1 of \d+ answered\b/.test(t), `${tag}: Main counts the form she started (1 of n answered)`);
+      ok(/\b1 of \d+ answered\b/.test(t), `${tag}: Needs you on Main counts the form she started (1 of n answered)`);
     }
     if (portal.id === 'legacy') {
-      await go(P.page, bare(portal.pv)); await settle(P.page);
+      await go(P.page, bare(`${portal.pv}/needs`)); await settle(P.page); // Home draws the one next thing; everything waiting is on Needs you
       const t = await text(P.page.locator(ROOT));
       ok(t.includes(ASK_Q) && t.includes(intake?.title || 'Brand intake') && /\b1 of \d+ answered\b/.test(t), `${tag}: the preview lists her forms: the ask, ${intake?.title} and 1 of n answered`);
     }

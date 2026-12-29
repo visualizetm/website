@@ -62,7 +62,7 @@ export default function Files({ only = null }) {
   };
   const copyHex = async (hex) => { const ok = await copyText(hex); toast[ok ? 'success' : 'info'](ok ? P.copied(hex) : P.copyByHand(hex)); };
   const copyFont = async (name) => { const ok = await copyText(name); toast[ok ? 'success' : 'info'](ok ? P.copied(name) : P.fontByHand(name)); };
-  const openBtn = (href, label) => <Act verb={isImageUrl(href) ? P.view : P.open_} what={label} href={href} target="_blank" rel="noreferrer" />;
+  const openBtn = (href, label) => <Act verb={P.open_} what={label} href={href} target="_blank" rel="noreferrer" />;
 
   /* The folders in order, each { id, title, rows }; two groups that read as the same name are one folder. */
   const folders = [];
@@ -73,12 +73,12 @@ export default function Files({ only = null }) {
     const name = brand ? P.kit : own;
     (g.items || []).forEach((it, i) => {
       const href = unlocked && it.url ? safeHref(it.url) : '';
-      into(brand ? 'kit' : `f:${name}`, name, { key: `${g.group}-${i}`, kind: 'file', group: g.group, title: it.label, folder: name, icon: !unlocked ? 'Lock01' : href && isImageUrl(href) ? 'Image01' : 'File06', locked: !href, ready: !!href, href,
+      into(brand ? 'kit' : `f:${name}`, name, { key: `${g.group}-${i}`, kind: 'file', group: g.group, title: it.label, folder: name, icon: !unlocked ? 'Lock01' : !brand && href && isImageUrl(href) ? 'Image01' : 'File06', locked: !href, ready: !!href, href,
         action: href ? openBtn(href, it.label) : <Button size="md" variant="secondary" className="pa-soon" disabled aria-label={`${it.label}: ${unlocked ? P.notReady : P.locked}`}>{P.soon}</Button> });
     });
   }
   const has = (url) => folders.some(f => f.id === 'kit' && f.rows.some(r => r.href === url)); // the same picture is one row
-  if (logo && !has(logo)) into('kit', P.kit, { key: 'logo', kind: 'logo', title: P.logo, folder: P.kit, icon: 'Image01', ready: true, action: <Act verb={P.save} what={P.logo.toLowerCase()} onClick={saveLogo} /> });
+  if (logo && !has(logo)) into('kit', P.kit, { key: 'logo', kind: 'logo', title: P.logo, folder: P.kit, icon: 'File06', ready: true, action: <Act verb={P.save} what={P.logo.toLowerCase()} onClick={saveLogo} /> });
   for (const c of colors) into('kit', P.kit, { key: `c-${c.hex}`, kind: 'color', title: c.hex, hex: c.hex, line: c.name || P.color, action: <Act verb={P.copy} what={c.name ? `${c.name}, ${c.hex}` : c.hex} onClick={() => copyHex(c.hex)} /> });
   for (const f of fonts) into('kit', P.kit, { key: `t-${f}`, kind: 'font', title: f, line: P.font, icon: 'Type01', action: <Act verb={P.copy} what={f} onClick={() => copyFont(f)} /> });
   for (const d of docs) {

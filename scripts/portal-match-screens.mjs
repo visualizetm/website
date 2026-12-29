@@ -169,4 +169,35 @@ export const SCREENS = [
  * Any other reason, or none, fails the run. A line nothing needed says so, and goes. What the server does not send is listed in the
  * header of scripts/portal-accounts.mjs (a post's title, an approval's why, a file's type and date, an idea's planned day).
  * Empty on purpose: a line is added by the milestone that built the screen and can say why. */
-export const EXCEPT = [];
+const NOT_SENT = 'the server does not send it'; const STAYS = 'behavior that had to stay';
+export const EXCEPT = [
+  /* Project. What happens next is the next stage's own line (stageNotes); the picture's sentence belongs to no field. It is one line shorter, so what follows sits 24px higher. */
+  { screen: ['5a', 'state-project'], part: /^"I (make your round 1 changes|put the real pages together)/, kind: ['missing', 'extra'], why: NOT_SENT, note: "no field for what is next; the next stage's own line says it" },
+  { screen: ['5a', 'state-project'], part: /^box "(Where we are|What happens next)"$/, kind: 'box', why: NOT_SENT, note: 'one line of words, not two' },
+  { screen: '5a', part: /"(Your requests|Make the logo bigger|Your feedback, Dec 26|I need more info|I asked:|Bigger on phones only, or on computers too\?|Your answer|Send my answer|Make the tagline shorter|Done|What you get|3 of 6 done|Logo, full color|Logo, one color|Home page|Services page|Contact page|Launch|Your website|northsidedetailing\.example|Visit site|Request a change|Things you approved( 2)?|2)"$/, kind: 'box', why: NOT_SENT, note: 'the 24px above' },
+  /* Money. Site Care's months are on a retainer project, which the invoices card leaves out, so the list is four rows, not five of seven. */
+  { screen: ['5b', 'state-money'], part: /"(Paid|Site Care, (December|November)|Dec 15|Nov 15|\$100|Payment 2 of 6|Show all 7)"$/, kind: 'missing', why: NOT_SENT, note: "Site Care's months" },
+  { screen: ['5b', 'state-money'], part: /"(Business cards, 250|Oct 9|\$35)"$/, kind: 'extra', why: NOT_SENT, note: "the fifth place in the picture is behind Site Care's months" },
+  { screen: ['5b', 'state-money'], part: '$480 paid of $1,280. $800 left, due before launch.', kind: 'extra', why: STAYS, note: 'decision 36: the one place the whole amount is said' },
+  { screen: ['5b', 'state-money'], part: 'Your website files unlock after the last payment.', kind: ['words', 'box'], why: NOT_SENT, note: "the plan card's own line has no project in it, and it fits on one line" },
+  { screen: ['5b', 'state-money'], part: /^box "(Your payment plan|Paid)"$/, kind: 'box', why: NOT_SENT, note: 'the shorter line, and four rows for six' },
+  { screen: ['5b', 'state-money'], part: /"(Paid|Payment [12] of 6|Nov 28|Oct 28|\$200|Stickers, 50 pack|Oct 20|\$45|Every month|Site Care: \$100 a month|Renews on the 15th\. Cancel with 30 days notice\.)"$/, kind: 'box', why: NOT_SENT, note: "what follows the shorter line and the months that are not sent" },
+  { screen: 'state-money', part: 'the page', kind: 'foot', why: NOT_SENT, note: 'the list ends before the window does' },
+  /* Files. A deliverable has no date and no type, and the folders are 01 to 04, so there is no Social posts folder and its two files are in Brand kit. */
+  { screen: ['5c', 'state-files'], part: /"(Logo, full color|Social post templates|Brand guide|Added Dec (22|18|11))"$/, kind: ['words', 'icon', 'box'], why: NOT_SENT, note: 'only a document has the day it was added, so the newest three are documents' },
+  { screen: ['5c', 'state-files'], part: /"(Social posts( 2)?|2)"$/, kind: 'missing', why: NOT_SENT, note: 'no such folder' },
+  { screen: ['5c', 'state-files'], part: /^"5"$/, kind: 'words', why: NOT_SENT, note: 'Brand kit holds the two files of Social posts' },
+  { screen: ['5c', 'state-files'], part: 'Everything is yours. Keep a copy somewhere safe.', kind: 'extra', why: STAYS, note: 'line L4 of the decisions: the last line on Files' },
+  { screen: ['5c', 'state-files'], part: /"(Brand kit|(Print files|Documents)( [23])?|[23]|Everything in one folder( Opens your Google Drive)?|Opens your Google Drive)"$/, kind: 'box', why: NOT_SENT, note: 'one folder fewer above' },
+  { screen: 'state-files-folder-open', part: '"PNG and SVG"', kind: 'missing', why: NOT_SENT, note: 'a file is one link, with no type' },
+  { screen: 'state-files-folder-open', part: /^"(Your blue|Your dark|Brand color)"$/, kind: ['missing', 'extra'], why: NOT_SENT, note: 'a brand color is a plain hex with no name' },
+  { screen: 'state-files-folder-open', part: /"(Post templates|Profile picture|Open)"$/, kind: 'extra', why: NOT_SENT, note: 'the two files of Social posts, in Brand kit' },
+  { screen: 'state-files-folder-open', part: /"(Logo, one color|Open|Copy|#1D4ED8|#0B1020|Inter|Your font)"$/, kind: 'box', why: NOT_SENT, note: 'a row without its type, and the two more files' },
+  /* You. */
+  { screen: '5d', part: /"(Book a call( Thu, Dec 31 at 3:00 PM)?|Thu, Dec 31 at 3:00 PM)"$/, kind: 'extra', why: STAYS, note: 'decision 29: the call keeps a row on You' },
+  { screen: '5d', part: /"(Alerts( Off)?|Off|Order more prints( Cards, stickers, vinyl)?|Cards, stickers, vinyl|Refer someone|Leave a review|Settings( Your code, this phone)?|Your code, this phone|Sign out)"$/, kind: 'box', why: STAYS, note: 'the rows under Book a call' },
+  { screen: '5d', part: 'box "Alerts"', kind: ['background', 'border', 'padding', 'radius'], why: STAYS, note: "the card is named by its first row, which is Book a call: this compares the card with the row Alerts" },
+  { screen: 'state-you-prints', part: '"$45 each"', kind: 'words', why: NOT_SENT, note: 'src/shared/pricing.js: a sticker pack is $40' },
+  { screen: 'state-you-refer', part: 'visualizestudio.org/?ref=northside', kind: ['words', 'box'], why: NOT_SENT, note: 'the word is in the link only once a showcase is published' },
+  { screen: 'state-you-review', part: /^button "[1-5] stars?"$/, kind: 'missing', why: STAYS, note: 'the five stars are real radios, one choice for a keyboard and a screen reader; drawn the same' },
+];

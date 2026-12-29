@@ -151,7 +151,7 @@ export const pagesStyles = `
   .pa-tally-btn:active { transform: scale(0.94); }
   .pa-tally-btn[aria-disabled='true'] { cursor: default; }
   .pa-tally-btn:focus-visible { outline: 2px solid var(--v-border-focus); outline-offset: 2px; }
-  .pa-tally-n { min-width: 28px; text-align: center; font-size: var(--v-text-md); line-height: 1.5; font-weight: var(--v-weight-semibold); }
+  .pa-tally-n { min-width: 28px; text-align: center; font-size: var(--v-text-md); font-weight: var(--v-weight-semibold); }
   .pa-under { text-align: center; }
 
   @media (prefers-reduced-motion: reduce) { .pa-tally-btn { transition: none; } .pa-tally-btn:active { transform: none; } }
