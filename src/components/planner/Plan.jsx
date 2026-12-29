@@ -1,40 +1,67 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import ChevronLeft from '@untitled-ui/icons-react/build/esm/ChevronLeft';
 import ChevronRight from '@untitled-ui/icons-react/build/esm/ChevronRight';
 import Check from '@untitled-ui/icons-react/build/esm/Check';
 import { COPY } from '../../shared/copy';
-import { Segmented, ItemRow, Empty, Media, titleOf } from './parts';
+import { Empty, Media, FlatRow } from './parts';
+import { adWhen } from './Ads';
 import { slidesOf, carouselAllowed } from '../../shared/slides';
-import { weeksOf, dotsFor, DOW, whenOf, byWhen, feedOrder, groupByWeek, monthName, shortDate, dowIndex, kindOf } from '../../lib/plannerView';
+import { weeksOf, monthDots, itemsOn, DOW, feedOrder, monthName, shortDate, longDate, dowIndex, kindOf, rowDot, rowWhen, shortTitle } from '../../lib/plannerView';
 
-/* Plan (Planner v2, part 1 E; was Posts). Calendar, Feed and List at every
- * width; the phone gets the calendar too, its seven columns kept at 44px by
- * letting the grid use the gutter below 400px. A row or a tile is one real
- * control that opens the post page. */
+/* The pieces of the calendar (Planner v2's Plan; Less Clutter; portal next): the month's name with Previous and Next, the month as
+ * weeks, the feed, and one post as a row. src/components/planner/Calendar.jsx puts them together. */
 
-const VIEW_KEY = 'vz_planner_view';
-const VIEWS = ['calendar', 'feed', 'list'];
-const readView = () => { try { const v = localStorage.getItem(VIEW_KEY); return VIEWS.includes(v) ? v : 'calendar'; } catch { return 'calendar'; } };
-const writeView = (v) => { try { localStorage.setItem(VIEW_KEY, v); } catch { /* private mode */ } };
-/* The List names a carousel under its caption (carousel job). */
-const carouselLine = (item) => { const n = slidesOf(item).length; return carouselAllowed(item) && n > 1 && !item.video?.url ? COPY.carousel.listLine(n) : ''; };
-const lineOf = (item) => [shortDate(whenOf(item)), item.time, kindOf(item) === 'ad' ? COPY.planner.kinds.ad : ''].filter(Boolean).join(' · ');
-
-export function MonthBar({ month, onShift }) {
+/** The month and its two arrows. `as` is the heading's level: h1 where the calendar is the page, h2 where it is a card on one. */
+export function MonthBar({ month, onShift, as: Heading = 'h2' }) {
   const P = COPY.planner.plan;
   return (
     <div className="pl-monthbar">
       <button type="button" className="pl-iconbtn" onClick={() => onShift(-1)} aria-label={P.prevMonth}><ChevronLeft width={18} height={18} aria-hidden="true" /></button>
-      <h1 className="pl-month">{monthName(month)} {String(month).slice(0, 4)}</h1>
+      <Heading className="pl-month" aria-live="polite">{monthName(month)} {String(month).slice(0, 4)}</Heading>
       <button type="button" className="pl-iconbtn" onClick={() => onShift(1)} aria-label={P.nextMonth}><ChevronRight width={18} height={18} aria-hidden="true" /></button>
     </div>
   );
 }
 
-export function MonthGrid({ items, month, today, day, onPick, onOpen }) {
-  const P = COPY.planner;
+/** A post or an ad as a flat row: its day and time green once approved and red while it needs them, the 10px dot at its end. The
+ *  row names a carousel to a screen reader; the picture carries its stack. */
+export function CalRow({ item, today, onOpen }) {
+  const K = COPY.planner.calendar;
+  const dot = rowDot(item);
+  const title = shortTitle(item);
+  const when = kindOf(item) === 'ad' ? adWhen(item) : rowWhen(item, today);
+  const n = slidesOf(item).length;
+  const car = carouselAllowed(item) && n > 1 && !item.video?.url ? COPY.carousel.listLine(n) : '';
+  return (
+    <FlatRow item={item} title={title} when={when} tone={dot === 'needs' ? 'red' : dot === 'approved' ? 'green' : ''} dot={dot || 'none'} onOpen={onOpen}
+      label={[title, car, when, dot ? K.dot[dot] : ''].filter(Boolean).join(', ')} end={dot ? <span className={`pl-sdot pl-sdot--${dot}`} aria-hidden="true" /> : null} />
+  );
+}
+
+/** What one day holds, under a week or a month: its rows, or one line that says there is nothing. */
+export function DayRows({ items, day, today, onOpen }) {
+  if (!day) return null;
+  return (
+    <section className="pl-dayitems" aria-label={longDate(day)} aria-live="polite">
+      {items.length
+        ? <><h3 className="pl-label">{longDate(day)}</h3><ul className="pl-flat">{items.map(i => <CalRow key={i.id} item={i} today={today} onOpen={onOpen} />)}</ul></>
+        : <p className="pl-muted">{COPY.planner.plan.nothingOn(shortDate(day))}</p>}
+    </section>
+  );
+}
+
+/** What a day says to a screen reader: the one post by name and where it stands, or how many there are. */
+export function dayWhat(list) {
+  const K = COPY.planner.calendar;
+  if (list.length > 1) return COPY.planner.posts.weekMany(list.length);
+  return list.length ? [shortTitle(list[0]), rowDot(list[0]) ? K.dot[rowDot(list[0])] : ''].filter(Boolean).join(', ') : '';
+}
+
+/** The month. A day with one post opens it; a day with more lists them underneath; an empty one says so. */
+export function MonthGrid({ items, month, today, day, seg, onDay, onOpen }) {
+  const P = COPY.planner.posts;
   const weeks = useMemo(() => weeksOf(month), [month]);
-  const dayItems = items.filter(i => whenOf(i) === day).sort(byWhen);
+  const onView = String(day || '').startsWith(month) ? day : '';
   return (
     <>
       <div className="pl-cal" role="group" aria-label={`${monthName(month)} ${month.slice(0, 4)}`}>
@@ -43,30 +70,25 @@ export function MonthGrid({ items, month, today, day, onPick, onOpen }) {
           <div key={i} className="pl-cal-week">
             {w.map((key, j) => {
               if (!key) return <span key={j} className="pl-cal-pad" />;
-              const dots = dotsFor(items, key);
-              const n = items.filter(it => whenOf(it) === key).length;
-              const label = `${DOW[dowIndex(key)]} ${shortDate(key)}${n ? `, ${n} planned` : ''}`;
+              const list = itemsOn(items, key);
               return (
-                <button key={key} type="button" className={`pl-cal-day${key === day ? ' is-on' : ''}${key === today ? ' is-today' : ''}`} onClick={() => onPick(key)}
-                  aria-pressed={key === day} aria-label={label} aria-current={key === today ? 'date' : undefined}>
+                <button key={key} type="button" className={`pl-cal-day${key === onView ? ' is-on' : ''}${key === today ? ' is-today' : ''}`} data-day={key}
+                  onClick={() => (list.length === 1 ? onOpen(list[0]) : onDay(key))} aria-current={key === today ? 'date' : undefined}
+                  aria-pressed={list.length === 1 ? undefined : key === onView} aria-label={P.weekDay(DOW[dowIndex(key)], shortDate(key), dayWhat(list))}>
                   <span className="pl-cal-num" aria-hidden="true">{Number(key.slice(-2))}</span>
-                  <span className="pl-dots" aria-hidden="true">{dots.map((t, k) => <span key={k} className={`pl-dot pl-dot--${t}`} />)}</span>
+                  <span className="pl-dots" aria-hidden="true">{monthDots(items, key, seg).map((t, k) => <span key={k} className={`pl-dot pl-dot--${t}`} />)}</span>
                 </button>
               );
             })}
           </div>
         ))}
       </div>
-      <section className="pl-dayitems" aria-label={shortDate(day)} aria-live="polite">
-        <h2 className="pl-h2">{DOW[dowIndex(day)]} {shortDate(day)}</h2>
-        {dayItems.length
-          ? <div className="pl-rows">{dayItems.map(i => <ItemRow key={i.id} item={i} title={titleOf(i)} line={lineOf(i)} onOpen={onOpen} />)}</div>
-          : <p className="pl-muted">{P.plan.nothingOn(shortDate(day))}</p>}
-      </section>
+      <DayRows items={itemsOn(items, onView)} day={onView} today={today} onOpen={onOpen} />
     </>
   );
 }
 
+/** Feed: how their profile will look, what is still to go up first, each with its short date. */
 export function Feed({ items, onOpen }) {
   const P = COPY.planner;
   const list = feedOrder(items);
@@ -81,43 +103,10 @@ export function Feed({ items, onOpen }) {
             <span className={`pl-feed-chip${i.status === 'posted' ? ' is-posted' : i.status === 'review' ? ' is-needs' : ''}`} aria-hidden="true">
               {i.status === 'posted' ? <Check width={12} height={12} /> : null}{shortDate(i.date) || P.post.noDate}
             </span>
-            <button type="button" className="pl-cover v-stretch" onClick={() => onOpen(i)} aria-label={`${titleOf(i)}, ${shortDate(i.date) || P.post.noDate}${i.status === 'posted' ? `, ${P.plan.feedPosted}` : ''}`} />
+            <button type="button" className="pl-cover v-stretch" onClick={() => onOpen(i)} aria-label={[shortTitle(i), shortDate(i.date) || P.post.noDate, i.status === 'posted' ? P.plan.feedPosted : i.status === 'review' ? P.calendar.dot.needs : ''].filter(Boolean).join(', ')} />
           </li>
         ))}
       </ul>
-    </>
-  );
-}
-
-function List({ items, month, onOpen }) {
-  const groups = groupByWeek(items, month);
-  return groups.map(g => (
-    <section key={g.key} className="pl-week-group" aria-label={g.label}>
-      <h2 className="pl-h2">{g.label}</h2>
-      <div className="pl-rows">{g.items.map(i => <ItemRow key={i.id} item={i} title={titleOf(i)} sub={carouselLine(i)} line={lineOf(i)} onOpen={onOpen} />)}</div>
-    </section>
-  ));
-}
-
-export default function PlanScreen({ items, month, today, day: dayParam, onShift, onOpen }) {
-  const P = COPY.planner;
-  const [view, setView] = useState(() => (dayParam ? 'calendar' : readView()));
-  const firstDay = useMemo(() => (today.slice(0, 7) === month ? today : (items.map(whenOf).filter(k => k.startsWith(month)).sort()[0] || `${month}-01`)), [today, month, items]);
-  const [day, setDay] = useState(() => (dayParam && dayParam.startsWith(month) ? dayParam : firstDay));
-  useEffect(() => { setDay(d => (d.startsWith(month) ? d : firstDay)); }, [month, firstDay]);
-  const pick = (v) => { setView(v); writeView(v); };
-  const options = VIEWS.map(id => ({ id, label: P.plan.views[id] }));
-  return (
-    <>
-      <MonthBar month={month} onShift={onShift} />
-      <Segmented label={P.plan.title} options={options} value={view} onChange={pick} full />
-      {!items.length ? <Empty {...P.empty.planMonth} kind="plan" /> : (
-        <>
-          {view === 'calendar' && <MonthGrid items={items} month={month} today={today} day={day} onPick={setDay} onOpen={onOpen} />}
-          {view === 'feed' && <Feed items={items} onOpen={onOpen} />}
-          {view === 'list' && <List items={items} month={month} onOpen={onOpen} />}
-        </>
-      )}
     </>
   );
 }

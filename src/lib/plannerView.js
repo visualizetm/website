@@ -282,3 +282,74 @@ export function shortTitle(item, max = 40) {
   const cut = first.slice(0, max); const sp = cut.lastIndexOf(' ');
   return `${(sp > max * 0.5 ? cut.slice(0, sp) : cut).replace(/[\s,.;:!-]+$/, '')}...`;
 }
+
+/* ── Posts in the portal (portal next, milestone 3; docs/PORTAL-NEXT-DECISIONS.md 53 to 63) ── */
+/** One list from many reads (the month on view, near, waiting), each item once, the first list that has it winning. */
+export function mergeItems(...lists) {
+  const seen = new Map();
+  for (const list of lists) for (const it of (Array.isArray(list) ? list : [])) if (it && it.id && !seen.has(it.id)) seen.set(it.id, it);
+  return [...seen.values()];
+}
+/** The items that land on one day, in time order. */
+export const itemsOn = (items, key) => (key ? (items || []).filter(i => whenOf(i) === key).sort(byWhen) : []);
+/** "Dec 28 to Jan 3": the week that holds today, Monday to Sunday, across a month's or a year's edge. */
+export function weekSpan(today) {
+  const monday = addDays(today, -dowIndex(today));
+  return `${shortDate(monday)} to ${shortDate(addDays(monday, 6))}`;
+}
+/** "Wed, Dec 30" for "2026-12-30", or '' when it is not a date. */
+export function longDate(key) {
+  const s = shortDate(key);
+  return s ? `${WEEKDAY[fromKey(key).getDay()]}, ${s}` : '';
+}
+/** The day and time in full: "Today at 6:00 PM", "Tomorrow at 9:00 AM", "Wed, Dec 30 at 9:00 AM"; no time, no "at"; '' with no date. */
+export function longWhen(item, today) {
+  const key = whenOf(item);
+  const date = longDate(key);
+  if (!date) return '';
+  const t = timeWords(item?.time);
+  return `${key === today ? 'Today' : key === addDays(today, 1) ? 'Tomorrow' : date}${t ? ` at ${t}` : ''}`;
+}
+/** The same inside a sentence: "It's set for today at 6:00 PM", "It's set for Wed, Dec 30 at 9:00 AM". */
+export const whenInLine = (item, today) => longWhen(item, today).replace(/^To/, 'to');
+/** The Calendar's rows: from today on, then what is behind today (in a month that is not this one there is no behind: one list). An ad
+ *  that is running is not behind anybody: it leads the rows, whatever day it started. */
+export function calendarRows(items, today, seg = 'posts', month = '') {
+  const l = calendarList(items, today, seg);
+  if (month && month !== String(today).slice(0, 7)) return { rows: [...l.earlier, ...l.week, ...l.later], earlier: [] };
+  const running = l.earlier.filter(i => kindOf(i) === 'ad' && i.status === 'live');
+  return { rows: [...running, ...l.week, ...l.later], earlier: l.earlier.filter(i => !running.includes(i)) };
+}
+/** The dot one item puts on its day in the Calendar's month: red needs them, green approved or up, blue an ad, grey still being made. */
+export function monthDot(item) {
+  if (item?.status === 'review') return 'needs';
+  if (kindOf(item) === 'ad') return 'ad';
+  return ['approved', 'posted'].includes(item?.status) ? 'ok' : 'plain';
+}
+/** The dots under Posts and Ads in the month view: the day's items of that segment, at most four. */
+export const monthDots = (items, key, seg = 'posts') => itemsOn(items, key).filter(i => kindOf(i) === (seg === 'ads' ? 'ad' : 'post')).map(monthDot).slice(0, DOT_MAX);
+/** What a post's page says at its foot, as one key and the short date when it is one: the words live in COPY.planner.post.foot. */
+export function footOf(item) {
+  const s = item?.status || 'making';
+  if (kindOf(item) === 'ad' && s !== 'review') return { id: s === 'finished' ? 'adDone' : 'ad', date: '' };
+  if (s === 'review') return { id: 'needs', date: '' };
+  if (s === 'approved') return { id: 'approved', date: shortDate(item?.date) };
+  if (s === 'posted') return { id: 'posted', date: shortDate(String(item?.postedAt || '').slice(0, 10)) || shortDate(item?.date) };
+  return { id: item?.clientNote ? 'changes' : 'making', date: '' };
+}
+/** How a review went: how many got a yes and how many went back, from the answers in order. */
+export function reviewTally(answers) {
+  const all = Array.isArray(answers) ? answers : [];
+  return { approved: all.filter(a => a === 'approved').length, changed: all.filter(a => a === 'changed').length };
+}
+/** The ids one review walks: everything waiting, soonest first, starting at the post they opened it from and coming round to the ones
+ *  before it. */
+export function reviewIds(items, startAt = '') {
+  const ids = reviewQueue(items || []).map(i => i.id);
+  const k = ids.indexOf(startAt);
+  return k > 0 ? [...ids.slice(k), ...ids.slice(0, k)] : ids;
+}
+/** What the door calls a post: a 24 character id. Anything else is never asked for on its own. */
+export const isPostId = (id) => /^[0-9a-f]{24}$/i.test(String(id || ''));
+/** The day a not yet due approved post can be posted: "Sat, Jan 2", '' when they can post it now or never. */
+export const postableOn = (item, today) => (kindOf(item) === 'post' && item?.status === 'approved' && item?.date && item.date > today ? longDate(item.date) : '');

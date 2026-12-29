@@ -148,5 +148,41 @@ eq([0, 1, 2, 5, 6].map(V.reviewMinutes), [1, 1, 1, 2, 2], 'about half a minute a
   eq(V.shortTitle({ kind: 'ad', ad: { name: 'Winter ad' } }), 'Winter ad', "an ad's name");
 }
 
+/* Posts in the portal (portal next, milestone 3): the month's edge, the words, the calendar's rows, the review's order. */
+{
+  const T = '2026-12-28'; // a Monday: this week is Dec 28 to Jan 3
+  const month = [P('a', '2026-12-28', 'approved', { time: '18:00' }), P('b', '2026-12-30', 'review', { time: '09:00' }), P('old', '2026-12-05', 'posted'), A('ad', '2026-12-20', 'live')];
+  const near = [P('a', '2026-12-28', 'approved', { time: '18:00' }), P('b', '2026-12-30', 'review', { time: '09:00' }), P('c', '2027-01-02', 'approved', { time: '12:00' }), P('d', '2027-01-03', 'making')];
+  const waiting = [P('b', '2026-12-30', 'review', { time: '09:00' }), P('e', '2027-03-01', 'review')];
+  const all = V.mergeItems(month, near, waiting);
+  eq(all.map(i => i.id), ['a', 'b', 'old', 'ad', 'c', 'd', 'e'], 'the month, near and waiting are one list with each post once');
+  eq(V.mergeItems(month, undefined, null).map(i => i.id), ['a', 'b', 'old', 'ad'], 'a door that sends neither falls back to the month');
+  eq(V.weekSpan(T), 'Dec 28 to Jan 3', "the week crosses the year's edge");
+  eq(V.weekDots(all, T).map(d => V.dayTone(all, d.key)), ['approved', '', 'needs', '', '', 'approved', ''], "this week's dots reach into January");
+  eq(V.readyToPost(all, T).map(i => i.id), ['a', 'c'], 'Ready to post reaches into January too');
+  eq(V.readyToPost(month, T).map(i => i.id), ['a'], 'which the month alone would have missed');
+  eq(V.itemsOn(all, '2027-01-02').map(i => i.id), ['c'], "a day's own posts");
+  eq(V.itemsOn(all, ''), [], 'no day, no posts');
+  eq([V.longDate('2026-12-30'), V.longDate('soon')], ['Wed, Dec 30', ''], 'a date with its weekday');
+  eq([V.longWhen(month[0], T), V.longWhen({ date: '2026-12-29', time: '09:00' }, T), V.longWhen(month[1], T), V.longWhen({ date: '2027-01-02' }, T), V.longWhen({ date: '' }, T)], ['Today at 6:00 PM', 'Tomorrow at 9:00 AM', 'Wed, Dec 30 at 9:00 AM', 'Sat, Jan 2', ''], 'the day and time in full');
+  eq([V.whenInLine(month[0], T), V.whenInLine({ date: '2026-12-29' }, T), V.whenInLine(month[1], T)], ['today at 6:00 PM', 'tomorrow', 'Wed, Dec 30 at 9:00 AM'], 'and inside a sentence');
+  const R = V.calendarRows(month, T, 'posts', '2026-12');
+  eq([R.rows.map(i => i.id), R.earlier.map(i => i.id)], [['a', 'b'], ['old']], "the list starts today; what is behind it is last");
+  eq(V.calendarRows([P('x', '2026-11-02', 'posted'), P('y', '2026-11-09', 'posted')], T, 'posts', '2026-11'), { rows: [P('x', '2026-11-02', 'posted'), P('y', '2026-11-09', 'posted')], earlier: [] }, 'another month is one list, with no Earlier this month');
+  const ads = [{ id: 'run', kind: 'ad', status: 'live', ad: { startDate: '2026-12-20', endDate: '2027-01-10' } }, { id: 'over', kind: 'ad', status: 'finished', ad: { startDate: '2026-12-01' } }, { id: 'next', kind: 'ad', status: 'approved', ad: { startDate: '2026-12-30' } }];
+  const AR = V.calendarRows([...month.filter(i => i.kind !== 'ad'), ...ads], T, 'ads', '2026-12');
+  eq([AR.rows.map(i => i.id), AR.earlier.map(i => i.id)], [['run', 'next'], ['over']], 'Ads is its own segment, and an ad that is running leads it whatever day it started');
+  eq(['review', 'approved', 'posted', 'making'].map(st => V.monthDot({ status: st })), ['needs', 'ok', 'ok', 'plain'], "a day's dot: red needs them, green approved or up, grey being made");
+  eq([V.monthDot({ kind: 'ad', status: 'live' }), V.monthDot({ kind: 'ad', status: 'review' })], ['ad', 'needs'], 'an ad is blue until it needs them');
+  eq([V.monthDots(month, '2026-12-28'), V.monthDots(month, '2026-12-20'), V.monthDots(month, '2026-12-20', 'ads')], [['ok'], [], ['ad']], 'the month draws the segment on view only');
+  eq(['review', 'approved', 'posted', 'making'].map(st => V.footOf(P('p', '2026-12-28', st, { postedAt: '2026-12-29T01:00:00.000Z' })).id), ['needs', 'approved', 'posted', 'making'], "the line at a post's foot");
+  eq(V.footOf(P('p', '2026-12-28', 'approved')), { id: 'approved', date: 'Dec 28' }, 'approved says the day it goes out');
+  eq([V.footOf(P('p', '', 'making', { clientNote: 'Brighter' })).id, V.footOf({ kind: 'ad', status: 'live' }).id, V.footOf({ kind: 'ad', status: 'finished' }).id, V.footOf({ kind: 'ad', status: 'review' }).id], ['changes', 'ad', 'adDone', 'needs'], 'a change being made, an ad running, an ad done, an ad waiting');
+  eq(V.reviewTally(['approved', 'changed', 'approved', undefined]), { approved: 2, changed: 1 }, 'how the review went');
+  eq([V.reviewIds(all), V.reviewIds(all, 'e'), V.reviewIds(all, 'gone')], [['b', 'e'], ['e', 'b'], ['b', 'e']], 'Review starts at the post they came from and still walks them all, any month');
+  eq([V.isPostId('65a1b2c3d4e5f60718293a4b'), V.isPostId('PO1'), V.isPostId({ $gt: '' })], [true, false, false], 'only a real post id is asked for on its own');
+  eq([V.postableOn(near[2], T), V.postableOn(month[0], T), V.postableOn(month[1], T)], ['Sat, Jan 2', '', ''], 'a later approved post says the day it can go up');
+}
+
 console.log(fails ? `\n${fails} of ${n} failing.` : `\nAll ${n} planner view checks pass.`);
 process.exit(fails ? 1 : 0);
