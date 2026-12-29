@@ -25,12 +25,14 @@ export const formSenders = { rob: sendPush, client: sendClientPush };
 
 /** One push to a client about this business. It opens that business's own page (/b/<id> for a linked one), and it goes nowhere
  *  while Rob keeps the business hidden from them: what it would open is not theirs to see yet. `path` may be a function of the
- *  lead: a portal Rob built has no Project page of its own, so what lives there is on Needs you. */
-export async function tellClient(db, leadId, path, message) {
+ *  lead: a portal Rob built has no Project page of its own, so what lives there is on Needs you. `inside` says the path is a page
+ *  only a business has: with two or more shown, the top of the app is All businesses, so the home's own page is under /b/ too. */
+export async function tellClient(db, leadId, path, message, { inside = false } = {}) {
   const _id = idOf(leadId);
-  const lead = _id ? await db.collection('call_leads').findOne({ _id, deleted: { $ne: true } }, { projection: { _id: 1, 'portal.homeId': 1, 'portal.shown': 1, 'portal.layout': 1 } }) : null;
+  const lead = _id ? await db.collection('call_leads').findOne({ _id, deleted: { $ne: true } }, { projection: { _id: 1, 'portal.homeId': 1, 'portal.shown': 1, 'portal.layout': 1, 'portal.businesses': 1 } }) : null;
   if (!lead || !deviceLeadId(lead)) return null;
-  return formSenders.client(db, String(lead._id), { ...message, url: `${CLIENT_APP_BASE}${appBase(lead)}${typeof path === 'function' ? path(lead) : path}` });
+  const at = appBase(lead) || (inside && (await shownBusinesses(db, lead, PLACE_PROJECTION)).length > 1 ? `/b/${encodeURIComponent(String(lead._id))}` : '');
+  return formSenders.client(db, String(lead._id), { ...message, url: `${CLIENT_APP_BASE}${at}${typeof path === 'function' ? path(lead) : path}` });
 }
 
 export const RESPONSES_PER_FORM = 200;
@@ -289,7 +291,7 @@ export async function setRequestStatus(db, responseId, requestId, body, now = Da
     if (!saved.ok && !saved.stop) return { ok: false, status: 503, error: NOT_SAVED };
   }
   await writeRequest(db, hit.response, next);
-  if (next.status === 'need_info') { try { await tellClient(db, hit.response.leadId, (l) => (l.portal?.layout?.tabs?.length ? '/needs' : '/project'), { title: 'Rob has a question', body: 'Open the app to answer it.' }); } catch { /* the question is stored */ } }
+  if (next.status === 'need_info') { try { await tellClient(db, hit.response.leadId, (l) => (l.portal?.layout?.tabs?.length ? '/needs' : '/project'), { title: 'Rob has a question', body: 'Open the app to answer it.' }, { inside: true }); } catch { /* the question is stored */ } }
   return { ok: true, request: next };
 }
 /** The client's reply (the door). Back to Working on it, and one push to Rob with no text. */

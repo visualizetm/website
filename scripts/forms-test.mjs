@@ -297,9 +297,11 @@ ok(await L.formDueTick(db, NOW) === 1 && client().length === 1, 'past due forms 
   const due = (id, leadId) => ({ _id: id, leadId, title: 'Intake', status: 'sent', deleted: false, dueAt: '2026-12-16T22:00:00.000Z' });
   seed(); _stores.forms = [due('d1', HM), due('d2', ON), due('d3', OFF)];
   ok(await L.formDueTick(db, NOW) === 2 && client().map(p => p.url).sort().join() === [`https://app.visualizeclients.com/b/${ON}/forms/d2`, 'https://app.visualizeclients.com/forms/d1'].join(), `the reminder opens the form itself, inside its own business, and a hidden business stays quiet (${client().map(p => p.url).join()})`);
-  const built = 'c4c4c4c4c4c4c4c4c4c4c4c4';
-  for (const [who, want] of [[HM, 'https://app.visualizeclients.com/project'], [built, 'https://app.visualizeclients.com/needs'], [ON, `https://app.visualizeclients.com/b/${ON}/project`], [OFF, '']]) {
-    seed(); _stores.form_responses = [{ _id: 'e1e1e1e1e1e1e1e1e1e1e1e1', formId: 'd1', leadId: who, requests: [{ id: 'r1', text: 'A change', status: 'working' }] }];
+  const built = 'c4c4c4c4c4c4c4c4c4c4c4c4', one = 'c5c5c5c5c5c5c5c5c5c5c5c5', two = 'c6c6c6c6c6c6c6c6c6c6c6c6', kid = 'c7c7c7c7c7c7c7c7c7c7c7c7';
+  const more = () => _stores.call_leads.push({ _id: one, stage: 'client', portal: { businesses: [one, OFF] } }, { _id: two, stage: 'client', portal: { businesses: [two, kid], layout: { tabs: [{ id: 'home', name: 'Home', blocks: [] }] } } }, { _id: kid, stage: 'client', portal: { homeId: two, shown: true } });
+  /* With All businesses at the top of the app, the question is on the home business's own page, not there. */
+  for (const [who, want] of [[one, 'https://app.visualizeclients.com/project'], [HM, `https://app.visualizeclients.com/b/${HM}/project`], [built, 'https://app.visualizeclients.com/needs'], [two, `https://app.visualizeclients.com/b/${two}/needs`], [ON, `https://app.visualizeclients.com/b/${ON}/project`], [OFF, '']]) {
+    seed(); more(); _stores.form_responses = [{ _id: 'e1e1e1e1e1e1e1e1e1e1e1e1', formId: 'd1', leadId: who, requests: [{ id: 'r1', text: 'A change', status: 'working' }] }];
     const done = await L.setRequestStatus(db, 'e1e1e1e1e1e1e1e1e1e1e1e1', 'r1', { status: 'need_info', question: 'Which photo?' }, NOW);
     ok(done.ok === true && client().map(p => p.url).join() === want, `Rob has a question opens ${want || 'nothing while the business is hidden, and the question is still kept'} (${client().map(p => p.url).join()})`);
   }
