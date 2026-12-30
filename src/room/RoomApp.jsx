@@ -87,12 +87,15 @@ function Room({ onSignedOut }) {
   const [session, setSessionState] = useState(() => roomStore.get('session'));
   const setSession = useCallback((next) => { setSessionState(prev => { const v = typeof next === 'function' ? next(prev) : next; roomStore.set('session', v); return v; }); }, []);
 
+  /* Only the newest read may replace what is on screen: one asked for before a save answers with the old name, and would put it back. */
+  const reads = useRef(0);
   const load = useCallback(async (quiet = false) => {
     if (!quiet) { setLoading(true); setError(false); }
+    const n = ++reads.current;
     const r = await roomApi.home();
     if (r.status === 401) { roomStore.clear(); onSignedOut(); return false; }
     if (!r.ok) { if (!quiet) { setError(true); setLoading(false); } return false; }
-    setData(r.data); setError(false); setLoading(false);
+    setData(d => (d && n !== reads.current ? d : r.data)); setError(false); setLoading(false);
     return true;
   }, [onSignedOut]);
   /* Home is read once with the skeleton, then again quietly on every move, so what Rob changed is there and what is on screen stays: the
