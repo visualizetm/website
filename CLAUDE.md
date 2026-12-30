@@ -83,7 +83,7 @@ node scripts/gesture-test.mjs                   # edge Back, sheet drag, row swi
 node scripts/chrome-audit.mjs                   # the chrome mode of every admin state at 390: tab bar, top bar controls, nothing accumulates
 AUDIT_BASE=http://127.0.0.1:4330 PW_CHROME=/opt/pw-browsers/chromium node scripts/topbar-test.mjs   # the top bar on a computer, 768 to 1720 with the sidebar open and collapsed: the search is 180px or more and can be typed into, the overview strip gives way first (labels drop, then it wraps), nothing overlaps or leaves the bar (TOPBAR_STEP=7 sweeps every 7px)
 node scripts/empty-audit.mjs                    # every list screen in its first time and no results states
-npm run preship                                 # the gate in one command: layout-audit and scene-audit detached at 390 and 1280, then lint, hex, gesture, chrome, empty, docs-editor-audit, docs-flow-audit (preship:full: all five widths)
+npm run preship                                 # the gate in one command: layout-audit (one process a width, side by side) and scene-audit detached at 390 and 1280, then lint, hex, gesture, chrome, empty, docs-editor-audit, docs-flow-audit (preship:full: all five widths)
 node scripts/css-orphans.mjs                    # 0
 TZ=America/New_York node scripts/dates-test.mjs
 node scripts/concepts-review-test.mjs            # Review each against the real handlers: answers, submit, locks, task, push, admin lock and reopen

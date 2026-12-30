@@ -709,9 +709,12 @@ for (const width of WIDTHS) {
     await page.keyboard.press('Escape').catch(() => {}); await page.waitForTimeout(300);
     await check('marketing: Planner (Review mode, the sheet closed again)');
     /* After Approve (planner Less Clutter): how it goes out, the caption and the tags to copy, Save, Next post. */
-    await page.locator('.pl-approve').first().click({ timeout: 3000 }).catch(() => {});
-    await page.locator('.pl-approved').first().waitFor({ timeout: 4000 }).catch(() => {});
+    /* Answered here and not by the fixture: its posts are one list for every width, so a yes at 320 left nothing to review at 390 and the
+       later widths measured Home in place of the four review screens. Not reaching the screen is a failure. */
+    await page.route('**/api/planner', (r) => (r.request().method() === 'POST' ? r.fulfill({ status: 200, contentType: 'application/json', body: '{"ok":true,"status":"approved"}' }) : r.fallback()));
+    await steps({ id: 'planner, Review mode, Approved', needs: '.pl-approved', act: async (p) => { await p.locator('.pl-approve').first().click({ timeout: 3000 }); await p.waitForSelector('.pl-approved', { timeout: 4000 }); } });
     await check('marketing: Planner (Review mode, Approved)');
+    await page.unroute('**/api/planner').catch(() => {});
     await appSignIn(page, APP_CAROUSEL_TOKEN);
     await goto(`${PT}?review=1`);
     await page.locator('.pl-car').first().waitFor({ timeout: 5000 }).catch(() => {});

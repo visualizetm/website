@@ -4,7 +4,8 @@
  *   npm run preship:full       full: all five widths (320, 390, 430, 768, 1280)
  *
  * It builds to its own directory and serves that (never dist/, so a rebuild cannot break a running audit), starts the mock server the
- * scene audit needs, and runs layout-audit and scene-audit as detached processes writing to .tmp-verify/preship/, polling them. One
+ * scene audit needs, and runs layout-audit (one process a width, side by side: it waits far more than it works, and one after the other
+ * the five took over ninety minutes) and scene-audit as detached processes writing to .tmp-verify/preship/, polling them. One
  * pass or fail line each, with the first error on a fail. Then lint, the hex count, the routing test, the headers test and its proof, the gesture, chrome and empty audits and the two client docs
  * browser audits (the editor, the flows) run against the same build. Exit code 1 when anything failed. A full run takes about forty minutes; quick takes about fifteen.
  */
@@ -44,8 +45,9 @@ const detached = (name, script, env) => {
   child.unref();
   return { name, log, done: new Promise(res => child.on('exit', code => res(code))) };
 };
+const layouts = WIDTHS.split(',').map(w => detached(`layout-audit-${w}`, 'scripts/layout-audit.mjs', { AUDIT_BASE: base, AUDIT_WIDTHS: w }));
 const jobs = [
-  detached('layout-audit', 'scripts/layout-audit.mjs', { AUDIT_BASE: base, AUDIT_WIDTHS: WIDTHS }),
+  ...layouts,
   detached('scene-audit', 'scripts/scene-audit.mjs', { SCENE_BASE: `http://127.0.0.1:${MOCK}`, SCENE_PATH: '/', SCENE_WIDTHS: WIDTHS }),
 ];
 console.log(`running layout-audit and scene-audit at ${WIDTHS} (logs in .tmp-verify/preship/)`);
@@ -53,14 +55,15 @@ const tick = setInterval(() => console.log(`  ... ${jobs.filter(j => !j.finished
 const codes = await Promise.all(jobs.map(j => j.done.then(c => { j.finished = true; return c; })));
 clearInterval(tick);
 const text = (f) => (existsSync(f) ? readFileSync(f, 'utf8') : '');
+layouts.forEach((job, i) => {
+  const t = text(job.log); const m = /(\d+) failing view/.exec(t); const firstFail = (t.match(/ {2}FAIL .*\n(?: {8}.*\n)?/) || [''])[0].trim().replace(/\s+/g, ' ');
+  const views = (t.match(/^ {2}ok /gm) || []).length;
+  const ok = codes[i] === 0 && !m && views > 0; line(job.name, ok, ok ? `${views} views clean` : `${m ? m[1] : '?'} failing views. First: ${firstFail}`); if (!ok) fail();
+});
 {
-  const t = text(jobs[0].log); const m = /(\d+) failing view/.exec(t); const firstFail = (t.match(/ {2}FAIL .*\n(?: {8}.*\n)?/) || [''])[0].trim().replace(/\s+/g, ' ');
-  const ok = codes[0] === 0 && !m; line('layout-audit', ok, ok ? `${(t.match(/^ {2}ok /gm) || []).length} views clean at ${WIDTHS}` : `${m ? m[1] : '?'} failing views. First: ${firstFail}`); if (!ok) fail();
-}
-{
-  const t = text(jobs[1].log); const rows = [...t.matchAll(/^\| (\d+x\d+(?: reduce)?) \|.*\| (clean|\d+ failure\(s\)) \|/gm)];
+  const t = text(jobs[layouts.length].log); const rows = [...t.matchAll(/^\| (\d+x\d+(?: reduce)?) \|.*\| (clean|\d+ failure\(s\)) \|/gm)];
   const bad = rows.filter(r => r[2] !== 'clean'); const firstFail = (t.match(/^FAIL .*\n.*\n/m) || [''])[0].trim().replace(/\s+/g, ' ');
-  const ok = codes[1] === 0 && rows.length > 0 && !bad.length; line('scene-audit', ok, ok ? `${rows.length} profiles clean (${rows.map(r => r[1]).join(', ')})` : `${bad.map(r => `${r[1]} ${r[2]}`).join(', ') || 'no result'}. First: ${firstFail}`); if (!ok) fail();
+  const ok = codes[layouts.length] === 0 && rows.length > 0 && !bad.length; line('scene-audit', ok, ok ? `${rows.length} profiles clean (${rows.map(r => r[1]).join(', ')})` : `${bad.map(r => `${r[1]} ${r[2]}`).join(', ') || 'no result'}. First: ${firstFail}`); if (!ok) fail();
 }
 const run = (name, cmd, args, env = {}) => {
   const r = spawnSync(cmd, args, { cwd: root, encoding: 'utf8', env: { ...process.env, ...env }, timeout: 15 * 60 * 1000 });
