@@ -1,6 +1,6 @@
 # Client portal, next: where the job is
 
-A new session picks up from here. Read docs/PORTAL-NEXT-PROMPT.md (the job), docs/PORTAL-NEXT-BRIEF.md (the rules every agent gets), docs/portal-approved/SPEC.md (the design's behavior), docs/PORTAL-NEXT-DECISIONS.md (every call made and the map), then this. Work is on the branch portal-next; nothing goes to main until milestone 8 passes.
+A new session picks up from here. Read docs/PORTAL-NEXT-PROMPT.md (the job), docs/PORTAL-NEXT-BRIEF.md (the rules every agent gets), docs/portal-approved/SPEC.md (the design's behavior), docs/PORTAL-NEXT-DECISIONS.md (every call made and the map), then this. The work was done on the branch portal-next and is on main since milestone 8 passed.
 
 | Milestone | State | Where |
 |---|---|---|
@@ -12,11 +12,11 @@ A new session picks up from here. Read docs/PORTAL-NEXT-PROMPT.md (the job), doc
 | 5 Project, Money, Files, You, Alerts | merged; every picture matches but You, which waits for the walkthrough's row | 3c40885 |
 | 6 Opening the app | done: one wait, the kept frame, skeletons, failures, the welcome and the first time screen; Home on the slow phone waits for less code and no hidden letters | fa12eb9, 78ad2bc, ef9b706 |
 | 7 The walkthrough | done: the practice layer, the card, the bar, the steps and Rob's side; 1,942 browser checks by an agent that did not build it | 3ce93a8 |
-| 8 The computer, the match, the gate, the merge | the whole job read against SPEC.md by three fresh reviewers (16 faults, all fixed), nobody reached another client's data; four rounds of new people (20 pages shown for five seconds, Damian and Sharon from their text message), decisions 123 to 162 are what they changed, 163 to 166 what the gate found; all 93 pictures match or have a written reason; the gate runs on the last commit before the merge | 8556f37, 68b30f9, 949d6e2, 551c88d |
+| 8 The computer, the match, the gate, the merge | the whole job read against SPEC.md by three fresh reviewers (16 faults, all fixed), nobody reached another client's data; four rounds of new people (20 pages shown for five seconds, Damian and Sharon from their text message), decisions 123 to 162 are what they changed, 163 to 167 what the gate found and the scoreboard at the end; all 93 pictures match or have a written reason; the whole gate passed (the app is 3fa3b83): preship:full, every audit, every portal, planner, client app, forms and CRM suite and their guard proofs; every scoreboard target met; then merged to main | 8556f37, 68b30f9, 949d6e2, 551c88d, 3fa3b83 |
 
 ## Next
 
-Next: client logos, docs/CLIENT-LOGO-TILES-PROMPT.md. Its part 1 is what this job must still show before the merge (new agents on all 93 pictures of the final version, strangers and first timers from the start on it, the scoreboard, the review closed, the whole gate on the exact version merged, the live check, and a report that lists every approved word that changed). Part 2, the logos, starts from the new main, after the portal report.
+Next: client logos, docs/CLIENT-LOGO-TILES-PROMPT.md. Its part 1, finishing this job, is done: everything it lists is above, and what is left is only what needs Rob's own phone. Part 2, the logos, starts from the new main.
 
 ## How to measure
 
