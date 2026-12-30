@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /* The home's guard put back as the fault it stops (prompt 1b, item 3): a callback row that stays live after Log outcome rendered
  * from the live item alone, so its done ghost never showed. The fault is restored in a copy of the repository, built there, served
- * on a port of its own, and home-nextup-test run against it at 390: "the callback row shows done once the outcome is saved" must
+ * on a port of its own, and home-nextup-test run against it at 1280 (a phone's Home is the brief, with no such row): "the callback row shows done once the outcome is saved" must
  * fail. Slow (one vite build); run it when the home rows or that test change.
  *   PW_CHROME=/opt/pw-browsers/chromium node scripts/home-guard-proof.mjs */
 import fs from 'node:fs';
@@ -26,7 +26,7 @@ if (build.status !== 0) { console.log('FAIL the faulted copy did not build:', (b
 /* The preview runs in its own process group so the kill below reaches vite itself, not only npx: a server left behind on the port would serve the wrong build to the next run. */
 const server = spawn('npx', ['vite', 'preview', '--outDir', path.join(tmp, 'dist'), '--port', String(PORT), '--strictPort'], { cwd: tmp, stdio: 'ignore', detached: true });
 await new Promise(r => setTimeout(r, 3500));
-const r = spawnSync(process.execPath, [path.join(repoRoot, 'scripts', 'home-nextup-test.mjs')], { cwd: repoRoot, env: { ...process.env, AUDIT_BASE: `http://127.0.0.1:${PORT}`, AUDIT_WIDTHS: '390' }, encoding: 'utf8' });
+const r = spawnSync(process.execPath, [path.join(repoRoot, 'scripts', 'home-nextup-test.mjs')], { cwd: repoRoot, env: { ...process.env, AUDIT_BASE: `http://127.0.0.1:${PORT}`, AUDIT_WIDTHS: '1280' }, encoding: 'utf8' });
 try { process.kill(-server.pid, 'SIGTERM'); } catch { server.kill(); }
 fs.rmSync(tmp, { recursive: true, force: true });
 const flagged = r.status !== 0 && /FAIL the callback row shows done once the outcome is saved/.test(r.stdout || '');
