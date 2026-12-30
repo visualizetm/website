@@ -107,6 +107,7 @@ export const plannerStyles = `
   .pl-seg-opt:hover { color: var(--v-text); }
   .pl-seg-opt.is-on { background: var(--v-surface-3); color: var(--v-text); }
   .pl-seg-n { font-weight: var(--v-weight-medium); font-variant-numeric: tabular-nums; }
+  .pl-seg-opt.is-on .pl-seg-n { opacity: 0.75; }
 
   /* Chips (a post or a video). */
   .pl-chips { display: flex; flex-wrap: wrap; gap: var(--v-space-2); }

@@ -291,6 +291,7 @@ const tourOf = [
   { screen: ON_POST, part: /^(box )?"Practice"$/, kind: 'box', why: SENT, note: 'it follows the name, and their Instagram name is 7.5px shorter than the business name' },
   { screen: 'walk-09', part: 'button "Next post, 1 left"', kind: 'ring', why: STAYS, note: 'SPEC 9: the control the bar asks for gets a steady white ring, and here it is this button' },
   { screen: ['walk-03', 'walk-20'], part: /^(button )?"Pay \$200"$/, kind: ['background', 'border', 'color'], why: STAYS, note: 'SPEC 1: one filled button on a screen, and while the bar shows Next step that is the one' },
+  { screen: ['4a', 'state-posts-month', '1b-ComputerPosts', ...ON_POSTS], part: '"2"', kind: 'color', why: STAYS, note: 'the count beside Ads as drawn is 3.61:1 on its ground, and a word needs 4.5:1; the one beside Posts is as drawn' },
   { screen: 'walk-15', part: /^(button )?"Review 3 posts"$/, kind: ['background', 'border', 'color'], why: STAYS, note: 'the same: Next step is the filled one' },
   { screen: 'walk-19', part: /^(button |icon in )?"(Text me|Email me)"$/, kind: 'missing', why: STAYS, note: 'a practice message has no way out of the app: a tap on either would open Messages or Mail for real' },
   { screen: 'walk-19', part: /"(Message Rob|Practice, this won't be sent\.|Send)"$/, kind: 'box', why: STAYS, note: 'the sheet is shorter by those two buttons' },
