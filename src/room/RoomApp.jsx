@@ -63,9 +63,10 @@ export function useRoomBar(title, actions = null) {
 export default function RoomApp() {
   const [authed, setAuthed] = useState(null); // null while the session answers
   useEffect(() => { applyAppearance(); let alive = true; roomApi.session().then(r => { if (alive) setAuthed(r.ok === true); }); return () => { alive = false; }; }, []);
+  const signedOut = useCallback(() => setAuthed(false), []);
   if (authed === null) return <BootFrame />;
   if (!authed) return <SignIn onSignedIn={() => setAuthed(true)} />;
-  return <ToastProvider><Room onSignedOut={() => setAuthed(false)} /></ToastProvider>;
+  return <ToastProvider><Room onSignedOut={signedOut} /></ToastProvider>;
 }
 
 function Room({ onSignedOut }) {
@@ -94,7 +95,10 @@ function Room({ onSignedOut }) {
     setData(r.data); setError(false); setLoading(false);
     return true;
   }, [onSignedOut]);
-  useEffect(() => { load(); }, [load]);
+  /* Home is read once with the skeleton, then again quietly on every move, so what Rob changed is there and what is on screen stays: the
+     loud read on every section put a blank page between two screens. */
+  const readOnce = useRef(false);
+  useEffect(() => { load(readOnce.current); readOnce.current = true; }, [load, location.key]);
 
   const go = useCallback((to, { replace = false } = {}) => navigate(`${ROOM_BASE}${to === '/' ? '' : to.startsWith('/?') ? to.slice(1) : to}`, { replace, state: replace ? null : { rm: true } }), [navigate]);
   /* Back goes up one level in the room's tree: the entry it came from when the room pushed it, else its parent (a deep link, a reload). */

@@ -253,6 +253,11 @@ async function sorting(width) {
   ok(dec.decision === 'decline' && !!dec.reason && store.leads.find(l => l._id === 'C9').stage === 'declined', 'Decline goes through the decline sheet with a reason; the record stays');
   ok(await p.getByText('Triage is clear').count() === 1 && (await seg(/^Triage/).innerText()).trim() === 'Triage', 'an empty pile says Triage is clear and the strip drops the number');
 
+  /* Switching sections keeps what is on screen: home is read again quietly, so no blank and no skeleton comes between two of them. */
+  await p.evaluate(() => { window.__blank = 0; window.__mo = new MutationObserver(() => { if (document.querySelector('.rm-wait, .rm-skel')) window.__blank++; }); window.__mo.observe(document.querySelector('.rm-content'), { childList: true, subtree: true }); });
+  for (const s of ['Leads', 'Lists', 'Today', 'Leads', 'Lists', 'Today']) { await seg(s).click(); await p.waitForTimeout(150); }
+  ok(await p.evaluate(() => { window.__mo.disconnect(); return window.__blank; }) === 0, 'switching sections never blanks the screen');
+
   /* 5. Leads: search, chips, rows */
   await seg('Leads').click();
   await p.waitForSelector('.rm-leads', { timeout: 5000 });
