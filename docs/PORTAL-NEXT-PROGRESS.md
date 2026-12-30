@@ -12,7 +12,7 @@ A new session picks up from here. Read docs/PORTAL-NEXT-PROMPT.md (the job), doc
 | 5 Project, Money, Files, You, Alerts | merged; every picture matches but You, which waits for the walkthrough's row | 3c40885 |
 | 6 Opening the app | done: one wait, the kept frame, skeletons, failures, the welcome and the first time screen; Home on the slow phone waits for less code and no hidden letters | fa12eb9, 78ad2bc, ef9b706 |
 | 7 The walkthrough | done: the practice layer, the card, the bar, the steps and Rob's side; 1,942 browser checks by an agent that did not build it | 3ce93a8 |
-| 8 The computer, the match, the gate, the merge | the whole job read against SPEC.md by three fresh reviewers (16 faults, all fixed), nobody reached another client's data; four rounds of new people (20 pages shown for five seconds, Damian and Sharon from their text message), decisions 123 to 162 are what they changed; all 93 pictures match or have a written reason; the gate runs on the last commit before the merge | 8556f37, 68b30f9, 949d6e2, 551c88d |
+| 8 The computer, the match, the gate, the merge | the whole job read against SPEC.md by three fresh reviewers (16 faults, all fixed), nobody reached another client's data; four rounds of new people (20 pages shown for five seconds, Damian and Sharon from their text message), decisions 123 to 162 are what they changed, 163 to 165 what the gate found; all 93 pictures match or have a written reason; the gate runs on the last commit before the merge | 8556f37, 68b30f9, 949d6e2, 551c88d |
 
 ## Next
 
@@ -26,6 +26,7 @@ Next: client logos, docs/CLIENT-LOGO-TILES-PROMPT.md. Its part 1 is what this jo
 
 ## Found on the way, not part of this job
 
+- planner-board-ui-test's check for waiting chips reads this month's calendar with posts dated from today, so it fails on the last two days of a month, on main as well (decision 165).
 - The Barlow Condensed font files have the same fault Inter had: hardly any plain letters in them.
 - src/shell/bootCss.js:5 splits the token text wrongly, so the CRM's loading frame is dark in the light theme.
 - 26 places read `var(--v-text-1)`, which is defined nowhere.
