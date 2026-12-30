@@ -155,11 +155,11 @@ export default function AdminClients({
         ) : desktop ? (
           <Table aria-label="Clients" columns={columns} rows={rows} onRowClick={(r) => pick(r._id)} rowActions={(r) => <Menu label={`Actions for ${r.lead.business}`} items={rowMenu(r.lead)} />} storageKey="vz_clients_cols" density="md" className="cl-table" />
         ) : phone ? (
-          <Stagger className="cl-grid" cap={6}>{list.map(l => { const st = tileOf(l); const src = logoOf(l); return (
+          <Stagger className="cl-grid" cap={6}>{list.map(l => { const st = tileOf(l); return (
             <HoldRow key={l._id} title={l.business} items={rowMenu(l)}>
               <article className="cl-tile" data-row-id={l._id} data-tone={st.tone}>
                 <button type="button" className="v-stretch" onClick={() => pick(l._id)} aria-label={`Open ${l.business}`} aria-describedby={`cl-st-${l._id}`}>{`Open ${l.business}`}</button>
-                <LogoTile src={src} name={l.business} fill hint={src ? undefined : 'Add a logo'} />
+                <LogoTile src={logoOf(l)} name={l.business} fill hint="Add a logo" />
                 <span className="cl-tile-name">{l.business}</span>
                 <span className="cl-tile-status" id={`cl-st-${l._id}`}><span className="cl-tile-dot" style={{ background: DOT[st.tone] }} aria-hidden="true" />{st.text}</span>
               </article>
@@ -192,7 +192,8 @@ const clStyles = `
   .cl-tile-status { display: flex; align-items: center; gap: var(--v-space-2); font-size: var(--v-text-sm); line-height: var(--v-lh-sm); color: var(--v-text-2); min-width: 0; }
   .cl-tile-dot { flex: 0 0 auto; width: 8px; height: 8px; border-radius: 50%; }
   .cl-tile:has(.v-stretch:focus-visible) { outline: 2px solid var(--v-border-focus); outline-offset: 4px; border-radius: var(--v-radius-tile, 18px); }
-  .cl-cell-biz { display: inline-flex; align-items: center; gap: var(--v-space-3); min-width: 0; }
+  /* The logo and the name on one line, centered on each other, so a row is as tall with a logo as with initials. */
+  .cl-table .cl-cell-biz { display: flex; align-items: center; gap: var(--v-space-3); max-width: calc(200px + var(--v-space-3)); }
   .cl-table .v-td { max-width: 260px; }
   .cl-table .v-td .v-pill { max-width: none; }
   .cl-panel { padding: var(--v-space-3); }

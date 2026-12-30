@@ -27,7 +27,7 @@ export default function RecordHeader({ rec, primary = null, secondary = null, me
   ].filter(Boolean);
   return (
     <header className={`rc-head${phone ? ' rc-head--phone' : ''}${pulse ? ' v-pulse-won' : ''}`}>
-      {/* A client (Less Clutter): their logo, 80px on a phone (initials on a dashed tile when there is none), and one pill. */}
+      {/* A client (Less Clutter): their logo, 80px on a phone (their initials when there is none), and one pill. */}
       {mode === 'client' ? <LogoTile src={logoOf(lead)} name={lead.business} size={phone ? 'lg' : 'md'} className="rc-logo" />
         : !phone && <Avatar name={lead.business} size="md" className="rc-avatar" style={{ width: 'var(--v-tap)', height: 'var(--v-tap)' }} status={stage === 'client' ? 'booked' : undefined} />}
       <div className="rc-head-main">

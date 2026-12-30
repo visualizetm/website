@@ -104,10 +104,12 @@ xs|sm|md|lg|xl (24/32/40/56/72), `status` (tone for the corner dot).
 Use when: a lead, client, or person. Not when: a category icon (IconTile).
 
 
-### LogoTile (Less Clutter)
+### LogoTile (Less Clutter, then the logo tiles job)
 
-A client's logo in a rounded tile, or their initials: `<LogoTile src={logoOf(lead)} name={lead.business} size="sm|md|lg" fill hint="Add a logo" />`. Sizes 40, 64 and 80px square; `fill` is a 4:3 tile as wide as its column with the 18px radius (`--v-radius-tile`), the image `object-fit: cover`. The URL comes from `logoOf` (`src/lib/clientLogo.js`: the showcase logo, then the brand kit's dark one, then its light one, each through safeHref). With no logo, or one that fails to load, the tile is dashed and shows the initials, with the hint under them when given.
-States: loading (a quiet surface until the image has loaded), loaded, failed (initials), empty (dashed). Used by: the Clients grid on a phone (fill), the Clients table on a computer (md), the client record's header (lg on a phone), Home's Recent row (md).
+A client's logo in a rounded tile, or their initials: `<LogoTile src={logoOf(lead)} name={lead.business} size="sm|md|lg" fill hint="Add a logo" />`. Every tile is the same for every client, with a logo or without: the ground is `--v-surface-1` (so a file's own #121212 disappears into it), one plain border, one radius per size; only the logo changes. Never a light tile for one client. Sizes 40, 64 and 80px square; `fill` is a 4:3 tile as wide as its column with the 18px radius (`--v-radius-tile`).
+The logo: whole, centered, with space on every side, at the size `logoFit(naturalWidth, naturalHeight, tileRatio)` gives it: every logo gets the area of a square 60% of the tile's height, at its own proportions, never over 76% of the width or 66% of the height, so a wide wordmark and a round badge carry the same weight. Never `object-fit: cover`.
+The URL comes from `logoOf` (`src/lib/clientLogo.js`: the showcase logo, then the brand kit's dark one, then its light one, then the record's `brand.logoLink`, each through safeHref). The tile asks for `logoSrc(url)`: on Cloudinary the empty space trimmed off (`e_trim`), 480px wide at most, `f_auto,q_auto` (an SVG as `f_png`); any other host, and a link that already asks for a change, as it is.
+States: loading (the quiet tile until the image has loaded; its size never depends on the logo, so nothing moves), loaded, failed (the trimmed file, then the original, then the initials), empty (the initials). The hint sits under the initials when given. Used by: the Clients grid on a phone (fill), the Clients table on a computer (md), the client record's header (lg on a phone, md), its profile card (md) and its Showcase card when there is no cover (sm), Home's Recent row (md), the Landing screen's logo strip (sm). `scripts/logo-tile-test.mjs` holds it.
 
 ### NoResults (CRM mobile revamp)
 

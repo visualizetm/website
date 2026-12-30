@@ -4,7 +4,8 @@
  *   Search          tasks are found by their words on leads and on projects, an open task only, a starting match first, digits never
  *                   search tasks, each hit carries the lead to open
  *   Recent          the list after an open (front, once, capped), the row (opened first, then the clients touched last)
- *   logos           the showcase logo, then the brand kit's dark, then its light; a javascript: or data: link is dropped
+ *   logos           the showcase logo, then the brand kit's dark, then its light, then brand.logoLink; a javascript: or data: link is dropped;
+ *                   the trimmed file a tile asks for (logoSrc) and the size it is drawn at (logoFit)
  *   the Filter      how many filters are on (a multi choice group, a single choice group with a base, Sort never counts)
  *   Analytics       calls made in a window by who made them
  *   the greeting    Morning, Afternoon, Evening
@@ -19,7 +20,7 @@ const load = (rel) => import(pathToFileURL(path.join(ROOT, rel)).href);
 const { TAB_NAV, TAB_IDS, tabOf, HOME_GROUPS, NAV } = await load('src/shell/nav.js');
 const { searchAll } = await load('src/shell/search.js');
 const { withRecent, recentRecords, RECENT_MAX } = await load('src/lib/recents.js');
-const { logoOf } = await load('src/lib/clientLogo.js');
+const { logoOf, logoSrc, logoFit } = await load('src/lib/clientLogo.js');
 const { filterCount } = await load('src/ui/filterCount.js');
 const { callsMade } = await load('src/lib/team.js');
 const { greetingOf } = await load('src/lib/greeting.js');
@@ -92,6 +93,32 @@ eq(logoOf({ showcase: { logoUrl: 'javascript:alert(1)' } }), '', 'a javascript: 
 eq(logoOf({ showcase: { logoUrl: 'data:text/html,<script>1</script>' } }), '', 'nor is a data: link');
 eq(logoOf({}), '', 'no showcase, no logo');
 eq(logoOf(null), '', 'no record, no logo');
+eq(logoOf({ brand: { logoLink: 'https://cdn.example.com/link.png' } }), 'https://cdn.example.com/link.png', 'the link saved on the record\'s brand, when it is the only one');
+const every = (over = {}) => ({ showcase: { logoUrl: 'https://cdn.example.com/a.png', brand: { logo: { dark: 'https://cdn.example.com/d.png', light: 'https://cdn.example.com/l.png' } }, ...over }, brand: { logoLink: 'https://cdn.example.com/link.png' } });
+eq([every(), every({ logoUrl: '' }), every({ logoUrl: '', brand: { logo: { light: 'https://cdn.example.com/l.png' } } }), every({ logoUrl: '', brand: {} })].map(l => logoOf(l).split('/').pop()).join(' '), 'a.png d.png l.png link.png', 'with everything saved the order holds: the showcase, dark, light, then brand.logoLink');
+eq(logoOf({ brand: { logoLink: 'data:image/png;base64,iVBORw0KGgo=' } }), '', 'a pasted data: picture in brand.logoLink is no logo');
+
+/* The file the tile asks for: trimmed, capped and in the best format on Cloudinary, untouched anywhere else. */
+const CLOUD = 'https://res.cloudinary.com/demo/image/upload/';
+eq(logoSrc(`${CLOUD}v17/logos/mark.png`), `${CLOUD}e_trim/c_limit,w_480/f_auto,q_auto/v17/logos/mark.png`, 'a Cloudinary logo is asked for trimmed, 480 wide at most, in the best format');
+eq(logoSrc(`${CLOUD}v17/mark.svg`), `${CLOUD}e_trim/c_limit,w_480/f_png/v17/mark.svg`, 'an SVG is asked for as a PNG');
+for (const done of [`${CLOUD}c_limit,w_300/v17/mark.png`, `${CLOUD}f_auto,q_auto/v17/mark.png`, `${CLOUD}e_trim/v17/mark.png`, logoSrc(`${CLOUD}v17/mark.png`)]) eq(logoSrc(done), done, `a link that already asks for a change is left alone (${done.slice(CLOUD.length)})`);
+for (const other of ['https://cdn.example.com/image/upload/v1/mark.png', '/showcase/fixtures/logo.svg', 'https://example.com/?u=https://res.cloudinary.com/demo/image/upload/v1/mark.png']) eq(logoSrc(other), other, `any other host is left alone (${other.slice(0, 40)})`);
+eq([logoSrc(''), logoSrc(undefined), logoSrc(null)].join('|'), '||', 'no logo asks for nothing');
+
+/* The size it is drawn at: one area for all, whole, with room on every side. Shares of the tile, so the tile's ratio comes back in. */
+const near = (a, b, by = 0.0005) => Math.abs(a - b) < by;
+const drawn = (w, h, ratio = 1) => { const f = logoFit(w, h, ratio); return { ...f, area: f.width * ratio * f.height, shape: (f.width * ratio) / f.height }; };
+for (const ratio of [1, 4 / 3]) {
+  const at = ratio === 1 ? 'a square tile' : 'the 4:3 tile';
+  const sq = drawn(500, 500, ratio); const wide = drawn(800, 200, ratio); const tall = drawn(200, 400, ratio);
+  ok(near(sq.height, 0.6) && near(sq.width * ratio, 0.6), `${at}: a square logo is 60% of its height (${sq.height.toFixed(3)})`);
+  ok(near(wide.width, 0.76) && near(wide.shape, 4), `${at}: a 4:1 wordmark stops at 76% of the width and keeps its proportions (${wide.width.toFixed(3)}, ${wide.shape.toFixed(2)})`);
+  ok(near(tall.height, 0.66) && near(tall.shape, 0.5), `${at}: a 1:2 mark stops at 66% of the height and keeps its proportions (${tall.height.toFixed(3)}, ${tall.shape.toFixed(2)})`);
+  const mild = drawn(600, 450, ratio);
+  ok(near(mild.area, sq.area) && near(mild.shape, 4 / 3), `${at}: a logo under both caps has the square's area (${mild.area.toFixed(3)} and ${sq.area.toFixed(3)})`);
+  for (const [w, h, what] of [[0, 0, 'a zero'], [undefined, undefined, 'a missing'], [300, 0, 'half a']]) { const f = drawn(w, h, ratio); ok(near(f.height, 0.6) && near(f.width * ratio, 0.6), `${at}: ${what} size gets the square's box`); }
+}
 
 /* ── the Filter count ── */
 const groups = [{ id: 'status', label: 'Status', options: [] }, { id: 'show', label: 'Show', single: true, base: 'all', options: [] }, { id: 'sort', label: 'Sort', single: true, options: [] }];

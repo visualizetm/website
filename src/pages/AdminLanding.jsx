@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import ChevronUp from '@untitled-ui/icons-react/build/esm/ChevronUp';
 import ChevronDown from '@untitled-ui/icons-react/build/esm/ChevronDown';
 import {
-  PageShell, ScrollArea, Section, Stack, Row, Card, Pill, Toggle, InlineEdit, ListRow, IconTile, Menu,
+  PageShell, ScrollArea, Section, Stack, Row, Card, Pill, Toggle, InlineEdit, ListRow, LogoTile, IconTile, Menu,
   EmptyState, ErrorState, Stagger, SkeletonBlock, useDelayedLoading, useMediaQuery, useToast, useRetry,
 } from '../ui';
 import { COPY } from '../shared/copy';
@@ -10,6 +10,7 @@ import { averageRating, MIN_RATINGS_FOR_AVERAGE } from '../lib/reviewPublic';
 import { useTopBar } from '../shell/ShellContext';
 import { apiFetch } from '../shared/api';
 import { reviewsOf } from '../lib/reviews';
+import { safeHref } from '../lib/safeUrl';
 
 /* Landing (Site Prompt 2, Part 3): the admin controls for what the public
  * /api/showcase endpoint computes as "featured": the logo strip, featured
@@ -135,7 +136,7 @@ function LogoStripSection({ leads, desktop, onPatchLead, onOpenLead, toast }) {
         <Stack gap={2}>
           {list.map((l, i) => (
             <ListRow key={l._id} {...dragProps(i, desktop)}
-              leading={<Thumb src={logoSrc(l)} />}
+              leading={<LogoTile src={safeHref(logoSrc(l))} name={clientName(l)} size="sm" />}
               title={clientName(l)}
               chevron={false}
               trailing={rowTrailing({

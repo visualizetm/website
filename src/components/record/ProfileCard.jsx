@@ -1,14 +1,15 @@
 import { useRef } from 'react';
-import { Avatar, Button, IconButton } from '../../ui';
+import { Button, IconButton, LogoTile } from '../../ui';
 import useScrollFade from './useScrollFade';
 import { formatPhone } from '../../shared/phone';
 import { displayIndustry } from '../../shared/semantics';
 import { brandText } from '../../lib/projects';
 import { safeHref } from '../../lib/safeUrl';
+import { logoOf } from '../../lib/clientLogo';
 import { copyText } from '../ClientWorkspace';
 
 /* The profile card (client page workspace redesign, section 1): who the
- * client is and every way to reach them, one tap each. Avatar, name (wraps,
+ * client is and every way to reach them, one tap each. Logo, name (wraps,
  * never truncates), contact person, area and industry, phone, email. Then
  * one row of seven icon buttons: Call, Text, Email, Instagram, Facebook,
  * Website, Maps. A channel with no value stays in the row, dimmed, and its
@@ -34,7 +35,7 @@ export function actionValue(lead, id) {
 }
 
 export default function ProfileCard({ rec, onOpenProfile, onAdd }) {
-  const { lead, readOnly, run, toast, clientMode } = rec;
+  const { lead, readOnly, run, toast } = rec;
   const actionsRef = useRef(null);
   useScrollFade(actionsRef);
   const sms = lead.phone ? `sms:${String(lead.phone).replace(/[^0-9+]/g, '')}` : '';
@@ -51,7 +52,7 @@ export default function ProfileCard({ rec, onOpenProfile, onAdd }) {
   return (
     <section className="rc-pf" aria-label="Profile">
       <div className="rc-pf-top">
-        <Avatar name={lead.business} src={safeHref(lead.showcase?.logoUrl) || undefined} size="lg" className="rc-pf-avatar" status={clientMode ? 'booked' : undefined} />
+        <LogoTile src={logoOf(lead)} name={lead.business} size="md" />
         <div className="rc-pf-id">
           <h2 className="rc-pf-name">{lead.business}</h2>
           {lines.map((l, i) => <p key={i} className="rc-pf-line">{l}</p>)}

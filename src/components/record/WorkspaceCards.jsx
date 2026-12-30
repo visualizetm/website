@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Button, Checkbox, EmptyState, Icon, Pill, ProgressBar, SkeletonBlock, useToast } from '../../ui';
+import { Button, Checkbox, EmptyState, Icon, LogoTile, Pill, ProgressBar, SkeletonBlock, useToast } from '../../ui';
 import { relativeTime, fmtWeekdayDateTime } from '../../shared/dates';
 import { showcaseStatus, plannerStatus, tasksStatus, conceptsStatus, docsStatus, portalStatus } from '../../lib/workspace';
 import { generatePortalPatch, portalHomeOf, portalLinkOf, activityLine, callRequestOf, clearRequestPatch, portalMessagesOf, portalMessageCount } from '../../lib/portal';
@@ -171,7 +171,8 @@ export default function WorkspaceCards({ rec }) {
       <CardShell id="showcase" title="Showcase" icon="Image01" open={openShowcase} openLabel="Open showcase"
         action={<Button variant="secondary" size="md" full onClick={openShowcase} className="rc-ws-btn">Open showcase</Button>}>
         <div className="rc-ws-row">
-          {sc.cover && <span className="img-fit img-fit--1x1 rc-ws-thumb"><img src={safeHref(sc.cover)} alt="" width={40} height={40} loading="lazy" decoding="async" /></span>}
+          {lead.showcase?.cover ? <span className="img-fit img-fit--1x1 rc-ws-thumb"><img src={safeHref(lead.showcase.cover)} alt="" width={40} height={40} loading="lazy" decoding="async" /></span>
+            : sc.cover && <LogoTile src={safeHref(sc.cover)} name={lead.business} size="sm" />}
           <Pill tone={sc.empty ? 'new' : sc.state === 'published' ? 'booked' : sc.state === 'ready' ? 'progress' : 'neutral'} label={sc.empty ? 'No images yet' : sc.state === 'none' ? 'None yet' : sc.state[0].toUpperCase() + sc.state.slice(1)} size="sm" icon={false} variant={sc.state === 'published' && !sc.empty ? 'solid' : 'soft'} />
         </div>
         <p className="rc-ws-line">{sc.state === 'none' ? 'Nothing built yet.' : sc.empty ? 'Published, no images yet.' : sc.state === 'published' ? `${plural(sc.images, 'image')} on the page.` : `${sc.done} of ${sc.total} filled, ${plural(sc.images, 'image')}.`}</p>

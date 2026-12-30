@@ -4,6 +4,7 @@
  *   pure (no build; less-clutter-test reads the copy through LC_ROOT)
  *     calendar-lights-home   the calendar lights the Home tab, not Today
  *     logo-unsafe            a client's logo skips safeHref
+ *     logo-link-lost         the link saved in brand.logoLink is not found
  *     sort-counts            Sort counts as a filter on
  *     review-not-yellow      posts waiting for approval leave a tile grey
  *     segment-forgets        a list's segment forgets the view Rob picked
@@ -16,6 +17,7 @@
  *     lead-sheet-hold        a lead's long press opens nothing lifted    gesture-test (one step)
  *     doc-heading-capitals   a doc's headings in capitals again          docs-read-ui-test
  *     clients-card-stack     the Clients tab is a stack of cards again   gesture-test (one step)
+ *     logo-cover             a logo fills its tile and is cut again      logo-tile-test
  * Slow (a build per built fault). PROOF_ONLY=<name> runs one.
  *   PW_CHROME=/opt/pw-browsers/chromium node scripts/less-clutter-guard-proof.mjs */
 import fs from 'node:fs';
@@ -30,11 +32,13 @@ const ONLY = process.env.PROOF_ONLY || '';
 const PURE = [
   { name: 'calendar-lights-home', flag: /calendar lights tasks/, edits: [['src/shell/nav.js', "if (id === 'tasks' || id === 'calendar') return 'tasks';", "if (id === 'tasks') return 'tasks';"]] },
   { name: 'logo-unsafe', flag: /javascript: logo/, edits: [['src/lib/clientLogo.js', "return safeHref(sh.logoUrl) || safeHref(sh.brand?.logo?.dark)", "return (sh.logoUrl || '') || safeHref(sh.brand?.logo?.dark)"]] },
+  { name: 'logo-link-lost', flag: /the link saved on the record's brand/, edits: [['src/lib/clientLogo.js', " || safeHref(lead?.brand?.logoLink) || '';", " || '';"]] },
   { name: 'sort-counts', flag: /Sort never counts/, edits: [['src/ui/filterCount.js', "(g.single ? (g.base !== undefined && value?.[g.id] !== undefined && value[g.id] !== g.base ? 1 : 0)", "(g.single ? (value?.[g.id] !== undefined && value[g.id] !== g.base ? 1 : 0)"]] },
   { name: 'review-not-yellow', flag: /posts waiting for the client are yellow/, edits: [['src/lib/clientRowPill.js', "  if (review) return { tone: 'yellow',", "  if (review && false) return { tone: 'yellow',"]] },
   { name: 'segment-forgets', flag: /a view Rob picked stays/, edits: [['src/lib/segment.js', "([...ids, ...extra].includes(picked) ? picked : firstWithRows(ids, counts))", "firstWithRows(ids, counts)"]] },
 ];
 const BUILT = [
+  { name: 'logo-cover', test: 'logo-tile-test.mjs', flag: /has space on all four sides/, edits: [['src/ui/LogoTile.jsx', "style={{ width: `${fit.width * 100}%`, height: `${fit.height * 100}%` }}", "style={{ width: '100%', height: '100%', objectFit: 'cover' }}"]] },
   { name: 'calendar-four-views', test: 'calendar-agenda-test.mjs', flag: /views are Agenda and Month and nothing else/, edits: [['src/pages/AdminCalendar.jsx', "options={[{ id: 'agenda', label: 'Agenda' }, { id: 'month', label: 'Month' }]}", "options={[{ id: 'agenda', label: 'Agenda' }, { id: 'month', label: 'Month' }, { id: 'day', label: 'Day' }, { id: 'week', label: 'Week' }]}"]] },
   { name: 'calendar-chip-wall', test: 'calendar-agenda-test.mjs', flag: /no chip wall: the kinds are not on the page/, edits: [['src/pages/AdminCalendar.jsx', "        {phone ? (\n          <div className=\"cal-phead\">", "        {phone && <Row gap={2} wrap className=\"cal-filters\">{CRM_LAYERS.map(l => <Chip key={l.id} label={l.label} selected={layers.has(l.id)} onClick={() => {}} />)}</Row>}\n        {phone ? (\n          <div className=\"cal-phead\">"], ['src/pages/AdminCalendar.jsx', "IconButton, FilterSheet, Pill,", "IconButton, FilterSheet, Chip, Pill,"]] },
   { name: 'drafts-row-buttons', test: 'send-sheet-test.mjs', flag: /a row is one control/, edits: [['src/pages/AdminDrafts.jsx', "            <button type=\"button\" className=\"v-stretch\" onClick={() => openSheet(r)} aria-label={`Open ${title}, to ${recipientOf(r)}`}>{title}</button>", "            <button type=\"button\" className=\"v-stretch\" onClick={() => openSheet(r)} aria-label={`Open ${title}, to ${recipientOf(r)}`}>{title}</button>\n            <button type=\"button\" className=\"dr-send v-btn\" onClick={() => openSheet(r)}>Send</button>"]] },

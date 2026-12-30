@@ -16,7 +16,7 @@ A new session picks up from here. Read docs/PORTAL-NEXT-PROMPT.md (the job), doc
 
 ## Next
 
-Next: client logos, docs/CLIENT-LOGO-TILES-PROMPT.md. Its part 1, finishing this job, is done: everything it lists is above, and what is left is only what needs Rob's own phone. Part 2, the logos, starts from the new main.
+This job and docs/CLIENT-LOGO-TILES-PROMPT.md (the client logos in the CRM, its part 2) are both done and on main. What is left is only what needs Rob's own phone.
 
 ## How to measure
 

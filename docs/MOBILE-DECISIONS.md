@@ -874,3 +874,15 @@ Milestone 3, a task with a time on Google Calendar
 - A Google failure never blocks the task: the write lands and the item carries `gcalPending` (create, move or cancel). Retry lives on the task's row on the Tasks screen (the one task UI with room for a line), one request, `gcal-task-retry`. A deleted task's failed delete has no row to hang a Retry on, so its event id is kept on the record's `gcalTaskOwed` and retried on Rob's next write to that record.
 - No cron or job touches an event: the sync is reached only from Rob's PATCH; the bulk lead PATCH (many records at once) does not sync, and gcal-test runs both crons with a task due and counts zero event writes.
 - less-clutter-guard-proof's calendar-chip-wall cut put back chips over the old KINDS and kinds, which milestone 2 removed, so the cut crashed the Calendar instead of drawing a chip wall (a crash is not a proof). The cut now draws the chip wall over CRM_LAYERS, the Filter's own layers, and calendar-agenda-test's "no chip wall" check catches it. The check itself is unchanged.
+
+## Client logo tiles
+
+docs/CLIENT-LOGO-TILES-PROMPT.md, part 2. Every tile the same, only the logo changes.
+- One ground: `--v-surface-1`, #121212 in the dark theme, so a file that carries that background disappears into it. The light theme has its own surface-1, and it is one ground for everybody there too. No client gets a light tile; a logo that is hard to read needs a light version of the file.
+- The size is worked out from the loaded file (`logoFit`), not from the CSS: the same area for all, stopped at 76% of the width and 66% of the height. A file that gives no size gets the square's box and `object-fit: contain`, so it is never stretched.
+- The tile asks for the trimmed file itself (`logoSrc` inside LogoTile), so every caller still passes the plain link and the way down (trimmed, original, initials) lives in one place. `clientLogo.js` has its own few characters of the Cloudinary rule instead of importing the public site's showcase module into the CRM. A link that already carries any change is left alone, a named one with no number in it (`f_auto`, `e_trim`) included, which `capImageWidth` would not have seen.
+- "Add a logo" shows whenever the initials do, so also when a saved logo does not load: the way to fix both is to upload one.
+- The profile card's round avatar is a 64px tile. Its green dot said client, on a page only clients have, and is gone.
+- Two places nobody had listed cut a logo as well and use the tile now: the record's Showcase card (it shows the logo when there is no cover) and the Landing screen's logo strip, which keeps reading only what the public strip reads, so its "missing a logo" note stays true. The Showcase editor's own preview shows the file whole already and stays.
+- The Clients table on a computer: a later style had won over the page's own, so a name hung at the bottom of its row and touched the logo, and a row with initials was 5px shorter than one with a logo. The name is centered beside the tile with a gap and every row is one height.
+- The picture of the nine sample files at 390 is docs/logo-tiles/fixtures-390.png.
