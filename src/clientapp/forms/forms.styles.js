@@ -2,12 +2,6 @@
  * .lay-root (or the preview's own) with data-v-type="crm". Every target 44px or taller; motion through --v-dur and --v-ease,
  * which the kit sets to zero under Reduce motion. */
 export const formStyles = `
-  /* The Home card: one row per open form, its one button. */
-  .fm-item { display: flex; align-items: center; gap: var(--v-space-3); padding: var(--v-space-3) 0; }
-  .fm-item-text { flex: 1 1 auto; min-width: 0; display: grid; gap: var(--v-space-1); }
-  .fm-item-due { display: flex; }
-  .fm-item-btn { flex: 0 0 auto; }
-  .fm-clamp { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
   .fm-home-error { padding: 0; }
 
   /* The form: the head, the groups, the questions, the foot. */
@@ -63,6 +57,7 @@ export const formStyles = `
 
   .fm-add { min-height: var(--v-tap); }
   .fm-foot { display: grid; gap: var(--v-space-2); }
+  .fm-keeps { margin: 0; color: var(--v-text-2); font-size: var(--v-text-sm); line-height: var(--v-lh-sm); text-align: center; }
 
   /* Your requests. */
   .fm-req-row { display: grid; gap: var(--v-space-2); padding: var(--v-space-3) 0; }
@@ -84,17 +79,12 @@ export const formStyles = `
   .fm-bar { margin-top: var(--v-space-1); }
   .fm-bar .v-bar-pct { display: none; }
   .fm-bar .v-bar-row { font-weight: var(--v-weight-regular); font-size: var(--v-text-xs); line-height: var(--v-lh-xs); }
-  .fm-ask-top { display: flex; align-items: center; justify-content: space-between; gap: var(--v-space-3); }
-  .fm-ask-q { margin: 0; font-size: var(--v-text-lg); line-height: var(--v-lh-lg); font-weight: var(--v-weight-semibold); color: var(--v-text); overflow-wrap: anywhere; }
-  .fm-ask .v-field-label { text-transform: none; letter-spacing: normal; font-size: var(--v-text-sm); line-height: var(--v-lh-sm); color: var(--v-text); }
 
   /* Inline forms job: a form drawn and answered on her portal page. The questions keep to one column 640px wide on a computer;
      a section is a 44px button row (its title, "2 of 4", the chevron) over its questions, one open at a time. Nothing moves but
      colour, and that through --v-dur, which Reduce motion sets to zero. */
   .fm-inline { scroll-margin-top: var(--v-space-6); }
   .fm-inline-in { display: grid; gap: var(--v-space-3); min-width: 0; }
-  .fm-inline-h:focus { outline: none; }
-  .fm-inline-h:focus-visible { outline: 2px solid var(--v-border-focus); outline-offset: 2px; border-radius: var(--v-radius-sm); }
   .fm-count { margin: 0; color: var(--v-text-2); font-size: var(--v-text-sm); line-height: var(--v-lh-sm); font-variant-numeric: tabular-nums; }
   .fm-qs { display: grid; gap: var(--v-space-4); width: 100%; max-width: 640px; min-width: 0; }
   .fm-igroup { display: grid; gap: var(--v-space-4); min-width: 0; scroll-margin-top: var(--v-space-6); }
@@ -114,7 +104,25 @@ export const formStyles = `
   .fm-sec-body { display: grid; gap: var(--v-space-4); padding: var(--v-space-1) var(--v-space-3) var(--v-space-4); min-width: 0; }
   .fm-sec-body[hidden] { display: none; }
   .fm-inline-foot { max-width: 640px; }
-  .fm-full { justify-self: center; min-height: var(--v-tap); color: var(--v-text-2); }
+  /* Portal next: a form on a page starts as one closed row and opens in its place; what is collected and the team link sit under it
+     while it is open. Closed, it stays in the page but hidden, so its row reads the count as they left it. */
+  .fm-block, .fm-open { display: grid; grid-template-columns: minmax(0, 1fr); gap: inherit; min-width: 0; }
+  .fm-open[hidden] { display: none; }
+  .fm-block:focus { outline: none; }
+  .fm-block:focus-visible { outline: 2px solid var(--v-border-focus); outline-offset: 2px; border-radius: var(--v-radius-lg); }
+  .frow { min-height: 60px; flex-wrap: wrap; row-gap: var(--v-space-1); }
+  .frow > .pa-row-text { flex: 1 1 9rem; }
+  .frow .pa-row-title { overflow-wrap: anywhere; }
+  .frow-go { flex: 0 0 auto; color: var(--v-text); font-size: var(--v-text-sm); line-height: var(--v-lh-md); font-weight: var(--v-weight-semibold); }
+  .frow .pa-chev { flex: 0 0 auto; }
+  .fm-foot-links { display: flex; flex-wrap: wrap; gap: var(--v-space-2); }
+  .fm-foot-links > .v-btn { flex: 1 1 auto; min-height: var(--v-tap); }
+  .fm-sec-bad { flex: 0 0 auto; color: var(--v-status-danger-text); }
+  .fm-upload { font-variant-numeric: tabular-nums; }
+  /* An ask on its own screen: the question is the screen's heading. */
+  .fm-askpage { gap: var(--v-space-5); }
+  .fm-askpage-q { margin: 0; font-family: var(--v-font-display); font-size: var(--v-text-2xl); line-height: var(--v-lh-2xl); letter-spacing: var(--v-ls-2xl); font-weight: var(--v-weight-bold); color: var(--v-text); overflow-wrap: anywhere; text-wrap: pretty; }
+  .fm-askpage .v-field-label { text-transform: none; letter-spacing: normal; font-size: var(--v-text-sm); line-height: var(--v-lh-sm); color: var(--v-text); }
 
   /* Her tasks: what I am on, read only, a circle filled when done; the Add task sheet. */
   .tk-rob { display: flex; align-items: center; gap: var(--v-space-3); min-height: var(--v-tap); padding: var(--v-space-1) 0; }

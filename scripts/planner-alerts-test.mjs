@@ -5,6 +5,10 @@
  *        one row per endpoint, ten a day per token under the planner's own key, the device count on planner.pushDevices; a device
  *        turned on in the portal is the same row. The alerts action takes three booleans and nothing else; the read carries them;
  *        an admin save of the planner never takes alerts, pushSeen or the push stamps from a request.
+ *   3.3  several businesses on one account: a device turned on in a linked business stays the home lead's; the switches, the
+ *        stamps and the keys are the business's own; its pushes (the planner's three and api/_lib/clientPush.js) reach the home's
+ *        phone and open its own page; a business that is not shown, a planner its menu hides and a deleted home push nothing; a
+ *        client with a planner and no portal keeps the /planner addresses.
  *
  *   node scripts/planner-alerts-test.mjs
  */
@@ -19,13 +23,42 @@ fs.mkdirSync(tmpBase, { recursive: true });
 const tmp = fs.mkdtempSync(path.join(tmpBase, 'alerts-'));
 const apiDst = path.join(tmp, 'api');
 fs.cpSync(process.env.API_SRC || path.join(repoRoot, 'api'), apiDst, { recursive: true }); // API_SRC: a cut copy, for scripts/planner-alerts-guard-proof.mjs
-fs.writeFileSync(path.join(apiDst, '_lib', 'mongo.js'), fs.readFileSync(path.join(repoRoot, 'scripts', 'fake-mongo.js'), 'utf8'));
-/* Every push is recorded, never sent: Rob's through sendPush, a client's through sendClientPush. */
-fs.writeFileSync(path.join(apiDst, '_lib', 'notify.js'), `export const _sent = { rob: [], client: [] };
+/* The shared fake, reading back only the fields a query asked for, the dotted ones too, so a gate that forgot to load
+ * portal.homeId or portal.shown fails here instead of in production. A path beside its own child is refused, and a read is a copy, so
+ * two requests at once each hold what they read, as MongoDB does. */
+fs.copyFileSync(path.join(repoRoot, 'scripts', 'fake-mongo.js'), path.join(apiDst, '_lib', 'fake-mongo.js'));
+fs.writeFileSync(path.join(apiDst, '_lib', 'mongo.js'), `import { getDb as fake } from './fake-mongo.js';
+export { _stores, _log, _reset } from './fake-mongo.js';
+function copy(v) { return Array.isArray(v) ? v.map(copy) : v && typeof v === 'object' && v.constructor === Object ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, copy(x)])) : v; }
+const put = (src, dst, [p, ...rest]) => {
+  if (!src || typeof src !== 'object' || !(p in src)) return;
+  if (!rest.length || Array.isArray(src[p])) { dst[p] = src[p]; return; }
+  if (!src[p] || typeof src[p] !== 'object') return;
+  dst[p] = dst[p] || {}; put(src[p], dst[p], rest);
+};
+const pick = (doc, proj) => copy(part(doc, proj));
+const part = (doc, proj) => {
+  const keys = Object.keys(proj || {});
+  if (!doc || !keys.length) return doc;
+  for (const k of keys) for (const o of keys) if (o !== k && o.startsWith(k + '.')) throw new Error('Path collision at ' + o);
+  if (keys.every(k => !proj[k])) return Object.fromEntries(Object.entries(doc).filter(([k]) => !keys.includes(k)));
+  const out = { _id: doc._id }; for (const k of keys) if (proj[k]) put(doc, out, k.split('.')); return out;
+};
+export async function getDb() {
+  const db = await fake();
+  return { collection: (name) => { const c = db.collection(name); return { ...c,
+    findOne: async (f, o) => pick(await c.findOne(f, o), o?.projection),
+    find: (f, o) => { const cur = c.find(f); let proj = o?.projection || null; const api = { sort(x) { cur.sort(x); return api; }, limit(n) { cur.limit(n); return api; }, project(x) { proj = x; return api; }, async toArray() { return (await cur.toArray()).map(d => pick(d, proj)); } }; return api; } }; } };
+}
+`);
+/* Every push is recorded, never sent: Rob's through sendPush, a client's through sendClientPush, with the devices it would have
+ * reached, found by the real clientSubs (notify.js, kept beside the stub). */
+fs.copyFileSync(path.join(apiDst, '_lib', 'notify.js'), path.join(apiDst, '_lib', 'notify-real.js'));
+fs.writeFileSync(path.join(apiDst, '_lib', 'notify.js'), `import { clientSubs } from './notify-real.js';
+export { ownerSubs, clientSubs } from './notify-real.js';
+export const _sent = { rob: [], client: [] };
 export async function sendPush(db, m, o) { _sent.rob.push({ ...m, now: o?.now }); return { attempted: 1, delivered: 1, removed: 0, errors: [] }; }
-export async function sendClientPush(db, leadId, m) { _sent.client.push({ leadId: String(leadId), ...m }); return { attempted: 1, delivered: 1, removed: 0, errors: [] }; }
-export const ownerSubs = (db) => db.collection('push_subscriptions').find({ role: { $ne: 'client' } }).toArray();
-export const clientSubs = (db, leadId) => db.collection('push_subscriptions').find({ role: 'client', leadId: String(leadId) }).toArray();
+export async function sendClientPush(db, leadId, m) { const to = (await clientSubs(db, leadId)).map(r => r.subscription.endpoint); _sent.client.push({ leadId: String(leadId), to, ...m }); return { attempted: to.length, delivered: to.length, removed: 0, errors: [] }; }
 `);
 
 let fails = 0; let passes = 0;
@@ -87,6 +120,14 @@ seed();
   const bad = await P({ action: 'push_on', subscription: { endpoint: 'http://not-https.example/x', keys: { p256dh: 'a', auth: 'b' } } });
   const noKeys = await P({ action: 'push_on', subscription: { endpoint: sub(3).endpoint } });
   ok(bad._status === 400 && noKeys._status === 400, 'an endpoint that is not https, or no keys, is a 400');
+  /* The address is one my server calls later, so it is a push service's own name and never a machine of ours. */
+  const before = _stores.push_subscriptions.length; const { endpointOf } = await import(pathToFileURL(path.join(apiDst, '_lib/clientDevices.js')).href);
+  const inside = ['127.0.0.1', '127.1', '2130706433', '0x7f.0.0.1', '10.0.0.8', '169.254.169.254', '192.168.1.4', '8.8.8.8', '[::1]', '[::ffff:10.0.0.1]', '[fd00::1]', 'localhost', 'localhost.', 'metadata', 'app.localhost', 'printer.local', 'metadata.google.internal', 'nas.lan', 'x.home.arpa', 'user:pw@push.example'].map(h => `https://${h}/push/abcdefghij`);
+  ok(inside.every(e => endpointOf(e) === ''), `a number, this machine, a name of the inside and a login are no endpoint (kept: ${inside.filter(endpointOf).join(', ') || 'none'})`);
+  const loop = await P({ action: 'push_on', subscription: { ...sub(7), endpoint: inside[0] } });
+  ok(loop._status === 400 && _stores.push_subscriptions.length === before, `and the door saves none of them (got ${loop._status})`);
+  const real = ['https://fcm.googleapis.com/fcm/send/abc:APA91b', 'https://updates.push.services.mozilla.com/wpush/v2/gAAAA', 'https://web.push.apple.com/QGk0abcdef', 'https://wns2-by3p.notify.windows.com/w/?token=BQYAAA%3d', 'https://jmt17.google.com/fcm/send/abc'];
+  ok(real.every(e => endpointOf(e) === e), 'every phone and browser there is keeps the address its own maker gave it');
   /* Another client cannot switch this client's device off. */
   const theirs = await call(planner, 'POST', { query: { token: 'plnr_other_token_abcdefghijkl' }, body: { action: 'push_off', endpoint: sub(1).endpoint } });
   ok(theirs._status === 200 && _stores.push_subscriptions.some(r => r.subscription.endpoint === sub(1).endpoint), 'another client\'s push_off leaves this client\'s device alone');
@@ -161,7 +202,7 @@ seedPush();
   ok(r._json.ids.length === 2 && _sent.client.length === 1, `a batch send of two is one push (got ${_sent.client.length})`);
   const m = _sent.client[0] || {};
   ok(m.title === 'Rob sent you 2 posts to review' && m.leadId === LEAD, `it says how many (got ${JSON.stringify(m.title)})`);
-  ok(m.url === 'https://app.visualizeclients.com/planner?review=1' && !m.url.includes(TOKEN), `it opens the planner on Review mode on the app host, no token (got ${m.url})`);
+  ok(m.url === 'https://app.visualizeclients.com/posts/review' && !m.url.includes(TOKEN), `it opens the posts to review on the app host, no token (got ${m.url})`);
   ok(noCaption(), 'the push never carries a caption');
   ok((lead().planner.pushSeen || []).join() === `rev:${PID(1)},rev:${PID(2)}`, 'a key per post lands in planner.pushSeen');
   /* A resend of the same post never pushes twice. */
@@ -200,7 +241,7 @@ seedPush();
   let r = await at('2026-11-02T13:59:00Z', ['2026-11-02']);
   ok(r.sent === 0 && _sent.client.length === 0 && lead().planner.todayPushedOn === '', '8:59 AM New York in November (13:59Z): nothing yet, nothing stamped');
   r = await push.todayPushSweep(db, Date.parse('2026-11-02T14:00:00Z'));
-  ok(r.sent === 1 && _sent.client[0]?.title === 'Your post goes up today' && _sent.client[0]?.url.endsWith(`?post=${PID(10)}`), `9:00 AM New York in November is 14:00Z: one push, opening that post (got ${JSON.stringify(_sent.client[0])})`);
+  ok(r.sent === 1 && _sent.client[0]?.title === 'Your post goes up today' && _sent.client[0]?.url === `https://app.visualizeclients.com/posts/${PID(10)}`, `9:00 AM New York in November is 14:00Z: one push, opening that post (got ${JSON.stringify(_sent.client[0])})`);
   ok(lead().planner.todayPushedOn === '2026-11-02', 'the New York day is stamped');
   r = await push.todayPushSweep(db, Date.parse('2026-11-02T15:00:00Z'));
   ok(r.sent === 0 && _sent.client.length === 1, 'the minute cron later the same day sends nothing more');
@@ -212,7 +253,7 @@ seedPush();
   ok(r.sent === 1, '9:00 AM New York after the March change is 13:00Z: the push');
   /* Two posts today: one push. */
   r = await at('2026-12-16T14:05:00Z', ['2026-12-16', '2026-12-16']);
-  ok(r.sent === 1 && _sent.client.length === 1 && _sent.client[0].title === '2 posts go up today' && !_sent.client[0].url.includes('?post='), `two posts today: one push, "2 posts go up today", opening the planner (got ${JSON.stringify(_sent.client.map(x => x.title))})`);
+  ok(r.sent === 1 && _sent.client.length === 1 && _sent.client[0].title === '2 posts go up today' && _sent.client[0].url === 'https://app.visualizeclients.com/posts', `two posts today: one push, "2 posts go up today", opening Posts (got ${JSON.stringify(_sent.client.map(x => [x.title, x.url]))})`);
   /* An evening post in New York that is already tomorrow in UTC is not today. */
   r = await at('2026-12-16T14:05:00Z', ['2026-12-17']);
   ok(r.sent === 0 && lead().planner.todayPushedOn === '2026-12-16', 'a post dated tomorrow is not Post today; the day is still stamped');
@@ -237,7 +278,7 @@ seedPush();
   _stores.suggestions = [{ _id: '707f1f77bcf86cd799439051', leadId: LEAD, kind: 'post', subject: 'The Friday special, with the window', status: 'new', note: '', seenAt: '' }];
   clear();
   await call(suggestions, 'PATCH', { body: { id: '707f1f77bcf86cd799439051', set: { status: 'planned', postId: PID(1) } } });
-  ok(_sent.client.length === 1 && _sent.client[0].title === 'Rob answered your idea: The Friday special, with the window' && _sent.client[0].url.endsWith('?tab=ideas'), `planned: one push naming their idea, opening Ideas (got ${JSON.stringify(_sent.client[0])})`);
+  ok(_sent.client.length === 1 && _sent.client[0].title === 'Rob answered your idea: The Friday special, with the window' && _sent.client[0].url === 'https://app.visualizeclients.com/posts/ideas', `planned: one push naming their idea, opening their ideas (got ${JSON.stringify(_sent.client[0])})`);
   await call(suggestions, 'PATCH', { body: { id: '707f1f77bcf86cd799439051', set: { status: 'declined', note: 'Not this month' } } });
   ok(_sent.client.length === 1, 'an idea answered twice pushes once');
   ok(!JSON.stringify(_sent.client).includes('Not this month'), "Rob's note is not in the push");
@@ -282,6 +323,162 @@ seedPush();
   const before = JSON.stringify(lead().checklists);
   await P({ postId: PID(2), action: 'posted' });
   ok(JSON.stringify(lead().checklists) === before, 'with no task for the post, nothing is written');
+}
+
+/* ── 3.3: several businesses on one account ── */
+const TRUCK = '507f1f77bcf86cd799439043', HIDDEN = '507f1f77bcf86cd799439044', THEIRS = '507f1f77bcf86cd799439045';
+const T_TOKEN = 'plnr_truck_token_abcdefghijkl', APP = 'https://app.visualizeclients.com';
+const { rateKey } = await load('_lib/limit.js');
+const client = await load('_lib/clientPush.js');
+const db3 = await (await load('_lib/mongo.js')).getDb();
+const byId = (id) => _stores.call_leads.find(l => String(l._id) === id);
+const HOME_PHONE = sub(1).endpoint;
+/* Kims Cafe is the home; the trucking business is linked and shown, the bakery linked and not shown, the last one is another client's. */
+function seedBiz() {
+  seedPush();
+  lead().portal.businesses = [LEAD, TRUCK, HIDDEN];
+  lead().portal.pushDevices = 1;
+  _stores.call_leads.push(
+    { _id: TRUCK, business: 'Kims Trucking', stage: 'client', planner: { enabled: true, token: T_TOKEN, postsPerMonth: 4 }, portal: { homeId: LEAD, shown: true } },
+    { _id: HIDDEN, business: 'Kims Bakery', stage: 'client', planner: { enabled: true, token: 'plnr_hidden_token_abcdefghijk', postsPerMonth: 4 }, portal: { homeId: LEAD, shown: false } },
+    { _id: THEIRS, business: 'Other Trucking', stage: 'client', planner: { enabled: true, token: 'plnr_theirs_token_abcdefghijk', postsPerMonth: 4 }, portal: { homeId: OTHER, shown: true } });
+}
+const B = (biz, body) => call(planner, 'POST', { query: { token: TOKEN }, body: { ...body, biz } });
+
+seedBiz();
+{
+  _stores.push_subscriptions = []; lead().planner.pushDevices = 0; lead().portal.pushDevices = 0;
+  const on = await B(TRUCK, { action: 'push_on', subscription: sub(1) });
+  const rows = _stores.push_subscriptions;
+  ok(on._status === 200 && on._json.devices === 1 && rows.length === 1 && rows[0].leadId === LEAD, `push_on from a linked business saves the device on the home lead (got ${on._status} ${JSON.stringify(rows.map(r => r.leadId))}) [device-home]`);
+  ok(lead().portal.pushDevices === 1 && !!lead().portal.pushAt && byId(TRUCK).planner.pushDevices === undefined && byId(TRUCK).portal.pushDevices === undefined, 'the count lands on the home lead, where the app keeps it, and nothing is written on the linked business');
+  await P({ action: 'push_on', subscription: sub(2) });
+  await B(TRUCK, { action: 'push_on', subscription: sub(2) });
+  ok(rows.length === 2 && rows.every(r => r.leadId === LEAD), 'a phone already on for the home is not moved to the linked business when it is turned on there [device-home]');
+  const keys = _stores.settings.map(s => String(s._id));
+  const hits = (t) => (_stores.settings.find(s => String(s._id) === rateKey('plpsh', t))?.hits || []).length;
+  ok(keys.includes(rateKey('plpsh', T_TOKEN)) && hits(T_TOKEN) === 2 && hits(TOKEN) === 1, `the ten a day are counted per business, under its own key (got ${hits(T_TOKEN)} and ${hits(TOKEN)})`);
+  const off = await B(TRUCK, { action: 'push_off', endpoint: sub(2).endpoint });
+  ok(off._status === 200 && off._json.on === false && rows.length === 1 && rows[0].subscription.endpoint === sub(1).endpoint && lead().portal.pushDevices === 1, 'push_off from a linked business takes the phone off the account');
+  const before = JSON.stringify([_stores.push_subscriptions, _stores.settings, _stores.call_leads.map(l => [l.planner, l.portal?.pushDevices])]);
+  const tries = [];
+  for (const [what, biz] of [['not shown', HIDDEN], ["another client's", THEIRS], ['somebody else entirely', OTHER], ['junk', 'no such business'], ['a list', [TRUCK]], ['an object', { $ne: '' }]]) for (const body of [{ action: 'push_on', subscription: sub(3) }, { action: 'push_off', endpoint: sub(1).endpoint }, { action: 'alerts', alerts: { review: false } }]) { const r = await B(biz, body); tries.push([what, body.action, r._status, JSON.stringify(r._json)]); }
+  ok(tries.every(t => t[2] === 404 && t[3] === '{"error":"not found"}'), `a business that is not shown, not theirs or not a business: push_on, push_off and alerts are the one 404 (got ${JSON.stringify(tries.filter(t => t[2] !== 404))}) [biz-gate]`);
+  ok(JSON.stringify([_stores.push_subscriptions, _stores.settings, _stores.call_leads.map(l => [l.planner, l.portal?.pushDevices])]) === before, 'and none of them wrote a device, a switch or a limiter hit');
+  const al = await B(TRUCK, { action: 'alerts', alerts: { today: false } });
+  ok(al._status === 200 && al._json.alerts.today === false && byId(TRUCK).planner.alerts?.today === false && lead().planner.alerts === undefined, 'the switches are the business\'s own: turned off there, the home keeps its three');
+}
+
+/* Posts to review, today's post and an answered idea for the linked business: the home's phone, the business's own page. */
+seedBiz();
+{
+  const T = (n, over = {}) => mk(n, { leadId: TRUCK, ...over });
+  _stores.posts = [T(1), mk(2)]; clear();
+  await call(posts, 'PATCH', { body: { id: PID(1), set: { status: 'review' } } });
+  const m = _sent.client[0] || {};
+  ok(_sent.client.length === 1 && m.to?.join() === HOME_PHONE && m.title === 'Rob sent you 1 post to review', `a post to review in a linked business reaches the home lead's phone (got ${JSON.stringify(_sent.client)}) [push-home]`);
+  ok(m.url === `${APP}/b/${TRUCK}/posts/review`, `it opens that business's own posts to review (got ${m.url}) [push-path]`);
+  ok((byId(TRUCK).planner.pushSeen || []).join() === `rev:${PID(1)}` && lead().planner.pushSeen === undefined, 'the key is stamped on the business and not on the home');
+  clear(); lead().planner.alerts = { review: false, today: false, ideas: false }; _stores.posts.push(T(3));
+  await call(posts, 'PATCH', { body: { id: PID(3), set: { status: 'review' } } });
+  ok(_sent.client.length === 1, 'the home switched off does not silence the linked business');
+  byId(TRUCK).planner.alerts = { review: false }; clear(); _stores.posts.push(T(4));
+  await call(posts, 'PATCH', { body: { id: PID(4), set: { status: 'review' } } });
+  ok(_sent.client.length === 0, 'its own switch does');
+
+  seedBiz(); clear();
+  _stores.posts = [T(16, { status: 'approved' }), mk(17, { status: 'approved', date: '2026-12-16' }), mk(18, { leadId: HIDDEN, status: 'approved', date: '2026-12-16' })];
+  let r = await push.todayPushSweep(db3, Date.parse('2026-12-16T14:00:00Z'));
+  const urls = _sent.client.map(x => x.url).sort();
+  ok(r.sent === 2 && urls.join() === [`${APP}/b/${TRUCK}/posts/${PID(16)}`, `${APP}/posts/${PID(17)}`].join() && _sent.client.every(x => x.to.join() === HOME_PHONE), `the morning sweep: one push per business, each opening its own post, both on the home's phone, none for the one that is not shown (got ${JSON.stringify(_sent.client.map(x => [x.url, x.to]))}) [push-home]`);
+  ok(byId(TRUCK).planner.todayPushedOn === '2026-12-16' && lead().planner.todayPushedOn === '2026-12-16', 'each business keeps its own day');
+  r = await push.todayPushSweep(db3, Date.parse('2026-12-16T15:00:00Z'));
+  ok(r.sent === 0 && _sent.client.length === 2, 'and neither says it twice that day');
+  byId(TRUCK).planner.todayPushedOn = ''; clear(); _stores.posts = [T(16, { status: 'approved' }), T(19, { status: 'approved', date: '2026-12-16' })];
+  await push.todayPushSweep(db3, Date.parse('2026-12-16T14:00:00Z'));
+  ok(_sent.client.length === 1 && _sent.client[0].url === `${APP}/b/${TRUCK}/posts` && _sent.client[0].title === '2 posts go up today', `two posts today in a linked business open its Posts (got ${JSON.stringify(_sent.client.map(x => x.url))})`);
+
+  clear(); _stores.suggestions = [{ _id: '707f1f77bcf86cd799439061', leadId: TRUCK, subject: 'The new rig', status: 'new' }];
+  await call(suggestions, 'PATCH', { body: { id: '707f1f77bcf86cd799439061', set: { status: 'declined' } } });
+  ok(_sent.client.length === 1 && _sent.client[0].to.join() === HOME_PHONE && _sent.client[0].url === `${APP}/b/${TRUCK}/posts/ideas`, `an answered idea in a linked business: the home's phone, its own ideas (got ${JSON.stringify(_sent.client)}) [push-home]`);
+  ok(noCaption() && !JSON.stringify(_sent.client).includes('plnr_') && !_sent.client.some(x => /planner|Rob needs|\bwe\b/i.test(`${x.title} ${x.body}`)), 'no caption, no token, and none of the old words in what they read');
+}
+
+/* Nobody to ring: not shown, a menu that hides the planner, a home that is gone. */
+{
+  const one = async (setup, id = TRUCK) => { seedBiz(); setup(); _stores.posts = [mk(1, { leadId: id, status: 'review' }), mk(2, { leadId: id, status: 'approved', date: '2026-12-16' })]; clear(); const a = await push.reviewPushTick(db3, id, { now: DAY_NY }); await push.todayPushSweep(db3, Date.parse('2026-12-16T14:00:00Z')); return { a, n: _sent.client.length, seen: byId(id).planner.pushSeen }; };
+  const shown = await one(() => {});
+  ok(shown.a.sent === true && shown.n === 2, 'the same posts in a shown business push both');
+  const hid = await one(() => {}, HIDDEN);
+  ok(hid.a.sent === false && hid.a.reason === 'not shown' && hid.n === 0 && hid.seen === undefined, `a linked business that is not shown pushes nothing and stamps no key (got ${JSON.stringify(hid)}) [push-shown]`);
+  const mod = await one(() => { byId(TRUCK).portal.modules = { planner: 'off' }; });
+  ok(mod.a.sent === false && mod.n === 0, `a business whose menu does not show the planner pushes nothing (got ${JSON.stringify(mod.a)}) [push-module]`);
+  const homeMod = await one(() => { lead().portal.modules = { planner: 'off' }; }, LEAD);
+  ok(homeMod.a.sent === false && homeMod.n === 0, 'nor does a home whose portal switched it off');
+  const gone = await one(() => { lead().deleted = true; });
+  ok(gone.a.sent === false && gone.n === 0, 'nor a business whose home lead is deleted');
+  const solo = await one(() => { Object.assign(byId(OTHER), { portal: { modules: { planner: 'off' } } }); _stores.push_subscriptions.push({ _id: 'dev9', role: 'client', leadId: OTHER, subscription: { endpoint: sub(9).endpoint, keys: sub(9).keys } }); }, OTHER);
+  ok(solo.a.sent === true && solo.n === 2, 'a client with no portal has no such switch: a leftover one is not read');
+}
+
+/* A planner and no portal: the addresses they always had. */
+seedBiz();
+{
+  _stores.push_subscriptions.push({ _id: 'dev9', role: 'client', leadId: OTHER, subscription: { endpoint: sub(9).endpoint, keys: sub(9).keys } });
+  const O = (n, over = {}) => mk(n, { leadId: OTHER, ...over });
+  _stores.posts = [O(1, { status: 'review' }), O(16, { status: 'approved' })]; clear();
+  await push.reviewPushTick(db3, OTHER, { now: DAY_NY });
+  await push.todayPushSweep(db3, Date.parse('2026-12-16T14:00:00Z'));
+  await push.ideaAnsweredPush(db3, { _id: '707f1f77bcf86cd799439071', leadId: OTHER, subject: 'x', status: 'planned' }, { now: DAY_NY });
+  byId(OTHER).planner.todayPushedOn = ''; _stores.posts.push(O(17, { status: 'approved', date: '2026-12-16' }));
+  await push.todayPushSweep(db3, Date.parse('2026-12-16T14:00:00Z'));
+  ok(_sent.client.map(x => x.url).join(' ') === [`${APP}/planner?review=1`, `${APP}/planner?post=${PID(16)}`, `${APP}/planner?tab=ideas`, `${APP}/planner`].join(' ') && _sent.client.every(x => x.to.join() === sub(9).endpoint), `a client with a planner and no portal keeps /planner, ?review=1, ?post= and ?tab=ideas (got ${JSON.stringify(_sent.client.map(x => x.url))})`);
+}
+
+/* The portal's own pushes (api/_lib/clientPush.js): the same phone, the same rule. */
+seedBiz();
+{
+  const task = (id, n) => { byId(id).checklists = [{ id: `ck${n}`, name: 'Portal', items: [{ id: `t${n}`, text: 'Send the photos', done: false, client: true }] }]; };
+  task(TRUCK, 1); task(HIDDEN, 2); task(THEIRS, 3); clear();
+  const t = await client.clientPushTick(db3, TRUCK, { now: DAY_NY });
+  ok(t.sent === true && _sent.client.length === 1 && _sent.client[0].to.join() === HOME_PHONE && _sent.client[0].url === `${APP}/b/${TRUCK}`, `something new in a linked business reaches the home's phone and opens that business (got ${JSON.stringify([t, _sent.client])}) [client-push-home]`);
+  ok(_sent.client[0]?.title === '1 thing needs you' && _sent.client[0]?.body === '1 thing to do.', `it says so in the app's words (got ${JSON.stringify(_sent.client[0])})`);
+  ok(byId(TRUCK).portal.pushSeen?.join() === 'needs:t1' && !!byId(TRUCK).portal.lastClientPushAt && lead().portal.pushSeen === undefined && lead().portal.lastClientPushAt === undefined, 'what was pushed and when is kept on the business');
+  const h = await client.clientPushTick(db3, HIDDEN, { now: DAY_NY });
+  const o = await client.clientPushTick(db3, THEIRS, { now: DAY_NY });
+  ok(h.sent === false && o.sent === false && _sent.client.length === 1 && byId(HIDDEN).portal.pushSeen === undefined, `one that is not shown, and one whose home has no phone, push nothing (got ${JSON.stringify([h, o])}) [client-push-shown]`);
+  seedBiz(); task(LEAD, 4); task(TRUCK, 1); task(HIDDEN, 2); clear();
+  const s = await client.clientPushSweep(db3, DAY_NY);
+  ok(s.checked === 2 && s.sent === 2 && _sent.client.map(x => x.url).sort().join() === [`${APP}/`, `${APP}/b/${TRUCK}`].join() && _sent.client.every(x => x.to.join() === HOME_PHONE), `the sweep finds the home and its shown business, never the hidden one (got ${JSON.stringify([s, _sent.client.map(x => x.url)])}) [client-push-home]`);
+  const s2 = await client.clientPushSweep(db3, DAY_NY + 60e3);
+  ok(s2.sent === 0, 'a second sweep has nothing new to say');
+  /* The cron keeps their quiet hours: what is new at night goes out at 8:00 AM New York, before and after the clocks change. */
+  for (const [night, morning] of [['2026-12-16T08:00:00Z', '2026-12-16T13:00:00Z'], ['2026-11-01T12:59:00Z', '2026-11-01T13:00:00Z'], ['2027-03-14T11:59:00Z', '2027-03-14T12:00:00Z']]) {
+    seedBiz(); task(LEAD, 4); task(TRUCK, 1); clear();
+    const q = await client.clientPushSweep(db3, Date.parse(night)); const held = _sent.client.length === 0 && lead().portal.pushSeen === undefined;
+    const m = await client.clientPushSweep(db3, Date.parse(morning));
+    ok(q.sent === 0 && held && m.sent === 2, `the sweep at ${night} is quiet and stamps nothing; at ${morning} it sends (got ${q.sent} and ${m.sent}) [sweep-quiet]`);
+  }
+  seedBiz(); task(TRUCK, 1); clear();
+  await Promise.all([1, 2].map(() => client.clientPushTick(db3, TRUCK, { now: DAY_NY })));
+  ok(_sent.client.length === 1, `a write and the cron at the same moment are one push (got ${_sent.client.length}) [client-push-once]`);
+  lead().portal.pushDevices = 0; byId(TRUCK).portal.pushSeen = []; byId(TRUCK).portal.lastClientPushAt = ''; clear();
+  await client.clientPushTick(db3, TRUCK, { now: DAY_NY });
+  ok(_sent.client.length === 0, 'with no phone on the account, nothing');
+}
+
+/* Two requests at once: both read before either stamps, and there is still one push. */
+{
+  const twice = async (f) => { clear(); await Promise.all([f(), f()]); return _sent.client.length; };
+  seedBiz(); _stores.posts = [mk(1, { leadId: TRUCK, status: 'review' })];
+  const rev = await twice(() => push.reviewPushTick(db3, TRUCK, { now: DAY_NY }));
+  seedBiz(); _stores.posts = [mk(16, { leadId: TRUCK, status: 'approved' })];
+  const day = await twice(() => push.todayPushSweep(db3, Date.parse('2026-12-16T14:00:00Z')));
+  seedBiz(); const idea = await twice(() => push.ideaAnsweredPush(db3, { _id: '707f1f77bcf86cd799439081', leadId: TRUCK, subject: 'x', status: 'planned' }, { now: DAY_NY }));
+  ok(rev === 1 && day === 1 && idea === 1, `the same review, morning and answer twice at once: one push each (got ${rev}, ${day}, ${idea}) [push-once]`);
+  seedBiz(); _stores.posts = [mk(1, { leadId: TRUCK, status: 'review' })]; clear();
+  await Promise.all([push.reviewPushTick(db3, TRUCK, { now: DAY_NY }), push.ideaAnsweredPush(db3, { _id: '707f1f77bcf86cd799439081', leadId: TRUCK, subject: 'x', status: 'planned' }, { now: DAY_NY })]);
+  ok(_sent.client.length === 2 && byId(TRUCK).planner.pushSeen.length === 2, `two different pushes at once keep both keys (got ${byId(TRUCK).planner.pushSeen})`);
 }
 
 fs.rmSync(tmp, { recursive: true, force: true });

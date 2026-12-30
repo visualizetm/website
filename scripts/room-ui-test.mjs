@@ -12,7 +12,7 @@
  * Nothing in the walk may call an admin endpoint.
  *   npx vite preview --port 4330 &   AUDIT_BASE=http://127.0.0.1:4330 PW_CHROME=/opt/pw-browsers/chromium node scripts/room-ui-test.mjs */
 import { chromium } from 'playwright-core';
-import { mockRoutes, callerStore, CALLER_EMAIL, CALLER_PASSCODE } from './audit-fixtures.mjs';
+import { mockRoutes, callerStore, callerHandler, CALLER_EMAIL, CALLER_PASSCODE } from './audit-fixtures.mjs';
 const EXE = process.env.PW_CHROME || '/opt/pw-browsers/chromium';
 const BASE = process.env.AUDIT_BASE || 'http://127.0.0.1:4330';
 const ROOM = `${BASE}/admin/room`;
@@ -78,6 +78,9 @@ for (const width of [390, 1280]) {
   const card = await p.locator('.rm-lead').innerText();
   ok(/Owner:/.test(card) && /Score \d+/.test(card) && /Phone/.test(card) && /Website/.test(card) && /Before you dial/.test(card) && /Your opener/i.test(card), 'the lead card: chips, Owner, the phone, the website note, Before you dial, Your opener');
   ok(/^tel:\+?\d+/.test(await p.locator('a.rm-call').getAttribute('href')), 'Call is a tel: link');
+  /* From here home answers late, as on a weak signal: each answer is what the server held when it was asked. */
+  const late = async (r) => { const out = callerHandler(store, 'GET', 'home', {}, {}); const body = JSON.stringify(out.body); await new Promise(k => setTimeout(k, 1200)); await r.fulfill({ status: out.status, contentType: 'application/json', body }).catch(() => {}); };
+  await p.route('**/api/caller/home', late);
   await p.locator('.rm-skip').click();
   await p.waitForFunction(() => /\/lead\/C1$/.test(location.pathname), null, { timeout: 5000 }).catch(() => {});
   ok(rel(p) === '/lead/C1' && posted(store, 'list').some(b => b.op === 'skip' && b.leadId === 'C6'), `Skip for now moves on to the list and sends the lead to the end (${rel(p)})`);
@@ -90,6 +93,10 @@ for (const width of [390, 1280]) {
   await p.waitForSelector('.v-sheet', { state: 'detached', timeout: 5000 }).catch(() => {});
   const fix = posted(store, 'contact')[0] || {};
   ok(Object.keys(fix).sort().join() === 'leadId,owner' && /Owner: Kim Park/.test(await p.locator('.rm-lead').innerText()), 'the contact fix posts the owner alone and the card shows it');
+  const owners = new Set();
+  for (let i = 0; i < 25; i++) { owners.add((/Owner: [^\n]*/.exec(await p.locator('.rm-content').innerText()) || ['nothing'])[0]); await p.waitForTimeout(100); }
+  ok([...owners].join() === 'Owner: Kim Park', `a read asked for before the save never puts the old name back (${[...owners].join(', then ')})`);
+  await p.unroute('**/api/caller/home', late);
 
   /* 5. The call room */
   await dial(p);
@@ -252,6 +259,11 @@ async function sorting(width) {
   const dec = posted(store, 'triage')[3] || {};
   ok(dec.decision === 'decline' && !!dec.reason && store.leads.find(l => l._id === 'C9').stage === 'declined', 'Decline goes through the decline sheet with a reason; the record stays');
   ok(await p.getByText('Triage is clear').count() === 1 && (await seg(/^Triage/).innerText()).trim() === 'Triage', 'an empty pile says Triage is clear and the strip drops the number');
+
+  /* Switching sections keeps what is on screen: home is read again quietly, so no blank and no skeleton comes between two of them. */
+  await p.evaluate(() => { window.__blank = 0; window.__mo = new MutationObserver(() => { if (document.querySelector('.rm-wait, .rm-skel')) window.__blank++; }); window.__mo.observe(document.querySelector('.rm-content'), { childList: true, subtree: true }); });
+  for (const s of ['Leads', 'Lists', 'Today', 'Leads', 'Lists', 'Today']) { await seg(s).click(); await p.waitForTimeout(150); }
+  ok(await p.evaluate(() => { window.__mo.disconnect(); return window.__blank; }) === 0, 'switching sections never blanks the screen');
 
   /* 5. Leads: search, chips, rows */
   await seg('Leads').click();

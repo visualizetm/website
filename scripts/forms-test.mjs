@@ -45,7 +45,7 @@ fs.writeFileSync(path.join(apiDst, '_lib', 'mongo.js'), fs.readFileSync(path.joi
 fs.writeFileSync(path.join(apiDst, '_lib', 'notify.js'), "export const PUSH_DELIVERY = {};\nexport const ownerSubs = async () => [];\nexport const clientSubs = async () => [];\nexport async function sendPush(db, msg) { (globalThis.__rob ||= []).push({ ...msg }); return { attempted: 1, delivered: 1, removed: 0, errors: [] }; }\nexport async function sendClientPush(db, leadId, msg) { (globalThis.__client ||= []).push({ leadId: String(leadId), ...msg }); return { attempted: 1, delivered: 1, removed: 0, errors: [] }; }\nexport async function sendEmail() { (globalThis.__emails ||= []).push(1); return { ok: true }; }\n");
 process.env.SESSION_SECRET = 'test-not-real'; process.env.VITE_CLOUDINARY_CLOUD_NAME = 'vzcloud'; delete process.env.VERCEL; delete process.env.RESEND_API_KEY;
 const load = async (rel) => import(pathToFileURL(path.join(apiDst, rel)).href);
-const { _stores, _reset, getDb } = await load('_lib/mongo.js');
+const { _stores, _reset, _log, getDb } = await load('_lib/mongo.js');
 const adminIndex = (await load('admin/index.js')).default;
 const showcase = (await load('showcase.js')).default;
 const { signSession } = await load('_lib/auth.js');
@@ -281,13 +281,31 @@ ok(/portalChangeRow\(db, lead, \{ text, image, taskId \}\)/.test(src), 'site_cha
 section('5. the due reminder');
 _reset(); client().length = 0;
 const NOW = Date.parse('2026-12-15T15:00:00Z'); // 10:00 New York
+const dueClient = { _id: 'a1a1a1a1a1a1a1a1a1a1a1a1', business: 'Smith Co', stage: 'client', portal: {} };
+_stores.call_leads = [dueClient];
 _stores.forms = [{ _id: 'f1', leadId: 'a1a1a1a1a1a1a1a1a1a1a1a1', title: 'Brand intake', status: 'sent', deleted: false, dueAt: '2026-12-16T22:00:00.000Z' }, { _id: 'f2', leadId: 'a1a1a1a1a1a1a1a1a1a1a1a1', title: 'Later', status: 'sent', deleted: false, dueAt: '2026-12-20T22:00:00.000Z' }, { _id: 'f3', leadId: 'a1a1a1a1a1a1a1a1a1a1a1a1', title: 'Answered', status: 'answered', deleted: false, dueAt: '2026-12-16T22:00:00.000Z' }];
 ok(await L.formDueTick(db, Date.parse('2026-12-15T12:00:00Z')) === 0, 'before 9:00 New York nothing goes');
 ok(await L.formDueTick(db, NOW) === 1 && client().length === 1 && client()[0].title === 'A form is due tomorrow', 'the day before, one push for the form due tomorrow');
 ok(await L.formDueTick(db, NOW + 60000) === 0 && await L.formDueTick(db, NOW + 3600000) === 0 && client().length === 1, 'never twice');
 _reset(); client().length = 0;
+_stores.call_leads = [dueClient];
 _stores.forms = [...Array.from({ length: 250 }, (_, i) => ({ _id: `old${i}`, leadId: 'a1a1a1a1a1a1a1a1a1a1a1a1', title: 'Old', status: 'sent', deleted: false, dueAt: '2026-11-01T22:00:00.000Z' })), { _id: 'fnew', leadId: 'a1a1a1a1a1a1a1a1a1a1a1a1', title: 'New', status: 'sent', deleted: false, dueAt: '2026-12-16T22:00:00.000Z' }];
 ok(await L.formDueTick(db, NOW) === 1 && client().length === 1, 'past due forms never crowd a form due tomorrow out of the read');
+{ /* The reminder and Rob's question about a second business: they open that business, and a hidden one stays quiet (portal next). */
+  const HM = 'c1c1c1c1c1c1c1c1c1c1c1c1', ON = 'c2c2c2c2c2c2c2c2c2c2c2c2', OFF = 'c3c3c3c3c3c3c3c3c3c3c3c3';
+  const seed = () => { _reset(); client().length = 0; _stores.call_leads = [{ _id: HM, stage: 'client', portal: { businesses: [HM, ON, OFF] } }, { _id: ON, stage: 'client', portal: { homeId: HM, shown: true } }, { _id: OFF, stage: 'client', portal: { homeId: HM, shown: false } }, { _id: 'c4c4c4c4c4c4c4c4c4c4c4c4', stage: 'client', portal: { layout: { tabs: [{ id: 'home', name: 'Home', blocks: [] }] } } }]; };
+  const due = (id, leadId) => ({ _id: id, leadId, title: 'Intake', status: 'sent', deleted: false, dueAt: '2026-12-16T22:00:00.000Z' });
+  seed(); _stores.forms = [due('d1', HM), due('d2', ON), due('d3', OFF)];
+  ok(await L.formDueTick(db, NOW) === 2 && client().map(p => p.url).sort().join() === [`https://app.visualizeclients.com/b/${ON}/forms/d2`, 'https://app.visualizeclients.com/forms/d1'].join(), `the reminder opens the form itself, inside its own business, and a hidden business stays quiet (${client().map(p => p.url).join()})`);
+  const built = 'c4c4c4c4c4c4c4c4c4c4c4c4', one = 'c5c5c5c5c5c5c5c5c5c5c5c5', two = 'c6c6c6c6c6c6c6c6c6c6c6c6', kid = 'c7c7c7c7c7c7c7c7c7c7c7c7';
+  const more = () => _stores.call_leads.push({ _id: one, stage: 'client', portal: { businesses: [one, OFF] } }, { _id: two, stage: 'client', portal: { businesses: [two, kid], layout: { tabs: [{ id: 'home', name: 'Home', blocks: [] }] } } }, { _id: kid, stage: 'client', portal: { homeId: two, shown: true } });
+  /* With All businesses at the top of the app, the question is on the home business's own page, not there. */
+  for (const [who, want] of [[one, 'https://app.visualizeclients.com/project'], [HM, `https://app.visualizeclients.com/b/${HM}/project`], [built, 'https://app.visualizeclients.com/needs'], [two, `https://app.visualizeclients.com/b/${two}/needs`], [ON, `https://app.visualizeclients.com/b/${ON}/project`], [OFF, '']]) {
+    seed(); more(); _stores.form_responses = [{ _id: 'e1e1e1e1e1e1e1e1e1e1e1e1', formId: 'd1', leadId: who, requests: [{ id: 'r1', text: 'A change', status: 'working' }] }];
+    const done = await L.setRequestStatus(db, 'e1e1e1e1e1e1e1e1e1e1e1e1', 'r1', { status: 'need_info', question: 'Which photo?' }, NOW);
+    ok(done.ok === true && client().map(p => p.url).join() === want, `Rob has a question opens ${want || 'nothing while the business is hidden, and the question is still kept'} (${client().map(p => p.url).join()})`);
+  }
+}
 const cron = fs.readFileSync(path.join(apiDst, '_routes/cron-reminders.js'), 'utf8');
 ok(/formDueTick\(db, nowMs\)/.test(cron), 'the reminders cron runs it');
 
@@ -652,6 +670,59 @@ section('7. placed forms: a form a block on her portal refers to is open to her 
   await place(H, [{ id: 'hello', type: 'text', text: 'Hello' }]);
   r = await door({ action: 'form_get', id: fH.id }, cS);
   ok(r._status === 404 && untouched(fH.id), 'with the block taken off, the draft is the one 404 again');
+}
+
+/* 8. Two sends at once, and a task beside a send (the lists go through api/_lib/listWrite.js; the fake's reads are copies, so these
+ * really cross). */
+section('8. two at once: one send of a form taken once, and no list lost');
+{
+  const A = 'e1e1e1e1e1e1e1e1e1e1e1e1'; const T = 'ptokTWOTWOTWOTWOTWOTWOTWOT';
+  const seed = async () => {
+    _reset(); rob().length = 0;
+    _stores.call_leads = [{ _id: A, business: 'Acme Plumbing', askFor: 'Jamie Lee', stage: 'client', portal: { token: T, modules: {} }, checklists: [{ id: 'l1', name: 'Kickoff', items: [{ id: 'k1', text: 'Send your logo files', client: true }] }] }];
+    _stores.projects = [{ _id: 'pr1', leadId: A, name: 'Site', kind: 'website', stage: 'build', createdAt: '2026-11-01T00:00:00Z', revisions: { used: 0, max: 2, log: [] } }];
+    const cT = await signIn(T);
+    const f = (await admin('POST', {}, { leadId: A, templateId: 'website-change' }))._json.form;
+    const row = _stores.forms[0]; Object.assign(row, { status: 'sent', sentAt: '2026-12-01T00:00:00.000Z', allowRepeat: false, usesRound: true });
+    const text = f.fields.find(x => x.type === 'long').id; const page = f.fields.find(x => x.type === 'page').id;
+    return { cT, row, send: (words) => door({ action: 'form_submit', id: f.id, groups: [{ [page]: 'Home page', [text]: words }] }, cT) };
+  };
+  /* Something else writes the lead between a door's read and its write: fn runs the moment before a write lands, once or every time. */
+  const beforeWrite = (fn, { every = false } = {}) => { const L = _stores.call_leads; let n = 0; let busy = false; L.find = function find(...a) { const last = _log.at(-1); if (!busy && last?.op === 'updateOne' && last.collection === 'call_leads' && (every || !n)) { busy = true; n += 1; fn(this[0], n); busy = false; } return Array.prototype.find.apply(this, a); }; return () => { delete L.find; }; };
+  const lead = () => _stores.call_leads[0]; const tasks = () => (lead().checklists || []).flatMap(l => l.items || []);
+  let s = await seed();
+  let two = await Promise.all([s.send('Bigger logo'), s.send('Bigger logo')]);
+  ok(two.map(x => x._status).sort().join() === '200,409' && /already have your answers/.test(two.find(x => x._status === 409)?._json?.error || ''), `a form taken once and sent from two phones at the same moment: one send, the other is told I have it (${two.map(x => x._status).join()}) [send-once]`);
+  ok(_stores.form_responses.length === 1 && _stores.projects[0].revisions.used === 1 && _stores.projects[0].revisions.log.length === 1 && tasks().filter(t => /Bigger logo/.test(t.text)).length === 1 && rob().length === 1, `one response, one round, one task and one push (${_stores.form_responses.length}, ${_stores.projects[0].revisions.used}, ${tasks().length}, ${rob().length}) [send-once]`);
+  s = await seed();
+  let undo = beforeWrite((l) => { l.checklists = [{ ...l.checklists[0], items: [{ ...l.checklists[0].items[0], done: true, doneAt: '2026-12-02T00:00:00.000Z' }] }, { id: 'l2', name: 'Rob', items: [{ id: 'r1', text: 'Order the wrap' }] }]; });
+  let r = await s.send('Bigger logo'); undo();
+  ok(r._status === 200 && tasks().find(t => t.id === 'k1')?.done === true && tasks().some(t => t.text === 'Order the wrap') && tasks().filter(t => /Bigger logo/.test(t.text)).length === 1, `a tick and a task of mine that land while her send is being written are kept beside it (${r._status} ${tasks().map(t => `${t.text}:${t.done}`).join(' | ')}) [send-lists]`);
+  /* Somebody else is first every time: the send says nothing was saved, and the form is still hers to send. */
+  s = await seed();
+  undo = beforeWrite((l, n) => { l.checklists = [{ id: `z${n}`, name: 'Rob', items: [] }]; }, { every: true });
+  r = await s.send('Bigger logo'); undo();
+  ok(r._status === 503 && r._json.error === 'That did not save. Try again.' && !_stores.form_responses?.length && s.row.status === 'sent' && !s.row.answeredAt && !s.row.sendingAt && _stores.projects[0].revisions.used === 0 && !rob().length, `a send whose task never saved is a 503, with no response, no round, no push, and the form still open (${r._status} ${JSON.stringify(r._json)}, ${s.row.status}) [send-lost]`);
+  r = await s.send('Bigger logo');
+  ok(r._status === 200 && _stores.form_responses.length === 1, `and sending it again goes through once (${r._status}) [send-lost]`);
+  /* The database goes away in the middle of a send, right after it took the form: nothing can be written, not even giving it back. */
+  s = await seed(); await door({ action: 'form_save', id: s.row._id, groups: [{}] }, s.cT); rob().length = 0;
+  const gone = () => _log.slice(-3).some(x => x.collection === 'forms' && x.op === 'updateOne'); let dead = false; const stores = ['call_leads', 'forms'].map(n => _stores[n]);
+  for (const st of stores) st.find = function find(...a) { if (dead) throw new Error('connection lost'); const hit = Array.prototype.find.apply(this, a); if (gone()) dead = true; return hit; };
+  const quiet = console.error; console.error = () => {}; r = await s.send('Bigger logo'); console.error = quiet; for (const st of stores) delete st.find;
+  const held = s.row.sendingAt; const shows = await door({ action: 'form_get', id: s.row._id }, s.cT); const again = await s.send('Bigger logo'); const kept = await door({ action: 'form_save', id: s.row._id, groups: [{}] }, s.cT); s.row.sendingAt = new Date(Date.now() - 16e3).toISOString(); const later = await s.send('Bigger logo');
+  ok(r._status === 500 && !!held && shows._json?.form?.status === 'sent' && !JSON.stringify(shows._json).includes('sendingAt') && again._status === 503 && kept._status === 503 && later._status === 200 && _stores.form_responses.filter(x => !x.draft).length === 1 && s.row.status === 'answered' && s.row.sendingAt === '', `a send that dies half way never says I have her answers: the form stays open, and a moment later it goes through once (${r._status}, ${shows._json?.form?.status}, ${again._status}, ${later._status}) [send-stuck]`);
+  /* My Done on a request also finishes its task: her tick beside it stays, and when the task cannot be saved neither is the Done. */
+  s = await seed(); await s.send('Bigger logo');
+  const resp = () => _stores.form_responses[0]; const q = resp().requests[0];
+  const done = () => admin('PATCH', { a: 'request' }, { responseId: String(resp()._id), requestId: q.id, status: 'done' });
+  undo = beforeWrite((l) => { l.checklists = l.checklists.map(x => (x.id === 'l1' ? { ...x, items: [{ ...x.items[0], done: true }] } : x)); });
+  r = await done(); undo();
+  ok(r._status === 200 && tasks().find(t => t.id === 'k1')?.done === true && tasks().find(t => t.id === q.taskId)?.done === true, `a tick of hers that lands while my Done is being written stays (${r._status} ${tasks().map(t => `${t.id}:${t.done}`).join()}) [request-lists]`);
+  s = await seed(); await s.send('Bigger logo'); q.id = resp().requests[0].id; const lists = lead().checklists;
+  undo = beforeWrite((l, n) => { l.checklists = lists.map(x => ({ ...x, templateId: `y${n}` })); }, { every: true });
+  r = await done(); undo();
+  ok(r._status === 503 && resp().requests[0].status !== 'done', `a Done whose task never saved is a 503 and the request stays as it was, so the two never part (${r._status}, ${resp().requests[0].status}) [request-lists]`);
 }
 
 fs.rmSync(tmp, { recursive: true, force: true });

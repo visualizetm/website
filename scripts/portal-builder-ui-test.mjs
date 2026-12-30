@@ -7,16 +7,16 @@
  *           down (its Up and Down labelled, dimmed at the ends), Business details' switch hiding Thomas Trucking (one shown op),
  *           and the computer's preview frame following the portal on screen.
  *   Sharon  /app: the Main portal with both cards, Needs you's Pay $150 opening the pay sheet (the amount, card or Apple Pay,
- *           Zelle, Cash App, Venmo, the mark it paid line, no I paid); Thomas Trucking's Tasks block ticking Send me your DOT
- *           number through task_done, then Rob's record showing it done; once Rob hides it, Main is gone and its card with it.
+ *           Zelle, Cash App, Venmo, the mark it paid line, no I paid); Thomas Trucking's next thing, Send me your DOT number,
+ *           ticked on its own screen through task_done, then Rob's record showing it done; once Rob hides it, Main is gone and its card with it.
  *   Preview /admin/preview/portal/L40 and its /b/L41 (the bare route, ?bare=1, docs/PREVIEW-EXACT-DECISIONS.md): the same screens
- *           with every control she has, Message Rob, Pay $150 opening its sheet and Pay with card, the box to tick, each write the
- *           toast "Preview: Sharon would ... here. Nothing was sent or saved.", the box put back, nothing posted.
+ *           with every control she has, Message Rob, Pay $150 opening its sheet and Pay with card, I did this on her task, each
+ *           write the toast "Preview: Sharon would ... here. Nothing was sent or saved.", the task as it was, nothing posted.
  *   AUDIT_BASE=http://127.0.0.1:4330 PW_CHROME=/opt/pw-browsers/chromium node scripts/portal-builder-ui-test.mjs
  *   PB_SHOTS=<dir> also saves the screens at deviceScaleFactor 2. */
 import fs from 'fs';
 import { chromium } from 'playwright-core';
-import { mockRoutes, appSignIn, PORTAL_ACCT_TOKEN, acctDb, acctRead, PORTAL_TIMES } from './audit-fixtures.mjs';
+import { mockRoutes, appSignIn, PORTAL_ACCT_TOKEN, acctDb, acctRead, acctTasks, PORTAL_TIMES } from './audit-fixtures.mjs';
 import { formsStore, formsDoorHandler } from './audit-forms-fixtures.mjs';
 
 const EXE = process.env.PW_CHROME || '/opt/pw-browsers/chromium';
@@ -53,7 +53,7 @@ async function previewParts(page) {
     if (q('view') === 'portal' && q('part') === 'forms') { const out = formsDoorHandler(store, { action: 'form_get' }); return reply(out.status, out.body); }
     if (q('view') === 'portal' && q('part') === 'form') { const out = formsDoorHandler(store, { action: 'form_get', id: q('form') }); return reply(out.status, out.body); }
     if (q('view') === 'portal' && q('part') === 'times') return reply(200, { slots: PORTAL_TIMES() });
-    if (q('view') === 'tasks' && q('id') === 'L40') { const t = (acctRead(q('biz')) || {}).tasks; return reply(200, { tasks: t ? { showRob: true, ...t } : { mine: [], rob: [], showRob: true } }); }
+    if (q('view') === 'tasks' && q('id') === 'L40') { const t = acctTasks(q('biz')); return t ? reply(200, t) : reply(404, { error: 'not found' }); }
     return r.fallback();
   });
 }
@@ -84,7 +84,12 @@ for (const width of [390, 1280]) {
   /* Sharon first: the Main portal, the pay sheet, a tick. */
   await go(sp, '/app'); await until(sp, '[data-block="businesses"]', 8000); await wait(sp, 400);
   ok(await count(sp.locator('.pa-biz[data-biz="L40"]')) === 1 && await count(sp.locator('.pa-biz[data-biz="L41"]')) === 1, 'Main shows a card for each shown business (L40, L41)');
-  ok(await count(sp.locator('[data-block="needs"] .pa-count')) === 1, 'Needs you carries its count');
+  /* Portal next: the first thing is the card and the rest are behind its one row; the line under the greeting is Rob's own while he has
+     one for the account (portal-switcher-test holds the count that stands there without it). */
+  const top = sp.locator('[data-block="needs"] [data-section="next"]');
+  const main = await acctRead('');
+  ok(main.account.intro && (await text(sp.locator('.pa-root .pa-status'))).trim() === main.account.intro, `Rob's own line for the account is under the greeting (${main.account.intro})`);
+  ok(await count(top) === 1 && main.account.needs.length === 7 && /6 more things/.test(await text(top)), `Needs you carries its count: 7 things (four in one business, three in the other), the first and 6 more behind it (${(await text(top)).replace(/\s+/g, ' ').slice(0, 90)})`);
   await shot(sp, 'main', width);
   ok(await click(sp.getByRole('button', { name: 'Pay $150' })), 'Needs you\'s top item is one primary verb, Pay $150');
   await wait(sp, 600);
@@ -101,17 +106,22 @@ for (const width of [390, 1280]) {
   await go(sp, '/app/b/L41'); await until(sp, '[data-block="tasks"]', 8000); await wait(sp, 400);
   await shot(sp, 'biz', width);
   const box = sp.getByRole('checkbox', { name: 'Send me your DOT number' });
-  ok(await count(box) === 1 && await box.first().getAttribute('aria-checked') === 'false', 'Thomas Trucking\'s Tasks block has her box, not ticked');
-  await click(box); await wait(sp, 800);
+  /* A task of Rob's that waits on her leads the page, and her list does not hold it a second time: its tick is on its own screen. */
+  const next = sp.locator('[data-section="next"]');
+  ok(/Send me your DOT number/.test(await text(next)) && await count(box) === 0 && !acctDb().find(l => l._id === 'L41').checklists[0].items.find(i => i.id === 'ti1').done, 'Thomas Trucking leads with her task, not ticked, and her list does not hold it twice');
+  await click(next.getByRole('button', { name: 'Open it' })); await until(sp, '[data-page="task"] [data-action="did-this"]', 4000);
+  await click(sp.locator('[data-page="task"] [data-action="did-this"]')); await wait(sp, 800);
   const ticks = doorPosts(S.writes, 'task_done');
   const bizOf = (w) => (new URL(w.url).searchParams.has('biz') ? new URL(w.url).searchParams.get('biz') : w.body.biz); // the server reads the query first
   ok(ticks.length === 1 && bizOf(ticks[0]) === 'L41' && ticks[0].body.listId === 'tl1' && ticks[0].body.itemId === 'ti1' && ticks[0].body.done === true, `the tick is one task_done for L41's ti1 (${JSON.stringify(ticks.map(t => [bizOf(t), t.body]))})`);
-  ok(await box.first().getAttribute('aria-checked') === 'true', 'the box shows ticked');
+  ok(await count(sp.locator('[data-done="true"]')) === 1, 'then the Done screen');
+  await go(sp, '/app/b/L41'); await until(sp, '[data-block="tasks"]', 8000); await wait(sp, 400);
+  ok(!/Send me your DOT number/.test(await text(next)) && await count(box) === 1 && await box.first().getAttribute('aria-checked') === 'true', 'back on the business the next thing is another one, and her list shows the box ticked');
   ok(await count(sp.getByRole('checkbox', { name: 'Order the trailer wrap' })) === 0, 'Rob\'s shared task is read only (no box)');
 
   /* Rob: his record shows the tick. */
   await go(rp, '/admin/clients/L41/tasks'); await until(rp, '.tk-list-bar, .tk-rows, .v-listrow', 8000); await wait(rp, 600);
-  ok(/1 of 2 done/.test(await text(rp.locator('main'))), 'Rob\'s Tasks for Thomas Trucking counts her task done (1 of 2 done)');
+  ok(/3 of 5 done/.test(await text(rp.locator('main'))), 'Rob\'s Tasks for Thomas Trucking counts her task done (3 of 5 done, it was 2)');
   if (phone) { await click(rp.getByRole('button', { name: /^Tasks/ })); await wait(rp, 600); }
   ok(await count(rp.getByRole('button', { name: /^Done: Send me your DOT number/ })) === 1, 'and its row is ticked');
   ok(!!acctDb().find(l => l._id === 'L41').checklists[0].items.find(i => i.id === 'ti1').doneAt, 'the tick stamped doneAt on the record');
@@ -214,13 +224,14 @@ for (const width of [390, 1280]) {
   ok(!(await popup) && pp.url() === payFrom, 'and no payment page opens');
   await closeSheet(pp);
   await go(pp, '/admin/preview/portal/L40/b/L41?bare=1'); await until(pp, '[data-block="tasks"]', 8000); await wait(pp, 600);
-  const pbox = pp.getByRole('checkbox', { name: 'Send me your DOT number' });
-  ok(await count(pbox) === 1 && await count(pp.getByRole('button', { name: 'Message Rob' })) >= 1, 'the business preview draws her box to tick and Message Rob');
-  const was = await pbox.first().getAttribute('aria-checked').catch(() => '');
-  await click(pbox);
+  ok(/Send me your DOT number/.test(await text(pp.locator('[data-section="next"]'))) && await count(pp.getByRole('button', { name: 'Message Rob' })) >= 1, 'the business preview leads with her task and draws Message Rob');
+  await click(pp.locator('[data-section="next"]').getByRole('button', { name: 'Open it' }));
+  const did = pp.locator('[data-page="task"] [data-action="did-this"]');
+  ok(await until(pp, '[data-page="task"] [data-action="did-this"]', 4000), 'and opens her task, with I did this');
+  await click(did);
   ok(await previewToast(pp, 'tick this task'), 'a tick in the preview: "Preview: Sharon would tick this task here. Nothing was sent or saved."');
   await wait(pp, 1200);
-  ok(await pbox.first().getAttribute('aria-checked').catch(() => '') === was, `the box is put back (${was})`);
+  ok(await count(did) === 1 && await count(pp.locator('[data-done="true"]')) === 0, 'the task stays as it was, never Done');
   ok(P.writes.length === 0, `the previews posted nothing (${P.writes.map(w => `${w.method} ${new URL(w.url).pathname}`).join(' | ') || 0})`);
   await P.ctx.close();
 
@@ -228,7 +239,8 @@ for (const width of [390, 1280]) {
      never block by block), and under the OS setting (or Rob's in-app switch on his preview) the entrance is 0ms (the kit's reduce
      rule leaves a 0.01ms animation, so moving means longer than 1ms), so every block is whole on the first frame it is drawn. A
      block counts as faded when it or anything above it inside the screen is under full opacity. The same sample with motion on
-     must see the screen playing, so this check can fail. */
+     must see the screen playing, so this check can fail. The first page after opening the app is simply there (the opening, 89fee64),
+     so the page that enters is one opened by a tap from it. */
   const entrance = (p, sel) => p.waitForSelector(sel, { timeout: 8000, state: 'attached' }).then(() => p.evaluate((sel) => {
     const root = document.querySelector(sel); const screen = root?.closest('.pa-screen') || root;
     const items = [...(root?.querySelectorAll(':scope > .pa-gi') || [])].filter(e => e.childElementCount && getComputedStyle(e).display !== 'none');
@@ -236,11 +248,15 @@ for (const width of [390, 1280]) {
     const moves = (e) => { const c = getComputedStyle(e); return parseFloat(c.animationDuration) * 1000 > 1 && c.animationName !== 'none'; };
     return { n: items.length, moving: items.filter(e => chain(e).some(moves)).length, faded: items.filter(e => chain(e).some(n => parseFloat(getComputedStyle(n).opacity) < 1)).length };
   }, sel)).catch(() => ({ n: 0, moving: -1, faded: -1 }));
-  for (const [path, name] of [['/app', 'Main'], ['/app/b/L41', 'the business portal']]) {
-    const M = await session(width, { client: PORTAL_ACCT_TOKEN }); await go(M.page, path); const on = await entrance(M.page, '.pa-stack[data-blocks]'); await M.ctx.close();
-    const Q = await session(width, { client: PORTAL_ACCT_TOKEN, motion: 'reduce' }); await go(Q.page, path); const off = await entrance(Q.page, '.pa-stack[data-blocks]'); await Q.ctx.close();
-    ok(on.n > 0 && on.moving > 0, `${name} with motion on: the blocks enter (${on.moving} of ${on.n} moving)`);
-    ok(off.n > 0 && off.moving === 0 && off.faded === 0, `${name} under Reduce motion: no entrance, every block whole on the first frame (${off.moving} moving, ${off.faded} faded of ${off.n})`);
+  const blocksOf = (portal) => `.pa-root[data-portal="${portal}"] .pa-stack[data-blocks]`;
+  const toBiz = (p) => click(p.locator('.pa-biz[data-biz="L41"]'));
+  const toMain = async (p) => { await click(p.locator('[data-switcher="button"]:visible')); await until(p, '[data-switcher="menu"] [data-biz="all"]', 3000); await click(p.locator('[data-switcher="menu"]:visible [data-biz="all"]')); };
+  for (const [from, first, tap, to, name] of [['/app', 'main', toBiz, 'business', 'the business portal'], ['/app/b/L41', 'business', toMain, 'main', 'Main']]) {
+    const visit = async (motion) => { const M = await session(width, { client: PORTAL_ACCT_TOKEN, motion }); await go(M.page, from); const there = await entrance(M.page, blocksOf(first)); await tap(M.page); const then = await entrance(M.page, blocksOf(to)); await M.ctx.close(); return { there, then }; };
+    const on = await visit('no-preference'); const off = await visit('reduce');
+    ok(on.there.n > 0 && on.there.moving === 0 && on.there.faded === 0, `the first page (${first}) is simply there, with motion on (${on.there.moving} moving, ${on.there.faded} faded of ${on.there.n})`);
+    ok(on.then.n > 0 && on.then.moving > 0, `${name}, opened by a tap with motion on: the blocks enter (${on.then.moving} of ${on.then.n} moving)`);
+    ok([off.there, off.then].every(x => x.n > 0 && x.moving === 0 && x.faded === 0), `${name} under Reduce motion: no entrance, every block whole on the first frame (${off.then.moving} moving, ${off.then.faded} faded of ${off.then.n})`);
   }
   {
     const Q = await session(width, { init: () => { try { localStorage.setItem('vz_motion', 'reduce'); } catch { /* none */ } } });

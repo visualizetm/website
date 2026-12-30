@@ -2,7 +2,7 @@
  *
  * The registry (src/shared/portalModules.js) stays the one source of what a client may see: the door resolves the cards and
  * this file only groups the ones it was handed into the four tabs and You, and reads the few numbers a screen draws from
- * them. A card the door did not send does not exist here. scripts/portal-app-test.mjs holds every function below. */
+ * them. A card the door did not send does not exist here. scripts/portal-app-test.mjs holds every function here and in portalPages.js. */
 
 /* The four tabs, each a path in the app's back tree (src/shell/backTree.js, portalParentOf). You is a sub screen of Home. */
 export const PORTAL_TABS = [
@@ -13,9 +13,11 @@ export const PORTAL_TABS = [
 ];
 export const PORTAL_TAB_IDS = PORTAL_TABS.map(t => t.id);
 
-/* Where each module's card lives: src/shared/portalBlocks.js holds the one map (the builder's default layout reads it too). */
-import { CARD_TAB } from '../shared/portalBlocks.js';
+/* Where each module's card lives: src/shared/portalCards.js holds the one map (the builder's default layout reads it too). */
+import { CARD_TAB } from '../shared/portalCards.js';
 export { CARD_TAB };
+/* What only the other pages use is a file of its own (portalPages.js), so the first open, Home, carries none of it. */
+export * from './portalPages.js';
 /** The tab a card belongs to; a card this page does not know goes to You, never dropped. */
 export const tabOfCard = (id) => CARD_TAB[id] || 'you';
 
@@ -60,14 +62,6 @@ export function projectBar(progress) {
 const lineOf = (v) => (typeof v === 'string' ? v.trim() : '');
 const stampOf = (v) => (typeof v === 'string' && v && !Number.isNaN(Date.parse(v)) ? v : '');
 
-/** The panel under the bar for one tapped stage: { id, label, state, text, at }, or null for a stage the bar does not have.
- *  text is that stage's own line; at is that stage's own stamp only, never another stage's date and never today. */
-export function stagePanel(progress, stageId) {
-  const bar = projectBar(progress);
-  const s = bar && bar.segments.find(x => x.id === stageId);
-  return s ? { id: s.id, label: s.label, state: s.state, text: s.line, at: s.at } : null;
-}
-
 /* The side menu on a computer (portal asks, part 5): open (264px) or a 72px rail, kept on this device under one key. A storage
    that throws (private mode, blocked) reads open and writes nothing. */
 export const SIDE_KEY = 'vz-portal-side';
@@ -75,16 +69,6 @@ export const SIDE_KEY = 'vz-portal-side';
 export function readSide(storage) { try { return storage && storage.getItem(SIDE_KEY) === 'rail' ? 'rail' : 'open'; } catch { return 'open'; } }
 /** Keeps the choice; never throws. */
 export function writeSide(storage, v) { try { if (storage) storage.setItem(SIDE_KEY, v === 'rail' ? 'rail' : 'open'); } catch { /* the choice lasts this visit only */ } }
-
-/** The deliverables count line: "3 of 6 done". */
-export const doneLine = (items) => { const list = Array.isArray(items) ? items : []; return `${list.filter(d => d && d.done).length} of ${list.length} done`; };
-
-/** A folder's name from the deliverable group (src/lib/projects.js DELIVERABLE_GROUPS: 01 brand, 02 web, 03 print, 04 source). */
-const FOLDER = { '01': 'Brand Files', '02': 'Web Files', '03': 'Print Files', '04': 'Source Files', brand: 'Brand Files', web: 'Web Files', print: 'Print Files' };
-export const folderName = (group) => FOLDER[String(group || '')] || 'Files';
-
-/** Whether a link is a picture the page can draw (an approval's artwork): an image file, or a Cloudinary image. */
-export const isImageUrl = (u) => /^(https?:\/\/|\/)[^\s]+\.(png|jpe?g|webp|gif|svg|avif)(\?[^\s]*)?$/i.test(String(u || '')) || /^https:\/\/res\.cloudinary\.com\/[^\s]+\/image\/upload\//i.test(String(u || ''));
 
 /** A short date for the feed and the rows: "Dec 12". */
 export const shortDate = (iso, locale) => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString(locale, { month: 'short', day: 'numeric' }); };
@@ -157,21 +141,6 @@ export function statusLine(byId = {}, next = nextUpFrom(byId)) {
   return byId.home?.status ? `${byId.home.status}.` : 'All set.';
 }
 
-/** The change sheet's areas: each pending approval by name, Website when a site change can be asked, and Something else. */
-export function changeAreas(byId = {}) {
-  const out = [];
-  for (const a of Array.isArray(byId.approvals?.items) ? byId.approvals.items : []) if (a && a.status === 'pending') out.push({ id: `ap:${a.id}`, label: a.label, kind: 'approval', approvalId: a.id });
-  if (byId.site_changes) out.push({ id: 'website', label: 'Website', kind: 'website', via: 'site_change' });
-  else if (byId.progress?.site) out.push({ id: 'website', label: 'Website', kind: 'website', via: 'message' });
-  out.push({ id: 'else', label: 'Something else', kind: 'else' });
-  return out;
-}
-/** "This starts round n of max." when the revisions card is there and a round is left to start, else ''. */
-export const roundLine = (rev) => { const used = Number(rev?.used); const max = Number(rev?.max); if (!Number.isFinite(used) || !(max > 0)) return ''; return used < max ? `This starts round ${used + 1} of ${max}.` : ''; };
-/** The contact card's ready links, checked again at the render: an sms: with digits, a mailto: with one address, else ''. */
-export const smsLink = (v) => (/^sms:\+?\d{3,20}$/.test(String(v || '')) ? String(v) : '');
-export const mailLink = (v) => (/^mailto:[^\s@/?#]+@[^\s@/?#]+\.[^\s@/?#]+$/.test(String(v || '')) ? String(v) : '');
-
 /* ── The app on a phone and a computer (portal fixes, M4; docs/PORTAL-DESIGN.md, "Sizes") ─────────────────────────────── */
 import { normalizeBrandColor, luminance } from '../shared/color.js';
 /** The business colour as the primary button, only when white text on it reaches 4.5:1; '' means the kit's own primary
@@ -215,6 +184,9 @@ export const PAGE_LINES = {
 export const homeLine = (n) => (Number(n) > 0 ? "Here's what needs you." : "You're all caught up.");
 /** The breadcrumb on a computer: "Legacy Therapy / Home", "All businesses / Home". */
 export const crumbOf = (place, page) => [place, page].filter(Boolean).join(' / ');
+/** The account's businesses with their counts as of now. The account is read once and what they do inside a business is not in it, so a
+ *  business read since then counts from its own answer: newer(id) is that business's list, or null when the account's read is the later one. */
+export const countedNow = (businesses, newer) => (Array.isArray(businesses) ? businesses : []).map((b) => { const own = newer(b.id); return Array.isArray(own) && own.length !== b.needsCount ? { ...b, needsCount: own.length } : b; });
 /** How many things wait on her on this Home: the Main portal's pooled needs, else Next up from you. */
 export const needsCountOf = (data, byId = {}) => (data?.account ? (Array.isArray(data.account.needs) ? data.account.needs.length : 0) : nextUpFrom(byId).length);
 
@@ -251,3 +223,177 @@ export function dayWords(ymd) {
 /** Urgency in words, the colour only backing it up (Home, Needs you and Money share it): "Due Mon, Dec 21", "Past due since
  *  Mon, Dec 21", "Past due" with no day, else ''. */
 export const dueWords = (ymd, late = false) => { const d = dayWords(ymd); return d ? (late ? `Past due since ${d}` : `Due ${d}`) : (late ? 'Past due' : ''); };
+
+/* ── Opening the app and Home (portal next, docs/portal-approved/SPEC.md sections 4 and 8) ────────────────────────────────────
+ * The greeting by the clock in their hand, the small cards under the next thing, and the one true line of the welcome. Every
+ * sentence is made from what the door sent; a fact it did not send is left out, never guessed. The list itself, its order and
+ * its words are src/shared/portalNeeds.js. */
+import { needWords, needsLine, newYorkDay, payName, payOwed } from '../shared/portalNeeds.js';
+import { safeHref } from './safeUrl.js';
+
+/** Morning is 5:00 to 11:59, afternoon 12:00 to 4:59 PM, evening 5:00 PM to 4:59 AM, by the device's own clock. */
+export function partOfDay(date = new Date()) {
+  const h = new Date(date).getHours();
+  return h >= 5 && h < 12 ? 'morning' : h >= 12 && h < 17 ? 'afternoon' : 'evening';
+}
+/** The greeting: what Rob typed for a Main portal, else "Good evening, Damian", else the business, else "Good evening". */
+export function greetingOf(date, client, typed = '') {
+  const own = lineOf(typed);
+  if (own) return own;
+  const name = lineOf(client?.firstName) || lineOf(client?.business);
+  return `Good ${partOfDay(date)}${name ? `, ${name}` : ''}`;
+}
+/** One name for one part of one day, "2026-12-28 evening": the welcome plays once for each. The evening runs past midnight, so
+ *  1 AM belongs to the evening before it. */
+export function partKey(date = new Date()) {
+  const d = new Date(date);
+  if (d.getHours() < 5) d.setDate(d.getDate() - 1);
+  const two = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${partOfDay(date)}`;
+}
+
+/* A call's day and time where they are, in English like the rest of the page. away is their zone's name when it is not New York. */
+function callWords(call, now, zone) {
+  const z = zone === undefined ? deviceZone() : zone;
+  const d = new Date(call.at);
+  const say = (o, t = d) => t.toLocaleString('en-US', { ...o, ...(z ? { timeZone: z } : {}) });
+  const day = (t) => say({ year: 'numeric', month: 'numeric', day: 'numeric' }, t);
+  return { time: say({ hour: 'numeric', minute: '2-digit' }), weekday: say({ weekday: 'short' }), date: say({ month: 'short', day: 'numeric' }),
+    today: day(d) === day(new Date(now)), away: z && z !== ROB_ZONE ? zoneAbbr(d, z, 'en-US') : '' };
+}
+/** Whether the call is the next thing: from ten minutes before it to an hour after its start, the call card's own rule. */
+export const callIsNext = (call, now = Date.now()) => callCardState(call, now).phase === 'live';
+/** The call as the next thing card says it, or null when it is not: { kind, title, line, verb, join }. verb and join are '' for
+ *  a phone call, because there is nothing to open. */
+export function callNext(call, now = Date.now(), { zone } = {}) {
+  const join = safeHref(call?.join);
+  const s = callCardState(call ? { ...call, join } : null, now, { zone, locale: 'en-US' });
+  if (s.phase !== 'live') return null;
+  const w = callWords(call, now, zone);
+  return { kind: 'call', title: `Our call ${now < Date.parse(call.at) ? 'is' : 'started'} at ${w.time}`, line: s.line, verb: s.joinOpen ? 'Join' : '', join: s.joinOpen ? join : '' };
+}
+
+/** The small cards under the next thing, three at most: { id, kind, icon, title, value, line, segments? }, no action in any (each
+ *  card opens its page). In this order: the project's step, the next call within seven days, what goes out this week, and a
+ *  payment that waits and is not already the next thing. When all four are true the posts go: they are approved, so they ask
+ *  nothing of anyone, and Posts has its own place in the menu. A project, a call and money each lose more by being missed.
+ *    nextKind  the kind of the next thing, or '' ('call' while the call leads)
+ *    progress  the progress card        call  the next call        pay  the pay card
+ *    posts     how many go out this week (postsGoingOut) */
+export function homeCards({ nextKind = '', progress, call, posts = 0, pay, now = Date.now(), zone } = {}) {
+  const out = [];
+  const bar = projectBar(progress);
+  const at = bar ? bar.segments.findIndex(s => s.id === progress.stage) : -1; // a step the track does not have is not a step
+  if (at >= 0 && progress.stage !== 'delivered') {
+    const name = lineOf(progress.name);
+    out.push({ id: 'project', kind: 'project', icon: 'Briefcase01', title: 'Project', value: bar.segments[at].label, line: [`Step ${at + 1} of ${bar.segments.length}`, name !== 'Your project' && name].filter(Boolean).join(' · '),
+      segments: bar.segments.map(({ id, state }) => ({ id, state })) });
+  }
+  const c = callCardState(call, now);
+  if (nextKind !== 'call' && c.phase === 'early' && c.soon) {
+    const w = callWords(call, now, zone);
+    out.push({ id: 'call', kind: 'call', icon: 'PhoneCall01', title: 'Our call', value: `${w.today ? 'Today' : w.weekday}, ${w.time}`, line: [w.date, w.away].filter(Boolean).join(' · ') });
+  }
+  const going = Math.floor(Number(posts));
+  if (going > 0 && Number.isFinite(going)) out.push({ id: 'posts', kind: 'posts', icon: 'Calendar', title: 'Posts', value: `${going} going out`, line: 'This week' });
+  const today = newYorkDay(now);
+  if (nextKind !== 'pay' && payOwed(pay, today)) {
+    const late = needWords({ ...pay, kind: 'pay' }, { todayKey: today }).late;
+    out.push({ id: 'pay', kind: 'pay', icon: 'CreditCard01', title: 'Payments', value: `${pay.amountText} ${late ? 'past due' : 'due'}`, line: payName(pay) });
+  }
+  return out.length > 3 ? out.filter(x => x.id !== 'posts') : out;
+}
+
+/** The welcome's one line. '' until the answer is in and holds a count, because the greeting alone is true and "nothing waits" may
+ *  not be. Then what needs them, else a call today, else "You're all caught up." (Home, under it, says "Here's where things stand.") */
+export function welcomeLine({ needs, call, known = false, now = Date.now(), zone } = {}) {
+  const n = Array.isArray(needs) ? needs.length : needs;
+  if (!known || typeof n !== 'number' || !Number.isFinite(n)) return '';
+  if (n > 0) return needsLine(n);
+  const phase = callCardState(call, now).phase;
+  const w = phase === 'early' || phase === 'live' ? callWords(call, now, zone) : null;
+  return w?.today ? `Your call with me is today at ${w.time}.` : "You're all caught up.";
+}
+
+const PAGE_WORDS = [['posts', 'posts'], ['money', 'payments'], ['files', 'files']];
+/** The first welcome's sentence, naming only the pages they have: "Your posts, payments, files and anything I need from you are
+ *  all here." pages are the menu's ids, or rows with one. A project is named only when it is all there is. */
+export function pagesLine(pages) {
+  const ids = (Array.isArray(pages) ? pages : []).map(p => (typeof p === 'string' ? p : p?.id));
+  const named = PAGE_WORDS.filter(([id]) => ids.includes(id)).map(([, word]) => word);
+  const list = named.length ? named : ids.includes('project') ? ['project'] : [];
+  return list.length ? `Your ${list.join(', ')} and anything I need from you are all here.` : 'Anything I need from you shows up here.';
+}
+
+/** The pages a two business account has, for that sentence on All businesses, whose own menu is Home alone: what the walkthrough's
+ *  steps say its businesses hold between them. */
+export const pagesOfSteps = (steps) => { const has = (id) => Array.isArray(steps) && steps.includes(id); return [...(has('approve') ? ['posts'] : []), ...(has('find') ? ['money', 'files'] : [])]; };
+
+/* ── What opens over Home (portal next, SPEC sections 4 and 5) ── */
+
+const NEED_ICON = { pay: 'CreditCard01', form: 'File06', ask: 'MessageCircle01', posts: 'Calendar', approval: 'Image01', review: 'Star01', call: 'PhoneCall01' };
+/** The icon of one thing that needs them, the same on the next thing and in the list. Anything else is a task. */
+export const needIcon = (item) => NEED_ICON[item?.kind] || 'CheckCircle';
+
+const PATH_ID = /^[A-Za-z0-9_-]{1,64}$/; // what the shell's routes match, so a path made here always opens a screen
+/** Where one thing that needs them opens, inside its business when it carries one (All businesses): '/approve/<id>',
+ *  '/b/<biz>/task/<id>'. '' for a payment, which opens as a sheet over the page. With no usable id, the list itself. */
+export function needPath(item) {
+  const at = (base, id) => (PATH_ID.test(String(id || '')) ? `${base}/${id}` : '/needs');
+  let path = '/needs';
+  switch (item?.kind) {
+    case 'pay': return '';
+    case 'approval': path = at('/approve', item.ref); break;
+    case 'form': path = at('/forms', item.ref); break;
+    case 'ask': path = at('/ask', item.ref); break;
+    case 'task': path = at('/task', item.itemId); break;
+    case 'posts': path = '/posts/review'; break;
+    case 'review': path = '/review'; break;
+    default: break;
+  }
+  return item?.biz && PATH_ID.test(String(item.biz)) ? `/b/${item.biz}${path}` : path;
+}
+
+/** One line of Latest from me as I would say it. The door builds its lines around the names I typed, so "I sent Your business card for
+ *  your OK.", "I started Website." and "You approved Home page design." become "your business card", "your website" and "your home page design" (the name the ask itself
+ *  gives it), and money that landed gets a thank you. Any line that is not one of these is said as it came. */
+export function feedWords(e) {
+  const t = lineOf(e?.text);
+  const paid = /^Payment received: (\$[\d,.]*\d)\.$/.exec(t);
+  if (paid) return `I got your payment of ${paid[1]}. Thank you.`;
+  const said = /^(I sent|I started|You approved|You asked for changes on) (.+?)( for your OK)?\.$/.exec(t);
+  const name = said && /^Approve (\S.*)$/.exec(needWords({ kind: 'approval', label: said[2] }).title);
+  return name ? `${said[1]} ${name[1]}${said[3] || ''}.` : t;
+}
+
+const DOING = new Set(['kickoff', 'design', 'build', 'delivery']); // the stages whose own line says what I am on
+/** What I am on now, for the caught up card: "I'm on round 2 of your website changes now.", "I'm building it out." '' when the project is
+ *  delivered, when the round is not counted yet and when the stage is not one I know: a line that is not true is not said. */
+export function doingLine(progress, revisions) {
+  const stage = progress?.stage;
+  if (stage === 'revisions') { const used = Number(revisions?.used); const site = (Array.isArray(progress.stages) ? progress.stages : []).some(s => s?.id === 'build') ? 'website ' : ''; return Number.isInteger(used) && used > 0 ? `I'm on round ${used} of your ${site}changes now.` : ''; } // only a website has pages to build
+  const line = String(progress?.line || '').trim().replace(/[.\s]+$/, '');
+  return DOING.has(stage) && line ? `${line}.` : '';
+}
+
+/** The payment that waits: the one on their list. The pay card can hold another (a plan's next payment, while an extra round is past
+ *  due), so it is only read when the list has none. */
+export const payWaiting = (needs, card) => (Array.isArray(needs) ? needs : []).find(n => n?.kind === 'pay') || card || null;
+/** The Pay sheet for a payment on the list: its own amount, day and ways to pay, so the sheet says what the button said. */
+export const payInvoice = ({ label, amountText, methods, due, pastDue, short, n, of, biz } = {}) => ({ label, amountText, methods, due, pastDue, short, n, of, biz });
+/** One payment, the same wherever it is said: its business, its name, its amount and its day. */
+export const payKey = (pay, biz = '') => [pay?.biz || biz || '', pay?.label || '', pay?.amountText || '', String(pay?.due || '').slice(0, 10)].join('|');
+/** How long the note that they went to pay it stands: three days, then Pay stands alone again. */
+export const stillPaying = (at, now) => Number.isFinite(at) && now - at < 3 * 86400000 && now - at > -60000;
+
+const theirs = (t) => t?.addedBy === 'client';
+/** The rows of Your tasks on Needs you: the ones they wrote, then any I gave them that are already ticked (so a wrong tick can be
+ *  undone), what is open first. One I gave them that still waits is in the list above, so it is left out here, unless that list does
+ *  not hold it (it stops at forty, and it can fail to load): a task is never in neither place. */
+export function ownTasks(mine, needs) {
+  const above = new Set((Array.isArray(needs) ? needs : []).filter(n => n?.kind === 'task').map(n => String(n.itemId)));
+  const rows = (Array.isArray(mine) ? mine : []).filter(t => t && (theirs(t) || t.done || !above.has(String(t.itemId))));
+  const rank = (t) => (t.done ? 2 : 0) + (theirs(t) ? 0 : 1);
+  return rows.map((t, i) => ({ t, i })).sort((a, b) => rank(a.t) - rank(b.t) || a.i - b.i).map(x => x.t);
+}
+

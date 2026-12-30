@@ -14,13 +14,15 @@ import { chromium } from 'playwright-core';
 
 const EXE = process.env.PW_CHROME || '/opt/pw-browsers/chromium-1194/chrome-linux/chrome';
 const BASE = process.env.AUDIT_BASE || 'http://127.0.0.1:4330';
+/* What one client state leaves on the device that would change the next: the id kept at the door, the two Home Screen hints, the side menu as a rail. */
+const freshDevice = (page) => page.evaluate(() => { for (const k of ['vz_app_id', 'vz_app_a2hs', 'vz_portal_a2hs', 'vz-portal-side']) { try { localStorage.removeItem(k); } catch { /* no storage */ } } }).catch(() => {});
 const UX_SCREENS = new Set(['mkt-portal-main', 'mkt-portal-biz', 'mkt-portal-collected', 'mkt-portal-biz-money']);
 const WIDTHS = process.env.AUDIT_WIDTHS ? process.env.AUDIT_WIDTHS.split(',').map(Number) : [320, 390, 430, 768, 1280];
 const SHOTS = process.env.AUDIT_SHOTS || ''; // directory: save a screenshot per check
 const THEME = process.env.AUDIT_THEME || 'dark';   // dark | light (Prompt 14): the admin theme under test
 const MOTION = process.env.AUDIT_MOTION || 'normal'; // normal | reduce: the in-app Reduce motion switch
 
-import { LONG, mockRoutes, appSignIn, APP_PLANNER_TOKEN, APP_CLEAR_TOKEN, APP_CAROUSEL_TOKEN, PORTAL_TOKEN } from './audit-fixtures.mjs';
+import { LONG, mockRoutes, appSignIn, APP_PLANNER_TOKEN, APP_CLEAR_TOKEN, APP_CAROUSEL_TOKEN, PORTAL_TOKEN, SAMPLE } from './audit-fixtures.mjs';
 import { phoneSection, SCREENS } from './audit-screens.mjs';
 
 
@@ -421,7 +423,7 @@ for (const width of WIDTHS) {
         for (let y = 0; ; y += Math.round(vh / 3)) {
           window.scrollTo(0, Math.min(y, Math.max(0, max)));
           await new Promise(res => setTimeout(res, 120));
-          const on = [...document.querySelectorAll('.pa-col .v-btn--primary:not(.pa-msg)')].filter(el => { const b = el.getBoundingClientRect(); if (!b.width || !b.height) return false; const seen = Math.min(b.bottom, vh) - Math.max(b.top, 0); return seen >= b.height / 2; });
+          const on = [...document.querySelectorAll(':is(.pa-col, .pa-bar-slot) :is(.v-btn--primary:not(.pa-msg), .pl-btn:not(.pl-btn--secondary))')].filter(el => { const b = el.getBoundingClientRect(); if (!b.width || !b.height) return false; const seen = Math.min(b.bottom, vh) - Math.max(b.top, 0); return seen >= b.height / 2; });
           if (on.length > worst) { worst = on.length; names = on.map(el => (el.textContent || '').trim().slice(0, 24)); }
           if (y >= max) break;
         }
@@ -445,7 +447,7 @@ for (const width of WIDTHS) {
   const goto = (path) => page.goto(BASE + path, { waitUntil: 'domcontentloaded', timeout: 15000 }).catch(() => {});
   /* The record's sections (UI simplification, part A): a tab on a computer, a row button on a phone that opens once. */
   const section = async (t) => { if (width >= 768) { await page.getByRole('tab', { name: new RegExp('^' + t) }).first().click({ timeout: 3000 }).catch(() => {}); return; } await phoneSection(page, t); };
-  const only = process.env.AUDIT_ONLY; // 'settings', 'quotes', 'clients', 'studio', 'design', 'dashboard', 'landing', 'marketing', 'room', or 'a11y' reruns just that block
+  const only = process.env.AUDIT_ONLY; // 'settings', 'quotes', 'clients', 'studio', 'design', 'dashboard', 'landing', 'marketing', 'room', or 'a11y' reruns just that block; the client app's groups and the client states by id are below
   if (only === 'a11y') {
     /* Prompt 15: 200 percent zoom and the WCAG text spacing overrides on the
      * Dashboard, Leads, and the call room. Browser zoom at 200 percent is a
@@ -554,16 +556,24 @@ for (const width of WIDTHS) {
     await ctx.close(); continue;
   }
 
-  /* AUDIT_ONLY=portalux: only the four portal screens the UX checks cover, with the layout check and both UX checks. */
-  if (only === 'portalux') {
-    for (const sc of SCREENS.filter(x => UX_SCREENS.has(x.id))) {
+  /* AUDIT_ONLY=portalux: only the four portal screens the UX checks cover, with the layout check and both UX checks. AUDIT_ONLY=posts: every
+     state of Posts inside the portal, Rob's preview of it included, with the same checks. AUDIT_ONLY=opening: the app being opened.
+     AUDIT_ONLY=tour: every state of the walkthrough. AUDIT_ONLY=mkt-portal, mkt-app or mkt-share, or any longer start of a client screen's id:
+     those states alone, each checked as the marketing walk checks it (the UX checks on the four screens they cover). */
+  const NAMED = { posts: /^mkt-(portal-post|app-preview-posts)/, opening: /^mkt-portal-open/, tour: /^mkt-portal-tour/ }[only];
+  const GROUP = NAMED || (/^mkt-(portal|app|share)[a-z0-9-]*$/.test(only) ? new RegExp(`^${only}`) : null);
+  if (only === 'portalux' || GROUP) {
+    const states = SCREENS.filter(x => (GROUP ? GROUP.test(x.id) : UX_SCREENS.has(x.id)));
+    if (!states.length) { failures++; console.log(`  FAIL [${width}px] AUDIT_ONLY=${only}: no client screen's id starts so`); }
+    for (const sc of states) {
       await appSignIn(page, sc.client || '');
+      if (GROUP && !NAMED) { await page.goto(`${BASE}/app`).catch(() => {}); await freshDevice(page); }
       await goto(sc.path);
-      await page.waitForSelector('.pa-root', { timeout: 6000 }).catch(() => {});
+      await page.waitForSelector('.pa-root, .ca-door, .ca-page, .pl, .sh-root, .pvf-root', { timeout: 6000 }).catch(() => {});
       await page.waitForTimeout(500);
-      if (sc.act) await sc.act(page, width).catch(() => {});
+      if (sc.act) await sc.act(page, width).catch((e) => { if (sc.needs) { failures++; console.log(`  FAIL [${width}px] ${sc.id}: ${String(e?.message || e).split('\n')[0]}`); } });
       await check(`marketing: ${sc.screen.replace(' (marketing)', '')} (${sc.label})`);
-      await portalUx(page, width, sc.id);
+      if (!GROUP || NAMED || UX_SCREENS.has(sc.id)) await portalUx(page, width, sc.id);
     }
     await ctx.close(); continue;
   }
@@ -625,24 +635,26 @@ for (const width of WIDTHS) {
       await check(`marketing: ${sc.screen.replace(' (marketing)', '')} (${sc.label})`);
     }
     // Client portal (prompt 1): every public state of /c/<token> at every width; the add to home screen hint is cleared after so the next width sees it again.
+    /* A state's own steps. One that names what only it has (`needs`) must get there: missing it is a failure, never a clean pass. */
+    const steps = async (sc) => { if (!sc.act) return; try { await sc.act(page, width); } catch (e) { if (sc.needs) { failures++; console.log(`  FAIL [${width}px] ${sc.id}: ${String(e?.message || e).split('\n')[0]}`); } } };
     for (const sc of SCREENS.filter(x => x.id.startsWith('mkt-portal'))) {
       await appSignIn(page, sc.client || '');
       await goto(sc.path);
-      await page.waitForSelector('.pt', { timeout: 6000 }).catch(() => {});
+      await page.waitForSelector('.pa-root', { timeout: 6000 }).catch(() => {});
       await page.waitForTimeout(500);
-      if (sc.act) await sc.act(page, width).catch(() => {});
+      await steps(sc);
       await check(`marketing: ${sc.screen.replace(' (marketing)', '')} (${sc.label})`);
       if (UX_SCREENS.has(sc.id)) await portalUx(page, width, sc.id);
-      await page.evaluate(() => localStorage.removeItem('vz_portal_a2hs')).catch(() => {});
+      await freshDevice(page);
     }
     // The client app (client app job): every state of app.visualizeclients.com, served here under /app, at every width.
     for (const sc of SCREENS.filter(x => x.id.startsWith('mkt-app'))) {
       await appSignIn(page, sc.client || '');
-      await page.goto(BASE + '/app').catch(() => {}); await page.evaluate(() => { try { localStorage.removeItem('vz_app_id'); localStorage.removeItem('vz_app_a2hs'); } catch { /* fresh device */ } }).catch(() => {});
+      await page.goto(BASE + '/app').catch(() => {}); await freshDevice(page);
       await goto(sc.path);
-      await page.waitForSelector('.ca-door, .ca-panel, .pl, .pt', { timeout: 6000 }).catch(() => {});
+      await page.waitForSelector('.ca-door, .ca-page, .pl, .pa-root', { timeout: 6000 }).catch(() => {});
       await page.waitForTimeout(500);
-      if (sc.act) await sc.act(page, width).catch(() => {});
+      await steps(sc);
       await check(`marketing: ${sc.screen.replace(' (marketing)', '')} (${sc.label})`);
     }
     await goto('/contact');
@@ -685,7 +697,7 @@ for (const width of WIDTHS) {
     await appSignIn(page, APP_CLEAR_TOKEN);
     await goto(PT);
     await page.locator('.pl-hey').first().waitFor({ timeout: 5000 }).catch(() => {});
-    await check('marketing: Planner (Home, all set)');
+    await check('marketing: Planner (Home, nothing needs their yes)');
     await appSignIn(page, APP_PLANNER_TOKEN);
     await goto(PT);
     await page.locator('.pl-review-now').first().click({ timeout: 3000 }).catch(() => {});
@@ -697,16 +709,19 @@ for (const width of WIDTHS) {
     await page.keyboard.press('Escape').catch(() => {}); await page.waitForTimeout(300);
     await check('marketing: Planner (Review mode, the sheet closed again)');
     /* After Approve (planner Less Clutter): how it goes out, the caption and the tags to copy, Save, Next post. */
-    await page.locator('.pl-approve').first().click({ timeout: 3000 }).catch(() => {});
-    await page.locator('.pl-approved').first().waitFor({ timeout: 4000 }).catch(() => {});
+    /* Answered here and not by the fixture: its posts are one list for every width, so a yes at 320 left nothing to review at 390 and the
+       later widths measured Home in place of the four review screens. Not reaching the screen is a failure. */
+    await page.route('**/api/planner', (r) => (r.request().method() === 'POST' ? r.fulfill({ status: 200, contentType: 'application/json', body: '{"ok":true,"status":"approved"}' }) : r.fallback()));
+    await steps({ id: 'planner, Review mode, Approved', needs: '.pl-approved', act: async (p) => { await p.locator('.pl-approve').first().click({ timeout: 3000 }); await p.waitForSelector('.pl-approved', { timeout: 4000 }); } });
     await check('marketing: Planner (Review mode, Approved)');
-    await appSignIn(page, APP_CLEAR_TOKEN);
-    await goto(`${PT}?review=1`);
-    await check('marketing: Planner (Review mode, done)');
+    await page.unroute('**/api/planner').catch(() => {});
     await appSignIn(page, APP_CAROUSEL_TOKEN);
     await goto(`${PT}?review=1`);
     await page.locator('.pl-car').first().waitFor({ timeout: 5000 }).catch(() => {});
     await check('marketing: Planner (Review mode, a carousel)');
+    /* The end is reached by answering, since a review with nothing in it goes back to Home: the audit screens' own state does it. */
+    await steps(SCREENS.find(x => x.id === 'mkt-planner-review-done'));
+    await check('marketing: Planner (Review mode, done)');
     await appSignIn(page, APP_PLANNER_TOKEN);
     /* The Calendar tab: the list first, then Month and Feed from its more menu. */
     await goto(`${PT}?tab=calendar`);
@@ -750,7 +765,18 @@ for (const width of WIDTHS) {
     await page.keyboard.press('Escape').catch(() => {}); await page.waitForTimeout(300);
     await appSignIn(page, PORTAL_TOKEN);
     await goto(PT);
-    await check('marketing: Planner (a signed in client whose planner is not active)');
+    await page.locator('.pa-root[data-screen="posts"] .pa-error').first().waitFor({ timeout: 6000 }).catch(() => {});
+    await check('marketing: Planner (its old address for a client with a portal: Posts, with posts that did not load)');
+    /* Inside the portal the planner draws none of its own frame: one top bar and one menu, the shell's (every Posts state is an
+       mkt-portal-post* entry above, at every width). */
+    for (const [path, what] of [['/app/posts', 'the page'], ['/app/posts/review', 'the review'], ['/app/posts/ideas', 'their ideas']]) {
+      await appSignIn(page, SAMPLE.damian);
+      await goto(path);
+      await page.locator('.pl[data-page="posts"][data-state="ready"]').first().waitFor({ timeout: 8000 }).catch(() => {});
+      const frame = await page.evaluate(() => ({ posts: document.querySelectorAll('.pa-root .pl[data-page="posts"][data-state="ready"]').length, own: [...document.querySelectorAll('.pl-tabs, .pl-top, .pl-gear, .pl-fab, .pl-actionbar')].map(el => el.className) }));
+      if (frame.posts !== 1 || frame.own.length) { failures++; console.log(`  FAIL [${width}px] Posts, ${what}: ${frame.posts ? `the planner's own frame is inside the portal (${frame.own.join(', ')})` : 'the posts never loaded'}`); }
+      else console.log(`  ok   [${width}px] Posts, ${what}: one frame, the portal's`);
+    }
     await appSignIn(page, '');
     if (only === 'marketing') { await ctx.close(); continue; }
   }

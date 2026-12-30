@@ -2,9 +2,10 @@ import { getDb } from '../_lib/mongo.js';
 import { adminOrigin } from '../_lib/config.js';
 import { portalPath } from '../_lib/portalModules.js';
 import { route } from '../_lib/handler.js';
-import { rateKey, rateState, rateHit } from '../_lib/limit.js';
+import { rateKey, rateState, rateHit, rateClear } from '../_lib/limit.js';
 import { sendPush } from '../_lib/notify.js';
 import { addTask } from '../_lib/taskRules.js';
+import { writeLists, notSaved } from '../_lib/listWrite.js';
 import { zoneDayKey, zoneDateAt } from '../_lib/zone.js';
 
 /* The Visualize review link's public endpoint (review links job), served
@@ -105,10 +106,14 @@ export async function submitReview(db, lead, token, b, res) {
 
   const now = new Date().toISOString();
   const entry = { id: uid(), name, role, business, rating, text, consent: b.consent, status: 'pending', featured: false, pullQuote: '', createdAt: now, approvedAt: '', source: 'website', published: false, quote: '', author: name, order: 0, at: now };
-  const list = [...(Array.isArray(lead.reviews?.testimonials) ? lead.reviews.testimonials : []), entry].slice(-100);
   const due = zoneDateAt(zoneDayKey(Date.now()), 17, 0);
-  const lists = addTask(Array.isArray(lead.checklists) ? lead.checklists : [], (lead.checklists || []).find(l => l.name === 'Reviews')?.id || '', { text: `Review in from ${business}, approve or hide`, due: new Date(due).toISOString(), source: 'manual', listName: 'Reviews' });
-  await db.collection('call_leads').updateOne({ _id: lead._id }, { $set: { 'reviews.testimonials': list, checklists: lists, updatedAt: new Date() } });
+  const saved = await writeLists(db.collection('call_leads'), lead._id, (doc) => {
+    const list = [...(Array.isArray(doc.reviews?.testimonials) ? doc.reviews.testimonials : []), entry].slice(-100);
+    const lists = addTask(Array.isArray(doc.checklists) ? doc.checklists : [], (doc.checklists || []).find(l => l.name === 'Reviews')?.id || '', { text: `Review in from ${business}, approve or hide`, due: new Date(due).toISOString(), source: 'manual', listName: 'Reviews' });
+    return { $set: { 'reviews.testimonials': list, checklists: lists, updatedAt: new Date() } };
+  }, { first: lead, also: ['reviews.testimonials'], projection: { checklists: 1, 'reviews.testimonials': 1 } });
+  /* Nothing was stored, so the ten minutes are given back: she can send it again now. */
+  if (!saved.ok) { await rateClear(db, k10); return notSaved(res); }
   try {
     const base = adminOrigin();
     await sendPush(db, { title: `New review from ${business}`, body: `${rating} stars from ${name}. Approve or hide it on Reviews.`, url: `${base}/reviews?open=${String(lead._id)}`, category: 'client' });

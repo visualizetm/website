@@ -14,7 +14,7 @@ const CUTS = [
   { name: 'the switch check', expect: /with New posts to review off|with Post today off|with Rob answered my idea off/,
     edits: [[PP, "  if (!alertOn(lead, key)) return 'switched off';\n", '']] },
   { name: 'one Post today a day', expect: /the minute cron later the same day sends nothing more/,
-    edits: [[PP, "  if (lead.planner.todayPushedOn === day) return { sent: false, reason: 'already today' };\n", ''], [PP, ", 'planner.todayPushedOn': { $ne: day }", '']] },
+    edits: [[PP, "  if (lead.planner.todayPushedOn === day) return { sent: false, reason: 'already today' };\n", ''], [PP, ", 'planner.todayPushedOn': { $ne: day }", ''], [PP, "{ 'planner.todayPushedOn': { $ne: day }, _id: lead._id }", '{ _id: lead._id }']] },
   { name: 'no caption in a push', expect: /never carries a caption/,
     edits: [[PP, "status: 'review', deleted: { $ne: true }, archived: { $ne: true } }).project({ _id: 1 })", "status: 'review', deleted: { $ne: true }, archived: { $ne: true } }).project({ _id: 1, caption: 1 })"],
       [PP, "body: 'Tap to look at them and say yes or ask for a change.',", "body: waiting.map(p => p.caption).join(' '),"]] },
@@ -23,7 +23,7 @@ const CUTS = [
   { name: 'quiet hours', expect: /it is quiet: not sent and not stamped/,
     edits: [[PP, "  if (clientQuiet(now)) return 'quiet';\n", '']] },
   { name: 'the device list', expect: /no device: nothing sent/,
-    edits: [[PP, "  if (!(await devicesOf(db, lead._id))) return 'no devices';\n", '']] },
+    edits: [[PP, "  if (!(await devicesOf(db, holder))) return 'no devices';\n", '']] },
 ];
 
 const tmpBase = path.join(repoRoot, '.tmp-verify'); fs.mkdirSync(tmpBase, { recursive: true });

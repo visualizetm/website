@@ -10,11 +10,12 @@
 import http from 'node:http';
 import { computeAnalytics } from '../src/lib/analytics.js';
 import { REVIEW_TOKEN, REVIEW_RESOLVE, PORTAL_TOKEN, PORTAL_RESOLVE } from './audit-fixtures.mjs';
+import { SAMPLE_TOKENS, sampleAnswer, samplePicture } from './sample-answers.mjs';
 import { gzipSync } from 'node:zlib';
 import { readFileSync, existsSync, statSync } from 'node:fs';
 import { join, extname, resolve } from 'node:path';
 import { emailHandler, unsubscribeHandler } from './audit-fixtures.mjs';
-import { PAYLOADS, docsStore, docsHandler, leads, orders, sets, lists, publicConceptSet, projects, posts, suggestions, plannerPayload, plannerPublicSuggestion, SHOWCASE_CLIENTS, SHOWCASE_PAYLOAD } from './audit-fixtures.mjs';
+import { PAYLOADS, docsStore, docsHandler, leads, orders, sets, lists, publicConceptSet, projects, suggestions, plannerAnswer, plannerLeadFor, plannerPublicSuggestion, SHOWCASE_CLIENTS, SHOWCASE_PAYLOAD } from './audit-fixtures.mjs';
 
 const DIST = resolve(process.env.DIST || 'dist');
 const PORT = Number(process.env.PORT || 4350);
@@ -43,6 +44,10 @@ const DOCS_STORE = docsStore();
 let currentBody = '';
 function api(req, res, url) {
   const p = url.pathname; const m = req.method;
+  /* The client app, signed in: a request that carries a sample client's cookie is answered by the real handlers over that account
+     (scripts/sample-answers.mjs), so Lighthouse measures the pages a client opens. */
+  const as = SAMPLE_TOKENS[(/(?:^|;\s*)vz_client=([^;]+)/.exec(req.headers.cookie || '') || [])[1]];
+  if (as && /^\/api\/(app\/|portal$|planner$)/.test(p)) return sampleAnswer({ as, method: m, path: p + url.search, body: currentBody }).then((a) => setTimeout(() => send(res, a.status, a.body, a.contentType, a.headers), m === 'GET' ? DELAY : 0), () => json(res, { error: 'the sample accounts did not answer' }, 500));
   const get = (name) => setTimeout(() => json(res, PAYLOADS[name]()), m === 'GET' ? DELAY : 0);
   if (p === '/api/admin/session') return json(res, { authed: true });
   if (p === '/api/admin/login' || p === '/api/admin/logout') return json(res, { ok: true });
@@ -89,14 +94,18 @@ function api(req, res, url) {
     return client ? json(res, client) : json(res, { error: 'not found' }, 404);
   }
   /* The client facing planner (planner prompt 3), so Lighthouse measures a
-     real month rather than the not-active page. */
+     real month rather than the not-active page. biz (the query, or a write's
+     body), ?post= and the two lists past the month's edge answer the way
+     api/planner.js does. */
   if (p === '/api/planner') {
     const token = url.searchParams.get('token') || '';
-    const lead = leads.find(l => l.planner?.enabled && l.planner?.token === token);
+    const home = token ? leads.find(l => l.planner?.token === token || l.portal?.token === token) : null;
+    let sent = {}; try { sent = JSON.parse(currentBody || '{}') || {}; } catch { /* empty */ }
+    const biz = url.searchParams.get('biz') || (m === 'POST' ? sent.biz : '') || '';
+    const lead = plannerLeadFor(home, biz);
     if (!lead) return json(res, { error: 'not found' }, 404);
     if (m === 'POST') return json(res, { ok: true, suggestion: plannerPublicSuggestion({ _id: 'SGmock', leadId: lead._id, kind: 'post', subject: 'An idea', goal: 'other', status: 'new', createdAt: new Date().toISOString() }) });
-    const month = url.searchParams.get('month') || `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}`;
-    return json(res, plannerPayload(lead, month, posts, suggestions));
+    return json(res, plannerAnswer(lead, url.searchParams));
   }
   if (p === '/api/submissions') return json(res, { ok: true, id: 'subMock' });
   return json(res, { error: 'not mocked' }, 404);
@@ -109,6 +118,7 @@ const server = http.createServer((req, res) => {
     const chunks = []; req.on('data', (c) => chunks.push(c)); req.on('end', () => { currentBody = Buffer.concat(chunks).toString('utf8'); api(req, res, url); });
     return;
   }
+  const pic = samplePicture(url.pathname); if (pic) return send(res, 200, pic.body, pic.contentType); // a picture the sample accounts name
   let file = join(DIST, decodeURIComponent(url.pathname));
   if (!existsSync(file) || statSync(file).isDirectory()) file = join(DIST, 'index.html');
   const ext = extname(file);

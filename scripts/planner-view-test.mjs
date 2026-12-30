@@ -1,11 +1,13 @@
 #!/usr/bin/env node
 /* The client planner's pure logic (src/lib/plannerView.js, Planner v2 part 1):
  * week dots, the review queue, the feed order, the idea tracker, the Post it
- * steps, the month progress, the ad sentence and the timeline.
+ * steps, the month progress, the ad sentence and the timeline. And the portal's
+ * Posts screens run in node: how a review ends, what a closed sheet keeps.
  *   node scripts/planner-view-test.mjs      (PL_ROOT=<copy> reads the code from a copy)
  */
 import path from 'path';
 import { pathToFileURL } from 'url';
+import { hooks } from './hook-run.mjs';
 
 const root = process.env.PL_ROOT || path.resolve(path.dirname(new URL(import.meta.url).pathname), '..'); // PL_ROOT: a copy, for scripts/planner-lc-guard-proof.mjs
 const V = await import(pathToFileURL(path.join(root, 'src', 'lib', 'plannerView.js')).href);
@@ -55,7 +57,7 @@ eq(V.weekDots([], '2026-12-31').map(d => d.key)[6], '2027-01-03', 'a week can ru
 eq(['review', 'approved', 'posted', 'live', 'finished'].map(s => V.statusKey({ status: s })), ['needs', 'approved', 'done', 'done', 'finished'], 'the status keys');
 eq(V.statusKey({ status: 'making', clientNote: 'x' }), 'changes', 'making with their note is Changes sent');
 eq(V.statusKey({ status: 'making' }), 'making', 'making without a note is making');
-eq(V.STATUS_TONE.needs + V.STATUS_TONE.approved + V.STATUS_TONE.done + V.STATUS_TONE.changes, 'wonprogressbookednew', 'the tones: needs red, approved blue, done green, changes amber');
+eq(V.STATUS_TONE.needs + V.STATUS_TONE.approved + V.STATUS_TONE.done + V.STATUS_TONE.changes, 'wonbookedbookednew', 'the tones: needs red, approved green like its date and its dot, done green, changes amber');
 
 /* The review queue and Post today */
 eq(V.reviewQueue(items).map(i => i.id), ['a', 'f'], 'the review queue is every item in review, in date order, ads included');
@@ -146,6 +148,111 @@ eq([0, 1, 2, 5, 6].map(V.reviewMinutes), [1, 1, 1, 2, 2], 'about half a minute a
   eq(V.shortTitle({ caption: 'Peach dumplings, back on the menu this Friday and every Friday after' }), 'Peach dumplings, back on the menu this...', 'a long caption is cut at a word');
   eq(V.shortTitle({ caption: 'Short one\nsecond line' }), 'Short one', 'only the first line');
   eq(V.shortTitle({ kind: 'ad', ad: { name: 'Winter ad' } }), 'Winter ad', "an ad's name");
+  eq([V.rowTitle({ caption: 'Peach dumplings, back on the menu this Friday and every Friday after' }), V.rowTitle({ caption: 'Short one\nsecond line' }), V.rowTitle({ kind: 'ad', ad: { name: 'Winter ad' } })],
+    ['Peach dumplings, back on the menu this Friday and every Friday after', 'Short one', 'Winter ad'], "a row is given the whole first line, and cuts it where its own room ends");
+}
+
+/* Posts in the portal (portal next, milestone 3): the month's edge, the words, the calendar's rows, the review's order. */
+{
+  const T = '2026-12-28'; // a Monday: this week is Dec 28 to Jan 3
+  const month = [P('a', '2026-12-28', 'approved', { time: '18:00' }), P('b', '2026-12-30', 'review', { time: '09:00' }), P('old', '2026-12-05', 'posted'), A('ad', '2026-12-20', 'live')];
+  const near = [P('a', '2026-12-28', 'approved', { time: '18:00' }), P('b', '2026-12-30', 'review', { time: '09:00' }), P('c', '2027-01-02', 'approved', { time: '12:00' }), P('d', '2027-01-03', 'making')];
+  const waiting = [P('b', '2026-12-30', 'review', { time: '09:00' }), P('e', '2027-03-01', 'review')];
+  const all = V.mergeItems(month, near, waiting);
+  eq(all.map(i => i.id), ['a', 'b', 'old', 'ad', 'c', 'd', 'e'], 'the month, near and waiting are one list with each post once');
+  eq(V.mergeItems(month, undefined, null).map(i => i.id), ['a', 'b', 'old', 'ad'], 'a door that sends neither falls back to the month');
+  eq(V.weekSpan(T), 'Dec 28 to Jan 3', "the week crosses the year's edge");
+  eq(V.weekDots(all, T).map(d => V.dayTone(all, d.key)), ['approved', '', 'needs', '', '', 'approved', ''], "this week's dots reach into January");
+  eq(V.readyToPost(all, T).map(i => i.id), ['a', 'c'], 'Ready to post reaches into January too');
+  eq(V.readyToPost(month, T).map(i => i.id), ['a'], 'which the month alone would have missed');
+  eq(V.itemsOn(all, '2027-01-02').map(i => i.id), ['c'], "a day's own posts");
+  eq(V.itemsOn(all, ''), [], 'no day, no posts');
+  eq([V.longDate('2026-12-30'), V.longDate('soon')], ['Wed, Dec 30', ''], 'a date with its weekday');
+  eq([V.longWhen(month[0], T), V.longWhen({ date: '2026-12-29', time: '09:00' }, T), V.longWhen(month[1], T), V.longWhen({ date: '2027-01-02' }, T), V.longWhen({ date: '' }, T)], ['Today at 6:00 PM', 'Tomorrow at 9:00 AM', 'Wed, Dec 30 at 9:00 AM', 'Sat, Jan 2', ''], 'the day and time in full');
+  eq([V.whenInLine(month[0], T), V.whenInLine({ date: '2026-12-29' }, T), V.whenInLine(month[1], T)], ['today at 6:00 PM', 'tomorrow', 'Wed, Dec 30 at 9:00 AM'], 'and inside a sentence');
+  const R = V.calendarRows(month, T, 'posts', '2026-12');
+  eq([R.rows.map(i => i.id), R.earlier.map(i => i.id)], [['a', 'b'], ['old']], "the list starts today; what is behind it is last");
+  eq(V.calendarRows([P('x', '2026-11-02', 'posted'), P('y', '2026-11-09', 'posted')], T, 'posts', '2026-11'), { rows: [P('x', '2026-11-02', 'posted'), P('y', '2026-11-09', 'posted')], earlier: [] }, 'another month is one list, with no Earlier this month');
+  const ads = [{ id: 'run', kind: 'ad', status: 'live', ad: { startDate: '2026-12-20', endDate: '2027-01-10' } }, { id: 'over', kind: 'ad', status: 'finished', ad: { startDate: '2026-12-01' } }, { id: 'next', kind: 'ad', status: 'approved', ad: { startDate: '2026-12-30' } }];
+  const AR = V.calendarRows([...month.filter(i => i.kind !== 'ad'), ...ads], T, 'ads', '2026-12');
+  eq([AR.rows.map(i => i.id), AR.earlier.map(i => i.id)], [['run', 'next'], ['over']], 'Ads is its own segment, and an ad that is running leads it whatever day it started');
+  eq(['review', 'approved', 'posted', 'making'].map(st => V.monthDot({ status: st })), ['needs', 'ok', 'ok', 'plain'], "a day's dot: red needs them, green approved or up, grey being made");
+  eq([V.monthDot({ kind: 'ad', status: 'live' }), V.monthDot({ kind: 'ad', status: 'review' })], ['ad', 'needs'], 'an ad is blue until it needs them');
+  eq([V.monthDots(month, '2026-12-28'), V.monthDots(month, '2026-12-20'), V.monthDots(month, '2026-12-20', 'ads')], [['ok'], [], ['ad']], 'the month draws the segment on view only');
+  eq(['review', 'approved', 'posted', 'making'].map(st => V.footOf(P('p', '2026-12-28', st, { postedAt: '2026-12-29T01:00:00.000Z' })).id), ['needs', 'approved', 'posted', 'making'], "the line at a post's foot");
+  eq(V.footOf(P('p', '2026-12-28', 'approved')), { id: 'approved', date: 'Dec 28' }, 'approved says the day they post it');
+  eq(['2026-12-28', '2026-12-29', '2026-12-30', ''].map(d => V.footOf(P('p', d, 'approved'), '2026-12-29').date), ['today', 'today', 'Dec 30', ''], 'and today when it is that day, or past it');
+  eq([P('a', '2026-12-29', 'approved'), P('b', '2026-12-29', 'review'), P('c', '2026-12-28', 'approved'), P('d', '2026-12-29', 'approved', { kind: 'ad' })].map((x, i, all) => V.toPostToday(all.slice(0, i + 1), '2026-12-29')), [1, 1, 1, 1], 'a post to put up today is an approved post of kind post dated today, and only that');
+  { /* The day it went up is theirs: 8 PM in New York is already tomorrow in London, and the server's stamp is London's. */
+    const evening = new Date(2026, 11, 28, 20, 0); const early = new Date(2026, 11, 28, 0, 30);
+    eq([evening, early].map(d => V.footOf(P('p', '2026-12-28', 'posted', { postedAt: d.toISOString() })).date), ['Dec 28', 'Dec 28'], 'posted says the day it was where they are, late at night too');
+    eq(V.footOf(P('p', '2026-12-28', 'posted', { postedAt: 'soon' })).date, 'Dec 28', 'a stamp that is not a time says the day it was planned for');
+  }
+  eq([V.footOf(P('p', '', 'making', { clientNote: 'Brighter' })).id, V.footOf({ kind: 'ad', status: 'live' }).id, V.footOf({ kind: 'ad', status: 'finished' }).id, V.footOf({ kind: 'ad', status: 'review' }).id], ['changes', 'ad', 'adDone', 'needs'], 'a change being made, an ad running, an ad done, an ad waiting');
+  eq(V.reviewTally(['approved', 'changed', 'approved', undefined]), { approved: 2, changed: 1 }, 'how the review went');
+  eq([V.reviewIds(all), V.reviewIds(all, 'e'), V.reviewIds(all, 'gone')], [['b', 'e'], ['e', 'b'], ['b', 'e']], 'Review starts at the post they came from and still walks them all, any month');
+  eq([V.isPostId('65a1b2c3d4e5f60718293a4b'), V.isPostId('PO1'), V.isPostId({ $gt: '' })], [true, false, false], 'only a real post id is asked for on its own');
+  eq([V.postableOn(near[2], T), V.postableOn(month[0], T), V.postableOn(month[1], T)], ['Sat, Jan 2', '', ''], 'a later approved post says the day it can go up');
+}
+
+/* The portal's Posts screens themselves (src/clientapp/posts/index.jsx over the planner's own), run in node by scripts/hook-run.mjs: how
+   a review ends there and on the standalone page, and what a sheet keeps when it is closed half way. */
+{
+  const F = await hooks({ root, from: { 'src/clientapp/posts/index.jsx': ['default as PostsScreens'], 'src/components/planner/Review.jsx': ['default as ReviewScreen'], 'src/clientapp/memory.js': ['memo', 'forget'] },
+    stubs: { '^@untitled-ui/': ['default'], '^react-router-dom$': ['useLocation'], '^react-dom$': ['createPortal'], '/usePosts$': ['default', 'doorOf'], '/usePings$': ['usePings'], '/ScreenBar$': ['default'], '/CallCard$': ['useCall'],
+      '/ui(/motion)?$': ['Button', 'Card', 'ErrorState', 'Icon', 'Sheet', 'useMediaQuery', 'motionReduced', 'durationMs'], '/portal/parts$': ['usePortal'], '^\\./parts$': ['usePortal', 'usePrimary', 'OverrideCtx', 'BizBadge', 'SegBar', 'bpStyle', 'PartFailed', 'Part', 'Skel', 'PlaceCtx', 'ActionBar', 'AdFacts', 'Sheet', 'Media', 'Carousel', 'Avatar', 'Segmented', 'nameOf', 'kindWord', 'radioKeys', 'Skeleton', 'ErrorBox', 'Empty', 'StatusPill', 'FlatRow', 'IgPost', 'Layer', 'pictureOf', 'platformNames'] } });
+  const { COPY } = await import(pathToFileURL(path.join(root, 'src/shared/copy.js')).href);
+  const R = COPY.planner.review;
+  const nodes = (x, out = []) => { if (Array.isArray(x)) x.forEach(y => nodes(y, out)); else if (x && typeof x === 'object') { out.push(x); if (x.props) Object.values(x.props).forEach(v => { if (v && typeof v === 'object' && (Array.isArray(v) || 'props' in v)) nodes(v, out); }); } return out; };
+  const at = (h, f) => nodes(h.out).find(x => x.props && f(x.props)); const cls = (c) => (p) => String(p.className || '').split(' ').includes(c);
+  const rest = () => new Promise(r => { setImmediate(r); });
+  const W = (id, date) => ({ id, kind: 'post', date, time: '', status: 'review', caption: `Post ${id}`, hashtags: '', imageUrl: 'https://img.example/x.jpg', slides: [] });
+  const titles = []; const sentWith = []; let answer = true; let biz = '';
+  const all = [W('w1', '2026-12-30'), W('w2', '2026-12-31')];
+  const posts = { state: 'ready', all, queue: all, fresh: true, client: {}, ui: {}, setUi: () => {}, today: '2026-12-29', suggestions: [], load: () => {}, decide: async (it, action, extra) => { sentWith.push([it.id, action, extra?.note]); return answer === true ? 'ok' : 'failed'; }, suggest: async () => (answer === true ? true : 500) };
+  globalThis.__stub = { default: () => posts, doorOf: (a, b) => `${a}|${b}`, useLocation: () => ({ state: null }), useMediaQuery: () => false, nameOf: () => '', kindWord: () => '',
+    usePortal: () => ({ api: '/api/portal', plannerApi: '/api/planner', bizId: biz, toast: { success() {}, error() {}, info() {} }, byId: {}, go: () => {}, setTitle: (t) => titles.push(t), reload: () => {} }) };
+  let when = 1e9; const e = () => ({ timeStamp: when += 5000 });
+
+  const root1 = F.run(() => F.PostsScreens({ screen: 'posts-review' }));
+  const page = at(root1, p => p.onSuggest && p.posts); const rp = F.run(() => page.type(page.props));
+  const el = () => at(rp, p => p.onPos && p.items); const review = F.run(() => el().type(el().props)); await rest();
+  at(review, cls('pl-approve')).props.onClick(e()); await rest(); at(review, p => p.onNext).props.onNext(e()); await rest();
+  const ask = async () => { at(review, cls('pl-ask')).props.onClick(); await rest(); const s = at(review, p => p.onSend && 'slideLine' in p); const h = F.run(() => s.type(s.props)); return { h, close: async () => { h.unmount(); s.props.onClose(); await rest(); } }; };
+  const note = (s) => at(s.h, p => p.id === 'pl-change-note').props;
+  let s = await ask(); note(s).onChange({ target: { value: 'Say wash, not clean' } }); at(s.h, p => p['data-reason'] === 'words').props.onClick(); await rest(); await s.close();
+  s = await ask(); eq([note(s).value, at(s.h, p => p['data-reason'] === 'words').props['aria-checked']], ['Say wash, not clean', true], 'Ask for a change, closed half way: their words and the row they picked are there when it opens again');
+  answer = false; await at(s.h, p => p.foot).props.foot.props.onClick(); await rest(); await s.close(); s = await ask();
+  eq(note(s).value, 'Say wash, not clean', 'and after a send that did not go');
+  answer = true; await at(s.h, p => p.foot).props.foot.props.onClick(); await rest(); await s.close();
+  eq([sentWith.at(-1), F.memo('typed').size], [['w2', 'request-change', 'Say wash, not clean'], 0], 'once it is sent, nothing is kept');
+  at(review, p => p.onNext).props.onNext(e()); await rest();
+  const done = at(review, p => p.title === R.doneTitle);
+  eq([done?.props.line, done?.props.ask, !!at(review, cls('pl-done'))], [R.doneLine(1, 1), true, false], "after the last post: the portal's own Done screen, with how it went, and it may ask about pings");
+  eq(titles.at(-1), 'Done', `the bar says Done, not Review (${titles.join(', ')})`);
+
+  /* Review this post, from a post's own page, names where one review starts, and only that one. */
+  let ui = { startAt: 'w2' }; const was = globalThis.__stub.default; globalThis.__stub.default = () => ({ ...posts, ui, setUi: (x) => { ui = { ...ui, ...x }; } });
+  const starts = async () => { const a = F.run(() => F.PostsScreens({ screen: 'posts-review' })); const b = at(a, p => p.onSuggest && p.posts); const h = F.run(() => b.type(b.props)); const c = at(h, p => p.onPos && p.items); const r = F.run(() => c.type(c.props)); await rest(); const id = at(r, p => p.onSlide && p.item)?.props.item.id; r.unmount(); h.unmount(); a.unmount(); return id; };
+  eq([await starts(), await starts()], ['w2', 'w1'], 'Review this post starts on it, and the next review, from anywhere, starts on the one that goes out first');
+  globalThis.__stub.default = was;
+
+  /* The standalone page (/planner) hands no end in: its own card, with the same count. */
+  const alone = F.run(() => F.ReviewScreen({ items: [all[0]], client: {}, decide: posts.decide, onDone: () => {}, today: posts.today })); await rest();
+  at(alone, cls('pl-approve')).props.onClick(e()); await rest(); at(alone, p => p.onNext).props.onNext(e()); await rest();
+  eq([at(alone, cls('pl-done-title'))?.props.children, at(alone, p => p.role === 'status')?.props.children, !!at(alone, cls('pl-back-home'))], [R.doneTitle, R.doneLine(1, 0), true], 'the standalone page ends on its own card, as before');
+  alone.unmount();
+
+  /* Suggest an idea. */
+  const open = async () => { page.props.onSuggest(); await rest(); const x = at(root1, p => p.onSend && 'onPhotos' in p); const h = F.run(() => x.type(x.props)); return { x, h, close: async () => { h.unmount(); x.props.onClose(); await rest(); } }; };
+  const words = (o) => at(o.h, p => p.id === 'pl-idea-text').props;
+  let o = await open(); words(o).onChange({ target: { value: 'A video of the new bay' } }); await rest(); at(o.h, p => p.role === 'radio' && !p['aria-checked']).props.onClick(); await rest(); o.x.props.onDraft?.({ kind: 'video', text: 'A video of the new bay', photos: ['https://res.cloudinary.com/x/image/upload/a.jpg'] }); await o.close();
+  o = await open(); eq([words(o).value, nodes(o.h.out).filter(x => x.type === 'img').length, at(o.h, p => p.role === 'radio' && p['aria-checked']).props.children.at(-1)], ['A video of the new bay', 1, COPY.planner.ideaSheet.kinds.video], 'Suggest an idea, closed half way: the words, the photos and Video are still there');
+  answer = false; await at(o.h, p => p.foot).props.foot.props.onClick(); await rest(); await o.close(); o = await open(); eq(words(o).value, 'A video of the new bay', 'and after a send that did not go'); await o.close();
+  biz = 'b2'; root1.render(); o = await open(); eq(words(o).value, '', "another business of theirs starts empty"); await o.close(); biz = ''; root1.render();
+  answer = true; o = await open(); await at(o.h, p => p.foot).props.foot.props.onClick(); await rest(); o.h.unmount(); o = await open(); eq(words(o).value, '', 'once it is sent the next one starts empty'); await o.close();
+  F.forget(); eq(F.memo('typed').size, 0, 'and Sign out leaves none of it');
+  delete globalThis.__stub;
 }
 
 console.log(fails ? `\n${fails} of ${n} failing.` : `\nAll ${n} planner view checks pass.`);

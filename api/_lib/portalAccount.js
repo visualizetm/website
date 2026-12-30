@@ -9,9 +9,10 @@
  *                                be linked to this home and shown, its id cast before it reaches a filter, or it is null (the
  *                                door's same 404). Every existing action then runs on the lead it returns.
  *   accountRead(...)             GET with no biz on an account of two or more shown businesses: the Main portal.
- *   needsOf(...)                 what waits on her in one business, tagged with its look; the Main portal pools them.
+ *   needsOf(...)                 what waits on her in one business, in the one order (orderNeeds); the Main portal pools them.
  *   portalBuilder(db, body, res) my side, behind route() on the call-leads PATCH: save, reset, link, unlink, shown, order,
- *                                templates. Every write is $set (Reset is the one $unset, of a layout).
+ *                                templates, tour_reset. Every write is $set (Reset, of a layout, and Show it again, of the
+ *                                walkthrough, are the two $unsets).
  *
  * Nothing here sends: a client's tick pushes me, the same push a form submit makes, and nothing else. */
 import { leadKey } from './clientSession.js';
@@ -20,7 +21,9 @@ import { safeUrl } from './url.js';
 import { ownUpload, openFormsOf } from './forms.js';
 import { setTaskDone, normalizeChecklists } from './taskRules.js';
 import { sanitizeLayout, sanitizeLook, sanitizeMain, sanitizeTemplates, defaultMain, lookOf, layoutOf } from './portalBlocks.js';
-import { portalModuleOf, portalStateOf, clientProjects, codeIsSet, stagesFor, newestActiveProject, projectStagesOf } from './portalModules.js';
+import { portalModuleOf, portalStateOf, clientProjects, codeIsSet, stagesFor, newestActiveProject, projectStagesOf, approvalsOf, plannerLink, stampDay } from './portalModules.js';
+import { invoicesOf } from './invoices.js';
+import { newYorkDay, orderNeeds, payOwed, postsWaiting } from './portalNeeds.js';
 import { answeredCount } from './formFields.js';
 
 /* file is read at call time: forms.js imports this file too (placedFormIds), so nothing here may touch its exports while modules load. */
@@ -63,40 +66,88 @@ export function placedAt(lead) {
   }
   return out;
 }
-/* What waits on her in one business: an approval to answer, the oldest open invoice, a task marked for her, a form not yet sent
- * back. Each with one verb, a due date when it has one, and the business's look so the Main portal can badge it. */
-const DAY = /^\d{4}-\d{2}-\d{2}/;
-export const NEEDS_CALL_MS = 24 * 60 * 60e3; // a call starting within a day is on Needs you
-const dueOf = (v) => (DAY.test(String(v || '')) ? String(v).slice(0, 10) : '');
-/* Needs you speaks in actions (portal UX fixes): "Pay the $150 deposit" when the invoice is a deposit, else "Pay: <label>";
- * a form's estimate (estimateMin, set in Rob's builder) puts the minutes on its button. */
+/* ── What needs them, in one business ──
+ * The items of api/_lib/portalNeeds.js: { kind, due, pastDue, sentAt, ...facts }, with what Rob typed left as he typed it, so every
+ * Home reads the same words (needWords) and the same order (orderNeeds). A day is New York's on both sides. Not on the list: a
+ * call (it is not something they owe me; the next call has its own card), a plan's payment more than a week away (payOwed), and a
+ * task they wrote down for themselves (addedBy client). */
+const daysOf = (v, today) => { const due = stampDay(v); return { due, pastDue: !!due && due < today }; };
+/* Portal UX fixes: "Pay the $150 deposit" when the invoice is a deposit, else "Pay: <label>". Goes with title and verb below. */
 export const payNeedTitle = (label, amountText) => (/deposit/i.test(String(label || '')) && amountText ? `Pay the ${amountText} deposit` : `Pay: ${str(label, 120) || amountText || 'your invoice'}`);
 const estimateOf = (f) => { const n = Number(f?.estimateMin); return Number.isInteger(n) && n >= 1 && n <= 120 ? n : 0; };
-export function needsOf(lead, projects, settings, forms = [], now = Date.now(), meeting = null, drafts = []) {
-  const look = lookOf(lead); const biz = String(lead._id);
-  const tag = { biz, initials: look.initials, color: look.color, short: look.short };
+/* The payment that waits. The pay card shows one line, and on a payment plan that is always the next installment, so on its own it
+ * would leave out an extra round that is past due, or another project's deposit. Each project is asked twice through the card's own
+ * rule: as it is, and with its installments and any $0 line set aside. The oldest answer that is owed (payOwed) and that Rob really
+ * sent is the one on the list. Still one payment at a time: the next one shows when this one is paid. */
+export function owedPayment(lead, projects, settings = {}, now = Date.now()) {
+  if (portalStateOf(lead, 'pay') === 'off') return null;
+  const today = newYorkDay(now);
+  const resolve = (list) => { try { return portalModuleOf('pay').resolve(lead, list, settings); } catch { return null; } };
+  return clientProjects(lead, projects)
+  .flatMap(p => [p, { ...p, plan: null, invoices: invoicesOf(p).filter(l => (!p.plan?.months || l.extra) && Number(l.amount) > 0) }])
+  .map(p => resolve([p])).filter(c => c && c._sentAt && payOwed(c, today))
+  .sort((a, b) => (a.due || '9999').localeCompare(b.due || '9999') || a._sentAt.localeCompare(b._sentAt))[0] || null;
+}
+/** The most one business puts on the list. Cut here and nowhere else, so its own list, its count on Main and its share of the pool are
+ *  always the same number. */
+export const NEEDS_MAX = 40;
+export function needsOf(lead, { projects = [], settings = {}, forms = [], drafts = [], posts = [], now = Date.now() } = {}) {
+  const look = lookOf(lead);
+  const tag = { biz: String(lead._id), initials: look.initials, color: look.color, short: look.short };
+  const today = newYorkDay(now);
   const out = [];
   const on = (id) => portalStateOf(lead, id) !== 'off';
-  if (on('approvals')) for (const a of (Array.isArray(lead.portal?.approvals) ? lead.portal.approvals : [])) if (a && a.status === 'pending' && str(a.label, 120)) out.push({ ...tag, id: `ap-${str(a.id, 40)}`, kind: 'approval', title: `Approve: ${str(a.label, 120)}`, verb: 'Review', due: '', pastDue: false });
-  if (on('pay')) { let pay = null; try { pay = portalModuleOf('pay').resolve(lead, projects, settings); } catch { pay = null; } if (pay) out.push({ ...tag, id: 'pay', kind: 'pay', title: payNeedTitle(pay.label, pay.amountText), label: str(pay.label, 120), verb: `Pay ${pay.amountText}`, due: pay.due || '', pastDue: !!pay.pastDue, amountText: pay.amountText, methods: Array.isArray(pay.methods) ? pay.methods : [] }); }
+  const card = (id) => { if (!on(id)) return null; try { return portalModuleOf(id).resolve(lead, projects, settings); } catch { return null; } };
+  /* title and verb are GOING: the screens before milestone 4 (blocks.jsx, NeedsBlock) still print them, and the new ones say
+     needWords(item) instead. Take both keys off every item, payNeedTitle and ask with them, once no screen reads them. */
+  const add = (item) => out.push({ ...tag, ...item });
+  if (on('approvals')) for (const a of approvalsOf(lead, now)) if (a.status === 'pending') add({ id: `ap-${a.id}`, kind: 'approval', title: `Approve: ${a.label}`, verb: 'Review', label: a.label, due: '', pastDue: false, sentAt: a.requestedAt, ref: a.id, url: a.url, back: a.back });
+  const pay = owedPayment(lead, projects, settings, now);
+  if (pay) add({ id: 'pay', kind: 'pay', title: payNeedTitle(pay.label, pay.amountText), verb: `Pay ${pay.amountText}`, label: pay.label, due: pay.due, pastDue: pay.pastDue, sentAt: pay._sentAt, amountText: pay.amountText, ...(pay.n ? { n: pay.n, of: pay.of } : {}), methods: Array.isArray(pay.methods) ? pay.methods : [] });
   if (on('needs_you')) {
-    const take = (record, owner) => (Array.isArray(record?.checklists) ? record.checklists : []).forEach(l => (Array.isArray(l?.items) ? l.items : []).forEach(it => { if (it && it.client && !it.done && str(it.text, 300)) out.push({ ...tag, id: `t-${str(it.id, 24)}`, kind: 'task', title: str(it.text, 140), verb: 'Done', due: dueOf(it.due), pastDue: !!(dueOf(it.due) && Date.parse(it.due) < now), owner, listId: str(l.id, 24), itemId: str(it.id, 24), project: record === lead ? '' : String(record._id) }); }));
+    const take = (record, owner) => (Array.isArray(record?.checklists) ? record.checklists : []).forEach(l => (Array.isArray(l?.items) ? l.items : []).forEach(it => {
+      if (!it || !it.client || it.done || it.addedBy === 'client' || !str(it.text, 300)) return;
+      /* The link is the task's "Link for them", which the needs_you card carries too. The note never leaves: Rob writes it for himself
+         ("they are slow to pay"), the box does not say they can read it, and Portal tasks hands them a task that already has one. */
+      const href = /^https:/i.test(String(it.url || '')) ? safeUrl(it.url, 400) : '';
+      add({ id: `t-${str(it.id, 24)}`, kind: 'task', title: str(it.text, 140), verb: 'Done', label: str(it.text, 300), ...daysOf(it.due, today), sentAt: '', ...(href ? { href } : {}), owner, listId: str(l.id, 24), itemId: str(it.id, 24), project: record === lead ? '' : String(record._id) });
+    }));
     take(lead, '');
     for (const p of clientProjects(lead, projects).filter(p => p.stage !== 'delivered')) take(p, str(p.name, 80));
   }
-  /* Portal fixes M1: a call within the next day (nextMeetingOf, the one rule) is on her list too, Join when it has a link. */
-  if (meeting && on('meetings') && Date.parse(meeting.at) - now < NEEDS_CALL_MS) out.push({ ...tag, id: 'call', kind: 'meeting', title: meeting.join ? 'Join the call' : 'Take my call', verb: meeting.join ? 'Join' : 'See the call', due: String(meeting.at).slice(0, 10), pastDue: false, at: String(meeting.at), join: meeting.join || '', phoneCall: !!meeting.phoneCall });
-  /* Preview exact job: an ask is on her list by its question's form, and each says how far she is ("n of m answered", her draft). */
+  /* Posts (portal next): one item for the business with every post the review queue holds, in any month, since the first of them came up. */
+  const waiting = on('planner') && plannerLink(lead) ? (Array.isArray(posts) ? posts : []).filter(p => p && String(p.leadId) === String(lead._id)) : [];
+  const count = postsWaiting(waiting);
+  if (count) {
+    const sent = waiting.filter(p => postsWaiting([p]) && !Number.isNaN(Date.parse(p.reviewAt || ''))).map(p => new Date(p.reviewAt).toISOString()).sort()[0] || '';
+    add({ id: 'posts', kind: 'posts', title: `Review ${count} post${count === 1 ? '' : 's'}`, verb: 'Review', due: '', pastDue: false, sentAt: sent, count });
+  }
+  /* Preview exact job: each form and ask says how far she is ("n of m answered", her draft). */
   const draftOf = new Map((Array.isArray(drafts) ? drafts : []).map(d => [String(d.formId), d.answers]));
   /* Inline forms job: the forms come in through openFormsOf (a placed draft reads sent), and each says where it sits on this
      business's own portal (blockId, tabId: the first form block or form button that refers to it, else '') so a tap on Main opens
      that business with the form in view. */
   const where = placedAt(lead);
-  for (const f of forms) if (f && f.status === 'sent') out.push({ ...tag, id: `f-${String(f._id)}`, kind: 'form', title: `Fill in: ${str(f.title, 120)}`, verb: estimateOf(f) ? `Start · ${estimateOf(f)} min` : 'Start', estimateMin: estimateOf(f), due: dueOf(f.dueAt), pastDue: !!(dueOf(f.dueAt) && Date.parse(f.dueAt) < now), ref: String(f._id), ask: f.kind === 'ask', blockId: where.get(String(f._id))?.blockId || '', tabId: where.get(String(f._id))?.tabId || '', ...answeredCount(f, draftOf.get(String(f._id)) || []) });
-  return out;
+  for (const f of forms) if (f && f.status === 'sent') {
+    const id = String(f._id); const ask = f.kind === 'ask'; const min = estimateOf(f); const at = where.get(id);
+    const question = ask ? str((Array.isArray(f.fields) ? f.fields : []).find(x => x && x.type !== 'heading')?.label, 300) : '';
+    add({ id: `f-${id}`, kind: ask ? 'ask' : 'form', title: `Fill in: ${str(f.title, 120)}`, verb: min ? `Start · ${min} min` : 'Start', label: question || str(f.title, 120), ...daysOf(f.dueAt, today), sentAt: str(f.sentAt instanceof Date ? f.sentAt.toISOString() : f.sentAt, 40), ref: id, ask, blockId: at?.blockId || '', tabId: at?.tabId || '', estimateMin: min, ...answeredCount(f, draftOf.get(id) || []) });
+  }
+  /* The review ask, always last. Its link stays on the review card: that one holds a token. */
+  const review = card('review');
+  if (review) add({ id: 'review', kind: 'review', title: 'How did I do?', verb: 'Leave a review', due: '', pastDue: false, sentAt: '', site: review.site === true, delivered: review.delivered === true });
+  return orderNeeds(out).slice(0, NEEDS_MAX);
 }
-/** The pool, most urgent first: past due, then by due date, then anything with no date, each business's in its own order. */
-export const sortNeeds = (items) => items.map((x, i) => ({ x, i })).sort((a, b) => (Number(b.x.pastDue) - Number(a.x.pastDue)) || (a.x.due || '9999').localeCompare(b.x.due || '9999') || a.i - b.i).map(r => r.x);
+/** One business's own list for its own read: no badge, no name and no id of the record, since there is only the one. */
+export const ownNeeds = (needs) => needs.map(({ biz, initials, color, short, ...n }) => n);
+/** Where a business's newest open project stands, for its card on All businesses: its name, the step it is on and that step's
+ *  place on the track. null with no open project, a step that is not on its track, or the project switched off for them. */
+export function projectNow(lead, projects) {
+  const p = portalStateOf(lead, 'progress') === 'off' ? null : newestActiveProject(lead, projects);
+  if (!p) return null;
+  const stages = projectStagesOf(p); const at = stages.findIndex(s => s.id === str(p.stage, 20));
+  return at < 0 ? null : { name: str(p.name, 80) || 'Your project', stage: stages[at].id, label: stages[at].label, n: at + 1, of: stages.length };
+}
 
 /* Her tasks and mine, for a Tasks block and her Tasks screen: hers are the items marked for her (she can tick them, by list and
  * item id); mine are the items I shared (and the ones she added for me, which are shared), read only, Up next, In progress
@@ -107,7 +158,7 @@ export function tasksOf(lead, projects, { showRob = true } = {}) {
   const take = (record, owner, project) => (Array.isArray(record?.checklists) ? record.checklists : []).forEach(l => (Array.isArray(l?.items) ? l.items : []).forEach(it => {
     if (!it || !str(it.text, 300)) return;
     const addedBy = it.addedBy === 'client' ? 'client' : '';
-    if (it.client) mine.push({ listId: str(l.id, 24), itemId: str(it.id, 24), project, text: str(it.text, 200), done: !!it.done, due: dueOf(it.due), owner, addedBy });
+    if (it.client) mine.push({ listId: str(l.id, 24), itemId: str(it.id, 24), project, text: str(it.text, 200), done: !!it.done, due: stampDay(it.due), owner, addedBy });
     else if (it.share && showRob) rob.push({ id: str(it.id, 24), text: str(it.text, 200), state: it.done ? 'done' : it.pinned ? 'progress' : 'next', addedBy });
   }));
   take(lead, '', '');
@@ -141,7 +192,7 @@ export async function blockData(db, lead, projects, layout) {
   if (types.has('form')) {
     /* Inline forms job: a form placed in her app is open to her (formOpenToClient, through openFormsOf), so FormBlock draws it. */
     const forms = await openFormsOf(db, lead, { limit: 40 });
-    const drafts = new Set((await db.collection('form_responses').find({ leadId: String(lead._id), draft: true }).project({ formId: 1 }).toArray()).map(d => String(d.formId)));
+    const drafts = new Map((await db.collection('form_responses').find({ leadId: String(lead._id), draft: true }).project({ formId: 1, answers: 1 }).toArray()).map(d => [String(d.formId), d.answers]));
     /* Forms shared by link (portal fixes, M3): a collect form carries what it has Collected and, while Rob lets them manage it, the
        share without its PIN (share_view_pin reads the digits). */
     const collectIds = forms.filter(f => f.mode === 'collect').map(f => String(f._id));
@@ -149,7 +200,7 @@ export async function blockData(db, lead, projects, layout) {
     out.forms = forms.map(f => {
       const answered = f.status === 'answered';
       const state = answered ? 'sent' : drafts.has(String(f._id)) ? 'progress' : 'new';
-      const base = { id: String(f._id), title: str(f.title, 120), state, pct: state === 'sent' ? 100 : state === 'progress' ? 50 : 0, repeat: !!(answered && f.allowRepeat), due: answered ? '' : dueOf(f.dueAt), ...(f.kind === 'ask' ? { kind: 'ask' } : {}) }; // kind: an ask placed in a form block reads the ask's tip (blockTip), as the builder says
+      const base = { id: String(f._id), title: str(f.title, 120), state, pct: state === 'sent' ? 100 : state === 'progress' ? 50 : 0, repeat: !!(answered && f.allowRepeat), due: answered ? '' : stampDay(f.dueAt), ...(answered ? {} : answeredCount(f, drafts.get(String(f._id)) || [])), estimateMin: estimateOf(f), ...(f.kind === 'ask' ? { kind: 'ask' } : {}) }; // kind: an ask placed in a form block reads the ask's tip (blockTip), as the builder says
       if (f.mode !== 'collect') return base;
       const share = f.share?.clientCanManage ? shareView(f.share) : null;
       return { ...base, collect: true, collected: collectedOf(f, rows), ...(share ? { share: { on: share.on, link: share.link, pinRequired: share.pinRequired, shareable: shareable(f) } } : {}) };
@@ -163,13 +214,13 @@ export async function blockData(db, lead, projects, layout) {
 /** The Main portal's read: the greeting, each shown business with its look and how many things wait there, the pooled needs. */
 export async function accountRead(db, home, businesses, perBusiness) {
   const main = sanitizeMain(home.portal?.main, { check: CHECK });
-  const needs = sortNeeds(perBusiness.flatMap(x => x.needs));
+  const needs = orderNeeds(perBusiness.flatMap(x => x.needs)); // one pool in the one order, each item keeping its business's badge; never cut again, so it is exactly the counts added up
   return {
     account: {
       greet: main.greet, intro: main.intro,
       ...(perBusiness.find(x => x.review)?.review ? { review: perBusiness.find(x => x.review).review } : {}),
-      businesses: businesses.map((b, i) => ({ id: String(b._id), look: lookOf(b), needsCount: perBusiness[i].needs.length })),
-      needs: needs.slice(0, 40).map(({ listId, itemId, project, ...n }) => ({ ...n, ...(n.kind === 'task' ? { listId, itemId, project } : {}) })),
+      businesses: businesses.map((b, i) => ({ id: String(b._id), look: lookOf(b), needsCount: perBusiness[i].needs.length, ...(perBusiness[i].project ? { project: perBusiness[i].project } : {}) })),
+      needs,
     },
     main: { layout: main.layout, ...(main.tipsOn === false ? { tipsOn: false } : {}) }, // inline forms job: Show tips off on Main
   };
@@ -204,6 +255,13 @@ export async function portalBuilder(db, b, res) {
     /* Reset to default: the stored layout goes, nothing else; the default is drawn from the modules on every read. */
     await col.updateOne({ _id: lead._id }, { $unset: { [b.which === 'main' ? 'portal.main.layout' : 'portal.layout']: '' }, $set: { updatedAt: now } });
     return res.status(200).json({ ok: true, layout: b.which === 'main' ? defaultMain().layout : layoutOf({ ...lead, portal: { ...(lead.portal || {}), layout: null } }) });
+  }
+  /* Show it again (portal next): the walkthrough is the account's, one memory on the home lead, and this clears it, so the client
+   * is asked again from the first step. A linked business never had one of its own. */
+  if (op === 'tour_reset') {
+    if (lead.portal?.homeId) return err(res, 409, 'The walkthrough belongs to the client this business sits under. Open that client to show it again.');
+    await col.updateOne({ _id: lead._id }, { $unset: { 'portal.tour': '' }, $set: { updatedAt: now } });
+    return res.status(200).json({ ok: true });
   }
   /* The rest act on the account: `id` is the home lead. A linked lead is never a home (no third level). */
   if (lead.portal?.homeId) return err(res, 409, 'That business sits under another client. Open that client to add a business.');

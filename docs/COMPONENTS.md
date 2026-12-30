@@ -23,7 +23,8 @@ No em dashes in copy.
 
 `icon` props accept either an Untitled UI component or an icon name string
 from semantics (`'Phone'`, `'Zap'`, `'CalendarCheck01'`); see
-`src/ui/icons.jsx` for the map.
+`src/ui/icons.jsx` for the map (what the client app draws first is in
+`src/ui/Icon.jsx`; the CRM and the Call Room add the rest before they draw).
 
 ---
 
@@ -498,7 +499,7 @@ payment plan markers), and callbacks for navigation, opening a record, quick
 add, and sign out. `useShell()` also exposes `events`, `calendly`, `projects`, `packs` (Prompt 11, the concept packs), `newOrder()`, and (Prompt 12) `health` (the task health document) and `profile` with `setProfile`.
 `src/shell/shortcuts.js` holds every keyboard shortcut (rendered by Settings); `src/shell/install.js` captures the PWA install prompt.
 `src/shell/appearance.js` (Prompt 14) owns the theme mode and the Reduce motion switch (`useAppearance`, `setThemeMode`, `setReduceMotion`, the `vz_theme`, `vz_motion`, and `vz_boot` keys); `useShell()` exposes `appearance` and `saveAppearance(patch)`, which also writes the profile document.
-`src/shell/bootFrame.js` is the skeleton frame index.html paints before the bundle (injected by the Vite plugin in vite.config.js) and `BootFrame.jsx` renders the same markup while the session check runs. Screens receive `openId` (`{ id, n }`) and `createPreset`
+`src/shell/bootFrame.js` is the skeleton frame index.html paints before the bundle (injected by the Vite plugin in vite.config.js) and `BootFrame.jsx` renders the same markup while the session check runs; its CSS is `src/shell/bootCss.js`, read by the build alone. `src/shell/trimStyles.js` takes the comments and indents out of every template named `...Styles`, `...Tokens` or `...CSS` as the site is built, so name a stylesheet that way and comment it freely. Screens receive `openId` (`{ id, n }`) and `createPreset`
 (`{ preset, n }`) props from AdminApp when the shell asks them to open a
 record or start a new one.
 

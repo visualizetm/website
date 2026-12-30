@@ -13,6 +13,7 @@ import puppeteer from 'puppeteer-core';
 import { startFlow } from 'lighthouse';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { SESSION } from './audit-screens.mjs';
+import { SAMPLE, samplePageClock } from './sample-answers.mjs';
 import desktopConfig from 'lighthouse/core/config/desktop-config.js';
 
 const EXE = process.env.PW_CHROME || '/opt/pw-browsers/chromium-1194/chrome-linux/chrome';
@@ -38,8 +39,10 @@ const TARGETS = [
   // Site Prompt 5: the remaining marketing pages this prompt aligned.
   { id: 'services', label: 'Services', path: '/services' },
   { id: 'contact', label: 'Contact', path: '/contact' },
-  // planner prompt 3: the page a client opens, with its month mocked.
-  { id: 'planner', label: 'Planner (client facing)', path: '/planner/plnrTESTtoken0123456789abcdEF' },
+  // The client app, signed in as the approved design's own client (the mock server answers a sample client's cookie from the real
+  // handlers). Posts took the planner's place: /planner/<token> is only the door now.
+  { id: 'client-home', label: 'Client app, Home', path: '/app', client: SAMPLE.damian },
+  { id: 'client-posts', label: 'Client app, Posts', path: '/app/posts', client: SAMPLE.damian },
   // Concepts rebuild: the presentation a client opens, with its set mocked.
   { id: 'concepts', label: 'Concepts (client facing)', path: '/concepts/cncpTESTtoken0123456789abcdEF' },
 ];
@@ -54,6 +57,7 @@ const results = [];
 for (const theme of THEMES) for (const t of TARGETS.filter(t => !ONLY || t.id === ONLY)) {
   const page = await browser.newPage();
   await page.evaluateOnNewDocument((theme, ls) => { try { localStorage.setItem('vz_theme', theme); localStorage.setItem('vz_boot', '1'); for (const [k, v] of Object.entries(ls)) localStorage.setItem(k, v); } catch {} }, theme, t.ls || {});
+  if (t.client) { await page.setCookie({ name: 'vz_client', value: t.client, url: BASE }); await page.evaluateOnNewDocument(samplePageClock.content); }
   const flow = await startFlow(page, {
     name: `${t.label} ${theme}`,
     config: { extends: 'lighthouse:default', settings: { ...formSettings, onlyCategories: ['performance', 'accessibility', 'best-practices', 'pwa'], blockedUrlPatterns: ['*fonts.googleapis.com*', '*fonts.gstatic.com*', ...(BLOCK_FONTS ? ['*/fonts/*'] : [])], skipAudits: ['uses-http2'] } },

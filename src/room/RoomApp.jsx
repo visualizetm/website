@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { uiStyles, ToastProvider, PageHeader, IconButton, Icon, useToast, useOnline } from '../ui';
+import { uiStyles, ToastProvider, PageHeader, IconButton, Icon, useToast, useOnline, ICONS, addIcons, addSemantics } from '../ui';
+import { ID_LISTS } from '../shared/semantics';
 import TabBar, { tabBarStyles } from '../shell/TabBar';
 import { topBarStyles } from '../shell/TopBar';
 import { shellFrameStyles } from '../shell/frame.styles';
@@ -25,6 +26,9 @@ import Booking, { Booked } from './Booking';
 import Callbacks from './Callbacks';
 import Summary from './Summary';
 import Me from './Me';
+
+addIcons(ICONS); // every icon there is, before anything here draws (src/ui/Icon.jsx)
+addSemantics(ID_LISTS); // and what a label's id means (src/ui/semantic.js)
 
 /* Billy's Call Room (part 1 of 2): its own app at /room on the admin host, its own lazy chunk, its own cookie (vz_caller).
  *
@@ -59,9 +63,10 @@ export function useRoomBar(title, actions = null) {
 export default function RoomApp() {
   const [authed, setAuthed] = useState(null); // null while the session answers
   useEffect(() => { applyAppearance(); let alive = true; roomApi.session().then(r => { if (alive) setAuthed(r.ok === true); }); return () => { alive = false; }; }, []);
+  const signedOut = useCallback(() => setAuthed(false), []);
   if (authed === null) return <BootFrame />;
   if (!authed) return <SignIn onSignedIn={() => setAuthed(true)} />;
-  return <ToastProvider><Room onSignedOut={() => setAuthed(false)} /></ToastProvider>;
+  return <ToastProvider><Room onSignedOut={signedOut} /></ToastProvider>;
 }
 
 function Room({ onSignedOut }) {
@@ -82,15 +87,21 @@ function Room({ onSignedOut }) {
   const [session, setSessionState] = useState(() => roomStore.get('session'));
   const setSession = useCallback((next) => { setSessionState(prev => { const v = typeof next === 'function' ? next(prev) : next; roomStore.set('session', v); return v; }); }, []);
 
+  /* Only the newest read may replace what is on screen: one asked for before a save answers with the old name, and would put it back. */
+  const reads = useRef(0);
   const load = useCallback(async (quiet = false) => {
     if (!quiet) { setLoading(true); setError(false); }
+    const n = ++reads.current;
     const r = await roomApi.home();
     if (r.status === 401) { roomStore.clear(); onSignedOut(); return false; }
     if (!r.ok) { if (!quiet) { setError(true); setLoading(false); } return false; }
-    setData(r.data); setError(false); setLoading(false);
+    setData(d => (d && n !== reads.current ? d : r.data)); setError(false); setLoading(false);
     return true;
   }, [onSignedOut]);
-  useEffect(() => { load(); }, [load]);
+  /* Home is read once with the skeleton, then again quietly on every move, so what Rob changed is there and what is on screen stays: the
+     loud read on every section put a blank page between two screens. */
+  const readOnce = useRef(false);
+  useEffect(() => { load(readOnce.current); readOnce.current = true; }, [load, location.key]);
 
   const go = useCallback((to, { replace = false } = {}) => navigate(`${ROOM_BASE}${to === '/' ? '' : to.startsWith('/?') ? to.slice(1) : to}`, { replace, state: replace ? null : { rm: true } }), [navigate]);
   /* Back goes up one level in the room's tree: the entry it came from when the room pushed it, else its parent (a deep link, a reload). */

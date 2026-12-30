@@ -54,13 +54,16 @@ export async function loadContext(db, { recordId, projectId = '', invoiceId = ''
     invoice = list.find(i => i.id === String(invoiceId)) || null;
     if (!invoice) return { error: 'invoice not found', status: 404 };
   }
-  const [projects, sets, settings, profileDoc] = await Promise.all([
+  /* Portal next: a linked business opens in its home's app, so its portal and planner links need that client's setup link and whether their code is set, and nothing else. */
+  const homeId = lead.portal?.homeId ? oid(lead.portal.homeId) : null;
+  const [projects, sets, settings, profileDoc, home] = await Promise.all([
     db.collection('projects').find({ leadId: String(lead._id), archived: { $ne: true } }).toArray(),
     db.collection('concept_sets').find({ leadId: String(lead._id), deleted: { $ne: true } }).toArray(),
     readEmailSettings(db),
     db.collection('settings').findOne({ _id: 'profile' }),
+    homeId ? db.collection('call_leads').findOne({ _id: homeId, deleted: { $ne: true } }, { projection: { 'portal.token': 1, 'portal.code.hash': 1 } }) : null,
   ]);
-  return { lead, project, invoice, projects, sets, settings, profile: profileDoc || {} };
+  return { lead, project, invoice, projects, sets, settings, profile: profileDoc || {}, home: home || null };
 }
 
 /** A request's edits to this one email: subject, preheader and blocks, capped and sanitized; nothing else. */
@@ -77,7 +80,7 @@ export function sanitizeOverride(o) {
 export function composeEmail(ctx, { templateId, override = null, optOutToken = '' } = {}) {
   const base = templateOf(templateId);
   if (!base) return { error: 'unknown template', status: 400 };
-  const vars = resolveVars({ lead: ctx.lead, project: ctx.project, invoice: ctx.invoice, projects: ctx.projects, sets: ctx.sets, settings: ctx.settings, profile: ctx.profile });
+  const vars = resolveVars({ lead: ctx.lead, project: ctx.project, invoice: ctx.invoice, projects: ctx.projects, sets: ctx.sets, settings: ctx.settings, profile: ctx.profile, home: ctx.home });
   const tpl = effectiveTemplate(templateId, ctx.settings.templates, { service: vars.service || serviceOf('') , kind: vars['invoice.kind'] || '' });
   const o = sanitizeOverride(override);
   const draft = { ...tpl, ...(o?.subject !== undefined ? { subject: o.subject } : {}), ...(o?.preheader !== undefined ? { preheader: o.preheader } : {}), ...(o?.blocks ? { blocks: o.blocks } : {}) };

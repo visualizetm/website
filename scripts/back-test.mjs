@@ -10,6 +10,7 @@ import { pathToFileURL } from 'node:url';
 /* BACK_ROOT names a copy of the repository with one guard cut out (scripts/back-guard-proof.mjs); the tree and the nav come from there. */
 const ROOT = process.env.BACK_ROOT ? path.resolve(process.env.BACK_ROOT) : path.resolve(new URL('..', import.meta.url).pathname);
 const { parentOf, backTarget, isRoot, isTabRoot, quoteRedirect, callsModeOf, callsPathOf, rootPathOf, roomParentOf, isRoomRoot, roomChromeOf, roomTabOf, portalParentOf, isPortalRoot, portalChromeOf, portalTabOf, formsRedirect } = await import(pathToFileURL(path.join(ROOT, 'src/shell/backTree.js')).href);
+const { matchPortal, PORTAL_SUBPATHS } = await import(pathToFileURL(path.join(ROOT, 'src/clientapp/portal/routes.js')).href);
 const { NAV, TAB_NAV, HOME_GROUPS, navForPath, navById, tabOf } = await import(pathToFileURL(path.join(ROOT, 'src/shell/nav.js')).href);
 
 let fails = 0, passes = 0;
@@ -162,19 +163,52 @@ eq(roomParentOf('/booked'), '/', 'the Booked screen backs to Calls (the lead is 
 eq(roomParentOf('/nowhere/at/all'), '/', 'an unknown room path backs to Calls, never nowhere');
 for (const r of ['/lead/C1', '/call/C1', '/book/C1', '/summary', '/booked']) { ok(!isRoomRoot(r), `${r} is not a room root`); eq(roomChromeOf(r), 'focused', `${r} is focused (the tab bar hides)`); }
 eq(roomTabOf('/'), 'calls', 'the hub is the Calls tab'); eq(roomTabOf('/lead/C1'), 'calls', 'a lead sits under the Calls tab'); eq(roomTabOf('/callbacks'), 'callbacks', 'Callbacks is its own tab'); eq(roomTabOf('/me'), 'me', 'Me is its own tab');
-console.log('6. The client portal (portal revamp): four tab roots, You a sub screen of Home, Settings under You.');
-for (const [r, t] of [['/', 'home'], ['/project', 'project'], ['/money', 'money'], ['/files', 'files']]) { ok(isPortalRoot(r), `${r} is a portal root`); eq(portalParentOf(r), null, `${r} has no Back`); eq(portalChromeOf(r), 'tabs', `${r} shows the pill`); eq(portalTabOf(r), t, `${r} lights ${t}`); }
-eq(portalParentOf('/you'), '/', 'You backs to Home'); eq(portalChromeOf('/you'), 'focused', 'You is focused (the pill hides)'); eq(portalTabOf('/you'), 'home', 'You sits under Home');
-eq(portalParentOf('/settings'), '/you', 'Settings backs to You');
-eq(portalParentOf('/forms/F1'), '/', 'a form backs to Home'); eq(portalChromeOf('/forms/F1'), 'focused', 'a form is focused (the pill hides)'); eq(portalTabOf('/forms/F1'), 'home', 'a form sits under Home');
+console.log('6. The client portal: the menu\'s five pages, what opens over them, You and its own screens.');
+for (const [r, t] of [['/', 'home'], ['/posts', 'posts'], ['/project', 'project'], ['/money', 'money'], ['/files', 'files']]) { ok(isPortalRoot(r), `${r} is a portal page`); eq(portalParentOf(r), null, `${r} has no Back`); eq(portalChromeOf(r), 'tabs', `${r} shows the menu`); eq(portalTabOf(r), t, `${r} lights ${t}`); }
+/* Every screen that opens over a page, in the one table the app reads: the path, its screen, the parent a cold open backs to and the page it lights. */
+const HEX = '0123456789abcdef01234567';
+const OVER = [
+  ['/needs', 'needs', '/', 'home', 'Needs you'], ['/approve/a1', 'approve', '/', 'home', 'an approval'], ['/task/t1', 'task', '/', 'home', 'a task'], [`/ask/${HEX}`, 'ask', '/', 'home', 'a question from Rob'],
+  ['/call', 'call', '/', 'home', 'Our call'], ['/updates', 'updates', '/', 'home', 'Latest from me'], ['/forms/F1', 'form', '/', 'home', 'a form'],
+  ['/posts/review', 'posts-review', '/posts', 'posts', 'Review'], [`/posts/${HEX}`, 'post', '/posts', 'posts', 'one post'], ['/posts/ideas', 'posts-ideas', '/posts', 'posts', 'Your ideas'],
+  ['/you', 'you', '/', 'home', 'You'], ['/alerts', 'alerts', '/you', 'home', 'Alerts'], ['/prints', 'prints', '/you', 'home', 'Order more prints'], ['/refer', 'refer', '/you', 'home', 'Refer someone'],
+  ['/review', 'review', '/you', 'home', 'Leave a review'], ['/settings', 'settings', '/you', 'home', 'Settings'],
+  /* The walkthrough's own (src/clientapp/tour/): the practice posts, its last screen, and the practice item, which is a task's path. */
+  ['/posts/practice', 'posts-practice', '/posts', 'posts', 'the practice posts'], ['/all-set', 'tour-end', '/', 'home', 'the end of the walkthrough'], ['/task/practice-item', 'task', '/', 'home', 'the practice item'],
+];
+for (const [r, screen, up, page, name] of OVER) {
+  const m = matchPortal(r);
+  eq(portalParentOf(r), up, `${name} backs to ${up === '/' ? 'Home' : up === '/you' ? 'You' : 'Posts'}`);
+  ok(!isPortalRoot(r) && portalChromeOf(r) === 'focused', `${name} is focused (the menu hides)`);
+  eq(`${m.screen} ${m.page} ${m.focused}`, `${screen} ${page} true`, `${r} is the ${screen} screen over ${page}`);
+  eq(portalTabOf(r), page, `${name} lights ${page}`);
+  ok(m.title && m.known, `${name} has a title of its own`);
+}
+eq(matchPortal(`/posts/${HEX}`).id, HEX, 'a post\'s path names the post'); eq(matchPortal('/approve/a1').id, 'a1', 'an approval\'s path names the approval'); eq(matchPortal('/forms/F1').id, 'F1', 'a form\'s path names the form');
+eq(matchPortal('/tasks').replace, '/needs', 'the old /tasks goes to Needs you'); eq(portalParentOf('/tasks'), '/', 'and backs to Home until it has');
+ok(OVER.every(([r]) => !matchPortal(r).replace), 'no other path goes anywhere else');
 eq(portalParentOf('/nowhere'), '/', 'an unknown portal path backs to Home, never nowhere');
+for (const r of ['/nowhere', '/posts/x', `/posts/${HEX}0`, '/ask/x', '/approve', '/needs/x', '/you/alerts', '/t/a/b']) { const m = matchPortal(r); eq(`${m.screen} ${m.focused} ${m.known}`, 'home false false', `${r} is nobody's: the first page, with the menu`); }
 /* The portal builder: a built tab (/t/:id) is a root with the pill; a form or You under it still backs to Home. */
 ok(isPortalRoot('/t/trucks'), 'a built tab is a portal root'); eq(portalParentOf('/t/trucks'), null, 'a built tab has no Back'); eq(portalChromeOf('/t/trucks'), 'tabs', 'a built tab shows the pill');
 ok(!isPortalRoot('/t/a/b') && !isPortalRoot('/t/'), 'only /t/:id is a built tab'); eq(portalParentOf('/t/a/b'), '/', 'anything deeper backs to Home');
 ok(!isPortalRoot('/you') && !isPortalRoot('/settings'), 'You and Settings are not roots');
+/* A portal Rob built: his first page is /, his pages answer by their own id, and Posts stays beside them. */
+const built = { layout: { tabs: [{ id: 'main', name: 'Trucking' }, { id: 'money', name: 'Bills' }] } };
+eq(`${matchPortal('/', built).screen} ${matchPortal('/', built).page} ${matchPortal('/', built).title}`, 'tab main Trucking', 'on a built portal / is his first page, under his name');
+eq(matchPortal('/t/money', built).page, 'money', 'a built page lights itself'); eq(matchPortal('/t/gone', built).page, 'main', 'a page he took away is his first page');
+eq(matchPortal('/money', built).page, 'money', '/money opens his page of that name'); eq(matchPortal('/files', built).page, 'main', '/files is his first page when he has none');
+eq(`${matchPortal('/posts', built).screen} ${matchPortal('/posts', built).page}`, 'posts posts', 'Posts is beside his pages, never one of them');
+eq(matchPortal('/you', built).page, 'main', 'You sits under his first page'); eq(matchPortal('/needs', built).page, 'main', 'and so does Needs you');
+/* Rob's preview takes the same paths: one pattern from the same table. */
+const sub = new RegExp(`^/(?:${PORTAL_SUBPATHS})$`);
+ok([...OVER.map(([r]) => r), '/posts', '/project', '/money', '/files', '/t/trucks', '/tasks'].every(r => sub.test(r)), 'the preview\'s pattern takes every path but Home');
+ok(!['/', '/nowhere', '/posts/x', '/t/a/b', '/b/x', `/ask/${HEX}?x=1`, '//evil.test', '/forms/../you'].some(r => sub.test(r)), 'and nothing else');
 
 const BASE = process.env.AUDIT_BASE || '';
-if (!BASE) { console.log(`\n${passes} passed, ${fails} failed (pure half; set AUDIT_BASE for the browser walk).`); process.exit(fails ? 1 : 0); }
+/* Everything said reaches whoever reads it before the process ends: back-guard-proof reads the FAIL lines through a pipe, and an exit
+ * with lines still in it lost some now and then. */
+if (!BASE) { console.log(`\n${passes} passed, ${fails} failed (pure half; set AUDIT_BASE for the browser walk).`); await new Promise(r => process.stdout.write('', r)); process.exit(fails ? 1 : 0); }
 
 const { chromium } = await import('playwright-core');
 const { mockRoutes } = await import('./audit-fixtures.mjs');

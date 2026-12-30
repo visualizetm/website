@@ -3,20 +3,21 @@
  * neutrals are the four layers: the page --v-ground, the side menu --v-surface-1, the current row and the menu --v-surface-2, a
  * hover inside the menu --v-surface-3. No shadows, no gradients; motion is opacity and transform only, none under Reduce motion. */
 export const switcherStyles = `
-  /* The switcher: the tile, the name at 17/600 on one line, the up and down chevron. One 44px button, or plain text alone. */
+  /* The switcher: the tile, the name at 17/600, the up and down chevron. One 44px button, or plain text alone. */
   .pa-switch { display: flex; align-items: center; gap: var(--v-space-2); min-width: 0; min-height: var(--v-tap); box-sizing: border-box; color: var(--v-text); }
   .pa-switch--plain { padding: 0 var(--v-space-2); }
   .pa-switch-btn { margin: 0; padding: 0 var(--v-space-2); border: 0; border-radius: 14px; background: transparent; font: inherit; text-align: left; cursor: pointer;
     -webkit-tap-highlight-color: transparent; transition: background var(--v-dur-fast) var(--v-ease-out), transform var(--v-dur-fast) var(--v-ease-out); }
-  .pa-switch-btn:hover, .pa-switch-btn[aria-expanded='true'] { background: var(--v-surface-2); }
+  .pa-switch-btn:hover:not([aria-expanded='true']) { background: var(--v-surface-2); }
   .pa-switch-btn:active { transform: scale(0.98); }
   .pa-switch-btn:focus-visible { outline: 2px solid var(--v-border-focus); outline-offset: 2px; }
   .pa-switch .pa-badge { border-radius: 8px; }
   .pa-badge--glyph::before { content: attr(data-initials); }
-  .pa-switch-name { flex: 1 1 auto; min-width: 0; font-size: var(--v-text-lg); line-height: var(--v-lh-lg); font-weight: var(--v-weight-semibold); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pa-switch-name { flex: 1 1 auto; min-width: 0; font-size: var(--v-text-lg); line-height: var(--v-lh-lg); font-weight: var(--v-weight-semibold); overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+  .pa-side .pa-switch-name { display: block; white-space: nowrap; text-overflow: ellipsis; } /* one line in the side menu, as the picture; two only on a phone, where larger text would cut it */
   .pa-switch-chev { flex: 0 0 auto; color: var(--v-text-2); }
 
-  /* The list: the menu on a computer, the sheet on a phone. Each item a 44px row: tile, name, the waiting count, the check. */
+  /* The list: the menu on a computer, the sheet on a phone. Each item a 52px row: a 36px tile, name, the waiting count, the check. */
   .pa-switch-menu { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
   .pa-switch-item { display: flex; align-items: center; gap: var(--v-space-3); width: 100%; min-height: var(--v-tap); padding: var(--v-space-2) var(--v-space-3); box-sizing: border-box;
     border: 0; border-radius: 12px; background: transparent; color: var(--v-text); font: inherit; font-size: var(--v-text-sm); line-height: var(--v-lh-sm); text-align: left; cursor: pointer;
@@ -25,10 +26,11 @@ export const switcherStyles = `
   .pa-switch-item:focus-visible { outline: 2px solid var(--v-border-focus); outline-offset: -2px; }
   .pa-switch-item.is-on { font-weight: var(--v-weight-semibold); }
   .pa-switch-item .pa-badge { border-radius: 8px; }
-  .pa-switch-iname { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pa-switch-iname { flex: 1 1 auto; min-width: 0; font-size: var(--v-text-md); line-height: var(--v-lh-md); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .pa-switch-n { flex: 0 0 auto; color: var(--v-text-2); font-weight: var(--v-weight-semibold); font-variant-numeric: tabular-nums slashed-zero; text-align: right; }
   .pa-switch-check { flex: 0 0 auto; width: 18px; height: 18px; display: inline-grid; place-items: center; color: var(--v-text); }
-  .v-pop.pa-switch-pop { padding: var(--v-space-1); border-radius: 16px; background: var(--v-surface-2); border: 1px solid var(--v-border-strong); box-shadow: none; }
+  .v-pop.pa-switch-pop { padding: var(--v-space-2) 0; border-radius: 20px; background: var(--v-surface-2); border: 1px solid var(--v-border-strong); box-shadow: none; margin-top: -2px; } /* 4px under the switcher, not the kit's 6 */
+  .v-pop.pa-switch-pop .pa-switch-item { border-radius: 0; } /* the rows run the menu's width, as the picture: their own 12px is the inset */
   .v-sheet.pa-switch-sheet .pa-switch-item:hover { background: var(--v-surface-2); }
   /* In the sheet the tiles sit on the title's edge: the rows' own padding is pulled back. */
   .v-sheet.pa-switch-sheet .pa-switch-menu { margin: 0 calc(-1 * var(--v-space-3)); }
@@ -43,7 +45,7 @@ export const switcherStyles = `
 
   /* The page head: one h1 (30px, 34 on a computer) and one plain line under it. */
   .pa-page-head { display: grid; gap: var(--v-space-1); margin: 0 0 var(--v-space-5); min-width: 0; }
-  .pa-root .pa-page-title { margin: 0; font-family: var(--v-font-display); font-size: var(--v-text-3xl); line-height: 36px; letter-spacing: var(--v-ls-3xl); font-weight: var(--v-weight-bold); overflow-wrap: anywhere; }
+  .pa-root .pa-page-title { margin: 0; font-family: var(--v-font-display); font-size: var(--v-text-3xl); line-height: var(--v-lh-3xl); letter-spacing: var(--v-ls-3xl); font-weight: var(--v-weight-bold); overflow-wrap: anywhere; }
   .pa-root .pa-page-line { margin: 0; color: var(--v-text-2); font-size: var(--v-text-sm); line-height: var(--v-lh-sm); font-weight: var(--v-weight-regular); }
 
   /* A computer (1024 and up): the 64px top bar (the breadcrumb on the left; the alerts bell and her avatar on the right), the page
@@ -81,26 +83,22 @@ export const switcherStyles = `
     .pa-side-text { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .pa-side-n { flex: 0 0 auto; margin-left: auto; color: var(--v-text-2); font-size: var(--v-text-xs); line-height: var(--v-lh-xs); font-weight: var(--v-weight-semibold); font-variant-numeric: tabular-nums slashed-zero; text-align: right; }
     .pa-side-foot { display: grid; gap: var(--v-space-2); }
-    .pa-side-note { margin: 0 0 var(--v-space-2); padding: var(--v-space-4); border-radius: 16px; background: var(--v-surface-2); display: grid; gap: var(--v-space-1); min-width: 0; }
-    .pa-side-note-h { margin: 0; font-size: var(--v-text-xs); line-height: var(--v-lh-xs); font-weight: var(--v-weight-semibold); color: var(--v-text-2); }
-    .pa-side-note-t { margin: 0; color: var(--v-text); font-size: var(--v-text-sm); line-height: var(--v-lh-sm); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-    .pa-side-note-at { margin: 0; color: var(--v-text-2); font-size: var(--v-text-xs); line-height: var(--v-lh-xs); }
     .pa-side-foot .pa-side-msg.pa-msg, .pa-side-foot .pa-side-msg.pa-msg:hover, .pa-side-foot .pa-side-msg.pa-msg:active { box-shadow: none; }
     .pa-side-foot .pa-side-msg.v-btn { width: 100%; justify-content: center; }
     @media (prefers-reduced-motion: reduce) { .pa-side-link { transition: none; } .pa-side-link:active { transform: none; } }
     [data-v-motion='reduce'] .pa-side-link:active { transform: none; }
 
-    /* The rail: 72px of icons, each a 44px target named by its title and aria-label. The switcher is its tile alone; the words,
-       Needs you's label and From Rob step aside; a business row is its tile with the count as a small badge. */
+    /* The rail: 72px of icons, each a 44px target named by its title and aria-label. The switcher is its tile alone; the words and
+       Needs you's label step aside; a count is a small red badge on its icon or its tile. */
     .pa-side[data-side-state='rail'] { width: 72px; padding-left: var(--v-space-3); padding-right: var(--v-space-3); }
     .pa-side[data-side-state='rail'] .pa-side-top { flex-direction: column; gap: var(--v-space-2); }
     .pa-side[data-side-state='rail'] .pa-side-top .pa-switch { flex: 0 0 auto; width: var(--v-tap); justify-content: center; padding: 0; }
-    .pa-side[data-side-state='rail'] .pa-side-text, .pa-side[data-side-state='rail'] .pa-side-h, .pa-side[data-side-state='rail'] .pa-side-note { display: none; }
+    .pa-side[data-side-state='rail'] .pa-side-text, .pa-side[data-side-state='rail'] .pa-side-h { display: none; }
     .pa-side[data-side-state='rail'] .pa-side-list { margin-top: var(--v-space-4); }
     .pa-side[data-side-state='rail'] .pa-side-link { justify-content: center; padding-left: 0; padding-right: 0; }
     .pa-side[data-side-state='rail'] .pa-side-n { position: absolute; top: 0; right: 0; min-width: 18px; height: 18px; padding: 0 var(--v-space-1); box-sizing: border-box; border-radius: var(--v-radius-pill);
       background: var(--v-red); color: var(--v-text-on-red); font-size: var(--v-text-xs); line-height: 18px; font-weight: var(--v-weight-bold); text-align: center; }
     .pa-side[data-side-state='rail'] .pa-side-foot { justify-items: center; }
-    .pa-side[data-side-state='rail'] .pa-side-foot .pa-side-link { width: var(--v-tap); }
+    .pa-side[data-side-state='rail'] .pa-side-foot .pa-side-msg { --v-icon-md: 14px; width: 100%; border-radius: 14px; }
   }
 `;

@@ -35,8 +35,10 @@ A required `checks` question with one option is a consent: it must be ticked (Te
 ## Collections (additive)
 
 **forms** `{ _id, leadId, projectId, templateId, title, intro, mode, usesRound, allowRepeat, dueAt, fields: [{ id, type,
-label, hint, required, options?, prefill? }], status, sentAt, sentVia, answeredAt?, dueRemindedAt?, createdAt, updatedAt,
-deleted, deletedAt? }`. Index `{ leadId, deleted }`.
+label, hint, required, options?, prefill? }], status, sentAt, sentVia, answeredAt?, sendingAt?, dueRemindedAt?, createdAt, updatedAt,
+deleted, deletedAt? }`. Index `{ leadId, deleted }`. `sendingAt` is the hold one send of a form taken once has while it is
+written (fifteen seconds at most): the form turns answered only when the answers are stored, and a
+save or a send that meets the hold is a 503 That did not save. Try again.
 
 **form_responses** `{ _id, formId, leadId, formTitle, mode, source?, answers: [ { fieldId: value } ], draft, submittedAt,
 roundUsed (number or null), extraRound, requests: [request], createdAt, updatedAt }`. One draft per form and client at most.
@@ -63,12 +65,12 @@ answeredAt, doneAt }`. Change mode only. `taskId` starts `fr` (a form) or `sc` (
 ## The client's door: POST /api/portal (the session's lead only)
 
 No session, or a token alone: 401 `{ error: 'sign in' }`. A form that is not this client's, not open to her (`sent`, `answered`, or placed in
-her app: `formOpenToClient`, below), or deleted: 404. Each action has its own limiter (429 with Retry-After): `form_get` 120 an hour, `form_save` 60 an hour,
+her app: `formOpenToClient`, below), or deleted: 404. Each action has its own limiter (429 with Retry-After): `form_get` 120 an hour, `form_save` 240 an hour,
 `form_submit` 20 a day, `form_reply` 30 a day.
 
 | Action | Body | Answer |
 | --- | --- | --- |
-| `form_get` | `{}` | `{ forms: [{ id, title, intro, mode, dueAt, status, hasDraft }], requests: [{ ...clientRequest, responseId, formTitle }] }` (the Home card and Your requests) |
+| `form_get` | `{}` | `{ forms: [{ id, title, intro, mode, dueAt, status, hasDraft }], requests: [{ ...clientRequest, responseId, formTitle }] }` (the forms in Needs you, Your answers and Your requests on Project) |
 | `form_get` | `{ id }` | `{ form: { id, title, intro, mode, usesRound, allowRepeat, dueAt, fields, status }, draft: { groups, savedAt } or null, prefill: { fieldId: value }, pages: [label], round: { projectId, used, max, price, over, line } or null, client: { firstName, business } }` |
 | `form_save` | `{ id, groups }` | `{ ok, groups, savedAt }` (409 when answered and not repeatable) |
 | `form_submit` | `{ id, groups }` | `{ ok, responseId, requests: [clientRequest], extraRound, line }`; 400 `{ error, missing: [{ group, field, label }] }`; 409 answered and not repeatable |
@@ -106,7 +108,8 @@ tomorrow" / "Open the app to finish it.", the day before at 9:00 New York from t
 CRM: `/clients/:id/forms` (the client's forms), `/clients/:id/forms/new`, `/clients/:id/forms/:formId` (builder),
 `/clients/:id/requests` (one client's requests); `/requests` (every client's, under Home's groups); `/preview/forms/:id` (the
 client's view, no write control). Each backs up one level through src/shell/backTree.js (record, or Home for `/requests`).
-Client app: `/forms/:id` (the form screen, focused chrome, back to Home); Your requests is a card in the Project tab.
+Client app: `/forms/:id` (the form screen, focused, Back to where it was opened, else Home) and `/ask/:id` for an ask, plain or under
+`/b/:biz`; an open form is a row in Needs you (`/needs`); Your requests is a card on Project.
 
 ## Wiring already in place (lead, milestone 1)
 
@@ -115,8 +118,8 @@ projects, loading, onPatchLead, onBack }`) and `requests` (lazy `src/components/
 forClient, leads, loading, onPatchLead, onBack }`); the record's `forms` section (`src/components/forms/BuilderSection.jsx`,
 default export `FormsSection({ rec })` and `formsSummary(rec)`), in the client mode right after Project; Home's Requests row
 (nav id `requests`, icon `ClipboardCheck`); backTree parents for every path above; the client app's `/forms/:id`
-(`src/clientapp/forms/FormScreen.jsx`, props `{ id }`; focused chrome, title Form), `FormsHomeCard.jsx` mounted under Home's
-hello, `YourRequests.jsx` mounted at the top of the Project tab; `/preview/forms/:id` renders `FormScreen` with `{ api:
+(`src/clientapp/forms/FormScreen.jsx`, props `{ id }`; focused chrome, title Form), a row per open form in Needs you (src/clientapp/portal/screens/Needs.jsx), `YourRequests.jsx`
+on Project; `/preview/forms/:id` renders `FormScreen` with `{ api:
 '/api/admin/forms?a=preview&id=...', readOnly: true }`; `previewPath('forms', formId)` builds its link; icons `ClipboardCheck`
 and `MessageQuestionCircle` are in the kit's registry. Audit fixtures: scripts/audit-forms-fixtures.mjs (clients L11 and L12).
 
@@ -149,7 +152,8 @@ more is asked. A responder never reads another answer.
 
 **The client's three actions** on /api/portal (her session, only while Rob's Let them manage it is on, her own collect form on
 that business; anything else the one 404): `share_toggle { id, on }`, `share_pin_new { id }` and `share_view_pin { id }`. Her
-Collected (`collected { count, team, rows }`) and the share without the PIN ride on the form block's read.
+Collected (`collected { count, team, rows }`) and the share without the PIN ride on the form block's read, and draw inside that
+block once it is open.
 
 **Pushes.** Rob: "New testimonial for <business>" (or "New answer"), body "From a shared link. Open the form to read it.". The
 client: "New testimonial from your team", inside the client quiet hours rule. No name, no answer text and no token in either.
@@ -164,8 +168,8 @@ client: "New testimonial from your team", inside the client quiet hours rule. No
 - **An ask** is a form with `kind: 'ask'`: collect mode, one long question (`a1`), the title the question cut to 80.
   Rob makes it with `POST /api/admin/forms?a=ask { leadId, question }` (1 to 600 characters); it is stored sent at once
   (`sentVia: 'app'`, it shows inside her own app and no link goes anywhere) and pushes her once, "Rob asked you
-  something", with no text of the question. Her Home shows each open ask first, inline, with a textarea that saves
-  itself; Send to Rob is `form_submit`; an answered ask leaves her Home.
+  something", with no text of the question. An open ask is a row in Needs you that opens its own screen (`/ask/:id`: the question, one
+  box that saves itself); Send to Rob is `form_submit`; an answered ask leaves the list.
 - **Autosave**: the form screen and the ask card save through `form_save` a second and a half after she stops typing
   (useAutoSave: retries at 2, 4, 8 and 15 seconds), with the Saving, Saved and "Not saved, retrying" chip. Back and Done
   for now save first. A save that fails keeps her text in memory for the next open. `pfsave` is 240 an hour.
@@ -174,7 +178,7 @@ client: "New testimonial from your team", inside the client quiet hours rule. No
   Rob once with no text. A plain second send is still 409, and a change form never resends.
 - **The section heading** is the eleventh field type (`heading`): no answer, never required, a title over the questions
   after it. `QUESTION_TYPE_IDS` is the ten that take an answer; `answeredCount(form, groups)` counts those.
-- **The Home list** (`form_get` with no id) rows add `kind`, `question`, `fieldId`, `answer`, `answered`, `total` and
+- **The list** (`form_get` with no id) rows add `kind`, `question`, `fieldId`, `answer`, `answered`, `total` and
   `state` (new, progress, or sent for a collect form she sent in the last two weeks, Look over your answers).
 - **Responses**: `GET /api/admin/forms?a=responses&lead=<id>` (the id cast; anything else 400) reads every form on the
   account (the home and the businesses it lists that point back at it), drafts as In progress, team link answers, and
@@ -193,7 +197,7 @@ action is Open a form) is open to her, the same as a sent one.
   shown businesses (`placedFormIds`: the home's own layout; a linked lead's only while its `homeId` is the home and `shown`
   is true, accountLead's rule; the Main portal's layout only with two or more shown businesses, and only for forms of those
   businesses). A form referenced from another client's layout never opens: the one 404.
-- **Where it holds**: the door's `formOf` (form_get with an id, form_save, form_submit, and Rob's preview parts), her Home list
+- **Where it holds**: the door's `formOf` (form_get with an id, form_save, form_submit, and Rob's preview parts), her list
   (`formsHome`), the portal GET's `forms` rows that FormBlock reads (`blockData`), and Main's Needs you (each form row also
   carries `blockId` and `tabId`, where it sits on that business's own portal, beside `biz`). All of them read
   `openFormsOf`, which runs every candidate through `formOpenToClient`. form_reply stays keyed on her own response.
@@ -218,10 +222,9 @@ action is Open a form) is open to her, the same as a sent one.
 | `data-forms="type-sheet"` | the Add a question sheet |
 | `data-forms="requests"` | the Requests screen's root; `data-request={requestId}` on each row |
 | `data-forms="request-sheet"` | the request sheet |
-| `data-forms="home-card"` | the client's Home card |
 | `data-forms="form"` | the client's form screen; `data-group={index}` on each repeat group |
 | `data-forms="your-requests"` | Your requests in the Project tab; `data-request={requestId}` on each |
 
-Button and heading words the test may read: Send to {first name}; Add a question; Copy as prompt; Ask {first name}; Rob needs a
-few things; Fill it in; Finish the form; Save and finish later; Send {n} changes to Rob (sendLabel); Add another change; Add
+Button and heading words the test may read: Send to {first name}; Add a question; Copy as prompt; Ask {first name};
+Send {n} changes to Rob (sendLabel); Add another change; Add
 another answer; Remove; Your requests; Rob asked:.

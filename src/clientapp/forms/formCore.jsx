@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useToast, Card, SkeletonBlock, SkeletonText, motionReduced } from '../../ui';
 import { FORM_CAPS, sanitizeAnswers, answeredCount } from '../../shared/formFields';
 import { safeHref } from '../../lib/safeUrl';
-import { COPY } from '../../shared/copy';
+import { CLIENT_COPY as COPY } from '../../shared/clientCopy';
 import { qid, missingLine } from './fields';
 import { dueOf, groupFilled, linkOf, failLine, forgetFormsList, keptDraft, dropDraft, useDraftSave } from './formsData';
 
@@ -18,7 +18,8 @@ const A = COPY.clientApp.asks;
  *   preview   Rob's preview of her whole app: every control as for her, typing saves nothing, Send is the preview toast
  *   done      { post, home, refresh, signOut, inert }: the door's write and where a screen goes after it
  *   scope     a prefix for every id this form puts in the page, so two forms on one page never share one
- *   onSent    after a send that landed (the toast already shown); without it the screen goes Home */
+ *   onSent    after a send that landed, with the door's answer: who drew the form says so (a closed row, the Done screen). Without
+ *             it the door's line is the toast and the screen goes Home */
 
 let seq = 0;
 export const row = (a = {}) => ({ k: `g${++seq}`, a });
@@ -32,7 +33,7 @@ export function initialRows(view, kept) {
   const max = view?.form?.allowRepeat ? FORM_CAPS.groups : 1;
   const draft = groupsOf(view?.draft?.groups);
   const sent = isResend(view) ? groupsOf(view.sent.groups) : [];
-  const start = !isResend(view) && groupsOf(kept).length ? groupsOf(kept) : draft.length ? draft : sent;
+  const start = groupsOf(kept).length ? groupsOf(kept) : draft.length ? draft : sent;
   if (start.length) return start.slice(0, max).map(g => row({ ...g }));
   /* No draft: the answers Rob already has fill the first group, only where the form asks for them. */
   const ids = new Set((view?.form?.fields || []).map(f => f.id));
@@ -67,9 +68,13 @@ export function FormSkeleton() {
   );
 }
 
+/** Over Send while photos are still going up: Send waits for them, so nothing leaves without its pictures. */
+export const UploadingNote = ({ on }) => (on ? <p className="fm-note" role="status" data-forms="uploading">{A.uploading}</p> : null);
+
 /** The form's state and every action on it. See the head of this file. */
 export function useFormState({ load, readOnly = false, preview = false, done, scope = '', onSent = null }) {
   const toast = useToast();
+  const leave = (tone, text) => { toast[tone](text); done.home?.({ tone, text }); }; // Home can be another portal with messages of its own, so the words go along
   /* gone is the client's own closed form (the door's 409); elsewhere is a form this account cannot open (the one 404: another
      client's, a draft, or none), told as not on this account with a way to sign out, never as closed. */
   const [status, setStatus] = useState('loading'); // loading | ready | failed | gone | elsewhere
@@ -79,6 +84,8 @@ export function useFormState({ load, readOnly = false, preview = false, done, sc
   const [busy, setBusy] = useState('');
   const [gen, setGen] = useState(0);
   const [focusKey, setFocusKey] = useState('');
+  const [uploading, setUploading] = useState(0); // photo questions still sending their pictures up
+  const onUploading = useCallback((by) => setUploading(n => n + by), []);
   const rootRef = useRef(null);
   const qidOf = useCallback((gi, fid) => qid(scope ? `${scope}-${gi}` : gi, fid), [scope]);
   const gidOf = useCallback((gi) => `${scope ? `${scope}-` : ''}fm-g-${gi}`, [scope]);
@@ -87,10 +94,10 @@ export function useFormState({ load, readOnly = false, preview = false, done, sc
   const resend = isResend(view);
   const groups = useMemo(() => (form ? rows.map(x => cleanGroup(form, x.a)) : []), [form, rows]);
   const draftSave = useDraftSave({
-    id: form?.id || '', groups, on: status === 'ready' && !readOnly && !preview && !resend && !!done.home, post: done.post,
+    id: form?.id || '', groups, on: status === 'ready' && !readOnly && !preview && !resend && !!done.home, keepOnly: status === 'ready' && !readOnly && !preview && resend, post: done.post,
     onRefused: (r) => {
       if (r.status === 409 && r.data?.error === 'closed') { forgetFormsList(); setStatus('gone'); }
-      else if (r.status === 409) { forgetFormsList(); toast.info('You already answered this one. Thank you.'); done.home?.(); }
+      else if (r.status === 409) { forgetFormsList(); leave('info', 'You already answered this one. Thank you.'); }
       else if (r.status === 404) setStatus('elsewhere');
       else toast.error(failLine(r));
     },
@@ -106,10 +113,10 @@ export function useFormState({ load, readOnly = false, preview = false, done, sc
         const f = r.data.form;
         const kept = readOnly || preview ? null : keptDraft(f.id);
         const next = initialRows(r.data, kept);
-        /* What the door holds: its draft, or what opened (a prefill or her sent answers) so nothing saves until she types; kept text
-           that differs from the door's draft saves at once. */
+        /* What the door holds: its draft, or what opens with nothing kept (a prefill or her sent answers) so nothing saves until she
+           types; kept text that differs from the door's draft saves at once. */
         const held = groupsOf(r.data.draft?.groups);
-        base(kept && !isResend(r.data) ? (held.length ? held.map(g => cleanGroup(f, g)) : null) : next.map(x => cleanGroup(f, x.a)));
+        base(kept && !isResend(r.data) ? (held.length ? held.map(g => cleanGroup(f, g)) : null) : initialRows(r.data, null).map(x => cleanGroup(f, x.a)));
         setView(r.data); setRows(next); setErrors({}); setStatus('ready');
       }
       else if (r.status === 404) setStatus(readOnly ? 'gone' : 'elsewhere');
@@ -171,6 +178,7 @@ export function useFormState({ load, readOnly = false, preview = false, done, sc
 
   const send = async () => {
     if (busy) return;
+    if (uploading) { toast.info(A.uploading); return; } // the photos join their answer when they are up: a send now would go without them
     /* Wholly empty groups past the first are left out; the door's group numbers map back to these. */
     const picked = rows.map((r, i) => ({ i, g: cleanGroup(form, r.a) })).filter((x, j) => j === 0 || Object.keys(x.g).length);
     const list = picked.length > 1 && !Object.keys(picked[0].g).length ? picked.slice(1) : picked;
@@ -184,19 +192,22 @@ export function useFormState({ load, readOnly = false, preview = false, done, sc
     if (!r.ok) draftSave.release();
     if (r.preview) return; // Rob's preview: the post showed its toast, nothing was sent
     if (r.ok) {
-      draftSave.settle(); dropDraft(form.id); forgetFormsList(); toast.success(r.data?.line || 'Sent. Thank you.');
-      if (onSent) { draftSave.release(); onSent(r); } else done.home();
+      draftSave.settle(); dropDraft(form.id); forgetFormsList(); draftSave.release();
+      if (onSent) onSent(r); else leave('success', r.data?.line || 'Sent. Thank you.');
       return;
     }
     if (r.status === 400 && Array.isArray(r.data?.missing) && r.data.missing.length) { markMissing(r.data.missing, indexOf); return; }
     if (r.status === 409 && r.data?.error === 'closed') { forgetFormsList(); setStatus('gone'); return; }
-    if (r.status === 409) { forgetFormsList(); toast.info('You already answered this one. Thank you.'); done.home(); return; }
+    if (r.status === 409) { forgetFormsList(); leave('info', 'You already answered this one. Thank you.'); return; }
     if (r.status === 404) { setStatus('elsewhere'); return; }
     if (r.status !== 401) toast.error(failLine(r));
   };
   /* Done for now: save first, then Home. A save that does not land keeps the text on this phone for the next open. */
   const later = async () => {
     if (busy) return;
+    if (uploading) { toast.info(A.uploading); return; }
+    /* A form she sent already: Rob's copy stays as she sent it, and what she changed waits here for Send changes. */
+    if (resend) { if (!preview && draftSave.changed) leave('info', A.doneUnsent); else done.home(); return; }
     /* Rob's preview: nothing saves, so the toast says so instead of Saved, then Home as for her. */
     if (preview) { done.inert?.('send'); done.home(); return; }
     setBusy('save');
@@ -207,15 +218,14 @@ export function useFormState({ load, readOnly = false, preview = false, done, sc
     /* The door said no (closed, not hers, already answered): onRefused has already chosen the screen and the words. */
     if (ok === 'refused') return;
     forgetFormsList();
-    if (ok) toast.success(A.doneSaved); else toast.info(A.doneKept);
-    done.home();
+    if (ok) leave('success', form.status === 'answered' ? A.doneSavedMore : A.doneSaved); else leave('info', A.doneKept); // another set of one they sent waits in Your answers, not on Home
   };
   const retry = () => { setStatus('loading'); setGen(g => g + 1); };
   /** Read the form again without the skeleton (after a send on the page: her sent answers, or a fresh group). */
   const refetch = () => setGen(g => g + 1);
 
   return {
-    toast, status, view, form, rows, errors, busy, draftSave, resend, change, repeat, filled, n, due, hasRequired, count,
+    toast, status, view, form, rows, errors, busy, uploading: uploading > 0, onUploading, draftSave, resend, change, repeat, filled, n, due, hasRequired, count,
     focusKey, rootRef, qidOf, gidOf, setAnswer, add, remove, send, later, retry, refetch,
   };
 }

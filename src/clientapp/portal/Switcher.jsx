@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Icon, Popover, Sheet } from '../../ui';
-import { COPY } from '../../shared/copy';
+import { Icon, Popover, Sheet, SkeletonBlock } from '../../ui';
+import { CLIENT_COPY as COPY } from '../../shared/clientCopy';
 import { safeHref } from '../../lib/safeUrl';
 import { normalizeBrandColor, luminance } from '../../shared/color';
 import { Tile } from './parts';
@@ -61,7 +61,7 @@ function SwitchList({ items, current, onPick, onTab }) {
           <li key={it.id} role="none">
             <button type="button" role="menuitemradio" aria-checked={on} tabIndex={on ? 0 : -1} data-biz={it.id} className={`pa-switch-item${on ? ' is-on' : ''}`}
               onClick={() => onPick(it)} aria-label={it.count > 0 ? S.waiting(it.name, it.count) : undefined} {...(on ? { 'data-autofocus': '' } : {})}>
-              <Tile look={it.look} all={!!it.all} size={28} />
+              <Tile look={it.look} all={!!it.all} size={36} />
               <span className="pa-switch-iname">{it.name}</span>
               {it.count > 0 && <span className="pa-switch-n pa-num" aria-hidden="true">{it.count}</span>}
               <span className="pa-switch-check" aria-hidden="true">{on && <Icon icon="Check" size={18} />}</span>
@@ -84,7 +84,7 @@ function SwitchList({ items, current, onPick, onTab }) {
  * @param {(path: string) => void} props.goApp
  * @param {() => void} [props.onOpen] told when it opens, so a Main read that has not landed can be asked again
  */
-export default function Switcher({ place, businesses = [], current = '', multi = false, mode = 'menu', rail = false, goApp, onOpen, className = '' }) {
+export default function Switcher({ place, businesses = [], current = '', multi = false, mode = 'menu', rail = false, waiting = false, goApp, onOpen, className = '' }) {
   const [open, setOpen] = useState(false);
   const btnRef = useRef(null);
   const items = switcherItems(businesses, { multi, current, place });
@@ -114,6 +114,8 @@ export default function Switcher({ place, businesses = [], current = '', multi =
     goApp(it.all ? '/' : `/b/${it.id}`);
   };
   const tile = rail ? <RailTile place={place} /> : <Tile look={place?.look} all={!!place?.all} size={32} />;
+  /* Nothing on this device knows the place yet: its room, and after half a second its shape (`waiting`). */
+  if (!name) return <div className={`pa-switch pa-switch--plain ${className}`.trim()} data-switcher="waiting" aria-hidden="true">{waiting && <><SkeletonBlock width={32} height={32} radius={8} />{!rail && <SkeletonBlock width={128} height={16} />}</>}</div>;
   if (!multi) {
     return (
       <div className={`pa-switch pa-switch--plain ${className}`.trim()} data-switcher="plain" {...(rail ? { title: name } : {})}>
@@ -127,10 +129,10 @@ export default function Switcher({ place, businesses = [], current = '', multi =
       <button ref={btnRef} type="button" className={`pa-switch pa-switch-btn ${className}`.trim()} data-switcher="button" aria-haspopup={mode === 'sheet' ? 'dialog' : 'menu'} aria-expanded={open}
         onClick={() => { if (!open) onOpen?.(); setOpen(o => !o); }} {...(rail ? { 'aria-label': name, title: name } : {})}>
         {tile}
-        {!rail && <><span className="pa-switch-name">{name}</span><Icon icon="ChevronSelectorVertical" size={18} className="pa-switch-chev" /></>}
+        {!rail && <><span className="pa-switch-name">{name}</span><Icon icon="ChevronSelectorVertical" size={16} className="pa-switch-chev" /></>}
       </button>
       {mode === 'menu'
-        ? <Popover open={open} onClose={close} anchorRef={btnRef} align="start" width={rail ? 264 : 232} className="pa-switch-pop">{list}</Popover>
+        ? <Popover open={open} onClose={close} anchorRef={btnRef} align="start" width={280} className="pa-switch-pop">{list}</Popover>
         : <Sheet open={open} onClose={() => setOpen(false)} title={S.sheetTitle} className="pa-sheet pa-switch-sheet">{list}</Sheet>}
     </>
   );

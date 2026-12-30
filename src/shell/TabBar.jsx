@@ -1,13 +1,14 @@
 import { useEffect, useRef } from 'react';
 import { Badge, Icon, SkeletonBlock } from '../ui';
-import { TAB_NAV } from './nav';
 /**
- * Mobile tab bar (under 768px), Less Clutter: a floating glass pill with four tabs from nav.js (Home, Pipeline, Clients, Today),
- * each an icon over an 11px label, and beside the pill the round + (`fab`, the shell's QuickAdd: the action broken out of the bar).
+ * Mobile tab bar (under 768px), Less Clutter: a floating glass pill with the `tabs` its shell hands it, each an icon over an 11px
+ * label, and beside the pill the round + (`fab`, the shell's QuickAdd: the action broken out of the bar). The CRM hands it its four
+ * from nav.js (Home, Pipeline, Clients, Today); this file never reads them itself, so the client's app does not carry the CRM's menu.
  * There is no More tab: Home lists everything else. The outer <nav> reserves no layout height (height: 0) so every screen's own
  * scroll content fills the full column and visibly passes behind the pill as it scrolls; every scrolling container (ScrollArea,
  * StickyFooterBar, SaveBar) reserves its own clearance for it through --v-tabbar-now (src/shell/frame.styles.js).
- * The Call Room (src/room) renders the same pill with its own `tabs` and no +.
+ * The Call Room (src/room) renders the same pill with its own `tabs` and no +; the client's app does with its own. A tab's `say` is what a
+ * screen reader hears in place of its label ("Posts, 3 need your yes"); it starts with the label, so the name still holds the words on it.
  *
  * Swipe up to search (docs/MOBILE-UI-GUIDE.md 9.5), when `onSwipeUp` is given: a touch that starts on the pill and moves up lifts
  * the pill and the + with the finger (at most SWIPE_UP_LIFT px); released past SWIPE_UP_COMMIT it opens Search, anything less
@@ -16,7 +17,7 @@ import { TAB_NAV } from './nav';
  */
 export const SWIPE_UP_COMMIT = 40;
 export const SWIPE_UP_LIFT = 72;
-export default function TabBar({ activeId, counts, countsLoading, onGo, hidden = false, tabs = TAB_NAV, fab = null, onSwipeUp = null }) {
+export default function TabBar({ activeId, counts, countsLoading, onGo, hidden = false, tabs = [], fab = null, onSwipeUp = null }) {
   const glassRef = useRef(null);
   const live = useRef(onSwipeUp);
   live.current = onSwipeUp;
@@ -58,7 +59,7 @@ export default function TabBar({ activeId, counts, countsLoading, onGo, hidden =
             const count = n.badge ? counts?.[n.badge] || 0 : 0;
             const label = n.tabLabel || n.label;
             return (
-              <button key={n.id} type="button" className={`sh-tab${active ? ' is-active' : ''}`} data-tab={n.id} onClick={() => onGo(n.id)} aria-current={active ? 'page' : undefined} aria-label={label}>
+              <button key={n.id} type="button" className={`sh-tab${active ? ' is-active' : ''}`} data-tab={n.id} onClick={() => onGo(n.id)} aria-current={active ? 'page' : undefined} aria-label={n.say || label}>
                 <span className="sh-tab-icon">
                   <Icon icon={n.icon} size="var(--v-icon-md)" />
                   {n.badge ? badgeFor(count) : null}

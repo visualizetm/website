@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="vz-admin-chunk" content="" />
   <meta name="vz-home-chunk" content="" />
+  <meta name="vz-app-chunks" content="" />
   <!-- The public site's manifest (the logo pack's site.webmanifest). It sits above the script so the script can point
        the admin host at its own manifest before the browser reads the tag. -->
   <link rel="manifest" href="/site.webmanifest" />
@@ -36,17 +37,89 @@
       }
       // One manifest per host: the pack's site.webmanifest on the public site, the admin's own on the admin host, the client app's on the app host.
       if (admin || app) { var mf = document.querySelector('link[rel="manifest"]'); if (mf) mf.setAttribute('href', admin ? '/manifest.webmanifest' : '/app.webmanifest'); }
-      var fonts = admin ? ['barlow-condensed-700', 'inter'] : ['inter'];
-      for (var i = 0; i < fonts.length; i++) {
-        var l = document.createElement('link'); l.rel = 'preload'; l.as = 'font'; l.type = 'font/woff2'; l.crossOrigin = 'anonymous'; l.href = '/fonts/' + fonts[i] + '.woff2';
-        document.head.appendChild(l);
+      var fonts = admin ? ['barlow-condensed-700', 'inter-latin'] : ['inter-latin'];
+      var letters = function () {
+        for (var i = 0; i < fonts.length; i++) {
+          var l = document.createElement('link'); l.rel = 'preload'; l.as = 'font'; l.type = 'font/woff2'; l.crossOrigin = 'anonymous'; l.href = '/fonts/' + fonts[i] + '.woff2';
+          document.head.appendChild(l);
+        }
+      };
+      if (!app) letters(); // the client app asks further down, once it knows whether this phone has been here before
+      // The client app's opening (portal next): who this is and the portal are asked for here, before any of the app's code, and its
+      // files download beside the entry, so Home waits for one trip and not five. src/clientapp/open.js hands each answer out once.
+      // The meta tag names the files: "core=a b;posts=c". A signed out device asks who it is and nothing else.
+      if (app) {
+        var rel = location.pathname.replace(/^\/app(?=\/|$)/, '') || '/', seg = rel.split('/')[1] || '', biz = /^\/b\/([A-Za-z0-9_-]{1,64})(?:\/([a-z]+))?/.exec(rel);
+        var E = window.__vzOpen = {}, files = {}, am = document.querySelector('meta[name="vz-app-chunks"]');
+        (am ? am.content : '').split(';').forEach(function (s) { var p = s.split('='); if (p[1]) files[p[0]] = p[1].split(' '); });
+        var pre = function (n) { (files[n] || []).forEach(function (f) { var q = document.createElement('link'); q.rel = 'modulepreload'; q.href = '/assets/' + f + '.js'; if (n === 'core') q.fetchPriority = 'low'; document.head.appendChild(q); }); }; // the portal's answer, asked for a moment later, goes in front of them
+        var get = function (u) {
+          var c = window.AbortController ? new AbortController() : null, stop = setTimeout(function () { if (c) c.abort(); }, 15000), no = function () { return { ok: false, status: 0, data: {} }; };
+          return fetch(u, { cache: 'no-store', credentials: 'same-origin', signal: c ? c.signal : undefined }).then(function (r) {
+            return r.json().then(function (d) { return { ok: r.ok, status: r.status, data: d }; }, function () { return { ok: false, status: r.ok ? 0 : r.status, data: {} }; });
+          }, no).then(function (a) { clearTimeout(stop); return a; });
+        };
+        pre('entry'); // the page's own script first of all: it is read while the rest is still on its way
+        // What this device keeps of the last open (src/clientapp/open.js: a first name, the business's name, initials and colours, the
+        // menu's words): a menu page of theirs is drawn from it at once, and the portal is asked for without waiting to hear who they
+        // are. A door (a setup link, a form shared by link, the planner's old address) uses none of it and never asks for the portal.
+        var door = /^(c|f|planner)$/.test(seg), kept = null, page = biz ? biz[2] || '' : seg;
+        try { kept = JSON.parse(localStorage.getItem('vz_app_frame') || 'null'); } catch (e) {}
+        if (door || !kept || kept.v !== 1 || typeof kept.first !== 'string' || !Array.isArray(kept.tabs)) kept = null; // anything else in there is not ours
+        // The letters are on this phone already when it has been here before. On a first visit the page asks for them with its first
+        // words, after the files it is made of, which it can be used without waiting for.
+        if (kept) letters();
+        var put = function (k, v) { if (v) de.style.setProperty(k, JSON.stringify(String(v))); }, day = new Date(), hour = day.getHours();
+        var part = hour >= 5 && hour < 12 ? 'morning' : hour >= 12 && hour < 17 ? 'afternoon' : 'evening';
+        var word = { '': '', posts: 'Posts', project: 'Project', money: 'Money', files: 'Files' }[page];
+        de.dataset.vzApp = !kept ? 'door' : word === undefined ? 'screen' : 'frame';
+        addEventListener('error', function (e) { if (e.target && e.target.tagName === 'SCRIPT' && de.dataset.vzApp !== 'done') de.dataset.vzApp = 'late'; }, true); // the app's own script did not come
+        de.dataset.vzPage = page === '' ? 'home' : page === 'posts' ? 'posts' : 'rows';
+        if (kept) {
+          put('--vz-hi', word || (kept.own && !biz ? '' : 'Good ' + part + (kept.first ? ', ' + kept.first : '')));
+          put('--vz-you', String(kept.first || '').slice(0, 2).toUpperCase());
+          if (biz || !(kept.tabs && kept.tabs.length > 1)) de.dataset.vzPill = 'none';
+          if (!biz) { put('--vz-place', kept.place); put('--vz-in', kept.main ? '' : kept.initials); if (/^#[0-9a-f]{6}$/i.test(kept.color)) { de.style.setProperty('--vz-mark', kept.color); if (kept.light) de.style.setProperty('--vz-ink', 'var(--v-ground)'); } }
+        }
+        // The welcome (src/clientapp/appBoot.js): Home opened by hand on a device they were signed in on, once for each part of the day.
+        // Never on a push (the service worker marks Home with ?from=push), a link with anything after it, Back, a reload or Reduce
+        // motion. A tap, a key or a scroll ends it.
+        var push = rel === '/' && location.search === '?from=push', nav = (window.performance && performance.getEntriesByType ? performance.getEntriesByType('navigation') : [])[0];
+        if (push) history.replaceState(history.state, '', location.pathname);
+        else if (kept && rel === '/' && !location.search && !location.hash && nav && nav.type === 'navigate' && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+          if (hour < 5) day.setDate(day.getDate() - 1);
+          var two = function (n) { return (n < 10 ? '0' : '') + n; }, now = day.getFullYear() + '-' + two(day.getMonth() + 1) + '-' + two(day.getDate()) + ' ' + part;
+          try { if (localStorage.getItem('vz_app_part') !== now) { localStorage.setItem('vz_app_part', now); de.dataset.vzWel = '1'; } } catch (e) {}
+        }
+        var up = function () { if (de.dataset.vzWel) document.getAnimations().forEach(function (a) { if (a.animationName === 'vz-up' && a.currentTime < 1200) a.currentTime = 1200; }); };
+        ['pointerdown', 'keydown', 'wheel', 'touchmove'].forEach(function (n) { addEventListener(n, up, { passive: true }); });
+        addEventListener('animationend', function (e) { if (e.animationName === 'vz-up') delete de.dataset.vzWel; });
+        // The dark screen an iPhone shows while the app starts from its icon: one flat picture for each size of phone (public/launch).
+        '320x568@2 375x667@2 414x736@3 375x812@3 414x896@2 414x896@3 390x844@3 428x926@3 393x852@3 430x932@3 402x874@3 440x956@3 420x912@3'.split(' ').forEach(function (s) {
+          var z = s.split(/[x@]/), n = document.createElement('link'); n.rel = 'apple-touch-startup-image';
+          n.media = '(device-width: ' + z[0] + 'px) and (device-height: ' + z[1] + 'px) and (-webkit-device-pixel-ratio: ' + z[2] + ') and (orientation: portrait)';
+          n.href = '/launch/' + z[0] * z[2] + 'x' + z[1] * z[2] + '.png'; document.head.appendChild(n);
+        });
+        if (seg !== 'f') {
+          var me = E['/api/app/me'] = get('/api/app/me');
+          pre('core'); pre(page);
+          // The first date written on a page is slow on a phone, so its words are woken while the files are still on their way.
+          setTimeout(function () { try { day.toLocaleTimeString('en-US', { hour: 'numeric', timeZoneName: 'short' }); Intl.DateTimeFormat().resolvedOptions(); } catch (e) {} }, 50);
+          // Pages Rob built, and All businesses, are drawn by a file of their own: a menu with other words than the usual five says so now.
+          if (kept && !biz && (kept.main || /^(?!(Home|Posts|Project|Money|Files)$)/m.test((kept.tabs || []).join('\n')))) pre('built');
+          if (!door) {
+            var P = '/api/portal' + (biz ? '?biz=' + biz[1] : '');
+            E[P] = kept ? get(P) : me.then(function (m) { return m.data.signedIn && m.data.portal ? get(P) : null; });
+            E[P].then(function (r) { var d = r && r.ok && r.data; if (d && (d.account || d.layout)) pre('built'); if (d && d.layout) pre('pieces'); if (d && d.tour) pre('tour'); });
+          }
+        }
       }
       // The admin shell chunk (named by the build in the meta tag) downloads alongside the entry instead of after it.
       var chunk = admin && document.querySelector('meta[name="vz-admin-chunk"]');
       if (chunk && chunk.content) { var m = document.createElement('link'); m.rel = 'modulepreload'; m.href = chunk.content; document.head.appendChild(m); }
-      // The front page's own chunk downloads beside the entry too, so the headline is one round trip sooner.
+      // The front page's own chunk, and the files it imports, download beside the entry too, so the headline is one round trip sooner.
       var home = !admin && !app && location.pathname === '/' && document.querySelector('meta[name="vz-home-chunk"]');
-      if (home && home.content) { var h = document.createElement('link'); h.rel = 'modulepreload'; h.href = home.content; document.head.appendChild(h); }
+      if (home && home.content) home.content.split(' ').forEach(function (u) { var h = document.createElement('link'); h.rel = 'modulepreload'; h.href = u; document.head.appendChild(h); });
     })();
   </script>
   <!-- vz-boot-css -->
@@ -80,6 +153,7 @@
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"Organization","name":"Visualize.","url":"https://visualizestudio.org","logo":"https://visualizestudio.org/icon-512.png","image":"https://visualizestudio.org/og-image.png"}</script>
 </head>
 <body>
+  <!-- vz-app -->
   <div id="root"><!-- vz-boot --></div>
   <script type="module" src="/src/main.jsx"></script>
 </body>

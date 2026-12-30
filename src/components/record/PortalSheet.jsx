@@ -9,7 +9,7 @@ import { relativeTime, fmtDate } from '../../shared/dates';
 import { apiFetch } from '../../shared/api';
 import { previewPath } from '../../lib/adminPaths';
 import { CALENDLY_URL } from '../../marketing/links';
-import { activityLine, portalCardsNow, approvalsPatch, approvalsOf, newApproval, resendApproval, portalOf, portalUrl, generatePortalPatch, portalSentPatch, portalMessage, modulePatch, templatePatch, hoursPatch, documentsPatch, documentsOf, newDocument, moduleRows, DOCUMENT_KINDS, PORTAL_TEMPLATE_OPTIONS, PORTAL_STATE_OPTIONS, portalMessagesOf } from '../../lib/portal';
+import { activityLine, portalCardsNow, approvalsPatch, approvalsOf, newApproval, resendApproval, portalOf, portalHomeOf, portalLinkOf, generatePortalPatch, portalSentPatch, portalMessage, modulePatch, templatePatch, hoursPatch, documentsPatch, documentsOf, newDocument, moduleRows, DOCUMENT_KINDS, PORTAL_TEMPLATE_OPTIONS, PORTAL_STATE_OPTIONS, portalMessagesOf } from '../../lib/portal';
 
 /* The Portal sheet (client portal, prompt 1): everything about one client's
  * portal link, opened from the workspace's Portal card. The link (copy,
@@ -136,8 +136,14 @@ export default function PortalSheet({ rec, onClose }) {
   const cardsNow = portalCardsNow(lead, { projects: shell?.projects || [], posts: shell?.posts || [], sets: shell?.sets || [], profile, meetingLink: CALENDLY_URL });
   const [busy, setBusy] = useState(false);
   const p = portalOf(lead) || {};
-  const url = portalUrl(lead);
-  const message = portalMessage(lead, cardsNow);
+  /* A business linked to another client opens in that client's app: the link is theirs and so is the code, and a new link is made from
+   * their record. A business hidden from the app is not in it, so its text names nothing it could not show. */
+  const linked = !!p.homeId; const home = portalHomeOf(lead, shell?.leads); const hidden = linked && p.shown !== true;
+  const homeName = home ? home.showcase?.displayName || home.business || 'the client it is linked to' : 'the client it is linked to';
+  const account = linked ? home : lead;
+  const url = portalLinkOf(lead, home);
+  const message = portalMessage(lead, hidden ? null : cardsNow, url);
+  const preview = !linked ? previewPath('portal', lead._id) : hidden ? '' : `${previewPath('portal', p.homeId)}?biz=${encodeURIComponent(String(lead._id))}`;
   const rows = moduleRows(lead);
   const generate = async (regenerate = false) => {
     setBusy(true);
@@ -156,12 +162,15 @@ export default function PortalSheet({ rec, onClose }) {
 
   return (
     <Sheet open onClose={onClose} title="Portal" description={lead.business} tall className="ps-sheet" label="Portal">
-      {!url ? (
+      {!url && linked ? (
+        <EmptyState size="sm" icon="Grid01" title={COPY.empty['clients.portal'].title} description={`This business opens in the app of ${homeName}, and they have no portal link yet. Generate it on their record.`} />
+      ) : !url ? (
         <EmptyState size="sm" icon="Grid01" title={COPY.empty['clients.portal'].title} description={COPY.empty['clients.portal'].description} action={readOnly ? undefined : { label: COPY.empty['clients.portal'].action, onClick: () => generate(false), loading: busy }} />
       ) : (
         <Stack gap={4}>
           <Stack gap={2} data-section="link">
             <p className="pb-card-h">The link</p>
+            {linked && <p className="dt-muted ps-linked">{hidden ? `This business is hidden from the app of ${homeName}, so the link opens their app. Show it under Business details in the portal builder.` : `Opens this business in the app of ${homeName}, with their code.`}</p>}
             <Row gap={2} align="center" wrap={false}><span className="ps-url lay-truncate">{url}</span><Button variant="secondary" size="md" icon={Copy01} onClick={() => copyText(toast, url, 'Link')} className="ps-copy" aria-label="Copy the portal link">Copy</Button></Row>
             <Row gap={3} align="start" wrap>
               <QrCode value={url} size={160} icon label={`QR code for ${lead.business}'s portal`} downloadName={`${slug}-portal-qr`} />
@@ -170,8 +179,8 @@ export default function PortalSheet({ rec, onClose }) {
                 <p className="dt-muted ps-stats ps-activity">{activityLine(lead)}</p>
                 {p.sentAt ? <Pill tone="booked" label={`Sent ${fmtDate(p.sentAt)}`} size="sm" icon={false} /> : <Pill tone="neutral" label="Not sent yet" size="sm" icon={false} />}
                 <Row gap={2} wrap>
-                  <Button variant="secondary" size="md" icon="LinkExternal01" href={previewPath('portal', lead._id)} target="_blank" rel="noopener noreferrer" className="ps-open">Preview as the client</Button>
-                  {!readOnly && <Button variant="ghost" size="md" icon="RefreshCw01" onClick={regenerate} loading={busy} className="ps-regen">Regenerate</Button>}
+                  {preview && <Button variant="secondary" size="md" icon="LinkExternal01" href={preview} target="_blank" rel="noopener noreferrer" className="ps-open">Preview as the client</Button>}
+                  {!readOnly && !linked && <Button variant="ghost" size="md" icon="RefreshCw01" onClick={regenerate} loading={busy} className="ps-regen">Regenerate</Button>}
                 </Row>
               </Stack>
             </Row>
@@ -210,7 +219,7 @@ export default function PortalSheet({ rec, onClose }) {
             ))}
           </Stack>
           {/* The client app: the client's own code, its lock and Reset code (one block, shared with the planner's Their link card). */}
-          <ClientCode lead={lead} readOnly={readOnly} onReset={(status) => shell?.leadOps?.applyLocal?.(lead._id, { portal: { ...p, code: status } })} />
+          <ClientCode lead={account} readOnly={readOnly} onReset={(status) => shell?.leadOps?.applyLocal?.(account._id, { portal: { ...(account.portal || {}), code: status } })} />
           <Stack gap={2} data-section="hours">
             <p className="pb-card-h">Hours on their card</p>
             {readOnly ? <p className="rc-ws-line">{p.hours || 'From Settings'}</p> : <InlineEdit value={p.hours || ''} onSave={(v) => patch(hoursPatch(v))} placeholder="Leave empty for the hours in Settings" label="Hours on their card" className="ps-hours" />}

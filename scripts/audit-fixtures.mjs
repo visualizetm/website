@@ -29,7 +29,14 @@ import { slidesOf } from '../src/shared/slides.js';
 import { formFromTemplate } from '../src/shared/formFields.js';
 import { dealOf } from '../api/_lib/deal.js';
 import { formsStore, acctFormsStore, formsAdminHandler, formsDoorHandler } from './audit-forms-fixtures.mjs';
-import { sanitizeLayout, sanitizeLook, sanitizeMain, sanitizeTemplates } from '../src/shared/portalBlocks.js';
+import { sanitizeLayout, sanitizeLook, sanitizeMain, sanitizeTemplates, defaultMain, lookOf, layoutOf } from '../src/shared/portalBlocks.js';
+import { portalCards, portalClient } from '../src/shared/portalModules.js';
+import { answeredCount } from '../src/shared/formFields.js';
+import { needsOf, ownNeeds, tasksOf, projectsOf, projectNow, accountRead } from '../api/_lib/portalAccount.js';
+import { reviewQueue, whenOf } from '../src/lib/plannerView.js';
+import { newYorkDay, weekOf } from '../src/shared/portalNeeds.js';
+/* The approved design's sample clients (portal next): Damian, Sharon and everything, answered by the real handlers. */
+import { SAMPLE, SAMPLE_TOKENS, sampleOf, sampleAnswer, sampleReset, samplePicture, samplePageClock } from './sample-answers.mjs';
 /* Billy's Call Room: the mocked caller endpoints answer through the server's own whitelist, so the screens see the shapes production sends. */
 import { callerLead, callerList, callerBooked, callerMay } from '../api/_lib/callerView.js';
 // Hostile fixtures: very long unbroken + slash-joined names, long emails.
@@ -308,6 +315,21 @@ export const plannerPayload = (lead, month, allPosts = posts, allSuggestions = s
   suggestions: allSuggestions.filter(x => String(x.leadId) === String(lead._id) && !x.deleted).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt))).map(x => plannerPublicSuggestion(x, allPosts)),
   back: lead.portal?.token ? `/c/${lead.portal.token}` : '', /* the way back to their portal, as the real door answers it (prompt 3 fix) */
 });
+/** The business a planner read is for: the account's home lead, or a shown one linked to it. Anything else is null, the one 404. */
+export const plannerLeadFor = (home, biz, all = leads) => {
+  const lead = !home || !biz || String(biz) === String(home._id) ? home : all.find(l => String(l._id) === String(biz) && l.portal?.homeId === home._id && l.portal?.shown === true);
+  return lead?.planner?.enabled && lead.portal?.modules?.planner !== 'off' ? lead : null;
+};
+/** The door's whole answer (api/planner.js plannerRead): the month asked for, else the month ?post= is in, else today's; and the two
+ *  lists that pass its edge, waiting (every post in review, soonest first) and near (this week, and 45 days on). */
+export const plannerAnswer = (lead, q, allPosts = posts, allSuggestions = suggestions, now = Date.now()) => {
+  const today = newYorkDay(now); const noon = Date.parse(`${today}T17:00:00Z`);
+  const mine = allPosts.filter(p => String(p.leadId) === String(lead._id) && !p.deleted && !p.archived);
+  const month = q.get('month') || mine.find(p => String(p._id) === q.get('post'))?.month || today.slice(0, 7);
+  const from = weekOf(newYorkDay(noon - 864e5)).fromKey; const to = newYorkDay(noon + 45 * 864e5);
+  const all = mine.map(plannerPublic);
+  return { ...plannerPayload(lead, month, allPosts, allSuggestions), waiting: reviewQueue(all), near: all.filter(p => whenOf(p) >= from && whenOf(p) <= to).sort((a, b) => whenOf(a).localeCompare(whenOf(b))) };
+};
 
 export const projects = [
   { _id: 'P10', leadId: 'L10', name: 'Web Essentials', kind: 'web', packageId: 'web-essentials', stage: 'design', stages: ['kickoff', 'design', 'revisions', 'build', 'delivery', 'delivered'], total: 500,
@@ -853,11 +875,15 @@ export const SHARE_TOKEN = 'shrTESTlegacyTestimon1';
 export const SHARE_OPEN_TOKEN = 'shrTESTnoPinRequired01';
 export const SHARE_PIN = '4817';
 export const SHARE_TEAM_PIN = '5290'; // what New PIN answers on Sharon's team card
-export const APP_TOKENS = [PORTAL_TOKEN, APP_PLANNER_TOKEN, APP_CLEAR_TOKEN, APP_CAROUSEL_TOKEN, PORTAL_ACCT_TOKEN];
+/* The approved design's two clients, and one with everything on Home at once: appSignIn(page, SAMPLE.damian). Their data is
+   scripts/portal-accounts.mjs, answered by the real handlers (scripts/sample-answers.mjs), writes included, fresh for each page;
+   a page signed in as one of them, or Rob's preview of one, reads their own day, Mon, Dec 28, 2026. */
+export { SAMPLE };
+export const APP_TOKENS = [PORTAL_TOKEN, APP_PLANNER_TOKEN, APP_CLEAR_TOKEN, APP_CAROUSEL_TOKEN, PORTAL_ACCT_TOKEN, ...Object.values(SAMPLE)];
 export const APP_CODE = '4831';
 export const APP_IDENTIFIER = 'damian@leadbusiness12.example';
 /** What /api/app/me says for a signed in fixture client (leadId is the audit's own, never sent by the real door). */
-export const appMe = (t) => (t === PORTAL_ACCT_TOKEN ? { leadId: 'L40', portal: true, planner: false, home: 'portal', firstName: 'Sharon' } : t === PORTAL_TOKEN ? { leadId: 'L12', portal: true, planner: false, home: 'portal', firstName: 'Damian' } : { leadId: 'L11', portal: false, planner: true, home: 'planner', firstName: 'Damian' });
+export const appMe = (t) => (SAMPLE_TOKENS[t] ? { leadId: t, portal: true, planner: t !== SAMPLE.sharon, home: 'portal', firstName: t === SAMPLE.sharon ? 'Sharon' : 'Damian' } : t === PORTAL_ACCT_TOKEN ? { leadId: 'L40', portal: true, planner: false, home: 'portal', firstName: 'Sharon' } : t === PORTAL_TOKEN ? { leadId: 'L12', portal: true, planner: false, home: 'portal', firstName: 'Damian' } : { leadId: 'L11', portal: false, planner: true, home: 'planner', firstName: 'Damian' });
 /** The fixture session: the vz_client cookie the audits set (appSignIn), naming a fixture link; '' when signed out. */
 export async function appSession(r) {
   let raw = ''; try { raw = (await r.request().headerValue('cookie')) || ''; } catch { raw = ''; }
@@ -867,6 +893,7 @@ export async function appSession(r) {
 export const signInFirst = () => ({ status: 401, contentType: 'application/json', body: JSON.stringify({ error: 'sign in' }) });
 /** Sign a page's context in as a fixture client (or out, with ''), before it opens a client app screen. */
 export async function appSignIn(page, token, origin = process.env.AUDIT_BASE || 'http://127.0.0.1:4330') {
+  if (SAMPLE_TOKENS[token]) await sampleReset(); // a sample client signs in to their account as it started, never to what another state did there
   await page.context().clearCookies({ name: 'vz_client' }).catch(() => {});
   if (token) await page.context().addCookies([{ name: 'vz_client', value: token, url: origin }]);
   /* A fresh device for this page: no phone or email kept and the Home Screen card not yet seen (once per tab, so a state that sets them and reloads keeps them). */
@@ -914,35 +941,23 @@ export const PORTAL_RESOLVE = {
   ],
   pinned: false, unlocked: true, paid: false,
 };
+/* What waits on them, as the door sends it beside the cards (ownNeeds, api/_lib/portalAccount.js): the payment, the two approvals and their own task. */
+{
+  const card = (id) => PORTAL_RESOLVE.cards.find(c => c.id === id); const pay = card('pay');
+  PORTAL_RESOLVE.needs = [
+    { id: 'pay', kind: 'pay', title: 'Pay $200', verb: `Pay ${pay.amountText}`, label: pay.label, due: pay.due, pastDue: false, sentAt: '', amountText: pay.amountText, n: 3, of: 6, methods: pay.methods },
+    { id: 't-tp1', kind: 'task', title: 'Send me your opening hours', verb: 'Done', label: 'Send me your opening hours', due: '2026-12-22', pastDue: false, sentAt: '', owner: '', listId: 'tlp', itemId: 'tp1', project: 'Website' },
+    ...card('approvals').items.filter(a => a.status === 'pending').map(a => ({ id: `ap-${a.id}`, kind: 'approval', title: `Approve: ${a.label}`, verb: 'Review', label: a.label, due: '', pastDue: false, sentAt: a.requestedAt, ref: a.id, url: a.url, back: a.back })),
+  ];
+}
 /* The same portal paid in full (the audit's ?paid=1): every file link, the Drive folder first, no pay or plan card. */
-export const PORTAL_PAID_RESOLVE = { ...PORTAL_RESOLVE, cards: PORTAL_RESOLVE.cards.filter(c => c.id !== 'pay' && c.id !== 'plan').map(c => (c.id === 'invoices' ? { ...c, paid: 1200, paidText: '$1,200', pct: 100, line: 'Paid in full. Thank you!', rows: c.rows.map(r => ({ ...r, status: 'paid', methods: [] })) } : c.id === 'files' ? { ...c, unlocked: true, line: 'Everything is yours. Keep a copy somewhere safe.', drive: 'https://drive.google.com/drive/folders/fixture', groups: [{ group: 'logo', items: [{ label: 'Logo, full colour', url: 'https://drive.google.com/file/d/fixture-logo' }, { label: 'Logo, one colour', url: 'https://drive.google.com/file/d/fixture-logo-1c' }] }, { group: 'web', items: [{ label: 'Site source', url: 'https://github.com/fixture/site' }] }] } : c)), paid: true };
+export const PORTAL_PAID_RESOLVE = { ...PORTAL_RESOLVE, needs: PORTAL_RESOLVE.needs.filter(n => n.kind !== 'pay'), cards: PORTAL_RESOLVE.cards.filter(c => c.id !== 'pay' && c.id !== 'plan').map(c => (c.id === 'invoices' ? { ...c, paid: 1200, paidText: '$1,200', pct: 100, line: 'Paid in full. Thank you!', rows: c.rows.map(r => ({ ...r, status: 'paid', methods: [] })) } : c.id === 'files' ? { ...c, unlocked: true, line: 'Everything is yours. Keep a copy somewhere safe.', drive: 'https://drive.google.com/drive/folders/fixture', groups: [{ group: 'logo', items: [{ label: 'Logo, full colour', url: 'https://drive.google.com/file/d/fixture-logo' }, { label: 'Logo, one colour', url: 'https://drive.google.com/file/d/fixture-logo-1c' }] }, { group: 'web', items: [{ label: 'Site source', url: 'https://github.com/fixture/site' }] }] } : c)), paid: true };
 /* The empty home (prompt 4, the audit's ?empty=1): nothing but the always offered cards, so the page shows one card. */
-export const PORTAL_EMPTY_RESOLVE = { ...PORTAL_RESOLVE, cards: PORTAL_RESOLVE.cards.filter(c => ['home', 'contact', 'book', 'notifications'].includes(c.id)) };
-export const PORTAL_PIN_RESOLVE = { ...PORTAL_RESOLVE, cards: [...PORTAL_RESOLVE.cards.map(c => (c.sensitive ? { id: c.id, title: c.title, sensitive: true, locked: true } : c)), { id: 'secret', title: 'Secret', sensitive: true, locked: true }], pinned: true, unlocked: false };
+export const PORTAL_EMPTY_RESOLVE = { ...PORTAL_RESOLVE, needs: [], cards: PORTAL_RESOLVE.cards.filter(c => ['home', 'contact', 'book', 'notifications'].includes(c.id)) };
+export const PORTAL_PIN_RESOLVE = { ...PORTAL_RESOLVE, needs: PORTAL_RESOLVE.needs.filter(n => n.kind !== 'pay'), cards: [...PORTAL_RESOLVE.cards.map(c => (c.sensitive ? { id: c.id, title: c.title, sensitive: true, locked: true } : c)), { id: 'secret', title: 'Secret', sensitive: true, locked: true }], pinned: true, unlocked: false };
 export const PORTAL_PIN = '1234';
-/* The portal builder's fixtures: the Main portal's answer, and each business's own read (?biz=). */
-const ACCT_PAY = [{ id: 'card', name: 'Card or Apple Pay', line: 'Pay securely through Stripe', url: 'https://buy.stripe.com/fixture-legacy' }, { id: 'zelle', name: 'Zelle', line: "Send it here and I'll confirm", copy: 'contact@visualizeclients.com', kind: 'email' }, { id: 'cashapp', name: 'Cash App', line: '$visualize, the amount filled in', url: 'https://cash.app/$visualize/150' }, { id: 'venmo', name: 'Venmo', line: '@visualize, the amount filled in', url: 'https://venmo.com/u/visualize?txn=pay&amount=150' }];
 export const ACCT_LOOKS = { L40: { short: 'Legacy Therapy', initials: 'LT', color: '#6d28d9', status: 'Supervision site: Build' }, L41: { short: 'Thomas Trucking', initials: 'TT', color: '#047857', status: 'Getting started' } };
-const ACCT_CLIENT = { firstName: 'Sharon', business: 'Legacy Therapy & Supervision', logoUrl: '', brandHex: '#6d28d9' };
-const card = (id) => PORTAL_RESOLVE.cards.find(c => c.id === id);
-export const ACCOUNT_RESOLVE = {
-  account: {
-    greet: 'Hi Sharon', intro: 'Everything across your two businesses, in one place.',
-    businesses: [{ id: 'L40', look: ACCT_LOOKS.L40, needsCount: 2 }, { id: 'L41', look: ACCT_LOOKS.L41, needsCount: 1 }],
-    needs: [
-      { biz: 'L40', ...ACCT_LOOKS.L40, id: 'pay', kind: 'pay', title: 'Pay the $150 deposit', label: 'Deposit for the supervision site', verb: 'Pay $150', due: '2026-12-20', pastDue: false, amountText: '$150', methods: ACCT_PAY },
-      { biz: 'L41', ...ACCT_LOOKS.L41, id: 't-ti1', kind: 'task', title: 'Send me your DOT number', verb: 'Done', due: '2026-12-22', pastDue: false, owner: '', listId: 'tl1', itemId: 'ti1', project: '' },
-      { biz: 'L40', ...ACCT_LOOKS.L40, id: 'ap-ap0', kind: 'approval', title: 'Approve: the homepage', verb: 'Review', due: '', pastDue: false },
-    ],
-  },
-  main: { layout: { tabs: [{ id: 'main', name: 'Home', icon: 'home', blocks: [
-    { id: 'm-needs', type: 'needs', title: '', text: '', label: '', action: '', url: '', ref: '' },
-    { id: 'm-businesses', type: 'businesses', title: '', text: '', label: '', action: '', url: '', ref: '' },
-    { id: 'd-meetings', type: 'card', title: '', text: '', label: '', action: '', url: '', ref: 'meetings' },
-    { id: 'm-book', type: 'button', title: '', text: '', label: 'Book a call', action: 'calendly', url: '', ref: '' },
-  ] }] } },
-  client: ACCT_CLIENT, cards: ['contact', 'book', 'meetings', 'pay'].map(card), paid: false,
-};
+const fromNow = (days) => new Date(Date.now() + days * 864e5).toISOString();
 /* The portal builder, Rob's side: Sharon's two records as the CRM holds them. Served only on her record and builder paths
  * (/clients/L40, /clients/L41 and their /portal), so every other audit reads the same nineteen leads it always has. Each test
  * gets a fresh copy (acctLeads()), and the builder's ops write into it the way call-leads' portalBuilder does. */
@@ -950,22 +965,27 @@ const ACCT_CHECK = { url: (v) => (/^https:\/\//i.test(v) ? v : ''), file: (v) =>
 export const acctLeads = () => [
   { _id: 'L40', business: 'Legacy Therapy & Supervision', askFor: 'Sharon Thomas-Parker', stage: 'client', clientSince: '2026-09-01T12:00:00.000Z', callStatus: 'booked', email: 'sharon@example.com', phone: '(302) 555-0140', industry: 'Therapy', createdAt: '2026-08-20T12:00:00.000Z',
     brand: { primary: '#6d28d9' },
-    portal: { token: 'prtlL40setuptoken0123456789', sentAt: '2026-09-02T12:00:00.000Z', views: 12, code: { set: true, setAt: '2026-09-03T12:00:00.000Z', locked: false, lockedUntil: '', fails: 0 }, businesses: ['L40', 'L41'], look: { short: 'Legacy Therapy', initials: 'LT', color: '#6d28d9', status: 'Supervision site: Build' }, main: { greet: 'Hi Sharon', intro: 'Everything across your two businesses, in one place.' } },
+    portal: { token: 'prtlL40setuptoken0123456789', sentAt: '2026-09-02T12:00:00.000Z', views: 12, code: { set: true, setAt: '2026-09-03T12:00:00.000Z', locked: false, lockedUntil: '', fails: 0 }, businesses: ['L40', 'L41'], look: ACCT_LOOKS.L40, main: { greet: 'Hi Sharon', intro: 'Everything across your two businesses, in one place.' },
+      approvals: [{ id: 'ap0', label: 'Homepage', url: '/showcase/fixtures/square.svg', back: '', status: 'pending', note: '', requestedAt: fromNow(-2), respondedAt: '' }, { id: 'ap1', label: 'Logo', url: '/showcase/fixtures/logo.svg', back: '', status: 'pending', note: '', requestedAt: fromNow(-1), respondedAt: '' }] },
     checklists: [{ id: 'cl40', name: 'Tasks', templateId: '', items: [
-      { id: 'c40a', text: 'Send the supervision hours', done: false, client: true, order: 0, due: '2026-12-21T14:00:00.000Z' },
+      { id: 'c40a', text: 'Send the supervision hours', done: false, client: true, order: 0, due: fromNow(3) },
       { id: 'c40b', text: 'Build the booking page', done: false, share: true, pinned: true, order: 1 },
     ] }] },
   { _id: 'L41', business: 'Thomas Trucking', askFor: 'Sharon Thomas-Parker', stage: 'client', clientSince: '2026-11-20T12:00:00.000Z', callStatus: 'booked', email: '', phone: '', industry: 'Trucking', createdAt: '2026-11-18T12:00:00.000Z',
-    portal: { homeId: 'L40', shown: true, look: { short: 'Thomas Trucking', initials: 'TT', color: '#047857', status: 'Getting started' }, layout: null },
+    portal: { homeId: 'L40', shown: true, look: ACCT_LOOKS.L41, layout: null },
     checklists: [{ id: 'tl1', name: 'Tasks', templateId: '', items: [
-      { id: 'ti1', text: 'Send me your DOT number', done: false, client: true, order: 0, due: '2026-12-22T14:00:00.000Z' },
+      { id: 'ti1', text: 'Send me your DOT number', done: false, client: true, order: 0, due: fromNow(4) },
       { id: 'ti2', text: 'Order the trailer wrap', done: false, share: true, pinned: true, order: 1 },
+    ] }, { id: 'tl2', name: 'Setup', templateId: '', items: [
+      { id: 'ti4', text: 'Pick a trailer wrap colour', done: true, doneAt: fromNow(-3), client: true, order: 0 },
+      { id: 'ti5', text: 'Set up the logbook site', done: false, share: true, order: 1 },
+      { id: 'ti6', text: 'Logo cleanup', done: true, doneAt: fromNow(-6), share: true, order: 2 },
     ] }] },
   { _id: 'L42', business: 'Harbor Bakery', askFor: 'Dana', stage: 'client', clientSince: '2026-10-01T12:00:00.000Z', callStatus: 'booked', email: '', phone: '', createdAt: '2026-09-20T12:00:00.000Z', portal: {} },
 ];
 let ACCT_DB = null;
 let ACCT_TEMPLATES = [];
-export const resetAcct = () => { ACCT_DB = acctLeads(); ACCT_DB[1].portal.layout = JSON.parse(JSON.stringify(ACCT_BIZ.L41.layout)); ACCT_TEMPLATES = []; };
+export const resetAcct = () => { ACCT_DB = acctLeads(); ACCT_DB[1].portal.layout = JSON.parse(JSON.stringify(ACCT_LAYOUT)); ACCT_TEMPLATES = []; ACCT_FORMS = acctFormsStore(); };
 export const acctDb = () => { if (!ACCT_DB) resetAcct(); return ACCT_DB; };
 export const acctPath = (url) => /\/clients\/L4[012](?:\/portal)?(?:[/?#]|$)/.test(String(url || ''));
 /** call-leads' action: 'portal' as the server answers it, on the fixture copy. */
@@ -983,7 +1003,7 @@ export function acctOp(b) {
     if (b.main !== undefined) { lead.portal.main = sanitizeMain(b.main, { check: ACCT_CHECK }); out.main = lead.portal.main; }
     return { status: 200, body: out };
   }
-  if (b.op === 'reset') { if (b.which === 'main') { if (lead.portal.main) delete lead.portal.main.layout; } else lead.portal.layout = null; return { status: 200, body: { ok: true, layout: b.which === 'main' ? sanitizeMain({}).layout : { tabs: [{ id: 'home', name: 'Home', icon: 'home', blocks: [] }, { id: 'project', name: 'Project', icon: 'project', blocks: [] }, { id: 'money', name: 'Money', icon: 'money', blocks: [] }, { id: 'files', name: 'Files', icon: 'files', blocks: [] }] } } }; }
+  if (b.op === 'reset') { if (b.which === 'main') { if (lead.portal.main) delete lead.portal.main.layout; } else lead.portal.layout = null; return { status: 200, body: { ok: true, layout: b.which === 'main' ? defaultMain().layout : { tabs: [{ id: 'home', name: 'Home', icon: 'home', blocks: [] }, { id: 'project', name: 'Project', icon: 'project', blocks: [] }, { id: 'money', name: 'Money', icon: 'money', blocks: [] }, { id: 'files', name: 'Files', icon: 'files', blocks: [] }] } } }; }
   const ids = lead.portal.businesses?.length ? lead.portal.businesses : [lead._id];
   if (b.op === 'link') {
     let target;
@@ -998,67 +1018,72 @@ export function acctOp(b) {
   if (b.op === 'unlink') { target.portal.homeId = ''; target.portal.shown = false; lead.portal.businesses = ids.filter(x => x !== target._id); return { status: 200, body: { ok: true, businesses: lead.portal.businesses } }; }
   return { status: 400, body: { error: 'unknown op' } };
 }
-/** Each business's own read: L40 keeps today's four tabs (no layout) with its look; L41 is the portal Rob built. */
-export const ACCT_BIZ = {
-  L40: { ...PORTAL_RESOLVE, client: ACCT_CLIENT, look: ACCT_LOOKS.L40 },
-  L41: {
-    client: { firstName: 'Sharon', business: 'Thomas Trucking', logoUrl: '', brandHex: '#047857' },
-    cards: ['home', 'contact', 'book', 'meetings', 'pay', 'invoices', 'documents'].map(card).map(c => (c.id === 'pay' ? { ...c, label: 'Setup fee', amountText: '$300', amount: 300, plan: false } : c)),
-    pinned: false, unlocked: true, paid: false, look: ACCT_LOOKS.L41,
-    layout: { tabs: [
-      { id: 'home', name: 'Home', icon: 'home', blocks: [
-        { id: 'b0', type: 'steps', title: 'Your trucking setup', text: '', label: '', action: '', url: '', ref: '', steps: ['Paperwork', 'Insurance', 'Trucks on the road'], current: 1 }, // portal fixes, M2
-        { id: 'b1', type: 'text', title: '', text: 'Here is where the trucking side stands. Tick things off as you go.', label: '', action: '', url: '', ref: '' },
-        { id: 'b2', type: 'tasks', title: '', text: '', label: '', action: '', url: '', ref: '' },
-        { id: 'b3', type: 'form', title: 'Tell me about the trucks', text: '', label: '', action: '', url: '', ref: 'FM41' },
-        { id: 'b4', type: 'button', title: '', text: '', label: 'Pay the setup fee', action: 'pay', url: '', ref: '' },
-        { id: 'b5', type: 'card', title: 'Our next call', text: 'Bring the trailer sizes.', label: '', action: '', url: '', ref: 'meetings' },
-        { id: 'b6', type: 'projects', title: '', text: '', label: '', action: '', url: '', ref: '' },
-        { id: 'b11', type: 'form', title: 'What drivers say', text: '', label: '', action: '', url: '', ref: 'FM41t' }, // portal fixes, M4: Collected and the team link
-      ] },
-      { id: 'money', name: 'Money', icon: 'money', blocks: [
-        { id: 'b7', type: 'card', title: '', text: '', label: '', action: '', url: '', ref: 'invoices' },
-        { id: 'b8', type: 'divider', title: '', text: '', label: '', action: '', url: '', ref: '' },
-        { id: 'b9', type: 'button', title: '', text: '', label: 'Message Rob', action: 'message', url: '', ref: '' },
-        { id: 'b10', type: 'button', title: '', text: '', label: 'Leave a review', action: 'review', url: '', ref: '' }, // portal fixes, M2: no review link yet, so it draws nothing on her side
-      ] },
-    ] },
-    forms: [{ id: 'FM41', title: 'Tell me about the trucks', state: 'progress', pct: 50, repeat: false, due: '2026-12-28' },
-      /* Portal fixes, M4: a testimonials form Rob shares by link and lets Sharon manage (the PIN only through share_view_pin). */
-      { id: 'FM41t', title: 'Testimonials', state: 'sent', pct: 100, repeat: true, due: '', collect: true,
-        collected: { count: 3, team: 2, rows: [{ id: 'FR41b', name: 'Dana', quote: 'Thomas Trucking got my load there a day early.', from: 'Dana', at: '2026-12-16T15:00:00.000Z' }, { id: 'FR41c', name: 'M.K.', quote: 'Always on time, always easy to reach.', from: 'Marcus', at: '2026-12-15T15:00:00.000Z' }, { id: 'FR41a', name: 'Sharon', quote: 'We run on time because the paperwork is done.', from: '', at: '2026-12-14T15:00:00.000Z' }] },
-        share: { on: true, link: `https://app.visualizeclients.com/f/${'shrTESTlegacyTestimon1'}`, pinRequired: true, shareable: true } }],
-    tasks: { mine: [{ listId: 'tl1', itemId: 'ti1', project: '', text: 'Send me your DOT number', done: false, due: '2026-12-22', owner: '' }, { listId: 'tl1', itemId: 'ti4', project: '', text: 'Pick a trailer wrap colour', done: true, due: '', owner: '' }], rob: [{ id: 'ti2', text: 'Order the trailer wrap', state: 'progress' }, { id: 'ti5', text: 'Set up the logbook site', state: 'next' }, { id: 'ti6', text: 'Logo cleanup', state: 'done' }] },
-    projects: [{ name: 'Trailer wrap', stage: 'Design', pct: 40, current: true }],
-  },
-};
+/** Thomas Trucking (L41) as Rob built it. Legacy Therapy (L40) has no layout, so it keeps the pages every client has. */
+const ACCT_LAYOUT = { tabs: [
+  { id: 'home', name: 'Home', icon: 'home', blocks: [
+    { id: 'b0', type: 'steps', title: 'Your trucking setup', text: '', label: '', action: '', url: '', ref: '', steps: ['Paperwork', 'Insurance', 'Trucks on the road'], current: 1 }, // portal fixes, M2
+    { id: 'b1', type: 'text', title: '', text: 'Here is where the trucking side stands. Tick things off as you go.', label: '', action: '', url: '', ref: '' },
+    { id: 'b2', type: 'tasks', title: '', text: '', label: '', action: '', url: '', ref: '' },
+    { id: 'b3', type: 'form', title: 'Tell me about the trucks', text: '', label: '', action: '', url: '', ref: 'FM41' },
+    { id: 'b4', type: 'button', title: '', text: '', label: 'Pay the setup fee', action: 'pay', url: '', ref: '' },
+    { id: 'b5', type: 'card', title: 'Our next call', text: 'Bring the trailer sizes.', label: '', action: '', url: '', ref: 'meetings' },
+    { id: 'b6', type: 'projects', title: '', text: '', label: '', action: '', url: '', ref: '' },
+    { id: 'b11', type: 'form', title: 'What drivers say', text: '', label: '', action: '', url: '', ref: 'FM41t' }, // portal fixes, M4: Collected and the team link
+  ] },
+  { id: 'money', name: 'Money', icon: 'money', blocks: [
+    { id: 'b7', type: 'card', title: '', text: '', label: '', action: '', url: '', ref: 'invoices' },
+    { id: 'b8', type: 'divider', title: '', text: '', label: '', action: '', url: '', ref: '' },
+    { id: 'b9', type: 'button', title: '', text: '', label: 'Message Rob', action: 'message', url: '', ref: '' },
+    { id: 'b10', type: 'button', title: '', text: '', label: 'Leave a review', action: 'review', url: '', ref: '' }, // portal fixes, M2: no review link yet, so it draws nothing on her side
+  ] },
+] };
+/* What the door reads beside the two records, so what she sees is made by the door's own functions (portalCards, needsOf, tasksOf,
+ * accountRead) and never typed here: her two projects with the invoice I sent for each, the next call each has, and my own details. */
+const ACCT_ME = { profile: { phone: '5550100', email: 'contact@visualizeclients.com', hours: 'Weekdays 9 to 5', calendlyLink: 'https://calendly.com/contactvisualize/studio-meeting', payMethods: { cashapp: 'visualize', venmo: 'visualize', zelle: 'contact@visualizeclients.com', zelleKind: 'email' } } };
+const acctInvoice = (id, label, amount, due, over = {}) => ({ id, label, amount, kind: 'custom', dueAt: due, sentAt: fromNow(-6), paidAt: '', status: 'sent', payUrl: `https://buy.stripe.com/fixture-${id}`, ...over });
+export const acctProjects = () => [
+  { _id: 'PR40', leadId: 'L40', name: 'Supervision site', kind: 'web', stage: 'build', createdAt: fromNow(-40), revisions: { max: 2, used: 1, log: [{ at: fromNow(-8), note: '', extra: false }] }, invoices: [acctInvoice('legacy', 'Deposit for the supervision site', 150, fromNow(2), { kind: 'deposit' })],
+    deliverables: [{ label: 'Home page design', done: true, group: '02' }, { label: 'Five pages', done: false, group: '02' }, { label: 'Launch', done: false, group: '02' }] },
+  { _id: 'PR41', leadId: 'L41', name: 'Trailer wrap', kind: 'print', stage: 'design', createdAt: fromNow(-20), invoices: [acctInvoice('trucking', 'Setup fee', 300, fromNow(10))] },
+];
+const ACCT_CALLS = { L40: { at: fromNow(5), end: fromNow(5 + 1 / 48), title: 'Studio meeting', join: 'https://zoom.us/j/fixture' }, L41: { at: fromNow(3), end: fromNow(3 + 1 / 48), title: 'Studio meeting', join: 'https://zoom.us/j/fixture' } };
+/* Portal fixes, M4: what a testimonials form has Collected, and the link Rob lets Sharon manage (the PIN only through share_view_pin). */
+const ACCT_COLLECTED = { FM41t: { count: 3, team: 2, rows: [{ id: 'FR41b', name: 'Dana', quote: 'Thomas Trucking got my load there a day early.', from: 'Dana', at: '2026-12-16T15:00:00.000Z' }, { id: 'FR41c', name: 'M.K.', quote: 'Always on time, always easy to reach.', from: 'Marcus', at: '2026-12-15T15:00:00.000Z' }, { id: 'FR41a', name: 'Sharon', quote: 'We run on time because the paperwork is done.', from: '', at: '2026-12-14T15:00:00.000Z' }] } };
+export const ACCT_SHARE = { FM41t: { on: true, link: `https://app.visualizeclients.com/f/${'shrTESTlegacyTestimon1'}`, pinRequired: true, shareable: true } };
+let ACCT_FORMS = acctFormsStore(); // inline forms job: the forms her door answers (FM41, FM41t on L41), fresh with resetAcct
+/** Her forms as blockData sends them: where each stands, how far she is, and for a collect form what it Collected. */
+const acctFormRows = (id) => ACCT_FORMS.forms.filter(x => x.leadId === id && ['sent', 'answered'].includes(x.status)).map(x => {
+  const d = ACCT_FORMS.responses.find(r => r.formId === x.id && r.draft); const answered = x.status === 'answered'; const state = answered ? 'sent' : d ? 'progress' : 'new';
+  return { id: x.id, title: x.title, state, pct: { sent: 100, progress: 50, new: 0 }[state], repeat: !!(answered && x.allowRepeat), due: answered || !x.dueAt ? '' : newYorkDay(Date.parse(x.dueAt)), ...(answered ? {} : answeredCount(x, d?.answers || [])), estimateMin: Number(x.estimateMin) || 0,
+    ...(x.mode === 'collect' ? { collect: true, collected: ACCT_COLLECTED[x.id] || { count: 0, team: 0, rows: [] }, ...(ACCT_SHARE[x.id] ? { share: ACCT_SHARE[x.id] } : {}) } : {}) };
+});
 /* Portal asks: her tasks read (?view=tasks) on the single business fixture: one of hers open, one done, one Rob shared, one he added for her. */
 export const PORTAL_TASKS = { mine: [{ listId: 'tlp', itemId: 'tp1', project: 'Website', text: 'Send me your opening hours', done: false, due: '2026-12-22', owner: '', addedBy: '' }, { listId: 'fromclient', itemId: 'ctp2', project: '', text: 'Find the old logo files', done: true, due: '', owner: '', addedBy: 'client' }], rob: [{ id: 'tp3', text: 'Build the menu page', state: 'progress', addedBy: '' }, { id: 'ctp4', text: 'Call the printer about the cards', state: 'next', addedBy: 'client' }], showRob: true };
 /** Sharon's door over the fixture copy, the way portalAnswer reads it: Main only while two or more businesses are shown, a business
- * that is hidden or not hers is null (the one 404), and each business carries what Rob saved (look, layout) and the ticks she made. */
-export function acctRead(biz) {
-  const db = acctDb(); const home = db[0];
-  const shown = (home.portal.businesses || ['L40']).filter(id => id === 'L40' || db.some(l => l._id === id && l.portal?.homeId === 'L40' && l.portal?.shown === true));
-  const live = (id) => {
-    const base = ACCT_BIZ[id]; const lead = db.find(l => l._id === id); if (!base || !lead) return null;
-    const out = { ...base, look: lead.portal?.look || base.look };
-    if (lead.portal?.layout) out.layout = lead.portal.layout; else delete out.layout;
-    const items = (lead.checklists || []).flatMap(c => c.items || []);
-    if (out.tasks) out.tasks = { ...out.tasks, mine: out.tasks.mine.map(t => { const it = items.find(i => i.id === t.itemId); return it ? { ...t, done: !!it.done } : t; }) };
-    return out;
-  };
-  if (biz) return shown.includes(String(biz)) ? live(String(biz)) : null;
-  if (shown.length < 2) return live('L40');
-  const ticked = (n) => n.kind === 'task' && db.some(l => (l.checklists || []).some(c => (c.items || []).some(i => i.id === n.itemId && i.done)));
-  const needs = ACCOUNT_RESOLVE.account.needs.filter(n => shown.includes(n.biz) && !ticked(n));
-  const businesses = shown.map(id => ({ id, look: db.find(l => l._id === id).portal.look, needsCount: needs.filter(n => n.biz === id).length }));
-  const main = home.portal.main || {};
-  return { ...ACCOUNT_RESOLVE, account: { ...ACCOUNT_RESOLVE.account, greet: main.greet || ACCOUNT_RESOLVE.account.greet, intro: main.intro ?? ACCOUNT_RESOLVE.account.intro, businesses, needs }, main: { layout: main.layout || ACCOUNT_RESOLVE.main.layout } };
+ * that is hidden or not hers is null (the one 404), and each business carries what Rob saved (look, layout) and the ticks she made.
+ * Every card, everything that waits on her and every count comes from the door's own functions over the two records. */
+const acctFacts = (id) => { const lead = acctDb().find(l => l._id === id); const projects = acctProjects().filter(p => p.leadId === id); return { lead, projects, needs: needsOf(lead, { projects, settings: ACCT_ME, forms: ACCT_FORMS.forms.filter(x => x.leadId === id), drafts: ACCT_FORMS.responses.filter(r => r.leadId === id && r.draft) }) }; };
+const acctCards = ({ lead, projects }, meeting) => portalCards(lead, projects, ACCT_ME, { unlocked: true, ctx: { posts: [], sets: [], orders: [], todayKey: newYorkDay(Date.now()), meeting, devices: 0, bookLive: true } });
+const acctShown = () => (acctDb()[0].portal.businesses || ['L40']).filter(id => id === 'L40' || acctDb().some(l => l._id === id && l.portal?.homeId === 'L40' && l.portal?.shown === true));
+const acctLive = (id) => {
+  const x = acctFacts(id); const { lead, projects } = x; const lay = layoutOf(lead, { check: ACCT_CHECK });
+  return { client: portalClient(lead), cards: acctCards(x, ACCT_CALLS[id] || null), pinned: false, unlocked: true, paid: false, needs: ownNeeds(x.needs), ...(lay.custom ? { layout: { tabs: lay.tabs }, forms: acctFormRows(id), tasks: tasksOf(lead, projects), projects: projectsOf(lead, projects) } : {}), look: lookOf(lead) };
+};
+export async function acctRead(biz) {
+  const shown = acctShown();
+  if (biz) return shown.includes(String(biz)) ? acctLive(String(biz)) : null;
+  if (shown.length < 2) return acctLive('L40');
+  const per = shown.map(acctFacts); const home = per[0].lead;
+  const next = shown.filter(id => ACCT_CALLS[id]).sort((a, b) => ACCT_CALLS[a].at.localeCompare(ACCT_CALLS[b].at))[0];
+  const look = next && lookOf(per[shown.indexOf(next)].lead); const cards = acctCards(per[0], next ? { ...ACCT_CALLS[next], biz: next, short: look.short, initials: look.initials, color: look.color } : null);
+  return { ...(await accountRead(null, home, per.map(x => x.lead), per.map(x => ({ needs: x.needs, project: projectNow(x.lead, x.projects) })))), client: portalClient(home), cards: cards.filter(c => ['contact', 'book', 'pay', 'meetings', 'notifications'].includes(c.id)), paid: false };
 }
+/** Her tasks read (?view=tasks) for one business, Your tasks and mine: { tasks }, or null for a business that is not open to her. */
+export const acctTasks = (biz) => { const id = String(biz || 'L40'); if (!acctShown().includes(id)) return null; const { lead, projects } = acctFacts(id); return { tasks: tasksOf(lead, projects) }; };
 /** task_done on the fixture copy: only a client item on a business she can open, done and doneAt and nothing else. */
 export function acctTick(b) {
   const biz = String(b.biz || 'L40');
-  if (!acctRead(biz === 'L40' ? '' : biz) && biz !== 'L40') return { status: 404, body: { error: 'not found' } };
+  if (!acctShown().includes(biz)) return { status: 404, body: { error: 'not found' } };
   const lead = acctDb().find(l => l._id === biz);
   const item = (lead?.checklists || []).find(c => c.id === String(b.listId || ''))?.items?.find(i => i.id === String(b.itemId || ''));
   if (!item || item.client !== true) return { status: 404, body: { error: 'not found' } };
@@ -1198,6 +1223,7 @@ export function googleEventsMock(now = Date.now()) {
 }
 export async function mockRoutes(page, opts = {}) {
   resetAcct(); // the portal builder's fixture account, fresh for each page
+  await sampleReset(); await page.addInitScript(samplePageClock); // and the design's sample clients, on their own day
   globalThis.__gcalMockState = opts.gcal || 'not-connected';
   const empty = new Set(opts.empty || []);
   const failing = new Set(opts.fail || []);
@@ -1207,7 +1233,7 @@ export async function mockRoutes(page, opts = {}) {
   const delay = opts.delay || 0;
   const session = opts.session === undefined ? true : opts.session;
   const formStore = formsStore(); // custom forms: one store per page (scripts/audit-forms-fixtures.mjs)
-  const acctFormStore = acctFormsStore(); // inline forms job: Sharon's account door answers its own forms (FM41, FM41t on L41)
+  const acctFormStore = ACCT_FORMS; // inline forms job: Sharon's account door answers its own forms (FM41, FM41t on L41)
   // respond(name, data): the resource's failure or empty override wins, then the optional delay.
   const respond = async (r, name, data) => {
     if (failing.has(name)) return r.fulfill(fail());
@@ -1341,7 +1367,7 @@ export async function mockRoutes(page, opts = {}) {
   /* Analytics (the nav revamp, milestone 6): the same rules the route runs, over the fixture records, for the range asked. */
   /* Review links: the public /api/review door, by the fixture token on Lead Business 12; anything else is the 404 the real route sends. A POST answers ok. */
   /* Rob's read only preview (client app job): /api/admin/client-app?view=portal|planner&id=, the client door's own answer. */
-  await page.route('**/api/admin/client-app**', (r) => {
+  await page.route('**/api/admin/client-app**', async (r) => {
     const u = new URL(r.request().url());
     if (r.request().method() === 'POST') return r.fulfill(json({ ok: true, code: { set: false, setAt: '', locked: false, lockedUntil: '', fails: 0 } }));
     const view = u.searchParams.get('view'); const id = u.searchParams.get('id');
@@ -1351,10 +1377,13 @@ export async function mockRoutes(page, opts = {}) {
       const out = id === 'L40' ? formsDoorHandler(acctFormStore, { action: 'form_get', ...(part === 'form' ? { id: u.searchParams.get('form') } : {}) }, { leadId: u.searchParams.get('biz') || 'L40' }) : formsDoorHandler(formStore, { action: 'form_get', ...(part === 'form' ? { id: u.searchParams.get('form') } : {}) });
       return r.fulfill({ ...json(out.body), status: out.status });
     }
+    /* The other parts of her app a preview reads: the open times, and her tasks and mine (view=tasks). */
+    if (view === 'portal' && part === 'times' && (id === 'L12' || id === 'L40')) return r.fulfill(json({ slots: PORTAL_TIMES() }));
+    if (view === 'tasks' && (id === 'L12' || id === 'L40')) { const t = id === 'L12' ? { tasks: PORTAL_TASKS } : acctTasks(u.searchParams.get('biz')); if (t) return r.fulfill(json(t)); }
     if (view === 'portal' && id === 'L12') return r.fulfill(json(PORTAL_RESOLVE));
-    if (view === 'portal' && id === 'L40') { const out = acctRead(u.searchParams.get('biz') || ''); if (out) return r.fulfill(json(out)); } // the portal builder: Sharon's account
-    const pl = leads.find(l => l._id === id && l.planner?.enabled);
-    if (view === 'planner' && pl) return r.fulfill(json(plannerPayload(pl, u.searchParams.get('month') || THIS_MONTH)));
+    if (view === 'portal' && id === 'L40') { const out = await acctRead(u.searchParams.get('biz') || ''); if (out) return r.fulfill(json(out)); } // the portal builder: Sharon's account
+    const pl = plannerLeadFor(leads.find(l => l._id === id), u.searchParams.get('biz') || '');
+    if (view === 'planner' && pl) return r.fulfill(json(plannerAnswer(pl, u.searchParams)));
     return r.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ error: 'not found' }) });
   });
   /* The client app (client app job): the code door, /api/app/:action. The session is the vz_client cookie, which in the audits
@@ -1417,7 +1446,7 @@ export async function mockRoutes(page, opts = {}) {
     return r.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ error: 'not found' }) });
   });
   /* Client portal: the public /api/portal door by the fixture token; the pin door answers the fixture PIN with an unlock and 401 otherwise. `?pin=1` on the page URL is the audit's way to the locked state. */
-  await page.route('**/api/portal**', async (r) => { const u = new URL(r.request().url()); const token = await appSession(r); if (!token) return r.fulfill(signInFirst()); const acct = token === PORTAL_ACCT_TOKEN; if (token !== PORTAL_TOKEN && !acct) return r.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ error: 'not found' }) }); if (r.request().method() === 'POST') { let body = {}; try { body = JSON.parse(r.request().postData() || '{}'); } catch { body = {}; } if (body.action === 'task_done') { if (!acct) return r.fulfill(json({ ok: true, done: !!body.done, doneAt: body.done ? new Date().toISOString() : '' })); const out = acctTick({ ...body, biz: u.searchParams.has('biz') ? u.searchParams.get('biz') : body.biz }); return r.fulfill({ ...json(out.body), status: out.status }); } if (acct && String(body.action || '').startsWith('share_')) { const f = (ACCT_BIZ.L41.forms || []).find(x => x.id === body.id && x.share); if (!f) return r.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ error: 'not found' }) }); if (body.action === 'share_view_pin') return r.fulfill(json({ ok: true, pin: shareTeam.pin })); if (body.action === 'share_pin_new') { shareTeam.pin = SHARE_TEAM_PIN; shareTeam.writes.push('pin_new'); return r.fulfill(json({ ok: true, pin: shareTeam.pin })); } if (body.action === 'share_toggle') { shareTeam.on = body.on === true; shareTeam.writes.push(shareTeam.on ? 'on' : 'off'); return r.fulfill(json({ ok: true, share: { on: shareTeam.on, link: f.share.link, pinRequired: true, shareable: true } })); } return r.fulfill({ status: 400, contentType: 'application/json', body: JSON.stringify({ error: 'bad action' }) }); } if (String(body.action || '').startsWith('form_')) { if (failing.has('forms')) return r.fulfill(fail()); const out = acct ? formsDoorHandler(acctFormStore, body, { leadId: u.searchParams.get('biz') || 'L40' }) : formsDoorHandler(formStore, body, { empty: empty.has('forms') || /[?&]empty=1/.test(page.url()) }); return r.fulfill({ ...json(out.body), status: out.status }); } if (body.action === 'approve') return r.fulfill(json({ ok: true, item: { id: body.id, status: body.decision, note: body.note || '' } })); if (body.action === 'push_on' || body.action === 'push_off') return r.fulfill(json({ ok: true, on: body.action === 'push_on', devices: body.action === 'push_on' ? 1 : 0 })); if (body.action === 'site_change') return r.fulfill(json({ ok: true, recent: [{ id: 'sc3', text: String(body.text || '').slice(0, 80), at: new Date().toISOString(), image: !!body.image, done: false }], line: "Got it. I'll take a look and let you know when it's live." })); if (body.action === 'reorder') return r.fulfill(json({ ok: true, summary: 'order', subtotalText: '$40', line: "Got it. I'll send you a payment link." })); if (body.action === 'task_add') { const title = String(body.title || '').trim(); if (!title) return r.fulfill({ status: 400, contentType: 'application/json', body: JSON.stringify({ error: 'Say what needs doing.' }) }); if (body.who !== 'me' && body.who !== 'rob') return r.fulfill({ status: 400, contentType: 'application/json', body: JSON.stringify({ error: 'Pick who is doing it.' }) }); return r.fulfill(json({ ok: true, task: { listId: 'fromclient', itemId: `ct${Date.now().toString(36)}`, text: title.slice(0, 120), who: body.who, done: false }, line: body.who === 'me' ? 'Added. It is on your list.' : 'Added. I will see it on my list.' })); } if (body.action === 'message') return r.fulfill(json({ ok: true })); if (body.action === 'review') return r.fulfill(json({ ok: true })); if (body.action === 'call_request') return PORTAL_TIMES().includes(body.start) ? r.fulfill(json({ ok: true, request: body.start })) : r.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ error: 'that time is not open' }) }); const pin = String(body.pin || ''); return pin === PORTAL_PIN ? r.fulfill(json({ unlock: '9999999999999.fixtureunlock' })) : r.fulfill({ status: 401, contentType: 'application/json', body: JSON.stringify({ error: 'That PIN is not it.' }) }); } if (u.searchParams.get('view') === 'times') return r.fulfill(json({ slots: PORTAL_TIMES() })); if (u.searchParams.get('view') === 'tasks') { const t = acct ? (acctRead(u.searchParams.get('biz') || '') || {}).tasks : PORTAL_TASKS; return r.fulfill(json({ tasks: t ? { showRob: true, ...t } : { mine: [], rob: [], showRob: true } })); } if (acct) { const out = acctRead(u.searchParams.get('biz') || ''); return out ? r.fulfill(json(out)) : r.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ error: 'not found' }) }); } const locked = page.url().includes('pin=1') && !u.searchParams.get('unlock'); return r.fulfill(json(locked ? PORTAL_PIN_RESOLVE : page.url().includes('paid=1') ? PORTAL_PAID_RESOLVE : (/[?&]empty=1/.test(page.url()) ? PORTAL_EMPTY_RESOLVE : PORTAL_RESOLVE))); });
+  await page.route('**/api/portal**', async (r) => { const u = new URL(r.request().url()); const token = await appSession(r); if (!token) return r.fulfill(signInFirst()); const acct = token === PORTAL_ACCT_TOKEN; if (token !== PORTAL_TOKEN && !acct) return r.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ error: 'not found' }) }); if (r.request().method() === 'POST') { let body = {}; try { body = JSON.parse(r.request().postData() || '{}'); } catch { body = {}; } if (body.action === 'task_done') { if (!acct) return r.fulfill(json({ ok: true, done: !!body.done, doneAt: body.done ? new Date().toISOString() : '' })); const out = acctTick({ ...body, biz: u.searchParams.has('biz') ? u.searchParams.get('biz') : body.biz }); return r.fulfill({ ...json(out.body), status: out.status }); } if (acct && String(body.action || '').startsWith('share_')) { const share = ACCT_SHARE[String(body.id || '')]; if (!share) return r.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ error: 'not found' }) }); if (body.action === 'share_view_pin') return r.fulfill(json({ ok: true, pin: shareTeam.pin })); if (body.action === 'share_pin_new') { shareTeam.pin = SHARE_TEAM_PIN; shareTeam.writes.push('pin_new'); return r.fulfill(json({ ok: true, pin: shareTeam.pin })); } if (body.action === 'share_toggle') { shareTeam.on = body.on === true; shareTeam.writes.push(shareTeam.on ? 'on' : 'off'); return r.fulfill(json({ ok: true, share: { on: shareTeam.on, link: share.link, pinRequired: true, shareable: true } })); } return r.fulfill({ status: 400, contentType: 'application/json', body: JSON.stringify({ error: 'bad action' }) }); } if (String(body.action || '').startsWith('form_')) { if (failing.has('forms')) return r.fulfill(fail()); const out = acct ? formsDoorHandler(acctFormStore, body, { leadId: u.searchParams.get('biz') || 'L40' }) : formsDoorHandler(formStore, body, { empty: empty.has('forms') || /[?&]empty=1/.test(page.url()) }); return r.fulfill({ ...json(out.body), status: out.status }); } if (body.action === 'approve') return r.fulfill(json({ ok: true, item: { id: body.id, status: body.decision, note: body.note || '' } })); if (body.action === 'push_on' || body.action === 'push_off') return r.fulfill(json({ ok: true, on: body.action === 'push_on', devices: body.action === 'push_on' ? 1 : 0 })); if (body.action === 'site_change') return r.fulfill(json({ ok: true, recent: [{ id: 'sc3', text: String(body.text || '').slice(0, 80), at: new Date().toISOString(), image: !!body.image, done: false }], line: "Got it. I'll take a look and let you know when it's live." })); if (body.action === 'reorder') return r.fulfill(json({ ok: true, summary: 'order', subtotalText: '$40', line: "Got it. I'll send you a payment link." })); if (body.action === 'task_add') { const title = String(body.title || '').trim(); if (!title) return r.fulfill({ status: 400, contentType: 'application/json', body: JSON.stringify({ error: 'Say what needs doing.' }) }); if (body.who !== 'me' && body.who !== 'rob') return r.fulfill({ status: 400, contentType: 'application/json', body: JSON.stringify({ error: 'Pick who is doing it.' }) }); return r.fulfill(json({ ok: true, task: { listId: 'fromclient', itemId: `ct${Date.now().toString(36)}`, text: title.slice(0, 120), who: body.who, done: false }, line: body.who === 'me' ? 'Added. It is on your list.' : 'Added. I will see it on my list.' })); } if (body.action === 'tour') return r.fulfill(json({ ok: true, finished: true })); if (body.action === 'message') return r.fulfill(json({ ok: true })); if (body.action === 'review') return r.fulfill(json({ ok: true })); if (body.action === 'call_request') return PORTAL_TIMES().includes(body.start) ? r.fulfill(json({ ok: true, request: body.start })) : r.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ error: 'that time is not open' }) }); const pin = String(body.pin || ''); return pin === PORTAL_PIN ? r.fulfill(json({ unlock: '9999999999999.fixtureunlock' })) : r.fulfill({ status: 401, contentType: 'application/json', body: JSON.stringify({ error: 'That PIN is not it.' }) }); } if (u.searchParams.get('view') === 'times') return r.fulfill(json({ slots: PORTAL_TIMES() })); if (u.searchParams.get('view') === 'tasks') { const t = acct ? acctTasks(u.searchParams.get('biz')) : { tasks: PORTAL_TASKS }; return t ? r.fulfill(json(t)) : r.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ error: 'not found' }) }); } if (acct) { const out = await acctRead(u.searchParams.get('biz') || ''); return out ? r.fulfill(json(out)) : r.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ error: 'not found' }) }); } const locked = page.url().includes('pin=1') && !u.searchParams.get('unlock'); return r.fulfill(json(locked ? PORTAL_PIN_RESOLVE : page.url().includes('paid=1') ? PORTAL_PAID_RESOLVE : (/[?&]empty=1/.test(page.url()) ? PORTAL_EMPTY_RESOLVE : PORTAL_RESOLVE))); });
   await page.route('**/api/review**', (r) => { const u = new URL(r.request().url()); const token = u.searchParams.get('token') || ''; if (token !== REVIEW_TOKEN) return r.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ error: 'not found' }) }); if (r.request().method() === 'POST') return r.fulfill(json({ ok: true })); return r.fulfill(json(REVIEW_RESOLVE)); });
   await page.route('**/api/admin/analytics**', (r) => { if (failing.has('analytics')) return r.fulfill(fail()); const range = new URL(r.request().url()).searchParams.get('range') || 'month'; return r.fulfill(json(empty.has('analytics') ? computeAnalytics([], [], { range }) : computeAnalytics(leads, projects, { range }))); });
   await page.route('**/api/admin/lists**', (r) => {
@@ -1535,17 +1564,20 @@ export async function mockRoutes(page, opts = {}) {
     /* Planner v2: Home with nothing waiting. The clear token reads L11's month with every post in review shown as approved, so the
        audits see the caught up state without a second planner client (and without changing L11's posts for the screens after it). */
     const CLEAR = 'plnrCLEARtoken0123456789abcd';
-    const lead = leads.find(l => l.planner?.enabled && (l.planner?.token === token || ((token === CLEAR || token === APP_CAROUSEL_TOKEN) && l._id === 'L11')));
+    let sent = {}; try { sent = JSON.parse(r.request().postData() || '{}') || {}; } catch { sent = {}; }
+    const home = leads.find(l => l.planner?.token === token || l.portal?.token === token || ((token === CLEAR || token === APP_CAROUSEL_TOKEN) && l._id === 'L11'));
+    const lead = plannerLeadFor(home, url.searchParams.get('biz') || sent.biz || '');
     if (!lead) return r.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ error: 'not found' }) });
     if (token === CLEAR || token === APP_CAROUSEL_TOKEN) {
       if (r.request().method() !== 'GET') return r.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ error: 'not found' }) });
-      const body = plannerPayload(lead, url.searchParams.get('month') || THIS_MONTH);
+      const body = plannerAnswer(lead, url.searchParams);
       const keep = (p) => token === APP_CAROUSEL_TOKEN && (p.slides || []).length > 1;
-      body.posts = body.posts.map(p => (p.status === 'review' && !keep(p) ? { ...p, status: 'approved' } : p));
+      const said = (list) => list.map(p => (p.status === 'review' && !keep(p) ? { ...p, status: 'approved' } : p));
+      Object.assign(body, { posts: said(body.posts), near: said(body.near), waiting: body.waiting.filter(keep) });
       return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
     }
     if (r.request().method() === 'POST') {
-      let body = {}; try { body = JSON.parse(r.request().postData() || '{}'); } catch { /* empty */ }
+      const body = sent;
       /* Planner v2, part 3: the alerts switches (booleans only) and this device, answered as the real door does. */
       if (body.action === 'alerts') {
         const a = body.alerts;
@@ -1578,8 +1610,7 @@ export async function mockRoutes(page, opts = {}) {
       p.decidedAt = new Date().toISOString();
       return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, status: p.status }) });
     }
-    const month = url.searchParams.get('month') || THIS_MONTH;
-    return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(plannerPayload(lead, month)) });
+    return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(plannerAnswer(lead, url.searchParams)) });
   });
   await page.route('**/api/showcase**', (r) => {
     const u = new URL(r.request().url());
@@ -1596,6 +1627,17 @@ export async function mockRoutes(page, opts = {}) {
   // (after `fontsDelay` ms) so first paint measurements are not bound to a 12 second timeout.
   await page.route('https://fonts.googleapis.com/**', async (r) => { if (opts.fontsDelay) await wait(opts.fontsDelay); return r.fulfill({ status: 200, contentType: 'text/css', body: '' }); });
   await page.route('https://fonts.gstatic.com/**', r => r.abort());
+  /* The design's sample clients, over the doors above: signed in as one of them, or Rob's preview of one, the real handlers answer. */
+  await page.route(/\/api\/(app\/|portal|planner|admin\/client-app)/, async (r) => {
+    const u = new URL(r.request().url()); const rob = u.pathname === '/api/admin/client-app';
+    const as = rob ? sampleOf(u.searchParams.get('id')) && 'rob' : SAMPLE_TOKENS[await appSession(r)];
+    if (!as || /\/share_/.test(u.pathname)) return r.fallback();
+    if (delay) await wait(delay);
+    const out = await sampleAnswer({ as, method: r.request().method(), path: u.pathname + u.search, body: r.request().postData() || '' });
+    if (u.pathname === '/api/app/signout') await page.context().clearCookies({ name: 'vz_client' }).catch(() => {});
+    return r.fulfill(out);
+  });
+  await page.route(/\/__(pics|files)\//, (r) => { const pic = samplePicture(new URL(r.request().url()).pathname); return pic ? r.fulfill({ status: 200, ...pic }) : r.fulfill({ status: 404, contentType: 'text/plain', body: 'not found' }); });
   // Registered last so they win over the broader submissions and call-leads routes above.
   await page.route('**/api/admin/submissions?deleted=1**', r => r.fulfill(json({ items: items.slice(0, 2).map(x => ({ ...x, deleted: true, deletedAt: NOW_ISO })) })));
   await page.route('**/api/admin/call-leads?deleted=1**', r => r.fulfill(json({ items: leads.slice(0, 2).map(x => ({ ...x, deleted: true, deletedAt: NOW_ISO })) })));

@@ -44,14 +44,14 @@ api/                       Vercel functions (10 total)
   submissions.js, push-key.js,
   showcase.js, planner.js  public endpoints, each its own file. showcase.js is the marketing site's only
                            connection to the CRM (published clients only, an exact field whitelist);
-                           planner.js is one client's own planner (posts, ads, suggestions), behind their planner token
+                           planner.js is one business's own posts, ads and ideas (Posts in the client's portal), behind the client's session
 docs/                      this file, COMPONENTS.md, TOKENS.md, RUNBOOK.md, QA-CHECKLIST.md, RELEASE-NOTES-3.0.md, MIGRATION-MAP.md
 public/                    favicon and app icons, site.webmanifest (public) and manifest.webmanifest (admin), og-image.png, brand/svg and brand/png (the logo pack, docs/LOGO-ROLLOUT.md), sw.js, fonts/ (latin woff2 subsets)
 reports/                   one build report per prompt
 scripts/                   layout-audit, feel-audit, a11y-audit, regression, render-profile, lighthouse, mock-server, audit-fixtures, audit-screens, fetch-fonts, hex-count, css-orphans, dates-test, migrate-mongo
 src/
   ui/                      the component kit (index.js exports everything and uiStyles); ErrorBoundary, motion, RecordSkeleton, useOnline
-  shell/                   AppShell, Sidebar (the Home list), TopBar, TabBar (four tabs and the +), QuickAdd, CommandBar (Search), NotificationsDrawer, BootFrame and bootFrame.js, appearance.js, ShellCrash, nav.js, notifications.js, shortcuts.js, install.js, storage.js, search.js
+  shell/                   AppShell, Sidebar (the Home list), TopBar, TabBar (four tabs and the +), QuickAdd, CommandBar (Search), NotificationsDrawer, BootFrame and bootFrame.js, bootCss.js and trimStyles.js (the build's), appearance.js, ShellCrash, nav.js, notifications.js, shortcuts.js, install.js, storage.js, search.js
   pages/                   one file per admin screen (each a lazy chunk) plus the marketing pages (lazy too)
   components/              shared lead and client components, LeadPicker, imports
   lib/                     pure logic: leads, calls, defaultLead, booked, projects, orders, reviews, events, exports, ics, socials, spreadsheet
@@ -63,8 +63,7 @@ src/
                            against /api/showcase, 60s in-memory cache, ClientCard/TestimonialCard,
                            capImageWidth), motion/ (Reveal, Stagger, Parallax, Counter,
                            SectionNumber, Marquee, docs/MARKETING-MOTION.md), useHead.js (the one
-                           per-page title/description/og:image helper), useTheme.js (the one
-                           light/dark read)
+                           per-page title/description/og:image helper)
 ```
 
 ## The CRM revamp, steps 1 to 7, in one place
@@ -147,9 +146,9 @@ scripts/qr-test.mjs.
 
 ## Client portal (client portal, prompt 1)
 
-One link per client, now the client app (below, "Client app"), opening an
-app of four tabs over the cards (src/clientapp/portal/, the portal revamp;
-docs/PORTAL-DESIGN.md, "The app"; the old src/pages/Portal.jsx is gone). Every card is a module in one
+One link per client, now the client app (below, "Client app"): the pages
+Home, Posts, Project, Money and Files over the cards (src/clientapp/portal/;
+docs/PORTAL-DESIGN.md, "The app"). Every card is a module in one
 registry, `src/shared/portalModules.js`, mirrored byte for byte in
 `api/_lib/portalModules.js` below PORTAL_MODULE_IDS: `{ id, title, order,
 sensitive, defaultState, auto, fields, resolve(client, projects, settings) }`.
@@ -163,8 +162,9 @@ mints the token, hashes the PIN and merges the rest. The public door is
 api/_routes/portal-public.js by rewrite on api/showcase.js (GET resolves
 the cards and counts a view hourly; POST pin answers a thirty day unlock
 behind five tries per fifteen minutes). The CRM side is the Portal
-workspace card and src/components/record/PortalSheet.jsx over
-src/lib/portal.js; my phone, email, Calendly link and hours are profile
+workspace card (with the walkthrough's line and Show it again,
+src/components/record/PortalTour.jsx) and
+src/components/record/PortalSheet.jsx over src/lib/portal.js; my phone, email, Calendly link and hours are profile
 fields on Settings. docs/PORTAL-DESIGN.md is the contract; the tests are
 scripts/portal-test.mjs, portal-guard-proof.mjs and portal-crm-test.mjs.
 Prompt 2 added the money and project modules: pay (the oldest open sent
@@ -180,28 +180,51 @@ when its email is sent (api/_lib/stripe.js createPaymentLink, stored as
 payUrl and paymentLinkId on the line); the webhook matches that link id
 first, then the amount, then the oldest open sent line with stripeMismatch
 written on it (scripts/stripe-pay-test.mjs). Prompt 3 folded the token
-pages in as cards (planner, concepts, review, their_reviews) linking to
-those pages with their own tokens and `?from=portal&c=<token>` for the
-back chip in src/components/ClientPageChrome.jsx, added meetings over
-api/_lib/calendly.js (the next call under the client's email, cached
-fifteen minutes per client in settings under rate:pcal) with a .ics from
+pages in as cards (planner, concepts, review, their_reviews). Concepts and
+the review link still open their own pages, with their own tokens and
+`?from=portal` for the back chip in src/components/ClientPageChrome.jsx; the
+planner card's url is `/posts`, a page of the portal with no token. It also
+added meetings over api/_lib/calendly.js (the next call under the client's
+email, cached fifteen minutes per client in settings under rate:pcal) with a .ics from
 src/lib/portalIcs.js, and approvals (portal.approvals on the lead, the
 approve door on /api/portal with its task and push). The route hands
 resolve a fourth argument, ctx, with the client's posts, concept sets,
-today's key and the cached meeting; the home order is each module's order.
+today's key and the cached meeting; cards are in each module's order.
 
 ## Client app (client app job)
 
 Every client has one app at `https://app.visualizeclients.com`: one
 manifest (public/app.webmanifest, standalone, start_url /), one Home Screen
-icon, one sign in. "Panel" is the portal and the planner behind it. The
+icon, one sign in. "Panel" is the portal, with Posts as one of its pages. The
 app host serves only src/clientapp/ (its own lazy chunk; `IS_APP_HOST` in
 src/lib/adminPaths.js, /app on localhost): `/` is the panel when signed in
-(the portal's cards, or the planner for a planner only client) else Sign
-in; `/c/:token` and `/planner/:token` are setup links that only open the
-code door; `/planner` is the signed in client's planner; `/settings` holds
-the pings line, the code line and Sign out. Old visualizestudio.org /c/ and
-/planner/ links redirect there (vercel.json, not permanent).
+(the portal, or the old planner page for a client with a planner and no
+portal) else Sign in; `/c/:token` and `/planner/:token` are setup links that
+only open the code door. Every path of the portal is one row in
+src/clientapp/portal/routes.js, plain or under `/b/:biz`. `/planner` and its
+old queries (?review=1, ?post=, ?tab=ideas) land on the matching Posts path
+(`postsPathFor`, src/clientapp/oldLinks.js), after the code when they are
+signed out. Old visualizestudio.org /c/ and /planner/ links redirect there
+(vercel.json, not permanent).
+
+Opening it is src/clientapp/open.js. index.html asks /api/app/me and
+/api/portal before the app's code is here and `readOnce` hands each answer out
+once, so there is one wait (`useWait`: nothing for half a second, the page's
+skeleton, slow at five seconds, Try again at fifteen). The first markup and its
+CSS are src/clientapp/appBoot.js, the same on every host. The frame
+(localStorage `vz_app_frame`: names, initials, colours, the menu's words) is all
+the phone keeps of them; `forget()` (memory.js) clears it with every answer in
+memory on Sign out, on a 401 and when the person changes. The welcome over Home
+is the `welcome` object there and the CSS animation `vz-up`; the first one of
+all is src/clientapp/portal/FirstTime.jsx. Rob's preview plays any of them with
+`?play=` on the iframe's own address (PreviewFrame.jsx, `cleanPlay`).
+
+The walkthrough on the client's side is src/clientapp/tour/: practice.js is the
+one store and the one reducer, pure, and `answerPractice` is the first line of
+both doors out of the browser (the portal's `post`, the planner's `write`), so
+nothing practised is written, pushed or counted; useTour.js runs it and saves
+each step once through the door's `tour` action, which keeps it on the home lead
+(`portal.tour`, api/_lib/portalTour.js); Tour.jsx and TourEnd.jsx draw it.
 
 The client sets their own four digit code from the setup link Rob sends.
 It is stored on the lead as `portal.code { hash, salt, setAt, version,
@@ -224,12 +247,20 @@ The data doors (/api/portal, /api/planner, every push and alert action)
 take the lead from that cookie through `sessionLead`, which checks the
 signature with no database and then the stored version; with no session
 they answer 401 `{ error: 'sign in' }`, and a token on its own reads
-nothing. A signed in session counts as unlocked for the sensitive cards
+nothing. A `biz` in the request picks one of the account's shown businesses
+through `accountLead`, on the planner's door as on the portal's. Every write
+of a record's task lists from a client's door goes through `writeLists`
+(api/_lib/listWrite.js): it is written over exactly the lists it was made
+from, takes another turn when they moved, and answers 503 "That did not save.
+Try again." when it never got one, so a task that lands in between is never
+lost. A signed in
+session counts as unlocked for the sensitive cards
 (portal.pin stays on the record, unasked). Reset code (the portal sheet's
 Their code, POST /api/admin/client-app) clears the code, unlocks it and
-bumps the version, which signs out every device. Rob's read only previews
-are /preview/portal/:id and /preview/planner/:id on the admin host
-(src/clientapp/Preview.jsx), drawing GET /api/admin/client-app?view=&id=,
+bumps the version, which signs out every device, and forgets this client's
+phones, so none of them is pushed until it is turned on again. Rob's read only previews
+are /preview/portal/:id on the admin host, and /preview/planner/:id, which is
+the same preview opened on Posts (src/clientapp/Preview.jsx), drawing GET /api/admin/client-app?view=&id=,
 which calls the doors' own reads (portalRead, plannerRead) with preview on,
 so nothing is stamped and no client cookie is made. Every client URL is
 built from CLIENT_APP_BASE and PUBLIC_SITE in portalModules (and its
@@ -240,24 +271,25 @@ handlers), client-app-guard-proof.mjs (18 cuts) and client-app-ui-test.mjs
 (the screens in a browser); scripts/client-signin.mjs signs a test client in
 through the real door.
 
-## The client planner (Planner v2, then Planner Less Clutter)
+## Posts, the client's planner (Planner v2, then portal next)
 
-The planner a client opens in the client app (/planner, src/pages/Planner.jsx over src/components/planner/) wears the CRM's type
-(`data-v-type="crm"`). The glass pill holds three labelled tabs, Home, Review (a red count of the posts waiting) and Calendar, and the
-round red + beside it opens Suggest an idea (IdeaSheet: one box, Add photos, Post or Video; the same `suggest` write). Home is the
-greeting, one line (n posts need your yes, about m minutes; or You're all set for this week), one red Review n posts, Ready to post
-(approved posts from today, `readyToPost`), This week's seven days with red and green dots (`dayTone`) and one From Rob line; its gear
-opens Settings (Alerts.jsx: Tell me when, the three alerts switches and push on this device; Add to Home Screen; Your ideas; Text Rob).
-Review is focused (the X, i of n, a progress line) and shows only the post; Ask for a change is four rows (the picture names the slide
-on view) and one optional line, the same request-change body. Once an approve answers ok, the Approved screen (ApprovedCard in
-Review.jsx) says how it goes out (the day and time in words, the reminder line when the today alert is on), Caption and Hashtags each
-with Copy, Save n (`saveMany` beside `saveMedia`) and Next post; an ad gets its date row and Next only. All caught up sums the answers
-and lists what goes out this week. Calendar is the month, a dots line, Posts and Ads, and flat rows (This week, Coming up, Earlier this
-month); the month grid and the feed are views in its more menu. The post page leads with the thumbnail and when it goes out in green,
-an approved post's four numbered steps first (the last is Tell Rob it's up, the posted write). Old links land on the screen they
-became (?tab=plan, posts and calendar on Calendar; ?tab=ads on its Ads segment; ?tab=ideas and ?ideas=1 on Your ideas; ?review=1 on
-Review). Rob's preview draws the same screens with no write control: no +, no gear, Review with a quiet line in place of the bar and a
-link to an Approved screen with no Save. Nothing here changed /api/planner, its whitelist or the client's writes.
+What Rob plans on the month board is **Posts** to the client: a page of their portal, second in the menu, not an app of its own. The
+paths are /posts, /posts/review, /posts/<post id> and /posts/ideas, plain or under /b/:biz. It shows when that business's planner is on,
+has its token and is not switched off on its portal, and it uses none of the four tabs a layout can have. src/clientapp/posts/index.jsx
+is the page, usePosts.js its one read and its writes, and the screens under it are the planner's own (src/components/planner/: Review
+with ApprovedCard, Calendar, PostPage, Ideas), drawn in the portal's shell: its bar, menu, toasts and Back. The planner's own top bar,
+tabs, gear and + never draw there. The logic stays in src/lib/plannerView.js. In order the page is: Review n posts (filled, only when
+posts wait), Ready to post, This week, Suggest an idea, Your ideas, then the calendar card (Posts and Ads; List, Month and Feed in its
+menu). Review, a post and Your ideas are focused, and Back returns to Posts, or to Home when Home opened them.
+
+Review is the X, i of n and the post alone; Ask for a change is four rows and one optional line, the same request-change body. Once an
+approve answers ok, the Approved screen says how it goes out, with Caption and Hashtags to copy, Save n (`saveMany` beside `saveMedia`)
+and Next post. A post's page leads with the picture and when it goes out; an approved post's four steps come first and the last is Tell
+Rob it's up, the posted write. The three alert switches live on You, Alerts (src/clientapp/portal/screens/Alerts.jsx), once per
+business that has posts, and still write through the planner's door.
+
+A client with a planner and no portal keeps the old page at /planner (src/pages/Planner.jsx, three tabs of its own) until Rob turns the
+portal on; the planner's setup on the record says so. Old links and pushes already on a phone land on the matching Posts screen.
 
 ## Client docs (docs job)
 
@@ -389,7 +421,7 @@ Every admin endpoint follows GET, POST, PATCH { id, set } with a sanitize() whit
 | /api/concepts | Rewritten to /api/showcase?r=concepts, so it rides on the showcase function (api/_routes/concepts-public.js). GET (?token) is exactly { client: { displayName }, set: { title, round, intro, status, approvedDirectionId, approvalMode, allowPass, submittedAt }, directions: [{ id, name, rationale, needsDecision, decision (a Review each set's saved answer { status, note, decidedAt }, else null), items: [{ id, kind, image, caption }] }], feedback: [{ at, directionId, action, name }] }, never a feedback note (a review answer's own note comes back to the one holding the link, so they can leave and return); the first view moves sent to viewed and lastViewedAt is stamped at most hourly. POST (?token) { action: approve, change or note, directionId, note, name }: approve only from sent, viewed or changes; change needs a note and several may land before an approval; note appends only. A Review each set (approvalMode review) answers per direction instead: decide { directionId, status approved | changes | pass, note } saves that direction's answer (overwrites; changes needs a note; pass needs allowPass; a For reference direction takes none; notes are cut at 1,000 characters and stripped of HTML tags), submit locks the set once every direction that needs an answer has one (submissions[] gets a copy, status approved or changes, one feedback entry, one task Review concept answers on the client unless an open one exists, one push); approve and change on a review set, and decide and submit on a pick set, are 409. No token, a malformed, unknown, draft, archived or deleted one, and a directionId from another set (checked inside the query) all answer the same 404 { error: 'not found' }; 30 actions per token per hour under `rate:concepts:<sha256(token)>`, reads never limited; every response is `Cache-Control: no-store`. The page has a full screen stage (src/components/ConceptsStage.jsx over src/components/conceptsParts.jsx) that answers through the same decide, approve, change and submit actions, so there is no endpoint change. Tests: scripts/concepts-endpoint-test.mjs, scripts/concepts-review-test.mjs (37 checks, shared with security-test section 4c), scripts/concepts-guard-proof.mjs (each guard cut out, its check must fail) | The client's concepts link (src/pages/Concepts.jsx: sections that each reveal as one unit, no scenes; standalone) |
 | /api/review | Rewritten to /api/showcase?r=review, the same ride (api/_routes/review-public.js). GET (?token) is exactly { business, firstName, logoUrl, brandHex, googleReviewUrl } and counts a view once an hour per token (rate:rview); POST stores one pending testimonial on the record (rating 1 to 5, text 20 to 800 with HTML stripped, name, role, business, consent a real boolean, the honeypot answered quietly), one per ten minutes and five a day per token (rate:rsub10, rate:rsubday), then a push and a Next up task. No token, a malformed, unknown or regenerated one and a deleted record are the same 404. | ReviewLink |
 | /api/portal | Rewritten to /api/showcase?r=portal, the same ride (api/_routes/portal-public.js). GET (?token[&unlock]) is exactly { client: { firstName, business, logoUrl, brandHex }, cards, pinned, unlocked } with every card stripped to its module's fields, and counts a view once an hour (rate:pview). POST { action: 'pin', pin } checks the PIN, five tries per fifteen minutes (rate:ppin), and answers { unlock }. Dead, malformed or missing token: the shared 404. |
-| /api/planner | GET (?token, ?month) reads one client's month: `{ client, month, posts, suggestions, back }`, client exactly displayName, welcome, postsPerMonth, logoUrl (the showcase logo through safeUrl), firstName (the first word of askFor, never the business) and alerts ({ review, today, ideas }, booleans, on unless the client turned one off), each post exactly id, kind, date, time, platforms, format, hashtags, imageUrl, caption, status, note, clientNote, allowDownload, video (or null), ad (or null; budget only when showBudget, results only when any is entered, never anything else), postedAt, postedBy, changeReason and previous (the newest version only, { imageUrl, caption, note }, or null), each suggestion id, kind, subject, goal, status, note (only when declined), createdAt, seen (from seenAt) and made (its post is approved, posted, live or finished, read from this lead's own posts). POST (?token) { postId, action: approve or request-change, note, reason } on a post or an ad (reason one of photo, words, date, other, kept as changeReason, anything else dropped), { postId, action: posted } on an approved post of kind post only (status posted, postedAt, postedBy client, a push to Rob in category client that names the day and never the caption; anything else is the same 404), every decision stamping decidedAt, { action: push_on, subscription } and { action: push_off, endpoint } for this device (api/_lib/clientDevices.js, the portal's own toggle: role client, ten a day per token under rate:plpsh, the count on planner.pushDevices), { action: alerts, alerts: { review, today, ideas } } (booleans only; any other key or value is a 400 and nothing is written), and { action: suggest, kind, subject, goal, details, preferredDate, link, photos } (one every 20 seconds and 15 a day per token, two limiter keys; photos only https URLs on our Cloudinary cloud, at most 3; the link through safeUrl; it writes the suggestion, a New idea task on the client's Ideas checklist and a push unless Settings turned Client ideas off) are the only writes a client can make. No token, an unknown token, a disabled planner, and a post belonging to someone else all answer the same 404 { error: 'not found' }; 30 actions per token per hour, counted in settings under `rate:planner:<sha256(token)>`; every response is `Cache-Control: no-store` | The client's own planner link (built in planner prompt 2) |
+| /api/planner | The lead is the session's (the vz_client cookie), or the business `biz` names on that account through `accountLead`, on GET and POST alike. GET (?month, ?biz, ?post) reads that business's month: `{ client, month, posts, waiting, near, suggestions, back }` (waiting: every post in review in any month; near: from this week through 45 days on, both through the posts whitelist), client exactly displayName, welcome, postsPerMonth, logoUrl (the showcase logo through safeUrl), firstName (the first word of askFor, never the business) and alerts ({ review, today, ideas }, booleans, on unless the client turned one off), each post exactly id, kind, date, time, platforms, format, hashtags, imageUrl, caption, status, note, clientNote, allowDownload, video (or null), ad (or null; budget only when showBudget, results only when any is entered, never anything else), postedAt, postedBy, changeReason and previous (the newest version only, { imageUrl, caption, note }, or null), each suggestion id, kind, subject, goal, status, note (only when declined), createdAt, seen (from seenAt) and made (its post is approved, posted, live or finished, read from this lead's own posts). POST { postId, action: approve or request-change, note, reason, biz } on a post or an ad (reason one of photo, words, date, other, kept as changeReason, anything else dropped), { postId, action: posted } on an approved post of kind post only (status posted, postedAt, postedBy client, a push to Rob in category client that names the day and never the caption; anything else is the same 404), every decision stamping decidedAt, { action: push_on, subscription } and { action: push_off, endpoint } for this device (api/_lib/clientDevices.js, the portal's own toggle: role client, always the account's home lead, ten a day per token under rate:plpsh, the count on planner.pushDevices), { action: alerts, alerts: { review, today, ideas } } (booleans only; any other key or value is a 400 and nothing is written), and { action: suggest, kind, subject, goal, details, preferredDate, link, photos } (one every 20 seconds and 15 a day per token, two limiter keys; photos only https URLs on our Cloudinary cloud, at most 3; the link through safeUrl; it writes the suggestion, a New idea task on the client's Ideas checklist and a push unless Settings turned Client ideas off) are the only writes a client can make. No session is 401 { error: 'sign in' } and a token on its own reads nothing; a planner that is off, a business that is hidden or not theirs, and a post belonging to someone else all answer the same 404 { error: 'not found' }; 30 actions an hour per business, counted in settings under `rate:planner:<sha256(that business's planner token)>`; every response is `Cache-Control: no-store` | Posts in the client's portal (src/clientapp/posts/usePosts.js), and the old page for a client with no portal |
 | /api/submissions | POST (public: start, contact, review, shop-order; shop orders also create an orders document). A review carries { name, business, rating 1-5, text, email (optional), slug } and is rate limited to 3 an hour per sender (every other type to 10), counted in settings under `rate:review:<sha256(ip)>` and `rate:form:<sha256(ip)>`; `fields` is normalised to a flat map of 40 string values; a filled `company` field is the honeypot and is answered 200 and dropped | Start.jsx, Review.jsx (the shop that used to post shop-order submissions was removed in Site Prompt 6; the endpoint and the parser stay for old submissions and for orders entered by hand) |
 | /api/stripe/webhook | POST (Stripe signature) | Stripe |
 | /api/cron/reminders (every minute: reminders, meetings, sweeps and the gated morning digest), /api/cron/daily (06:00 UTC) | GET (CRON_SECRET) | Vercel cron |
@@ -468,24 +500,27 @@ Rob sends a client a form; what comes back is either a list of changes (each one
 
 **Change mode**: one request per repeat group, each one task on the lead's Requests checklist through addTask, in the same lead write; a round on the newest active project (revisions.used + 1 and a log line) when the form counts as one; past the included rounds it still takes it, logged `extra: true` for Rob. A request and its task move together both ways: Done in the CRM is completePatch through the lead patch helper and the lead PATCH marks the request (`syncRequestsFromTasks`); the route's own Done finishes the task. Need more info pushes the client once, with no text; their reply moves it to Working on it and pushes Rob once, with no text. **Collect mode** never makes a request and never uses a round: the answers, one task Read {form} answers, one push. The portal's Ask for a change keeps its task and adds a one change row (`portalChangeRow`). **The due reminder** is `formDueTick` in the reminders cron: the day before, from 9:00 New York, once per form (`dueRemindedAt`).
 
-**Screens**: the record's Forms section (src/components/forms/BuilderSection.jsx) with the Open requests card; the builder at /clients/:id/forms/new and /clients/:id/forms/:formId (src/pages/AdminFormBuilder.jsx; /clients/:id/forms itself is the record, `formsRedirect` in backTree.js); Requests at /clients/:id/requests and /requests (src/components/forms/RequestsScreen.jsx, Copy as prompt in src/lib/formPrompt.js); Rob's preview at /preview/forms/:id; the client's Home card, the form screen at /forms/:id and Your requests in the Project tab (src/clientapp/forms/). forms-test, forms-ui-test and forms-guard-proof hold it.
+**Screens**: the record's Forms section (src/components/forms/BuilderSection.jsx) with the Open requests card; the builder at /clients/:id/forms/new and /clients/:id/forms/:formId (src/pages/AdminFormBuilder.jsx; /clients/:id/forms itself is the record, `formsRedirect` in backTree.js); Requests at /clients/:id/requests and /requests (src/components/forms/RequestsScreen.jsx, Copy as prompt in src/lib/formPrompt.js); Rob's preview at /preview/forms/:id; the client's row in Needs you ("5 of 12 answered"), the form screen at /forms/:id, and Your requests and Your answers on Project (src/clientapp/forms/). forms-test, forms-ui-test and forms-guard-proof hold it.
 
 ## Portal asks (portal asks job)
 
 The client asks, tasks and progress layer on the portal, and Rob's Responses page. Contracts in
 docs/PORTAL-ASKS-DECISIONS.md; the form side in docs/FORMS-CONTRACT.md ("Asks, autosave, Send changes and Responses").
 
-- Asks are forms with `kind: 'ask'` (api/_routes/forms.js `?a=ask`), shown first on her Home (src/clientapp/portal/AskCard.jsx).
+- Asks are forms with `kind: 'ask'` (api/_routes/forms.js `?a=ask`), each a row in Needs you that opens
+  its own screen (/ask/:id, src/clientapp/portal/screens/Ask.jsx over AskCard.jsx). Home shows one only as the next thing.
 - Forms save themselves (src/clientapp/forms/FormScreen.jsx over src/lib/useAutoSave.js); `pfsave` 240 an hour.
 - Tasks: `task_add` on the door (api/_routes/portal-public.js): plain title 1 to 120, who me or rob, `ptaskadd` 30 a day,
   the business's own lead through accountLead, the list `fromclient` named "From <first name>", made once through addTask;
   hers `client: true`, one for Rob `share: true` with `addedBy: 'client'` (kept by normalizeChecklists, mirrored) and a push
-  with no text. Her Tasks screen (/tasks, src/clientapp/portal/Tasks.jsx) reads `?view=tasks` (her door) or `view=tasks`
+  with no text. Your tasks, under the list on Needs you (/needs, and the old
+  /tasks lands there; src/clientapp/portal/Tasks.jsx), reads `?view=tasks` (her door) or `view=tasks`
   (Rob's preview, api/_routes/client-app.js): `tasksOf` with the tasks block's `hideRob` ("Show my tasks to them") applied.
   The GET answer keeps its exact keys.
 - The progress card's stages carry `line` (the project's `stageNotes`, set from the record's Project section, else
   `STAGE_NOTES`) and `at` (only `createdAt` for the first stage and `deliveredAt` for delivered). The review card carries
-  `google` (settings.profile.googleReviewUrl, https) and leads her Home on delivery (src/clientapp/portal/ReviewAsk.jsx).
+  `google` (settings.profile.googleReviewUrl, https); once delivered it is the last row in Needs you and opens /review
+  (src/clientapp/portal/screens/Review.jsx over ReviewAsk.jsx), which is also under You.
 - The portal's sidebar collapses to a 72px rail on a computer, kept in localStorage `vz-portal-side` (src/lib/portalApp.js).
 - Responses: /clients/:id/responses (src/pages/AdminResponses.jsx over src/lib/responses.js), from the record's Forms section.
 
@@ -497,9 +532,9 @@ One client, one app and one code, a portal per business. The product rules are d
 
 **Data** (additive, $set only): on each lead `portal.layout` and `portal.look { short, initials, color, status }`; on the home lead (the one holding the code) `portal.main { greet, intro, layout }` and `portal.businesses [leadId]`, home first; on a linked lead `portal.homeId` (a string) and `portal.shown` (a boolean); `settings.portal.templates[] { id, name, kind main | business, layout }`; on a checklist item `share: true` (one of Rob's tasks shown read only; src/shared/taskRules.js and its mirror).
 
-**Rob's route** is the call-leads PATCH `{ action: 'portal', op }` behind route() (`portalBuilder` in api/_lib/portalAccount.js): save (layout, look, main, each through its sanitizer), reset, link (an existing lead, or a new one from a name and business; refused for a lead with its own code, one linked elsewhere, or a third level), unlink, shown, order and templates; GET `?portalTemplates=1` reads the templates. A homeId from anywhere else is dropped by the lead sanitize.
+**Rob's route** is the call-leads PATCH `{ action: 'portal', op }` behind route() (`portalBuilder` in api/_lib/portalAccount.js): save (layout, look, main, each through its sanitizer), reset, link (an existing lead, or a new one from a name and business; refused for a lead with its own code, one linked elsewhere, or a third level), unlink, shown, order, templates and tour_reset (Show it again: clears `portal.tour`, home leads only); GET `?portalTemplates=1` reads the templates. A homeId from anywhere else is dropped by the lead sanitize.
 
-**The client's door**: every portal read and action on api/_routes/portal-public.js takes an optional `biz` (the query first, then the body), resolved by `accountLead(db, home, biz)` and nothing else; a business that is hidden, not this home's, or malformed is the one 404. GET with no biz and two or more shown businesses answers `{ account: { greet, intro, businesses: [{ id, look, needsCount }], needs }, main }` (`accountRead`); with one business it is today's read. `needs` is each shown business's needs_you items with its look, the most urgent first. `task_done` flips done and doneAt on a `client: true` item through completePatch and pushes Rob. A linked lead's token never opens the app (app-public.js); its form links use the home's setup link and the /b/:id/forms path (`formSendLink`).
+**The client's door**: every portal read and action on api/_routes/portal-public.js takes an optional `biz` (the query first, then the body), resolved by `accountLead(db, home, biz)` and nothing else; a business that is hidden, not this home's, or malformed is the one 404. GET with no biz and two or more shown businesses answers `{ account: { greet, intro, businesses: [{ id, look, needsCount }], needs }, main }` (`accountRead`); with one business it is today's read. `needs` is what each shown business needs from them (payments, forms, asks, approvals, tasks for them, posts as one item a business, the review ask), each with its look, in the one order there is: `orderNeeds` (src/shared/portalNeeds.js, mirrored byte for byte in api/_lib/portalNeeds.js), late first, then the soonest due, then posts and approvals, then the rest, the review ask last. A call is never in it. `tour { step }`, `{ finish: true }` or `{ skip: true }` is the walkthrough's memory: `portal.tour` on the home lead, once an account, `$set` only (src/shared/portalTour.js and its mirror), and the answer carries `tour` only while it is unfinished; Rob's Show it again is the op `tour_reset`, the one `$unset`. `task_done` flips done and doneAt on a `client: true` item through completePatch and pushes Rob. A linked lead's token never opens the app (app-public.js); its form links use the home's setup link and the /b/:id/forms path (`formSendLink`).
 
 **Screens**: the client app's Main portal and business portals (src/clientapp/portal/blocks.jsx, PortalApp, ClientApp's /b/:biz); the builder at /clients/:id/portal (src/pages/AdminPortalBuilder.jsx over src/lib/portalBuilder.js; the swatches are `PORTAL_SWATCHES` in the token block); the preview at /preview/portal/:id/b/:biz. portal-blocks-test, portal-test (the pb- cases), security-test 4g, portal-builder-guard-proof and portal-builder-ui-test hold it.
 
@@ -558,12 +593,12 @@ dialog, the builder's panes), and sharon-walk (her account's shape on the real h
 - concept_packs: title, leadId, industryKey, kind, prompts[]{id,label,text}, images[]{id,label,link}, tags[], notes, usedFor[], lastUsedAt, archived, createdAt, updatedAt. Retired as a UI (docs/CONCEPTS-AUDIT.md); the collection and its sanitize() stay.
 - lists: a dial list. name (80), target (1 to 500), window (any | morning | midday | afternoon | evening), leadIds[] (up to 500 lead ids, in call order), status (open | done), system (true only on Callbacks due), scheduledFor (YYYY-MM-DD, set by Roll into tomorrow), createdAt, updatedAt. Whitelist: api/_routes/lists.js sanitize(). A lead's listId (64) names the one open list it is on; AdminApp's list ops keep the two sides in step, the daily cron and the route's GET keep the system list current (api/_lib/lists.js).
 - concept_sets: one presentation sent to a client. leadId, title (120), round (1 up), intro (600), status (draft | sent | viewed | approved | changes | archived), token (minted server side, base64url of 24 random bytes, never accepted from a request; regenerate: true revokes), tokenCreatedAt, lastViewedAt (stamped at most hourly by the public read), sentAt, directions[]{id,name (80),rationale (600),items[]{id,kind (logo | board | mockup | social | web | print | other),image (safeUrl),caption (200),order},order} (1 to 6 directions, up to 12 items each), feedback[]{id,at,directionId or null,action (approve | change | note),note (1000),name (80)} (appended only by the public endpoint), approvedDirectionId, approvedAt, projectId (optional, a revision round's project), approvalMode (pick | review; absent reads as pick), allowPass (Not this one, review only), per direction needsDecision (false is For reference) and decision { status approved | changes | pass, note (1000), decidedAt } (the client's, written only by the public endpoint, kept across an editor save by id), submittedAt (set when a review set is sent and locks it until reopenedAt), submissions[]{id,at,name,status,answers[]{directionId,name,status,note,decidedAt}} (history, newest 20, appended by submit), archived, deleted, createdAt, updatedAt. Whitelist: api/_routes/concept-sets.js sanitize(). Enums: CONCEPT_SET_STATUSES, CONCEPT_ITEM_KINDS, CONCEPT_FEEDBACK_ACTIONS in src/shared/semantics.js, ids mirrored in api/_semantics.js.
-- stripe_events: id (unique), type, amount, currency, customerEmail, customerName, customerPhone, description, subscriptionId, paymentLinkId, at, matchedLeadId, ledgerId, raw (trimmed), receivedAt, reconciledAt.
+- stripe_events: id (unique), type, amount, currency, customerEmail, customerName, customerPhone, description, subscriptionId, paymentLinkId, paymentIntentId (the payment: every event with the same one is the same payment and makes one ledger entry), at, matchedLeadId, ledgerId, raw (trimmed), receivedAt, reconciledAt.
 - posts: one scheduled social post. leadId (call_leads _id), month "YYYY-MM", date "YYYY-MM-DD", time "HH:MM", platforms (array of 1 to 4 platform ids, deduped, order preserved), platform (the pre-array single id, still accepted and still written as platforms[0] for one release), format (portrait or story, missing reads as portrait), imageUrl, caption (2200), hashtags (500, normalised to single spaced tokens each with one leading #, deduped), status (making, review, approved, posted), note (Rob's, 500), clientNote (the client's, 500), clientNoteAt, approvedAt, postedAt, order, archived, deleted, deletedAt, createdAt, updatedAt. Whitelist: api/_routes/posts.js sanitize(). month, date and time are matched against their formats, so a malformed value stores as empty rather than as junk. Reads go through src/lib/posts.js (platformsOf, formatOf, hashtagsOf, missingForReview): nothing reads post.platform directly. A post can only go out for approval when it has what its format needs, an image for a story and an image, a caption and hashtags for a portrait post.
 - posts.slides (carousel job, docs/CAROUSEL-PROMPT.md): a post of kind post and format portrait may hold `slides: [{ url, alt }]`, 1 to 20 in order (each url through safeUrl(v, 600), alt 200, more than 20 a 400, never written on an ad, a story or a video), and the server sets imageUrl to slides[0].url on every write so the cover is what pushes, emails and thumbnails read; every display read goes through `slidesOf(post)` (src/shared/slides.js, mirrored byte for byte in api/_lib/slides.js), a version keeps the old slides, send-review needs a slide or a video, /api/planner sends slides, the editor's strip is src/components/SlideStrip.jsx over src/lib/carousel.js, the client's carousel is `Carousel` in src/components/planner/parts.jsx (scroll snap, no library), Save N to photos is `saveMany` in src/lib/share.js, and carousel-test, carousel-ui-test and carousel-guard-proof hold it.
 - call_leads.planner (additive, off until Rob turns it on): { enabled, token (32 chars, base64url, server side only), tokenCreatedAt, lastViewedAt, postsPerMonth (8), welcome (300), hashtagSets (Planner v2: at most ten { id, name (40), tags (500, normalised) }), and, written only by the public door and api/_lib/plannerPush.js: alerts { review, today, ideas }, pushDevices, pushAt, pushSeen (rev:<postId> and idea:<suggestionId>, 200 kept), todayPushedOn (the New York day Post today last ran), approvedMonths (the months Rob was told were all approved, 24 kept) }. sanitize() accepts enabled, postsPerMonth, welcome, sentAt, sentVia and hashtagSets and nothing else (hashtagSets is carried forward when a save does not name it); the PATCH handler carries the token forward and mints a new one only on the first planner record or on { planner: { regenerate: true } }, which is the revoke. A client with no planner object behaves as disabled.
 - settings documents by _id: rate:planner:<sha256(token)>, rate:review:<sha256(ip)>, rate:form:<sha256(ip)>, rate:login:<sha256(ip)> {hits[], createdAt, updatedAt} (the four rolling window limiters, api/_lib/limit.js; the key is always a hash, never the token or the address; none of them are in the backup), prefs {pushEnabled, emailEnabled}, dashboard {dailyCallTarget, dashboardLayout}, notifications {readIds, lastSeenAt, snoozedUntil, sentReminderKeys, reminders{meetings,callbacks,bills,reviews}}, profile {name, businessHours{start,end}, theme, reduceMotion}, health {enrichment, scraper, crons, stripe, lastBackupAt}, client-log {items[]{kind,message,stack,url,at,ua,receivedAt}, capped at 500, not in the backup}.
-- suggestions: a client's idea from their planner (the Ideas tab). leadId, kind (post | ad | video), subject (120), goal (calls | offer | work | slow | other), details (1000), preferredDate (YYYY-MM-DD), link (safeUrl), photos[] (up to 3 https URLs on our Cloudinary cloud), status (new | planned | declined), postId (the post made from it), note (Rob's, 500, read by the client when declined), seenAt, createdAt, updatedAt. Written only by /api/planner's suggest action; answered through /api/admin/suggestions.
+- suggestions: a client's idea (Posts, Suggest an idea). leadId, kind (post | ad | video), subject (120), goal (calls | offer | work | slow | other), details (1000), preferredDate (YYYY-MM-DD), link (safeUrl), photos[] (up to 3 https URLs on our Cloudinary cloud), status (new | planned | declined), postId (the post made from it), note (Rob's, 500, read by the client when declined), seenAt, createdAt, updatedAt. Written only by /api/planner's suggest action; answered through /api/admin/suggestions.
 - stripe_events also carries processedAt (Prompt 15): the row is inserted as a claim before the ledger write.
 - email_log (the email system): one document per email drafted, queued, sent, failed or kept in test mode: recordId, projectId, invoiceId, templateId, class, to[], cc[], subject, text, html (capped), status draft | queued | sent | failed | test, sendAt, providerId, error, auto (a rule wrote or sent it), toSelf (a test to Rob, never a send to the client), createdAt, sentAt; indexed on recordId and on status with createdAt. settings `emails` holds the sender, signatureName, calendlyLink, invoiceTerms by kind, invoiceCounter (INV-0001 and up, stepped atomically on the first real send of an invoice), automation { [templateId]: off | draft | send } and templates { [templateId]: the override }. A lead carries emailToken (minted on the first marketing send, the opt out link), emailOptOut and emailOptOutAt, conceptsOffered and meeting.noShowAt; a checklist task carries emailId when a draft or a failed send wrote it; an invoice line carries number, kind (deposit | final | plan | retainer | custom), items[] { label, amount or Included }, payUrl and paymentLinkId.
 - push_subscriptions: one document per browser subscription (endpoint unique).
@@ -579,7 +614,7 @@ See docs/RUNBOOK.md for what each unlocks and what breaks without it: MONGODB_UR
 - reminders (every minute, Pro plan cron; the schedule is only real while `node scripts/routing-test.mjs` passes, because a function file the catch-all rewrite can swallow never runs): a thing is due when its time is at or before now and it has not pushed yet, each exactly once on a dedupe key that carries its time, so an edited time pushes again. Callbacks and meetings push the minute they are due ("Call back: <business>, <time>", "Meeting now: <business>, <time>"); ten or more due at once become one combined push instead of a flood; anything more than ten minutes late is stamped without a push, reason `stale` (PUSH_WINDOW_MS, logged in `reminderOutcomes`), so a deploy, an outage or the first run of a cron that was down for weeks never fires a pile of stale ones. The morning digest (today's callbacks and overdue ones, today's meetings, retainer bills due today, review asks three days after a release, and today's tasks) still sends once, on the first run at or after 8:30am America/New_York; its own queries only run when it could actually fire. Everything stamps through sentReminderKeys (cap 2,000) or, for tasks, notifiedAt on the item; stamps health.crons.reminders (lastRunAt and the last twelve run times, now a minute apart).
 - The email system rides on the reminders run too, each gated to its own pace and stamped on the 'cronGates' settings document (the dedupe keys, the outcomes log and the retry counts are on 'notifications'): every queued email (Send tomorrow at 9am) whose sendAt is at or before now goes out by the instant rule (api/_lib/email/queue.js), at most every 15 minutes; the email rules run once a day, on the first run at or after 9:00am America/New_York (api/_lib/email/rules.js: each template's Automation setting decides whether a rule that fires drafts for Rob or sends for him, with the cooldown, the opt out, the run cap of twenty and the hour's rate guard; one push for the drafts, one for the sends); the counts land in the response and in health.crons.reminders.emails and .rules. The daily job's plan month line drafts its invoice email beside it (api/_lib/email/drafts.js).
 - Reminders for tasks (tasks with a due date): every run pushes "Task: <label>, <business>" to /tasks?open=<leadId> (a project's task opens its client) for every live lead and project whose nextAction or checklist item has remindAt in the past (or, with no remindAt, whose due time has passed: a task is never silently due with no push), notifiedAt empty and doneAt empty, and settings.notifications.reminders.tasks on, then stamps notifiedAt. notifiedAt is the key, so a late or repeated run never sends it twice.
-- The planner's pushes (Planner v2, part 3, api/_lib/plannerPush.js): New posts to review (one push per send, from the batch send or a single move into review, a key per post so a resend never pushes twice, opening Review mode), Post today (the reminders cron from 9:00 to noon New York through api/_lib/zone.js, one push per client per day for an approved post dated today, opening it), Rob answered your idea (when an idea moves to planned or declined, once, opening Ideas); each checks its switch on planner.alerts, the client's quiet hours (9 PM to 8 AM New York, not sent and not queued) and the device list, and none carries a caption, a budget or a note. Rob's: the client marked a post posted (category client, names the day), and the whole month approved (category client, once per lead per month). Marking a post posted also ticks any open task that carries that post's id (none does today; with none nothing is written).
+- The planner's pushes (Planner v2, part 3, api/_lib/plannerPush.js) go to the devices of the account's home lead and open Posts for the business they are about (`/posts/...`, or `/b/<id>/posts/...` for a linked one); a business they cannot see, or whose posts are switched off on its portal, pushes nothing. New posts to review (one push per send, from the batch send or a single move into review, a key per post so a resend never pushes twice, opening Review), Post today (the reminders cron from 9:00 to noon New York through api/_lib/zone.js, one push per business per day for an approved post dated today, opening it), Rob answered your idea (when an idea moves to planned or declined, once, opening Your ideas); each checks its switch on planner.alerts, the client's quiet hours (9 PM to 8 AM New York, not sent and not queued) and the device list, and none carries a caption, a budget or a note. Rob's: the client marked a post posted (category client, names the day), and the whole month approved (category client, once per lead per month). Marking a post posted also ticks any open task that carries that post's id (none does today; with none nothing is written).
 - The New idea push is not a cron: api/planner.js sends it the moment a client's suggestion is written ("New idea from <client>", deep link /clients/:id/planner?ideas=1), unless settings.notifications.reminders.ideas is false; the New idea task on the client's Ideas checklist is written either way.
 - daily (06:00 UTC): rolls retainer.nextBillAt, extends retainer schedules to six future months, cancels retainers past their notice, puts back stage client on any live record whose stage is not a stage but carries client evidence (api/_lib/pipeline.js: clientSince, a won outcome, a published showcase, a project, a purchase, a planner switched on, a testimonial; the nightly enricher has been seen to write stage as ''), counting each heal on the record (stageHeals) and naming it in health.crons.daily.healedRecords, which the notifications drawer shows as a System item ("X was restored to Clients", and after more than two heals, that something upstream is still wiping it), stamps clientSince on any client or won record missing it (the earliest of its first purchase, first project, or updatedAt; scripts/backfill-client-since.mjs runs the same rule on demand, report first), writes the health document.
 - Outside this repo: the nightly enrichment scan and the scraper write straight into call_leads (enrichment{lastScanAt, scanCount}, sourceId); health reports when either is quiet for 36 hours.

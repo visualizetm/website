@@ -4,7 +4,9 @@ import { COPY } from '../shared/copy';
 import { ADMIN_HOME } from '../lib/adminPaths';
 import { PORTAL_TABS } from '../lib/portalApp';
 import { BUILD, previewGet } from './previewApi';
-import { layoutTabs } from './portal/blocks';
+import { layoutTabs } from '../shared/portalCards';
+import { matchPortal, PORTAL_SUBPATHS } from './portal/routes';
+import { cleanPlay } from './open';
 
 /* Rob's frame page (preview exact job, docs/PREVIEW-EXACT-DECISIONS.md, contracts 1 to 4): /preview/portal/:id[/b/:biz][/<tab>]
  * on the admin host. The CRM's look, dark, a bar of controls (Device, Portal, Tab, Reload, Build and Read at) over her app in an
@@ -13,11 +15,11 @@ import { layoutTabs } from './portal/blocks';
  * The frame reads the account once (no-store) for her name, the Main portal's businesses and the tabs of the portal on view;
  * it never posts anything. The controls live in the URL (?device=&biz=&tab=, history.replaceState); an old link with none of
  * them opens Phone with the path's business and tab. Inside the iframe she navigates by her own paths and the bare route tells
- * this page where she went (a same origin message), so the Portal and Tab controls follow her. */
+ * this page where she went (a same origin message), so the Portal and Tab controls follow her. Welcome plays one of the hellos
+ * over her Home (?play= on the iframe's own address, never on this page's): it is a press and not a setting, so it goes back to
+ * its first line and the same one can be played again. */
 const P = COPY.clientApp.preview;
 /* Copy this page needs that copy.js does not have yet (Rob's words). */
-const YOU_TAB = 'You';
-const FORM_TAB = 'Form';
 const FAILED_TITLE = 'The preview did not load';
 const FAILED_LINE = 'Check the connection and try again.';
 const OPEN_CRM = 'Open the CRM';
@@ -25,11 +27,15 @@ const READY_MS = 8000; // how long a load may take before the stage says the pre
 
 export const DEVICES = { phone: { w: 390, h: 844 }, tablet: { w: 768, h: 1024 }, computer: { w: 1440, h: 900 } };
 const DEVICE_IDS = Object.keys(DEVICES);
+const PLAY_OPTIONS = ['morning', 'afternoon', 'evening', 'first'].map(id => ({ id, label: P.plays[id] }));
 const MAIN = ':main'; // the Main portal's option: a colon is never in a business id
 const BIZ_ID = /^[A-Za-z0-9_-]{1,64}$/;
-/* Her tab paths, the same set the preview route accepts after the portal (and /b/:biz). */
-const TAB_PATH = /^\/(?:project|money|files|you|tasks|t\/[A-Za-z0-9_-]{1,32}|forms\/[A-Za-z0-9_-]{1,64})?$/;
-const DEFAULT_TABS = [...PORTAL_TABS.map(t => ({ id: t.path, label: t.label })), { id: '/you', label: YOU_TAB }];
+/* Every path her app has (src/clientapp/portal/routes.js), after the portal and /b/:biz. */
+const TAB_PATH = new RegExp(`^\\/(?:${PORTAL_SUBPATHS})?$`);
+/* What the Tab control offers besides her pages: the two screens Rob checks most. Any other one she opens inside joins the list by
+   its own title while she is on it. */
+const OVER = ['/needs', '/you'].map(id => ({ id, label: matchPortal(id).title }));
+const POSTS = { id: '/posts', label: matchPortal('/posts').title };
 
 export const cleanDevice = (v) => (DEVICE_IDS.includes(v) ? v : 'phone');
 export const cleanBiz = (v) => (BIZ_ID.test(String(v || '')) ? String(v) : '');
@@ -64,9 +70,10 @@ export default function PreviewFrame({ id, prefix = '', pathBiz = '', pathTab = 
       device: cleanDevice(q.get('device')),
       biz: cleanBiz(q.has('biz') ? q.get('biz') : pathBiz),
       tab: cleanTab(q.has('tab') ? q.get('tab') : pathTab || '/'),
+      play: '',
     };
   });
-  const { device, biz, tab } = pick;
+  const { device, biz, tab, play } = pick;
   const [nav, setNav] = useState(0); // bumps when Rob picks a portal or a tab, or reloads: the iframe loads again
   const [gen, setGen] = useState(0); // bumps on Reload and Retry: the frame reads again
   const [main, setMain] = useState({ state: 'loading', data: null, at: null });
@@ -117,20 +124,26 @@ export default function PreviewFrame({ id, prefix = '', pathBiz = '', pathTab = 
     return opts;
   }, [account, biz]);
   const layout = biz ? (bizRead.key === biz ? bizRead.data?.layout || null : null) : account ? data?.main?.layout || null : data?.layout || null;
+  /* Posts is second when the portal on view has the planner's card, exactly as her menu draws it. */
+  const cards = biz ? (bizRead.key === biz ? bizRead.data?.cards : null) : account ? null : data?.cards;
+  const hasPosts = Array.isArray(cards) && cards.some(c => c && c.id === 'planner');
   const tabs = useMemo(() => {
-    const list = layout?.tabs?.length ? layoutTabs(layout).map(t => ({ id: t.path, label: t.label })) : DEFAULT_TABS;
+    const [first, ...rest] = layout?.tabs?.length ? layoutTabs(layout).map(t => ({ id: t.path, label: t.label })) : PORTAL_TABS.map(t => ({ id: t.path, label: t.label }));
+    const list = [first, ...(hasPosts ? [POSTS] : []), ...rest, ...OVER];
     if (list.some(t => t.id === tab)) return list;
-    return [...list, { id: tab, label: tab.startsWith('/forms/') ? FORM_TAB : tab.startsWith('/t/') ? tab.slice(3) : tab }];
-  }, [layout, tab]);
+    return [...list, { id: tab, label: matchPortal(tab).title || tab.slice(3) }];
+  }, [layout, tab, hasPosts]);
   const name = data?.client?.firstName || data?.client?.business || 'Client';
-  /* Portal tasks (inline forms job): on her Tasks screen, or a tab holding a tasks block, the bar links to the CRM page that picks what shows there. */
-  const tasksHere = tab === '/tasks' || (() => { const ts = Array.isArray(layout?.tabs) ? layout.tabs : []; const t = tab === '/' ? ts[0] : ts.find(x => `/t/${x.id}` === tab); return !!t && (Array.isArray(t.blocks) ? t.blocks : []).some(b => b && b.type === 'tasks'); })();
+  /* Portal tasks (inline forms job): on her Needs you screen, or a tab holding a tasks block, the bar links to the CRM page that picks what shows there. */
+  const tasksHere = tab === '/needs' || tab === '/tasks' || (() => { const ts = Array.isArray(layout?.tabs) ? layout.tabs : []; const t = tab === '/' ? ts[0] : ts.find(x => `/t/${x.id}` === tab); return !!t && (Array.isArray(t.blocks) ? t.blocks : []).some(b => b && b.type === 'tasks'); })();
   const tasksHref = `${ADMIN_HOME === '/' ? '' : ADMIN_HOME}/clients/${encodeURIComponent(id)}/portal-tasks${biz ? `?biz=${encodeURIComponent(biz)}` : ''}`;
 
   const onDevice = useCallback((v) => setPick(p => ({ ...p, device: cleanDevice(v) })), []);
-  const onPortal = useCallback((e) => { const v = e.target.value; setPick(p => ({ ...p, biz: v === MAIN ? '' : cleanBiz(v), tab: '/' })); setNav(n => n + 1); }, []);
-  const onTab = useCallback((e) => { const v = cleanTab(e.target.value); setPick(p => ({ ...p, tab: v })); setNav(n => n + 1); }, []);
-  const reload = useCallback(() => { setGen(g => g + 1); setNav(n => n + 1); }, []);
+  const onPortal = useCallback((e) => { const v = e.target.value; setPick(p => ({ ...p, biz: v === MAIN ? '' : cleanBiz(v), tab: '/', play: '' })); setNav(n => n + 1); }, []);
+  const onTab = useCallback((e) => { const v = cleanTab(e.target.value); setPick(p => ({ ...p, tab: v, play: '' })); setNav(n => n + 1); }, []);
+  /* Every hello is said over the app's own Home, so it opens there. */
+  const onPlay = useCallback((e) => { const v = cleanPlay(e.target.value); if (v) { setPick(p => ({ ...p, biz: '', tab: '/', play: v })); setNav(n => n + 1); } }, []);
+  const reload = useCallback(() => { setPick(p => ({ ...p, play: '' })); setGen(g => g + 1); setNav(n => n + 1); }, []);
 
   /* Her app moved inside the iframe: the controls follow, the iframe is left where she is. */
   const frame = useRef(null);
@@ -156,7 +169,7 @@ export default function PreviewFrame({ id, prefix = '', pathBiz = '', pathTab = 
   const onLoad = useCallback(() => { try { follow(frame.current?.contentWindow?.location?.pathname || ''); } catch { /* not readable: the controls stay */ } }, [follow]);
 
   /* The iframe loads what Rob picked; it is fixed per load (nav), so her own navigation never reloads it. */
-  const src = useMemo(() => `${home}${biz ? `/b/${encodeURIComponent(biz)}` : ''}${tab === '/' ? '' : tab}?bare=1`, [nav, gen]); // eslint-disable-line react-hooks/exhaustive-deps
+  const src = useMemo(() => `${home}${biz ? `/b/${encodeURIComponent(biz)}` : ''}${tab === '/' ? '' : tab}?bare=1${play ? `&play=${play}` : ''}`, [nav, gen]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const framed = main.state === 'ready' || main.state === 'missing'; // the states that draw the iframe
   useEffect(() => {
@@ -224,6 +237,11 @@ export default function PreviewFrame({ id, prefix = '', pathBiz = '', pathTab = 
             <SkeletonBlock width="160px" height="44px" radius="var(--v-radius-md)" className="pvf-skel" />
           ) : (
             <Select label={P.tab} value={tab} onChange={onTab} options={tabs} className="pvf-field pvf-field--select" data-control="tab" />
+          )}
+          {loading ? (
+            <SkeletonBlock width="160px" height="44px" radius="var(--v-radius-md)" className="pvf-skel" />
+          ) : (
+            <Select label={P.play} value="" placeholder={P.playPick} onChange={onPlay} options={PLAY_OPTIONS} className="pvf-field pvf-field--select" data-control="welcome" />
           )}
           <Button variant="secondary" icon="RefreshCw01" onClick={reload} className="pvf-reload" data-control="reload">{P.reload}</Button>
           {tasksHere && !loading && <Button variant="ghost" icon="CheckDone01" href={tasksHref} className="pvf-tasks" data-control="portal-tasks">{COPY.portalTasks.changeWhat}</Button>}

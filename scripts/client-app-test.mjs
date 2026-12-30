@@ -4,7 +4,8 @@
  * link, a phone or an email, the one 401 for no match, two matches and a wrong code, the lockouts at five and ten and
  * Rob's one push, the per IP limiter, the vz_client cookie (its attributes, its signature over the version, tampering,
  * expiry), Rob's Reset code signing every device out, and no response carrying any part of portal.code. The CRM reads
- * the code's status only, a save carries the code forward, and the backup holds no hash.
+ * the code's status only, a save carries the code forward, and the backup holds no hash. And the app's own Sign out: a waiting
+ * print order goes first, this phone's pings stop, and nothing they typed stays for the next person.
  *
  *   node scripts/client-app-test.mjs
  *   API_SRC=/a/cut/copy/of/api node scripts/client-app-test.mjs   (scripts/client-app-guard-proof.mjs) */
@@ -33,7 +34,7 @@ process.env.SESSION_SECRET = 'test-secret-not-real';
 delete process.env.VERCEL;
 
 const load = async (rel) => import(pathToFileURL(path.join(apiDst, rel)).href);
-const { _stores, _reset } = await load('_lib/mongo.js');
+const { _stores, _reset, _log } = await load('_lib/mongo.js');
 const { _sent } = await load('_lib/notify.js');
 const door = (await load('_routes/app-public.js')).handler;
 const showcase = (await load('showcase.js')).default;
@@ -118,6 +119,11 @@ console.log('\n2. the setup link');
   ok(p._status === 200 && p._json.step === 'set' && q._json?.step === 'set', 'a portal link and a planner link with no code yet say set');
   ok(JSON.stringify(Object.keys(p._json).sort()) === '["lock","step"]' && !JSON.stringify(p._json).includes('Kim'), `a token alone says only the step and the lock, nothing about the client (${Object.keys(p._json).join(', ')})`, 'token-data');
   ok(p._headers['Cache-Control'] === 'no-store', 'the door is no-store');
+  /* A business linked under another client signs in with that client's code: neither of its own old links opens, or could give it a code. */
+  const TRUCK = '507f1f77bcf86cd799439056'; const T_PORTAL = 'prtl_truck_token_abcdefghijk', T_PLAN = 'plnr_truck_token_abcdefghijk';
+  _stores.call_leads.push({ _id: TRUCK, business: 'Kims Truck', askFor: 'Kim Lee', stage: 'client', portal: { token: T_PORTAL, homeId: LEAD, shown: true }, planner: { enabled: true, token: T_PLAN } });
+  const old = []; for (const token of [T_PLAN, T_PORTAL]) { old.push(keep(await app('GET', 'token', { query: { token } })), await setCode(token, '4831', freshIp()), keep(await app('POST', 'signin', { body: { token, code: '4831' }, ip: freshIp() }))); }
+  ok(old[0]._status === 404 && old[3]._status === 404 && old.every(r => r._status >= 400 && !cookieOf(r)) && !lead(TRUCK).portal.code, `a linked business's old planner link and portal link open nothing and set no code (${old.map(r => r._status).join(' ')})`, 'linked-link');
   const routed = keep(await call(showcase, 'GET', { query: { r: 'app', a: 'token', token: PORTAL } }));
   ok(routed._status === 200 && routed._json?.step === 'set', 'api/showcase.js hands r=app to the code door (the /api/app/:action rewrite)');
 }
@@ -263,6 +269,44 @@ console.log('\n7. the per IP limiter');
   ok(_stores.settings.filter(d => /^rate:app(set|sign):/.test(String(d._id))).every(d => !JSON.stringify(d).includes('198.51.100')), 'the limiter keys hold a hash of the address, never the address');
 }
 
+/* Guesses sent at the same moment see each other: each one is counted as it is answered, so a burst gets no more than one after another
+ * does. (The fake's reads are copies and every request here is in flight at once, so they really cross.) */
+console.log('\n7b. many at once');
+{
+  const wrongCodes = Array.from({ length: 60 }, (_, i) => String(6000 + i * 7)); const code = () => lead(LEAD).portal.code;
+  seed(); await setCode(PORTAL, '4831', freshIp());
+  let ip = freshIp(); const by = (rs, n) => rs.filter(r => r._status === n).length;
+  let rs = (await Promise.all(Array.from({ length: 60 }, (_, i) => app('POST', 'signin', { body: { identifier: `555 300 ${1000 + i}`, code: '7359' }, ip })))).map(keep);
+  ok(by(rs, 401) === 20 && by(rs, 429) === 40 && rs.filter(r => r._status === 429).every(r => Number(r._headers['Retry-After']) > 3500), `sixty tries at once from one address: twenty are answered, the rest are a 429 with Retry-After (${by(rs, 401)}, ${by(rs, 429)})`, 'burst-ip');
+  /* From sixty addresses, the right code the last of them: five are compared, then it is locked, and nobody is let in or told more. */
+  rs = (await Promise.all([...wrongCodes.slice(0, 59), '4831'].map(c => app('POST', 'signin', { body: { identifier: '5552013344', code: c }, ip: freshIp() })))).map(keep);
+  ok(code().fails === 5 && !code().locked && Date.parse(code().lockedUntil) > Date.now() && rs.every(r => r._status === 401 && !r._headers['Set-Cookie'] && JSON.stringify(r._json) === '{"error":"did not match"}'), `sixty codes at once by phone: five are counted, the code locks, and the right one among the rest is the same 401 (${code().fails}, ${[...new Set(rs.map(r => r._status))].join()})`, 'burst-code');
+  code().lockedUntil = new Date(Date.now() - 1000).toISOString();
+  rs = (await Promise.all(wrongCodes.map(c => app('POST', 'signin', { body: { token: PORTAL, code: c }, ip: freshIp() })))).map(keep);
+  ok(code().fails === 10 && code().locked === true && by(rs, 401) + by(rs, 423) === 60 && by(rs, 200) === 0, `the next sixty: ten in all are counted and it is locked until I reset it (${code().fails}, ${code().locked})`, 'burst-hard');
+  ok(_sent.rob.length === 1 && /locked/.test(_sent.rob[0].title), `and I hear about it once (${_sent.rob.length})`, 'burst-push');
+  /* The right code beside wrong ones, under the limit: in, and the count is clear for whoever comes after. */
+  seed(); await setCode(PORTAL, '4831', freshIp());
+  rs = await Promise.all(['7359', '4831', '7360'].map(c => app('POST', 'signin', { body: { identifier: '5552013344', code: c }, ip: freshIp() })));
+  ok(by(rs, 200) === 1 && by(rs, 401) === 2 && code().fails < 2 && !code().lockedUntil, `her own code beside two wrong ones still signs her in and clears the count (${rs.map(r => r._status).join()}, ${code().fails})`, 'burst-right');
+  ip = freshIp();
+  /* A reset in the middle: a code being checked while I reset it opens nothing. */
+  { const L = _stores.call_leads; let n = 0; L.find = function find(...a) { if (!n && _log.at(-1)?.op === 'updateOne' && _log.at(-1).collection === 'call_leads') { n = 1; const l = Array.prototype.find.call(this, x => x._id === LEAD); l.portal.code = { ...l.portal.code, hash: '', salt: '', version: l.portal.code.version + 1, fails: 0 }; } return Array.prototype.find.apply(this, a); }; }
+  const late = await app('POST', 'signin', { body: { token: PORTAL, code: '4831' }, ip }); delete _stores.call_leads.find;
+  ok(late._status === 401 && !late._headers['Set-Cookie'], `a code being checked while I reset it opens nothing (${late._status})`, 'burst-reset');
+}
+
+/* The first code, set twice at the same moment (two taps, or two people with the link): one of them is the code, and the other is told
+ * there is one already and is not let in. After a reset the same, over the empty code a reset leaves. */
+console.log('\n7c. the first code, twice at once');
+for (const reset of [false, true]) {
+  seed(); if (reset) { await setCode(PORTAL, '7359', freshIp()); const l = lead(LEAD); l.portal.code = { ...l.portal.code, hash: '', salt: '', version: l.portal.code.version + 1 }; }
+  const from = reset ? 2 : 0; const rs = (await Promise.all(['4831', '7360', '2946'].map(c => app('POST', 'set', { body: { token: PORTAL, code: c, again: c }, ip: freshIp() })))).map(keep);
+  const won = ['4831', '7360', '2946'][rs.findIndex(r => r._status === 200)]; const c = lead(LEAD).portal.code;
+  ok(rs.map(r => r._status).sort().join() === '200,409,409' && rs.every(r => (r._status === 200) === !!r._headers['Set-Cookie']) && c.version === from + 1, `${reset ? 'after a reset' : 'the first time'}: one is set and one is in (${rs.map(r => r._status).join()}, version ${c.version})`, 'set-burst');
+  ok((await app('POST', 'signin', { body: { token: PORTAL, code: won || '4831' }, ip: freshIp() }))._status === 200, 'and it is the code of the one who got in', 'set-burst');
+}
+
 console.log('\n8. Reset code');
 {
   seed();
@@ -285,6 +329,15 @@ console.log('\n8. Reset code');
   const [id, , exp, sig] = ck1.slice('vz_client='.length).split('.');
   const relabelled = await app('GET', 'me', { cookie: `vz_client=${id}.3.${exp}.${sig}` });
   ok(relabelled._json?.signedIn === false, 'an old cookie with its version changed to the stored one does not verify (the version is signed)', 'cookie-version');
+  /* A phone that is signed out gets no more pushes: her devices go with the code, and nobody else's do. */
+  const row = (role, leadId, n) => ({ _id: n, role, leadId, subscription: { endpoint: `https://push.example/${n}` } });
+  _stores.push_subscriptions = [row('client', LEAD, 'hers1'), row('client', LEAD, 'hers2'), row('client', PLAN, 'theirs'), { _id: 'robs', subscription: { endpoint: 'https://push.example/robs' } }];
+  lead(LEAD).portal.pushDevices = 2; lead(PLAN).portal = { ...(lead(PLAN).portal || {}), pushDevices: 1 }; delete lead(LEAD).planner;
+  await call(reset, 'POST', { body: { action: 'reset-code', id: LEAD } });
+  ok(_stores.push_subscriptions.map(x => x._id).join() === 'theirs,robs' && lead(LEAD).portal.pushDevices === 0 && lead(PLAN).portal.pushDevices === 1 && !('planner' in lead(LEAD)), `Reset code forgets the phones that got her pushes, only hers, and makes no planner of its own (${_stores.push_subscriptions.map(x => x._id).join()}, ${lead(LEAD).portal.pushDevices})`, 'reset-pushes');
+  lead(LEAD).planner = { token: 'planTOKEN0123456789abcdefgh', enabled: true, pushDevices: 1 };
+  await call(reset, 'POST', { body: { action: 'reset-code', id: LEAD } });
+  ok(lead(LEAD).planner.pushDevices === 0 && lead(LEAD).planner.enabled === true, "and her planner's count goes to none with it", 'reset-pushes');
   ok((await call(reset, 'POST', { body: { action: 'reset-code', id: 'nope' } }))._status === 404 && (await call(reset, 'POST', { body: { action: 'reset-code' } }))._status === 400, 'Reset code on no client is a 404, with no id a 400');
 }
 
@@ -340,12 +393,28 @@ console.log('\n11. links, pushes and Rob\'s previews (milestone 5)');
   const L = () => lead(LEAD);
   ok(portalMods.CLIENT_APP_BASE === 'https://app.visualizeclients.com' && portalMods.portalUrl(L()) === `https://app.visualizeclients.com/c/${PORTAL}`, 'the setup link Rob sends is the app host plus the portal token');
   const before = resolveVars({ lead: L() });
-  ok(before.portalLink === `https://app.visualizeclients.com/c/${PORTAL}` && before.plannerLink === `https://app.visualizeclients.com/planner/${PLANNER}`, 'an email before the client has a code carries the setup link (the only token an email ever carries)', 'email-setup-link');
+  ok(before.portalLink === `https://app.visualizeclients.com/c/${PORTAL}` && before.plannerLink === `https://app.visualizeclients.com/c/${PORTAL}?next=%2Fposts`, 'an email before the client has a code carries the setup link (the only token an email ever carries), and the planner link is that link with Posts to open after it', 'email-setup-link');
+  const alone = resolveVars({ lead: lead(PLAN) });
+  ok(alone.portalLink === '' && alone.plannerLink === `https://app.visualizeclients.com/planner/${PLANNER_ONLY}`, "a planner with no portal keeps its own setup link", 'email-setup-link');
   await setCode(PORTAL, '4831');
   const after = resolveVars({ lead: L() });
-  ok(after.portalLink === 'https://app.visualizeclients.com/' && after.plannerLink === 'https://app.visualizeclients.com/planner' && !JSON.stringify(after).includes(PORTAL) && !JSON.stringify(after).includes(PLANNER), 'once the code is set, an email carries the app itself, no token', 'email-no-token');
-  ok(portalMods.portalPath(L()) === 'https://app.visualizeclients.com/' && portalMods.plannerLink(L()) === '/planner', "the way back is the panel's home and the portal's planner card is the app's own /planner, no token");
+  ok(after.portalLink === 'https://app.visualizeclients.com/' && after.plannerLink === 'https://app.visualizeclients.com/posts' && !JSON.stringify(after).includes(PORTAL) && !JSON.stringify(after).includes(PLANNER), 'once the code is set, an email carries the app itself and its Posts, no token', 'email-no-token');
+  await setCode(PLANNER_ONLY, '7359');
+  const aloneSet = resolveVars({ lead: lead(PLAN) });
+  ok(aloneSet.plannerLink === 'https://app.visualizeclients.com/planner' && !JSON.stringify(aloneSet).includes(PLANNER_ONLY), 'and a planner with no portal is the planner, no token', 'email-no-token');
+  ok(portalMods.portalPath(L()) === 'https://app.visualizeclients.com/' && portalMods.plannerLink(L()) === '/posts', "the way back is the panel's home and the portal's planner card is the app's own /posts, no token");
   ok(plannerPush.SITE === 'https://app.visualizeclients.com', 'the planner pushes open the app host');
+  /* An email about a business linked under this client: the link opens at the code door, and the business's own old token never rides in it. */
+  {
+    const OWN = 'lnkdTESTtoken0123456789abcd'; const biz = { _id: '507f1f77bcf86cd7994390b1', business: 'Linked Co', portal: { homeId: LEAD, shown: true, token: OWN } };
+    _stores.call_leads.push(biz);
+    const set = resolveVars({ lead: biz, home: L() }).portalLink; const code = L().portal.code; delete L().portal.code;
+    const setup = resolveVars({ lead: biz, home: L() }).portalLink; L().portal.code = code;
+    const token = (new URL(setup).pathname.match(/^\/c\/([A-Za-z0-9_-]+)$/) || [])[1];
+    const [own, theirs] = [keep(await app('GET', 'token', { query: { token: OWN }, ip: freshIp() })), keep(await app('GET', 'token', { query: { token }, ip: freshIp() }))];
+    ok(set === `https://app.visualizeclients.com/b/${biz._id}` && setup === `https://app.visualizeclients.com/c/${PORTAL}?next=%2Fb%2F${biz._id}` && theirs._status === 200 && own._status !== 200, `an email about a linked business opens its page under its home's sign in; its own token opens nothing (${own._status}, ${theirs._status})`, 'email-linked');
+    _stores.call_leads = _stores.call_leads.filter(l => l !== biz);
+  }
   /* Rob's previews: the exact answer of the client's door, read by the admin, stamping nothing, never a client cookie. */
   const ck = cookieOf(await app('POST', 'signin', { body: { token: PORTAL, code: '4831' }, ip: freshIp() }));
   const own = keep(await call(portalDoor, 'GET', { cookie: ck }));
@@ -378,6 +447,103 @@ console.log('\n11. links, pushes and Rob\'s previews (milestone 5)');
   ok(JSON.stringify(_stores.settings.filter(d => /^rate:(pfget|ptimes):/.test(String(d._id)))) === rateBefore && JSON.stringify({ v: L().portal.views, a: L().portal.activity, last: L().portal.lastViewedAt, paid: L().portal.lastPaidSeenAt, pl: L().planner.lastViewedAt }) === stamp, 'the preview parts stamp nothing and touch no limiter', 'preview-parts-no-stamp');
   ok((await viaAdmin({ view: 'portal', part: 'forms', id: LEAD }, ''))._status === 401, "the preview parts need the admin's cookie", 'preview-parts-admin');
   ok((await viaAdmin({ view: 'portal', id: PLAN }))._status === 404 && (await viaAdmin({ view: 'planner', id: TWIN_A }))._status === 404 && (await viaAdmin({ view: 'other', id: LEAD }))._status === 400, "a client with no portal, or no planner, is the door's own 404; an unknown view is a 400");
+}
+
+console.log('\n11b. Sign out in the app: what is theirs goes with them');
+{
+  /* The app's own files, no React in them: the waiting print order, Sign out and what the app remembers. */
+  const app = (f) => import(pathToFileURL(path.join(repoRoot, 'src/clientapp', f)).href);
+  const { memo, forget } = await app('memory.js');
+  const { hold, orderNow, kept } = await app('portal/printOrder.js');
+  const { signOut } = await app('signOut.js');
+  const did = []; const said = []; const timers = new Map(); let tick = 0; let sub = null; let slow = false;
+  const real = { setTimeout: globalThis.setTimeout, clearTimeout: globalThis.clearTimeout, fetch: globalThis.fetch, navigator: Object.getOwnPropertyDescriptor(globalThis, 'navigator') };
+  /* The thirty seconds are run by hand; the one second the pings get is the clock's own. */
+  globalThis.setTimeout = (f, ms, ...a) => { if (ms < 30000) return real.setTimeout(f, ms, ...a); const id = `t${++tick}`; timers.set(id, f); return id; };
+  globalThis.clearTimeout = (id) => { if (!timers.delete(id)) real.clearTimeout(id); };
+  const thirty = async () => { for (const [id, f] of [...timers]) { timers.delete(id); await f(); } };
+  globalThis.window = { addEventListener() {} };
+  Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { serviceWorker: { getRegistration: async () => ({ pushManager: { getSubscription: async () => sub } }) } } });
+  globalThis.fetch = (url, init) => { const b = JSON.parse(init.body); did.push(`${url} ${b.action || ''}${b.endpoint ? ` ${b.endpoint}` : ''}`.trim()); return slow && b.action ? new Promise(() => {}) : Promise.resolve({ ok: true, status: 200, json: async () => ({}) }); };
+  const toast = { undo: () => said.push('undo'), success: () => said.push('went in'), error: () => said.push('did not go'), info: () => {} };
+  const order = (who, answer = { ok: true, status: 200 }) => { kept.set('/api/portal', { qty: { 'cards-250': 1 } }); hold({ api: '/api/portal', body: { action: 'reorder', who }, list: '250 cards', post: async (b) => { did.push(`reorder ${b.who}`); return answer; }, toast }); };
+
+  order('A'); let out = await signOut();
+  ok(out && did.join(', ') === 'reorder A, /api/app/signout' && said.includes('went in'), `an order inside its thirty seconds goes before the sign out, while the door still knows them (${did.join(', ')})`, 'signout-order');
+  await thirty();
+  ok(did.length === 2 && !orderNow(), 'and it goes once: nothing is left on a timer');
+  did.length = 0; order('A'); forget(); await thirty();
+  ok(!did.length && !orderNow() && !kept.size, 'a 401 or another person empties the memory, and the order with it: it can never go out on the next session', 'signout-order-dropped');
+  did.length = 0; order('A', { ok: false, status: 0 }); out = await signOut();
+  ok(out === false && did.join() === 'reorder A' && said.at(-1) === 'did not go' && kept.size === 1, 'an order that did not go stops the sign out: they are told, and what they picked is still there');
+  did.length = 0; out = await signOut();
+  ok(out === true && did.join() === '/api/app/signout', 'and the next tap signs out');
+
+  let gone = 0; did.length = 0; sub = { endpoint: 'https://push.example/this-phone', unsubscribe: async () => { gone++; } };
+  await signOut('/api/planner'); await signOut();
+  ok(did.join(', ') === '/api/planner push_off https://push.example/this-phone, /api/app/signout, /api/portal push_off https://push.example/this-phone, /api/app/signout' && gone === 2, `pings on this phone stop before the session does, at the door that holds them (${did.join(', ')})`, 'signout-pings');
+  did.length = 0; slow = true; const from = Date.now(); await signOut(); const took = Date.now() - from;
+  ok(did.at(-1) === '/api/app/signout' && took < 2500, `a door that does not answer about pings holds Sign out for a second at most (${took} ms)`, 'signout-pings-slow');
+  /* With no connection the door never hears it and the session is as open as it was: they are told, and they are still signed in. */
+  const words = []; const online = globalThis.fetch; globalThis.fetch = async (url) => { did.push(url); throw new TypeError('Failed to fetch'); };
+  did.length = 0; sub = null; slow = false; const offline = await signOut('/api/portal', (w) => words.push(w));
+  globalThis.fetch = async () => ({ ok: false, status: 500, json: async () => ({}) }); const down = await signOut('/api/portal', (w) => words.push(w)); globalThis.fetch = online;
+  ok(offline === false && down === false && did.join() === '/api/app/signout' && words.length === 2 && words.every(w => /still signed in/.test(w)), `a sign out the door did not hear is not one: "${words[0]}"`, 'signout-offline');
+  ok(await signOut('/api/portal', (w) => words.push(w)) === true && words.length === 2, 'the next tap, back online, signs out and says nothing more', 'signout-offline');
+  globalThis.setTimeout = real.setTimeout; globalThis.clearTimeout = real.clearTimeout; globalThis.fetch = real.fetch; delete globalThis.window;
+  if (real.navigator) Object.defineProperty(globalThis, 'navigator', real.navigator); else delete globalThis.navigator;
+
+  /* Everywhere they can sign out goes through that one way, and nothing they typed sits where forget() cannot reach it. */
+  const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap(e => (e.isDirectory() ? walk(path.join(d, e.name)) : /\.jsx?$/.test(e.name) ? [path.join(d, e.name)] : []));
+  const files = walk(path.join(repoRoot, 'src/clientapp')).map(f => [path.relative(path.join(repoRoot, 'src/clientapp'), f), fs.readFileSync(f, 'utf8')]);
+  ok(files.filter(([, s]) => /appApi\.signOut\(/.test(s)).map(([f]) => f).join() === 'signOut.js', 'no screen signs out by itself: they all go through signOut.js', 'signout-one-way');
+  const ways = files.flatMap(([f, s]) => (s.match(/await signOut\([^)]*\)/g) || []).map(c => [f, c]));
+  ok(ways.length === 3 && ways.every(([, c]) => /^await signOut\('\/api\/(portal|planner)', [\w.]+\)$/.test(c)), `and each of them has somewhere to say it did not go (${ways.map(w => w.join(': ')).join('; ')})`, 'signout-offline');
+  const maps = files.filter(([f, s]) => f !== 'memory.js' && /^(?:export )?(?:const|let) \w+ = new Map\(/m.test(s)).map(([f]) => f).sort();
+  ok(maps.join() === 'open.js,portal/Tip.jsx,posts/usePosts.js', `every other Map the app keeps outside a screen is made by memo(), so a review and the prints they picked go too (${maps.join(', ')}: the answers asked for early, which forget() drops, which tips this visit showed, and the screens listening)`, 'forget-everything');
+  ok(memo('review') === memo('review') && memo('prints') === kept, 'the prints they picked are one of those');
+  {
+    const early = await import(pathToFileURL(path.join(repoRoot, 'src/clientapp/open.js')).href); const was = globalThis.fetch; const box = new Map([['vz_app_frame', '{}']]);
+    globalThis.localStorage = { getItem: (k) => box.get(k) ?? null, setItem: (k, v) => { box.set(k, v); }, removeItem: (k) => { box.delete(k); } };
+    globalThis.fetch = async () => ({ ok: true, status: 200, json: async () => ({ mine: 1 }) });
+    await early.warm('/api/portal'); const held = !!early.landed('/api/portal');
+    memo('typed').set('a', 'half a message'); memo('portal').set('b', {}); forget();
+    ok(!memo('typed').size && !memo('portal').size, 'Sign out keeps none of it, not even what they typed', 'forget-keep');
+    ok(held && !early.landed('/api/portal') && !box.size, 'nor an answer asked for early, nor the names this phone keeps for the next open', 'forget-early');
+    /* A read of their forms still on its way when they sign out comes home to nobody: the next person never opens on it. */
+    const { askForms, keptForms } = await app('forms/formsList.js'); let land; const door = '/api/portal';
+    const late = askForms(door, () => new Promise(r => { land = r; }), {}); forget(); land({ ok: true, status: 200, data: { forms: [{ id: 'theirs' }] } }); await late;
+    ok(keptForms(door) === null, 'nor a read that was on its way: it is dropped when it lands', 'forget-late');
+    await askForms(door, async () => ({ ok: true, status: 200, data: { forms: [{ id: 'mine' }] } }), {}); ok(keptForms(door)?.forms[0].id === 'mine', 'and the next one is kept as ever', 'forget-late');
+    /* What this phone keeps about tips names a business by its id, so it goes with the names. What is about the phone itself stays. */
+    const { tipKey, didKey, TIP_DAY } = await app('portal/tipRule.js');
+    const all = { [tipKey('b1', '/api/portal?biz=507f1f77bcf86cd799439071')]: '1', [tipKey('b2', '/api/portal')]: 'seen', [TIP_DAY]: '2026-12-28', [didKey('steps')]: '1', 'vz-ping-asked': '1', vz_app_id: '5552013344', vz_app_frame: '{}' };
+    for (const [k, v] of Object.entries(all)) box.set(k, v);
+    globalThis.localStorage = Object.defineProperties({ ...all }, { getItem: { value: (k) => box.get(k) ?? null }, removeItem: { value: (k) => { box.delete(k); } } });
+    forget(); ok([...box.keys()].sort().join() === 'vz-ping-asked,vz_app_id', `and no business of theirs is named on it any more (left: ${[...box.keys()].join(', ')})`, 'forget-tips');
+    globalThis.fetch = was; delete globalThis.localStorage;
+  }
+}
+
+console.log('\n11c. the code was right and the next read did not come');
+{
+  /* The app's own root, run in node (scripts/hook-run.mjs): what stands at / once Sign in or Set your code has answered yes. */
+  const { hooks } = await import('./hook-run.mjs');
+  const M = await hooks({ root: repoRoot, from: { 'src/clientapp/ClientApp.jsx': ['default as App'] }, stubs: { '^react-router-dom$': ['Routes', 'Route', 'Navigate', 'useLocation', 'useNavigate', 'useParams'], '/Door$': ['DoorSkeleton', 'Expired', 'Failed', 'SetCode', 'SignIn'], '/useHead$': ['useHead'], '^\\.\\./ui$': ['ErrorBoundary'],
+    '/(PortalApp|Planner|SharePage|Settings)$': ['default'], '/textSize$': ['useTextSize'], '/appStyles$': ['appUiStyles'], '/app.styles$': ['appStyles'] } });
+  const was = globalThis.fetch; let mine = { ok: true, status: 200, json: async () => ({ signedIn: false, textRob: '' }) }; const went = [];
+  globalThis.fetch = async (u) => (u === '/api/app/me' ? mine : { ok: false, status: 0, json: async () => ({}) });
+  globalThis.__stub = { useLocation: () => ({ pathname: '/app', search: '' }), useNavigate: () => (to) => went.push(to) };
+  const all = (n, out = []) => { if (Array.isArray(n)) n.forEach(x => all(x, out)); else if (n && typeof n === 'object' && 'props' in n) { out.push(n); Object.values(n.props || {}).forEach(v => { if (v && typeof v === 'object') all(v, out); }); } return out; };
+  const wait = () => new Promise(r => { setTimeout(r, 5); });
+  const h = M.run(() => M.App({})); await wait();
+  /* What the first page's route holds, by the props only it is given: Sign in takes onDone, the page that did not load takes a bare onRetry. */
+  const at = () => { const el = all(h.out).filter(n => n.props.path && n.props.element)[0].props.element; const on = all(el); const door = on.find(n => n.props.onDone); const app = on.find(n => n.props.api === '/api/portal'); const bad = !app && on.find(n => n.props.onRetry); return { what: door ? 'sign in' : app ? 'the app' : bad ? 'did not load' : 'waiting', p: (door || app || bad)?.props }; };
+  const seenAt = [at().what]; const { p } = at();
+  mine = { ok: false, status: 500, json: async () => ({}) }; await p.onDone({ ok: true, firstName: 'Kim', portal: true, planner: false, home: 'portal' }); await wait(); seenAt.push(at().what);
+  const again = at().p; mine = { ok: true, status: 200, json: async () => ({ signedIn: true, firstName: 'Kim', portal: true, planner: false, home: 'portal' }) }; await again.onRetry?.(); await wait(); seenAt.push(at().what);
+  ok(seenAt.join(', ') === 'sign in, did not load, the app' && went.length === 1, `they are told it did not load, with Try again, never asked for the code again (${seenAt.join(', ')})`, 'signin-then-fail');
+  h.unmount(); globalThis.fetch = was; delete globalThis.__stub;
 }
 
 console.log('\n12. nothing leaves with the code');

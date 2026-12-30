@@ -134,15 +134,15 @@ for (const w of WIDTHS) {
   // 5. What gets pushed, and quiet hours.
   t = await open(ctx, '/admin/settings', { tab: 'Notifications' });
   const cats = t.page.locator('[data-card="push-categories"]');
-  const names = ['Reminders', 'Meetings', 'Payments', 'New leads', 'Client activity', 'Email failures', 'Daily digest'];
-  const labels = await cats.locator('.st-cat-reminders, .st-cat-meetings, .st-cat-payments, .st-cat-leads, .st-cat-client, .st-cat-email, .st-cat-digest').locator('.v-toggle-label').allInnerTexts();
-  ok(await cats.count() === 1 && labels.join() === names.join(), `Settings lists the seven kinds of push in order (${labels.join(', ')})`);
-  ok((await cats.locator('input[role="switch"]').evaluateAll(els => els.map(e => e.checked))).slice(0, 7).every(Boolean), 'every kind is on by default');
+  const names = ['Reminders', 'Meetings', 'Payments', 'New leads', 'Client activity', 'Email failures', 'Daily digest', 'Team'];
+  const labels = await cats.locator('.st-cat-reminders, .st-cat-meetings, .st-cat-payments, .st-cat-leads, .st-cat-client, .st-cat-email, .st-cat-digest, .st-cat-team').locator('.v-toggle-label').allInnerTexts();
+  ok(await cats.count() === 1 && labels.join() === names.join(), `Settings lists the eight kinds of push in order (${labels.join(', ')})`);
+  ok((await cats.locator('input[role="switch"]').evaluateAll(els => els.map(e => e.checked))).slice(0, 8).every(Boolean), 'every kind is on by default');
   ok(await cats.getByLabel('From', { exact: true }).count() === 0 && await cats.getByLabel('To', { exact: true }).count() === 0, 'quiet hours are off: no From and To yet');
   await cats.locator('.st-cat-payments input').click();
   await t.page.waitForTimeout(400);
   const last = () => t.patches[t.patches.length - 1]?.set?.notifications;
-  ok(t.patches.length === 1 && last()?.categories?.payments === false && last()?.categories?.leads === true && Object.keys(last().categories).length === 7, `switching Payments off is one save of all seven (${JSON.stringify(last())})`);
+  ok(t.patches.length === 1 && last()?.categories?.payments === false && last()?.categories?.leads === true && Object.keys(last().categories).length === 8, `switching Payments off is one save of all eight (${JSON.stringify(last())})`);
   await cats.getByRole('switch', { name: /^Quiet hours/ }).click();
   await t.page.waitForTimeout(400);
   ok(last()?.quiet?.on === true && last().quiet.from === '22:00' && last().quiet.to === '07:00' && last().quiet.reminders === false, `quiet hours on saves 22:00 to 07:00, reminders allowed (${JSON.stringify(last()?.quiet)})`);

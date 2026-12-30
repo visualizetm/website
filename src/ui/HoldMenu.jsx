@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Icon } from './icons';
+import { Icon } from './Icon';
 import { portalRoot } from './portal';
 import useFocusTrap from './useFocusTrap';
 import useScrollLock from './useScrollLock';

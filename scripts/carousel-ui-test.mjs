@@ -17,6 +17,7 @@
  *
  *   AUDIT_BASE=http://127.0.0.1:4330 PW_CHROME=/opt/pw-browsers/chromium node scripts/carousel-ui-test.mjs */
 import { chromium } from 'playwright-core';
+import { COPY } from '../src/shared/copy.js';
 import { mockRoutes, appSignIn, posts as fixturePosts, APP_PLANNER_TOKEN, APP_CAROUSEL_TOKEN } from './audit-fixtures.mjs';
 
 const BASE = process.env.AUDIT_BASE || 'http://127.0.0.1:4330';
@@ -150,17 +151,17 @@ for (const width of [390, 1280]) {
     ok(/x/.test(css.snap) && /mandatory/.test(css.snap) && css.over === 'contain' && /start|center/.test(css.align) && /auto|scroll/.test(css.ox), `native scroll snap, no library (${css.snap}, overscroll ${css.over})`);
     const boxes = await slides.evaluateAll(els => els.map(e => { const r = e.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)]; }));
     ok(boxes.every(([w, h]) => w > 0 && Math.abs(h - w * 1.25) <= 2), `every slide's 4:5 box is reserved before it loads (${boxes[0]})`);
-    const btnShown = await page.locator('.pl-car-next').isVisible();
-    if (width >= 768) {
-      const bb = await page.locator('.pl-car-btn').evaluateAll(els => els.map(e => { const r = e.getBoundingClientRect(); return Math.min(r.width, r.height); }));
-      ok(btnShown && bb.every(x => x >= 44) && await page.locator('.pl-car-prev').isDisabled(), `Previous and Next at 44px on a wider screen, Previous off on slide 1 (${bb})`);
+    /* Portal next: the arrows show on a phone too, and the one with nowhere to go is not drawn. */
+    {
+      const nb = await page.locator('.pl-car-next').boundingBox();
+      ok(nb && Math.min(nb.width, nb.height) >= 44 && await page.locator('.pl-car-prev').isDisabled() && !await page.locator('.pl-car-prev').isVisible(), `Next at 44px at every width, no Previous on slide 1 (${nb && [nb.width, nb.height]})`);
       await page.locator('.pl-car-next').click();
       await page.waitForTimeout(700);
       ok(await count(page) === '2 / 4' && await page.locator('.pl-car-dot').nth(1).evaluate(e => e.classList.contains('is-on')), 'Next moves to slide 2, the counter and the dot follow');
       await page.locator('.pl-car-prev').click(); await page.waitForTimeout(700);
       ok(await count(page) === '1 / 4', 'Previous comes back');
-    } else {
-      ok(!btnShown && !(await page.locator('.pl-car-prev').isVisible()), 'no Previous and Next buttons on a phone: a swipe');
+    }
+    if (width < 768) {
       const box = await page.locator('.pl-car-track').boundingBox();
       const cdp = await ctx.newCDPSession(page);
       const t = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y, id: 1 }] });
@@ -185,6 +186,12 @@ for (const width of [390, 1280]) {
     await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowRight'); await page.waitForTimeout(700);
     const cls = await page.evaluate(() => window.__cls);
     ok(cls < 0.05, `nothing shifts while the slides load and move (CLS ${cls.toFixed(4)})`);
+    /* Portal next: a waiting post's page has one button, Review this post; the answer is given there. */
+    ok(await page.locator('.pl-approve, .pl-ask').count() === 0, "a waiting post's page asks nothing itself: one button, Review this post");
+    await page.locator('.pl-review-this').click();
+    await until(page, '.pl-review .pl-car');
+    await page.locator('.pl-car-track').focus();
+    await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowRight'); await page.waitForTimeout(700);
     await page.locator('.pl-ask').click();
     await until(page, '[role="dialog"]');
     await page.locator('#pl-change-note').fill('Brighter please');
@@ -204,7 +211,7 @@ for (const width of [390, 1280]) {
     await page.locator('.pl-ask').click();
     await until(page, '[role="dialog"]');
     /* Less Clutter: the change sheet's rows; The picture names the slide on view. */
-    ok(/Picture 2 of 4/.test(await page.locator('[data-reason="photo"]').innerText()), 'the change sheet names the picture on view (Picture 2 of 4)');
+    ok(/The picture \(2 of 4\)/.test(await page.locator('[data-reason="photo"]').innerText()), 'the change sheet names the picture on view (The picture (2 of 4))');
     await page.locator('[data-reason="photo"]').click().catch(() => {});
     await page.locator('.pl-send-change').click();
     await page.waitForTimeout(800);
@@ -220,7 +227,7 @@ for (const width of [390, 1280]) {
     await page.goto(`${BASE}/app/planner?post=PO32`, { waitUntil: 'domcontentloaded' });
     await until(page, '.pl-postit');
     const step = page.locator('.pl-step-btn').first();
-    ok((await step.locator('.pl-step-title').innerText()).trim() === 'Save 5 to photos' && (await step.locator('.pl-step-help').innerText()).trim() === 'They land in your photos, in order.', 'the save step reads Save 5 to photos');
+    ok((await step.locator('.pl-step-title').innerText()).trim() === COPY.planner.post.steps.saveMany(5) && (await step.locator('.pl-step-help').innerText()).trim() === 'They land in your photos, in order.', 'the save step reads Save the 5 pictures');
     await step.click();
     ok(await until(page, '.pl-save-line:has-text("Saving ")', 3000), 'progress reads Saving i of 5 while it gathers them');
     ok(await until(page, '.pl-save-line:has-text("Saved 5 to photos")', 6000), 'then Saved 5 to photos');
@@ -250,6 +257,11 @@ for (const width of [390, 1280]) {
     const { ctx, page } = await client(width);
     /* Less Clutter: Calendar's list is the default; a carousel row names it and its thumbnail carries the stack; the feed is a view in the more menu. */
     await page.goto(`${BASE}/app/planner?tab=calendar`, { waitUntil: 'domcontentloaded' });
+    /* Portal next: a computer opens on the month (picture 1b), so its list is picked from the other views. */
+    if (width >= 1024) {
+      ok(await until(page, '.pl-cal') && await page.locator('.pl-frow').count() === 0, 'a computer opens the calendar on the month');
+      await page.locator('.pl-cal-more').click(); await page.getByRole('radio', { name: COPY.planner.calendar.view.list }).first().click();
+    }
     await until(page, '.pl-frow');
     const row = page.locator('.pl-frow').filter({ hasText: 'Four kitchens' }).first();
     ok(/Carousel, 4 slides/.test(await row.locator('.v-stretch').getAttribute('aria-label')) && await row.locator('.pl-media-stack[aria-label="4 pictures"]').count() === 1, 'a carousel row names it (Carousel, 4 slides) and its thumbnail carries the stack and the count');

@@ -2,6 +2,7 @@
 /* Links in one tap (prompt 3 of 3, milestone 4): the pure half (the sms: link, the share payload, the "Sent Oct 12, text" line, a cancelled share)
  * and the server half against the real call-leads handler (sentAt and sentVia on the portal, the review link and the planner: stored,
  * a bad via becomes empty, a later save that does not name them carries them forward, the planner's enabled and count survive the stamp).
+ * The planner link itself (portal next): read back from the stored lead, it opens Posts in their app when they have a portal.
  * The no send scan: nothing in the link buttons posts send: true or to email/send.   node scripts/links-test.mjs
  * (LINKS_SRC=<dir> reads src and api from a copy, for the guard proof) */
 import fs from 'fs';
@@ -72,6 +73,20 @@ await patch({ planner: { enabled: true, postsPerMonth: 12, welcome: 'Changed' } 
 ok(lead().planner.sentAt === T1 && lead().planner.sentVia === 'text' && lead().planner.token === tok && lead().planner.welcome === 'Changed', 'an editor save that does not name them carries both forward, and the token');
 await patch({ planner: { enabled: true, postsPerMonth: 12, welcome: 'x', sentVia: 'carrier-pigeon' } });
 ok(lead().planner.sentVia === '', 'a bad planner via is stored as empty');
+
+/* Portal next: the link under those buttons, built from the lead as the handler stored it. */
+const { plannerSendLink } = await import(pathToFileURL(path.join(root, 'src', 'shared', 'plannerLinks.js')).href);
+const APP = 'https://app.visualizeclients.com';
+delete lead().portal;
+ok(plannerSendLink(lead()).url === `${APP}/planner/${tok}`, 'a planner with no portal goes out on its own address');
+lead().portal = { token: 'prtlTESTtoken0123456789ab' };
+const setupLink = plannerSendLink(lead());
+ok(setupLink.url === `${APP}/c/prtlTESTtoken0123456789ab?next=%2Fposts` && setupLink.setup, 'with a portal it is their setup link, with Posts to open after the code');
+ok(L.smsHref('555-0100', `Hey Dana, here are your posts: ${setupLink.url}`) === `sms:5550100?&body=${encodeURIComponent(`Hey Dana, here are your posts: ${setupLink.url}`)}` && decodeURIComponent(L.smsHref('', setupLink.url).split('body=')[1]) === setupLink.url, 'and Text it carries it whole, the next path still encoded inside');
+lead().portal.code = { set: true };
+ok(plannerSendLink(lead()).url === `${APP}/posts`, 'and once their code is set it is Posts, with no token');
+await patch({ planner: { enabled: false, postsPerMonth: 12, welcome: 'x' } });
+ok(plannerSendLink(lead()).url === '', 'a planner turned off has no link to send');
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log(`\nlinks-test: ${passes} passed, ${fails} failed`);
 process.exit(fails ? 1 : 0);

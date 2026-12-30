@@ -18,10 +18,11 @@ import crypto from 'crypto';
 import { sessionSecret, adminOrigin } from './config.js';
 import { codeShape, isWeakCode } from './clientCode.js';
 import { sanitizeAnswers, FORM_CAPS, okEstimate } from './formFields.js';
-import { idOf, formSenders, firstNameOf } from './forms.js';
+import { idOf, formSenders, firstNameOf, tellClient } from './forms.js';
 import { safeUrl } from './url.js';
 import { lookOf } from './portalBlocks.js';
 import { CLIENT_APP_BASE } from './portalModules.js';
+import { appBase } from './clientDevices.js';
 import { clientQuiet, clock } from './plannerPush.js';
 
 export const SHARE_COOKIE = 'vz_form';
@@ -183,7 +184,7 @@ const RESPONDER_CHECK = { url: (v) => safeUrl(v, FORM_CAPS.link), file: () => ''
 
 /** share_submit's write: { ok, status, error, missing }. The answers go through sanitizeAnswers on the share form alone. */
 export async function shareSubmit(db, req, target, body, now = clock.now()) {
-  const { form, lead, home } = target;
+  const { form, lead } = target;
   if (form.share.pinRequired !== false && !unlocked(req, form)) return { ok: false, status: 401, error: 'pin' };
   const senderName = oneLine(body?.senderName, NAME_MAX);
   const f = shareForm(form);
@@ -200,9 +201,10 @@ export async function shareSubmit(db, req, target, body, now = clock.now()) {
   const noun = /testimonial/i.test(String(form.title || '')) || form.templateId === 'testimonials' ? 'testimonial' : 'answer';
   /* No answer text and no name in either push: the title says what came in and for whom. */
   try { await formSenders.rob(db, { title: `New ${noun} for ${biz}`, body: 'From a shared link. Open the form to read it.', url: `${adminOrigin()}/clients/${encodeURIComponent(String(lead._id))}/forms/${encodeURIComponent(String(form._id))}`, category: 'client', tag: `form-link-${String(form._id)}` }); } catch { /* stored */ }
-  /* The client: her devices are the account's (the home lead's), and the client quiet hours hold, the planner's rule. */
+  /* The client: her devices are the account's (the home lead's), it opens the business the form is for, nothing goes while I hide that
+   * business from her, and the client quiet hours hold, the planner's rule. */
   if (!clientQuiet(now)) {
-    try { await formSenders.client(db, String(home._id), { title: `New ${noun} from your team`, body: 'Open the app to read it.', url: `${CLIENT_APP_BASE}/`, tag: `form-link-${String(form._id)}` }); } catch { /* stored */ }
+    try { await tellClient(db, lead._id, (l) => (appBase(l) ? '' : '/'), { title: `New ${noun} from your team`, body: 'Open the app to read it.', tag: `form-link-${String(form._id)}` }); } catch { /* stored */ }
   }
   return { ok: true, line: 'Sent. Thank you.' };
 }

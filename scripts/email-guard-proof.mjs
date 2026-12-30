@@ -74,7 +74,7 @@ const CUTS = [
   { name: 'terms-vars', file: 'api/_lib/email/vars.js', from: "  if (Array.isArray(v['invoice.terms'])) v['invoice.terms'] = v['invoice.terms'].map(t => t.replace(", to: "  if (false) v['invoice.terms'] = v['invoice.terms'].map(t => t.replace(" },
   { name: 'paid-drafts-tap', file: 'api/_routes/projects.js', from: "    if (before) { for (const n of allowed.invoices) { if (n.status === 'paid' && !wasPaid.has(n.id)) {", to: "    if (false) { for (const n of allowed.invoices) { if (n.status === 'paid' && !wasPaid.has(n.id)) {" },
   { name: 'paid-drafts-deal', file: 'api/_routes/call-leads.js', from: "    if (paidBefore) { for (const n of allowed.deal.invoices) {", to: "    if (false) { for (const n of allowed.deal.invoices) {" },
-  { name: 'paid-drafts-webhook', file: 'api/_lib/stripe.js', from: "      try { const { draftEmail } = await import('./email/drafts.js'); await draftEmail(db, { recordId: String(lead._id), projectId: String(p._id), invoiceId: item.id, templateId: 'payment_received' }); } catch { /* the ledger is written; the draft can be made from the record */ }", to: "" },
+  { name: 'paid-drafts-webhook', file: 'api/_lib/stripe.js', from: "    try { const { draftEmail } = await import('./email/drafts.js'); await draftEmail(db, { recordId: String(lead._id), projectId: String(p._id), invoiceId: item.id, templateId: 'payment_received' }); } catch { /* the ledger is written; the draft can be made from the record */ }", to: "" },
   { name: 'draft-task', file: 'api/_lib/email/drafts.js', from: "    await db.collection('call_leads').updateOne({ _id: ctx.lead._id }, { $set: { checklists: next, updatedAt: new Date() } });", to: "    void next;" },
   { name: 'plan-drafts-email', file: 'api/_routes/cron-daily.js', from: "    try { await draftEmail(db, { recordId: String(p.leadId), projectId: String(p._id), invoiceId: line.id, templateId: 'invoice' }); } catch { /* the line is drafted; the email can be made from the record */ }", to: "" },
   /* Milestone 7: the delivery gate and its stamps and tasks, the needs at send, the review link, optional buttons, the round line. */
@@ -113,6 +113,11 @@ const CUTS = [
   { name: 'cron-unknown-job', file: 'api/cron/index.js', from: "const fn = typeof job === 'string' && Object.hasOwn(JOBS, job) ? JOBS[job] : null;", to: "const fn = JOBS[job];" },
   { name: 'zapier-410', file: 'api/_routes/send-email.js', from: "  if (emailConnected()) return res.status(410).json({ error: RETIRED, retired: true });", to: "  void emailConnected; void RETIRED;" },
   { name: 'preview-lint', file: 'api/_lib/email/templates.js', from: "    subject: 'Good talking to you, {{firstName}}', preheader: 'Grab a time and I will walk you through some ideas.',", to: "    subject: 'AI wrote this for {{firstName}}', preheader: 'Grab a time and I will walk you through some ideas.'," },
+  /* Portal next: the planner link an email carries (api/_lib/plannerLinks.js), and the home it is read from. */
+  { name: 'planner-posts', file: 'api/_lib/plannerLinks.js', from: "  if (codeIsSet(acct)) return { url: `${CLIENT_APP_BASE}${path}`, setup: false, inApp: true };\n", to: "" },
+  { name: 'planner-home', file: 'api/_lib/email/send.js', from: "findOne({ _id: homeId, deleted: { $ne: true } }, { projection: { 'portal.token': 1", to: "findOne({ _id: homeId }, { projection: { 'portal.token': 1" },
+  /* The portal link of a linked business read off its own record again, a token that opens nothing. */
+  { name: 'portal-linked', file: 'api/_lib/email/vars.js', from: "  v.portalLink = https(portalSendLink(lead, home).url);", to: "  v.portalLink = https(portalSendLink({ ...lead, portal: { ...lead?.portal, homeId: '' } }).url);" },
 ];
 
 const tmpBase = path.join(repoRoot, '.tmp-verify'); fs.mkdirSync(tmpBase, { recursive: true });

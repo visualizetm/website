@@ -19,9 +19,11 @@ const ST = '_routes/settings.js';
 const CA = '_lib/calendly.js';
 const CS = '_lib/clientSession.js'; // the client app's session (client app job): the cookie that unlocks now
 const RP = '_routes/review-public.js'; // the review link's door: the app's review action runs its submitReview (portal revamp)
-const CD = '_lib/clientDevices.js';
+const CD = '_lib/clientDevices.js'; // the device toggle, shared by the portal and the planner (Planner v2)
 const MT = '_lib/meetings.js'; // the next meeting rule (portal fixes, M1)
-const PA = '_lib/portalAccount.js'; // the device toggle, shared by the portal and the planner (Planner v2)
+const PA = '_lib/portalAccount.js'; // what needs them in one business, and the account (portal builder, portal next)
+const LW = '_lib/listWrite.js'; // every write of a record's lists from a client's door
+const PN = '_lib/portalNeeds.js'; // the one order of what needs them (portal next)
 const CUTS = {
   mint: [[CL, "token: !mint ? had.token : randomBytes(18).toString('base64url'),", "token: !mint ? had.token : randomBytes(6).toString('base64url'),"]],
   'carry-forward': [
@@ -63,7 +65,8 @@ const CUTS = {
   'pay-oldest': [[PM, "  found.sort((a, b) => (dateOf(a.line.dueAt) || '9999').localeCompare(dateOf(b.line.dueAt) || '9999') || String(a.line.sentAt).localeCompare(String(b.line.sentAt)));\n", ""]],
   'pay-sent-only': [[PM, "    for (const l of openLines(p, now)) if (l.sentAt) found.push({ line: l, project: p });", "    for (const l of openLines(p, now)) found.push({ line: l, project: p });"]],
   'pay-no-retainer': [[PM, "    if (p.kind === 'retainer') continue;\n    for (const l of openLines(p, now))", "    for (const l of openLines(p, now))"]],
-  'pay-schedule': [[PM, "      if (project.plan?.months) { const next = planLines(project).find(l => !isPaid(l)); if (next) line = next; }\n", ""]],
+  'pay-schedule': [[PM, "      if (next?.sentAt) line = next;", ""]],
+  'pay-unsent': [[PM, "      if (next?.sentAt) line = next;", "      if (next) line = next;"]],
   'plan-next': [[PM, "const paid = lines.filter(l => isPaid(l)).length; const next = lines.find(l => !isPaid(l)); if (!next) continue;", "const paid = lines.filter(l => isPaid(l)).length; const next = lines.find(l => !isPaid(l)) || lines[0];"]],
   'retainer-offer': [[PM, "  return retainerOf(web && brand ? 'growth' : web ? 'site-care' : 'content-kit');", "  return retainerOf('site-care');"]],
   'retainer-link-empty': [[PM, "      if (!/^https:\\/\\//i.test(url)) return null;\n", ""]],
@@ -73,10 +76,15 @@ const CUTS = {
   'revisions-stage': [[PM, "      if (!p || p.stage !== 'revisions') return null;", "      if (!p) return null;"]],
   'revisions-last': [[PM, "const last = max > 0 && used === max - 1;", "const last = max > 0 && used === max;"]],
   'client-field': [['_lib/taskRules.js', "      client: !!it?.client, url:", "      client: false, url:"]],
-  'needs-client': [[PM, "forEach(it => { if (it && it.client && !it.done) out.push(", "forEach(it => { if (it && !it.done) out.push("]],
-  'needs-open': [[PM, "forEach(it => { if (it && it.client && !it.done) out.push(", "forEach(it => { if (it && it.client) out.push("]],
+  'needs-client': [[PM, "forEach(it => { if (it && it.client && !it.done && ", "forEach(it => { if (it && !it.done && "]],
+  'needs-open': [[PM, "forEach(it => { if (it && it.client && !it.done && ", "forEach(it => { if (it && it.client && "]],
   'needs-order': [[PM, "    id: 'needs_you', title: 'Needs you', order: 10,", "    id: 'needs_you', title: 'Needs you', order: 65,"]],
-  'files-gate': [[PM, "        row.items.push(unlocked ? { label: str(d.label, 120), url: /^https?:\\/\\//i.test(String(d.link || '')) ? str(d.link, 400) : '' } : { label: str(d.label, 120) });", "        row.items.push({ label: str(d.label, 120), url: /^https?:\\/\\//i.test(String(d.link || '')) ? str(d.link, 400) : '' });"], [PM, "      const drive = unlocked && /^https?:\\/\\//i.test(String(p.links?.drive || '')) ? str(p.links.drive, 400) : '';", "      const drive = /^https?:\\/\\//i.test(String(p.links?.drive || '')) ? str(p.links.drive, 400) : '';"], [PM, "export const paidInFull = (p, now = Date.now()) => { const lines = invoicesOf(p); if (lines.some(l => !isPaid(l, now))) return false; return lines.length > 0 || !!p?.deliveredAt; };", "export const paidInFull = (p, now = Date.now()) => { const lines = invoicesOf(p); if (lines.some(l => !isPaid(l, now))) return false; return true; };"]],
+  'files-gate': [[PM, "          row.items.push(unlocked ? { label: str(d.label, 120), url: /^https?:\\/\\//i.test(String(d.link || '')) ? str(d.link, 400) : '' } : { label: str(d.label, 120) });", "          row.items.push({ label: str(d.label, 120), url: /^https?:\\/\\//i.test(String(d.link || '')) ? str(d.link, 400) : '' });"], [PM, "        if (!drive && unlocked && /^https?:", "        if (!drive && /^https?:"], [PM, "export const paidInFull = (p, now = Date.now()) => { const lines = invoicesOf(p); if (lines.some(l => !isPaid(l, now))) return false; return lines.length > 0 || !!p?.deliveredAt; };", "export const paidInFull = (p, now = Date.now()) => { const lines = invoicesOf(p); if (lines.some(l => !isPaid(l, now))) return false; return true; };"]],
+  'files-each': [[PM, "      const mine = filesProjects(client, projects);", "      const mine = filesProjects(client, projects).slice(0, 1);"]], // only the project they are in, so a paid logo is gone once a website starts
+  'retainer-paused': [[PM, "      if (paused) return { mode: 'paused', name: paused.label };\n", ""]],
+  'paid-since': [[PP, "unseenPayment(b, projects, home.portal?.createdAt)", "unseenPayment(b, projects)"]],
+  'main-paid': [[PP, "paid: read.paid || per.some(x => x.paid) };", "paid: read.paid };"]],
+  'devices-account': [[PP, "devices: Number(home.portal?.pushDevices) || 0,", "devices: Number(lead.portal?.pushDevices) || 0,"]],
   'files-unlock': [[PM, "export const paidInFull = (p, now = Date.now()) => { const lines = invoicesOf(p); if (lines.some(l => !isPaid(l, now))) return false; return lines.length > 0 || !!p?.deliveredAt; };", "export const paidInFull = () => false;"]],
   'kit-delivered': [[PM, "      if (!deliveredBrandProject(client, projects)) return null;\n", ""]],
   'kit-colors': [[PM, "      if (!colors.length) return null;\n", ""]],
@@ -91,7 +99,7 @@ const CUTS = {
   ],
   'review-gate': [[PM, "      if (!p || !(p.deliveredAt || p.stage === 'delivered')) return null;\n      const url = reviewLink(client);\n      if (!url || hasTestimonial(client)) return null;", "      const url = reviewLink(client) || '/r/none';\n      if (hasTestimonial(client)) return null;"]],
   'review-submitted': [[PM, "      if (!url || hasTestimonial(client)) return null;", "      if (!url) return null;"]],
-  'reviews-diff': [[PM, "  return `${latest} review${latest === 1 ? '' : 's'}${diff > 0 ? `, up ${diff} since we started` : ''}`;", "  return `${latest} review${latest === 1 ? '' : 's'}`;"]],
+  'reviews-diff': [[PM, "  return `${latest} review${latest === 1 ? '' : 's'}${diff > 0 ? `, up ${diff} since I started` : ''}`;", "  return `${latest} review${latest === 1 ? '' : 's'}`;"]],
   'reviews-gate': [[PM, "      if (!r.nfcCard && !googleLink) return null;\n", ""]],
   'cal-token': [[CA, "  if (!calendlyToken()) return null;\n  const key = rateKey('pcal', String(leadId));", "  const key = rateKey('pcal', String(leadId));"], [CA, "  if (!token || !mail) return null;", "  if (!mail) return null;"]],
   'cal-match': [[CA, "      if (invitees.some(inv => String(inv?.email || '').trim().toLowerCase() === mail)) return shape(ev);", "      if (invitees.length) return shape(ev);"]],
@@ -102,24 +110,24 @@ const CUTS = {
   'approvals-pending': [[PM, "    resolve(client) { const items = approvalsOf(client); return items.some(a => a.status === 'pending') ? { items } : null; },", "    resolve(client) { const items = approvalsOf(client); return items.length ? { items } : null; },"]],
   'approvals-shape': [[CL, "status: ['pending', 'approved', 'changes'].includes(a?.status) ? a.status : 'pending', note: str(a?.note, 400),", "status: str(a?.status, 20) || 'pending', note: str(a?.note, 400),"]],
   'approvals-days': [[PM, "export const APPROVAL_DAYS = 7;", "export const APPROVAL_DAYS = 7000;"]],
-  'approve-write': [[PP, "  const next = { ...item, status: decision, note: decision === 'changes' ? note : '', respondedAt: now };", "  const next = { ...item, status: decision, note: decision === 'changes' ? String(b.note || '') : '', respondedAt: now };"]],
-  'approve-task': [[PP, "  const lists = addTask(Array.isArray(lead.checklists) ? lead.checklists : [], (lead.checklists || []).find(l => l.name === 'Portal')?.id || '', { text, due: new Date(due).toISOString(), source: 'manual', listName: 'Portal' });", "  const lists = Array.isArray(lead.checklists) ? lead.checklists : []; void addTask; void text; void due;"]],
-  'approve-pending': [[PP, "  if (item.status !== 'pending') return res.status(409).json({ error: 'already answered' });\n", ""]],
+  'approve-write': [[PP, "    next = { ...mine, status: decision, note: decision === 'changes' ? note : '', respondedAt: now };", "    next = { ...mine, status: decision, note: decision === 'changes' ? String(b.note || '') : '', respondedAt: now };"]],
+  'approve-task': [[PP, "    const lists = portalTask(doc, { text });", "    const lists = Array.isArray(doc.checklists) ? doc.checklists : []; void text;"]],
+  'approve-pending': [[PP, "  if (item.status !== 'pending') return res.status(409).json({ error: 'already answered' });\n", ""], [PP, "    if (mine.status !== 'pending') return { stop: 409 };\n", ""]],
   'approve-note': [[PP, "  if (decision === 'changes' && !note) return res.status(400).json({ error: 'say what to change' });\n", ""]],
   'approve-own': [[PP, "const findApproval = (lead, id) => (Array.isArray(lead.portal?.approvals) ? lead.portal.approvals : []).find(a => a && a.id === id) || null;", "const findApproval = (lead, id) => ({ id, label: 'Their hero', status: 'pending' });"]],
   'approve-limit': [[PP, "const APPROVE_MAX = 20;", "const APPROVE_MAX = 200;"]],
-  'back-no-token': [[PM, "export const plannerLink = (client) => (client?.planner?.enabled && client?.planner?.token ? '/planner' : '');", "export const plannerLink = (client) => (client?.planner?.enabled && client?.planner?.token ? `/planner/${client.planner.token}?from=portal&c=${client.portal?.token || ''}` : '');"]],
+  'back-no-token': [[PM, "export const plannerLink = (client) => (client?.planner?.enabled && client?.planner?.token ? '/posts' : '');", "export const plannerLink = (client) => (client?.planner?.enabled && client?.planner?.token ? `/planner/${client.planner.token}?from=portal&c=${client.portal?.token || ''}` : '');"]],
   'reorder-gate': [[PM, "  if (!had.size) return [];\n", ""]],
   'reorder-price': [[PM, "const price = Array.isArray(p.sizes) && p.sizes.length ? p.sizes[0].price : p.price;", "const price = 0;"]],
   'reorder-package': [[PM, "if ((p.deliveredAt || p.stage === 'delivered') && PRINT_PACKAGES[p.packageId]) PRINT_PACKAGES[p.packageId].forEach(id => had.add(id));", "void p;"]],
   'reorder-order': [[PP, "priceTotal: Math.round(pick.price * qty * 100) / 100,", "priceTotal: 0,"]],
-  'reorder-task': [[PP, "  await db.collection('call_leads').updateOne({ _id: lead._id }, { $set: { checklists: lists, updatedAt: new Date() } });\n  try {\n    const base = adminOrigin();\n    await sendPush(db, { title: `Print reorder", "  void lists;\n  try {\n    const base = adminOrigin();\n    await sendPush(db, { title: `Print reorder"]],
+  'reorder-task': [[PP, "(doc) => ({ $set: { checklists: portalTask(doc, { text: `Print reorder from ${business}: ${summary}. Send the payment link` }), updatedAt: new Date() } })", "() => ({ $set: { updatedAt: new Date() } })"]],
   'reorder-own': [[PP, "    const pick = picks.find(p => p.id === String(w?.id || ''));", "    const pick = picks.find(p => p.id === String(w?.id || '')) || { id: String(w?.id || ''), label: String(w?.id || ''), price: 30 };"]],
   'reorder-qty': [[PP, "    if (!Number.isInteger(qty) || qty < 1 || qty > REORDER_MAX_QTY) return res.status(400).json({ error: `quantity must be 1 to ${REORDER_MAX_QTY}` });", "    if (!(qty > 0)) return res.status(400).json({ error: `quantity must be 1 to ${REORDER_MAX_QTY}` });"]],
   'reorder-limit': [[PP, "const REORDER_MAX = 5;", "const REORDER_MAX = 50;"]],
   'site-gate-plan': [[PM, "      if (!ret || !SITE_CHANGE_PLANS.includes(ret.plan.id)) return null;\n", ""], [PP, "if (!ret || !SITE_CHANGE_PLANS.includes(ret.plan.id) || !clientProjects(lead, projects).some(isWebProject)) return res.status(404).json({ error: 'not found' });", "if (!clientProjects(lead, projects).some(isWebProject)) return res.status(404).json({ error: 'not found' });"]],
   'site-gate-web': [[PM, "      if (!clientProjects(client, projects).some(isWebProject)) return null;\n", ""], [PP, "if (!ret || !SITE_CHANGE_PLANS.includes(ret.plan.id) || !clientProjects(lead, projects).some(isWebProject)) return res.status(404).json({ error: 'not found' });", "if (!ret || !SITE_CHANGE_PLANS.includes(ret.plan.id)) return res.status(404).json({ error: 'not found' });"]],
-  'site-task': [[PP, "text: `Site change: ${text.slice(0, 60)}`, note: text.slice(0, 300), url: image,", "text: `Site change: ${text.slice(0, 60)}`, note: text.slice(0, 300), url: '',"]],
+  'site-task': [[PP, "text: `Site change: ${text.slice(0, 60)}`, note: text.slice(0, 300), url: image });", "text: `Site change: ${text.slice(0, 60)}`, note: text.slice(0, 300), url: '' });"]],
   'site-log': [[PP, "'portal.siteChanges': log, updatedAt: new Date()", "updatedAt: new Date()"]],
   'site-image': [[PP, "if (cloud && !v.startsWith(`https://res.cloudinary.com/${cloud}/`)) return ''; return v; };", "return v; };"], [PP, "if (!/^https:\\/\\/res\\.cloudinary\\.com\\//i.test(v)) return '';", ""]],
   'site-text': [[PP, "  if (text.length > SITE_CHANGE_MAX) return res.status(400).json({ error: `keep it to ${SITE_CHANGE_MAX} characters` });\n", ""], [PP, "  if (!text) return res.status(400).json({ error: 'say what to change' });\n", ""]],
@@ -135,14 +143,17 @@ const CUTS = {
   'referral-shape': [[SB, "const refCode = doc.type === 'start' && REF_RE.test(String(b.referredBy ?? '').trim()) ? String(b.referredBy).trim() : '';", "const refCode = doc.type === 'start' ? String(b.referredBy ?? '').trim() : '';"]],
   'referral-prefix': [[SB, "if (!lead && code.length >= REF_PREFIX) lead =", "if (!lead) lead ="]],
   'push-role': [[CD, "{ $set: { role: 'client', leadId, subscription:", "{ $set: { leadId, subscription:"]],
-  'push-devices': [[CD, "{ $set: { [`${field}.pushDevices`]: devices,", "{ $set: { [`${field}.pushDevices`]: 0,"], [CP, "  if (!lead || !(Number(lead.portal?.pushDevices) > 0) || !portalPath(lead)) return { sent: false, reason: 'no devices' };", "  if (!lead || !portalPath(lead)) return { sent: false, reason: 'no devices' };"]],
+  'push-devices': [[CD, "{ $set: { [`${field}.pushDevices`]: devices,", "{ $set: { [`${field}.pushDevices`]: 0,"], [CP, "  if (!holder || !(Number(holder.portal?.pushDevices) > 0) || !portalPath(holder)) return { sent: false, reason: 'no devices' };", "  if (!holder || !portalPath(holder)) return { sent: false, reason: 'no devices' };"]],
   'push-filter': [[NT, "export const ownerSubs = (db) => db.collection('push_subscriptions').find({ role: { $ne: 'client' } }).toArray();", "export const ownerSubs = (db) => db.collection('push_subscriptions').find({}).toArray();"]],
   'push-own': [[CD, "    await subs.deleteOne({ 'subscription.endpoint': endpoint, role: 'client', leadId });", "    await subs.deleteOne({ 'subscription.endpoint': endpoint, role: 'client' });"]],
   'push-off': [[CD, "    await subs.deleteOne({ 'subscription.endpoint': endpoint, role: 'client', leadId });", "    void endpoint;"]],
   'push-limit': [[CD, "export const PUSH_MAX = 10;", "export const PUSH_MAX = 100;"]],
-  'push-keys': [[CP, "  for (const it of clientItems(lead, projects)) keys.push(`needs:${it.id}`);", "  for (const it of clientItems(lead, projects)) if (it.id !== 'ct1') keys.push(`needs:${it.id}`);"]],
+  'push-keys': [[CP, "  if (on('needs_you')) for (const it of clientItems(lead, projects)) keys.push(`needs:${it.id}`);", "  if (on('needs_you')) for (const it of clientItems(lead, projects)) if (it.id !== 'ct1') keys.push(`needs:${it.id}`);"]],
+  'push-own-task': [[PM, " && it.addedBy !== 'client') out.push(", ") out.push("]],
+  'push-owed': [[CP, "  if (pay) keys.push(`inv:${pay._id}:${pay._sentAt}`);", "  void pay; for (const p of projects) for (const l of (p.invoices || [])) if (l.sentAt && l.status === 'sent') keys.push(`inv:${l.id}:${l.sentAt}`);"]], // every line I sent, months away or not
+  'push-cards-off': [[CP, "const on = (id) => portalStateOf(lead, id) !== 'off';", "const on = () => true;"]],
   'push-message': [[CP, "  const onlyFiles = files && !needs && !appr && !inv;", "  const onlyFiles = true;"]],
-  'push-batch': [[CP, "  await leads.updateOne({ _id: lead._id }, { $set: { 'portal.pushSeen': [...seen, ...fresh].slice(-PUSH_SEEN_KEPT), 'portal.lastClientPushAt': new Date(now).toISOString() } });", "  await leads.updateOne({ _id: lead._id }, { $set: { 'portal.pushSeen': [...seen, ...fresh].slice(-PUSH_SEEN_KEPT) } });"]],
+  'push-batch': [[CP, " { $set: { 'portal.pushSeen': [...seen, ...fresh].slice(-PUSH_SEEN_KEPT), 'portal.lastClientPushAt': new Date(now).toISOString() } });", " { $set: { 'portal.pushSeen': [...seen, ...fresh].slice(-PUSH_SEEN_KEPT) } });"]],
   'push-seen': [[CP, "  if (!fresh.length) return { sent: false, reason: 'nothing new' };", "  if (!keys.length) return { sent: false, reason: 'nothing new' };"]],
   'push-gap': [[CP, "  if (now - last < CLIENT_PUSH_GAP_MS) return { sent: false, reason: 'within six hours', pending: fresh.length };", "  if (now - last < 0) return { sent: false, reason: 'within six hours', pending: fresh.length };"]],
   'push-hook-lead': [[CL, "    if (allowed.checklists || allowed.portal) { try { await clientPushTick(db, oidOf); } catch { /* the write is done; the sweep tries again */ } }\n", ""]],
@@ -155,7 +166,7 @@ const CUTS = {
   'activity-cap': [[PP, "const ACTIVITY_KEPT = 50;", "const ACTIVITY_KEPT = 500;"]],
   'activity-carry': [[CL, "        activity: Array.isArray(had.activity) ? had.activity : [], // the ring of views and taps, written only by the public door\n", ""]],
   /* Portal revamp, the registry (milestone 5): the invoices card, What you get, Your website, the feed and the back image. */
-  'invoices-summary': [[PM, "      const line = left <= 0 ? 'Paid in full. Thank you!' : live ?", "      const line = left <= 0 ? 'Paid in full. Thank you!' : false ?"]],
+  'invoices-summary': [[PM, "      const line = left <= 0 ? 'Paid in full. Thank you!' : live && !late ?", "      const line = left <= 0 ? 'Paid in full. Thank you!' : false ?"]],
   'invoices-rows': [[PM, "      const rows = sent.sort((a, b) => (dateOf(a.l.dueAt) || '9999').localeCompare(dateOf(b.l.dueAt) || '9999')).slice(0, 30)", "      const rows = sent.slice(0, 30)"]],
   'invoices-private': [[PM, "        return { id: `r${i + 1}`, label:", "        return { id: str(l.id, 40), label:"]],
   'progress-included': [[PM, ".map(d => ({ label: str(d.label, 120), done: !!d.done }));", ".map(d => ({ label: str(d.label, 120), done: !!d.done, url: str(d.url || d.link, 400) }));"]],
@@ -163,24 +174,24 @@ const CUTS = {
   'home-feed': [[PM, "out.push({ id: str(id, 60), at: iso, text: str(text, 140) });", "out.push({ id: str(id, 60), at: iso, text: str(text, 140), by: 'rob' });"]],
   'approval-back': [[CL, "back: link(a?.back, 600),", "back: String(a?.back || '').slice(0, 600),"]],
   /* Portal revamp: the three door actions (message, call_request, review), the open times read and the CRM's carry and clear. */
-  'msg-whitelist': [[PP, "return res.status(200).json({ ok: true, line: 'Sent. I usually reply the same day.' });", "return res.status(200).json({ ok: true, line: 'Sent. I usually reply the same day.', messages: lead.portal?.messages || [] });"]],
+  'msg-whitelist': [[PP, "return res.status(200).json({ ok: true, line: \"Sent. I'll get back to you.\" });", "return res.status(200).json({ ok: true, line: \"Sent. I'll get back to you.\", messages: lead.portal?.messages || [] });"]],
   'msg-shape': [[PP, "const plainText = (v) => String(v ?? '').replace(/<\\/?[a-z!][^>]*>/gi, '')", "const plainText = (v) => String(v ?? '')"]],
-  'msg-session': [[PP, "await db.collection('call_leads').updateOne({ _id: lead._id }, { $set: { checklists: lists, updatedAt: new Date() }, $push: { 'portal.messages'", "await db.collection('call_leads').updateOne({ _id: b.leadId || lead._id }, { $set: { checklists: lists, updatedAt: new Date() }, $push: { 'portal.messages'"]],
-  'msg-task': [[PP, "const lists = portalTask(lead, { text: `Reply to ${business}`, note: text.slice(0, 300) });", "const lists = lead.checklists || [];"]],
+  'msg-session': [[PP, "const saved = await writeLists(db.collection('call_leads'), lead._id, (doc) => {\n    const lists = portalTask(doc, { text: `Reply to", "const saved = await writeLists(db.collection('call_leads'), b.leadId || lead._id, (doc) => {\n    const lists = portalTask(doc, { text: `Reply to"], [PP, "$slice: -MESSAGES_KEPT } } };\n  }, { first: lead });", "$slice: -MESSAGES_KEPT } } };\n  });"]],
+  'msg-task': [[PP, "const lists = portalTask(doc, { text: `Reply to ${business}`, note: text.slice(0, 300) });", "const lists = doc.checklists || [];"]],
   'msg-cap': [[PP, "  if (text.length > MESSAGE_MAX) return res.status(400).json({ error: `keep it to ${MESSAGE_MAX} characters` });\n", ""]],
   'msg-slice': [[PP, "$slice: -MESSAGES_KEPT", "$slice: -500"]],
   'msg-limit': [[PP, "const MESSAGE_RATE = 20;", "const MESSAGE_RATE = 2000;"]],
   'msg-carry': [[CL, "        messages: Array.isArray(had.messages) ? had.messages : [], // Message Rob (portal revamp): written only by the public door\n", ""]],
   'times-whitelist': [[PP, "return res.status(200).json({ slots: open.slots.slice(0, 80) });", "return res.status(200).json(open);"]],
   'times-session': [[PP, "  const home = await clientFor(db, req);\n  if (home?.signIn) return signInFirst(res);", "  if (req.query?.view === 'times') return times(db, 'anyone', res);\n  const home = await clientFor(db, req);\n  if (home?.signIn) return signInFirst(res);"]],
-  'book-live': [[PP, "meeting, bookLive: true };", "meeting };"]],
+  'book-live': [[PP, ", bookLive: true };", " };"]],
   'call-open': [[PP, "if (!open.slots.includes(start) || await slotBusyNow(db, atMs) === true)", "if (await slotBusyNow(db, atMs) === true)"]],
   'call-recheck': [[PP, "  const open = await openTimes(db, await teamDoc(db), now);\n  if (!open.slots.includes(start)", "  const open = { slots: [start] };\n  if (!open.slots.includes(start)"]],
   'call-session': [[PP, "  const home = await clientFor(db, req);\n  if (home?.signIn) return signInFirst(res);", "  if (req.body?.action === 'call_request') { const l = await db.collection('call_leads').findOne({ 'portal.token': String(req.query?.token || '') }); if (l) return callRequest(db, l, l.portal.token, req.body, res); }\n  const home = await clientFor(db, req);\n  if (home?.signIn) return signInFirst(res);"]],
-  'call-store': [[PP, "{ $set: { 'portal.callRequest': { start, at: new Date(now).toISOString(), taskId }, checklists: lists,", "{ $set: { 'portal.callRequest': { start, at: new Date(now).toISOString() }, checklists: lists,"]],
-  'call-task': [[PP, "const lists = portalTask(lead, { id: taskId, text: `Confirm call with ${business}`,", "const lists = portalTask(lead, { text: `Confirm call with ${business}`,"]],
+  'call-store': [[PP, "return { $set: { 'portal.callRequest': { start, at: new Date(now).toISOString(), taskId }, checklists: lists,", "return { $set: { 'portal.callRequest': { start, at: new Date(now).toISOString() }, checklists: lists,"]],
+  'call-task': [[PP, "const lists = portalTask(doc, { id: taskId, text: `Confirm call with ${business}`,", "const lists = portalTask(doc, { text: `Confirm call with ${business}`,"]],
   'call-no-book': [[PP, "{ $set: { 'portal.callRequest': { start, at: new Date(now).toISOString(), taskId },", "{ $set: { meeting: { date: start.slice(0, 10), time: '10:00', type: 'call' }, 'portal.callRequest': { start, at: new Date(now).toISOString(), taskId },"]],
-  'call-one': [[PP, "  if (had?.start && Date.parse(had.start) > now) return res.status(409)", "  if (had?.start && Date.parse(had.start) < 0) return res.status(409)"]],
+  'call-one': [[PP, "return !!had?.start && Date.parse(had.start) > now; };", "return !!had?.start && Date.parse(had.start) < 0; };"]],
   'call-limit': [[PP, "const CALL_RATE = 5;", "const CALL_RATE = 500;"]],
   'call-card': [[PM, "      const request = asked && Date.parse(asked) > Date.now() ? asked : '';", "      const request = asked && Date.parse(asked) > Date.now() ? client.portal.callRequest : '';"]],
   'call-clear': [[CL, "callRequest: asked.clearRequest ? null : (had.callRequest", "callRequest: (had.callRequest"]],
@@ -190,7 +201,37 @@ const CUTS = {
   'app-review-limit': [[PP, "return submitReview(db, full, rtoken, {", "return submitReview(db, full, `${rtoken}${Math.random()}`, {"]],
   'meet-crm': [[MT, "  const crm = crmMeeting(rec || lead, now);", "  const crm = null;"]],
   'meet-main': [[PP, "meeting: soonestMeeting(per.map(x => x.meeting)) });", "meeting: undefined });"]],
-  'meet-needs': [[PA, "  if (meeting && on('meetings') && Date.parse(meeting.at) - now < NEEDS_CALL_MS)", "  if (false)"]],
+  /* Portal next: a call left the list (SPEC 3), so the fault is the call put back on it. */
+  'meet-needs': [[PA, "  return orderNeeds(out)", "  if (lead.meeting?.date) add({ id: 'call', kind: 'meeting', title: 'Take my call', verb: 'See the call', due: lead.meeting.date, pastDue: false, sentAt: '' });\n  return orderNeeds(out)"], [PP, "const PROJECTION = { business: 1,", "const PROJECTION = { meeting: 1, business: 1,"]],
+  /* Portal next, the door: the one list and the facts the pages read. */
+  'needs-one-order': [[PA, "  return orderNeeds(out)", "  return out"]],
+  'needs-late-first': [[PN, "const groupOf = (it) => (it.kind === 'review' ? 4 : it.pastDue ? 0", "const groupOf = (it) => (it.kind === 'review' ? 4 : it.kind === 'approval' ? -1 : it.pastDue ? 0"]], // an approval above an overdue payment
+  'needs-day': [[PA, "const due = stampDay(v); return { due, pastDue: !!due && due < today };", "const due = String(v || '').slice(0, 10); return { due, pastDue: !!due && !!today && Date.parse(v) < Date.now() };"]],
+  'needs-facts': [[PA, "label: pay.label, due: pay.due,", "label: '', due: pay.due,"]],
+  'needs-why': [[PA, "sentAt: '', ...(href ? { href } : {}),", "sentAt: '', ...(it.note ? { why: str(it.note, 300) } : {}), ...(href ? { href } : {}),"]], // the note Rob wrote for himself, sent as the reason
+  'needs-own-task': [[PA, "it.done || it.addedBy === 'client' || !str(it.text, 300)", "it.done || !str(it.text, 300)"]],
+  'needs-posts': [[PA, "on('planner') && plannerLink(lead) ?", "on('planner') ?"]],
+  'needs-placeless': [[PA, ".map(({ biz, initials, color, short, ...n }) => n);", ";"]],
+  'needs-off': [[PA, "  if (on('approvals')) for (const a of approvalsOf(lead, now))", "  for (const a of approvalsOf(lead, now))"]],
+  'needs-owed': [[PA, "filter(c => c && c._sentAt && payOwed(c, today))", "filter(c => c && c._sentAt)"]],
+  'needs-past-plan': [[PA, "  .flatMap(p => [p, { ...p, plan: null, invoices: invoicesOf(p).filter(l => (!p.plan?.months || l.extra) && Number(l.amount) > 0) }])", "  .flatMap(p => [p])"]], // only the card's own line, so a plan hides an overdue extra round
+  'needs-unsent': [[PA, "filter(c => c && c._sentAt && payOwed(c, today))", "filter(c => c && payOwed(c, today))"], [PM, "      if (next?.sentAt) line = next;", "      if (next) line = next;"]], // held twice: the list asks, and the card never brings one
+  'needs-count': [[PA, "      needs,\n", "      needs: needs.slice(0, NEEDS_MAX),\n"]], // the pool cut a second time, so Main holds fewer than the counts add up to
+  'needs-old-post': [[PP, "      waitingPosts(db, lead),\n", "      [],\n"], [PP, "status: { $ne: 'review' }, deleted", "deleted"], [PP, "needsFor(db, lead, { projects, settings, waiting })", "needsFor(db, lead, { projects, settings, waiting: others })"]], // the newest four hundred of every post, so an old waiting one drops out of the business's own count
+  'needs-review': [[PA, "  if (review) add({ id: 'review', kind: 'review',", "  if (review) add({ id: 'review', kind: 'review', url: review.url,"]],
+  'needs-pool': [[PP, "    return { needs: await needsFor(db, b, { projects, settings }),", "    return { needs: (await needsFor(db, b, { projects, settings })).filter(n => n.kind !== 'task'),"]],
+  'fact-posts': [[PM, "waiting: postsWaiting(mine), goingOut:", "waiting: c.needYou, goingOut:"]],
+  'fact-paid': [[PM, "{ paidAt: stampDay(l.paidAt) }", "{ paidAt: str(l.paidAt, 10) }"]],
+  'fact-doc-day': [[PM, "{ addedAt: stampDay(d.addedAt) }", "{ addedAt: str(d.addedAt, 10) }"]],
+  'fact-next': [[PM, "const after = at >= 0 ? stages[at + 1] : null;", "const after = at >= 0 ? stages[at] : null;"]],
+  'fact-approved': [[PM, ".slice(0, APPROVALS_DONE_MAX)", ""]],
+  'fact-biz-project': [[PA, "label: stages[at].label, n: at + 1, of: stages.length", "label: stages[at].label, n: at, of: stages.length"]],
+  /* Two at once: a write asks for the lists it was made from, takes another turn when they moved, and says so when it never got one. */
+  'lists-race': [[LW, "const r = await col.updateOne({ _id, ...asRead(doc, ['checklists', ...also]) }, update);", "const r = await col.updateOne({ _id }, update);"]],
+  'lists-lost': [[LW, "    if (r?.matchedCount) return { ok: true, doc, set: update.$set };\n  }\n  return { ok: false };", "    if (r?.matchedCount) return { ok: true, doc, set: update.$set };\n    if (turn === TURNS - 1) return { ok: true, doc, set: update.$set };\n  }\n  return { ok: false };"]], // a lost write answered as if it had saved
+  'approve-rest': [[PP, "{ first: lead, also: ['portal.approvals'], projection: { checklists: 1, 'portal.approvals': 1 } }", "{ first: lead, projection: { checklists: 1, 'portal.approvals': 1 } }"]],
+  'approve-once': [[PP, "    if (mine.status !== 'pending') return { stop: 409 };\n", ""]],
+  'tick-once': [[PP, "    if (!!is.done === b.done) return { stop: { ok: true, done: !!is.done, doneAt: String(is.doneAt || '') } };\n", ""]],
   'profile-shape': [[ST, "  calendlyLink: safeUrl(d.calendlyLink, 400),", "  calendlyLink: String(d.calendlyLink || ''),"]],
 };
 

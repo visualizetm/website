@@ -32,11 +32,18 @@ const both = (from, to) => [[SCHEMA, from, to], [MIRROR, from, to]];
 const CUTS = {
   /* a. a request without a task */
   'no-task': { what: 'a request written with no addTask and no taskId', edits: [[LIB,
-    "requests = requests.map(r => { const taskId = `fr${r.id.slice(1)}`.slice(0, 24); lists = addTask(lists, listId(), { id: taskId, text: requestTaskText(r, business(lead)), note: r.text.slice(0, 300), url: r.files[0] || '', due: today5(), source: 'manual', listName: REQUESTS_LIST }); return { ...r, taskId }; });",
+    "requests = requests.map(r => { const taskId = `fr${r.id.slice(1)}`.slice(0, 24); tasks.push({ id: taskId, text: requestTaskText(r, business(lead)), note: r.text.slice(0, 300), url: r.files[0] || '', due: today5(), source: 'manual', listName: REQUESTS_LIST }); return { ...r, taskId }; });",
     'requests = requests.map(r => ({ ...r }));']] },
   'task-not-written': { what: "the tasks made but the lead's checklists never written", edits: [[LIB,
-    "await db.collection('call_leads').updateOne({ _id: lead._id }, { $set: { checklists: lists, updatedAt: new Date(now) } });",
-    "await db.collection('call_leads').updateOne({ _id: lead._id }, { $set: { updatedAt: new Date(now) } });"]] },
+    '(doc) => ({ $set: { checklists: tasks.reduce(add, normalizeChecklists(doc.checklists || [])), updatedAt: new Date(now) } })',
+    '() => ({ $set: { updatedAt: new Date(now) } })']] },
+  /* Two sends at once, and a list written over what landed in between. */
+  'send-twice': { what: 'a form taken once not claimed before a send is written', flag: /sent from two phones at the same moment/, edits: [[LIB, "    if (!mine?.matchedCount) return { ok: false, status: 409, error: 'I already have your answers. Message me to change one.' };\n", '']] },
+  'send-lost': { what: 'a send that was never saved keeping the form', flag: /a send whose task never saved is a 503/, edits: [[LIB, '    if (!r.ok) await giveBack();\n', '']] },
+  'send-stuck': { what: 'the form marked answered before her answers are stored', flag: /a send that dies half way/, edits: [[LIB, "{ $set: { sendingAt: at } }", "{ $set: { sendingAt: at, status: 'answered', answeredAt: at } }"]] },
+  'send-hold': { what: 'a send or a save beside one that is being written', flag: /a send that dies half way/, edits: [[DOOR, '  if (sendIsOut(form)) return notSaved(res);\n', '']] },
+  'lists-over': { what: "the lead's lists written without asking for the ones that were read", flag: /land while her send is being written/, edits: [['api/_lib/listWrite.js', "{ _id, ...asRead(doc, ['checklists', ...also]) }", '{ _id }']] },
+  'done-alone': { what: 'a Done kept when its task could not be saved', flag: /a Done whose task never saved is a 503/, edits: [[LIB, "    if (!saved.ok && !saved.stop) return { ok: false, status: 503, error: NOT_SAVED };\n", '']] },
   /* b. a collect form making requests (both copies of the schema) */
   'collect-requests': { what: 'requestsFromAnswers making requests for a collect form', edits: both(
     "  if (!form || form.mode !== 'change') return [];\n  const at = new Date(now).toISOString();",
@@ -46,8 +53,8 @@ const CUTS = {
     "    usesRound: mode === 'change' && !!(has('usesRound') ? b.usesRound : prev.usesRound),",
     "    usesRound: !!(has('usesRound') ? b.usesRound : prev.usesRound),") },
   'collect-round-write': { what: 'the round write in the collect branch of a send', edits: [[LIB,
-    "  } else {\n    lists = addTask(lists, lists.find(l => l.name === 'Portal')?.id || ''",
-    "  } else {\n    { const projects = await projectsOf(db, lead); const p = newestActiveProject(lead, projects); if (p) { roundUsed = revisionsUsed(p) + 1; await db.collection('projects').updateOne({ _id: p._id }, { $set: { 'revisions.used': roundUsed, 'revisions.log': [...(p.revisions?.log || []), { at, note: `Form: ${form.title}`, extra: false }] } }); } }\n    lists = addTask(lists, lists.find(l => l.name === 'Portal')?.id || ''"]] },
+    "  } else {\n    tasks.push({ text: `Read ${form.title} answers`",
+    "  } else {\n    { const projects = await projectsOf(db, lead); const p = newestActiveProject(lead, projects); if (p) { roundUsed = revisionsUsed(p) + 1; await db.collection('projects').updateOne({ _id: p._id }, { $set: { 'revisions.used': roundUsed, 'revisions.log': [...(p.revisions?.log || []), { at, note: `Form: ${form.title}`, extra: false }] } }); } }\n    tasks.push({ text: `Read ${form.title} answers`"]] },
   /* d. a door action reading a token instead of the session */
   'door-body-token': { what: 'the form actions taking the lead from a token in the body', edits: [[DOOR,
     'async function formAction(db, lead, token, b, res) {\n',
@@ -78,8 +85,18 @@ const CUTS = {
     "body: extra ? 'An extra round. Open the record to read them.' : 'Open the record to read them.',",
     "body: requests.map(q => q.title).join(', ') || (extra ? 'An extra round. Open the record to read them.' : 'Open the record to read them.'),"]] },
   'push-client-question': { what: "the client's Need more info push carrying the question", edits: [[LIB,
-    "{ title: 'Rob has a question', body: 'Open the app to answer it.',",
-    "{ title: 'Rob has a question', body: next.question,"]] },
+    "{ title: 'Rob has a question', body: 'Open the app to answer it.' }",
+    "{ title: 'Rob has a question', body: next.question }"]] },
+  /* h2. a business hidden from the client ringing their phone, and a second business's push opening the first one (portal next) */
+  'push-hidden-business': { what: 'a push about a business the client cannot see', edits: [[LIB,
+    'if (!lead || !deviceLeadId(lead)) return null;',
+    'if (!lead) return null;']] },
+  'push-wrong-business': { what: "a second business's push opening the account's own page", edits: [[LIB,
+    'const at = appBase(lead) || (inside',
+    "const at = '' || (inside"]] },
+  'push-home-business': { what: "a question about the first business opening All businesses, where it is not shown", edits: [[LIB,
+    "body: 'Open the app to answer it.' }, { inside: true });",
+    "body: 'Open the app to answer it.' });"]] },
   'push-rob-reply': { what: "Rob's push after a reply carrying the answer", edits: [[LIB,
     "body: 'Open the request to read it.',",
     'body: next.answer,']] },
@@ -110,16 +127,20 @@ const CUTS = {
     "  const anyF = await db.collection('forms').findOne({ _id, deleted: { $ne: true } });\n  if (anyF && anyF.status === 'closed') return 'closed';\n"]] },
   /* m. the next path allowlist and the Send sheet's link (forms-link-lib-test on the copy). */
   'next-any-path': { what: 'safeNext keeping any path that starts with a slash', test: 'forms-link-lib-test.mjs', edits: [['src/clientapp/nextPath.js',
-    "  return FORM_PATH.test(p) || TAB_PATHS.includes(p) || BUILT_TAB.test(p) || BIZ_PATH.test(p) ? p : '';", "  return p.startsWith('/') ? p : '';"]] },
+    "  return FORM_PATH.test(p) || TAB_PATHS.includes(p) || BUILT_TAB.test(p) || BIZ_PATH.test(p) || POSTS_PATH.test(p) ? p : '';", "  return p.startsWith('/') ? p : '';"]] },
   'next-unchecked-out': { what: 'takeNext trusting what storage holds', test: 'forms-link-lib-test.mjs', edits: [['src/clientapp/nextPath.js',
     "st.removeItem(NEXT_KEY); return safeNext(v); }", 'st.removeItem(NEXT_KEY); return v; }']] },
   'send-plain-link': { what: 'the old Send sheet: the plain form link to a client with no code', test: 'forms-link-lib-test.mjs', edits: [['src/lib/formLink.js',
     '  if (codeIsSet(acct)) return { url: plain, setup: false, noApp: false };', '  return { url: plain, setup: false, noApp: false };']] },
   'send-token-with-code': { what: 'the setup link (with its token) sent to a client who has a code', test: 'forms-link-lib-test.mjs', edits: [['src/lib/formLink.js',
     '  if (codeIsSet(acct)) return { url: plain, setup: false, noApp: false };\n', '']] },
+  'planner-own-token': { what: "a linked business with no app to show in sent its own planner link, which opens nothing", test: 'forms-link-lib-test.mjs', flag: /never the business's own token/, edits: [['src/shared/plannerLinks.js',
+    '  if (!own || (!acct && lead.portal?.homeId)) return NONE;', '  if (!own) return NONE;']] },
+  'planner-token-with-code': { what: 'the planner link still the setup link (with its token) once their code is set', test: 'forms-link-lib-test.mjs', flag: /a portal and a code: Posts, with no token/, edits: [['src/shared/plannerLinks.js',
+    '  if (codeIsSet(acct)) return { url: `${CLIENT_APP_BASE}${path}`, setup: false, inApp: true };\n', '']] },
   /* n. portal asks (docs/PORTAL-ASKS-DECISIONS.md): each cut must fail its own named check in forms-test (flag). */
   'ask-push-text': { what: "the ask's push carrying the question", flag: /holds no part of the question/, edits: [[ROUTE,
-    "body: 'Open the app to answer it.', url: askUrl", 'body: question, url: askUrl']] },
+    "{ title: 'Rob asked you something', body: 'Open the app to answer it.' }", "{ title: 'Rob asked you something', body: question }"]] },
   'responses-cast': { what: 'the Responses read taking the lead from the query uncast', flag: /the responses read casts the lead/, edits: [[ROUTE,
     "const l = typeof q.lead === 'string' ? idOf(q.lead) : null;", 'const l = q.lead;']] },
   'responses-account': { what: "the Responses read listing forms past the client's account", flag: /another client's response is not in it/, edits: [[ROUTE,
@@ -144,7 +165,7 @@ const CUTS = {
 };
 /* The forms link fix's screens: each old behaviour built and served, forms-link-test must fail on the named check. */
 const BUILT = {
-  'wrong-account-closed': { what: 'the old form screen: a 404 reads This form is closed', flag: /wrong account card/, edits: [['src/clientapp/forms/FormScreen.jsx',
+  'wrong-account-closed': { what: 'the old form screen: a 404 reads This form is closed', flag: /wrong account card/, edits: [['src/clientapp/forms/formCore.jsx',
     "      else if (r.status === 404) setStatus(readOnly ? 'gone' : 'elsewhere');", "      else if (r.status === 404) setStatus('gone');"]] },
   'path-dropped': { what: 'the old tab route: a signed out form link drops its path', flag: /after the code it lands on the form/, edits: [['src/clientapp/ClientApp.jsx',
     'const tabRoute = (el) => gate(me?.signedIn ? el : <ToSignIn />);', "const tabRoute = (el) => gate(me?.signedIn ? el : <Navigate to={appPath('/')} replace />);"]] },

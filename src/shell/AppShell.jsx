@@ -13,7 +13,7 @@ import ShortcutsSheet, { shortcutsSheetStyles } from './ShortcutsSheet';
 import CommandBar, { commandBarStyles } from './CommandBar';
 import NotificationsDrawer, { notificationsStyles } from './NotificationsDrawer';
 import QuickAdd, { quickAddStyles } from './QuickAdd';
-import { navById, workspaceOf, WORKSPACES, navWorkspace, tabOf } from './nav';
+import { navById, workspaceOf, WORKSPACES, navWorkspace, tabOf, TAB_NAV } from './nav';
 import { nextUpItems } from '../lib/nextAction';
 import { OverviewStrip } from '../ui';
 import { buildNotifications } from './notifications';
@@ -211,9 +211,9 @@ export default function AppShell({
     newLead: onNewLead, newClient: onNewClient, newOrder: onNewOrder, capture: onCapture, projectOps, leadOps, emails, refreshLeads: leadOps?.reload || onRefetchLeads, setTopBar, events, calendly, projects, posts, sets, health, healthLoaded, pushInfo, refreshHealth, profile, setProfile, appearance, saveAppearance,
     openConcepts: onOpenConcepts, openQuote: onOpenQuote, goPath: onGoPath, openCompose: onOpenCompose, openProjectNew: onOpenProjectNew, openListFill: onOpenListFill,
     openSendSheet: onOpenSendSheet, drafts, draftsLoading,
-    lists, openListPicker: onOpenListPicker, listOps, docsApi, stickiesApi, quotesApi, overview, overviewStrip, setOverview,
+    leads, lists, openListPicker: onOpenListPicker, listOps, docsApi, stickiesApi, quotesApi, overview, overviewStrip, setOverview,
     counts: countsNow, countsLoading, notifications, todayUnread, readIds, markRead: markReadRef,
-  }), [notifApi, countsNow, countsLoading, notifications, todayUnread, readIds, markReadRef, onOpenSendSheet, drafts, draftsLoading, overview, overviewStrip, docsApi, stickiesApi, quotesApi, go, openLead, onOpenShowcase, onOpenPlanner, onOpenTasks, onOpenPortalBuilder, onOpenConcepts, onOpenQuote, onGoPath, onOpenCompose, onOpenProjectNew, onOpenListFill, onOpenListPicker, listOps, lists, onNewLead, onNewClient, onNewOrder, onCapture, projectOps, leadOps, emails, onRefetchLeads, setTopBar, events, calendly, projects, posts, sets, health, profile, appearance, saveAppearance, healthLoaded, pushInfo, refreshHealth]);
+  }), [notifApi, countsNow, countsLoading, notifications, todayUnread, readIds, markReadRef, onOpenSendSheet, drafts, draftsLoading, overview, overviewStrip, docsApi, stickiesApi, quotesApi, go, openLead, onOpenShowcase, onOpenPlanner, onOpenTasks, onOpenPortalBuilder, onOpenConcepts, onOpenQuote, onGoPath, onOpenCompose, onOpenProjectNew, onOpenListFill, onOpenListPicker, listOps, leads, lists, onNewLead, onNewClient, onNewOrder, onCapture, projectOps, leadOps, emails, onRefetchLeads, setTopBar, events, calendly, projects, posts, sets, health, profile, appearance, saveAppearance, healthLoaded, pushInfo, refreshHealth]);
 
   /* Chrome mode (src/shell/chrome.js): tabs on a section root, focused on a record, an editor, a setup page or the call room. */
   const location = useLocation();
@@ -304,7 +304,7 @@ export default function AppShell({
           {/* One polite region for the connection state; it stays in the tree so the change is announced (Prompt 15). */}
           <div className={`sh-offline${online ? ' is-hidden' : ''}`} role="status" aria-live="polite">{!online && <><Icon icon="WifiOff" size="var(--v-icon-sm)" /><span>{COPY.offline.banner}</span></>}</div>
           <main key={activeNavId} className={`aa-app sh-content lay-view${hasDetail ? ' has-detail' : ''}`} aria-label={title || undefined}>{children}</main>
-          <TabBar activeId={tabId} counts={counts} countsLoading={countsLoading} onGo={go} hidden={focused} fab={<QuickAdd action={fabAction} />} onSwipeUp={() => setCmdOpen(true)} />
+          <TabBar tabs={TAB_NAV} activeId={tabId} counts={counts} countsLoading={countsLoading} onGo={go} hidden={focused} fab={<QuickAdd action={fabAction} />} onSwipeUp={() => setCmdOpen(true)} />
         </div>
         {overlay}
         <ShortcutsSheet open={keysOpen} onClose={() => setKeysOpen(false)} />

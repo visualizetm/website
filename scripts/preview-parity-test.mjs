@@ -13,6 +13,7 @@
  *   text       the same visible text (dates and times masked)
  *   controls   the same set of controls, by role and accessible name (the aria snapshot of the app's root)
  *   blocks     the same [data-block] order
+ *   where      both ended on the same place in the app (an old path such as /tasks lands on Needs you for both)
  *   pixels     a full page screenshot of each, dates masked, under 1% of pixels apart
  *   writes     no POST, PATCH, PUT or DELETE leaves the preview page, it never calls her door (/api/portal, /api/app), and the
  *              fake database takes no write while the preview is open (the store is snapshot before and after)
@@ -72,8 +73,9 @@ const HOME = '6b0ef2f24a5bc2f1c4a203e3'; const TRUCK = '6b24accf511b676de9da78f2
 const MEET = 'https://meet.google.com/abc-defg-hij';
 const FLEET_LINE = 'I am drawing the fleet pages around your truck photos.';
 const STEP_LINE = 'Your insurance card goes to the broker this week.';
+/* She finished the walkthrough: the first welcome and its steps are hers alone, and his preview plays them only from its Welcome control. */
 _stores.call_leads = [
-  { _id: HOME, business: 'Legacy Therapy', askFor: 'Sharon Thomas', stage: 'client', clientSince: '2026-09-01T12:00:00.000Z', portal: { token: 'ptokPARITYhomeaaaaaaaaaa', businesses: [TRUCK], look: { short: 'Legacy Therapy', initials: 'LT', color: '#6d28d9', status: 'Supervision site' } } },
+  { _id: HOME, business: 'Legacy Therapy', askFor: 'Sharon Thomas', stage: 'client', clientSince: '2026-09-01T12:00:00.000Z', portal: { token: 'ptokPARITYhomeaaaaaaaaaa', businesses: [TRUCK], tour: { v: 1, done: ['code'], startedAt: '2026-12-10T12:00:00.000Z', finishedAt: '2026-12-10T12:05:00.000Z', how: 'done' }, look: { short: 'Legacy Therapy', initials: 'LT', color: '#6d28d9', status: 'Supervision site' } } },
   { _id: TRUCK, business: "Sharon's trucking business", askFor: 'Sharon Thomas', stage: 'client', clientSince: '2026-12-10T12:00:00.000Z',
     meeting: { date: '2026-12-23', time: '19:30', type: 'call', gcal: { meetUrl: MEET } },
     portal: { homeId: HOME, shown: true, look: { short: 'Thomas Trucking', initials: 'TT', color: '#047857', status: 'Getting started' } } },
@@ -98,12 +100,15 @@ _stores.call_leads[1].portal.layout = { tabs: [
   ] },
   { id: 'money', name: 'Money', icon: 'money', blocks: [{ id: 'p6', type: 'card', title: '', text: '', label: '', action: '', url: '', ref: 'invoices' }] },
 ] };
-/* Her tasks and the ones Rob shared, on both businesses. */
+/* Her tasks and the ones Rob shared, on both businesses. What Rob gave her waits in the list on Needs you and opens on its own screen;
+   what she wrote down herself (the list From Sharon) is a box under it. */
 _stores.call_leads[0].checklists = [{ id: 'pl', name: 'Getting started', items: [
   { id: 'pt1', text: 'Upload your license card', client: true }, { id: 'pt2', text: 'Send the insurance card', client: true },
-  { id: 'pr1', text: 'Set up the supervision page', share: true }] }];
+  { id: 'pr1', text: 'Set up the supervision page', share: true }] },
+  { id: 'fromclient', name: 'From Sharon', items: [{ id: 'pm1', text: 'Buy a tripod', client: true, addedBy: 'client' }] }];
 _stores.call_leads[1].checklists = [{ id: 'tl', name: 'Trucking', items: [
-  { id: 'tt1', text: 'Send me your DOT number', client: true }, { id: 'tr1', text: 'Order the trailer wrap', share: true }] }];
+  { id: 'tt1', text: 'Send me your DOT number', client: true }, { id: 'tr1', text: 'Order the trailer wrap', share: true }] },
+{ id: 'fromclient', name: 'From Sharon', items: [{ id: 'tm1', text: 'Wash the truck', client: true, addedBy: 'client' }] }];
 /* A delivered website (the review ask on Legacy and on Main) and the trucking project with Rob's own stage line. */
 _stores.call_leads[0].reviews = { visualize: { token: 'rvwPARITYlegacyaaaaaaaaa' } };
 _stores.projects.push({ _id: 'parityp1', leadId: HOME, name: 'Supervision site', kind: 'website', stage: 'delivered', createdAt: '2026-09-02T12:00:00.000Z', deliveredAt: '2026-12-12T17:00:00.000Z', invoices: [] });
@@ -123,8 +128,8 @@ if (!setupOk) { console.log('setup failed, nothing to compare'); finish(); }
 
 /* The portals and their tabs. Her paths sit under /app; the preview's under /admin/preview/portal/<home>, bare. */
 const PORTALS = pick('PARITY_PORTALS', [
-  { id: 'main', her: '/app', pv: `/admin/preview/portal/${HOME}`, tabs: ['', '/you'] },
-  { id: 'legacy', her: `/app/b/${HOME}`, pv: `/admin/preview/portal/${HOME}/b/${HOME}`, tabs: ['', '/project', '/money', '/files', '/tasks', '/you', `/forms/${intake?.id}`, `/forms/${askForm?.id}`] },
+  { id: 'main', her: '/app', pv: `/admin/preview/portal/${HOME}`, tabs: ['', '/needs', '/you'] },
+  { id: 'legacy', her: `/app/b/${HOME}`, pv: `/admin/preview/portal/${HOME}/b/${HOME}`, tabs: ['', '/project', '/money', '/files', '/tasks', '/updates', '/you', '/alerts', '/settings', '/review', `/ask/${askForm?.id}`, `/forms/${intake?.id}`, `/forms/${askForm?.id}`] },
   { id: 'trucking', her: `/app/b/${TRUCK}`, pv: `/admin/preview/portal/${HOME}/b/${TRUCK}`, tabs: ['', '/t/money', '/tasks', '/you'] },
 ]);
 const DEVICES = pick('PARITY_DEVICES', [
@@ -210,7 +215,9 @@ async function session(dev, { her }) {
   const page = await ctx.newPage();
   /* Both on a device opening her app for the first time (the preview draws the Home Screen card as on her phone the first time);
      Rob's browser as it is on the admin host (vz_boot set). */
-  await page.addInitScript((rob) => { try { localStorage.setItem('vz_theme', 'dark'); if (rob) localStorage.setItem('vz_boot', '1'); } catch { /* none */ } }, !her);
+  /* A new tip a day is hers alone (tipRule.js: nothing is new to him), so each page of hers opens as on a day of its own and both
+   * sides show the page's tip, in the same words. */
+  await page.addInitScript((rob) => { try { localStorage.setItem('vz_theme', 'dark'); if (rob) localStorage.setItem('vz_boot', '1'); else localStorage.removeItem('vz-tip-day'); } catch { /* none */ } }, !her);
   const writes = []; const doorHits = []; const errors = [];
   page.on('request', (q) => {
     const u = new URL(q.url());
@@ -259,6 +266,8 @@ async function capture(p) {
 }
 /** The preview toast for this verb, on screen within a few seconds. */
 const toastFor = (p, verb) => p.getByText(TOAST(verb), { exact: false }).first().waitFor({ timeout: 4000 }).then(() => true).catch(() => false);
+/** Where in the app a page ended up, whoever is looking: /tasks lands on /needs for both. */
+const placeOf = (p, base) => new URL(p.url()).pathname.replace(base, '') || '/';
 const sheetOf = (p) => p.locator('[role="dialog"], .v-sheet, .pa-sheet').last();
 
 const summary = [];
@@ -275,14 +284,15 @@ for (const portal of PORTALS) {
     for (const tab of portal.tabs) {
       const where = `${tag} ${tab || '/'}`;
       await go(H.page, portal.her + tab);
-      const her = await capture(H.page);
+      const her = await capture(H.page); const herAt = placeOf(H.page, portal.her);
       await H.page.goto('about:blank').catch(() => {}); // her page quiet while the preview is open, so any write is the preview's
       const mark = dbMark();
       await go(P.page, bare(portal.pv + tab));
-      const pv = await capture(P.page);
+      const pv = await capture(P.page); const pvAt = placeOf(P.page, portal.pv);
       const db = dbSince(mark);
       stats.tabs++;
       ok(her.root && pv.root, `${where}: both screens drew her app (hers ${her.root}, preview ${pv.root})`);
+      ok(herAt === pvAt, `${where}: ended on different screens, hers ${herAt} / preview ${pvAt}`);
       ok(her.text === pv.text, `${where}: text differs, ${firstDiff(her.text, pv.text)}`);
       const cd = diffList(her.controls, pv.controls);
       ok(!cd.onlyHers.length && !cd.onlyPreview.length, `${where}: controls differ, only hers [${cd.onlyHers.slice(0, 5).join(', ')}] only the preview's [${cd.onlyPreview.slice(0, 5).join(', ')}]`);
@@ -300,14 +310,14 @@ for (const portal of PORTALS) {
     /* 2. The new pieces reach what she sees: Main counts the form she started; Legacy's Home lists the ask and the form; the
           trucking layout's Projects block opens each project's stages with Rob's line, and its Steps block carries the line. */
     if (portal.id === 'main') {
-      await go(P.page, bare(portal.pv)); await settle(P.page);
+      await go(P.page, bare(`${portal.pv}/needs`)); await settle(P.page); // Home draws the one next thing; everything waiting is on Needs you
       const t = await text(P.page.locator(ROOT));
-      ok(/\b1 of \d+ answered\b/.test(t), `${tag}: Main counts the form she started (1 of n answered)`);
+      ok(/\b1 of \d+ answered\b/.test(t), `${tag}: Needs you on Main counts the form she started (1 of n answered)`);
     }
     if (portal.id === 'legacy') {
-      await go(P.page, bare(portal.pv)); await settle(P.page);
+      await go(P.page, bare(`${portal.pv}/needs`)); await settle(P.page); // Home draws the one next thing; everything waiting is on Needs you
       const t = await text(P.page.locator(ROOT));
-      ok(t.includes(ASK_Q) && t.includes(intake?.title || 'Brand intake') && /\b1 of \d+ answered\b/.test(t), `${tag}: the preview lists her forms: the ask, ${intake?.title} and 1 of n answered`);
+      ok(t.includes(ASK_Q) && t.toLowerCase().includes((intake?.title || 'Brand intake').toLowerCase()) && /\b1 of \d+ answered\b/.test(t), `${tag}: the preview lists her forms: the ask, ${intake?.title} and 1 of n answered`);
     }
     if (portal.id === 'trucking') {
       for (const [who, S, url] of [['hers', H, portal.her], ['the preview', P, bare(portal.pv)]]) {
@@ -349,6 +359,19 @@ for (const portal of PORTALS) {
       }
     }
     if (portal.id !== 'main') {
+      /* A task Rob gave her: its row on Needs you opens its own screen, and I did this there is the tick. */
+      const [taskId, taskText] = portal.id === 'legacy' ? ['pt1', 'Upload your license card'] : ['tt1', 'Send me your DOT number'];
+      await go(P.page, bare(portal.pv + '/tasks')); await settle(P.page);
+      await P.page.locator('[data-section="needs"]').getByRole('button', { name: new RegExp(taskText) }).first().click({ timeout: 3000 }).catch(() => {});
+      const did = P.page.locator(`[data-page="task"][data-task="${taskId}"] [data-action="did-this"]`);
+      await did.first().waitFor({ timeout: 5000 }).catch(() => {});
+      if (ok(await count(did) === 1, `${tag}: the preview's list opens the task Rob gave her, with I did this`)) {
+        await did.click({ timeout: 3000 }).catch(() => {});
+        ok(await toastFor(P.page, 'tick this task'), `${tag}: I did this shows "${TOAST('tick this task')}"`);
+        await P.page.waitForTimeout(600);
+        ok(await count(did) === 1, `${tag}: the task is still there after the toast`);
+        stats.taps++;
+      }
       await go(P.page, bare(portal.pv + '/tasks')); await settle(P.page);
       const box = P.page.locator('[data-portal="tasks"]').getByRole('checkbox').first();
       if (ok(await count(box) >= 1, `${tag}: the preview's Tasks screen draws her boxes`)) {

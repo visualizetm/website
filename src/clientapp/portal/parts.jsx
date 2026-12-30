@@ -1,8 +1,10 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
-import { Avatar, Card, Icon, SkeletonBlock, SkeletonText } from '../../ui';
+import { Avatar, Button, Card, ErrorBoundary, Icon, iconFor, SkeletonBlock } from '../../ui';
 import { safeHref } from '../../lib/safeUrl';
 import { normalizeBrandColor, luminance } from '../../shared/color';
 import { initialsOf, splitMoney } from '../../lib/portalApp';
+import { CLIENT_COPY as COPY } from '../../shared/clientCopy';
+import { SHAPES } from '../skelShapes';
 
 /* The portal app's shared pieces (portal revamp): the context every screen reads, the client mark, the section card, the
  * skeletons. Kit pieces only (src/ui), --v-* tokens only (portal.styles.js). */
@@ -12,8 +14,9 @@ export const usePortal = () => useContext(PortalCtx);
  *  its own title, the words under its heading; a section with no `mod` keeps its own title. */
 export const OverrideCtx = createContext(null);
 /** One primary per screen (portal UX fixes): a card block draws its filled button only when its block owns the screen's primary
- *  (OverrideCtx's `primary`, set by Blocks); a tab screen outside a layout keeps its own. */
-export const usePrimary = () => { const ov = useContext(OverrideCtx); return !ov || ov.primary !== false; };
+ *  (OverrideCtx's `primary`, set by Blocks); a tab screen outside a layout keeps its own. While the walkthrough has a button of its
+ *  own to tap (its card, Next step), that is the one, on any page. */
+export const usePrimary = () => { const ov = useContext(OverrideCtx); const app = usePortal(); return !app?.tour?.filled && (!ov || ov.primary !== false); };
 /** The business primary for a button group on a business's colour (Join on Main, Needs you's verb): the brand only when white
  *  reads on it at 4.5:1 (brandPrimary), else nothing and the kit's own primary stands. */
 export const bpStyle = (primary) => (primary ? { '--pa-bp': primary } : undefined);
@@ -47,7 +50,7 @@ export function CardArrow({ onClick, href, label }) {
 
 /** A business's tile: its logo, else its initials on its colour; `all` is All businesses' 2x2 grid. */
 export function Tile({ look, all = false, size = 32 }) {
-  if (all) return <span className="pa-badge pa-tile-all" style={{ '--pa-mark': `${size}px` }} aria-hidden="true"><Icon icon="Grid01" size={Math.round(size * 0.55)} /></span>;
+  if (all) return <span className="pa-badge pa-tile-all" style={{ '--pa-mark': `${size}px` }} aria-hidden="true"><Icon icon="Grid01" size={size > 30 ? 18 : 16} /></span>;
   return <BizBadge look={look} size={size} />;
 }
 
@@ -102,12 +105,39 @@ export function RowLink({ href, onClick, icon, title, line, trailing, className 
   return <div className={`pa-row pa-row--static ${className}`.trim()} {...rest}>{inner}</div>;
 }
 
-/** A screen's skeleton: the shape of its sections, so nothing jumps when they land. */
-export function ScreenSkeleton({ blocks = 3, hello = false }) {
+/** One part of a page that did not load, in its own place, with its own way to try again. `more` is the link its head always has. */
+export function PartFailed({ title = '', more = null, onRetry }) {
+  const { reload } = usePortal();
   return (
-    <div className="pa-skel" aria-busy="true" aria-label="Loading" role="status">
-      {hello && <><SkeletonBlock width="60%" height={34} /><SkeletonBlock width="80%" height={16} /></>}
-      {Array.from({ length: blocks }, (_, i) => <Card key={i} className="pa-sec"><SkeletonBlock width="40%" height={18} /><SkeletonText lines={2} /><SkeletonBlock width={140} height={44} radius="var(--v-radius-md)" /></Card>)}
+    <Card as="section" className="pa-sec" aria-label={title || COPY.clientApp.now.partFailed} data-part-failed="true">
+      {title && <div className="pa-sec-head"><h2 className="pa-sec-h">{title}</h2>{more}</div>}
+      <p className="pa-line" role="status">{COPY.clientApp.now.partFailed}</p>
+      <div className="pa-actions"><Button variant="secondary" onClick={() => { onRetry?.(); reload(); }}>{COPY.clientApp.now.tryAgain}</Button></div>
+    </Card>
+  );
+}
+
+/** One card on its own feet: if it breaks, it alone says so and the rest of the page stays (SPEC section 8). Try again asks the door
+ *  again, and any new answer draws the card anew. */
+function Broken({ title, more, reset }) {
+  const { door } = usePortal();
+  const on = useRef(door);
+  useEffect(() => { if (on.current !== door) reset(); }, [door, reset]);
+  return <PartFailed title={title} more={more} />;
+}
+export const Part = ({ title = '', more = null, children }) => <ErrorBoundary label={title || 'a part of the page'} fallback={(_, reset) => <Broken title={title} more={more} reset={reset} />}>{children}</ErrorBoundary>;
+
+/** A page's own shape while it loads (src/clientapp/skelShapes.js: home, posts or rows), and after five seconds the line that says why
+ *  it takes long. The page's first markup draws the same boxes before the app is here, so nothing moves when this takes over. */
+const draw = (n, i) => (!n.as ? <SkeletonBlock key={i} width={n.w} height={n.h} radius={n.r} />
+  : n.as === 'c' ? <Card key={i} className="sk-c" style={{ padding: 'var(--v-space-4)' }}>{n.kids.map(draw)}</Card>
+    : <div key={i} className={`sk-${n.as}`}>{n.kids.map(draw)}</div>);
+export function Skel({ shape = 'rows', slow = false, only = 0 }) {
+  const boxes = SHAPES[shape] || SHAPES.rows;
+  return (
+    <div className="pa-stack" data-skeleton={shape}>
+      <div className={`pa-skel sk sk--${shape}`} aria-busy="true" aria-label={COPY.clientApp.waits.loading} role="status">{(only ? boxes.slice(0, only) : boxes).map(draw)}</div>
+      {slow && <p className="pa-line sk-slow" role="status">{COPY.clientApp.waits.slow}</p>}
     </div>
   );
 }
@@ -148,3 +178,15 @@ export function usePullRefresh(enabled, onRefresh) {
 export function YouButton({ client, go }) {
   return <button type="button" className="pa-you-btn pa-you-av" aria-label="You" title="You" onClick={() => go('/you')}><Avatar name={client?.firstName || client?.business || 'You'} size="md" aria-hidden="true" /></button>;
 }
+
+/** A menu icon with its number on it, for the pill (Posts, 3 waiting): the icon the bar would draw, and the count in a red circle at
+ *  its top right. The words are the button's own; the number here is for the eye. */
+export function countIcon(icon, n) {
+  const Glyph = iconFor(icon);
+  const text = n > 99 ? '99+' : String(n);
+  return function CountIcon(props) { return <><Glyph {...props} /><span className="pa-tab-n pa-num" aria-hidden="true">{text}</span></>; };
+}
+
+/** What says a thing is practice (the walkthrough): the grey pill, and the line over a practice sheet's button. */
+export const PracticeTag = () => <span className="tw-tag">{COPY.clientApp.tour.tag}</span>;
+export const PracticeLine = () => <p className="tw-pline" role="note">{COPY.clientApp.tour.wontSend}</p>;

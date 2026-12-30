@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { Card, Stack, Input, Button, Reveal, Logo, SkeletonBlock, SkeletonText } from '../ui';
-import { COPY } from '../shared/copy';
+import { CLIENT_COPY as COPY } from '../shared/clientCopy';
 import { isWeakCode, codeShape } from '../shared/clientCode';
 import { smsHref } from '../lib/linkSend';
-import { appApi, rememberedId, rememberId, markHomeCardSeen } from './appApi';
-import { isIOS, installPrompt } from './device';
+import { appApi, rememberedId, rememberId } from './appApi';
+import { SLOW_MS } from './open';
 
-/* The client app's code door (client app job): Set your code, Sign in, the expired link, the failed read and the Add to
- * Home Screen card. Every screen is one card on the ground, built from the kit under the CRM's tokens (dark only). The code
+/* The client app's code door (client app job): Set your code, Sign in, the expired link and the failed read (Add to your
+ * Home Screen is a row in You). Every screen is one card on the ground, built from the kit under the CRM's tokens (dark only). The code
  * field is a password field with the number pad (inputMode numeric), new-password on the set step and current-password on
  * sign in so a password manager can keep it; errors are the field's own alert. The code only ever goes in a POST body. */
 const C = COPY.clientApp;
@@ -19,7 +19,7 @@ function DoorCard({ label, title, lead, children, as = 'div', onSubmit }) {
       <Reveal as={as} onSubmit={onSubmit} className="ca-door-form" noValidate={as === 'form' ? true : undefined}>
         <Card className="ca-door-card">
           <Stack gap={2} align="center">
-            <Logo width={112} tone="auto" clearSpace />
+            <span className="ca-door-mark"><Logo width={96} tone="auto" /></span>
             <h1 className="ca-door-title">{title}</h1>
             {lead && <p className="ca-door-lead">{lead}</p>}
           </Stack>
@@ -30,14 +30,22 @@ function DoorCard({ label, title, lead, children, as = 'div', onSubmit }) {
   );
 }
 
+/** What a working button says when the answer takes long: the same line every wait of the app has. */
+function SlowLine({ busy }) {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => { if (!busy) return undefined; const t = setTimeout(() => setSlow(true), SLOW_MS); return () => { clearTimeout(t); setSlow(false); }; }, [busy]);
+  return slow ? <p className="ca-door-help" role="status">{C.waits.slow}</p> : null;
+}
+
 /** The skeleton while the door asks who this is. */
-export function DoorSkeleton() {
+export function DoorSkeleton({ slow = false }) {
   return (
     <main className="lay-root ca-door" data-v-type="crm" aria-label={C.loading} aria-busy="true">
       <div className="ca-door-form">
         <Card className="ca-door-card">
-          <Stack gap={2} align="center"><SkeletonBlock width={112} height={28} /><SkeletonBlock width={180} height={32} /><SkeletonText lines={2} /></Stack>
-          <SkeletonBlock height={72} /><SkeletonBlock height={48} />
+          <Stack gap={2} align="center"><SkeletonBlock width={112} height={36} /><SkeletonBlock width={156} height={32} /><SkeletonText lines={2} /></Stack>
+          <SkeletonBlock height={68} /><SkeletonBlock height={56} />
+          {slow && <p className="ca-door-help" role="status">{C.waits.slow}</p>}
         </Card>
       </div>
     </main>
@@ -70,20 +78,23 @@ export function SetCode({ token, onDone, onTaken, onExpired }) {
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const againRef = useRef(null);
+  const firstRef = useRef(null);
   useEffect(() => { if (step === 'again') againRef.current?.focus(); }, [step]);
-  const restart = (why) => { setStep('first'); setFirst(''); setAgain(''); setErr(why); };
+  /* Another code starts from an empty box with the cursor in it: the four dots of the one refused looked like they were still wanted. */
+  const restart = (why) => { setStep('first'); setFirst(''); setAgain(''); setErr(why); firstRef.current?.focus(); };
   const submit = async (e) => {
     e.preventDefault();
     if (step === 'first') {
       if (!codeShape(first)) { setErr(C.set.shape); return; }
-      if (isWeakCode(first)) { setErr(C.set.weak); return; }
+      if (isWeakCode(first)) { restart(C.set.weak); return; }
       setErr(''); setStep('again'); return;
     }
     if (again !== first) { restart(C.set.mismatch); return; }
     setBusy(true); setErr('');
     const r = await appApi.set(token, first, again);
+    /* The button stays busy until their app is behind it, so the card is the last thing before the first welcome. */
+    if (r.ok) { document.activeElement?.blur?.(); await onDone(r.data); setBusy(false); return; }
     setBusy(false);
-    if (r.ok) { onDone(r.data); return; }
     if (r.status === 400 && r.data?.error === 'weak') { restart(C.set.weak); return; }
     if (r.status === 400 && r.data?.error === 'mismatch') { restart(C.set.mismatch); return; }
     if (r.status === 400) { restart(C.set.shape); return; }
@@ -92,16 +103,17 @@ export function SetCode({ token, onDone, onTaken, onExpired }) {
     setErr(sayFor(r));
   };
   return (
-    <DoorCard as="form" onSubmit={submit} label={C.set.title} title={C.set.title} lead={C.set.lead}>
+    <DoorCard as="form" onSubmit={submit} label={C.set.title} title={step === 'first' ? C.set.title : C.set.titleAgain} lead={step === 'first' ? C.set.lead : C.set.leadAgain}>
       {step === 'first' ? (
-        <Input key="first" label={C.set.first} type="password" inputMode="numeric" pattern="[0-9]*" maxLength={4} autoComplete="new-password" name="new-code"
+        <Input key="first" ref={firstRef} label={C.set.first} type="password" inputMode="numeric" pattern="[0-9]*" maxLength={4} autoComplete="new-password" name="new-code"
           value={first} onChange={(e) => { setFirst(digits(e.target.value)); setErr(''); }} error={err || undefined} autoFocus />
       ) : (
         <Input key="again" ref={againRef} label={C.set.again} type="password" inputMode="numeric" pattern="[0-9]*" maxLength={4} autoComplete="new-password" name="new-code-again"
           value={again} onChange={(e) => { setAgain(digits(e.target.value)); setErr(''); }} error={err || undefined} />
       )}
       <Button type="submit" size="lg" full loading={busy} disabled={step === 'first' ? first.length !== 4 : again.length !== 4}>{step === 'first' ? C.set.next : C.set.save}</Button>
-      {step === 'again' && <Button type="button" variant="ghost" full onClick={() => restart('')}>{C.set.back}</Button>}
+      <SlowLine busy={busy} />
+      {step === 'again' && <Button type="button" variant="ghost" full disabled={busy} onClick={() => restart('')}>{C.set.back}</Button>}
     </DoorCard>
   );
 }
@@ -119,9 +131,8 @@ export function SignIn({ token = '', lock = null, textRob = '', onDone }) {
     if (code.length !== 4) return;
     setBusy(true); setErr('');
     const r = await appApi.signIn(token ? { token, code } : { identifier: who.trim(), code });
-    setBusy(false);
-    if (r.ok) { if (!token) rememberId(who); setCode(''); onDone(r.data); return; }
-    setCode('');
+    if (r.ok) { if (!token) rememberId(who); document.activeElement?.blur?.(); await onDone(r.data); setBusy(false); return; }
+    setBusy(false); setCode('');
     if (r.status === 401) setErr(C.signIn.noMatch);
     else if (r.status === 423) setErr(r.data?.hard ? C.signIn.hardLocked : C.signIn.locked(Math.max(1, Number(r.data?.minutes) || 15)));
     else setErr(sayFor(r));
@@ -144,22 +155,8 @@ export function SignIn({ token = '', lock = null, textRob = '', onDone }) {
       <Input label={C.signIn.code} type="password" inputMode="numeric" pattern="[0-9]*" maxLength={4} autoComplete="current-password" name="password"
         value={code} onChange={(e) => { setCode(digits(e.target.value)); setErr(''); }} error={err || undefined} autoFocus={!!token || !editing} />
       <Button type="submit" size="lg" full loading={busy} disabled={code.length !== 4 || (!token && !who.trim())}>{C.signIn.submit}</Button>
+      <SlowLine busy={busy} />
       <p className="ca-door-help" role="note">{forgot}</p>
-    </DoorCard>
-  );
-}
-
-/** Shown once, right after the code is set: how to keep the app on the Home Screen. Dismissed for good on this device. */
-export function AddToHome({ onDone }) {
-  const [canInstall, setCanInstall] = useState(() => installPrompt.available());
-  useEffect(() => installPrompt.subscribe(setCanInstall), []);
-  const close = () => { markHomeCardSeen(); onDone(); };
-  const install = async () => { await installPrompt.show(); close(); };
-  const line = isIOS() ? C.home.ios : canInstall ? C.home.android : C.home.other;
-  return (
-    <DoorCard title={C.home.title} lead={line}>
-      {canInstall && <Button size="lg" full onClick={install}>{C.home.install}</Button>}
-      <Button size="lg" full variant={canInstall ? 'secondary' : 'primary'} onClick={close}>{canInstall ? C.home.later : C.home.done}</Button>
     </DoorCard>
   );
 }

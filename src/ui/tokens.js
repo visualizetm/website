@@ -4,7 +4,7 @@
  * theme's inks below, written once here and read by both, dark enough for white initials (luminance under 0.18). */
 export const PORTAL_SWATCHES = ['#6d28d9', '#047857', '#b45309', '#a91b1b', '#1d4ed8', '#4a433c'];
 const [SW_PURPLE, SW_GREEN, SW_AMBER, SW_RED, SW_BLUE, SW_SLATE] = PORTAL_SWATCHES;
-export const tokenStyles = `
+const baseTokens = `
   /* ══════════════════════════════════════════════════════════════
      VISUALIZE DARK design tokens (Prompt 2). Prefix --v-.
      Dark is the only theme. Every admin surface and every src/ui component
@@ -233,4 +233,29 @@ export const tokenStyles = `
     /* Sticky notes keep the dark theme's paper and ink (the light theme turns red-highlight, text-3 and text-inverse around) */
     --v-sticky-pink: var(--v-sidebar-active); --v-sticky-gray: var(--v-sidebar-text-3); --v-sticky-ink: var(--v-sidebar-bg);
   }
+`;
+
+/* The client app's type (portal next, SPEC 1b). A client's app follows the phone's own text size: src/clientapp/textSize.js marks <html>
+ * with data-v-app='client' and writes --v-text-scale there, from 1 (17px is 17px) to 1.35, and every type token under it, size and
+ * line height, is the CRM's number times that scale. Built from the two blocks above (the base, then data-v-type='crm', the last one
+ * wins as it does on the page), so a size is typed once and the two can not drift. Nothing else carries the attribute: the CRM, the
+ * Call Room, the public site and Rob's previews read the plain numbers. On <html> and not on one root, because a sheet, a toast or the
+ * planner's layer opens in a .lay-root of its own on the body, and this reaches them all.
+ * Spacing, targets and icons are not type and do not move; a 44px target is a minimum, so it grows with its words.
+ * A tab's label is the one size with a lower ceiling, 1.15: with five in the pill, Project and Money touch at about 1.18 on a 360px
+ * phone (measured from the font's own widths), and the iPhone's own tab bars do not grow their labels at all.
+ * Under 360px with five tabs there is no room to grow at all, so there the label's token stays at its own number.
+ * Two more sizes on a client's screen come from the public site's src/index.css and not from a token, both 16px, so both are scaled here
+ * too, from the same 16: the page's own size, which any words with no size of their own inherit, and what is typed in a field on a phone,
+ * which the site sets with !important so an iPhone does not zoom in on it. The scale is never under 1, so a field is never under 16. */
+const TYPE_PX = /(--v-(?:text|display|lh)-[a-z0-9-]+):\s*(\d+(?:\.\d+)?)px;/g;
+const SCALE = 'var(--v-text-scale, 1)';
+const TAB_SCALE = `min(${SCALE}, 1.15)`;
+const clientType = () => [...new Map([...baseTokens.matchAll(TYPE_PX)].map((m) => [m[1], m[2]]))]
+  .map(([name, px]) => `${name}: calc(${px}px * ${/-tab$/.test(name) ? TAB_SCALE : SCALE});`).join(' ');
+const SITE_SIZE = `font-size: calc(16px * ${SCALE})`;
+export const tokenStyles = `${baseTokens}  html[data-v-app='client'] .lay-root { ${clientType()} }
+  @media (max-width: 359px) { html[data-v-app='client'] .lay-root[data-tabs='five'] { --v-text-tab: ${/--v-text-tab:\s*(\d+px);/.exec(baseTokens)[1]}; } }
+  html[data-v-app='client'] body { ${SITE_SIZE}; }
+  @media (max-width: 768px) { html[data-v-app='client'] .lay-root :is(input, textarea, select) { ${SITE_SIZE} !important; } }
 `;

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import DotsVertical from '@untitled-ui/icons-react/build/esm/DotsVertical';
 import Popover from './Popover';
 import IconButton from './IconButton';
-import { Icon } from './icons';
+import { Icon } from './Icon';
 /**
  * Menu: the three-dot action menu on cards. Keyboard: arrows move, Enter selects, Escape closes.
  * @param {object} props

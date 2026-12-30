@@ -1,0 +1,2245 @@
+{
+ "label": "This build",
+ "clock": "Mon, Dec 28, 2026, 5:30 PM New York",
+ "width": 390,
+ "home": {
+  "everything": {
+   "screens": 1.1,
+   "controls": 13,
+   "words": 68
+  },
+  "damian": {
+   "screens": 1.1,
+   "controls": 13,
+   "words": 68
+  },
+  "sharon": {
+   "screens": 1.1,
+   "controls": 7,
+   "words": 52
+  },
+  "sharon built page": {
+   "screens": 1.6,
+   "controls": 15,
+   "words": 106
+  },
+  "audit fixture": {
+   "screens": 1.1,
+   "controls": 12,
+   "words": 70
+  },
+  "audit fixture, built page": {
+   "screens": 2.5,
+   "controls": 23,
+   "words": 159
+  }
+ },
+ "needs": {
+  "everything": {
+   "yes": true,
+   "visible": 1,
+   "of": 8,
+   "what": [
+    "the payment (Pay $200)"
+   ]
+  },
+  "damian": {
+   "yes": true,
+   "visible": 1,
+   "of": 5,
+   "what": [
+    "the payment (Pay $200)"
+   ]
+  },
+  "sharon": {
+   "yes": true,
+   "visible": 1,
+   "of": 4,
+   "what": [
+    "the payment (Pay $150)"
+   ]
+  },
+  "sharon built page": {
+   "yes": true,
+   "visible": 1,
+   "of": 2,
+   "what": [
+    "the DOT number (Open it)"
+   ]
+  },
+  "audit fixture": {
+   "yes": true,
+   "visible": 1,
+   "of": 6,
+   "what": [
+    "the payment (Pay $200)"
+   ]
+  }
+ },
+ "crawl": {
+  "everything, /you \"You\"": {
+   "path": "/app/you",
+   "filled": 0,
+   "filledNames": [],
+   "tips": 0,
+   "controls": 9,
+   "words": 37,
+   "taps": [
+    "You"
+   ]
+  },
+  "everything, sheet \"Pay\" on /": {
+   "path": "",
+   "filled": 1,
+   "filledNames": [
+    "Pay with card or Apple Pay"
+   ],
+   "tips": 0,
+   "controls": 8,
+   "words": 55,
+   "taps": [
+    "Pay $200"
+   ]
+  },
+  "everything, /needs \"Needs you\"": {
+   "path": "/app/needs",
+   "filled": 0,
+   "filledNames": [],
+   "tips": 0,
+   "controls": 13,
+   "words": 109,
+   "taps": [
+    "8 more things"
+   ]
+  },
+  "everything, /project \"Project\"": {
+   "path": "/app/project",
+   "filled": 1,
+   "filledNames": [
+    "Send my answer"
+   ],
+   "tips": 0,
+   "controls": 18,
+   "words": 116,
+   "taps": [
+    "Project Revisions Step 3 of 6 · Website"
+   ]
+  },
+  "everything, /call \"Our call\"": {
+   "path": "/app/call",
+   "filled": 0,
+   "filledNames": [],
+   "tips": 0,
+   "controls": 3,
+   "words": 32,
+   "taps": [
+    "Our call Thu, 3:00 PM Dec 31"
+   ]
+  },
+  "everything, /posts \"Posts\"": {
+   "path": "/app/posts",
+   "filled": 1,
+   "filledNames": [
+    "Review 3 posts"
+   ],
+   "tips": 0,
+   "controls": 27,
+   "words": 205,
+   "taps": [
+    "Posts 3 going out This week"
+   ]
+  },
+  "everything, /updates \"Latest from me\"": {
+   "path": "/app/updates",
+   "filled": 0,
+   "filledNames": [],
+   "tips": 0,
+   "controls": 1,
+   "words": 49,
+   "taps": [
+    "See all"
+   ]
+  },
+  "everything, /money \"Money\"": {
+   "path": "/app/money",
+   "filled": 1,
+   "filledNames": [
+    "Pay $200"
+   ],
+   "tips": 0,
+   "controls": 8,
+   "words": 100,
+   "taps": [
+    "Money"
+   ]
+  },
+  "everything, /files \"Files\"": {
+   "path": "/app/files",
+   "filled": 1,
+   "filledNames": [
+    "Pay $200"
+   ],
+   "tips": 0,
+   "controls": 17,
+   "words": 79,
+   "taps": [
+    "Files"
+   ]
+  },
+  "everything, sheet \"Message Rob\" on /": {
+   "path": "",
+   "filled": 1,
+   "filledNames": [
+    "Send"
+   ],
+   "tips": 0,
+   "controls": 5,
+   "words": 19,
+   "taps": [
+    "Message Rob"
+   ]
+  },
+  "everything, /alerts \"Alerts\"": {
+   "path": "/app/alerts",
+   "filled": 0,
+   "filledNames": [],
+   "tips": 0,
+   "controls": 2,
+   "words": 17,
+   "taps": [
+    "Alerts Off"
+   ]
+  },
+  "everything, /prints \"Order more prints\"": {
+   "path": "/app/prints",
+   "filled": 1,
+   "filledNames": [
+    "Order"
+   ],
+   "tips": 0,
+   "controls": 12,
+   "words": 43,
+   "taps": [
+    "Order more prints Cards, stickers, vinyl"
+   ]
+  },
+  "everything, /refer \"Refer someone\"": {
+   "path": "/app/refer",
+   "filled": 1,
+   "filledNames": [
+    "Copy my link"
+   ],
+   "tips": 0,
+   "controls": 3,
+   "words": 22,
+   "taps": [
+    "Refer someone"
+   ]
+  },
+  "everything, /review \"Leave a review\"": {
+   "path": "/app/review",
+   "filled": 1,
+   "filledNames": [
+    "Send my review"
+   ],
+   "tips": 0,
+   "controls": 5,
+   "words": 34,
+   "taps": [
+    "Leave a review"
+   ]
+  },
+  "everything, /settings \"Settings\"": {
+   "path": "/app/settings",
+   "filled": 0,
+   "filledNames": [],
+   "tips": 0,
+   "controls": 4,
+   "words": 31,
+   "taps": [
+    "Settings Your code, this phone"
+   ]
+  },
+  "everything, sheet \"Pay\" on /needs": {
+   "path": "",
+   "filled": 1,
+   "filledNames": [
+    "Pay with card or Apple Pay"
+   ],
+   "tips": 0,
+   "controls": 8,
+   "words": 55,
+   "taps": [
+    "Payment 3 of 6 is due today $200"
+   ]
+  },
+  "everything, /forms/:id \"Questions\"": {
+   "path": "/app/forms/ee00000000000000000000f1",
+   "filled": 1,
+   "filledNames": [
+    "Send to Rob"
+   ],
+   "tips": 0,
+   "controls": 10,
+   "words": 74,
+   "taps": [
+    "Finish your business questions 5 of 12 answered · Due Wed"
+   ]
+  },
+  "everything, /posts/review \"1 of 3\"": {
+   "path": "/app/posts/review",
+   "filled": 1,
+   "filledNames": [
+    "Approve"
+   ],
+   "tips": 0,
+   "controls": 3,
+   "words": 17,
+   "taps": [
+    "Review 3 posts Nothing goes out without your yes"
+   ]
+  },
+  "everything, /approve/card \"Approve\"": {
+   "path": "/app/approve/card",
+   "filled": 1,
+   "filledNames": [
+    "Approve"
+   ],
+   "tips": 0,
+   "controls": 5,
+   "words": 11,
+   "taps": [
+    "Approve your business card"
+   ]
+  },
+  "everything, /ask/:id \"Needs you\"": {
+   "path": "/app/ask/ee00000000000000000000f2",
+   "filled": 1,
+   "filledNames": [
+    "Send to Rob"
+   ],
+   "tips": 1,
+   "controls": 4,
+   "words": 29,
+   "taps": [
+    "What hours should the site say you are open?"
+   ]
+  },
+  "everything, /task/:id \"Needs you\"": {
+   "path": "/app/task/photos1",
+   "filled": 1,
+   "filledNames": [
+    "Message Rob about this"
+   ],
+   "tips": 0,
+   "controls": 3,
+   "words": 22,
+   "taps": [
+    "Send me the photos from the shoot"
+   ]
+  },
+  "everything, sheet \"Add a task\" on /needs": {
+   "path": "",
+   "filled": 1,
+   "filledNames": [
+    "Add task"
+   ],
+   "tips": 0,
+   "controls": 4,
+   "words": 20,
+   "taps": [
+    "Add a task"
+   ]
+  },
+  "everything, sheet \"Ask for a change\" on /project": {
+   "path": "",
+   "filled": 1,
+   "filledNames": [
+    "Send changes"
+   ],
+   "tips": 0,
+   "controls": 7,
+   "words": 24,
+   "taps": [
+    "Request a change"
+   ]
+  },
+  "everything, sheet \"Message Rob\" on /call": {
+   "path": "",
+   "filled": 1,
+   "filledNames": [
+    "Send"
+   ],
+   "tips": 0,
+   "controls": 5,
+   "words": 27,
+   "taps": [
+    "Need another time? Message me"
+   ]
+  },
+  "everything, /posts/:id \"Post\"": {
+   "path": "/app/posts/ee00000000000000000000a4",
+   "filled": 0,
+   "filledNames": [],
+   "tips": 0,
+   "controls": 7,
+   "words": 87,
+   "taps": [
+    "Post it: Same truck, same day. Four hours of work in between., Today 6:00 PM"
+   ]
+  },
+  "everything, sheet \"Your idea\" on /posts": {
+   "path": "",
+   "filled": 1,
+   "filledNames": [
+    "Send to Rob"
+   ],
+   "tips": 0,
+   "controls": 4,
+   "words": 7,
+   "taps": [
+    "Suggest an idea"
+   ]
+  },
+  "everything, /posts/ideas \"Your ideas\"": {
+   "path": "/app/posts/ideas",
+   "filled": 0,
+   "filledNames": [],
+   "tips": 0,
+   "controls": 2,
+   "words": 30,
+   "taps": [
+    "Your ideas 1 sent"
+   ]
+  },
+  "everything, sheet \"Other views\" on /posts": {
+   "path": "",
+   "filled": 0,
+   "filledNames": [],
+   "tips": 0,
+   "controls": 2,
+   "words": 5,
+   "taps": [
+    "Other views"
+   ]
+  },
+  "everything, /posts/:id \"Ad\"": {
+   "path": "/app/posts/ee00000000000000000000a8",
+   "filled": 0,
+   "filledNames": [],
+   "tips": 0,
+   "controls": 1,
+   "words": 51,
+   "taps": [
+    "Ads 1",
+    "Winter wash ad, Running since Dec 20, up already"
+   ]
+  },
+  "everything, sheet \"Send this order?\" on /prints": {
+   "path": "",
+   "filled": 1,
+   "filledNames": [
+    "Yes, send it"
+   ],
+   "tips": 0,
+   "controls": 2,
+   "words": 29,
+   "taps": [
+    "One more",
+    "Order, $40"
+   ]
+  },
+  "everything, sheet \"Message Rob\" on /settings": {
+   "path": "",
+   "filled": 1,
+   "filledNames": [
+    "Send"
+   ],
+   "tips": 0,
+   "controls": 5,
+   "words": 29,
+   "taps": [
+    "Your code Forgot it? Text me and I will reset it."
+   ]
+  },
+  "everything, /forms/:id \"Done\"": {
+   "path": "/app/forms/ee00000000000000000000f1",
+   "filled": 1,
+   "filledNames": [
+    "Next: pay $200"
+   ],
+   "tips": 0,
+   "controls": 5,
+   "words": 31,
+   "taps": [
+    "Send to Rob"
+   ]
+  },
+  "everything, sheet \"What should change?\" on /posts/review": {
+   "path": "",
+   "filled": 1,
+   "filledNames": [
+    "Send to Rob"
+   ],
+   "tips": 0,
+   "controls": 4,
+   "words": 22,
+   "taps": [
+    "Ask for a change"
+   ]
+  },
+  "everything, sheet \"Message Rob\" on /task/:id": {
+   "path": "",
+   "filled": 1,
+   "filledNames": [
+    "Send"
+   ],
+   "tips": 0,
+   "controls": 5,
+   "words": 36,
+   "taps": [
+    "Message Rob about this"
+   ]
+  },
+  "everything, /task/:id \"Done\"": {
+   "path": "/app/task/photos1",
+   "filled": 1,
+   "filledNames": [
+    "Next: pay $200"
+   ],
+   "tips": 0,
+   "controls": 5,
+   "words": 26,
+   "taps": [
+    "I did this"
+   ]
+  },
+  "everything, sheet \"Pay\" on /forms/:id": {
+   "path": "",
+   "filled": 1,
+   "filledNames": [
+    "Pay with card or Apple Pay"
+   ],
+   "tips": 0,
+   "controls": 8,
+   "words": 55,
+   "taps": [
+    "Send to Rob",
+    "Next: pay $200"
+   ]
+  },
+  "sharon, sheet \"Your businesses\" on /": {
+   "path": "",
+   "filled": 0,
+   "filledNames": [],
+   "tips": 0,
+   "controls": 4,
+   "words": 12,
+   "taps": [
+    "All businesses"
+   ]
+  },
+  "sharon, /you \"You\"": {
+   "path": "/app/you",
+   "filled": 0,
+   "filledNames": [],
+   "tips": 0,
+   "controls": 5,
+   "words": 18,
+   "taps": [
+    "You"
+   ]
+  },
+  "sharon, sheet \"Pay\" on /": {
+   "path": "",
+   "filled": 1,
+   "filledNames": [
+    "Pay with card or Apple Pay"
+   ],
+   "tips": 0,
+   "controls": 8,
+   "words": 55,
+   "taps": [
+    "Pay $150"
+   ]
+  },
+  "sharon, /needs \"Needs you\"": {
+   "path": "/app/needs",
+   "filled": 0,
+   "filledNames": [],
+   "tips": 0,
+   "controls": 5,
+   "words": 57,
+   "taps": [
+    "3 more things"
+   ]
+  },
+  "sharon, /legacy-therapy \"Good evening, Sharon\"": {
+   "path": "/app/b/5a0000000000000000000001",
+   "filled": 1,
+   "filledNames": [
+    "Pay $150"
+   ],
+   "tips": 0,
+   "controls": 12,
+   "words": 62,
+   "taps": [
+    "Open Legacy Therapy"
+   ]
+  },
+  "sharon, /thomas-trucking \"Good evening, Sharon\"": {
+   "path": "/app/b/5a0000000000000000000002",
+   "filled": 1,
+   "filledNames": [
+    "Open it"
+   ],
+   "tips": 1,
+   "controls": 15,
+   "words": 106,
+   "taps": [
+    "Open Thomas Trucking"
+   ]
+  },
+  "sharon, sheet \"Message Rob\" on /": {
+   "path": "",
+   "filled": 1,
+   "filledNames": [
+    "Send"
+   ],
+   "tips": 0,
+   "controls": 5,
+   "words": 19,
+   "taps": [
+    "Message Rob"
+   ]
+  },
+  "sharon, /alerts \"Alerts\"": {
+   "path": "/app/alerts",
+   "filled": 0,
+   "filledNames": [],
+   "tips": 0,
+   "controls": 2,
+   "words": 17,
+   "taps": [
+    "Alerts Off"
+   ]
+  },
+  "sharon, /settings \"Settings\"": {
+   "path": "/app/settings",
+   "filled": 0,
+   "filledNames": [],
+   "tips": 0,
+   "controls": 4,
+   "words": 31,
+   "taps": [
+    "Settings Your code, this phone"
+   ]
+  },
+  "sharon, sheet \"Pay\" on /needs": {
+   "path": "",
+   "filled": 1,
+   "filledNames": [
+    "Pay with card or Apple Pay"
+   ],
+   "tips": 0,
+   "controls": 8,
+   "words": 55,
+   "taps": [
+    "LT Pay the $150 deposit Legacy Therapy · Was due Sun, Dec 20"
+   ]
+  },
+  "sharon, /thomas-trucking/task/:id \"Needs you\"": {
+   "path": "/app/b/5a0000000000000000000002/task/dot1",
+   "filled": 0,
+   "filledNames": [],
+   "tips": 0,
+   "controls": 3,
+   "words": 25,
+   "taps": [
+    "TT Send me your DOT number Thomas Trucking · Was due Tue, Dec 22"
+   ]
+  },
+  "sharon, /legacy-therapy/approve/site \"Approve\"": {
+   "path": "/app/b/5a0000000000000000000001/approve/site",
+   "filled": 1,
+   "filledNames": [
+    "Approve"
+   ],
+   "tips": 0,
+   "controls": 4,
+   "words": 9,
+   "taps": [
+    "LT Approve your home page Legacy Therapy"
+   ]
+  },
+  "sharon, /thomas-trucking/forms/:id \"Questions\"": {
+   "path": "/app/b/5a0000000000000000000002/forms/5a00000000000000000000f1",
+   "filled": 1,
+   "filledNames": [
+    "Send to Rob"
+   ],
+   "tips": 0,
+   "controls": 10,
+   "words": 84,
+   "taps": [
+    "TT Tell me about the trucks Thomas Trucking · 6 of 12 answered"
+   ]
+  },
+  "sharon, sheet \"Your businesses\" on /legacy-therapy": {
+   "path": "",
+   "filled": 0,
+   "filledNames": [],
+   "tips": 0,
+   "controls": 4,
+   "words": 12,
+   "taps": [
+    "LT Legacy Therapy"
+   ]
+  },
+  "sharon, /legacy-therapy/you \"You\"": {
+   "path": "/app/b/5a0000000000000000000001/you",
+   "filled": 0,
+   "filledNames": [],
+   "tips": 0,
+   "controls": 6,
+   "words": 26,
+   "taps": [
+    "You"
+   ]
+  },
+  "sharon, sheet \"Pay\" on /legacy-therapy": {
+   "path": "",
+   "filled": 1,
+   "filledNames": [
+    "Pay with card or Apple Pay"
+   ],
+   "tips": 0,
+   "controls": 8,
+   "words": 55,
+   "taps": [
+    "Pay $150"
+   ]
+  },
+  "sharon, /legacy-therapy/needs \"Needs you\"": {
+   "path": "/app/b/5a0000000000000000000001/needs",
+   "filled": 0,
+   "filledNames": [],
+   "tips": 0,
+   "controls": 5,
+   "words": 36,
+   "taps": [
+    "1 more thing"
+   ]
+  },
+  "sharon, /legacy-therapy/project \"Project\"": {
+   "path": "/app/b/5a0000000000000000000001/project",
+   "filled": 0,
+   "filledNames": [],
+   "tips": 0,
+   "controls": 15,
+   "words": 76,
+   "taps": [
+    "Project Build Step 4 of 6 · Supervision site"
+   ]
+  },
+  "sharon, /legacy-therapy/call \"Our call\"": {
+   "path": "/app/b/5a0000000000000000000001/call",
+   "filled": 0,
+   "filledNames": [],
+   "tips": 0,
+   "controls": 3,
+   "words": 32,
+   "taps": [
+    "Our call Thu, 3:00 PM Dec 31"
+   ]
+  },
+  "sharon, /legacy-therapy/updates \"Latest from me\"": {
+   "path": "/app/b/5a0000000000000000000001/updates",
+   "filled": 0,
+   "filledNames": [],
+   "tips": 0,
+   "controls": 1,
+   "words": 32,
+   "taps": [
+    "See all"
+   ]
+  },
+  "sharon, /legacy-therapy/money \"Money\"": {
+   "path": "/app/b/5a0000000000000000000001/money",
+   "filled": 1,
+   "filledNames": [
+    "Pay $150"
+   ],
+   "tips": 1,
+   "controls": 9,
+   "words": 44,
+   "taps": [
+    "Money"
+   ]
+  },
+  "sharon, /legacy-therapy/files \"Files\"": {
+   "path": "/app/b/5a0000000000000000000001/files",
+   "filled": 1,
+   "filledNames": [
+    "Pay $150"
+   ],
+   "tips": 0,
+   "controls": 10,
+   "words": 37,
+   "taps": [
+    "Files"
+   ]
+  },
+  "sharon, sheet \"Message Rob\" on /legacy-therapy": {
+   "path": "",
+   "filled": 1,
+   "filledNames": [
+    "Send"
+   ],
+   "tips": 0,
+   "controls": 5,
+   "words": 19,
+   "taps": [
+    "Message Rob"
+   ]
+  },
+  "sharon, sheet \"Your businesses\" on /thomas-trucking": {
+   "path": "",
+   "filled": 0,
+   "filledNames": [],
+   "tips": 0,
+   "controls": 4,
+   "words": 12,
+   "taps": [
+    "TT Thomas Trucking"
+   ]
+  },
+  "sharon, /thomas-trucking/you \"You\"": {
+   "path": "/app/b/5a0000000000000000000002/you",
+   "filled": 0,
+   "filledNames": [],
+   "tips": 0,
+   "controls": 8,
+   "words": 35,
+   "taps": [
+    "You"
+   ]
+  },
+  "sharon, sheet \"Add a task\" on /thomas-trucking": {
+   "path": "",
+   "filled": 1,
+   "filledNames": [
+    "Add task"
+   ],
+   "tips": 0,
+   "controls": 4,
+   "words": 20,
+   "taps": [
+    "Add a task"
+   ]
+  },
+  "sharon, sheet \"Message Rob\" on /thomas-trucking": {
+   "path": "",
+   "filled": 1,
+   "filledNames": [
+    "Send"
+   ],
+   "tips": 0,
+   "controls": 5,
+   "words": 27,
+   "taps": [
+    "Need another time? Message me"
+   ]
+  },
+  "sharon, /thomas-trucking/t/money \"Money\"": {
+   "path": "/app/b/5a0000000000000000000002/t/money",
+   "filled": 0,
+   "filledNames": [],
+   "tips": 0,
+   "controls": 5,
+   "words": 28,
+   "taps": [
+    "Money"
+   ]
+  },
+  "sharon, sheet \"Message Rob\" on /settings": {
+   "path": "",
+   "filled": 1,
+   "filledNames": [
+    "Send"
+   ],
+   "tips": 0,
+   "controls": 5,
+   "words": 29,
+   "taps": [
+    "Your code Forgot it? Text me and I will reset it."
+   ]
+  },
+  "sharon, sheet \"Message Rob\" on /thomas-trucking/task/:id": {
+   "path": "",
+   "filled": 1,
+   "filledNames": [
+    "Send"
+   ],
+   "tips": 0,
+   "controls": 5,
+   "words": 34,
+   "taps": [
+    "Message Rob about this"
+   ]
+  },
+  "sharon, /thomas-trucking/task/:id \"Done\"": {
+   "path": "/app/b/5a0000000000000000000002/task/dot1",
+   "filled": 1,
+   "filledNames": [
+    "Next: finish your questions"
+   ],
+   "tips": 0,
+   "controls": 5,
+   "words": 25,
+   "taps": [
+    "I did this"
+   ]
+  },
+  "sharon, sheet \"Ask for a change\" on /legacy-therapy/approve/site": {
+   "path": "",
+   "filled": 1,
+   "filledNames": [
+    "Send changes"
+   ],
+   "tips": 0,
+   "controls": 6,
+   "words": 23,
+   "taps": [
+    "Ask for a change"
+   ]
+  },
+  "sharon, sheet \"Approve your home page?\" on /legacy-therapy/approve/site": {
+   "path": "",
+   "filled": 1,
+   "filledNames": [
+    "Yes, approve it"
+   ],
+   "tips": 0,
+   "controls": 2,
+   "words": 20,
+   "taps": [
+    "Approve"
+   ]
+  },
+  "sharon, /legacy-therapy/alerts \"Alerts\"": {
+   "path": "/app/b/5a0000000000000000000001/alerts",
+   "filled": 0,
+   "filledNames": [],
+   "tips": 0,
+   "controls": 2,
+   "words": 17,
+   "taps": [
+    "Alerts Off"
+   ]
+  },
+  "sharon, /legacy-therapy/settings \"Settings\"": {
+   "path": "/app/b/5a0000000000000000000001/settings",
+   "filled": 0,
+   "filledNames": [],
+   "tips": 0,
+   "controls": 4,
+   "words": 31,
+   "taps": [
+    "Settings Your code, this phone"
+   ]
+  },
+  "sharon, sheet \"Pay\" on /legacy-therapy/needs": {
+   "path": "",
+   "filled": 1,
+   "filledNames": [
+    "Pay with card or Apple Pay"
+   ],
+   "tips": 0,
+   "controls": 8,
+   "words": 55,
+   "taps": [
+    "Pay the $150 deposit Was due Sun, Dec 20"
+   ]
+  },
+  "sharon, sheet \"Add a task\" on /legacy-therapy/needs": {
+   "path": "",
+   "filled": 1,
+   "filledNames": [
+    "Add task"
+   ],
+   "tips": 0,
+   "controls": 4,
+   "words": 20,
+   "taps": [
+    "Add a task"
+   ]
+  },
+  "sharon, sheet \"Ask for a change\" on /legacy-therapy/project": {
+   "path": "",
+   "filled": 1,
+   "filledNames": [
+    "Send changes"
+   ],
+   "tips": 0,
+   "controls": 6,
+   "words": 23,
+   "taps": [
+    "Request a change"
+   ]
+  },
+  "sharon, sheet \"Message Rob\" on /legacy-therapy/call": {
+   "path": "",
+   "filled": 1,
+   "filledNames": [
+    "Send"
+   ],
+   "tips": 0,
+   "controls": 5,
+   "words": 27,
+   "taps": [
+    "Need another time? Message me"
+   ]
+  },
+  "sharon, /thomas-trucking/needs \"Needs you\"": {
+   "path": "/app/b/5a0000000000000000000002/needs",
+   "filled": 0,
+   "filledNames": [],
+   "tips": 1,
+   "controls": 6,
+   "words": 65,
+   "taps": [
+    "Needs you"
+   ]
+  },
+  "sharon, /thomas-trucking/call \"Our call\"": {
+   "path": "/app/b/5a0000000000000000000002/call",
+   "filled": 0,
+   "filledNames": [],
+   "tips": 0,
+   "controls": 3,
+   "words": 32,
+   "taps": [
+    "Our call Thu, Dec 31 at 3:00 PM"
+   ]
+  },
+  "sharon, /thomas-trucking/alerts \"Alerts\"": {
+   "path": "/app/b/5a0000000000000000000002/alerts",
+   "filled": 0,
+   "filledNames": [],
+   "tips": 0,
+   "controls": 2,
+   "words": 17,
+   "taps": [
+    "Alerts Off"
+   ]
+  },
+  "sharon, /thomas-trucking/updates \"Latest from me\"": {
+   "path": "/app/b/5a0000000000000000000002/updates",
+   "filled": 0,
+   "filledNames": [],
+   "tips": 0,
+   "controls": 1,
+   "words": 24,
+   "taps": [
+    "Latest from me What's new, from Rob"
+   ]
+  },
+  "sharon, /thomas-trucking/settings \"Settings\"": {
+   "path": "/app/b/5a0000000000000000000002/settings",
+   "filled": 0,
+   "filledNames": [],
+   "tips": 0,
+   "controls": 4,
+   "words": 31,
+   "taps": [
+    "Settings Your code, this phone"
+   ]
+  },
+  "sharon, /legacy-therapy/approve/site \"Done\"": {
+   "path": "/app/b/5a0000000000000000000001/approve/site",
+   "filled": 1,
+   "filledNames": [
+    "Next: pay $150"
+   ],
+   "tips": 0,
+   "controls": 5,
+   "words": 27,
+   "taps": [
+    "Approve",
+    "Yes, approve it"
+   ]
+  },
+  "sharon, sheet \"Message Rob\" on /legacy-therapy/settings": {
+   "path": "",
+   "filled": 1,
+   "filledNames": [
+    "Send"
+   ],
+   "tips": 0,
+   "controls": 5,
+   "words": 29,
+   "taps": [
+    "Your code Forgot it? Text me and I will reset it."
+   ]
+  },
+  "sharon, sheet \"Message Rob\" on /thomas-trucking/settings": {
+   "path": "",
+   "filled": 1,
+   "filledNames": [
+    "Send"
+   ],
+   "tips": 0,
+   "controls": 5,
+   "words": 29,
+   "taps": [
+    "Your code Forgot it? Text me and I will reset it."
+   ]
+  },
+  "sharon, sheet \"Pay\" on /legacy-therapy/approve/site": {
+   "path": "",
+   "filled": 1,
+   "filledNames": [
+    "Pay with card or Apple Pay"
+   ],
+   "tips": 0,
+   "controls": 8,
+   "words": 55,
+   "taps": [
+    "Approve",
+    "Yes, approve it",
+    "Next: pay $150"
+   ]
+  }
+ },
+ "crawlCut": [],
+ "pages": {
+  "damian: Home": {
+   "screens": 1.1,
+   "controls": 13,
+   "words": 68,
+   "filled": 1,
+   "filledNames": [
+    "Pay $200"
+   ],
+   "menuFilled": 1,
+   "tips": 0,
+   "cls": 0.012,
+   "clsAt": "DIV"
+  },
+  "damian: Project": {
+   "screens": 2.1,
+   "controls": 18,
+   "words": 116,
+   "filled": 1,
+   "filledNames": [
+    "Send my answer"
+   ],
+   "menuFilled": 1,
+   "tips": 0,
+   "cls": 0,
+   "clsAt": ""
+  },
+  "damian: Money": {
+   "screens": 1.5,
+   "controls": 8,
+   "words": 95,
+   "filled": 1,
+   "filledNames": [
+    "Pay $200"
+   ],
+   "menuFilled": 1,
+   "tips": 0,
+   "cls": 0,
+   "clsAt": ""
+  },
+  "damian: Files": {
+   "screens": 1.4,
+   "controls": 17,
+   "words": 79,
+   "filled": 1,
+   "filledNames": [
+    "Pay $200"
+   ],
+   "menuFilled": 1,
+   "tips": 0,
+   "cls": 0,
+   "clsAt": ""
+  },
+  "damian: You": {
+   "screens": 1,
+   "controls": 8,
+   "words": 34,
+   "filled": 0,
+   "filledNames": [],
+   "menuFilled": 0,
+   "tips": 0,
+   "cls": 0,
+   "clsAt": ""
+  },
+  "damian: Posts": {
+   "screens": 1.4,
+   "controls": 27,
+   "words": 205,
+   "filled": 1,
+   "filledNames": [
+    "Review 3 posts"
+   ],
+   "menuFilled": 1,
+   "tips": 0,
+   "cls": 0.009,
+   "clsAt": "DIV"
+  },
+  "damian: Needs you": {
+   "screens": 1,
+   "controls": 9,
+   "words": 73,
+   "filled": 0,
+   "filledNames": [],
+   "menuFilled": 0,
+   "tips": 0,
+   "cls": 0,
+   "clsAt": ""
+  },
+  "damian: Alerts": {
+   "screens": 1,
+   "controls": 2,
+   "words": 17,
+   "filled": 0,
+   "filledNames": [],
+   "menuFilled": 0,
+   "tips": 0,
+   "cls": 0,
+   "clsAt": ""
+  },
+  "damian: Settings": {
+   "screens": 1,
+   "controls": 4,
+   "words": 31,
+   "filled": 0,
+   "filledNames": [],
+   "menuFilled": 0,
+   "tips": 0,
+   "cls": 0,
+   "clsAt": ""
+  },
+  "damian: A form": {
+   "screens": 1.3,
+   "controls": 10,
+   "words": 74,
+   "filled": 1,
+   "filledNames": [
+    "Send to Rob"
+   ],
+   "menuFilled": 0,
+   "tips": 0,
+   "cls": 0,
+   "clsAt": ""
+  },
+  "everything: Home": {
+   "screens": 1.1,
+   "controls": 13,
+   "words": 68,
+   "filled": 1,
+   "filledNames": [
+    "Pay $200"
+   ],
+   "menuFilled": 1,
+   "tips": 0,
+   "cls": 0.012,
+   "clsAt": "DIV"
+  },
+  "everything: Project": {
+   "screens": 2.1,
+   "controls": 18,
+   "words": 116,
+   "filled": 1,
+   "filledNames": [
+    "Send my answer"
+   ],
+   "menuFilled": 1,
+   "tips": 0,
+   "cls": 0,
+   "clsAt": ""
+  },
+  "everything: Money": {
+   "screens": 1.6,
+   "controls": 8,
+   "words": 100,
+   "filled": 1,
+   "filledNames": [
+    "Pay $200"
+   ],
+   "menuFilled": 1,
+   "tips": 0,
+   "cls": 0,
+   "clsAt": ""
+  },
+  "everything: Files": {
+   "screens": 1.4,
+   "controls": 17,
+   "words": 79,
+   "filled": 1,
+   "filledNames": [
+    "Pay $200"
+   ],
+   "menuFilled": 1,
+   "tips": 0,
+   "cls": 0,
+   "clsAt": ""
+  },
+  "everything: You": {
+   "screens": 1,
+   "controls": 9,
+   "words": 37,
+   "filled": 0,
+   "filledNames": [],
+   "menuFilled": 0,
+   "tips": 0,
+   "cls": 0,
+   "clsAt": ""
+  },
+  "everything: Posts": {
+   "screens": 1.4,
+   "controls": 27,
+   "words": 205,
+   "filled": 1,
+   "filledNames": [
+    "Review 3 posts"
+   ],
+   "menuFilled": 1,
+   "tips": 0,
+   "cls": 0.009,
+   "clsAt": "DIV"
+  },
+  "everything: Needs you": {
+   "screens": 1.4,
+   "controls": 13,
+   "words": 109,
+   "filled": 0,
+   "filledNames": [],
+   "menuFilled": 0,
+   "tips": 0,
+   "cls": 0,
+   "clsAt": ""
+  },
+  "everything: Alerts": {
+   "screens": 1,
+   "controls": 2,
+   "words": 17,
+   "filled": 0,
+   "filledNames": [],
+   "menuFilled": 0,
+   "tips": 0,
+   "cls": 0,
+   "clsAt": ""
+  },
+  "everything: Settings": {
+   "screens": 1,
+   "controls": 4,
+   "words": 31,
+   "filled": 0,
+   "filledNames": [],
+   "menuFilled": 0,
+   "tips": 0,
+   "cls": 0,
+   "clsAt": ""
+  },
+  "everything: A form": {
+   "screens": 1.3,
+   "controls": 10,
+   "words": 74,
+   "filled": 1,
+   "filledNames": [
+    "Send to Rob"
+   ],
+   "menuFilled": 0,
+   "tips": 0,
+   "cls": 0,
+   "clsAt": ""
+  },
+  "everything: /call": {
+   "screens": 1,
+   "controls": 3,
+   "words": 32,
+   "filled": 0,
+   "filledNames": [],
+   "menuFilled": 0,
+   "tips": 0,
+   "cls": 0,
+   "clsAt": ""
+  },
+  "everything: /updates": {
+   "screens": 1,
+   "controls": 1,
+   "words": 49,
+   "filled": 0,
+   "filledNames": [],
+   "menuFilled": 0,
+   "tips": 0,
+   "cls": 0,
+   "clsAt": ""
+  },
+  "everything: /prints": {
+   "screens": 1,
+   "controls": 12,
+   "words": 43,
+   "filled": 1,
+   "filledNames": [
+    "Order"
+   ],
+   "menuFilled": 0,
+   "tips": 0,
+   "cls": 0,
+   "clsAt": ""
+  },
+  "everything: /refer": {
+   "screens": 1,
+   "controls": 3,
+   "words": 22,
+   "filled": 1,
+   "filledNames": [
+    "Copy my link"
+   ],
+   "menuFilled": 0,
+   "tips": 0,
+   "cls": 0,
+   "clsAt": ""
+  },
+  "everything: /review": {
+   "screens": 1,
+   "controls": 5,
+   "words": 34,
+   "filled": 1,
+   "filledNames": [
+    "Send my review"
+   ],
+   "menuFilled": 0,
+   "tips": 0,
+   "cls": 0,
+   "clsAt": ""
+  },
+  "everything: /posts/review": {
+   "screens": 1,
+   "controls": 3,
+   "words": 17,
+   "filled": 1,
+   "filledNames": [
+    "Approve"
+   ],
+   "menuFilled": 0,
+   "tips": 0,
+   "cls": 0,
+   "clsAt": "1 of 3"
+  },
+  "everything: rove/card": {
+   "screens": 1,
+   "controls": 5,
+   "words": 11,
+   "filled": 1,
+   "filledNames": [
+    "Approve"
+   ],
+   "menuFilled": 0,
+   "tips": 0,
+   "cls": 0,
+   "clsAt": ""
+  },
+  "everything: /ask/:id": {
+   "screens": 1,
+   "controls": 4,
+   "words": 29,
+   "filled": 1,
+   "filledNames": [
+    "Send to Rob"
+   ],
+   "menuFilled": 0,
+   "tips": 1,
+   "cls": 0,
+   "clsAt": ""
+  },
+  "everything: /task/:id": {
+   "screens": 1,
+   "controls": 3,
+   "words": 22,
+   "filled": 1,
+   "filledNames": [
+    "Message Rob about this"
+   ],
+   "menuFilled": 0,
+   "tips": 0,
+   "cls": 0,
+   "clsAt": ""
+  },
+  "everything: /posts/:id": {
+   "screens": 1,
+   "controls": 7,
+   "words": 87,
+   "filled": 0,
+   "filledNames": [],
+   "menuFilled": 0,
+   "tips": 0,
+   "cls": 0,
+   "clsAt": ""
+  },
+  "everything: /posts/ideas": {
+   "screens": 1,
+   "controls": 2,
+   "words": 30,
+   "filled": 0,
+   "filledNames": [],
+   "menuFilled": 0,
+   "tips": 0,
+   "cls": 0,
+   "clsAt": ""
+  },
+  "sharon: Home": {
+   "screens": 1.1,
+   "controls": 7,
+   "words": 52,
+   "filled": 1,
+   "filledNames": [
+    "Pay $150"
+   ],
+   "menuFilled": 1,
+   "tips": 0,
+   "cls": 0.012,
+   "clsAt": "DIV"
+  },
+  "sharon: You": {
+   "screens": 1,
+   "controls": 5,
+   "words": 18,
+   "filled": 0,
+   "filledNames": [],
+   "menuFilled": 0,
+   "tips": 0,
+   "cls": 0,
+   "clsAt": ""
+  },
+  "sharon: Posts": {
+   "screens": 1.1,
+   "controls": 12,
+   "words": 62,
+   "filled": 1,
+   "filledNames": [
+    "Pay $150"
+   ],
+   "menuFilled": 1,
+   "tips": 0,
+   "cls": 0,
+   "clsAt": ""
+  },
+  "sharon: Needs you": {
+   "screens": 1,
+   "controls": 5,
+   "words": 57,
+   "filled": 0,
+   "filledNames": [],
+   "menuFilled": 0,
+   "tips": 0,
+   "cls": 0,
+   "clsAt": ""
+  },
+  "sharon: Alerts": {
+   "screens": 1,
+   "controls": 2,
+   "words": 17,
+   "filled": 0,
+   "filledNames": [],
+   "menuFilled": 0,
+   "tips": 0,
+   "cls": 0,
+   "clsAt": ""
+  },
+  "sharon: Settings": {
+   "screens": 1,
+   "controls": 4,
+   "words": 31,
+   "filled": 0,
+   "filledNames": [],
+   "menuFilled": 0,
+   "tips": 0,
+   "cls": 0,
+   "clsAt": ""
+  },
+  "sharon, Legacy Therapy: Home": {
+   "screens": 1.1,
+   "controls": 12,
+   "words": 62,
+   "filled": 1,
+   "filledNames": [
+    "Pay $150"
+   ],
+   "menuFilled": 1,
+   "tips": 0,
+   "cls": 0,
+   "clsAt": ""
+  },
+  "sharon, Legacy Therapy: Project": {
+   "screens": 1.4,
+   "controls": 15,
+   "words": 76,
+   "filled": 0,
+   "filledNames": [],
+   "menuFilled": 1,
+   "tips": 0,
+   "cls": 0,
+   "clsAt": ""
+  },
+  "sharon, Legacy Therapy: Money": {
+   "screens": 1,
+   "controls": 9,
+   "words": 44,
+   "filled": 1,
+   "filledNames": [
+    "Pay $150"
+   ],
+   "menuFilled": 1,
+   "tips": 1,
+   "cls": 0,
+   "clsAt": ""
+  },
+  "sharon, Legacy Therapy: Files": {
+   "screens": 1,
+   "controls": 10,
+   "words": 37,
+   "filled": 1,
+   "filledNames": [
+    "Pay $150"
+   ],
+   "menuFilled": 1,
+   "tips": 0,
+   "cls": 0,
+   "clsAt": ""
+  },
+  "sharon, Legacy Therapy: You": {
+   "screens": 1,
+   "controls": 6,
+   "words": 26,
+   "filled": 0,
+   "filledNames": [],
+   "menuFilled": 0,
+   "tips": 0,
+   "cls": 0,
+   "clsAt": ""
+  },
+  "sharon, Legacy Therapy: Needs you": {
+   "screens": 1,
+   "controls": 5,
+   "words": 36,
+   "filled": 0,
+   "filledNames": [],
+   "menuFilled": 0,
+   "tips": 0,
+   "cls": 0,
+   "clsAt": ""
+  },
+  "sharon, Legacy Therapy: Alerts": {
+   "screens": 1,
+   "controls": 2,
+   "words": 17,
+   "filled": 0,
+   "filledNames": [],
+   "menuFilled": 0,
+   "tips": 0,
+   "cls": 0,
+   "clsAt": ""
+  },
+  "sharon, Legacy Therapy: Settings": {
+   "screens": 1,
+   "controls": 4,
+   "words": 31,
+   "filled": 0,
+   "filledNames": [],
+   "menuFilled": 0,
+   "tips": 0,
+   "cls": 0,
+   "clsAt": ""
+  },
+  "sharon, Legacy Therapy: rove/site": {
+   "screens": 1,
+   "controls": 4,
+   "words": 9,
+   "filled": 1,
+   "filledNames": [
+    "Approve"
+   ],
+   "menuFilled": 0,
+   "tips": 0,
+   "cls": 0,
+   "clsAt": ""
+  },
+  "sharon, Legacy Therapy: /call": {
+   "screens": 1,
+   "controls": 3,
+   "words": 32,
+   "filled": 0,
+   "filledNames": [],
+   "menuFilled": 0,
+   "tips": 0,
+   "cls": 0,
+   "clsAt": ""
+  },
+  "sharon, Legacy Therapy: /updates": {
+   "screens": 1,
+   "controls": 1,
+   "words": 32,
+   "filled": 0,
+   "filledNames": [],
+   "menuFilled": 0,
+   "tips": 0,
+   "cls": 0,
+   "clsAt": ""
+  },
+  "sharon, Thomas Trucking: Home": {
+   "screens": 1.6,
+   "controls": 15,
+   "words": 106,
+   "filled": 1,
+   "filledNames": [
+    "Open it"
+   ],
+   "menuFilled": 1,
+   "tips": 1,
+   "cls": 0,
+   "clsAt": ""
+  },
+  "sharon, Thomas Trucking: Money": {
+   "screens": 1,
+   "controls": 5,
+   "words": 28,
+   "filled": 0,
+   "filledNames": [],
+   "menuFilled": 1,
+   "tips": 0,
+   "cls": 0,
+   "clsAt": ""
+  },
+  "sharon, Thomas Trucking: You": {
+   "screens": 1,
+   "controls": 8,
+   "words": 35,
+   "filled": 0,
+   "filledNames": [],
+   "menuFilled": 0,
+   "tips": 0,
+   "cls": 0,
+   "clsAt": ""
+  },
+  "sharon, Thomas Trucking: Needs you": {
+   "screens": 1,
+   "controls": 6,
+   "words": 65,
+   "filled": 0,
+   "filledNames": [],
+   "menuFilled": 0,
+   "tips": 1,
+   "cls": 0,
+   "clsAt": ""
+  },
+  "sharon, Thomas Trucking: Alerts": {
+   "screens": 1,
+   "controls": 2,
+   "words": 17,
+   "filled": 0,
+   "filledNames": [],
+   "menuFilled": 0,
+   "tips": 0,
+   "cls": 0,
+   "clsAt": ""
+  },
+  "sharon, Thomas Trucking: Settings": {
+   "screens": 1,
+   "controls": 4,
+   "words": 31,
+   "filled": 0,
+   "filledNames": [],
+   "menuFilled": 0,
+   "tips": 0,
+   "cls": 0,
+   "clsAt": ""
+  },
+  "sharon, Thomas Trucking: A form": {
+   "screens": 1.4,
+   "controls": 10,
+   "words": 84,
+   "filled": 1,
+   "filledNames": [
+    "Send to Rob"
+   ],
+   "menuFilled": 0,
+   "tips": 0,
+   "cls": 0,
+   "clsAt": ""
+  },
+  "sharon, Thomas Trucking: Money (built)": {
+   "screens": 1,
+   "controls": 5,
+   "words": 28,
+   "filled": 0,
+   "filledNames": [],
+   "menuFilled": 1,
+   "tips": 0,
+   "cls": 0,
+   "clsAt": ""
+  },
+  "sharon, Thomas Trucking: /task/:id": {
+   "screens": 1,
+   "controls": 3,
+   "words": 25,
+   "filled": 1,
+   "filledNames": [
+    "Message Rob about this"
+   ],
+   "menuFilled": 0,
+   "tips": 0,
+   "cls": 0,
+   "clsAt": ""
+  },
+  "sharon, Thomas Trucking: /call": {
+   "screens": 1,
+   "controls": 3,
+   "words": 32,
+   "filled": 0,
+   "filledNames": [],
+   "menuFilled": 0,
+   "tips": 0,
+   "cls": 0,
+   "clsAt": ""
+  },
+  "sharon, Thomas Trucking: /updates": {
+   "screens": 1,
+   "controls": 1,
+   "words": 24,
+   "filled": 0,
+   "filledNames": [],
+   "menuFilled": 0,
+   "tips": 0,
+   "cls": 0,
+   "clsAt": ""
+  },
+  "audit fixture: Home": {
+   "screens": 1.1,
+   "controls": 12,
+   "words": 70,
+   "filled": 1,
+   "filledNames": [
+    "Pay $200"
+   ],
+   "menuFilled": 1,
+   "tips": 0,
+   "cls": 0,
+   "clsAt": ""
+  },
+  "audit fixture: Project": {
+   "screens": 2.4,
+   "controls": 20,
+   "words": 162,
+   "filled": 1,
+   "filledNames": [
+    "Send my answer"
+   ],
+   "menuFilled": 1,
+   "tips": 0,
+   "cls": 0,
+   "clsAt": ""
+  },
+  "audit fixture: Money": {
+   "screens": 1.3,
+   "controls": 8,
+   "words": 86,
+   "filled": 1,
+   "filledNames": [
+    "Pay $200"
+   ],
+   "menuFilled": 1,
+   "tips": 0,
+   "cls": 0,
+   "clsAt": ""
+  },
+  "audit fixture: Files": {
+   "screens": 1.2,
+   "controls": 15,
+   "words": 64,
+   "filled": 1,
+   "filledNames": [
+    "Pay $200"
+   ],
+   "menuFilled": 1,
+   "tips": 0,
+   "cls": 0,
+   "clsAt": ""
+  },
+  "audit fixture: You": {
+   "screens": 1,
+   "controls": 10,
+   "words": 48,
+   "filled": 0,
+   "filledNames": [],
+   "menuFilled": 0,
+   "tips": 0,
+   "cls": 0,
+   "clsAt": ""
+  },
+  "audit fixture: Posts": {
+   "screens": 1,
+   "controls": 8,
+   "words": 34,
+   "filled": 0,
+   "filledNames": [],
+   "menuFilled": 1,
+   "tips": 0,
+   "cls": 0,
+   "clsAt": ""
+  },
+  "audit fixture: Needs you": {
+   "screens": 1.1,
+   "controls": 7,
+   "words": 77,
+   "filled": 0,
+   "filledNames": [],
+   "menuFilled": 0,
+   "tips": 0,
+   "cls": 0,
+   "clsAt": ""
+  },
+  "audit fixture: Alerts": {
+   "screens": 1,
+   "controls": 2,
+   "words": 17,
+   "filled": 0,
+   "filledNames": [],
+   "menuFilled": 0,
+   "tips": 0,
+   "cls": 0,
+   "clsAt": ""
+  },
+  "audit fixture: Settings": {
+   "screens": 1,
+   "controls": 4,
+   "words": 31,
+   "filled": 0,
+   "filledNames": [],
+   "menuFilled": 0,
+   "tips": 0,
+   "cls": 0,
+   "clsAt": ""
+  },
+  "audit fixture, built page: Home": {
+   "screens": 2.5,
+   "controls": 23,
+   "words": 159,
+   "filled": 1,
+   "filledNames": [
+    "Open it"
+   ],
+   "menuFilled": 1,
+   "tips": 1,
+   "cls": 0,
+   "clsAt": ""
+  },
+  "audit fixture, built page: Money": {
+   "screens": 1,
+   "controls": 8,
+   "words": 37,
+   "filled": 0,
+   "filledNames": [],
+   "menuFilled": 1,
+   "tips": 1,
+   "cls": 0,
+   "clsAt": ""
+  },
+  "audit fixture, built page: You": {
+   "screens": 1,
+   "controls": 8,
+   "words": 35,
+   "filled": 0,
+   "filledNames": [],
+   "menuFilled": 0,
+   "tips": 0,
+   "cls": 0,
+   "clsAt": ""
+  },
+  "audit fixture, built page: Needs you": {
+   "screens": 1.1,
+   "controls": 7,
+   "words": 71,
+   "filled": 0,
+   "filledNames": [],
+   "menuFilled": 0,
+   "tips": 0,
+   "cls": 0,
+   "clsAt": ""
+  },
+  "audit fixture, built page: Alerts": {
+   "screens": 1,
+   "controls": 2,
+   "words": 17,
+   "filled": 0,
+   "filledNames": [],
+   "menuFilled": 0,
+   "tips": 0,
+   "cls": 0,
+   "clsAt": ""
+  },
+  "audit fixture, built page: Settings": {
+   "screens": 1,
+   "controls": 4,
+   "words": 31,
+   "filled": 0,
+   "filledNames": [],
+   "menuFilled": 0,
+   "tips": 0,
+   "cls": 0,
+   "clsAt": ""
+  }
+ },
+ "skipped": [
+  "damian: Tasks (/tasks): not in this build",
+  "everything: Tasks (/tasks): not in this build",
+  "sharon: Project (/project): not in this build",
+  "sharon: Money (/money): not in this build",
+  "sharon: Files (/files): not in this build",
+  "sharon: Tasks (/tasks): not in this build",
+  "sharon, Legacy Therapy: Posts (/posts): not in this build",
+  "sharon, Legacy Therapy: Posts (/planner): not in this build",
+  "sharon, Legacy Therapy: Tasks (/tasks): not in this build",
+  "sharon, Thomas Trucking: Project (/project): not in this build",
+  "sharon, Thomas Trucking: Files (/files): not in this build",
+  "sharon, Thomas Trucking: Posts (/posts): not in this build",
+  "sharon, Thomas Trucking: Posts (/planner): not in this build",
+  "sharon, Thomas Trucking: Tasks (/tasks): not in this build",
+  "audit fixture: Tasks (/tasks): not in this build",
+  "audit fixture, built page: Project (/project): not in this build",
+  "audit fixture, built page: Files (/files): not in this build",
+  "audit fixture, built page: Posts (/posts): not in this build",
+  "audit fixture, built page: Posts (/planner): not in this build",
+  "audit fixture, built page: Tasks (/tasks): not in this build"
+ ],
+ "taps": {
+  "pay": {
+   "taps": 1,
+   "path": [
+    "Pay $200"
+   ],
+   "scrolled": false
+  },
+  "logo": {
+   "taps": 1,
+   "path": [
+    "Files"
+   ],
+   "scrolled": false
+  },
+  "message": {
+   "taps": 1,
+   "path": [
+    "Message Rob"
+   ],
+   "scrolled": false
+  },
+  "post": {
+   "taps": 2,
+   "path": [
+    "4 more things",
+    "Review 3 posts Nothing goes out without your yes"
+   ],
+   "scrolled": false
+  }
+ },
+ "reads": {
+  "damian Home": {
+   "total": 3,
+   "by": {
+    "/api/app/me": 1,
+    "/api/portal": 1,
+    "/api/portal view=tasks": 1
+   }
+  },
+  "sharon Home": {
+   "total": 2,
+   "by": {
+    "/api/app/me": 1,
+    "/api/portal": 1
+   }
+  },
+  "sharon built page": {
+   "total": 3,
+   "by": {
+    "/api/app/me": 1,
+    "/api/portal (a business)": 1,
+    "/api/portal view=tasks (a business)": 1
+   }
+  }
+ },
+ "slow": {
+  "damian": {
+   "usableMs": 1585,
+   "runs": [
+    1585,
+    1589,
+    1580
+   ],
+   "on": "the payment: Pay $200",
+   "cls": 0,
+   "clsAt": "",
+   "jsKb": 246,
+   "chunks": [
+    "index-BCaNK2wo.js 56.8",
+    "lc.styles-T4MKnBKx.js 21.8",
+    "appStyles-Dr22kEtJ.js 16.8",
+    "PortalApp-DKuF7pV8.js 15.6",
+    "copy-c65TIhKh.js 13.6",
+    "client-look-CEe1HcnR.js 11.3",
+    "previewApi-CyVwg8xD.js 9.9",
+    "client-cards-BWOzAol1.js 9.9",
+    "bits-3GRD417Q.js 9.2",
+    "glyphs-D1Qmas1z.js 6.8",
+    "usePosts-BypTNKbH.js 5.3",
+    "ClientApp-B96NhqAr.js 5.1",
+    "NextThing-DPAXc05S.js 4.7",
+    "sheets-CeawwIIJ.js 4.3",
+    "index-BaIUyCC6.js 4.1",
+    "client-pages-Cw1wnNVT.js 3.9",
+    "semantics-DQg3vbPr.js 3.5",
+    "TabBar-bsJLwdjG.js 3.4",
+    "formFields-DeKQlLDz.js 3",
+    "tokens-C2bhBgiA.js 2.7",
+    "memory-Cwo3q8lA.js 2.6",
+    "YourRequests-Cbnuky-5.js 2.6",
+    "parts-CfonjEfF.js 2.6",
+    "practice-D2zhO9mQ.js 2.4",
+    "glyphs-more-qRPuSe8l.js 2.3",
+    "formsData-BZmO6feQ.js 2.1",
+    "Tasks-dpEOX2i5.js 2",
+    "forms.styles-Cdas7yOT.js 1.9",
+    "posts-o1KyGIMl.js 1.6",
+    "reviewPublic-Dd_APx1U.js 1.6",
+    "pageParts-l_6sQzpq.js 1.5",
+    "share-SVzGml0C.js 1.5",
+    "blockRule-D3c2QjXO.js 1.4",
+    "DoneScreen-CZtkM9p2.js 1.3",
+    "Needs-BM1DxpBP.js 1.2",
+    "signOut-BNfu-chw.js 1",
+    "usePings-BjP64p4t.js 1",
+    "carousel-BDtCCBRH.js 1",
+    "glyphs-few-Bte90xyN.js 0.9",
+    "device--nl9CnmD.js 0.5",
+    "useScrollFade-zJfTiuvu.js 0.5",
+    "formsList--lJgEky4.js 0.4",
+    "icons-C3KAnT-w.js 0.3"
+   ]
+  },
+  "everything": {
+   "usableMs": 1593,
+   "runs": [
+    1593,
+    1620,
+    1587
+   ],
+   "on": "the payment: Pay $200",
+   "cls": 0,
+   "clsAt": "",
+   "jsKb": 254.5,
+   "chunks": [
+    "index-BCaNK2wo.js 56.8",
+    "lc.styles-T4MKnBKx.js 21.8",
+    "appStyles-Dr22kEtJ.js 16.8",
+    "PortalApp-DKuF7pV8.js 15.6",
+    "copy-c65TIhKh.js 13.6",
+    "client-look-CEe1HcnR.js 11.3",
+    "previewApi-CyVwg8xD.js 9.9",
+    "client-cards-BWOzAol1.js 9.9",
+    "bits-3GRD417Q.js 9.2",
+    "glyphs-D1Qmas1z.js 6.8",
+    "usePosts-BypTNKbH.js 5.3",
+    "ClientApp-B96NhqAr.js 5.1",
+    "NextThing-DPAXc05S.js 4.7",
+    "sheets-CeawwIIJ.js 4.3",
+    "index-BaIUyCC6.js 4.1",
+    "client-pages-Cw1wnNVT.js 3.9",
+    "Money-DvGAyc-l.js 3.5",
+    "semantics-DQg3vbPr.js 3.5",
+    "TabBar-bsJLwdjG.js 3.4",
+    "formFields-DeKQlLDz.js 3",
+    "Project-BqaWStpF.js 2.8",
+    "tokens-C2bhBgiA.js 2.7",
+    "memory-Cwo3q8lA.js 2.6",
+    "YourRequests-Cbnuky-5.js 2.6",
+    "parts-CfonjEfF.js 2.6",
+    "practice-D2zhO9mQ.js 2.4",
+    "pricing-DB8Yj52E.js 2.3",
+    "glyphs-more-qRPuSe8l.js 2.3",
+    "formsData-BZmO6feQ.js 2.1",
+    "Tasks-dpEOX2i5.js 2",
+    "forms.styles-Cdas7yOT.js 1.9",
+    "posts-o1KyGIMl.js 1.6",
+    "reviewPublic-Dd_APx1U.js 1.6",
+    "pageParts-l_6sQzpq.js 1.5",
+    "share-SVzGml0C.js 1.5",
+    "blockRule-D3c2QjXO.js 1.4",
+    "DoneScreen-CZtkM9p2.js 1.3",
+    "Needs-BM1DxpBP.js 1.2",
+    "signOut-BNfu-chw.js 1",
+    "usePings-BjP64p4t.js 1",
+    "carousel-BDtCCBRH.js 1",
+    "glyphs-few-Bte90xyN.js 0.9",
+    "device--nl9CnmD.js 0.5",
+    "useScrollFade-zJfTiuvu.js 0.5",
+    "formsList--lJgEky4.js 0.4",
+    "icons-C3KAnT-w.js 0.3"
+   ]
+  },
+  "sharon": {
+   "usableMs": 1616,
+   "runs": [
+    1607,
+    1617,
+    1616
+   ],
+   "on": "the payment: Pay $150",
+   "cls": 0,
+   "clsAt": "",
+   "jsKb": 201.3,
+   "chunks": [
+    "index-BCaNK2wo.js 56.8",
+    "appStyles-Dr22kEtJ.js 16.8",
+    "PortalApp-DKuF7pV8.js 15.6",
+    "client-look-CEe1HcnR.js 11.3",
+    "previewApi-CyVwg8xD.js 9.9",
+    "client-cards-BWOzAol1.js 9.9",
+    "bits-3GRD417Q.js 9.2",
+    "blocks-Dv9AJ9jg.js 7.1",
+    "glyphs-D1Qmas1z.js 6.8",
+    "ClientApp-B96NhqAr.js 5.1",
+    "NextThing-DPAXc05S.js 4.7",
+    "sheets-CeawwIIJ.js 4.3",
+    "client-pages-Cw1wnNVT.js 3.9",
+    "TabBar-bsJLwdjG.js 3.4",
+    "formFields-DeKQlLDz.js 3",
+    "tokens-C2bhBgiA.js 2.7",
+    "memory-Cwo3q8lA.js 2.6",
+    "YourRequests-Cbnuky-5.js 2.6",
+    "parts-CfonjEfF.js 2.6",
+    "practice-D2zhO9mQ.js 2.4",
+    "glyphs-more-qRPuSe8l.js 2.3",
+    "formsData-BZmO6feQ.js 2.1",
+    "Tasks-dpEOX2i5.js 2",
+    "forms.styles-Cdas7yOT.js 1.9",
+    "You-DVQ9SEjH.js 1.6",
+    "reviewPublic-Dd_APx1U.js 1.6",
+    "pageParts-l_6sQzpq.js 1.5",
+    "blockRule-D3c2QjXO.js 1.4",
+    "DoneScreen-CZtkM9p2.js 1.3",
+    "Needs-BM1DxpBP.js 1.2",
+    "signOut-BNfu-chw.js 1",
+    "usePings-BjP64p4t.js 1",
+    "device--nl9CnmD.js 0.5",
+    "useScrollFade-zJfTiuvu.js 0.5",
+    "formsList--lJgEky4.js 0.4",
+    "icons-C3KAnT-w.js 0.3"
+   ]
+  }
+ }
+}

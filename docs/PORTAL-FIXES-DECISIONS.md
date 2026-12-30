@@ -22,9 +22,8 @@ for new UI and existing patterns for shared parts, and no heal on a record that 
 6. **The Main portal shows the soonest call across every shown business**, tagged with that business's badge, initials and
    short name (`soonestMeeting`); a business whose meetings card is Off is not asked. `meetings` is always among the Main
    portal's cards now, like contact, book and pay.
-7. **Needs you carries a call that starts within a day** (`NEEDS_CALL_MS`), from the same rule: "Join" when it has a link,
-   else "See the call", which opens that business. A call further out is only on the card, so Needs you stays a short list
-   of what waits on her now.
+7. **A call is not in Needs you** (changed by portal next; it used to be, within a day). It is a small card on Home within
+   seven days, and the next thing on Home from ten minutes before it starts, with Join when it has a link, by the same rule.
 8. **Add to calendar is the existing builder** (src/lib/portalIcs.js `buildIcs`), handed to the device as a file from her tap
    (a Blob URL), no new endpoint.
 9. **"No PII in the ring" leaves the stamps out of its search.** It looked for "555" in the activity JSON, and a time that

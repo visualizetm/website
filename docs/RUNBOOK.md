@@ -207,10 +207,16 @@ scripts/perf-landing.mjs` measures the landing page in a phone profile
 (390 x 844, the CPU 4x slower, Chrome's Slow 4G preset, no cache, three
 loads, the median) and writes docs/PERF.md with the targets checked
 against docs/perf/baseline.json; `--baseline` resets the baseline. The
-fonts: Inter is one variable file (public/fonts/inter.woff2, weights 400
-to 800, preloaded on both hosts) and Barlow Condensed is the admin's
-display face; `node scripts/fetch-fonts.mjs` (needs the network) rewrites
-public/fonts and src/fonts.css from Google Fonts. A client says an old
+fonts: Inter is two variable files, weights 400 to 800:
+public/fonts/inter-latin.woff2 holds the plain letters and is preloaded on
+every host, public/fonts/inter.woff2 holds only the extended Latin letters
+and loads when a page has one. Barlow Condensed is the admin's display
+face (its files hold no plain letters either, so its titles draw in the
+fallback; left as it is). `node scripts/fetch-fonts.mjs` (needs the
+network) rewrites public/fonts and src/fonts.css from Google Fonts, and
+`node scripts/font-test.mjs` (in preship) reads the files and fails when a
+letter, a number or a common mark is missing. A changed font file always
+takes a new name: /fonts/ is cached for a year. A client says an old
 /clients link does not work: it is a 301 to /projects at the edge, so the
 link itself is fine; check the slug is published.
 

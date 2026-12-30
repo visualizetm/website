@@ -11,12 +11,14 @@
  *   rail      (1440) folded to the 72px rail the switcher is the tile alone, named by its aria-label and title
  *   grid      (1440) Main's blocks sit in a three column grid, each spanning what its type sets (Needs you two, the businesses
  *             three); at 390 one column in the same order
- *   polish    no sideways scroll, every visible button label on one line, the page title an h1 with one line under it
+ *   polish    no sideways scroll, every visible button label on one line (a row's name and the line under it at most two, as the
+ *             approved pictures draw "Tell me about the trucks"), the page title an h1 with one line under it
  *
  *   AUDIT_BASE=http://127.0.0.1:4330 PW_CHROME=/opt/pw-browsers/chromium node scripts/portal-switcher-test.mjs
  *   SWITCH_SHOTS=<dir> saves the screens. */
 import { chromium } from 'playwright-core';
-import { mockRoutes, appSignIn, acctDb, PORTAL_ACCT_TOKEN } from './audit-fixtures.mjs';
+import { mockRoutes, appSignIn, acctDb, acctRead, PORTAL_ACCT_TOKEN } from './audit-fixtures.mjs';
+import { needsLine } from '../src/shared/portalNeeds.js';
 import { blockSpan, splitMoney, homeLine, crumbOf, needsCountOf } from '../src/lib/portalApp.js';
 
 const BASE = process.env.AUDIT_BASE || 'http://127.0.0.1:4330';
@@ -33,7 +35,9 @@ const box = (loc) => loc.first().boundingBox().catch(() => null);
 const shot = async (p, name, width) => { if (!SHOTS) return; await wait(p, 700); await p.screenshot({ path: `${SHOTS}/switch-${name}-${width}.png` }).catch(() => {}); };
 const overflowX = (p) => p.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1).catch(() => true);
 /** Every visible button's label on one line: each run of text in it lays out on one line (a tile or a count beside the
- * label sits at its own top and is not a wrap; a label whose own text breaks onto a second line is). */
+ * label sits at its own top and is not a wrap; a label whose own text breaks onto a second line is). A row is a name, a line and
+ * its verb in one control: the verb is the label and keeps to one line, the name and the line may take two and never three. So may a
+ * business name in the switcher: a name wraps now, where it was cut with three dots before. */
 const wrappedLabels = (p) => p.evaluate(() => [...document.querySelectorAll('.pa-root button, .pa-root a.v-btn, .v-sheet button, .v-pop button')].filter(b => b.offsetParent !== null && (b.innerText || '').trim()).filter((b) => {
   const walk = document.createTreeWalker(b, NodeFilter.SHOW_TEXT);
   for (let n = walk.nextNode(); n; n = walk.nextNode()) {
@@ -42,7 +46,7 @@ const wrappedLabels = (p) => p.evaluate(() => [...document.querySelectorAll('.pa
     const r = document.createRange(); r.selectNodeContents(n);
     const rects = [...r.getClientRects()].filter(x => x.width > 1 && x.height > 1);
     const tops = new Set(rects.map(x => Math.round(x.top)));
-    if (tops.size > 1) return true;
+    if (tops.size > (n.parentElement.closest('.pa-row-title, .pa-row-line, .pa-switch-name') ? 2 : 1)) return true;
   }
   return false;
 }).map(b => (b.innerText || '').trim().replace(/\s+/g, ' ').slice(0, 40))).catch(() => ['(could not read)']);
@@ -57,7 +61,11 @@ ok(homeLine(0) === "You're all caught up." && homeLine(3) === "Here's what needs
 ok(needsCountOf({ account: { needs: [1, 2, 3] } }, {}) === 3 && needsCountOf({}, { pay: { amountText: '$5' } }) === 1 && needsCountOf({}, {}) === 0, 'needsCountOf: Main pools its needs, a business counts its Next up');
 
 const browser = await chromium.launch({ executablePath: EXE, args: ['--no-sandbox'] });
-async function session(width, { shownL41 = true, side } = {}) {
+/* A Main page Rob changed: the start (the next thing and the businesses) and a call card he added himself, so all three widths are on
+   the page. The start alone has no call card since portal next. */
+const mainBlock = (id, type, ref = '') => ({ id, type, title: '', text: '', label: '', action: '', url: '', ref });
+const ROBS_MAIN = { tabs: [{ id: 'main', name: 'Home', icon: 'home', blocks: [mainBlock('m-needs', 'needs'), mainBlock('m-businesses', 'businesses'), mainBlock('rob-call', 'card', 'meetings')] }] };
+async function session(width, { shownL41 = true, side, mainLayout = null } = {}) {
   const ctx = await browser.newContext({ viewport: { width, height: width < 768 ? 844 : 900 }, hasTouch: width < 768, serviceWorkers: 'block', deviceScaleFactor: SHOTS ? 2 : 1 });
   const page = await ctx.newPage();
   page.setDefaultTimeout(4000);
@@ -65,6 +73,7 @@ async function session(width, { shownL41 = true, side } = {}) {
   await mockRoutes(page); // resets Sharon's account fresh for the page, so the shown switch goes after it
   const l41 = acctDb().find(l => l._id === 'L41');
   if (l41) l41.portal.shown = shownL41;
+  if (mainLayout) acctDb().find(l => l._id === 'L40').portal.main.layout = JSON.parse(JSON.stringify(mainLayout));
   await appSignIn(page, PORTAL_ACCT_TOKEN, BASE);
   const errors = []; page.on('pageerror', (e) => errors.push(String(e)));
   return { ctx, page, errors };
@@ -75,7 +84,7 @@ const sel = { button: '[data-switcher="button"]', menu: '[data-switcher="menu"]'
 for (const width of [390, 1440]) {
   const desk = width >= 1024;
   console.log(`\n# ${width}px`);
-  const { ctx, page: p, errors } = await session(width);
+  const { ctx, page: p, errors } = await session(width, { mainLayout: ROBS_MAIN });
   await go(p, '/app');
   await ready(p, 'main');
   const btn = p.locator(`${sel.button}:visible`);
@@ -103,7 +112,9 @@ for (const width of [390, 1440]) {
   ok(!names.some(n => /Harbor Bakery/.test(n)), 'a business that is not on her account never appears [switcher]');
   const checked = await items.evaluateAll(els => els.map(e => e.getAttribute('aria-checked')));
   ok(checked.join() === 'true,false,false', `only All businesses is checked on Main (${checked.join()}) [switcher]`);
-  ok(/2/.test(await text(items.nth(1))) && /1/.test(await text(items.nth(2))), 'each business shows its Needs you count [switcher]');
+  const waiting = (await items.allInnerTexts().catch(() => [])).slice(1).reduce((n, t) => n + (Number((/(\d+)\s*$/.exec(t.trim()) || [])[1]) || 0), 0);
+  const counts = (await acctRead('')).account.businesses.map(b => b.needsCount); const said = (await Promise.all([1, 2].map(i => text(items.nth(i))))).map(t => Number((/(\d+)\s*$/.exec(t.trim()) || [])[1]));
+  ok(counts.join() === '4,3' && said.join() === counts.join(), `each business shows its own Needs you count (${said.join(' and ')}) [switcher]`);
   await shot(p, 'open', width);
   /* Keyboard: ArrowDown moves focus through the items. */
   await items.first().focus().catch(() => {});
@@ -133,8 +144,10 @@ for (const width of [390, 1440]) {
   await click(p.locator(`${sel.menu}:visible [data-biz="all"]`));
   await ready(p, 'main');
   ok(/\/app\/?$/.test(p.url()) && /All businesses/.test(await text(p.locator(`${sel.button}:visible`))), `All businesses goes back to the root (${p.url().replace(BASE, '')}) [switcher]`);
-  /* The frame: one h1, the greeting with one line under it. */
-  ok(await count(p.locator('.pa-root h1:visible')) === 1 && /Hi Sharon/.test(await text(p.locator('.pa-root h1:visible'))) && /Here's what needs you\./.test(await text(p.locator('.pa-root .pa-status'))), 'one h1, the greeting, and "Here\'s what needs you." under it [frame]');
+  /* The frame: one h1, the greeting with one line under it: Rob's own line for the account while he has one (docs/PORTAL-DESIGN.md),
+     else how many things wait, the switcher's counts added up (checked at the end, with his line taken away). */
+  const intro = acctDb().find(l => l._id === 'L40').portal.main.intro;
+  ok(await count(p.locator('.pa-root h1:visible')) === 1 && /Hi Sharon/.test(await text(p.locator('.pa-root h1:visible'))) && intro && (await text(p.locator('.pa-root .pa-status'))).trim() === intro, `one h1, the greeting, and Rob's own line for the account under it (${(await text(p.locator('.pa-root .pa-status'))).trim()}) [frame]`);
   const h1 = await p.locator('.pa-root h1:visible').first().evaluate(el => parseFloat(getComputedStyle(el).fontSize)).catch(() => 0);
   ok(h1 === (desk ? 34 : 30), `the page title at ${desk ? 34 : 30} (${h1}) [frame]`);
   if (desk) {
@@ -160,6 +173,9 @@ for (const width of [390, 1440]) {
   const wraps = await wrappedLabels(p);
   ok(wraps.length === 0, `every button label on one line (${wraps.join(' | ')}) [polish]`);
   ok(!(await overflowX(p)), 'no sideways scroll on Main [polish]');
+  acctDb().find(l => l._id === 'L40').portal.main.intro = '';
+  await go(p, '/app'); await ready(p, 'main');
+  ok(waiting > 0 && (await text(p.locator('.pa-root .pa-status'))).trim() === needsLine(waiting), `with no line of his, "${needsLine(waiting)}" is under the greeting (${(await text(p.locator('.pa-root .pa-status'))).trim()}) [frame]`);
   await go(p, '/app/b/L41');
   await ready(p, 'business');
   const wraps2 = await wrappedLabels(p);
@@ -217,10 +233,12 @@ for (const width of [390, 1440]) {
   await p.route('**/api/portal**', async (r) => { const u = new URL(r.request().url()); if (r.request().method() === 'GET' && !u.searchParams.get('biz') && !u.searchParams.get('view')) { asked++; if (fail) return r.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"down"}' }); } return r.fallback(); });
   await go(p, '/app/b/L41');
   await ready(p, 'business');
+  await wait(p, 600); const before = asked;
   await click(p.locator(`${sel.button}:visible`)); await wait(p, 700);
   const ids = await p.locator(`${sel.menu}:visible [role="menuitemradio"]`).evaluateAll(els => els.map(e => e.getAttribute('data-biz'))).catch(() => []);
   ok(ids.join(',') === 'all,L41', `with the Main read failing the menu still offers All businesses and Thomas Trucking (${ids.join(',')}) [switcher]`);
-  ok(asked >= 2, `opening it asked for the Main read again (${asked} reads) [switcher]`);
+  /* Portal next: nothing on a phone's page needs the other businesses, so there the read waits for the switcher. A computer's side menu asks once the page is up. */
+  ok(before === (width < 1024 ? 0 : 1) && asked > before, `opening it asks for the Main read${width < 1024 ? ', which no phone page asked for before' : ' again'} (${before} before, ${asked} after) [switcher]`);
   fail = false;
   await p.keyboard.press('Escape'); await wait(p, 500);
   await click(p.locator(`${sel.button}:visible`)); await wait(p, 900);

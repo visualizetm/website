@@ -1,4 +1,4 @@
-import { Icon } from './icons';
+import { Icon } from './Icon';
 
 /**
  * OverviewStrip (the nav revamp): three chips, one line, each a button.

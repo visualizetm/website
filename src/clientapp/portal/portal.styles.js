@@ -1,10 +1,11 @@
 /* The portal app's styles (portal revamp). --v-* tokens only (src/ui/tokens.js), dark only, the CRM's type under this root's
  * data-v-type="crm". Phone first; on a computer the same screens sit in one 480px column with the pill centred under it. */
 export const portalStyles = `
-  .pa-root { min-height: 100svh; min-height: 100dvh; background: var(--v-ground); color: var(--v-text); font-family: var(--v-font-body);
+  .pa-root { position: relative; overflow-x: clip; min-height: 100svh; min-height: 100dvh; background: var(--v-ground); color: var(--v-text); font-family: var(--v-font-body);
     --pa-col: 480px; --v-tabbar-now: calc(var(--v-tabbar-h) + var(--v-space-3));
-    /* Bottom clearance (portal UX fixes): the pill's height, its 22px lift, 16px of air and the home indicator, on every scroll area. */
-    --pa-clear: calc(var(--v-tabbar-h) + 22px + var(--v-space-4) + var(--v-inset-bottom)); }
+    /* Bottom clearance (portal UX fixes): the pill's height, its 22px lift, 16px of air and the home indicator, on every scroll area;
+       a focused screen's own bar when it stands taller (its measured height, PortalApp). */
+    --pa-clear: calc(max(var(--v-tabbar-h) + 22px + var(--v-inset-bottom), var(--pa-bar-h, 0px)) + var(--v-space-4)); }
   .pa-root.is-focused { --v-tabbar-now: 0px; }
   .pa-col { max-width: var(--pa-col); margin: 0 auto; padding: calc(var(--v-inset-top) + var(--v-space-3)) var(--v-space-4) var(--pa-clear); box-sizing: border-box; }
   .pa-main { outline: none; }
@@ -39,16 +40,14 @@ export const portalStyles = `
   .pa-sec-head { display: flex; align-items: center; gap: var(--v-space-2); min-width: 0; }
   .pa-sec-h { margin: 0; flex: 1 1 auto; min-width: 0; font-size: var(--v-text-md); line-height: var(--v-lh-md); font-weight: var(--v-weight-semibold); }
   .pa-count { min-width: 22px; height: 22px; padding: 0 var(--v-space-2); box-sizing: border-box; border-radius: var(--v-radius-pill); background: var(--v-red); color: var(--v-text-on-red); font-size: var(--v-text-xs); line-height: 22px; font-weight: var(--v-weight-bold); text-align: center; }
-  .pa-chev { color: var(--v-text-3); }
+  .pa-chev { flex: none; color: var(--v-text-3); }
   .pa-line { margin: 0; color: var(--v-text-2); font-size: var(--v-text-sm); line-height: var(--v-lh-sm); }
   .pa-big { margin: 0; font-size: var(--v-text-xl); line-height: var(--v-lh-xl); font-weight: var(--v-weight-semibold); }
   .pa-warn { color: var(--v-status-danger-text); }
   .pa-num { font-variant-numeric: tabular-nums; }
   .pa-url { overflow-wrap: anywhere; color: var(--v-text); }
   .pa-actions { display: flex; flex-wrap: wrap; gap: var(--v-space-2); }
-  /* The call card (portal UX fixes): Join waits with its note under it until ten minutes before; Message me sits on its own line. */
-  .pa-join-wait { display: inline-flex; flex-direction: column; align-items: flex-start; gap: var(--v-space-1); }
-  .pa-actions .pa-another { flex-basis: 100%; justify-content: flex-start; padding-left: 0; padding-right: 0; }
+  /* Actions and lists inside a card. */
   .pa-actions > * { min-height: var(--v-tap); }
   .pa-list { list-style: none; margin: 0; padding: 0; display: grid; }
   .pa-list > li + li { border-top: 1px solid var(--v-border); }
@@ -60,25 +59,12 @@ export const portalStyles = `
   .pa-row:focus-visible { outline: 2px solid var(--v-border-focus); outline-offset: 2px; }
   .pa-row-icon { flex: 0 0 auto; display: inline-flex; color: var(--v-text-2); }
   .pa-row-text { flex: 1 1 auto; min-width: 0; display: grid; gap: 2px; }
-  .pa-row-title { font-size: var(--v-text-sm); line-height: var(--v-lh-sm); font-weight: var(--v-weight-medium); overflow-wrap: anywhere; }
-  .pa-row-line { font-size: var(--v-text-xs); line-height: var(--v-lh-xs); color: var(--v-text-2); }
-  .pa-tag { flex: 0 0 auto; font-size: var(--v-text-xs); line-height: var(--v-lh-xs); color: var(--v-text-2); }
-
-  /* Next up from you. */
-  .pa-next { display: flex; align-items: center; gap: var(--v-space-3); padding: var(--v-space-3) 0; }
-  .pa-next-text { flex: 1 1 auto; min-width: 0; display: grid; gap: 2px; }
-  .pa-next-title { font-size: var(--v-text-sm); line-height: var(--v-lh-sm); font-weight: var(--v-weight-semibold); overflow-wrap: anywhere; }
-  .pa-next-btn { flex: 0 0 auto; }
+  .pa-row-title { font-size: var(--v-text-md); line-height: var(--v-lh-md); font-weight: var(--v-weight-medium); overflow-wrap: anywhere; }
+  .pa-row-line { font-size: var(--v-text-sm); line-height: var(--v-lh-sm); color: var(--v-text-2); }
 
   /* Your project: the whole card opens Project; the bar is done white, now red, the rest dim. */
   .pa-proj-btn { border: 0; background: transparent; cursor: pointer; }
-  .pa-proj-name { margin: 0; font-size: var(--v-text-sm); line-height: var(--v-lh-sm); color: var(--v-text-2); }
   .pa-proj-now { margin: 0; display: flex; justify-content: space-between; gap: var(--v-space-3); font-size: var(--v-text-sm); line-height: var(--v-lh-sm); font-weight: var(--v-weight-medium); }
-
-  /* Quick actions: two tiles. */
-  .pa-quick { display: grid; grid-template-columns: 1fr 1fr; gap: var(--v-space-3); }
-  .pa-quick-i { display: grid; justify-items: start; gap: var(--v-space-2); padding: var(--v-space-4); min-height: 88px; font-weight: var(--v-weight-semibold); font-size: var(--v-text-sm); color: var(--v-text); }
-  .pa-quick-i svg { color: var(--v-red-highlight); }
 
   /* From Rob. */
   .pa-feed { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--v-space-3); }
@@ -88,9 +74,6 @@ export const portalStyles = `
   .pa-feed-at { font-size: var(--v-text-xs); line-height: var(--v-lh-xs); color: var(--v-text-2); white-space: nowrap; font-variant-numeric: tabular-nums; }
 
   /* Project: approvals, the stage list, the checklist. */
-  .pa-appr-list { display: grid; gap: var(--v-space-4); }
-  .pa-appr { display: grid; gap: var(--v-space-3); }
-  .pa-appr-label { margin: 0; font-weight: var(--v-weight-semibold); font-size: var(--v-text-sm); line-height: var(--v-lh-sm); }
   .pa-art { display: block; width: 100%; border-radius: var(--v-radius-md); overflow: hidden; background: var(--v-surface-2); }
   .pa-art { margin: 0; }
   .pa-stack > .v-stagger-item:empty { display: none; }
@@ -106,7 +89,7 @@ export const portalStyles = `
   .pa-prog-stage:focus-visible { outline: 2px solid var(--v-border-focus); outline-offset: 2px; }
   .pa-prog-dot { width: 12px; height: 12px; border-radius: var(--v-radius-pill); background: var(--v-status-neutral-solid); justify-self: center; }
   .pa-prog-stage.is-done .pa-prog-dot { background: var(--v-status-booked-solid); }
-  .pa-prog-stage.is-now .pa-prog-dot { background: var(--v-red); box-shadow: 0 0 0 4px var(--v-red-soft); }
+  .pa-prog-stage.is-now .pa-prog-dot { background: var(--v-red); }
   .pa-prog-label { min-width: 0; font-size: var(--v-text-sm); line-height: var(--v-lh-sm); overflow-wrap: anywhere; }
   .pa-prog-stage.is-next .pa-prog-label { color: var(--v-text-2); }
   .pa-prog-stage.is-now .pa-prog-label { font-weight: var(--v-weight-semibold); }
@@ -138,26 +121,17 @@ export const portalStyles = `
 
   /* Files: folders, the brand kit. */
   .pa-swatch-chip { height: 40px; border-radius: var(--v-radius-sm); background: var(--pa-swatch); border: 1px solid var(--v-border); }
-  .pa-swatch-hex { font-size: var(--v-text-xs); line-height: var(--v-lh-xs); font-variant-numeric: tabular-nums; }
-  .pa-brand { display: grid; gap: var(--v-space-3); }
 
   /* You. */
-  .pa-stars { display: flex; gap: var(--v-space-1); }
-  .pa-star { width: var(--v-tap); height: var(--v-tap); display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: var(--v-radius-md); background: transparent; color: var(--v-text-3); cursor: pointer; }
-  .pa-star.is-on { color: var(--v-red-highlight); }
-  .pa-star.is-on svg { fill: currentColor; }
-  .pa-star:focus-visible { outline: 2px solid var(--v-border-focus); outline-offset: 2px; }
   .pa-pick { display: flex; align-items: center; gap: var(--v-space-3); padding: var(--v-space-2) 0; }
   .pa-pick .pa-row-text { flex: 1 1 auto; }
-  .pa-pick > .pa-qty, .pa-pick .pa-qty { flex: 0 0 96px; width: 96px; min-width: 0; }
-  .pa-confirm { display: grid; gap: var(--v-space-3); }
-  .pa-signout { justify-self: center; min-height: var(--v-tap); color: var(--v-text-2); }
 
   /* The sheets. */
   .pa-sheet .v-sheet-body { display: grid; gap: var(--v-space-3); align-content: start; }
   .pa-who { display: flex; align-items: center; gap: var(--v-space-3); }
   .pa-chips { display: flex; flex-wrap: wrap; gap: var(--v-space-2); }
   .pa-chips .v-chip { min-height: var(--v-tap); }
+  .pa-chips .v-chip svg { width: 14px; height: 14px; }
   .pa-slots { display: grid; grid-template-columns: 1fr 1fr; gap: var(--v-space-2); align-content: start; }
   .pa-slot-day { display: block; color: var(--v-text-2); font-size: var(--v-text-xs); line-height: var(--v-lh-xs); }
   .pa-slot-time { display: block; font-weight: var(--v-weight-semibold); }
@@ -209,10 +183,6 @@ export const portalStyles = `
   .pa-cardblock { display: grid; gap: var(--v-space-4); }
   .pa-cardblock:empty { display: none; }
   .pa-cardblock > .pa-stack:empty { display: none; }
-  /* Needs you: the most urgent on top with its business and one full width verb, the rest as rows. */
-  .pa-need-top { display: grid; gap: var(--v-space-3); padding: var(--v-space-3); border-radius: var(--v-radius-md); background: var(--v-surface-2); }
-  .pa-need-head { display: flex; align-items: center; gap: var(--v-space-3); }
-  .pa-need-title { font-size: var(--v-text-md); line-height: var(--v-lh-md); font-weight: var(--v-weight-semibold); overflow-wrap: anywhere; }
   /* Businesses: one card each, the deciding pill in the same top right spot on every card. */
   .pa-bizs { display: grid; gap: var(--v-space-3); }
   .pa-bizlist { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--v-space-3); }
@@ -239,6 +209,15 @@ export const portalStyles = `
   .pa-projrow { display: grid; gap: var(--v-space-2); padding: var(--v-space-3) 0; }
   /* The pay sheet: the amount at 34px, one primary card button, the other three as rows. */
   .pa-pay-amt { margin: 0; font-family: var(--v-font-display); font-size: 34px; line-height: 40px; font-weight: var(--v-weight-bold); letter-spacing: -0.02em; }
+  /* A focused screen's bar (ScreenBar.jsx, in PortalApp's slot): the screen's one or two buttons across the bottom of a phone, on the
+     page's ground with a line above, the filled one a little wider. It is outside the page's entrance, so it never moves with it. */
+  .pa-bar-slot { position: fixed; left: 0; right: 0; bottom: 0; z-index: var(--v-z-tabbar); }
+  .pa-bar-slot:not(:empty) { background: var(--v-ground); border-top: 1px solid var(--v-border); }
+  .pa-bar { display: flex; flex-wrap: wrap; gap: var(--v-space-2); max-width: var(--pa-col); margin: 0 auto; padding: var(--v-space-3) var(--v-space-4) calc(var(--v-inset-bottom) + 22px); box-sizing: border-box; }
+  /* Buttons that do not fit side by side (a narrow phone with the largest text) each take a line of their own, never a cut name. */
+  .pa-root .pa-bar .v-btn { flex: 1 1 auto; min-width: 0; padding: 0 var(--v-space-3); }
+  .pa-root .pa-bar .v-btn--primary { flex: 1.4 1 auto; }
+
   /* With one tab there is no pill: the Fab alone, at the right. */
   .pa-root[data-tabs='one'] .sh-tabs-glass { display: none; }
   .pa-root[data-tabs='one'] .sh-tabs-row { justify-content: flex-end; }
@@ -266,13 +245,13 @@ export const portalStyles = `
   .pa-root .v-card { border-radius: 20px; border: 0; box-shadow: none; background: var(--v-surface-1); }
   .pa-root .v-btn { border-radius: 14px; }
   .pa-root .v-btn:focus-visible, .pa-root .pa-side-link:focus-visible { outline: 2px solid var(--v-border-focus); outline-offset: 2px; }
-  .pa-root[data-primary='brand'] .pa-col .v-btn--primary:not(.pa-msg) { background: var(--pa-primary); border-color: var(--pa-primary); color: var(--v-text-on-red); box-shadow: none; }
-  .pa-root[data-primary='brand'] .pa-col .v-btn--primary:not(.pa-msg):hover:not(:disabled) { background: var(--pa-primary); border-color: var(--pa-primary); filter: brightness(1.08); }
-  .pa-root[data-primary='brand'] .pa-col .v-btn--primary:not(.pa-msg):active:not(:disabled) { filter: brightness(0.92); }
+  .pa-root[data-primary='brand'] :is(.pa-col, .pa-bar-slot) .v-btn--primary:not(.pa-msg) { background: var(--pa-primary); border-color: var(--pa-primary); color: var(--v-text-on-red); box-shadow: none; }
+  .pa-root[data-primary='brand'] :is(.pa-col, .pa-bar-slot) .v-btn--primary:not(.pa-msg):hover:not(:disabled) { background: color-mix(in srgb, var(--pa-primary) 88%, var(--v-ground)); border-color: transparent; }
+  .pa-root[data-primary='brand'] :is(.pa-col, .pa-bar-slot) .v-btn--primary:not(.pa-msg):active:not(:disabled) { filter: brightness(0.92); }
   /* A primary that belongs to one business (Join, Needs you's top item on Main) wears that business's primary, with the same
      4.5:1 fallback (brandPrimary): .pa-bp carries --pa-bp only when it passes. */
   .pa-root .pa-col .pa-bp[style*='--pa-bp'] .v-btn--primary:not(.pa-msg) { background: var(--pa-bp); border-color: var(--pa-bp); color: var(--v-text-on-red); box-shadow: none; }
-  .pa-root .pa-col .pa-bp[style*='--pa-bp'] .v-btn--primary:not(.pa-msg):hover:not(:disabled) { background: var(--pa-bp); border-color: var(--pa-bp); filter: brightness(1.08); }
+  .pa-root .pa-col .pa-bp[style*='--pa-bp'] .v-btn--primary:not(.pa-msg):hover:not(:disabled) { background: color-mix(in srgb, var(--pa-bp) 88%, var(--v-ground)); border-color: transparent; }
   .pa-root .pa-col .pa-bp[style*='--pa-bp'] .v-btn--primary:not(.pa-msg):active:not(:disabled) { filter: brightness(0.92); }
   .pa-bp { display: contents; }
   .pa-root[data-brand] .pa-bizbar { background: var(--pa-brand); }
@@ -293,19 +272,35 @@ export const portalStyles = `
   @media (prefers-reduced-motion: reduce) { .pa-col--push, .pa-screen, .pa-prog-panel { animation: none; } }
   [data-v-motion='reduce'] .pa-col--push, [data-v-motion='reduce'] .pa-screen, [data-v-motion='reduce'] .pa-prog-panel { animation: none; }
   .pa-sheet.v-sheet--bottom { max-height: 88dvh; }
+  /* A sheet rises once in 260ms (the kit's own is 320), made of two tokens so it is nothing under Reduce motion. It leaves as the kit's do. */
+  .pa-sheet.v-sheet--bottom:not(.is-closing) { animation-duration: calc(var(--v-dur-base) + var(--v-dur-fast) / 2); }
 
   /* A phone (under 768): one column, 20px sides, 14px between cards; Main's top and a business's top at the spec's sizes. */
   @media (max-width: 767px) {
     .pa-col { padding-left: var(--v-space-5); padding-right: var(--v-space-5); }
     .pa-stack, .pa-skel { gap: 14px; }
   }
-  /* The pill: 64px tall, 22px over the safe area, up to four tabs, Message Rob's 64px round button beside it. */
+  /* The pill: 64px tall, 22px over the safe area, up to five pages, Message Rob's 64px round button beside it. */
   .pa-root { --v-tabbar-h: 64px; }
   .pa-root .sh-tabs { display: block; }
   .pa-root .sh-tabs-row { bottom: calc(var(--v-inset-bottom) + 22px); left: 50%; right: auto; width: min(calc(var(--pa-col) - 2 * var(--v-space-4)), calc(100% - 2 * var(--v-space-5))); transform: translateX(-50%); }
   .pa-root .sh-tabs.is-hidden .sh-tabs-row { transform: translate(-50%, calc(100% + var(--v-inset-bottom) + var(--v-space-6))); }
   .pa-root .sh-tab-icon { --v-icon-md: 20px; }
-  .pa-root ~ .v-toasts, .pa-root .v-toasts, .v-toasts { top: calc(var(--v-inset-top) + var(--v-space-3)); bottom: auto; }
+  /* Posts makes it five (Rob's four and Posts at most): on a narrow phone the pill's own padding goes, then its sides and the gap, so
+     each page keeps 44px at 320 and its name whole. A name Rob made longer than its page ends in dots. */
+  .pa-root[data-tabs='five'] .sh-tab-label { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+  @media (max-width: 359px) { .pa-root[data-tabs='five'] .sh-tabs-glass { padding: 0; } .pa-root[data-tabs='five'] .sh-tab-icon { width: var(--v-tap); } }
+  /* There the names also keep the size they ship at (src/ui/tokens.js): at the largest text two of them would touch. */
+  @media (max-width: 339px) { .pa-root[data-tabs='five'] .sh-tabs-row { width: calc(100% - 2 * var(--v-space-3)); gap: var(--v-space-2); } }
+  /* The number on Posts' icon: how many wait for a yes. The same red circle as the side menu's rail. */
+  .pa-tab-n { position: absolute; top: -4px; right: 2px; min-width: 18px; height: 18px; padding: 0 5px; box-sizing: border-box; border-radius: var(--v-radius-pill);
+    background: var(--v-red); color: var(--v-text-on-red); font-size: var(--v-text-tab, 11px); line-height: 11px; font-weight: var(--v-weight-bold); display: grid; place-items: center; box-shadow: 0 0 0 2px var(--v-surface-2); }
+
+  /* One short message at a time, at the bottom: over the pill, at the foot of a focused screen, over a screen's own bar when it has one,
+     and at the top while a sheet is up, whose buttons are at the bottom. Never over Back. */
+  .pa-root .v-toasts { top: auto; left: var(--v-space-4); right: var(--v-space-4); bottom: calc(var(--v-inset-bottom) + 102px); }
+  .pa-root.is-focused .v-toasts { bottom: max(calc(var(--v-inset-bottom) + 22px), calc(var(--pa-bar-h, 0px) + var(--v-space-2))); }
+  @media (max-width: 1023px) { .pa-root:has(.v-sheet-back) .v-toasts { top: calc(var(--v-inset-top) + var(--v-space-4)); bottom: auto; } }
 
   /* A tablet (768 to 1023): the content 560 and centred, the pill 480. */
   @media (min-width: 768px) {
@@ -314,7 +309,7 @@ export const portalStyles = `
     .pa-root .sh-tabs-row { width: min(480px, calc(100% - 2 * var(--v-space-4))); }
     /* On a wider screen the pill sits over the column's red buttons as they pass under it: solid there, so its labels keep 4.5:1. */
     .pa-root .sh-tabs-glass { background: var(--v-surface-1); -webkit-backdrop-filter: none; backdrop-filter: none; }
-    .v-toasts { left: 50%; right: auto; transform: translateX(-50%); align-items: center; top: var(--v-space-6); }
+    .pa-root .v-toasts { align-items: center; }
   }
 
   /* A computer (1024 and up): the 264px side menu, no pill and no Fab, the 64px top bar, content up to 1040 with 32px sides in two
@@ -329,12 +324,29 @@ export const portalStyles = `
        column's cap grows by the 192px it frees (264 less 72), so the content is wider, not only re-centred. */
     .pa-root:has(> .pa-side[data-side-state='rail']) { --pa-col: 1232px; }
     .pa-col { width: 100%; max-width: var(--pa-col); padding: 0 var(--v-space-8) var(--v-space-8); }
+    /* A focused screen: Back over its title, the content and its bar in a 640px column under the same top bar; the bar sticks to the
+       window's foot while the page is longer than it. */
+    .pa-root.is-focused .pa-main, .pa-col > .pa-bar-slot { width: 100%; max-width: 640px; margin-left: auto; margin-right: auto; }
     .pa-root.is-focused .pa-col { padding-top: var(--v-space-6); }
+    .pa-root .pa-back--word { --v-icon-sm: var(--v-icon-md); border: 0; padding: 0 var(--v-space-2) 0 0; color: var(--v-text-2); font-weight: var(--v-weight-semibold); letter-spacing: 0; }
+    .pa-root .pa-back--word:hover { background: transparent; color: var(--v-text); }
+    .pa-root .pa-page-title.pa-focus-title { margin: var(--v-space-1) 0 var(--v-space-6); }
+    .pa-col > .pa-bar-slot { position: sticky; z-index: 5; }
+    .pa-col > .pa-bar-slot:not(:empty) { border-top: 0; margin-top: var(--v-space-10); }
+    .pa-col:has(> .pa-bar-slot > .pa-bar) { padding-bottom: 0; }
+    .pa-col > .pa-bar-slot .pa-bar { gap: var(--v-space-3); max-width: none; padding: var(--v-space-3) 0 var(--v-space-6); }
+    .pa-root .pa-col > .pa-bar-slot .pa-bar .v-btn { flex: 1 1 0; }
+    /* Messages: the bottom right corner, over a screen's own bar. */
+    .pa-root .v-toasts { left: auto; right: var(--v-space-8); bottom: var(--v-space-8); width: 360px; align-items: flex-end; }
+    .pa-root.is-focused .v-toasts { bottom: max(var(--v-space-8), calc(var(--pa-bar-h, 0px) + var(--v-space-5))); }
     .pa-bizlist { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .v-sheet.pa-sheet.v-sheet--side { top: 50%; left: 50%; right: auto; bottom: auto; height: auto; max-height: min(88dvh, 760px); width: 520px !important; transform: translate(-50%, -50%); border: 0; border-radius: 20px; animation: pa-dialog var(--v-dur-base) var(--v-ease-out) both; }
+    /* Centered by its margins, not a transform: half a pixel then rounds once for the box and all that is in it. */
+    .v-sheet.pa-sheet.v-sheet--side { inset: 0; margin: auto; height: fit-content; max-height: min(88dvh, 760px); width: 520px !important; border: 0; border-radius: 20px; animation: pa-dialog var(--v-dur-base) var(--v-ease-out) both; }
+    .v-sheet.pa-sheet.v-sheet--side { overflow: hidden; } /* the foot keeps the dialog's round corners */
+    .v-sheet.pa-sheet.v-sheet--side .v-sheet-head { border-bottom: 0; }
     .v-sheet.pa-sheet.v-sheet--side.is-closing { animation: pa-dialog var(--v-dur-fast) var(--v-ease-out) reverse both; }
     .v-sheet.pa-sheet.v-sheet--side .v-sheet-body { overflow-y: auto; }
-    @keyframes pa-dialog { from { opacity: 0; transform: translate(-50%, -48%); } to { opacity: 1; transform: translate(-50%, -50%); } }
+    @keyframes pa-dialog { from { opacity: 0; transform: translateY(2%); } to { opacity: 1; transform: none; } }
   }
   @media (min-width: 1024px) and (prefers-reduced-motion: reduce) { .v-sheet.pa-sheet.v-sheet--side { animation: none; } }
   @media (prefers-reduced-motion: reduce) { .pa-root .sh-tabs-row { transition: none; } }
@@ -384,7 +396,7 @@ export const portalStyles = `
   .pa-root .v-btn-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   @media (max-width: 767px) { .pa-actions > .v-btn { flex: 1 1 auto; } }
   /* Codes, IDs and numbers: tabular, slashed zeros. */
-  .pa-num, .pa-team-pin, .pa-swatch-hex, .pa-cnum, .pa-feed-at, .pa-count { font-variant-numeric: tabular-nums slashed-zero; }
+  .pa-num, .pa-team-pin, .pa-cnum, .pa-feed-at, .pa-count { font-variant-numeric: tabular-nums slashed-zero; }
   /* A testimonial hangs its opening mark outside the text column. */
   .pa-quote-text { padding-left: 0.42em; text-indent: -0.42em; }
   .pa-quote-text::before { content: '\\201C'; }

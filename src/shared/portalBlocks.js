@@ -1,5 +1,5 @@
 /* The portal builder's blocks (portal builder job, docs/PORTAL-DESIGN.md "The builder"). Mirrored byte for byte in
- * api/_lib/portalBlocks.js (a serverless function cannot import src/; the one import below resolves to the portal registry
+ * api/_lib/portalBlocks.js (a serverless function cannot import src/; the two imports below resolve to the files
  * beside each copy); scripts/portal-blocks-test.mjs asserts it.
  *
  * A portal is a layout: { tabs: [{ id, name, icon, blocks: [block] }] }, at most four tabs and thirty blocks a tab. A block is
@@ -17,14 +17,17 @@
  * most), kept only when he wrote one; none means the stock tip for that kind of block (tipKeyOf, the words in COPY.clientApp.tips).
  * Show tips is `tipsOn` on a business's look and on the Main portal, stored only as false (off), so on is the default.
  *
+ * Start open (portal next, docs/portal-approved/SPEC.md section 7): a form block is one closed row on her page (its title, how many
+ * are answered, Continue) and opens in place; `startOpen: true` on a form block, and on nothing else, starts it open.
+ *
  * A lead with no portal.layout draws defaultLayout(lead): today's four tabs (Home, Project, Money, Files) as card blocks from its
  * modules, so nobody sees a change until Rob edits. Reset to default is an unset of portal.layout and nothing else. */
 import { PORTAL_MODULES, portalStateOf, portalBusiness, portalBrandHex } from './portalModules.js';
+import { CARD_TAB } from './portalCards.js';
+export { CARD_TAB, CARD_TIP, TAB_ICON_GLYPH, tipKeyOf } from './portalCards.js';
 
 export const LAYOUT_CAPS = { tabs: 4, blocks: 30, tabName: 20, title: 80, text: 400, label: 40, url: 600, ref: 64, greet: 80, intro: 200, short: 40, initials: 3, status: 80, templates: 20, templateName: 60, steps: 8, stepsMin: 2, step: 40, stepLine: 160, tip: 140 };
 export const TAB_ICONS = ['home', 'tasks', 'money', 'files', 'calls', 'project', 'star'];
-/** The Untitled UI glyph each tab icon draws. */
-export const TAB_ICON_GLYPH = { home: 'Home02', tasks: 'CheckSquare', money: 'CurrencyDollar', files: 'Folder', calls: 'PhoneCall01', project: 'Briefcase01', star: 'Star01' };
 
 export const BLOCK_TYPES = [
   { id: 'heading', group: 'yours', label: 'Heading', icon: 'Heading01', line: 'A title for a part of the page' },
@@ -63,17 +66,6 @@ export const BUTTON_ACTIONS = [
 export const BUTTON_ACTION_IDS = BUTTON_ACTIONS.map(a => a.id);
 export const buttonActionOf = (id) => BUTTON_ACTIONS.find(a => a.id === id) || null;
 
-/* Where each module's card lives in the four tab app (portal revamp): Home if it asks the client to act, Project if it is about
- * the work, Money if it carries an amount, Files if it is a file, else You. contact is not a screen's card: it feeds the Message
- * Rob sheet. src/lib/portalApp.js reads this same map. */
-export const CARD_TAB = {
-  home: 'home', needs_you: 'home', planner: 'home', meetings: 'home', book: 'home',
-  approvals: 'project', progress: 'project', revisions: 'project', concepts: 'project', site_changes: 'project',
-  pay: 'money', plan: 'money', invoices: 'money', retainer: 'money',
-  files: 'files', brand_kit: 'files', documents: 'files',
-  review: 'you', referral: 'you', reorder: 'you', notifications: 'you', their_reviews: 'you', showcase: 'you',
-  contact: 'sheet',
-};
 /** The modules a card block may show: every one but home (the header) and contact (the Message Rob sheet). */
 export const CARD_REFS = PORTAL_MODULES.map(m => m.id).filter(id => id !== 'home' && id !== 'contact');
 /** What Rob's builder calls a card: its own name, said the way he would. */
@@ -115,7 +107,8 @@ export function sanitizeBlock(raw, { kind = 'business', check = {} } = {}) {
   if (type === 'divider') return { ...out, title: '', text: '' };
   if (type === 'picture') { const u = file(b.url); return u ? { ...out, url: u } : null; }
   if (type === 'card') { const ref = String(b.ref ?? ''); return CARD_REFS.includes(ref) ? { ...out, ref } : null; }
-  if (type === 'form') { const ref = refOf(b.ref); return ref ? { ...out, ref } : null; }
+  /* Start open (portal next): a form block is one closed row on her page unless Rob turns this on; stored only when true. */
+  if (type === 'form') { const ref = refOf(b.ref); return ref ? { ...out, ref, ...(b.startOpen === true ? { startOpen: true } : {}) } : null; }
   /* Steps (portal fixes, M2): two to eight labels of forty characters and the step they are on (0 based, kept inside the list). */
   if (type === 'steps') {
     /* Preview exact job: an optional line per step (lines, aligned to steps, LAYOUT_CAPS.stepLine each), kept only when one is set. */
@@ -167,7 +160,7 @@ export function sanitizeLook(raw) {
 /** The Main portal: the greeting, the line under it and its own layout (needs and businesses allowed). */
 export function sanitizeMain(raw, { check = {} } = {}) {
   const m = raw && typeof raw === 'object' ? raw : {};
-  return { greet: line(m.greet, LAYOUT_CAPS.greet), intro: line(m.intro, LAYOUT_CAPS.intro), layout: sanitizeLayout(m.layout, { kind: 'main', check }) || defaultMain().layout, ...(m.tipsOn === false ? { tipsOn: false } : {}) };
+  return { greet: line(m.greet, LAYOUT_CAPS.greet), intro: line(m.intro, LAYOUT_CAPS.intro), layout: mainUntouched(m.layout) ? defaultMain().layout : sanitizeLayout(m.layout, { kind: 'main', check }) || defaultMain().layout, ...(m.tipsOn === false ? { tipsOn: false } : {}) };
 }
 
 /** Saved portals Rob reuses: copied onto a portal, never linked. */
@@ -198,14 +191,18 @@ export function defaultLayout(lead) {
   return { tabs };
 }
 
-/** The Main portal before Rob writes one: Needs you, the businesses, the next call and a Book a call button. */
-export function defaultMain() {
-  return { greet: '', intro: '', layout: { tabs: [{ id: 'main', name: 'Home', icon: 'home', blocks: [
-    { ...blank, id: 'm-needs', type: 'needs' },
-    { ...blank, id: 'm-businesses', type: 'businesses' },
-    cardBlock('meetings'),
-    { ...blank, id: 'm-book', type: 'button', action: 'calendly', label: 'Book a call' },
-  ] }] } };
+const mainTab = (blocks) => ({ tabs: [{ id: 'main', name: 'Home', icon: 'home', blocks }] });
+const mainStart = () => [{ ...blank, id: 'm-needs', type: 'needs' }, { ...blank, id: 'm-businesses', type: 'businesses' }];
+/** The Main portal before Rob writes one: the next thing and the businesses. */
+export const defaultMain = () => ({ greet: '', intro: '', layout: mainTab(mainStart()) });
+/** Whether a stored Main layout is one Rob never touched. The page used to start with the next call and a Book a call button as well,
+ *  and saving only a greeting stored all four, so those four, unchanged, are the start and not his choice. A call card or a button he
+ *  adds himself has its own id, so his stays. */
+export function mainUntouched(layout) {
+  if (!layout) return true;
+  const same = (v) => String(v || '');
+  const was = mainTab([...mainStart(), cardBlock('meetings'), { ...blank, id: 'm-book', type: 'button', action: 'calendly', label: 'Book a call' }]);
+  return JSON.stringify(sanitizeLayout(layout, { kind: 'main', check: { url: same, file: same } })) === JSON.stringify(was);
 }
 
 /** The layout a lead draws: its own when Rob saved one, else today's tabs. `custom` says which. */
@@ -232,18 +229,8 @@ export function lookOf(lead) {
   return { short, initials: l.initials || initialsFrom(short), color: l.color || portalBrandHex(lead) || '', status: l.status, ...(logo ? { logo } : {}), ...(l.tipsOn === false ? { tipsOn: false } : {}) };
 }
 
-/* Tips (inline forms job): which stock tip a block draws when Rob wrote none, or '' for none. A form that is an ask (kind 'ask',
-   when the caller knows it) reads the ask's tip; the Testimonials team card's tip ('team') is drawn by that card itself. */
-const CARD_TIP = { meetings: 'call', book: 'call', pay: 'pay', invoices: 'pay', plan: 'pay', files: 'files', progress: 'steps' };
+/* Which stock tip a block draws is tipKeyOf in ./portalCards.js; these are the keys it can answer, and 'welcome' and 'team'. */
 export const TIP_KEYS = ['welcome', 'form', 'team', 'ask', 'tasks', 'steps', 'call', 'pay', 'files'];
-export function tipKeyOf(b, { ask = false } = {}) {
-  if (!b) return '';
-  if (b.type === 'form') return ask ? 'ask' : 'form';
-  if (b.type === 'tasks') return 'tasks';
-  if (b.type === 'steps' || b.type === 'projects') return 'steps';
-  if (b.type === 'card') return CARD_TIP[b.ref] || '';
-  return '';
-}
 
 /** Rob's line for a block in his list: what it is, said plainly. */
 export function blockKindLine(b) {

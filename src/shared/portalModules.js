@@ -16,6 +16,7 @@
  * only when resolve returns data, auto is the same as on. */
 import { invoicesOf, invoiceStatus } from '../lib/invoices.js';
 import { RETAINERS, retainerOf, money, extraRoundFee, EXTRA_ROUND, PRINT_PRODUCTS } from './pricing.js';
+import { newYorkDay, weekOf as newYorkWeek, postsWaiting, postsGoingOut } from './portalNeeds.js';
 
 export const PORTAL_MODULE_IDS = ['home', 'contact', 'book', 'documents', 'showcase', 'pay', 'plan', 'retainer', 'progress', 'revisions', 'needs_you', 'files', 'brand_kit', 'planner', 'concepts', 'review', 'their_reviews', 'meetings', 'approvals', 'reorder', 'site_changes', 'referral', 'notifications', 'invoices'];
 export const PORTAL_STATE_IDS = ['off', 'on', 'auto'];
@@ -63,6 +64,8 @@ const openLines = (p, now) => invoicesOf(p).filter(l => !isPaid(l, now));
 /** Paid in full: every line paid (and there is at least one), or delivered with no open line. No lines and not delivered is unpaid. */
 export const paidInFull = (p, now = Date.now()) => { const lines = invoicesOf(p); if (lines.some(l => !isPaid(l, now))) return false; return lines.length > 0 || !!p?.deliveredAt; };
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
+/** A stamp's day, as the studio reads it: a date alone is that day, a moment is the day it falls on in New York; '' when nobody stamped it. */
+export const stampDay = (v) => { const s = v instanceof Date ? v.toISOString() : String(v ?? '').trim(); if (DATE_ONLY.test(s)) return s; const t = Date.parse(s); return Number.isNaN(t) ? '' : newYorkDay(t); };
 const dateOf = (v) => (DATE_ONLY.test(String(v || '').slice(0, 10)) ? String(v).slice(0, 10) : '');
 /** The oldest open, sent line across the client's projects (never a retainer's: those bill through Stripe), with its project. */
 export function oldestOpenInvoice(client, projects, now = Date.now()) {
@@ -93,6 +96,8 @@ export function payMethods(profile, amount, label, payUrl = '') {
 }
 /** The client's active retainer (lead.retainer, status active, a known plan). */
 export const activeRetainer = (client) => { const r = client?.retainer; if (!r || r.status !== 'active') return null; const plan = retainerOf(r.planId); return plan ? { plan, r } : null; };
+/** The plan they had me pause, when it is one I sell: it is still theirs, so it is named and never offered as if it were new. */
+export const pausedRetainer = (client) => (client?.retainer?.status === 'paused' ? retainerOf(client.retainer.planId) || null : null);
 /** The one retainer to offer after delivery: Site Care for web, Content Kit for brand, Growth when both kinds were delivered. */
 export function retainerToOffer(client, projects) {
   const done = clientProjects(client, projects).filter(p => p.kind !== 'retainer' && (p.deliveredAt || p.stage === 'delivered'));
@@ -101,9 +106,10 @@ export function retainerToOffer(client, projects) {
   const brand = done.some(p => p.kind === 'brand' || p.kind === 'combined');
   return retainerOf(web && brand ? 'growth' : web ? 'site-care' : 'content-kit');
 }
-/** The newest payment the client has not been thanked for yet, as its paidAt, or ''. Only payments after the link existed count. */
-export function unseenPayment(client, projects) {
-  const since = String(client?.portal?.lastPaidSeenAt || client?.portal?.createdAt || '');
+/** The newest payment the client has not been thanked for yet, as its paidAt, or ''. Only payments after the link existed count; a
+ *  linked business has no link of its own, so `from` is the day the account's was made. */
+export function unseenPayment(client, projects, from = '') {
+  const since = String(client?.portal?.lastPaidSeenAt || client?.portal?.createdAt || from || '');
   let latest = '';
   for (const p of clientProjects(client, projects)) for (const l of invoicesOf(p)) if (isPaid(l) && l.paidAt && String(l.paidAt) > latest) latest = String(l.paidAt);
   return latest && latest > since ? latest : '';
@@ -123,10 +129,10 @@ const stageLine = (p, kind) => {
     default: return kind === 'retainer' ? 'Running' : 'In progress';
   }
 };
-/** The open items the client has to do, on the client and its active projects, in list order. */
+/** The open items the client has to do for me, on the client and its active projects, in list order; one they wrote for themselves is not mine to ask for. */
 export function clientItems(client, projects) {
   const out = [];
-  const take = (record, owner) => (Array.isArray(record?.checklists) ? record.checklists : []).forEach(l => (Array.isArray(l?.items) ? l.items : []).forEach(it => { if (it && it.client && !it.done) out.push({ id: str(it.id, 24), text: str(it.text, 300), url: /^https:\/\/[^\s]+$/i.test(String(it.url || '')) ? String(it.url).slice(0, 400) : '', owner }); }));
+  const take = (record, owner) => (Array.isArray(record?.checklists) ? record.checklists : []).forEach(l => (Array.isArray(l?.items) ? l.items : []).forEach(it => { if (it && it.client && !it.done && it.addedBy !== 'client') out.push({ id: str(it.id, 24), text: str(it.text, 300), url: /^https:\/\/[^\s]+$/i.test(String(it.url || '')) ? String(it.url).slice(0, 400) : '', owner }); }));
   take(client, '');
   for (const p of clientProjects(client, projects).filter(p => p.stage !== 'delivered')) take(p, str(p.name, 80));
   return out;
@@ -134,11 +140,15 @@ export function clientItems(client, projects) {
 /* Files and brand kit (prompt 2). */
 const isBrandKind = (k) => k === 'brand' || k === 'combined';
 const newestFirst = (a, b) => (Date.parse(b.deliveredAt || b.createdAt || '') || 0) - (Date.parse(a.deliveredAt || a.createdAt || '') || 0);
-/** The project whose files the client sees: the newest active one with deliverables, else the newest delivered one with deliverables. */
-export function filesProject(client, projects) {
+/** Every project of theirs with deliverables, whose files they see: the active ones first, then the delivered, the newest first in each. */
+export function filesProjects(client, projects) {
   const mine = clientProjects(client, projects).filter(p => p.kind !== 'retainer' && Array.isArray(p.deliverables) && p.deliverables.some(d => d && str(d.label, 120)));
-  const active = mine.filter(p => p.stage !== 'delivered' && !p.deliveredAt).sort(newestFirst)[0];
-  return active || mine.filter(p => p.stage === 'delivered' || p.deliveredAt).sort(newestFirst)[0] || null;
+  const done = (p) => p.stage === 'delivered' || !!p.deliveredAt;
+  return [...mine.filter(p => !done(p)).sort(newestFirst), ...mine.filter(done).sort(newestFirst)];
+}
+/** The one the files card speaks for: the newest active one with deliverables, else the newest delivered one. */
+export function filesProject(client, projects) {
+  return filesProjects(client, projects)[0] || null;
 }
 export const deliveredBrandProject = (client, projects) => clientProjects(client, projects).filter(p => isBrandKind(p.kind) && (p.deliveredAt || p.stage === 'delivered')).sort(newestFirst)[0] || null;
 /* The token pages as cards (prompt 3). Each links to the page with its own token, never a new one, and ?from=portal only: the
@@ -148,8 +158,8 @@ const fromPortal = () => '?from=portal';
 /** The way back to a client's panel (the client app's home, no token), or '' when they have no portal. The planner, concepts and review doors answer it as `back`. */
 export const portalPath = (client) => (/^[A-Za-z0-9_-]{16,64}$/.test(String(client?.portal?.token || '')) ? `${CLIENT_APP_BASE}/` : '');
 const weekOf = (todayKey) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(todayKey || '')); if (!m) return null; const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])); const dow = (d.getUTCDay() + 6) % 7; const start = new Date(d.getTime() - dow * 864e5); const end = new Date(start.getTime() + 6 * 864e5); const k = (x) => x.toISOString().slice(0, 10); return { start: k(start), end: k(end) }; };
-/** The planner from the portal's card: the signed in client's own planner in the client app (no token; the app resolves the path). */
-export const plannerLink = (client) => (client?.planner?.enabled && client?.planner?.token ? '/planner' : '');
+/** Posts from the portal's card: the signed in client's own posts in the client app (no token; the app resolves the path). */
+export const plannerLink = (client) => (client?.planner?.enabled && client?.planner?.token ? '/posts' : '');
 /** This week's posts for the client: how many, how many wait on them (in review), and the ads live. */
 export function plannerCounts(client, posts, todayKey) {
   const wk = weekOf(todayKey);
@@ -167,19 +177,31 @@ const CONCEPT_STATE_LABEL = { approved: 'Approved', changes: 'Changes requested'
 const hasTestimonial = (client) => (Array.isArray(client?.reviews?.testimonials) ? client.reviews.testimonials : []).some(t => t && (t.status === 'pending' || t.status === 'approved' || (!t.status && t.published === true)));
 const newestProject = (client, projects) => clientProjects(client, projects).filter(p => p.kind !== 'retainer').sort((a, b) => (Date.parse(b.createdAt || '') || 0) - (Date.parse(a.createdAt || '') || 0))[0] || null;
 export const reviewLink = (client) => (client?.reviews?.visualize?.token ? `${PUBLIC_SITE}/r/${client.reviews.visualize.token}${fromPortal()}` : '');
-/** "<latest> reviews, up <diff> since we started" when both counts are numbers and the diff is positive, else the count alone. */
+/** "<latest> reviews, up <diff> since I started" when both counts are numbers and the diff is positive, else the count alone. */
 export function theirReviewsLine(reviews) {
   const latest = Number(reviews?.latest?.count); const base = Number(reviews?.baseline?.count);
   if (!Number.isFinite(latest)) return '';
   const diff = Number.isFinite(base) ? latest - base : 0;
-  return `${latest} review${latest === 1 ? '' : 's'}${diff > 0 ? `, up ${diff} since we started` : ''}`;
+  return `${latest} review${latest === 1 ? '' : 's'}${diff > 0 ? `, up ${diff} since I started` : ''}`;
 }
 /* Approvals (prompt 3): what Rob asked the client to sign off on. Pending always; an answer stays for seven days. */
 export const APPROVAL_DAYS = 7;
+/* The one way an approval leaves the server: its picture and its back are https or http links or nothing at all. */
+const approvalPic = (v) => (/^https?:\/\//i.test(String(v || '')) ? str(v, 600) : '');
 export function approvalsOf(client, now = Date.now()) {
   const list = Array.isArray(client?.portal?.approvals) ? client.portal.approvals : [];
   return list.filter(a => a && str(a.label, 120)).filter(a => a.status === 'pending' || ((a.status === 'approved' || a.status === 'changes') && Date.parse(a.respondedAt || '') > now - APPROVAL_DAYS * 864e5))
-    .map(a => ({ id: str(a.id, 40), label: str(a.label, 120), url: /^https?:\/\//i.test(String(a.url || '')) ? str(a.url, 600) : '', back: /^https?:\/\//i.test(String(a.back || '')) ? str(a.back, 600) : '', status: a.status, note: str(a.note, 400), requestedAt: str(a.requestedAt, 40), respondedAt: str(a.respondedAt, 40) }));
+    .map(a => ({ id: str(a.id, 40), label: str(a.label, 120), url: approvalPic(a.url), back: approvalPic(a.back), status: a.status, note: str(a.note, 400), requestedAt: str(a.requestedAt, 40), respondedAt: str(a.respondedAt, 40) }));
+}
+/** What they already answered, whatever its age, newest first and at most forty ("Things you approved", portal next): what it was,
+ *  how it looked, approved or sent back, the words they sent back (said) and the day. The card above lets go of an answer after a
+ *  week; this list never does. An answer from before anybody stamped one has no day and comes last. */
+export const APPROVALS_DONE_MAX = 40;
+export function approvalsDone(client) {
+  const list = Array.isArray(client?.portal?.approvals) ? client.portal.approvals : [];
+  const at = (a) => Date.parse(a.respondedAt || '') || 0;
+  return list.filter(a => a && str(a.label, 120) && (a.status === 'approved' || a.status === 'changes')).sort((a, b) => at(b) - at(a)).slice(0, APPROVALS_DONE_MAX)
+    .map(a => ({ id: str(a.id, 40), label: str(a.label, 120), url: approvalPic(a.url), back: approvalPic(a.back), status: a.status, said: a.status === 'changes' ? str(a.note, 400) : '', at: stampDay(a.respondedAt) }));
 }
 /* Reorder (prompt 4): what they have had printed before, from delivered print orders and from delivered packages that
  * include stickers or cards, as quick picks priced from pricing.js. Never had print: nothing to show. */
@@ -287,7 +309,7 @@ export const PORTAL_MODULES = [
     resolve(client) {
       const items = (Array.isArray(client?.portal?.documents) ? client.portal.documents : [])
         .filter(d => d && /^https?:\/\//i.test(String(d.url || '')) && str(d.label, 120))
-        .map(d => ({ id: str(d.id, 40), label: str(d.label, 120), url: str(d.url, 600), kind: DOCUMENT_KIND_IDS.includes(d.kind) ? d.kind : 'link' }));
+        .map(d => ({ id: str(d.id, 40), label: str(d.label, 120), url: str(d.url, 600), kind: DOCUMENT_KIND_IDS.includes(d.kind) ? d.kind : 'link', ...(stampDay(d.addedAt) ? { addedAt: stampDay(d.addedAt) } : {}) })); // addedAt: the day I put it there, only when it is stamped
       return items.length ? { items } : null;
     },
   },
@@ -304,18 +326,21 @@ export const PORTAL_MODULES = [
   },
   {
     id: 'pay', title: 'Pay', order: 20, sensitive: true, defaultState: 'auto',
-    auto: 'Shows the oldest open invoice I have sent (a payment plan shows its next installment); gone once it is paid.',
-    fields: ['label', 'amountText', 'amount', 'due', 'pastDue', 'plan', 'methods', 'hint'],
+    auto: 'Shows the oldest open invoice I have sent (a payment plan shows its next installment, once I sent it); gone once it is paid.',
+    fields: ['label', 'amountText', 'amount', 'due', 'pastDue', 'plan', 'n', 'of', 'methods', 'hint'],
     resolve(client, projects, settings) {
       const hit = oldestOpenInvoice(client, projects);
       if (!hit) return null;
       let { line, project } = hit;
-      if (project.plan?.months) { const next = planLines(project).find(l => !isPaid(l)); if (next) line = next; }
+      const plan = planLines(project); const next = plan.find(l => !isPaid(l));
+      if (next?.sentAt) line = next; // one I have not sent yet is never asked for: the one I did send stays
+      const at = plan.findIndex(l => l === line || (!!line.id && l.id === line.id)); const place = at < 0 ? null : { n: line === next ? plan.filter(l => isPaid(l)).length + 1 : at + 1, of: plan.length }; // which payment of the plan this is, as the plan card counts it
       const methods = payMethods(settings?.profile, line.amount, line.label, line.payUrl);
       return {
         label: str(line.label, 120) || 'Invoice', amountText: money(line.amount), amount: Number(line.amount) || 0, due: dateOf(line.dueAt),
-        pastDue: invoiceStatus(line) === 'past-due', plan: !!project.plan?.months, methods,
-        hint: methods.some(m => m.id !== 'card') ? "Sent one of these? It'll show as paid once I see it, usually the same day." : '',
+        pastDue: invoiceStatus(line) === 'past-due', plan: at >= 0, ...place, methods,
+        hint: methods.some(m => m.id !== 'card') ? 'Sent one of these? It shows as paid once I see it.' : '',
+        _id: str(line.id, 40), _sentAt: str(line.sentAt, 40), // which line and when I sent it, for what needs them (needsOf) and its push; cardOf drops both, so they never leave
       };
     },
   },
@@ -327,7 +352,7 @@ export const PORTAL_MODULES = [
       for (const p of clientProjects(client, projects)) {
         const lines = planLines(p); if (!lines.length) continue;
         const paid = lines.filter(l => isPaid(l)).length; const next = lines.find(l => !isPaid(l)); if (!next) continue;
-        return { n: paid + 1, of: lines.length, nextAmountText: money(next.amount), nextDue: dateOf(next.dueAt), dots: lines.map(l => (isPaid(l) ? 'paid' : 'open')), line: 'Your files unlock after the last payment.' };
+        return { n: paid + 1, of: lines.length, nextAmountText: money(next.amount), nextDue: dateOf(next.dueAt), dots: lines.map(l => (isPaid(l) ? 'paid' : 'open')), line: `Your ${p.kind === 'web' ? 'website ' : ''}files unlock after the last payment.` };
       }
       return null;
     },
@@ -346,18 +371,19 @@ export const PORTAL_MODULES = [
       const paid = lines.filter(({ l }) => isPaid(l)).reduce((n, { l }) => n + cents(l.amount), 0) / 100;
       const left = Math.round((total - paid) * 100) / 100;
       const live = mine.some(p => p.stage !== 'delivered' && !p.deliveredAt);
-      const line = left <= 0 ? 'Paid in full. Thank you!' : live ? `${money(left)} left, due before launch.` : `${money(left)} left.`;
+      const late = sent.some(({ l }) => invoiceStatus(l) === 'past-due'); // late and "due before launch" are never said together
+      const line = left <= 0 ? 'Paid in full. Thank you!' : live && !late ? `${money(left)} left, due before launch.` : `${money(left)} left.`;
       const rows = sent.sort((a, b) => (dateOf(a.l.dueAt) || '9999').localeCompare(dateOf(b.l.dueAt) || '9999')).slice(0, 30).map(({ l }, i) => {
         const status = invoiceStatus(l);
         /* A row's id is its place, never the line's own id (an invoice id stays on the server). */
-        return { id: `r${i + 1}`, label: str(l.label, 120) || 'Invoice', amountText: money(l.amount), amount: Number(l.amount) || 0, status, due: dateOf(l.dueAt), methods: status === 'paid' ? [] : payMethods(settings?.profile, l.amount, l.label, l.payUrl) };
+        return { id: `r${i + 1}`, label: str(l.label, 120) || 'Invoice', amountText: money(l.amount), amount: Number(l.amount) || 0, status, due: dateOf(l.dueAt), ...(status === 'paid' && stampDay(l.paidAt) ? { paidAt: stampDay(l.paidAt) } : {}), methods: status === 'paid' ? [] : payMethods(settings?.profile, l.amount, l.label, l.payUrl) };
       });
       return { paid, total, paidText: money(paid), totalText: money(total), pct: total > 0 ? Math.min(100, Math.round((paid / total) * 100)) : 0, line, rows };
     },
   },
   {
     id: 'retainer', title: 'Retainer', order: 140, sensitive: true, defaultState: 'auto',
-    auto: 'Shows the active retainer (plan, price, renewal, the cancel notice). With none and a delivered project, offers the one plan that fits when its Stripe link is set in Settings.',
+    auto: 'Shows the active retainer (plan, price, renewal, the cancel notice), or the name of one that is paused. With none and a delivered project, offers the one plan that fits when its Stripe link is set in Settings.',
     fields: ['mode', 'name', 'priceText', 'renews', 'notice', 'sms', 'mailto', 'url', 'pitch'],
     resolve(client, projects, settings) {
       const pr = settings?.profile || {};
@@ -368,6 +394,8 @@ export const PORTAL_MODULES = [
         const next = dateOf(r.nextBillAt);
         return { mode: 'active', name: plan.label, priceText: `${money(r.amount || plan.price)} a month`, renews: next ? `Renews ${next}` : `Renews on the ${ordinal(Number(r.billDay) || 1)} each month`, notice: '30 day cancel notice', sms: digits ? `sms:${digits}` : '', mailto: email ? `mailto:${email}` : '' };
       }
+      const paused = pausedRetainer(client);
+      if (paused) return { mode: 'paused', name: paused.label };
       const offer = retainerToOffer(client, projects);
       if (!offer) return null;
       const url = str(pr.retainerLinks?.[offer.id], 400);
@@ -378,7 +406,7 @@ export const PORTAL_MODULES = [
   {
     id: 'progress', title: 'Your project', order: 60, sensitive: false, defaultState: 'auto',
     auto: 'Shows the newest active project: its stages as a track and where it is, in one line.',
-    fields: ['name', 'pkg', 'stages', 'stage', 'line', 'included', 'site'],
+    fields: ['name', 'pkg', 'stages', 'stage', 'line', 'next', 'included', 'site'],
     resolve(client, projects) {
       const p = newestActiveProject(client, projects) || clientProjects(client, projects).filter(x => x.kind !== 'retainer').sort((a, b) => (Date.parse(b.deliveredAt || b.createdAt || '') || 0) - (Date.parse(a.deliveredAt || a.createdAt || '') || 0))[0];
       if (!p) return null;
@@ -387,7 +415,9 @@ export const PORTAL_MODULES = [
        * and waits for the last payment); Your website: the live address on a web project. */
       const included = (Array.isArray(p.deliverables) ? p.deliverables : []).filter(d => d && str(d.label, 120)).slice(0, 40).map(d => ({ label: str(d.label, 120), done: !!d.done }));
       const site = isWebProject(p) && siteUrlOf(client) ? { url: siteUrlOf(client) } : null;
-      return { name: str(p.name, 80) || 'Your project', pkg: str(p.packageId, 40).replace(/-/g, ' '), stages, stage: str(p.stage, 20), line: stageLine(p, p.kind), included, site };
+      /* What happens next (portal next): the stage after this one, in the line I wrote for it or its plain default. On the last stage, or off the track, nothing is said. */
+      const at = stages.findIndex(s => s.id === str(p.stage, 20)); const after = at >= 0 ? stages[at + 1] : null;
+      return { name: str(p.name, 80) || 'Your project', pkg: str(p.packageId, 40).replace(/-/g, ' '), stages, stage: str(p.stage, 20), line: stageLine(p, p.kind), ...(after ? { next: { id: after.id, label: after.label, line: after.line } } : {}), included, site };
     },
   },
   {
@@ -410,22 +440,26 @@ export const PORTAL_MODULES = [
   },
   {
     id: 'files', title: 'Your files', order: 90, sensitive: true, defaultState: 'auto',
-    auto: 'Shows the project\'s deliverables: names only until the project is paid in full, then every link, with the Drive folder first. The gate runs on the server.',
+    auto: 'Shows the deliverables of every project: names only until that project is paid in full, then every link, with the Drive folder first. The gate runs on the server.',
     fields: ['unlocked', 'line', 'drive', 'groups'],
     resolve(client, projects) {
-      const p = filesProject(client, projects);
-      if (!p) return null;
-      const unlocked = paidInFull(p);
-      const groups = [];
-      for (const d of p.deliverables) {
-        if (!d || !str(d.label, 120)) continue;
-        const g = str(d.group, 8) || 'files';
-        let row = groups.find(x => x.group === g); if (!row) { row = { group: g, items: [] }; groups.push(row); }
-        /* The gate: before full payment a row is its label and nothing else; the link never leaves the server. */
-        row.items.push(unlocked ? { label: str(d.label, 120), url: /^https?:\/\//i.test(String(d.link || '')) ? str(d.link, 400) : '' } : { label: str(d.label, 120) });
+      const mine = filesProjects(client, projects);
+      if (!mine.length) return null;
+      const groups = []; let drive = '';
+      for (const p of mine) {
+        const unlocked = paidInFull(p); const rows = []; // each project behind its own payment, so what they paid for stays theirs while the next one is on its way
+        for (const d of p.deliverables) {
+          if (!d || !str(d.label, 120)) continue;
+          const g = str(d.group, 8) || 'files';
+          let row = rows.find(x => x.group === g); if (!row) { row = { group: g, unlocked, items: [] }; rows.push(row); }
+          /* The gate: before full payment a row is its label and nothing else; the link never leaves the server. */
+          row.items.push(unlocked ? { label: str(d.label, 120), url: /^https?:\/\//i.test(String(d.link || '')) ? str(d.link, 400) : '' } : { label: str(d.label, 120) });
+        }
+        groups.push(...rows);
+        if (!drive && unlocked && /^https?:\/\//i.test(String(p.links?.drive || ''))) drive = str(p.links.drive, 400);
       }
-      if (!groups.length) return null;
-      const drive = unlocked && /^https?:\/\//i.test(String(p.links?.drive || '')) ? str(p.links.drive, 400) : '';
+      /* The card's own word and lock are the project they are in (filesProject); every group says its own. */
+      const unlocked = groups[0].unlocked;
       return { unlocked, line: unlocked ? 'Everything is yours. Keep a copy somewhere safe.' : 'Unlocks when the project is paid in full.', drive, groups };
     },
   },
@@ -445,14 +479,16 @@ export const PORTAL_MODULES = [
   },
   {
     id: 'planner', title: 'Content planner', order: 50, sensitive: false, defaultState: 'auto',
-    auto: 'Shows when the planner is on and has its link: this week\'s posts, how many need them, the ads live. Opens the planner with a way back.',
-    fields: ['url', 'posts', 'needYou', 'adsLive', 'line'],
+    auto: 'Shows when the planner is on and has its link: this week\'s posts, how many need them, the ads live. Opens Posts, the page in their menu.',
+    fields: ['url', 'posts', 'needYou', 'adsLive', 'line', 'waiting', 'goingOut'],
     resolve(client, projects, settings, ctx = {}) {
       const url = plannerLink(client);
       if (!url) return null;
       const c = plannerCounts(client, ctx.posts, ctx.todayKey);
       const line = `This week: ${c.posts} post${c.posts === 1 ? '' : 's'}, ${c.needYou} need${c.needYou === 1 ? 's' : ''} you${c.adsLive ? `. ${c.adsLive} ad${c.adsLive === 1 ? '' : 's'} live` : ''}`;
-      return { url, posts: c.posts, needYou: c.needYou, adsLive: c.adsLive, line };
+      /* waiting: every post the review queue holds, in any month (postsWaiting, the same count Needs you says). goingOut: approved posts from Monday to Sunday of this New York week, never an ad. */
+      const mine = (Array.isArray(ctx.posts) ? ctx.posts : []).filter(p => p && String(p.leadId) === String(client?._id));
+      return { url, posts: c.posts, needYou: c.needYou, adsLive: c.adsLive, line, waiting: postsWaiting(mine), goingOut: postsGoingOut(mine, newYorkWeek(ctx.todayKey) || {}) };
     },
   },
   {
@@ -484,7 +520,7 @@ export const PORTAL_MODULES = [
   },
   {
     id: 'their_reviews', title: 'Your reviews', order: 120, sensitive: false, defaultState: 'auto',
-    auto: 'Shows when they have a review card or a Google review link: the link with Copy, its QR, and their count since we started. Never the Visualize review.',
+    auto: 'Shows when they have a review card or a Google review link: the link with Copy, its QR, and their count since I started. Never the Visualize review.',
     fields: ['googleLink', 'count', 'diff', 'line', 'nfcCard'],
     resolve(client) {
       const r = client?.reviews || {};
@@ -518,8 +554,9 @@ export const PORTAL_MODULES = [
     id: 'notifications', title: 'Notifications', order: 165, sensitive: false, defaultState: 'auto',
     auto: 'Always offered: one toggle for web push on this device; the page hides it on a browser without push.',
     fields: ['line', 'devices'],
-    resolve(client) {
-      return { line: 'Get a ping when I need something from you or your files are ready.', devices: Number(client?.portal?.pushDevices) || 0 };
+    resolve(client, projects, settings, ctx = {}) {
+      /* A device is the account's, kept on its home lead: the door hands that count in, whichever business is read. */
+      return { line: 'Get a ping when I need something from you or your files are ready.', devices: Number(ctx.devices ?? client?.portal?.pushDevices) || 0 };
     },
   },
   {
@@ -565,6 +602,12 @@ export const RETAINER_IDS = RETAINERS.map(r => r.id);
 export const portalModuleOf = (id) => PORTAL_MODULES.find(m => m.id === id) || null;
 /** The state a module is in for this client: the stored one, else its default; home is always on. */
 export const portalStateOf = (client, id, mod = null) => { const m = mod || portalModuleOf(id); if (!m) return 'off'; if (m.fixed) return 'on'; const s = client?.portal?.modules?.[id]; return PORTAL_STATE_IDS.includes(s) ? s : m.defaultState; };
+/** What one business has for the walkthrough (tourPlan, portalTour.js): posts, a payment and a file to find, each only when its card
+ *  would show. A retainer they are offered is not a payment, and settings are left out so an offer never resolves. */
+export function tourHas(client, projects) {
+  const has = (...ids) => ids.some(id => { if (portalStateOf(client, id) === 'off') return false; try { return !!portalModuleOf(id).resolve(client, projects, {}, {}); } catch { return false; } });
+  return { posts: has('planner'), money: has('pay', 'plan', 'invoices', 'retainer'), files: has('files', 'brand_kit', 'documents') };
+}
 /** Only the whitelisted fields of a resolve's answer. */
 export const cardOf = (m, data) => { const out = { id: m.id, title: m.title, sensitive: !!m.sensitive }; for (const k of m.fields) if (data && data[k] !== undefined) out[k] = data[k]; return out; };
 /** Every card the page gets, in order: off never renders, on and auto render when resolve has data; a sensitive card is locked until the device unlocked it. */

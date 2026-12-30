@@ -5,15 +5,16 @@
  *   the skeleton while the door answers, the error with Retry, Sign in by phone or email (the identifier kept on the device,
  *   never the code), a wrong code said in the field, the panel (the portal's cards), Settings and Sign out (the next sign in
  *   asks only for the four digits), Set your code (a weak one refused, two that differ refused, the number pad and the
- *   password manager hints), the Add to Home Screen card once, a setup link on a device already signed in going straight
+ *   password manager hints), Set your code straight onto Home with no card between, a setup link on a device already signed in going straight
  *   in, a locked link's minutes, an expired link, a planner only client landing on the planner, a 401 from a data door
- *   sending the device back to Sign in, the Forgot it line as an sms: link that sends nothing, the iPhone in Safari line
- *   in place of the pings switch, and an old /c/ link landing in the app.
+ *   sending the device back to Sign in, the Forgot it line as an sms: link that sends nothing, what an iPhone in Safari is told
+ *   in place of the pings switch (Alerts, under You), and an old /c/ link landing in the app.
  *
  *   AUDIT_BASE=http://127.0.0.1:4330 PW_CHROME=/opt/pw-browsers/chromium node scripts/client-app-ui-test.mjs */
 import { chromium } from 'playwright-core';
-import { mockRoutes, appSignIn, PORTAL_TOKEN, APP_PLANNER_TOKEN, APP_SET_TOKEN, APP_LOCK_TOKEN, APP_CODE, APP_IDENTIFIER, PORTAL_TIMES, PORTAL_TASKS } from './audit-fixtures.mjs';
+import { mockRoutes, appSignIn, leads as FIXTURE_LEADS, PORTAL_TOKEN, APP_PLANNER_TOKEN, APP_SET_TOKEN, APP_LOCK_TOKEN, APP_CODE, APP_IDENTIFIER, PORTAL_TIMES, PORTAL_TASKS } from './audit-fixtures.mjs';
 import { formsStore, formsDoorHandler } from './audit-forms-fixtures.mjs';
+import { ACCOUNTS } from './portal-accounts.mjs';
 
 const BASE = process.env.AUDIT_BASE || 'http://127.0.0.1:4330';
 const EXE = process.env.PW_CHROME || '/opt/pw-browsers/chromium';
@@ -70,7 +71,7 @@ for (const width of [390, 1280]) {
     await go(page, '/app');
     ok(await until(page, 'text=That did not load.'), 'a failed read says so, with Try again');
     await page.getByRole('button', { name: 'Try again' }).click().catch(() => {});
-    ok(await until(page, '.ca-door-title:has-text("Your panel.")'), 'Try again reads again and lands on Sign in');
+    ok(await until(page, '.ca-door-title:has-text("Welcome back")'), 'Try again reads again and lands on Sign in');
     await ctx.close();
   }
 
@@ -97,12 +98,13 @@ for (const width of [390, 1280]) {
     await page.getByRole('button', { name: 'You', exact: true }).first().click(); // a computer draws You twice: the side menu's row and the top bar's avatar
     await until(page, '.pa-root[data-tab="you"]');
     await page.locator('[data-section="settings"] .pa-row').click();
-    ok(await until(page, '.ca-page') && /\/app\/settings$/.test(page.url()) && /Signed in as Damian/.test(await page.locator('.ca-who').innerText()), 'Settings opens from the panel and says who is signed in');
-    const signOut = page.getByRole('button', { name: 'Sign out' });
-    const last = await page.evaluate(() => { const els = [...document.querySelectorAll('.ca-page-body button, .ca-page-body a')]; return els[els.length - 1]?.textContent?.trim(); });
+    /* Portal next: Settings is a screen of the portal, under You, in the portal's own frame. */
+    ok(await until(page, '.pa-root[data-screen="settings"]') && await until(page, '.pa-col >> text=/Damian/') && /\/app\/settings$/.test(page.url()) && await page.locator('.ca-page').count() === 0, 'Settings opens from You as a screen of the portal and says who is signed in');
+    const signOut = page.locator('.pa-col').getByRole('button', { name: 'Sign out' });
+    const last = await page.evaluate(() => { const els = [...document.querySelectorAll('.pa-col button, .pa-col a')]; return els[els.length - 1]?.textContent?.trim(); });
     ok(last === 'Sign out', 'Sign out is the last control in Settings, a text link at the bottom');
     await signOut.click();
-    ok(await until(page, '.ca-door-title:has-text("Your panel.")') && /\/app$/.test(page.url()), 'Sign out lands on Sign in');
+    ok(await until(page, '.ca-door-title:has-text("Welcome back")') && /\/app$/.test(page.url()), 'Sign out lands on Sign in');
     ok(await page.getByLabel('Phone or email').count() === 0 && /Signing in as damian@/.test(await page.locator('.ca-door-help').first().innerText()), 'the next sign in asks only for the four digits');
     /* Custom forms: the Home card's read is the door's form_get, a POST by the contract; it is the one other post allowed, and only as that exact read. */
     ok(posts.every(p => /^\/api\/app\/(signin|signout) /.test(p) || /^\/api\/portal {"action":"form_get"}$/.test(p)), `nothing but the code door and the forms read was posted to (${posts.length} posts)`);
@@ -110,28 +112,27 @@ for (const width of [390, 1280]) {
     await ctx.close();
   }
 
-  /* Set your code from a setup link: weak, different, then good; the Home Screen card once; then straight in. */
+  /* Set your code from a setup link: weak, different, then good, which goes straight in: the Home Screen row waits in Settings (portal next, decision 46). */
   {
     const { ctx, page } = await fresh(width);
     await go(page, `/app/c/${APP_SET_TOKEN}`);
     await until(page, '.ca-door');
-    const first = page.getByLabel('Four digits');
+    const first = page.getByLabel('Your code', { exact: true });
     ok(await first.getAttribute('autocomplete') === 'new-password' && await first.getAttribute('inputmode') === 'numeric', 'Set your code: the number pad, and new-password so a password manager offers to save it');
     await first.fill('1234');
     await page.getByRole('button', { name: 'Next' }).click();
-    ok(await until(page, '.v-field-msg--error:has-text("Pick something harder to guess")'), 'a weak code is refused with one plain line');
+    ok(await until(page, '.v-field-msg--error:has-text("That one is easy to guess")'), 'a weak code is refused with one plain line');
+    ok(await first.inputValue() === '' && await first.evaluate(e => e === document.activeElement), 'and the box is empty again, with the cursor in it, for another one');
     await first.fill('4831');
     await page.getByRole('button', { name: 'Next' }).click();
-    await page.getByLabel('The same four again').fill('4832');
+    await page.getByLabel('Your code again').fill('4832');
     await page.getByRole('button', { name: 'Save my code' }).click();
-    ok(await until(page, '.v-field-msg--error:has-text("did not match")') && await page.getByLabel('Four digits').count() === 1, 'two that differ start again from the first four');
-    await page.getByLabel('Four digits').fill('4831');
+    ok(await until(page, '.v-field-msg--error:has-text("did not match")') && await page.getByLabel('Your code', { exact: true }).count() === 1, 'two that differ start again from the first four');
+    await page.getByLabel('Your code', { exact: true }).fill('4831');
     await page.getByRole('button', { name: 'Next' }).click();
-    await page.getByLabel('The same four again').fill('4831');
+    await page.getByLabel('Your code again').fill('4831');
     await page.getByRole('button', { name: 'Save my code' }).click();
-    ok(await until(page, 'text=Keep me on your Home Screen.'), 'once the code is set, the Add to Home Screen card shows');
-    await page.getByRole('button', { name: 'Done' }).click();
-    ok(await until(page, '.pa-root[data-tab="home"] .pa-hello') && await ls(page, 'vz_app_a2hs') === 'seen', 'Done lands on the panel and the card is gone for good on this device');
+    ok(await until(page, '.pa-root[data-tab="home"] .pa-hello') && await page.locator('text=Keep me on your Home Screen').count() === 0 && await page.locator('.ca-door').count() === 0, 'once the code is set it goes straight to their panel, with no card between');
     await go(page, `/app/c/${PORTAL_TOKEN}`);
     ok(await until(page, '.pa-root[data-tab="home"] .pa-hello') && /\/app$/.test(page.url()), 'the same client\'s link on a signed in device goes straight in');
     await ctx.close();
@@ -152,18 +153,24 @@ for (const width of [390, 1280]) {
     ok(await until(page, '.pl-alerts-settings'), "the planner's Settings sheet carries the app's Settings link");
     await appSignIn(page, '', BASE);
     await go(page, '/app/planner');
-    ok(await until(page, '.ca-door-title:has-text("Your panel.")') && /\/app$/.test(page.url()), 'with no session the planner sends the device to Sign in');
+    ok(await until(page, '.ca-door-title:has-text("Welcome back")') && /\/app$/.test(page.url()), 'with no session the planner sends the device to Sign in');
     await ctx.close();
   }
 
   /* An iPhone in Safari: the one line instead of the pings switch. */
   {
     const { ctx, page } = await fresh(width, { client: PORTAL_TOKEN, noPush: true, ua: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1' });
+    /* Portal next: the one place with switches is Alerts, a screen under You; Settings keeps the way onto the Home Screen. */
     await go(page, '/app/you');
     await until(page, '.pa-root[data-tab="you"]');
-    ok(await page.locator('[data-section="alerts"]').filter({ hasText: 'Add me to your Home Screen to get pings.' }).count() === 1 && await page.locator('.pa-push').count() === 0, 'iPhone in Safari: Alerts on this phone is one line, Add me to your Home Screen to get pings, and no switch');
+    await page.locator('.pa-main').getByRole('button', { name: /^Alerts/ }).click().catch(() => {}); // a computer's top bar has an Alerts of its own
+    ok(await until(page, '[data-page="alerts"] [data-section="alerts"]') && /\/app\/alerts$/.test(page.url()) && await page.locator('[data-section="alerts"]').filter({ hasText: 'First, add this app to your Home Screen. Tap Share, then Add to Home Screen.' }).count() === 1 && await page.locator('.pa-push, .pa-col [role="switch"]').count() === 0, 'iPhone in Safari: Alerts, opened from You, says to add the app to the Home Screen first and how, and draws no switch');
     await go(page, '/app/settings');
-    ok(await until(page, 'text=Add me to your Home Screen to get pings.'), 'Settings says the same');
+    await until(page, '[data-page="settings"]');
+    const a2hs = page.locator('[data-section="a2hs"]');
+    ok(await a2hs.filter({ hasText: 'Add to your Home Screen' }).count() === 1 && await page.locator('.pa-push, .pa-col [role="switch"]').count() === 0, 'Settings has the row Add to your Home Screen, and no switch either');
+    await a2hs.getByRole('button').first().click().catch(() => {});
+    ok(await until(page, '[data-section="a2hs"] :text("Share")'), 'the row opens to say how, starting with Share');
     await ctx.close();
   }
 
@@ -208,6 +215,49 @@ for (const width of [390, 1280]) {
     await ctx.close();
   }
 
+  /* Portal next, Rob's side of the walkthrough: one line on the Portal card, never started with nothing to press, then how far they
+   * are with Show it again behind a confirm. A write that fails changes nothing; the one that lands is one PATCH of the op and its
+   * line, and nothing is sent. */
+  {
+    const L12 = FIXTURE_LEADS.find(l => l._id === 'L12');
+    const line = (page) => page.locator('.rc-ws-tour-line').innerText().then(t => t.trim()).catch(() => '');
+    {
+      const { ctx, page } = await fresh(width, { admin: true });
+      await go(page, '/admin/clients?open=L12');
+      ok(await until(page, '.rc-ws-card--portal .rc-ws-tour-line', 8000) && await line(page) === 'Walkthrough: not started' && await page.locator('.rc-ws-tour-again').count() === 0, `the walkthrough's line before they begin, with nothing to press (${await line(page)})`);
+      await ctx.close();
+    }
+    const had = L12.portal;
+    L12.portal = { ...had, tour: { v: 1, done: ['needs', 'task'], startedAt: '2026-08-20T15:00:00.000Z', finishedAt: '', how: '' } };
+    const { ctx, page } = await fresh(width, { admin: true });
+    const writes = []; let fail = true;
+    page.on('request', (r) => { if (!['GET', 'HEAD'].includes(r.method()) && /\/api\/admin\//.test(r.url())) writes.push(`${r.method()} ${new URL(r.url()).pathname} ${r.postData() || ''}`); });
+    await page.route('**/api/admin/call-leads', (r) => {
+      if (r.request().method() !== 'PATCH' || !/"op":"tour_reset"/.test(r.request().postData() || '')) return r.fallback();
+      return r.fulfill({ status: fail ? 500 : 200, contentType: 'application/json', body: fail ? '{"error":"server error"}' : '{"ok":true}' });
+    });
+    await go(page, '/admin/clients?open=L12');
+    await until(page, '.rc-ws-tour-again', 8000);
+    const started = await line(page);
+    ok(started === 'Walkthrough: 3 of 5 done', `a started one says how many of their steps are done, with no Posts steps for a client with no planner (${started})`);
+    const box = await page.locator('.rc-ws-tour-again').boundingBox();
+    ok(box && box.height >= 44, `Show it again is a 44px target (${box?.height})`);
+    if (process.env.ROB_SHOTS) { await page.locator('.rc-ws-card--portal').scrollIntoViewIfNeeded(); await page.screenshot({ path: `${process.env.ROB_SHOTS}/walkthrough-line-${width}.png` }); }
+    const resets = () => writes.filter(w => w.includes('tour_reset'));
+    const press = async () => { await page.locator('.rc-ws-tour-again').click({ timeout: 4000 }).catch(() => {}); return until(page, '.v-modal :text("Show the walkthrough again?")', 4000); };
+    ok(await press() && resets().length === 0 && await page.locator('.ps-sheet').count() === 0, 'it asks first, writes nothing yet, and does not open the portal sheet under it');
+    await page.locator('.v-modal').getByRole('button', { name: 'Show it again' }).click().catch(() => {});
+    ok(await until(page, 'text=That did not save. Try again.', 4000) && await line(page) === started, 'a write that fails says so and the line stays');
+    fail = false;
+    await press();
+    await page.locator('.v-modal').getByRole('button', { name: 'Show it again' }).click().catch(() => {});
+    ok(await until(page, '.rc-ws-tour-line:has-text("not started")', 4000) && await page.locator('.rc-ws-tour-again').count() === 0, `after it the line says not started (${await line(page)})`);
+    ok(resets().length === 2 && resets().every(w => w === 'PATCH /api/admin/call-leads {"action":"portal","op":"tour_reset","id":"L12"}'), `each is one PATCH with the op and this client (${resets()[1] || resets().length})`);
+    ok(!writes.some(w => /email|send|sms|gcal/.test(w)), 'and nothing was sent');
+    L12.portal = had;
+    await ctx.close();
+  }
+
   /* A planner only client has no portal sheet, so the planner's Their link card carries their code line too (the login fix):
    * the line is there, it never says "no password", and with no code set there is nothing to reset. */
   {
@@ -242,20 +292,41 @@ for (const width of [390, 1280]) {
     await go(page, '/admin/preview/portal/L12?bare=1');
     ok(await until(page, '.pa-root[data-preview="true"] .pa-hello') && await page.locator('[data-preview-frame], [data-preview-bar]').count() === 0, "the bare route draws only the client's app, no bar around it");
     const msg = page.getByRole('button', { name: 'Message Rob' });
-    ok(await msg.count() >= 1 && await page.locator('.pa-quick').count() === 1, 'the preview draws Message Rob and the quick actions, as the client sees them');
+    ok(await msg.count() >= 1, 'the preview draws Message Rob, as the client sees it');
     await msg.first().click().catch(() => {});
     ok(await until(page, '.pa-sheet textarea', 4000), 'Message Rob opens its sheet in the preview');
     await page.locator('.pa-sheet textarea').first().fill('Is the menu page next?').catch(() => {});
     await page.locator('.pa-sheet').getByRole('button', { name: 'Send', exact: true }).first().click({ timeout: 3000 }).catch(() => {});
     ok(await previewToast(page, 'Damian', 'send this'), 'Send shows the toast: Preview: Damian would send this here. Nothing was sent or saved.');
-    await go(page, '/admin/preview/portal/L12/project?bare=1');
-    ok(await until(page, '[data-section="ok"]') && await page.getByRole('button', { name: 'Approve' }).count() >= 1 && await page.getByRole('button', { name: 'Ask for a change' }).count() >= 1, "the preview's Project shows the approval with Approve and Ask for a change, as the client sees it");
-    await page.getByRole('button', { name: 'Approve' }).first().click().catch(() => {});
+    /* Portal next: the row of quick actions is gone from Home; the one next thing and its one button took its place (decision 24). An
+       approval is one of the things that need them, opened on a screen of its own (it was a card on Project). Both on the design's
+       sample client, whose preview the real handlers answer (scripts/sample-answers.mjs). */
+    const sample = `/admin/preview/portal/${ACCOUNTS.damian.lead}`;
+    await go(page, `${sample}?bare=1`);
+    await until(page, '.pa-root[data-preview="true"] [data-section="next"]');
+    const nextBtn = page.locator('[data-section="next"] .v-btn');
+    ok(await page.locator('.pa-quick').count() === 0 && await nextBtn.count() === 1 && await nextBtn.isEnabled().catch(() => false), `the preview draws the next thing with its one button, as the client sees it (${(await nextBtn.first().innerText().catch(() => 'no button')).trim()})`);
+    await go(page, `${sample}/needs?bare=1`);
+    await until(page, '[data-page="needs"] [data-section="needs"]');
+    await page.locator('[data-section="needs"]').getByRole('button', { name: /business card/i }).first().click().catch(() => {});
+    ok(await until(page, '[data-page="approve"]') && await page.getByRole('button', { name: 'Approve', exact: true }).count() === 1 && await page.getByRole('button', { name: 'Ask for a change' }).count() === 1, "the preview's Needs you opens the approval on its own screen with Approve and Ask for a change, as the client sees it");
+    await page.getByRole('button', { name: 'Approve', exact: true }).first().click().catch(() => {});
     await page.getByRole('button', { name: 'Yes, approve it' }).first().click({ timeout: 3000 }).catch(() => {});
     ok(await previewToast(page, 'Damian', 'send this'), 'Approve, then Yes, approve it, shows the preview toast and approves nothing');
-    ok(await page.getByRole('button', { name: 'Approve' }).count() >= 1, 'the approval is still waiting after the toast (its state put back)');
+    await page.locator('[role="dialog"], [role="alertdialog"]').first().waitFor({ state: 'detached', timeout: 4000 }).catch(() => {}); // it closes on its own motion
+    ok(await page.getByRole('button', { name: 'Approve', exact: true }).count() === 1 && await page.locator('[role="dialog"], [role="alertdialog"]').count() === 0, 'the approval is still waiting after the toast (its state put back)');
+    await go(page, `${sample}/needs?bare=1`);
+    ok(await until(page, '[data-section="needs"] :text("Business card")'), 'and the server still has it waiting on a new read');
     await go(page, '/admin/preview/portal/L12/you?bare=1');
-    ok(await until(page, '.pa-root[data-tab="you"]') && await page.locator('.pa-push').count() === 1 && await page.getByRole('button', { name: 'Send my review' }).count() === 1 && await page.locator('[data-section="settings"]').count() === 1 && await page.getByRole('button', { name: 'Sign out' }).count() >= 1, "the preview's You draws the switch, Send my review, Settings and Sign out, as the client sees them");
+    /* Portal next: You is a list of rows; the switch is on Alerts and the review form on Leave a review, each a screen under it. */
+    const you = page.locator('.pa-main');
+    ok(await until(page, '.pa-root[data-tab="you"] [data-section="settings"]') && await you.getByRole('button', { name: /^Alerts/ }).count() === 1 && await you.getByRole('button', { name: 'Leave a review' }).count() === 1 && await page.locator('[data-section="settings"]').count() === 1 && await page.getByRole('button', { name: 'Sign out' }).count() >= 1, "the preview's You draws Alerts, Leave a review, Settings and Sign out, as the client sees them");
+    await you.getByRole('button', { name: /^Alerts/ }).click().catch(() => {});
+    ok(await until(page, '[data-page="alerts"] .pa-push') && await page.locator('.pa-push').count() === 1, "Alerts in the preview draws the switch, as on the client's own phone");
+    await go(page, '/admin/preview/portal/L12/review?bare=1');
+    ok(await until(page, '[data-page="review"]') && await page.getByRole('button', { name: 'Send my review' }).count() === 1, 'Leave a review in the preview draws the form and Send my review');
+    await go(page, '/admin/preview/portal/L12/you?bare=1');
+    await until(page, '.pa-root[data-tab="you"]');
     await page.getByRole('button', { name: 'Sign out' }).first().click().catch(() => {});
     await page.waitForTimeout(600);
     ok(/\/admin\/preview\/portal\/L12/.test(new URL(page.url()).pathname) && await page.locator('.pa-root[data-tab="you"]').count() === 1, 'Sign out in the preview signs no one out and stays on the preview');
@@ -268,6 +339,9 @@ for (const width of [390, 1280]) {
     ok(await until(page, '.pl-approved') && await page.locator('.pl-save').count() === 0, "See what they see after approving opens the Approved screen, with no Save");
     await go(page, '/admin/preview/planner/L11?tab=ideas');
     ok(await until(page, '.pl-ideas, .pl-screen') && await page.locator('.pl-ideasheet, .pl-fab').count() === 0, 'Your ideas in the preview has no composer and no +');
+    /* Portal next: a client with a portal has no planner page of its own; the board's old preview link is the portal's preview on Posts. */
+    await go(page, '/admin/preview/planner/L12?bare=1');
+    ok(await until(page, '.pa-root[data-preview="true"]') && /\/admin\/preview\/portal\/L12\/posts\?bare=1$/.test(page.url()), "a client with a portal: the planner's preview link is the portal's preview on Posts");
     ok(posts.length === 0, `nothing was posted from either preview (${posts.join(' | ')})`);
     await ctx.close();
   }

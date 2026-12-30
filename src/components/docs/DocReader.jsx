@@ -1,4 +1,4 @@
-import { Icon } from '../../ui/icons';
+import { Icon } from '../../ui/Icon';
 import { Runs } from './BlockView';
 import { numbering } from '../../lib/docEdit';
 import { refInfo } from '../../lib/docRefs';

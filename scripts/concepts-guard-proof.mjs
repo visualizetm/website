@@ -12,6 +12,7 @@ const PUB = '_routes/concepts-public.js';
 const ADM = '_routes/concept-sets.js';
 /* guard id (the check's `guard`) -> what to cut: [file, exact source, replacement] */
 const CUTS = {
+  'concepts-lists': [['_lib/listWrite.js', "{ _id, ...asRead(doc, ['checklists', ...also]) }", "{ _id }"]],
   belongs: [
     [PUB, "const at = dirs.findIndex(d => d?.id === directionId);\n      if (!directionId || at < 0) return notFound(res);", "const at = 0;"],
     [PUB, "[`directions.${at}.id`]: directionId, ", ""],
