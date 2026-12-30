@@ -243,8 +243,8 @@ const projectsStyles = `
   .pj-intro { padding-top: calc(84px + clamp(24px, 8vh, 96px)); }
   @media (max-width: 768px) { .pj-intro { padding-top: calc(72px + clamp(24px, 6vh, 64px)); } }
   .pj-intro-col { display: flex; flex-direction: column; gap: clamp(14px, 3vh, 28px); }
-  .pj-title { max-width: 14ch; font-size: clamp(2.25rem, min(11vw, 7.5vh), 5rem); color: var(--text); }
-  .pj-title::after { content: ''; display: inline-block; width: 0.22em; height: 0.22em; margin-left: 0.14em; border-radius: 50%; background: var(--brand); vertical-align: baseline; }
+  .pj-title { max-width: calc(14ch + 0.36em); padding-right: 0.36em; font-size: clamp(2.25rem, min(11vw, 7.5vh), 5rem); color: var(--text); }
+  .pj-title::after { content: ''; display: inline-block; width: 0.22em; height: 0.22em; margin: 0 -0.36em 0 0.14em; border-radius: 50%; background: var(--brand); vertical-align: baseline; }
   .pj-lead { max-width: 34ch; font-size: clamp(1.0625rem, 2.8vh, 1.375rem); line-height: 1.5; color: var(--text-secondary); }
   .pj-nums { display: flex; flex-wrap: wrap; gap: var(--space-6); margin: 0; }
   .pj-num { display: flex; flex-direction: column-reverse; gap: 2px; }

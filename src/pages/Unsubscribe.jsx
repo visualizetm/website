@@ -66,8 +66,8 @@ export default function Unsubscribe() {
 const unStyles = `
   .un { background: var(--bg); color: var(--text); font-family: var(--font-body); }
   .un-wrap { max-width: 600px; }
-  .un-title { margin: 0 0 var(--space-2); font-family: var(--font-body); font-weight: 800; font-size: clamp(1.75rem, 6vw, 2.5rem); line-height: 1.1; letter-spacing: -0.02em; color: var(--text); }
-  .un-title::after { content: ''; display: inline-block; width: 0.28em; height: 0.28em; margin-left: 0.18em; border-radius: 50%; background: var(--brand); vertical-align: baseline; }
+  .un-title { margin: 0 0 var(--space-2); padding-right: 0.46em; font-family: var(--font-body); font-weight: 800; font-size: clamp(1.75rem, 6vw, 2.5rem); line-height: 1.1; letter-spacing: -0.02em; color: var(--text); }
+  .un-title::after { content: ''; display: inline-block; width: 0.28em; height: 0.28em; margin: 0 -0.46em 0 0.18em; border-radius: 50%; background: var(--brand); vertical-align: baseline; }
   .un-lead { margin: 0; font-size: 1.0625rem; line-height: 1.6; color: var(--text-secondary); }
   .un-done { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-4); margin: var(--space-6) 0 var(--space-8); padding: var(--space-8); background: var(--bg-card); border-radius: var(--radius-lg); }
   .un-btn { display: inline-flex; align-items: center; gap: 8px; min-height: 52px; padding: 0 var(--space-6); background: var(--brand-dark); color: var(--text); border: 0; border-radius: var(--radius); font-family: inherit; font-size: 1rem; font-weight: 700; cursor: pointer; text-decoration: none; }

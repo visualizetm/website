@@ -182,8 +182,8 @@ const rlStyles = `
   .rl-mark { flex-shrink: 0; display: flex; align-items: center; justify-content: center; width: 72px; height: 72px; border-radius: var(--radius); background: var(--bg-card); border-left: 6px solid var(--rl-brand, var(--brand)); }
   .rl-mark--fallback { background: var(--brand); border-left-color: var(--brand); }
   .rl-mark-img { display: block; max-width: 56px; max-height: 56px; object-fit: contain; }
-  .rl-title { margin: 0 0 var(--space-2); font-family: var(--font-body); font-weight: 800; font-size: clamp(1.75rem, 6vw, 2.5rem); line-height: 1.1; letter-spacing: -0.02em; color: var(--text); }
-  .rl-title::after { content: ''; display: inline-block; width: 0.28em; height: 0.28em; margin-left: 0.18em; border-radius: 50%; background: var(--brand); vertical-align: baseline; }
+  .rl-title { margin: 0 0 var(--space-2); padding-right: 0.46em; font-family: var(--font-body); font-weight: 800; font-size: clamp(1.75rem, 6vw, 2.5rem); line-height: 1.1; letter-spacing: -0.02em; color: var(--text); }
+  .rl-title::after { content: ''; display: inline-block; width: 0.28em; height: 0.28em; margin: 0 -0.46em 0 0.18em; border-radius: 50%; background: var(--brand); vertical-align: baseline; }
   .rl-lead { margin: 0; font-size: 1.0625rem; line-height: 1.6; color: var(--text-secondary); }
   .rl-form { display: flex; flex-direction: column; gap: var(--space-6); }
   .rl-field { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }

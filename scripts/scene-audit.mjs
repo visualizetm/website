@@ -31,6 +31,7 @@
  *     element between them; a single word broken across lines
  *   - under reduced motion, a section is not fully shown (opacity 1, no
  *     transform) or the engine chunk was fetched
+ *   - the red dot at the end of a headline fell to a line by itself
  *   - on Home, the gsap chunk was fetched at all, or the footer is unreachable
  *   - a page error
  *
@@ -245,6 +246,8 @@ async function walk(width) {
   const last = forward[forward.length - 1];
   if (isHome && !last.footerVisible) bad.push('footer not reachable at the bottom');
   if (REDUCE && last.engine) bad.push('the engine chunk was fetched under reduced motion');
+  const alone = await page.evaluate(() => [...document.querySelectorAll('h1')].filter((h) => { const r = document.createRange(); r.selectNodeContents(h); const lines = new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size; return lines && getComputedStyle(h, '::after').content !== 'none' && h.getBoundingClientRect().height > (lines + 0.5) * parseFloat(getComputedStyle(h).lineHeight); }).map((h) => h.textContent.slice(0, 40)));
+  if (alone.length) bad.push(`the red dot is on a line by itself under "${alone[0]}"`);
   if (isHome && last.engine) bad.push('the gsap chunk was fetched on the landing page: the hero must not wait on animation code');
   if (last.lenis) bad.push('a lenis chunk was fetched: no smooth scroll library');
   // Back up: a section revealed on the way down stays revealed (reveal once).
