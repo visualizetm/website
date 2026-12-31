@@ -21,6 +21,7 @@ import { buildEvents } from '../lib/events';
 import { useAppearance, setThemeMode, setReduceMotion, THEME_MODES } from './appearance';
 import { shellFrameStyles } from './frame.styles';
 import { useToast, useOnline, Icon } from '../ui';
+import NotesToggle from '../components/stickies/NotesToggle';
 import { COPY } from '../shared/copy';
 
 /**
@@ -167,7 +168,9 @@ export default function AppShell({
       const api = stickiesRef.current;
       if (!api?.openSticky) return;
       e.preventDefault(); e.stopPropagation();
-      if (api.open) document.querySelector('[data-sticky="text"]')?.focus();
+      const words = document.querySelector('[data-sticky="composer"] [data-sticky="text"]'); // the open note's, never a pinned one's
+      if (api.open && words) words.focus();
+      else if (api.open) document.querySelector('[data-sticky="composer"].is-folded [data-sticky="fold"]')?.click();
       else api.openSticky({});
     };
     window.addEventListener('keydown', onKey, true);
@@ -284,7 +287,7 @@ export default function AppShell({
         <div className="sh-col">
           <TopBar title={title} crumbs={crumbs} onBack={topBar?.back || (navBack?.arrow ? navBack.back : null)} focused={focused} actions={topBar?.actions || null}
             commandBar={<CommandBar open={cmdOpen} onOpenChange={setCmdOpen} leads={leads || []} leadsLoading={leadsLoading} onRefetch={onRefetchLeads} onOpenLead={openLead} onOpenShowcase={onOpenShowcase} onOpenPlanner={onOpenPlanner} onJump={(n) => go(n.id)} onNewLead={onNewLead}  docs={docsApi?.docs} onOpenDoc={docsApi?.openDoc} projects={projects} onOpenTasks={onOpenTasks} />}
-            notifCount={todayUnread} notifLoading={countsLoading} onOpenNotifications={openNotifications} quickAdd={<QuickAdd variant="bar" action={{ label: 'Quick add', items: quickAdd }} />} menuItems={menuItems} />
+            notifCount={todayUnread} notifLoading={countsLoading} onOpenNotifications={openNotifications} quickAdd={<><NotesToggle api={stickiesApi} /><QuickAdd variant="bar" action={{ label: 'Quick add', items: quickAdd }} /></>} menuItems={menuItems} />
           {/* One polite region for the connection state; it stays in the tree so the change is announced (Prompt 15). */}
           <div className={`sh-offline${online ? ' is-hidden' : ''}`} role="status" aria-live="polite">{!online && <><Icon icon="WifiOff" size="var(--v-icon-sm)" /><span>{COPY.offline.banner}</span></>}</div>
           <main key={activeNavId} className={`aa-app sh-content lay-view${hasDetail ? ' has-detail' : ''}`} aria-label={title || undefined}>{children}</main>

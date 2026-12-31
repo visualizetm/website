@@ -447,7 +447,7 @@ for (const width of WIDTHS) {
   const goto = (path) => page.goto(BASE + path, { waitUntil: 'domcontentloaded', timeout: 15000 }).catch(() => {});
   /* The record's sections (UI simplification, part A): a tab on a computer, a row button on a phone that opens once. */
   const section = async (t) => { if (width >= 768) { await page.getByRole('tab', { name: new RegExp('^' + t) }).first().click({ timeout: 3000 }).catch(() => {}); return; } await phoneSection(page, t); };
-  const only = process.env.AUDIT_ONLY; // 'settings', 'quotes', 'clients', 'studio', 'design', 'dashboard', 'landing', 'marketing', 'room', or 'a11y' reruns just that block; the client app's groups and the client states by id are below
+  const only = process.env.AUDIT_ONLY; // 'settings', 'quotes', 'clients', 'studio', 'design', 'dashboard', 'landing', 'marketing', 'room', 'stickies', or 'a11y' reruns just that block; the client app's groups and the client states by id are below
   if (only === 'a11y') {
     /* Prompt 15: 200 percent zoom and the WCAG text spacing overrides on the
      * Dashboard, Leads, and the call room. Browser zoom at 200 percent is a
@@ -554,6 +554,16 @@ for (const width of WIDTHS) {
       await page.keyboard.press('Escape').catch(() => {}); await page.waitForTimeout(300);
     }
     await ctx.close(); continue;
+  }
+
+  /* Sticky notes (desktop job, part 6): every Stickies state in audit-screens.mjs, the note floating over the page and the tab on a phone's edge
+     with them. The notes it pinned come off the screen again, so nothing after it is measured under one. */
+  if (!only || only === 'stickies') {
+    for (const sc of SCREENS.filter(x => /^(stickies|sticky)-/.test(x.id) && width >= (x.minWidth || 0) && width <= (x.maxWidth || Infinity))) {
+      await goto(sc.path); await page.waitForTimeout(500); await sc.act(page, width); await check(`stickies: ${sc.label}`);
+    }
+    for (const note of page.__stickies) note.pinned = false;
+    if (only) { await ctx.close(); continue; }
   }
 
   /* AUDIT_ONLY=portalux: only the four portal screens the UX checks cover, with the layout check and both UX checks. AUDIT_ONLY=posts: every

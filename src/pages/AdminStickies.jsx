@@ -4,6 +4,7 @@ import ListSearch from '../components/ListSearch';
 import { useTopBar } from '../shell/ShellContext';
 import { VIEWS, STICKY_COLORS, COLOR_LABEL, viewCounts, sortStickies, matchSticky, attachedLine, previewText, titleOf, colorOf, isDone } from '../lib/stickies';
 import { segmentOf } from '../lib/segment';
+import useStickyActions from '../components/stickies/useStickyActions';
 import { COPY } from '../shared/copy';
 
 /* Stickies (/stickies; stickies job): every sticky note, one level under Home (its row is in the Pipeline group, after the
@@ -12,7 +13,8 @@ import { COPY } from '../shared/copy';
  * search looks across the open notes of every view. A computer shows coloured paper cards in a grid, a phone flat rows with a
  * 4px colour edge; either way one real control per note (the stretched button) opens the one composer with { id }. A long press
  * (a phone) or the card's menu (a computer) holds Pin, Done, Attach, Make a task (a note on a client only: one task through
- * addTask and checklistsPatch, nothing automatic) and Delete with Undo. Every write goes through stickiesApi.ops. */
+ * addTask and checklistsPatch, nothing automatic) and Delete with Undo. Pinned means it stays on the screen, here and on the note
+ * itself (useStickyActions, over stickiesApi.ops): the Pinned view is the notes on the screen. */
 const C = COPY.stickies;
 const VIEW_IDS = VIEWS.map(v => v.id);
 
@@ -61,13 +63,9 @@ export default function AdminStickies({ leads = [], stickiesApi: api, onMakeTask
   const filterNames = [show === 'done' ? C.doneView : show === 'deleted' ? C.deletedView : '', colour ? COLOR_LABEL[colour] : '', clientId ? clients.find(c => c.id === clientId)?.label : '', !show && !searching ? VIEWS.find(v => v.id === seg)?.label : ''].filter(Boolean);
   const newNote = () => api?.openSticky({});
 
-  /* The writes: each through stickiesApi.ops, a toast to say it landed. */
-  const pin = async (s) => { const r = await ops.patch(s._id, { pinned: !s.pinned }); if (!r.ok) toast.error(COPY.error.save); else toast.success(s.pinned ? C.unpinned : C.pinned); };
-  const tick = async (s) => { const r = await ops.patch(s._id, { done: !isDone(s) }); if (!r.ok) toast.error(COPY.error.save); else toast.success(isDone(s) ? C.markedOpen : C.markedDone); };
-  const del = async (s) => {
-    if (!(await ops.remove(s._id))) { toast.error(COPY.error.save); return; }
-    toast.undo(C.deleted, () => ops.restore(s._id), { seconds: 6 });
-  };
+  /* The writes: the note's own buttons (useStickyActions), so Pin here is Keep on screen there, with one toast each. */
+  const act = useStickyActions(api);
+  const pin = (s) => (s.pinned ? act.unpin(s) : act.pin(s));
   const restore = async (s) => { if (await ops.restore(s._id)) toast.success(C.restored); else toast.error(COPY.error.save); };
   /* Make a task: one explicit task with the note's first line on the note's client, through the shell's addTask and
      checklistsPatch helper. The note stays as it is. */
@@ -75,12 +73,12 @@ export default function AdminStickies({ leads = [], stickiesApi: api, onMakeTask
   const itemsFor = (s) => {
     const lead = leadOf(s);
     return [
-      { id: 'pin', label: s.pinned ? C.unpin : C.pin, icon: 'Pin01', onSelect: () => pin(s) },
-      { id: 'done', label: isDone(s) ? C.undone : C.done, icon: 'CheckDone01', onSelect: () => tick(s) },
+      ...(isDone(s) ? [] : [{ id: 'pin', label: s.pinned ? C.unpin : C.pin, icon: 'Pin01', onSelect: () => pin(s) }]), // a done note is off the screen
+      { id: 'done', label: isDone(s) ? C.undone : C.done, icon: 'CheckDone01', onSelect: () => act.toggleDone(s) },
       { id: 'attach', label: C.attach, icon: 'Link01', onSelect: () => api.openSticky({ id: String(s._id), attach: true }) },
       ...(lead && onMakeTask ? [{ id: 'task', label: C.makeTask, icon: 'CheckSquare', onSelect: () => makeTask(s, lead) }] : []),
       'divider',
-      { id: 'del', label: C.del, icon: 'Trash01', danger: true, onSelect: () => del(s) },
+      { id: 'del', label: C.del, icon: 'Trash01', danger: true, onSelect: () => act.remove(s) },
     ];
   };
 
@@ -105,7 +103,7 @@ export default function AdminStickies({ leads = [], stickiesApi: api, onMakeTask
     );
     if (!phone || gone) return <div key={id} className="sk-cell">{card}</div>;
     return (
-      <SwipeRow key={id} right={{ label: s.pinned ? C.unpin : C.pin, icon: 'Pin01', tone: 'primary', onCommit: () => pin(s) }} left={{ label: C.del, icon: 'Trash01', tone: 'danger', onCommit: () => del(s) }} onHold={(el) => setHeld({ el, s })}>
+      <SwipeRow key={id} right={isDone(s) ? undefined : { label: s.pinned ? C.unpin : C.pin, icon: 'Pin01', tone: 'primary', onCommit: () => pin(s) }} left={{ label: C.del, icon: 'Trash01', tone: 'danger', onCommit: () => act.remove(s) }} onHold={(el) => setHeld({ el, s })}>
         {card}
       </SwipeRow>
     );

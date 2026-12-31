@@ -23,11 +23,13 @@ export default function useStickies({ authed }) {
     if (r.ok) setDeleted(r.data?.items || []);
     return r.ok;
   }, []);
-  const create = useCallback(async (note) => {
+  /** { ok, status, item }: the status tells a full screen (409) from a save that failed. `before` hears of the note before the list has it. */
+  const create = useCallback(async (note, before) => {
     const r = await createSticky(note);
-    if (!r.ok || !r.data?.item) return null;
+    if (!r.ok || !r.data?.item) return { ok: false, status: r.status, item: null };
+    before?.(r.data.item);
     setItems(xs => [r.data.item, ...xs]);
-    return r.data.item;
+    return { ok: true, status: r.status, item: r.data.item };
   }, []);
   /** Saves and returns { ok, error }; the list takes what the server wrote (its stamps and the resolved attach). */
   const patch = useCallback(async (id, set) => {
@@ -43,8 +45,9 @@ export default function useStickies({ authed }) {
     setItems(xs => xs.filter(s => String(s._id) !== String(id)));
     return true;
   }, []);
-  const restore = useCallback(async (id) => {
-    const r = await restoreSticky(id);
+  /** `set` { pinned, place } puts it back where it was on the screen as well, in the one write. */
+  const restore = useCallback(async (id, set) => {
+    const r = await restoreSticky(id, set);
     if (r.ok) { setDeleted(ds => (ds ? ds.filter(s => String(s._id) !== String(id)) : ds)); await reload(); }
     return r.ok;
   }, [reload]);

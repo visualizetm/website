@@ -11,7 +11,7 @@ import { meetingStartMs } from '../_lib/meetings.js';
  *          &lead=<id>  &meeting=<ISO instant>      { items }, newest edit first
  *   POST   { text, color, leadId, meetingAt, pinned, place }   { ok, item }
  *   PATCH  { id, set: { text, color, leadId, meetingAt, pinned, done, place } }   $set only, sanitize() is the whitelist
- *   PATCH  ?a=restore { id }                        brings a deleted note back
+ *   PATCH  ?a=restore { id, set: { pinned, place } }  brings a deleted note back, and to its place on the screen when set says so
  *   DELETE { id }                                   Recently Deleted (deletedAt); nothing here removes a document
  *
  * leadId is cast to an ObjectId, must name a lead that exists and is kept as its string. meetingAt is the lead's meeting
@@ -21,9 +21,12 @@ import { meetingStartMs } from '../_lib/meetings.js';
  * meeting (it belonged to the other lead); leadId '' or null makes the note loose.
  *
  * place is where a note floats on the screen (desktop job, part 6): { x, y, folded }, x and y from 0 to 1 of the free space, so it
- * fits any window, 1 and 1 being the bottom right corner. Anything that is not a number from 0 to 1 is the corner. */
+ * fits any window, 1 and 1 being the bottom right corner. Anything that is not a number from 0 to 1 is the corner.
+ * pinned is one thing: the note stays on the screen of every admin page. Five is the most there (a sixth is a 409 and writes
+ * nothing), and a note marked done or deleted lets go of the screen in the same write, its place kept for the Undo. */
 export const STICKY_COLORS = ['yellow', 'pink', 'blue', 'green', 'gray'];
 export const MAX_TEXT = 2000;
+export const MAX_PINNED = 5;
 const MAX_LIVE = 3000;
 const RESTORE_DAYS = 30;
 const VIEWS = ['all', 'attached', 'loose', 'done', 'deleted'];
@@ -50,6 +53,7 @@ function sanitize(b) {
   if ('pinned' in b) out.pinned = b.pinned === true;
   if ('place' in b) out.place = cleanPlace(b.place);
   if ('done' in b) out.doneAt = b.done === true ? new Date() : null;
+  if (b.done === true) out.pinned = false;
   if ('leadId' in b) out.leadId = b.leadId === null || b.leadId === '' ? null : String(b.leadId);
   if ('meetingAt' in b) out.meetingAt = b.meetingAt === null || b.meetingAt === '' ? null : String(b.meetingAt);
   return out;
@@ -76,6 +80,10 @@ async function checkAttach(db, out, cur) {
   }
   return {};
 }
+
+/** Is the screen full (five other notes on it)? */
+const screenFull = async (col, but) => (await col.find({ deletedAt: null, doneAt: null, pinned: true }).limit(200).toArray()).filter(s => String(s._id) !== String(but || '')).length >= MAX_PINNED;
+const FULL = { error: 'five is the most on screen' };
 
 export async function handler(req, res) {
   const db = await getDb();
@@ -109,6 +117,7 @@ export async function handler(req, res) {
     const bad = await checkAttach(db, out, null);
     if (bad.error) return res.status(400).json({ error: bad.error });
     if (await col.countDocuments({ deletedAt: null }) >= MAX_LIVE) return res.status(400).json({ error: 'too many notes' });
+    if (out.pinned && await screenFull(col)) return res.status(409).json(FULL);
     const now = new Date();
     const item = {
       text: out.text || '', color: out.color || 'yellow', leadId: out.leadId || null, meetingAt: out.meetingAt || null,
@@ -123,7 +132,10 @@ export async function handler(req, res) {
     const _id = oid(b.id);
     if (!_id) return res.status(400).json({ error: 'id required' });
     if (q.a === 'restore') {
-      const r = await col.updateOne({ _id, deletedAt: { $ne: null } }, { $set: { deletedAt: null, updatedAt: new Date() } });
+      const back = {};
+      if (b.set?.place) back.place = cleanPlace(b.set.place);
+      if (b.set?.pinned === true && !(await screenFull(col, _id))) back.pinned = true;
+      const r = await col.updateOne({ _id, deletedAt: { $ne: null } }, { $set: { ...back, deletedAt: null, updatedAt: new Date() } });
       return r.matchedCount ? res.status(200).json({ ok: true }) : res.status(404).json({ error: 'not found' });
     }
     const cur = await col.findOne({ _id, deletedAt: null });
@@ -132,6 +144,7 @@ export async function handler(req, res) {
     if (!Object.keys(allowed).length) return res.status(400).json({ error: 'nothing to update' });
     const bad = await checkAttach(db, allowed, cur);
     if (bad.error) return res.status(400).json({ error: bad.error });
+    if (allowed.pinned && !cur.pinned && await screenFull(col, _id)) return res.status(409).json(FULL);
     allowed.updatedAt = new Date();
     await col.updateOne({ _id, deletedAt: null }, { $set: allowed });
     return res.status(200).json({ ok: true, set: allowed });
@@ -141,7 +154,7 @@ export async function handler(req, res) {
     const b = req.body && typeof req.body === 'object' ? req.body : {};
     const _id = oid(b.id || q.id);
     if (!_id) return res.status(400).json({ error: 'id required' });
-    const r = await col.updateOne({ _id, deletedAt: null }, { $set: { deletedAt: new Date(), updatedAt: new Date() } });
+    const r = await col.updateOne({ _id, deletedAt: null }, { $set: { deletedAt: new Date(), pinned: false, updatedAt: new Date() } });
     return r.matchedCount ? res.status(200).json({ ok: true }) : res.status(404).json({ error: 'not found' });
   }
 

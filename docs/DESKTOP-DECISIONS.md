@@ -79,3 +79,14 @@ Every call made without asking, newest last. The job is docs/DESKTOP-PROMPT.md, 
 55. An order or a client whose write moves it to another view stays beside the list until another is picked; a sent draft hands its place to the next.
 56. Back from a record opened off a quick look used to close the look and leave the record on the screen (src/shell/nav-history.js). Fixed.
 57. On a phone the rows of Projects, Deals and Invoices still cut a long name: the prompt keeps the phone's layout there.
+
+## Part 6, sticky notes on the screen
+
+58. Pinned used to mean first in the Pinned view. It now means on the screen, so notes pinned before this job start floating, the five oldest pins at most; the rest stay in the Pinned view until one is let go.
+59. An open note that is not pinned keeps the place it was dragged to, and leaves the screen when it is closed.
+60. Opening a pinned note from a list brings the one on screen to the front and unfolds it: one note, one editor.
+61. Hide every note is kept on the device, not on the note: hiding them on the computer does not hide them on the phone. Under 1100px wide the control is in a note's own menu, with one tab on the edge to bring them back.
+62. Five at most is held twice: the screen says so and changes nothing, and the route answers 409, so two tabs cannot make six.
+63. A restore may carry `set { pinned, place }`, the two things Done and Delete took away, and nothing else.
+64. At 768px a fourth note with no place of its own overlaps the others by its body; every bar is still in reach.
+65. The layout audit had never looked at Stickies: it now walks every Stickies state (`AUDIT_ONLY=stickies`), a floating note and a phone's edge tab included. The stickies test opens More before it presses Deals, since Deals moved there.

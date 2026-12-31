@@ -43,7 +43,7 @@ import NewDocSheet from '../components/docs/NewDocSheet';
 import ClientPickSheet from '../components/docs/ClientPickSheet';
 import TaskComposer from '../components/TaskComposer';
 import TaskSheet from '../components/TaskSheet';
-import StickyComposer from '../components/StickyComposer';
+import StickyLayer from '../components/stickies/StickyLayer';
 import { addTask, normalizeChecklists } from '../shared/taskRules';
 import { checklistsPatch } from '../lib/taskWrite';
 import { moveTargets } from '../lib/formMove';
@@ -352,7 +352,7 @@ export default function AdminApp() {
   const onDocLog = useCallback((leadId, entry) => setCallLeads(ls => ls.map(l => (String(l._id) === String(leadId) ? { ...l, docLog: [...(l.docLog || []), { at: new Date().toISOString(), ...entry }].slice(-100) } : l))), []);
   const docsState = useDocs({ authed, onLog: onDocLog });
   /* Sticky notes (stickies job): Rob's private notes, one list at the shell like docs. stickiesApi is the one object every screen
-     reads and writes them through (the Stickies page, the record, the Calendar, Home); openSticky(init) opens the one composer,
+     reads and writes them through (the Stickies page, the record, the Calendar, Home); openSticky(init) opens a note,
      init { id } for a note, { leadId } or { leadId, meetingAt } to start one already attached. */
   const stickiesState = useStickies({ authed });
   const [stickyOpen, setStickyOpen] = useState(null);
@@ -948,7 +948,7 @@ export default function AdminApp() {
   return (
     <ToastProvider>
     <AppShell focusTask={newTask === 'compose'} activeNavId={activeNav.id} counts={counts} funnel={funnel} countsLoading={callLeadsLoading || forceLoading} leads={V.leads} leadsLoading={callLeadsLoading || forceLoading} onRefetchLeads={loadCallLeads}
-      leadsError={errors.leads} onRetryLeads={loadCallLeads} posts={V.posts} hasDetail={!!hasDetail} onGo={goNav} onOpenSendSheet={openSendSheet} drafts={drafts} draftsLoading={draftsLoading} onOpenLead={openLead} onOpenShowcase={openShowcase} onOpenPlanner={openPlanner} onOpenTasks={openTasks} onOpenPortalBuilder={openPortalBuilder} onOpenConcepts={openConcepts} onOpenQuote={openQuote} quotesApi={quotesApi} onGoPath={goPath} onOpenCompose={openCompose} docsApi={docsApi} stickiesApi={stickiesApi} overlay={stickyOpen ? <StickyComposer key={stickyOpen.n} api={stickiesApi} init={stickyOpen} leads={V.leads} /> : null} onOpenProjectNew={openProjectNew} onOpenListFill={openListFill} sets={V.sets} lists={V.lists} onOpenListPicker={openListPicker} listOps={listOps} onNewLead={newLead} onNewTask={(how) => setNewTask(how === 'compose' ? 'compose' : 'pick')} onNewClient={newClient} onNewOrder={newOrder} onCapture={openCapture} onLogout={logout} projectOps={projectOps} leadOps={leadOps} onPatchLead={patchCallLead} projects={projects} styles={uiStyles + shellStyles + aaStyles}>
+      leadsError={errors.leads} onRetryLeads={loadCallLeads} posts={V.posts} hasDetail={!!hasDetail} onGo={goNav} onOpenSendSheet={openSendSheet} drafts={drafts} draftsLoading={draftsLoading} onOpenLead={openLead} onOpenShowcase={openShowcase} onOpenPlanner={openPlanner} onOpenTasks={openTasks} onOpenPortalBuilder={openPortalBuilder} onOpenConcepts={openConcepts} onOpenQuote={openQuote} quotesApi={quotesApi} onGoPath={goPath} onOpenCompose={openCompose} docsApi={docsApi} stickiesApi={stickiesApi} overlay={<StickyLayer api={stickiesApi} leads={V.leads} />} onOpenProjectNew={openProjectNew} onOpenListFill={openListFill} sets={V.sets} lists={V.lists} onOpenListPicker={openListPicker} listOps={listOps} onNewLead={newLead} onNewTask={(how) => setNewTask(how === 'compose' ? 'compose' : 'pick')} onNewClient={newClient} onNewOrder={newOrder} onCapture={openCapture} onLogout={logout} projectOps={projectOps} leadOps={leadOps} onPatchLead={patchCallLead} projects={projects} styles={uiStyles + shellStyles + aaStyles}>
       {/* Section content: one boundary and one Suspense per screen, keyed so a new screen starts clean. */}
       <ErrorBoundary key={section} label={`the ${activeNav.label} screen`} reload>
       <Suspense fallback={<LogoSpinner tone="auto" layout="panel" />}>

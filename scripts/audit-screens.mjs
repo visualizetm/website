@@ -58,6 +58,16 @@ export const openStickyComposer = async (p, w) => {
   await p.waitForSelector('[data-sticky="composer"]', { timeout: 4000 }).catch(() => {});
   await p.mouse.move(0, 0);
 };
+/* A note written and kept on the screen: pinned from its own button, then (a phone) its sheet closed, which leaves the tab. */
+const pinSticky = async (p, w) => {
+  await p.waitForSelector('.sh-content [data-sticky-id], .sh-content .v-empty', { timeout: 8000 }).catch(() => {});
+  await openStickyComposer(p, w);
+  await p.locator('[data-sticky="composer"] textarea').fill('Call the printer').catch(() => {});
+  await click(p.locator('[data-sticky="composer"] [data-sticky="keep"]'));
+  if (w >= 768) await p.waitForSelector('[data-sticky="float"]', { timeout: 4000 }).catch(() => {});
+  else { await p.waitForTimeout(700); await click(p.locator('[data-sticky="composer"] [data-sticky="close"]')); await p.waitForSelector('[data-sticky="tab"]', { timeout: 4000 }).catch(() => {}); }
+  await p.mouse.move(0, 0);
+};
 /* A tab on a computer, a row button on a phone (Settings is a list of rows there). */
 export const tab = async (page, name) => { const t = page.getByRole('tab', { name: new RegExp('^' + name) }); if (await t.count()) return click(t, 3000); const b = page.locator('.sh-content').getByRole('button', { name: new RegExp('^' + name) }); if (await b.count()) return click(b, 3000); /* Less Clutter renamed some Settings rows (Integrations is Connections, Data is Import and export): their data-tab is the old id */ return click(page.locator(`.sh-content [data-tab="${name.toLowerCase().split(' ')[0]}"]`), 3000); };
 /* The record's sections (UI simplification, part A): a tab on a computer, a row button on a phone. */
@@ -673,6 +683,10 @@ export const SCREENS = [
   { id: 'sticky-composer', screen: 'Stickies', label: 'the composer from the page: the note, the colours, Attach', path: '/admin/stickies', region: stickyRegion, resource: 'stickies', static: true, detail: true, act: async (p, w) => { await p.waitForSelector('.sh-content [data-sticky-id], .sh-content .v-empty', { timeout: 8000 }).catch(() => {}); await openStickyComposer(p, w); } },
   { id: 'sticky-composer-record', screen: 'Stickies', label: "the composer from a record's Stickies section, attached to it", path: '/admin/leads/L8', region: stickyRegion, resource: 'leads', static: true, detail: true, act: async (p, w) => { await p.waitForSelector('.sh-content .rc-head, .sh-content .rc-row-btn, .sh-content [role="tab"]', { timeout: 8000 }).catch(() => {}); if (!(await p.locator('[data-sticky="add-record"]').count())) await openSection(p, w, 'Stickies'); await click(p.locator('[data-sticky="add-record"]')); await p.waitForSelector('[data-sticky="composer"]', { timeout: 4000 }).catch(() => {}); await p.mouse.move(0, 0); } },
   { id: 'sticky-attach', screen: 'Stickies', label: 'the Attach picker: None, the meetings ahead, clients and leads', path: '/admin/stickies', region: stickyRegion, resource: 'stickies', static: true, detail: true, act: async (p, w) => { await p.waitForSelector('.sh-content [data-sticky-id], .sh-content .v-empty', { timeout: 8000 }).catch(() => {}); await openStickyComposer(p, w); await click(p.locator('[data-sticky="attach"]')); await p.waitForSelector('[data-sticky="picker"]', { timeout: 4000 }).catch(() => {}); await p.mouse.move(0, 0); } },
+  /* A note kept on the screen (desktop job, part 6): on a computer it floats over the page it was pinned on, folded in the second state;
+     on a phone it is a tab on the edge. Pinned by hand here, so no other screen is audited with a note over it. */
+  { id: 'sticky-float', screen: 'Stickies', label: 'a pinned note: floating on a computer, a tab on the edge on a phone', path: '/admin/stickies', region: '[data-sticky-layer]', resource: 'stickies', static: true, detail: true, act: pinSticky },
+  { id: 'sticky-folded', screen: 'Stickies', label: 'a pinned note folded to its bar', path: '/admin/stickies', minWidth: 768, region: '[data-sticky-layer]', resource: 'stickies', static: true, detail: true, act: async (p, w) => { await pinSticky(p, w); await click(p.locator('[data-sticky="float"] [data-sticky="fold"]')); await p.mouse.move(0, 0); } },
   /* The sidebar is the Home list (Less Clutter): one list, no workspace switcher; the rail is the same rows as icons. */
   { id: 'side-groups', screen: 'Shell', label: 'sidebar, the five, Work, Money and More with its count', path: '/admin/invoices', minWidth: 768, resource: 'leads', static: true, act: async (p) => { await p.waitForSelector('.sh-side .sh-nav.is-active', { timeout: 6000 }).catch(() => {}); } },
   { id: 'side-more', screen: 'Shell', label: 'sidebar, More open', path: '/admin/invoices', minWidth: 768, resource: 'leads', static: true, prep: (p) => setLS(p, 'vz_side_groups', { more: true }), act: async (p) => { await p.waitForSelector('#sh-side-more .sh-nav', { timeout: 6000 }).catch(() => {}); } },

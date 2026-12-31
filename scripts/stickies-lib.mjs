@@ -14,9 +14,14 @@
  * client and outside door is read (the portal and the app door, Rob's previews of them, the planner, the showcase, concepts,
  * review, the caller's every view), every email template is rendered for that client, the reminders cron and the client push
  * sweep build their pushes, the export and the log are read, and neither the text nor a note's id may appear anywhere, nor may
- * any of those doors touch the stickies collection at all. */
+ * any of those doors touch the stickies collection at all.
+ *
+ * runScreen(root) is the browser side's half that needs no browser (desktop job, part 6), against root's own src/: where a note is
+ * (the free space, the edges, a window that shrinks, beside the others, five at most, a phone's tabs), and the wall in the source:
+ * no app but the admin reaches the notes by any import, one file mounts them, and paper never shows them. */
 import fs from 'fs';
 import path from 'path';
+import { registerHooks } from 'node:module';
 import { pathToFileURL } from 'url';
 import { clientSignIn } from './client-signin.mjs';
 import { seedPreviews, renderPreviews } from './email-preview.mjs';
@@ -156,6 +161,37 @@ export async function runStickies(apiSrc = path.join(repoRoot, 'api')) {
       check('id-cast', null, 'an id that is not an ObjectId (an operator, a word) is 400 on PATCH and DELETE and nothing changes', r._status === 400 && r2._status === 400 && r3._status === 400 && !_stores.stickies.some(s => s.text === 'all of them' || s.deletedAt));
     });
 
+    /* ── The screen: pinned is on it, five is the most, done and deleted let go ── */
+    await section('the screen', async () => {
+      seed();
+      const place = { x: 0.2, y: 0.3, folded: true };
+      const ids = [];
+      for (let i = 0; i < 5; i++) ids.push(String((await st('POST', { text: `n${i}`, pinned: true, place }))._json?.item?._id));
+      const six = await st('POST', { text: 'six', pinned: true });
+      const loose = String((await st('POST', { text: 'loose' }))._json?.item?._id);
+      const sixth = await st('PATCH', { id: loose, set: { pinned: true, place, text: 'changed' } });
+      check('pin-five', 'pin-five', `a sixth note on the screen is 409, on POST and on PATCH, and writes nothing (${six._status} ${sixth._status})`, six._status === 409 && sixth._status === 409 && !_stores.stickies.some(s => s.text === 'six') && S(loose).text === 'loose' && S(loose).pinned === false && !('place' in S(loose)));
+      const again = await st('PATCH', { id: ids[0], set: { pinned: true, place: { x: 0.4, y: 0.4, folded: false } } });
+      check('pin-again', null, 'a note already on the screen is not a sixth: it still moves', again._status === 200 && S(ids[0]).place.x === 0.4);
+      const d = await st('PATCH', { id: ids[1], set: { done: true } });
+      const both = await st('PATCH', { id: ids[2], set: { done: true, pinned: true } });
+      check('done-unpins', 'done-unpins', 'a note marked done lets go of the screen in the same write, whatever pinned says, and keeps its place', d._status === 200 && S(ids[1]).pinned === false && S(ids[1]).doneAt instanceof Date && JSON.stringify(S(ids[1]).place) === JSON.stringify(place) && d._json.set.pinned === false && both._status === 200 && S(ids[2]).pinned === false);
+      const back = await st('PATCH', { id: ids[1], set: { done: false, pinned: true, place } });
+      check('done-undo', null, 'its Undo is one write: open again, on the screen, in its place', back._status === 200 && S(ids[1]).pinned === true && S(ids[1]).doneAt === null && JSON.stringify(S(ids[1]).place) === JSON.stringify(place));
+      const del = await st('DELETE', { id: ids[3] });
+      check('delete-unpins', 'delete-unpins', 'a deleted note lets go of the screen and keeps its place', del._status === 200 && S(ids[3]).pinned === false && S(ids[3]).deletedAt instanceof Date && JSON.stringify(S(ids[3]).place) === JSON.stringify(place));
+      const un = await st('PATCH', { id: ids[3], set: { pinned: true, place: { x: 0.9, y: 0.1, folded: false }, text: 'rewritten', done: true } }, { a: 'restore' });
+      const r3 = S(ids[3]);
+      check('restore-place', 'restore-set', 'a restore puts it back on the screen in its place in one write, and takes nothing else from set', un._status === 200 && r3.deletedAt === null && r3.pinned === true && r3.place.x === 0.9 && r3.text === 'n3' && r3.doneAt === null);
+      await st('DELETE', { id: ids[3] });
+      const plain = await st('PATCH', { id: ids[3] }, { a: 'restore' });
+      check('restore-plain', null, 'a restore that says nothing about the screen brings the note back off it', plain._status === 200 && S(ids[3]).deletedAt === null && S(ids[3]).pinned === false);
+      await st('DELETE', { id: ids[3] });
+      for (const n of ['a', 'b']) await st('POST', { text: n, pinned: true });
+      const late = await st('PATCH', { id: ids[3], set: { pinned: true, place } }, { a: 'restore' });
+      check('restore-full', 'pin-five', 'a restore onto a full screen brings the note back, off it', late._status === 200 && S(ids[3]).deletedAt === null && S(ids[3]).pinned === false && _stores.stickies.filter(s => s.pinned).length === 5);
+    });
+
     /* ── leadId and meetingAt ───────────────────────────────────────────── */
     await section('the lead and the meeting', async () => {
       seed();
@@ -238,7 +274,7 @@ export async function runStickies(apiSrc = path.join(repoRoot, 'api')) {
       const removes = opsOn('stickies').filter(e => /^delete/.test(e.op));
       check('no-hard-delete', 'soft-delete', `nothing in the route removes a stickies document (deleteOne or deleteMany seen ${removes.length} times)`, removes.length === 0 && _stores.stickies.length === 3);
       const doneStamp = S(ids[0]) || {};
-      check('done', null, 'done true stamps doneAt and done false sets it back to null', doneStamp.doneAt === null && doneStamp.color === 'green' && doneStamp.pinned === true);
+      check('done', null, 'done true stamps doneAt and lets go of the screen; done false sets doneAt back to null and does not pin it again', doneStamp.doneAt === null && doneStamp.color === 'green' && doneStamp.pinned === false);
     });
 
     /* ── The views and filters ──────────────────────────────────────────── */
@@ -424,5 +460,116 @@ export async function runStickies(apiSrc = path.join(repoRoot, 'api')) {
   }
   const logLeak = printed.filter(l => l.includes(SECRET));
   check('wall-log-lines', 'wall-log', `wall: nothing printed while the checks ran carries a note's text (${printed.length} lines)`, logLeak.length === 0);
+  return out;
+}
+
+/* ---- On the screen (desktop job, part 6) ---- */
+/* src/ is written for the bundler, which adds the .js itself; give Node the same courtesy for relative imports. */
+let hooked = false;
+const hookImports = () => { if (hooked) return; hooked = true; registerHooks({ resolve(specifier, context, next) { try { return next(specifier, context); } catch (e) { if (e?.code === 'ERR_MODULE_NOT_FOUND' && /^\.\.?\//.test(specifier)) { try { return next(`${specifier}.js`, context); } catch { /* fall through to the first error */ } } throw e; } } }); };
+
+/* Every file an entry can load, now or later: static imports, re-exports and import(), followed through src/. */
+const EXT = ['', '.js', '.jsx', '.mjs', '/index.js', '/index.jsx'];
+function reachable(src, entry) {
+  const seen = new Set(); const todo = [entry];
+  const file = (p) => EXT.map(x => p + x).find(f => fs.existsSync(f) && fs.statSync(f).isFile());
+  while (todo.length) {
+    const f = file(todo.pop());
+    if (!f || seen.has(f)) continue;
+    seen.add(f);
+    if (!/\.m?jsx?$/.test(f)) continue;
+    for (const m of fs.readFileSync(f, 'utf8').matchAll(/(?:from\s*|import\s*\(\s*(?:\/\*[^*]*\*\/\s*)?|import\s+)['"](\.{1,2}\/[^'"]+)['"]/g)) todo.push(path.resolve(path.dirname(f), m[1].split('?')[0]));
+  }
+  return [...seen].map(f => path.relative(src, f));
+}
+const NOTE_FILES = /^(components\/stickies\/|components\/StickyComposer\.|components\/record\/StickiesSection\.|pages\/AdminStickies\.|lib\/useStickies\.|lib\/stickies\.)/;
+
+export async function runScreen(root = repoRoot) {
+  hookImports();
+  const out = [];
+  const check = (id, desc, pass) => out.push({ id, desc, pass: !!pass });
+  const src = path.join(root, 'src');
+  const L = await import(pathToFileURL(path.join(src, 'lib', 'stickies.js')).href);
+  const inside = (at, size, r) => at.x >= r.x && at.y >= r.y && at.x + size.w <= r.x + r.w && at.y + size.h <= r.y + r.h;
+  const meets = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+  const BIG = L.roomOf({ width: 1440, height: 900, top: 67 }); const SMALL = L.roomOf({ width: 1024, height: 640, top: 67 });
+  const SIZES = [[1720, 1000], [1440, 900], [1280, 800], [1024, 768], [768, 1024], [768, 430]];
+
+  /* The free space: the window under the top bar, less the note's own size. */
+  check('room', 'the room is the window under the top bar with a margin on every side', BIG.x === 12 && BIG.y === 79 && BIG.w === 1416 && BIG.h === 809);
+  const size = L.noteSize(BIG);
+  const corner = L.placeToPx({ x: 1, y: 1 }, size, BIG); const start = L.placeToPx({ x: 0, y: 0 }, size, BIG);
+  check('corner', '1, 1 is the bottom right corner and 0, 0 the top left under the bar, whole', corner.x + size.w === 1428 && corner.y + size.h === 888 && start.x === 12 && start.y === 79);
+  const spots = [0, 0.13, 0.5, 0.87, 1]; let round = true; let whole = true;
+  for (const [width, height] of SIZES) for (const folded of [false, true]) for (const x of spots) for (const y of spots) {
+    const r = L.roomOf({ width, height, top: 67 }); const z = L.noteSize(r, { folded }); const at = L.placeToPx({ x, y }, z, r);
+    if (!inside(at, z, r)) whole = false;
+    const back = L.placeToPx(L.pxToPlace(at, z, r, folded), z, r);
+    if (Math.abs(back.x - at.x) > 1 || Math.abs(back.y - at.y) > 1) round = false;
+  }
+  check('inside', 'at every size of window, open or folded, a note is whole inside and never under the top bar', whole);
+  check('round-trip', 'a place written from where a note is puts it back within a pixel', round);
+  const out1 = L.clampPx({ x: -400, y: -900 }, size, BIG); const out2 = L.clampPx({ x: 9000, y: 9000 }, size, BIG);
+  check('edges', 'a drag past any edge stops at it, with the whole note showing', out1.x === BIG.x && out1.y === BIG.y && inside(out2, size, BIG) && out2.x === corner.x && out2.y === corner.y);
+  const shrunk = L.placeToPx({ x: 0.9, y: 0.9 }, L.noteSize(SMALL), SMALL);
+  check('shrink', 'a window made smaller brings a note back inside, and its place is still what was saved', inside(shrunk, L.noteSize(SMALL), SMALL) && JSON.stringify(L.placeToPx({ x: 0.9, y: 0.9 }, size, BIG)) !== JSON.stringify(shrunk));
+  const tiny = L.roomOf({ width: 280, height: 240, top: 67 }); const tz = L.noteSize(tiny);
+  check('tiny', 'a window smaller than a note gives it the whole room and no more', tz.w === tiny.w && tz.h === tiny.h && inside(L.placeToPx({ x: 0.5, y: 0.5 }, tz, tiny), tz, tiny));
+  const bad = [null, undefined, 'x', 5, {}, { x: 0.5 }, { x: '0.5', y: 0.5 }, { x: -0.1, y: 0.5 }, { x: 0.5, y: 1.1 }, { x: NaN, y: 0 }, { x: Infinity, y: 0 }];
+  check('bad-place', 'a bad place is the corner, never off the screen', bad.every(b => { const p = L.cleanPlace(b); return p.x === 1 && p.y === 1 && p.folded === false; }) && L.cleanPlace({ x: 9, y: 9, folded: true }).folded === true);
+  /* A fold keeps the bar where it is. */
+  const mid = L.placeToPx({ x: 0.4, y: 0.5 }, size, BIG); const fz = L.noteSize(BIG, { folded: true });
+  const folded = L.placeToPx(L.pxToPlace(mid, fz, BIG, true), fz, BIG);
+  check('fold-stays', 'a note folded keeps its bar where it was', Math.abs(folded.x - mid.x) <= 1 && Math.abs(folded.y - mid.y) <= 1 && fz.h === L.NOTE_BAR);
+
+  /* Beside the others. */
+  let apart = true; let over = true;
+  for (const [width, height] of [[1720, 1000], [1440, 900]]) {
+    const r = L.roomOf({ width, height, top: 67 }); const z = L.noteSize(r); const got = [];
+    for (let i = 0; i < 5; i++) { const at = L.besidePx(got, z, r, 248); if (!inside(at, z, r) || got.some(o => meets({ ...at, ...z }, o))) apart = false; if (i < 3 && at.x < 248) over = false; got.push({ ...at, ...z }); }
+  }
+  check('beside', 'five notes open side by side at 1440 and 1720, none on another, the sidebar left alone while the page has room', apart && over);
+  const full = L.roomOf({ width: 768, height: 430, top: 67 }); const crowd = []; const seen = new Set();
+  for (let i = 0; i < 4; i++) { const z = L.noteSize(full); const at = L.besidePx(crowd, z, full, 68); seen.add(`${at.x},${at.y}`); crowd.push({ ...at, ...z }); }
+  check('beside-full', 'with no room left a new note steps off the corner, never exactly on top of another', seen.size === 4);
+
+  /* Which notes, and how many. */
+  const at = (i) => new Date(Date.UTC(2026, 11, 1, 12, i)).toISOString();
+  const many = Array.from({ length: 7 }, (_, i) => ({ _id: `n${i}`, pinned: true, createdAt: at(i), updatedAt: at(60 - i) }));
+  check('five', 'five at most are on the screen, the oldest first, an edit never moving them', L.pinnedOf(many).map(s => s._id).join() === 'n0,n1,n2,n3,n4');
+  check('on-screen', 'a done, a deleted and an unpinned note are not on the screen', L.pinnedOf([{ _id: 'a', pinned: true, doneAt: at(1) }, { _id: 'b', pinned: true, deletedAt: at(1) }, { _id: 'c' }, { _id: 'd', pinned: true }]).map(s => s._id).join() === 'd');
+  check('sixth', 'a sixth has no room, one already there has, four leave room for one', !L.roomForPin(many.slice(0, 5), 'zz') && !L.roomForPin(many.slice(0, 5)) && L.roomForPin(many.slice(0, 5), 'n2') && L.roomForPin(many.slice(0, 4)));
+
+  /* A phone's tabs. */
+  const phone = L.roomOf({ width: 390, height: 844, top: 0, bottom: 768, margin: 8 });
+  const tabs = (places, r = phone) => L.tabSlots(places.map((place, i) => ({ id: `t${i}`, place })), r);
+  const one = tabs([{ x: 0.49, y: 0 }, { x: 0.5, y: 1 }]);
+  check('tab-side', 'a tab is on the left under a half and on the right from it, its height from the top of the room to above the bar', one.t0.side === 'left' && one.t0.top === phone.y && one.t1.side === 'right' && one.t1.top + L.TAB_H === phone.y + phone.h);
+  const stacks = [Array(5).fill({ x: 1, y: 1 }), Array(5).fill({ x: 1, y: 0 }), Array(5).fill({ x: 0, y: 0.5 }), [0.5, 0.51, 0.52, 0.9, 1].map(y => ({ x: 1, y }))];
+  const okStack = (places) => { const tops = Object.values(tabs(places)).map(t => t.top).sort((a, b) => a - b); return tops[0] >= phone.y && tops[4] + L.TAB_H <= phone.y + phone.h && tops.every((t, i) => !i || t - tops[i - 1] >= L.TAB_H); };
+  check('tab-stack', 'five tabs in one place spread out, never over each other or the bar', stacks.every(okStack));
+  const moved = L.tabPlace({ x: 0.3, y: 0.2, folded: true }, 'left', phone.y + 100, phone); const across = L.tabPlace({ x: 0.3, y: 0.2 }, 'right', phone.y, phone);
+  check('tab-place', 'a tab moved up its own side keeps the note\'s x and its fold, moved across it takes the other side', moved.x === 0.3 && moved.folded === true && tabs([moved]).t0.top === phone.y + 100 && across.x === 1 && across.y === 0);
+
+  /* ---- The wall in the source ---- */
+  const app = fs.readFileSync(path.join(src, 'App.jsx'), 'utf8');
+  const entries = [...app.matchAll(/import\(\s*['"]\.\/([^'"]+)['"]\s*\)/g)].map(m => m[1]);
+  const OUTSIDE = [['wall-reach-preview', 'Rob\'s previews', /^clientapp\/Preview$/], ['wall-reach-client', 'the client\'s app', /^clientapp\/ClientApp$/], ['wall-reach-concepts', 'the concepts page and its Present mode', /^pages\/Concepts$/], ['wall-reach-room', 'Billy\'s Call Room', /^room\/RoomApp$/]];
+  const notesIn = (list) => [...new Set(list.flatMap(e => reachable(src, path.join(src, e)).filter(f => NOTE_FILES.test(f)).map(f => `${e} reaches ${f}`)))];
+  for (const [id, who, re] of OUTSIDE) { const mine = entries.filter(e => re.test(e)); const hit = notesIn(mine); check(id, `wall: ${who} can load no file of the notes${hit.length ? ` (${hit[0]})` : ''}`, mine.length === 1 && !hit.length); }
+  const pub = entries.filter(e => e !== 'pages/AdminApp' && !OUTSIDE.some(([, , re]) => re.test(e)));
+  const main = fs.readFileSync(path.join(src, 'main.jsx'), 'utf8');
+  const always = [...`${app}\n${main}`.matchAll(/^import .* from '\.\/([^']+)'/gm)].map(m => m[1]).filter(e => e !== 'App'); // what every host loads before it knows which app it is
+  const pubHit = notesIn([...pub, ...always]);
+  check('wall-reach-public', `wall: no public page, planner, review link or shared part of the site can (${pub.length} pages${pubHit.length ? `; ${pubHit[0]}` : ''})`, pub.length >= 12 && !pubHit.length);
+  check('wall-reach-admin', 'the admin does reach them, so the check above is looking', notesIn(['pages/AdminApp']).some(f => /StickyLayer/.test(f)));
+  const all = []; const walk = (d) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const f = path.join(d, e.name); if (e.isDirectory()) walk(f); else if (/\.jsx?$/.test(e.name)) all.push(f); } }; walk(src);
+  const mounts = all.filter(f => /<StickyLayer[\s/>]/.test(fs.readFileSync(f, 'utf8'))).map(f => path.relative(src, f));
+  const sheets = all.filter(f => /<StickyComposer[\s/>]/.test(fs.readFileSync(f, 'utf8'))).map(f => path.relative(src, f));
+  check('wall-mount', `wall: one file mounts the notes, AdminApp, and one mounts the sheet, the layer (${mounts.join()}; ${sheets.join()})`, mounts.join() === 'pages/AdminApp.jsx' && sheets.join() === path.join('components', 'stickies', 'StickyLayer.jsx'));
+  const { stickyStyles } = await import(pathToFileURL(path.join(src, 'components', 'stickies', 'stickies.styles.js')).href);
+  check('wall-print', 'wall: paper never shows a note (the print rule)', /@media print \{ \.skl \{ display: none !important; \} \}/.test(stickyStyles));
+  const layerCss = /\.skl \{([^}]*)\}/.exec(stickyStyles)?.[1] || '';
+  check('under', 'the layer takes no pointer and sits under every sheet, dialog, menu and toast by the tokens', /pointer-events: none/.test(layerCss) && /z-index: calc\(var\(--v-z-sheet\) - 1\)/.test(layerCss));
   return out;
 }

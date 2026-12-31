@@ -630,8 +630,9 @@ export function docsHandler(store, method, query, body) {
 }
 /* Sticky notes (stickies job): Rob's private notes over the route in miniature (api/_routes/stickies.js), one store per page.
  * The seed: one note on L8's meeting today (BOOKED_EXTRA's 16:30, the instant the route and src/lib/stickies.js compute in New
- * York), one loose note, one pinned loose note, and one done note (in the Stickies page's Filter sheet). Pinned 1, Attached 1,
- * Loose 2. */
+ * York), two loose notes, and one done note (in the Stickies page's Filter sheet). Pinned 0, Attached 1, Loose 2. A pinned note is on
+ * the screen of every page (desktop job, part 6), so none is in the seed every audit reads: STICKIES_ON is the seed with two there, one
+ * open and one folded, and a state or a test that wants them asks for it (opts.stickies). */
 const NY_PARTS = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' });
 /** A lead's meeting start as the ISO instant a sticky on it carries (its date and time in New York, 09:00 with no time), '' without a date. */
 export function stickyMeetingAt(meeting) {
@@ -656,11 +657,14 @@ export const STICKIES = () => {
   return [
     note('5f00000000000000000057a1', 'Ask about the Staples ZIP before the call', { leadId: STICKY_LEAD, meetingAt: stickyMeetingAt(leads[8].meeting), updatedAt: at(20) }),
     note('5f00000000000000000057a2', 'Printer callback (302) 555-0199', { color: 'blue', updatedAt: at(40) }),
-    note('5f00000000000000000057a3', 'Order more business cards', { color: 'pink', pinned: true, updatedAt: at(90) }),
+    note('5f00000000000000000057a3', 'Order more business cards', { color: 'pink', updatedAt: at(90) }),
     note('5f00000000000000000057a4', 'Old thought, done with', { color: 'gray', doneAt: at(120), updatedAt: at(120) }),
   ];
 };
+export const STICKIES_ON = () => STICKIES().map((s, i) => (i === 1 ? { ...s, pinned: true, place: { x: 0.86, y: 0.35, folded: true } } : i === 2 ? { ...s, pinned: true, place: { x: 1, y: 1, folded: false } } : s));
 export const stickiesStore = (seed = STICKIES()) => JSON.parse(JSON.stringify(seed));
+/** The route's rule for a place: x and y from 0 to 1, else the corner; folded only when it is true. */
+export const stickyPlace = (v) => { const ok = (n) => typeof n === 'number' && n >= 0 && n <= 1; const r = (n) => Math.round(n * 1e4) / 1e4; return { ...(v && ok(v.x) && ok(v.y) ? { x: r(v.x), y: r(v.y) } : { x: 1, y: 1 }), folded: v?.folded === true }; };
 const STICKY_COLOR_IDS = ['yellow', 'pink', 'blue', 'green', 'gray'];
 /** The route in miniature: { status, body } for one request against one store (views, lead and meeting filters, POST, PATCH,
  *  PATCH ?a=restore, the soft DELETE). */
@@ -672,7 +676,9 @@ export function stickiesHandler(store, method, query = {}, body = {}) {
     if ('text' in b) out.text = clean(b.text);
     if ('color' in b) out.color = STICKY_COLOR_IDS.includes(b.color) ? b.color : 'yellow';
     if ('pinned' in b) out.pinned = b.pinned === true;
+    if ('place' in b) out.place = stickyPlace(b.place);
     if ('done' in b) out.doneAt = b.done === true ? now : null;
+    if (b.done === true) out.pinned = false;
     if ('leadId' in b) out.leadId = b.leadId ? String(b.leadId) : null;
     if ('meetingAt' in b) out.meetingAt = b.meetingAt ? new Date(b.meetingAt).toISOString() : null;
     if ('leadId' in out && !('meetingAt' in out)) out.meetingAt = null;
@@ -688,24 +694,27 @@ export function stickiesHandler(store, method, query = {}, body = {}) {
     if (query.meeting) items = items.filter(s => s.meetingAt && Date.parse(s.meetingAt) === Date.parse(query.meeting));
     return { status: 200, body: { items: [...items].sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt))) } };
   }
+  const full = (but) => store.filter(s => s.pinned && !s.doneAt && !s.deletedAt && s._id !== but).length >= 5;
   if (method === 'POST') {
     const out = pick(body);
-    const item = { _id: `5f0000000000000000005${String(store.length + 100).padStart(3, '0')}`, text: out.text || '', color: out.color || 'yellow', leadId: out.leadId || null, meetingAt: out.meetingAt || null, pinned: !!out.pinned, doneAt: out.doneAt || null, deletedAt: null, createdAt: now, updatedAt: now };
+    if (out.pinned && full()) return { status: 409, body: { error: 'five is the most on screen' } };
+    const item = { _id: `5f0000000000000000005${String(store.length + 100).padStart(3, '0')}`, text: out.text || '', color: out.color || 'yellow', leadId: out.leadId || null, meetingAt: out.meetingAt || null, pinned: !!out.pinned, ...(out.place ? { place: out.place } : {}), doneAt: out.doneAt || null, deletedAt: null, createdAt: now, updatedAt: now };
     store.push(item);
     return { status: 200, body: { ok: true, item } };
   }
   const s = store.find(x => x._id === body.id);
   if (method === 'PATCH') {
-    if (query.a === 'restore') { if (!s || !s.deletedAt) return { status: 404, body: { error: 'not found' } }; s.deletedAt = null; s.updatedAt = now; return { status: 200, body: { ok: true } }; }
+    if (query.a === 'restore') { if (!s || !s.deletedAt) return { status: 404, body: { error: 'not found' } }; if (body.set?.place) s.place = stickyPlace(body.set.place); if (body.set?.pinned === true && !full(s._id)) s.pinned = true; s.deletedAt = null; s.updatedAt = now; return { status: 200, body: { ok: true } }; }
     if (!s || s.deletedAt) return { status: 404, body: { error: 'not found' } };
     const set = pick(body.set || {});
     if (!Object.keys(set).length) return { status: 400, body: { error: 'nothing to update' } };
+    if (set.pinned && !s.pinned && full(s._id)) return { status: 409, body: { error: 'five is the most on screen' } };
     Object.assign(s, set, { updatedAt: now });
     return { status: 200, body: { ok: true, set: { ...set, updatedAt: now } } };
   }
   if (method === 'DELETE') {
     if (!s || s.deletedAt) return { status: 404, body: { error: 'not found' } };
-    s.deletedAt = now; s.updatedAt = now;
+    s.deletedAt = now; s.pinned = false; s.updatedAt = now;
     return { status: 200, body: { ok: true } };
   }
   return { status: 405, body: { error: 'method not allowed' } };

@@ -2,7 +2,7 @@ import { apiFetch } from '../shared/api';
 import { toMs } from '../shared/dates';
 
 /* Sticky notes (stickies job): the client side's pure logic and its API calls. A sticky is Rob's alone: this file is read by
- * admin screens only (the Stickies page, the composer, the record, the Calendar and Home), never by src/clientapp, src/room
+ * admin screens only (the Stickies page, the notes on the screen, the record, the Calendar and Home), never by src/clientapp, src/room
  * or anything a client opens. The route is api/_routes/stickies.js; useStickies.js keeps the one list every screen reads. */
 const URL = '/api/admin/stickies';
 export const STICKY_COLORS = ['yellow', 'pink', 'blue', 'green', 'gray'];
@@ -94,9 +94,91 @@ export function matchSticky(s, q, lead) {
 /** "1 sticky", "3 stickies". */
 export const stickyCount = (n) => `${n} ${n === 1 ? 'sticky' : 'stickies'}`;
 
+/* ---- On the screen (desktop job, part 6): where a pinned note floats ----
+ * Pinned is one thing: the note is on the screen of every admin page until Rob takes it off. `place` { x, y, folded } is where, x and
+ * y from 0 to 1 of the free space (the room under the top bar, less the note's own size), so a place fits any window. Everything here
+ * is pure: rooms, rects and points are plain numbers in px, and stickies-test holds each rule. */
+export const MAX_PINNED = 5;
+/** A floating note's sizes in px: open, folded to its bar, and taller while it shows the Attach picker. */
+export const NOTE_W = 300; export const NOTE_H = 300; export const NOTE_BAR = 44; export const NOTE_PICK_H = 460;
+export const NOTE_GAP = 12;
+/** A phone's edge tab: the target is 44 by 48, the coloured part of it is narrower. */
+export const TAB_W = 44; export const TAB_H = 48; export const TAB_GAP = 4;
+
+const unit = (n) => typeof n === 'number' && n >= 0 && n <= 1;
+const four = (n) => Math.round(Math.min(1, Math.max(0, n)) * 1e4) / 1e4;
+/** The route's own rule for a place: both numbers from 0 to 1, else the corner. */
+export function cleanPlace(v) {
+  const at = v && unit(v.x) && unit(v.y) ? { x: v.x, y: v.y } : { x: 1, y: 1 };
+  return { ...at, folded: v?.folded === true };
+}
+/** The notes on the screen: pinned, not done, the oldest first (an edit never reorders them), five at most. */
+export const pinnedOf = (list) => (list || []).filter(s => s?.pinned && !isDone(s) && !s.deletedAt)
+  .sort((a, b) => toMs(a.createdAt) - toMs(b.createdAt) || String(a._id).localeCompare(String(b._id))).slice(0, MAX_PINNED);
+/** May this note go on the screen as well (one already there may)? */
+export const roomForPin = (list, id = null) => { const on = pinnedOf(list); return on.some(s => String(s._id) === String(id)) || on.length < MAX_PINNED; };
+
+/** The room notes float in: the window under the top bar, less a margin on every side. */
+export const roomOf = ({ width, height, top = 0, bottom = height, margin = NOTE_GAP }) => ({ x: margin, y: top + margin, w: Math.max(0, width - margin * 2), h: Math.max(0, bottom - top - margin * 2) });
+/** A note's size, never more than the room. */
+export const noteSize = (room, { folded = false, picking = false } = {}) => ({ w: Math.min(NOTE_W, room.w), h: folded ? NOTE_BAR : Math.min(picking ? NOTE_PICK_H : NOTE_H, room.h) });
+/** A top left corner moved the least it takes for the whole note to be in the room. */
+export const clampPx = (at, size, room) => ({
+  x: Math.min(Math.max(at.x, room.x), room.x + Math.max(0, room.w - size.w)),
+  y: Math.min(Math.max(at.y, room.y), room.y + Math.max(0, room.h - size.h)),
+});
+/** A place as the note's top left corner in this room. */
+export function placeToPx(place, size, room) {
+  const p = cleanPlace(place);
+  return clampPx({ x: Math.round(room.x + p.x * Math.max(0, room.w - size.w)), y: Math.round(room.y + p.y * Math.max(0, room.h - size.h)) }, size, room);
+}
+/** The place that puts a note's top left corner at `at`: with no free space it is the corner's own 1. */
+export function pxToPlace(at, size, room, folded = false) {
+  const p = clampPx(at, size, room);
+  const fw = room.w - size.w; const fh = room.h - size.h;
+  return { x: fw > 0 ? four((p.x - room.x) / fw) : 1, y: fh > 0 ? four((p.y - room.y) / fh) : 1, folded: !!folded };
+}
+const meets = (a, b, gap) => a.x < b.x + b.w + gap && b.x < a.x + a.w + gap && a.y < b.y + b.h + gap && b.y < a.y + a.h + gap;
+/** Where a new note opens: the bottom right corner, else beside the notes already there, moving left along the bottom and then up,
+ *  over the page first and over the sidebar (anything left of `minX`) only when the page has no room; stepped off the corner when
+ *  nothing is free, so it is never exactly on top of another. */
+export function besidePx(others, size, room, minX = 0) {
+  const right = room.x + Math.max(0, room.w - size.w); const low = room.y + Math.max(0, room.h - size.h);
+  const free = (x, y) => !others.some(o => meets({ x, y, w: size.w, h: size.h }, o, NOTE_GAP));
+  /* Every spot worth trying is the corner's own line or one that touches another note. */
+  const xs = [...new Set([right, ...others.map(o => o.x - NOTE_GAP - size.w)])].filter(x => x >= room.x && x <= right).sort((a, b) => b - a);
+  const ys = [...new Set([low, ...others.map(o => o.y - NOTE_GAP - size.h)])].filter(y => y >= room.y && y <= low).sort((a, b) => b - a);
+  for (const from of [Math.max(room.x, minX), room.x]) for (const y of ys) for (const x of xs) if (x >= from && free(x, y)) return { x, y };
+  const n = others.length;
+  return clampPx({ x: right - n * 28, y: low - n * 28 }, size, room);
+}
+
+/** Which edge of a phone a note's tab is on. */
+export const sideOf = (place) => (cleanPlace(place).x < 0.5 ? 'left' : 'right');
+/** Every tab's side and top in px: where its place says, moved the least it takes for no two to overlap and all to be in the room.
+ *  `notes` are { id, place }; a room too short for them all shares it out evenly. */
+export function tabSlots(notes, room) {
+  const out = {};
+  for (const side of ['left', 'right']) {
+    const col = notes.map((n, i) => ({ id: n.id, i, y: cleanPlace(n.place).y })).filter((n) => sideOf(notes[n.i].place) === side).sort((a, b) => a.y - b.y || a.i - b.i);
+    const step = col.length > 1 ? Math.min(TAB_H + TAB_GAP, Math.max(0, room.h - TAB_H) / (col.length - 1)) : 0;
+    const last = room.y + Math.max(0, room.h - TAB_H);
+    const tops = col.map(n => Math.round(room.y + n.y * Math.max(0, room.h - TAB_H)));
+    for (let i = 1; i < tops.length; i++) tops[i] = Math.max(tops[i], tops[i - 1] + step);
+    for (let i = tops.length - 1; i >= 0; i--) tops[i] = Math.min(tops[i], last - (tops.length - 1 - i) * step);
+    col.forEach((n, i) => { out[n.id] = { side, top: tops[i] }; });
+  }
+  return out;
+}
+/** The place a tab dropped at `top` on `side` has. On the same side x stays, so a phone never moves a note across a computer's screen. */
+export const tabPlace = (place, side, top, room) => {
+  const was = cleanPlace(place); const free = room.h - TAB_H;
+  return { x: sideOf(was) === side ? was.x : side === 'left' ? 0 : 1, y: free > 0 ? four((top - room.y) / free) : 1, folded: was.folded };
+};
+
 /* ---- The API (only useStickies.js calls these) ---- */
 export const fetchStickies = (view = 'all') => apiFetch(`${URL}?view=${encodeURIComponent(view)}`, { fresh: true });
 export const createSticky = (note) => apiFetch(URL, { method: 'POST', body: note });
 export const patchSticky = (id, set) => apiFetch(URL, { method: 'PATCH', body: { id, set } });
 export const removeSticky = (id) => apiFetch(URL, { method: 'DELETE', body: { id } });
-export const restoreSticky = (id) => apiFetch(`${URL}?a=restore`, { method: 'PATCH', body: { id } });
+export const restoreSticky = (id, set) => apiFetch(`${URL}?a=restore`, { method: 'PATCH', body: { id, ...(set ? { set } : {}) } });
