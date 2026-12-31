@@ -81,14 +81,14 @@ if (doing('hello')) {
   ok((await d.see()).wel === null, 'a device that keeps nothing has no welcome: it has no name to say');
   reset(); await d.go('/'); await page.waitForFunction(() => window.__see.gone, null, { timeout: 5000 }).catch(() => {});
   let s = await d.see();
-  ok(s.wel !== null && /Good evening, Damian/.test(s.words) && /5 things need you\./.test(s.words), 'the welcome says the hello and what needs them', s.words);
+  ok(s.wel !== null && /Good evening, Damian/.test(s.words) && /6 things need you\./.test(s.words), 'the welcome says the hello and what needs them', s.words);
   ok(s.up !== null && s.up - s.wel >= 690, 'a fast read never takes it away before 700ms', s);
   ok(s.gone !== null && s.gone - s.wel <= 1800, 'and it is gone by itself', s);
   /* Held still at each width: every word of it on the screen, none of it under the edge. */
   for (const w of [320, 390, 768, 1280]) {
     await d.forget(); reset(); await page.setViewportSize({ width: w, height: 844 }); await d.go('/', { waitUntil: 'commit' });
     const held = await page.evaluate(async () => { for (let i = 0; i < 80; i++) { const a = document.getAnimations().find(x => x.animationName === 'vz-up'); if (a) { a.pause(); break; } await new Promise(r => setTimeout(r, 16)); } await new Promise(r => setTimeout(r, 900)); const el = document.querySelector('.vz-wel'); const r = el.getBoundingClientRect(); const out = [...el.querySelectorAll('*')].filter(e => { const b = e.getBoundingClientRect(); return b.width && (b.left < 0 || b.right > innerWidth || b.bottom > innerHeight || e.scrollWidth > e.clientWidth + 1 && e.clientWidth); }).map(e => e.className || e.tagName); return { full: r.top === 0 && r.width === innerWidth && r.height === innerHeight, words: el.innerText, out }; });
-    ok(held.full && /Good evening, Damian/.test(held.words) && /5 things need you/.test(held.words) && !held.out.length, `at ${w} the welcome fills the screen and its words fit`, held);
+    ok(held.full && /Good evening, Damian/.test(held.words) && /6 things need you/.test(held.words) && !held.out.length, `at ${w} the welcome fills the screen and its words fit`, held);
   }
   await page.setViewportSize({ width: 390, height: 844 }); await d.forget(); reset(); await d.go('/'); await home(d);
   ok(await page.getByRole('heading', { name: 'Good evening, Damian' }).count() === 1 && await page.locator('.vz-wel').getAttribute('aria-hidden') === 'true', 'the hello is heard once');

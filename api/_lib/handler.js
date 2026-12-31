@@ -20,6 +20,8 @@
  * accepts the admin cookie and an admin route never accepts the caller's,
  * and a role this wrapper does not know is treated as admin.
  */
+import { promisify } from 'node:util';
+import { gzip } from 'node:zlib';
 import { requireAdmin, requireCaller } from './auth.js';
 
 export function route(handler, { methods = ['GET'], admin = true, role = admin ? 'admin' : 'public', maxBody = 512 * 1024 } = {}) {
@@ -38,6 +40,24 @@ export function route(handler, { methods = ['GET'], admin = true, role = admin ?
       return undefined;
     }
   };
+}
+
+const zip = promisify(gzip);
+/** Whether the caller takes gzip: named in Accept-Encoding and not turned off with q=0. */
+export const takesGzip = (req) => String(req.headers?.['accept-encoding'] || '').split(',').some(part => {
+  const [name, ...rest] = part.trim().toLowerCase().split(';').map(s => s.trim());
+  return name === 'gzip' && !rest.some(r => /^q=0(\.0*)?$/.test(r));
+});
+/** A long JSON answer, gzipped when the caller takes it: Vercel refuses a function's answer over 4.5MB, and what it counts is what is sent.
+ *  The JSON is the same either way. Answers the bytes sent, for a log line that says a size and never what is in it. */
+export async function sendJson(req, res, status, body) {
+  res.setHeader('Vary', 'Accept-Encoding');
+  if (!takesGzip(req)) { res.status(status).json(body); return 0; }
+  const out = await zip(JSON.stringify(body));
+  res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  res.setHeader('Content-Encoding', 'gzip');
+  res.status(status).send(out);
+  return out.length;
 }
 
 /** Client IP behind Vercel: the first X-Forwarded-For entry, else the socket. */

@@ -10,6 +10,7 @@ import { portalBuilder } from '../_lib/portalAccount.js';
 import { sanitizeTemplates } from '../_lib/portalBlocks.js';
 import { sessionSecret } from '../_lib/config.js';
 import { getDb } from '../_lib/mongo.js';
+import { sendJson } from '../_lib/handler.js';
 import { safeUrl } from '../_lib/url.js';
 import { QUOTE_STATUS_IDS } from '../_lib/quoteLines.js';
 import { sanitizeNextAction, nextActionFor, resolveNextAction } from '../_lib/nextAction.js';
@@ -515,6 +516,16 @@ function sanitize(b) {
   };
 }
 
+/* Every record the CRM opens with: whoever I work with first (client, won, deal, booked), so no number of imported leads can push
+ * one out, then the rest newest first, LEADS_MAX in all. */
+const LEADS_MAX = 2000;
+const WORK_STAGES = ['client', 'won', 'deal', 'booked'];
+async function everyLead(col) {
+  const read = (stage, max) => (max > 0 ? col.find({ deleted: { $ne: true }, stage }).sort({ createdAt: -1 }).limit(max).toArray() : []);
+  const [first, rest] = await Promise.all([read({ $in: WORK_STAGES }, LEADS_MAX), read({ $nin: WORK_STAGES }, LEADS_MAX)]);
+  return [...first, ...rest].slice(0, LEADS_MAX);
+}
+
 export async function handler(req, res) {
   const db = await getDb();
   const col = db.collection('call_leads');
@@ -534,8 +545,10 @@ export async function handler(req, res) {
       return res.status(200).json({ items: items.map(withoutCode) });
     }
     /* The client app: a client's code leaves only as its status (set, when, the lock), never the hash or the salt. */
-    const items = await col.find({ deleted: { $ne: true } }).sort({ createdAt: -1 }).limit(500).toArray();
-    return res.status(200).json({ items: items.map(withoutCode) });
+    const items = await everyLead(col);
+    const sent = await sendJson(req, res, 200, { items: items.map(withoutCode) });
+    console.log(`[call-leads] ${items.length} records, ${sent ? `${Math.round(sent / 1024)} KB gzipped` : 'not gzipped'}`); // a size, never what is in it
+    return undefined;
   }
 
   if (req.method === 'POST') {

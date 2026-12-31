@@ -14,3 +14,10 @@ Every call made without asking, newest last. The job is docs/DESKTOP-PROMPT.md, 
 8. The post to put up today is there for every client with a planner, whether or not Rob runs their social: the field for that comes in part 3, and nothing in the prompt ties the two.
 9. The small row for their own tasks shows only while something is open, under the way to the rest. With nothing waiting at all the older row (decision 20 of the portal job) stays as it was. Not on All businesses, whose lists live in each business, and not where Rob's own layout already has the list.
 10. The approved portal pictures (scripts/portal-match.mjs) do not have these five changes, so that script names them as differences on purpose. It is not in this job's checks.
+
+## Part 2
+
+11. Two reads, not one sorted read: whoever I work with (client, won, deal, booked) and everyone else, each newest first. A sort by stage inside MongoDB would need a computed field on every record for the same answer.
+12. The gzip is `sendJson` in api/_lib/handler.js, used by this one answer. The other lists are small, and Vercel compresses what it caches or serves from its edge, not what counts against a function's 4.5 MB.
+13. The test's records are shaped like the live ones, measured by size and count only (nothing was read): about 8.6 KB each, most of it the call script that nearly nine neighbours in ten share word for word. Records with nothing in common would not fit 1,200 under 2 MB, and are not what the CRM holds.
+14. The live size is a log line on the function ("n records, n KB gzipped"), so it is read from Vercel's logs after Rob opens the CRM, without signing in as him.
