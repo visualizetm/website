@@ -23,7 +23,8 @@ export const INVOICE_CHIPS = [
   { id: 'paid30', label: 'Paid 30 days' },
   { id: 'plans', label: 'Plans' },
 ];
-export const CHIP_IDS = INVOICE_CHIPS.map(c => c.id);
+/* all: a computer's bar with no box on (desktop job): everything owed, then what was paid in the last 30 days. */
+export const CHIP_IDS = [...INVOICE_CHIPS.map(c => c.id), 'all'];
 
 /** Days past the due day (0 when not late). */
 export const daysLate = (inv, now = Date.now()) => { const due = dayMs(inv?.dueAt); return Number.isNaN(due) ? 0 : Math.max(0, Math.round((startOfDay(now) - due) / DAY)); };
@@ -76,11 +77,14 @@ export function invoiceSections(rows, now = Date.now()) {
     { id: 'paid', label: 'Paid last 30 days', rows: paid },
   ];
 }
+/** What the rows of a view add up to. */
+export const chipTotal = (rows, chip, now = Date.now()) => chipRows(rows, chip, now).reduce((n, r) => n + (Number(r.inv.amount) || 0), 0);
 /** The chips: Unpaid (everything owed), Past due, Paid 30 days, Plans (every plan line, paid or not). */
 export function chipRows(rows, chip, now = Date.now()) {
   if (chip === 'past-due') return rows.filter(r => r.st === 'past-due');
   if (chip === 'paid30') return rows.filter(r => !isUnpaid(r) && paidWithin(r, 30, now));
   if (chip === 'plans') return rows.filter(r => r.kind === 'plan' || r.kind === 'retainer');
+  if (chip === 'all') return rows.filter(r => isUnpaid(r) || paidWithin(r, 30, now));
   return rows.filter(isUnpaid);
 }
 export const chipCount = (rows, chip, now = Date.now()) => chipRows(rows, chip, now).length;

@@ -40,12 +40,12 @@ export function Dash({ title, action, children, className = '', 'data-card': dc 
 
 /* The skeleton draws the loaded shape: the same cards with the same fixed heights (dash-card, dash-card--funnel, the stat row),
  * so every row sits where the loaded row sits and the feel audit's fit holds without an exemption. */
-export function DashSkeleton({ cards = 6, stats = 0, funnel = false }) {
+export function DashSkeleton({ cards = 6, stats = 0, funnel = false, tall = false }) {
   return (
     <div className="dash-grid" aria-busy="true" aria-hidden="true">
       {stats > 0 && <div className="dash-stats dash-card--wide">{Array.from({ length: stats }, (_, i) => <Card key={i} className="v-stat"><SkeletonBlock width={40} height={40} radius="var(--v-radius-md)" /><SkeletonBlock width={72} height={28} /><SkeletonBlock width="80%" height={24} /></Card>)}</div>}
       {funnel && <Card className="dash-card dash-card--wide dash-card--funnel"><div className="dash-card-head"><SkeletonBlock width={80} height={14} /></div><SkeletonBlock width="100%" height={56} radius="var(--v-radius-md)" /><SkeletonBlock width="60%" height={44} radius="var(--v-radius-pill)" /></Card>}
-      {Array.from({ length: cards }, (_, i) => <Card key={i} className="dash-card"><div className="dash-card-head"><SkeletonBlock width={120} height={14} /></div><SkeletonBlock width="100%" height={53} radius="var(--v-radius-md)" /><SkeletonBlock width="100%" height={53} radius="var(--v-radius-md)" /><SkeletonBlock width="100%" height={53} radius="var(--v-radius-md)" /></Card>)}
+      {Array.from({ length: cards }, (_, i) => <Card key={i} className={`dash-card${tall && !i ? ' dash-card--tall' : ''}`}><div className="dash-card-head"><SkeletonBlock width={120} height={14} /></div><SkeletonBlock width="100%" height={53} radius="var(--v-radius-md)" /><SkeletonBlock width="100%" height={53} radius="var(--v-radius-md)" /><SkeletonBlock width="100%" height={53} radius="var(--v-radius-md)" /></Card>)}
     </div>
   );
 }
@@ -84,24 +84,23 @@ export default function AdminPipeline({ leads = [], lists = [], subs = [], order
   };
   const open = (l) => shell.openRecord(l);
 
-  const body = showSkel ? <DashSkeleton cards={5} funnel /> : error && !leads.length ? (
+  const body = showSkel ? <DashSkeleton cards={5} funnel tall /> : error && !leads.length ? (
     <Card><ErrorState title={COPY.error.leads.title} description={COPY.error.leads.description} onRetry={retry} retrying={retrying} /></Card>
   ) : (
-    <Stagger className="dash-grid" cap={6}>
+    <Stagger className="dash-grid dash-even" cap={6}>
       <Dash title="Funnel" className="dash-card--wide dash-card--funnel" data-card="funnel">
         <FunnelBar steps={steps} />
       </Dash>
 
-      <Dash title={`Triage, ${stages.triage} waiting`} data-card="triage" action={<Button variant="ghost" size="md" icon="ArrowRight" onClick={() => shell.go('triage')} className="pd-open-triage">Open Triage</Button>}>
+      <Dash title={`Triage, ${stages.triage} waiting`} data-card="triage" className="dash-card--tall" action={<Button variant="ghost" size="md" icon="ArrowRight" onClick={() => shell.go('triage')} className="pd-open-triage">Open Triage</Button>}>
         {!queue.length ? <EmptyState size="sm" icon="Inbox01" title="Nothing waiting" description="New leads land here first." /> : (
           <Stack gap={1} className="dash-rows">
             {queue.map(l => (
               <div key={l._id} className="dash-row pd-triage-row" data-lead={l._id}>
-                <button type="button" className="dash-row-main" onClick={() => open(l)}>
-                  <span className="dash-row-title lay-truncate">{l.business}</span>
-                  <span className="dash-row-sub lay-truncate">{[l.industry, l.area].filter(Boolean).join(', ') || 'No details yet'}{l.createdAt ? `, ${relativeTime(l.createdAt)}` : ''}</span>
-                </button>
-                <span className="dash-row-acts">
+                <button type="button" className="v-stretch" onClick={() => open(l)} aria-label={`Open ${l.business}`}>{`Open ${l.business}`}</button>
+                <span className="dash-row-title pd-triage-name">{l.business}</span>
+                <span className="dash-row-sub">{[l.industry, l.area].filter(Boolean).join(', ') || 'No details yet'}{l.createdAt ? `, ${relativeTime(l.createdAt)}` : ''}</span>
+                <span className="dash-row-acts v-above">
                   <Button size="md" variant="secondary" icon="Check" onClick={() => accept(l)} className="pd-accept" aria-label={`Accept ${l.business}`}>Accept</Button>
                   <Button size="md" variant="ghost" icon="SlashCircle01" onClick={() => decline.open(l)} className="pd-deny" aria-label={`Deny ${l.business}`}>Deny</Button>
                 </span>
@@ -190,6 +189,8 @@ export const dashStyles = `
    * skeleton draws the same boxes, so every row lands where the loaded one does. */
   .dash-card { gap: var(--v-space-3); min-width: 0; min-height: 400px; }
   .dash-card--funnel { min-height: 260px; }
+  @media (min-width: 768px) { .dash-card--tall { min-height: 560px; } } /* five in Triage, each a name line and a line of actions */
+  .dash-even > .v-stagger-item { display: grid; } /* the cards of one row end together */
   @media (min-width: 768px) { .dash-card--funnel { min-height: 200px; } }
   .dash-stats .v-stat { min-height: 218px; } /* the tile in the CRM type, so its skeleton is the same height */
   .dash-grid > * { min-width: 0; }
@@ -200,6 +201,10 @@ export const dashStyles = `
   .dash-rows { min-width: 0; }
   .dash-row { display: flex; align-items: center; gap: var(--v-space-2); min-width: 0; border-bottom: 1px solid var(--v-border); padding: var(--v-space-1) 0; }
   .dash-row:last-child { border-bottom: 0; }
+  /* The Triage card (desktop job): the name on its own line, whole; where and when beside Accept and Deny on the next. */
+  .pd-triage-row { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 var(--v-space-2); padding: var(--v-space-2) 0; }
+  .pd-triage-row:has(> .v-stretch:focus-visible) { outline: 2px solid var(--v-border-focus); outline-offset: 2px; border-radius: var(--v-radius-md); }
+  .pd-triage-name { grid-column: 1 / -1; overflow-wrap: anywhere; }
   .dash-row-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; min-height: var(--v-tap); padding: var(--v-space-1) var(--v-space-2); margin: 0 calc(-1 * var(--v-space-2)); border: 0; border-radius: var(--v-radius-md); background: transparent; color: var(--v-text); text-align: left; cursor: pointer; font-family: var(--v-font-body); }
   .dash-row-main:hover { background: var(--v-surface-2); }
   .dash-row-main:focus-visible { outline: 2px solid var(--v-border-focus); outline-offset: -2px; }

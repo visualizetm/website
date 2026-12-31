@@ -16,7 +16,7 @@ const day = (iso) => iso.slice(0, 10);
 export const DESK_CLOUD = 'https://res.cloudinary.com/demo/image/upload/';
 const logo = (name) => ({ logoUrl: `${DESK_CLOUD}v1/desk-${name}.png` });
 const step = (label, inDays) => ({ nextAction: { label, dueAt: ahead(inDays), auto: false, kind: 'custom', taskId: '', doneAt: '', updatedAt: ago(1) } });
-const base = (id, business, since, extra) => ({ _id: id, business, stage: 'client', callStatus: 'booked', clientStatus: 'active', phone: '3025550100', email: `${id.toLowerCase()}@example.com`, askFor: 'Dana Reed', location: 'Wilmington DE', industry: 'Services', package: 'brand-starter', createdAt: ago(since + 20), updatedAt: ago(1), clientSince: ago(since), showcase: {}, brand: {}, checklists: [], ...extra });
+const base = (id, business, since, extra) => ({ _id: id, business, stage: 'client', callStatus: 'booked', clientStatus: 'active', phone: '3025550100', email: `${id.toLowerCase()}@example.com`, askFor: 'Dana Reed', area: 'Wilmington DE', industry: 'Services', package: 'brand-starter', createdAt: ago(since + 20), updatedAt: ago(1), clientSince: ago(since), showcase: {}, brand: {}, checklists: [], ...extra });
 const monthly = (planId, amount) => ({ retainer: { projectId: '', planId, amount, status: 'active', startedAt: ago(70), billDay: 15, nextBillAt: ahead(12), cancelAt: '' } });
 
 const deal = (packageId, done) => ({ packageId, addonIds: [], plan: null, invoices: [], contractLink: '', metAt: '', stalledSince: '',
@@ -37,7 +37,7 @@ export const deskLeads = () => [
   base('D12', 'Quiet Pond Kennels', 420, { clientStatus: 'delivered' }),
   { ...base('D20', 'Marlowe Family Bakery and Coffee House', 0, { stage: 'deal', clientStatus: '', clientSince: '', package: 'launch-plan', showcase: logo('badge') }), bookedAt: ago(42), meeting: { date: day(ago(40)), time: '10:00', type: 'Call' }, deal: deal('launch-plan', { concepts: 41, introSent: 41, callDone: 40, onboardingSent: 38 }) },
   { ...base('D21', 'Tidewater Roofing', 0, { stage: 'deal', clientStatus: '', clientSince: '', package: 'web-essentials' }), bookedAt: ago(6), meeting: { date: day(ago(4)), time: '14:00', type: 'Call' }, deal: deal('web-essentials', { concepts: 5, introSent: 5, callDone: 4 }) },
-  ...[['D30', 'Cedar Lane Veterinary Hospital and Boarding', 82, 'Newark DE'], ['D31', 'Pike Creek Upholstery', 55, 'Pike Creek DE'], ['D32', 'Hollow Tree Pottery Studio', 20, 'Hockessin DE']].map(([_id, business, score, location], i) => ({ _id, business, stage: 'triage', callStatus: 'not-called', phone: `302555014${i}`, email: '', askFor: '', location, industry: 'Local shop', score, source: 'scraper', notes: 'Found on the map with no website.', createdAt: ago(i + 1), updatedAt: ago(i + 1) })),
+  ...[['D30', 'Cedar Lane Veterinary Hospital and Boarding', 82, 'Newark DE'], ['D31', 'Pike Creek Upholstery', 55, 'Pike Creek DE'], ['D32', 'Hollow Tree Pottery Studio', 20, 'Hockessin DE']].map(([_id, business, score, area], i) => ({ _id, business, stage: 'triage', callStatus: 'not-called', phone: `302555014${i}`, email: '', askFor: '', area, industry: 'Local shop', score, source: 'scraper', notes: 'Found on the map with no website.', createdAt: ago(i + 1), updatedAt: ago(i + 1) })),
 ];
 
 const WEB = ['kickoff', 'design', 'revisions', 'build', 'delivery', 'delivered'];

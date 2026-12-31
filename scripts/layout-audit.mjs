@@ -870,9 +870,9 @@ for (const width of WIDTHS) {
      a line being edited, the custom item sheet, the New who sheet, and Settings, Quotes. */
   const qStep = async (id) => { if (width < 768) { if (await page.locator('.qb-step').count()) { await page.locator('.sh-top-back').first().click({ timeout: 3000 }).catch(() => {}); await page.locator('.qb-over').first().waitFor({ timeout: 4000 }).catch(() => {}); } await page.locator(`.qb-step-row[data-step="${id}"]`).first().click({ timeout: 4000 }).catch(() => {}); await page.locator(`.qb-step[data-step="${id}"]`).first().waitFor({ timeout: 4000 }).catch(() => {}); } await page.waitForTimeout(300); };
   await goto('/admin/quotes');
-  await page.locator('.qs-row').first().waitFor({ timeout: 6000 }).catch(() => {});
+  await page.locator('.qs-row, .qs-tr').first().waitFor({ timeout: 6000 }).catch(() => {});
   await check('quotes list');
-  for (const c of ['draft', 'sent', 'accepted']) { await page.locator(`.qs-page [data-seg="${c}"]`).first().click({ timeout: 3000 }).catch(() => {}); await page.waitForTimeout(200); await check(`quotes list: ${c}`); }
+  for (const c of ['draft', 'sent', 'accepted']) { await page.locator(`.qs-page [data-seg="${c}"], .qs-page [data-box="${c}"]`).first().click({ timeout: 3000 }).catch(() => {}); await page.waitForTimeout(200); await check(`quotes list: ${c}`); }
   await page.locator('.qs-page .v-lbar-filter').first().click({ timeout: 3000 }).catch(() => {}); await page.waitForTimeout(400);
   await check('quotes list: the filter sheet');
   await page.locator('[data-opt="status:declined"]').first().click({ timeout: 3000 }).catch(() => {}); await page.keyboard.press('Escape').catch(() => {}); await page.waitForTimeout(400);
@@ -1537,8 +1537,7 @@ for (const width of WIDTHS) {
   // Studio (Prompt 11): print orders, concepts, reviews.
   const openOrder = async (name) => {
     await goto('/admin/orders');
-    if (width >= 1024) await page.locator('.v-tr', { hasText: name }).first().click({ timeout: 4000 }).catch(() => {});
-    else await page.getByRole('button', { name: new RegExp(`^Open order for ${name}`) }).first().click({ timeout: 4000 }).catch(() => {});
+    await page.getByRole('button', { name: new RegExp(`^Open order for ${name}`) }).first().click({ timeout: 4000 }).catch(() => {});
   };
   await goto('/admin/orders');
   await check('orders list (import banner)');

@@ -1024,7 +1024,7 @@ export default function AdminApp() {
           onBack={navBack ? navBack.back : null}
         />
       )}
-      {section === 'docs' && <AdminDocs leads={V.leads} docsApi={docsApi} loading={forceLoading} />}
+      {section === 'docs' && <AdminDocs leads={V.leads} projects={V.projects} sets={V.sets} docsApi={docsApi} loading={forceLoading} />}
       {section === 'stickies' && <AdminStickies leads={V.leads} stickiesApi={stickiesApi} onMakeTask={makeTaskFromSticky} loading={forceLoading} />}
       {section === 'invoices' && <AdminInvoices leads={V.leads} projects={V.projects} loading={callLeadsLoading || projectsLoading || forceLoading} error={errors.leads} onRetry={loadCallLeads} onPatchLead={patchCallLead} onPatchProject={patchProject} />}
       {section === 'drafts' && <AdminDrafts drafts={drafts} loading={draftsLoading || forceLoading} error={draftsError} onRetry={loadDrafts} leads={V.leads} />}
@@ -1057,7 +1057,7 @@ export default function AdminApp() {
         <AdminResponses key={responsesLeadId} leadId={responsesLeadId} lead={V.leads.find(l => String(l._id) === responsesLeadId) || null} leads={V.leads}
           loading={callLeadsLoading || forceLoading} onBack={navBack ? navBack.back : null} />
       )}
-      {section === 'clientDocs' && <AdminDocs forClient lead={V.leads.find(l => String(l._id) === clientDocsId) || null} leads={V.leads} docsApi={docsApi} loading={callLeadsLoading || forceLoading} onBack={navBack ? navBack.back : null} />}
+      {section === 'clientDocs' && <AdminDocs forClient lead={V.leads.find(l => String(l._id) === clientDocsId) || null} leads={V.leads} projects={V.projects} sets={V.sets} docsApi={docsApi} loading={callLeadsLoading || forceLoading} onBack={navBack ? navBack.back : null} />}
       {section === 'docEditor' && (
         <AdminDoc key={docId} docId={docId} leads={V.leads} projects={V.projects} sets={V.sets} leadsLoading={callLeadsLoading || forceLoading} docsApi={docsApi} onPatchLead={patchCallLead}
           onBack={navBack ? navBack.back : null} />

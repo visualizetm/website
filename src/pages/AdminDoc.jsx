@@ -17,8 +17,7 @@ import { DOC_TYPES, sanitizeTitle, docPlainText } from '../shared/docBlocks';
 import { fetchDoc, patchDocBeacon, typeLabel } from '../lib/docs';
 import { createSaver, release, takeover } from '../lib/docSave';
 import { ensureBlock, tidy } from '../lib/docEdit';
-import { refTarget } from '../lib/docRefs';
-import { safeHref } from '../lib/safeUrl';
+import { openRefTarget, refTarget } from '../lib/docRefs';
 import { fmtDate } from '../shared/dates';
 import { COPY } from '../shared/copy';
 
@@ -162,15 +161,9 @@ export default function AdminDoc({ docId, leads, projects, sets, leadsLoading, d
     return ok;
   };
   const openRef = async (b) => {
-    const t = refTarget(b.ref, ctx);
-    if (!t || !lead) return;
+    if (!refTarget(b.ref, ctx) || !lead) return;
     await saverRef.current?.flush();
-    if (t.to === 'concepts') shell.openConcepts(lead, t.setId);
-    else if (t.to === 'project') (onOpenProject || docsApi.openProject)?.(t.projectId);
-    else if (t.to === 'tasks') shell.openTasks(lead, t.projectId ? ctx.projects.find(p => String(p._id) === String(t.projectId)) : undefined);
-    else if (t.to === 'deal') shell.openRecord(lead, 'payments');
-    else if (t.to === 'link') window.open(safeHref(t.href), '_blank', 'noopener');
-    else shell.openRecord(lead);
+    openRefTarget(b.ref, { ctx, lead, shell, openProject: onOpenProject || docsApi.openProject });
   };
 
   useTopBar(load.state === 'ready' ? {

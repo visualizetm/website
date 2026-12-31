@@ -38,29 +38,27 @@ for (const w of WIDTHS) {
   /* Invoices. */
   {
     const { ctx, page, writes, posts } = await open(w, '/admin/invoices');
-    await page.waitForSelector('.iv-row', { timeout: 10000 });
     /* Less Clutter: one segment (Unpaid, Past due, Paid, each with its count), Plans behind Filter, flat rows. A phone's rows carry no button:
-       the two actions are a swipe each and both are in the row's menu. A computer shows three totals and a row's buttons on hover or focus. */
-    const phoneI = w < 768;
-    const segsI = (await page.locator('.iv-page [role="radiogroup"] [role="radio"]').allInnerTexts()).map(x => x.replace(/\s*\d+$/, '').trim());
-    ok(segsI.join() === 'Unpaid,Past due,Paid' && await page.locator('.iv-page .v-chip').count() === 0, `one segment, Unpaid, Past due, Paid, and no chip wall (${segsI.join()})`);
-    ok(await page.locator('.iv-row').first().evaluate(e => getComputedStyle(e).borderTopLeftRadius === '0px'), 'the rows are flat (no card)');
-    if (phoneI) ok(await page.locator('.iv-row .v-btn').count() === 0 && await page.locator('.iv-totals').count() === 0, 'a phone row carries no button, and the totals are a computer\'s');
+       the two actions are a swipe each and both are in the row's menu. A computer (desktop job, Part 5) has three totals that are the views, over a
+       table whose rows show their one action; the rest is in the row's menu. */
+    const phoneI = w < 768; const row = phoneI ? '.iv-row' : '.iv-tr'; const view = (id) => page.locator(phoneI ? `.iv-page [data-seg="${id}"]` : `.iv-page [data-box="${id}"]`);
+    await page.waitForSelector(row, { timeout: 10000 });
+    const segsI = phoneI ? (await page.locator('.iv-page [role="radiogroup"] [role="radio"]').allInnerTexts()).map(x => x.replace(/\s*\d+$/, '').trim()) : await page.locator('.iv-page .v-fbar-box').evaluateAll(els => els.map(e => ({ unpaid: 'Unpaid', 'past-due': 'Past due', paid30: 'Paid' })[e.dataset.box]));
+    ok(segsI.join() === 'Unpaid,Past due,Paid' && (phoneI || await page.locator('.iv-page [data-seg]').count() === 0) && await page.locator('.iv-page .v-chip').count() === 0, `one set of views, Unpaid, Past due, Paid, and no chip wall (${segsI.join()})`);
+    ok(await page.locator(row).first().evaluate(e => getComputedStyle(e).borderTopLeftRadius === '0px'), 'the rows are flat (no card)');
+    if (phoneI) ok(await page.locator('.iv-row .v-btn').count() === 0 && await page.locator('.v-fbar').count() === 0, 'a phone row carries no button, and the totals are a computer\'s');
     else {
-      const tot = await page.locator('.iv-totals dd').allInnerTexts();
-      ok(tot.length === 3 && tot.every(x => /^\$[\d,]+/.test(x.trim())), `a computer shows three totals (${tot.join(', ')})`);
-      const act = page.locator('.iv-row .iv-actions').first();
-      const hidden = await act.evaluate(e => getComputedStyle(e).opacity);
-      await page.locator('.iv-row', { has: page.locator('.iv-actions') }).first().hover(); await page.waitForTimeout(300);
-      ok(hidden === '0' && await act.evaluate(e => getComputedStyle(e).opacity) === '1', `a row's actions show on the hovered row only (${hidden} then 1)`);
-      await page.mouse.move(5, 5);
+      const tot = (await page.locator('.iv-page .v-fbar-box').allInnerTexts()).map(x => x.replace(/\s+/g, ' ').trim());
+      ok(tot.length === 3 && tot.every(x => /\$[\d,]+/.test(x)), `a computer shows three totals (${tot.join(', ')})`);
+      ok(await page.locator(row).evaluateAll(els => els.every(e => { const b = e.querySelectorAll('.iv-pay, .iv-open'); return b.length === 1 && getComputedStyle(b[0]).opacity === '1'; })), 'a row shows its one action, with no hover');
     }
-    ok((await page.locator('.iv-sec').count()) >= 1 && await page.locator('.iv-sec--past-due').count() === 1, 'a Past due section (the fixtures have late lines)');
-    ok(/day[s]? late/.test(await page.locator('.iv-sec--past-due .iv-line').first().textContent()), 'a past due row says how many days late');
-    await page.locator('.iv-page [data-seg="past-due"]').click(); await page.waitForTimeout(300);
-    ok(rel(page).includes('chip=past-due') && await page.locator('.iv-sec--past-due').count() === 1 && await page.locator('.iv-sec').count() === 1, 'Past due shows that section alone and keeps the view in the link');
+    ok(phoneI ? (await page.locator('.iv-sec').count()) >= 1 && await page.locator('.iv-sec--past-due').count() === 1 : await page.locator('.iv-tr.is-past-due').count() > 0, 'past due bills are there, a section of their own on a phone (the fixtures have late lines)');
+    ok(/day[s]? late/.test(await page.locator(phoneI ? '.iv-sec--past-due .iv-line' : '.iv-tr.is-past-due .iv-stand').first().textContent()), 'a past due row says how many days late');
+    await view('past-due').click(); await page.waitForTimeout(300);
+    ok(rel(page).includes('chip=past-due') && (phoneI ? await page.locator('.iv-sec--past-due').count() === 1 && await page.locator('.iv-sec').count() === 1 : await page.locator(row).count() > 0 && await page.locator(row).count() === await page.locator('.iv-tr.is-past-due').count()), 'Past due shows those alone and keeps the view in the link');
     /* Draft a reminder. */
-    if (phoneI) { await page.locator('.iv-row .iv-menu button').first().click(); await page.waitForTimeout(350); await page.getByRole('menuitem', { name: 'Draft a reminder' }).click(); } else { await page.locator('.iv-row').first().hover(); await page.locator('.iv-remind').first().click(); }
+    const menuOf = (r) => r.locator('button[aria-label$="invoice actions"]');
+    await menuOf(page.locator(row).first()).click(); await page.waitForTimeout(350); await page.getByRole('menuitem', { name: 'Draft a reminder' }).click();
     await page.waitForTimeout(600);
     const rem = posts.find(p => p.url === 'send');
     ok(rem && rem.body.templateId === 'invoice_past_due' && rem.body.invoiceId && rem.body.recordId && !rem.body.approvedAt && !rem.body.send, `Draft a reminder writes a draft through email/send, no stamp (${rem && rem.body.templateId})`);
@@ -68,10 +66,10 @@ for (const w of WIDTHS) {
     if (await page.locator('.v-sheet').count()) await page.keyboard.press('Escape');
     await page.waitForTimeout(400);
     /* Mark paid on a project line. */
-    const payRow = page.locator('.iv-row.is-past-due[data-src="project"]').first();
+    const payRow = page.locator(phoneI ? '.iv-row.is-past-due[data-src="project"]' : '.iv-tr.is-past-due.is-project').first();
     if (await payRow.count()) {
       const n0 = writes.length;
-      if (phoneI) { await payRow.locator('.iv-menu button').click(); await page.waitForTimeout(350); await page.getByRole('menuitem', { name: 'Mark paid' }).click(); } else { await payRow.hover(); await payRow.locator('.iv-pay').click(); }
+      if (phoneI) { await payRow.locator('.iv-menu button').click(); await page.waitForTimeout(350); await page.getByRole('menuitem', { name: 'Mark paid' }).click(); } else await payRow.locator('.iv-pay').click();
       await page.waitForTimeout(700);
       const pw = writes.slice(n0).find(x => x.api === 'project'); const lw = writes.slice(n0).find(x => x.api === 'lead');
       const line = (pw?.set?.invoices || []).find(i => i.status === 'paid' && i.ledgerId);
@@ -80,7 +78,7 @@ for (const w of WIDTHS) {
       ok(!!entry && entry.amount > 0 && entry.projectId && Object.keys(entry).every(k => ['id', 'label', 'amount', 'at', 'notes', 'source', 'projectId'].includes(k)), `and one ledger entry on the client with the webhook's keys (${entry && Object.keys(entry).join(',')})`);
     } else ok(false, 'no project line among the past due rows');
     /* A deal line opens the deal. */
-    const dealRow = page.locator('.iv-row[data-src="deal"]').first();
+    const dealRow = page.locator(phoneI ? '.iv-row[data-src="deal"]' : '.iv-tr.is-deal').first();
     if (await dealRow.count() && phoneI) { await dealRow.locator('.iv-menu button').click(); await page.waitForTimeout(350); const its = await page.getByRole('menuitem').allInnerTexts(); ok(!its.some(x => /Mark paid/.test(x)) && its.some(x => /Open the deal/.test(x)), `a deal line has no Mark paid in its menu (${its.join(', ')})`); await page.keyboard.press('Escape'); }
     else ok(await dealRow.count() === 0 || await dealRow.locator('.iv-pay').count() === 0, 'a deal line has no Mark paid (its first payment is the conversion)');
     await ctx.close();
@@ -91,7 +89,7 @@ for (const w of WIDTHS) {
     await page.waitForSelector('[data-kpi="income"]', { timeout: 10000 });
     await page.locator('[data-kpi="outstanding"]').click(); await page.waitForTimeout(600);
     ok(rel(page) === '/invoices?chip=past-due', `Outstanding opens Invoices on Past due (${rel(page)})`);
-    ok(await page.locator('.iv-page [data-seg="past-due"][aria-checked="true"]').count() === 1, 'and Past due is the view chosen');
+    ok(await page.locator(w < 768 ? '.iv-page [data-seg="past-due"][aria-checked="true"]' : '.iv-page [data-box="past-due"][aria-pressed="true"]').count() === 1, 'and Past due is the view chosen');
     await page.goBack(); await page.waitForSelector('[data-kpi="income"]', { timeout: 10000 });
     await page.locator('[data-kpi="income"]').click(); await page.waitForTimeout(600);
     ok(rel(page) === '/invoices?chip=paid30', `Income opens Invoices on Paid 30 days (${rel(page)})`);
@@ -126,14 +124,15 @@ for (const w of WIDTHS) {
     await p2.page.waitForSelector('.pj-bar', { timeout: 10000 });
     const segsP = (await p2.page.locator('.pj-bar [role="radio"]').allInnerTexts()).map(x => x.replace(/\s*\d+$/, '').trim());
     ok(segsP.join() === 'Open,Retainers,Done' && await p2.page.locator('.pj-shell .v-chip').count() === 0, `Projects has one segment, Open, Retainers, Done, and no chip wall (${segsP.join()})`);
-    const all = await p2.page.locator('.pj-card, .v-table tbody tr').count();
+    /* The open jobs are a board by stage on a computer (desktop job, Part 5). */
+    const all = await p2.page.locator('.pj-card, .pj-bcard, .v-table tbody tr').count();
     await p2.page.locator('.pj-bar .v-lbar-filter').click(); await p2.page.waitForTimeout(450);
     const opts = await p2.page.locator('.v-fsheet [data-opt]').evaluateAll(els => els.map(e => e.getAttribute('data-opt')));
     ok(opts.includes('only:unpaid') && opts.includes('only:overdue') && opts.includes('more:archived') && opts.some(o => o.startsWith('stage:')), `the Filter sheet holds Unpaid, Overdue, the stages and the archived ones (${opts.join(', ')})`);
     await p2.page.locator('[data-opt="only:unpaid"]').click(); await p2.page.waitForTimeout(200);
     const showP = (await p2.page.locator('.v-fsheet-show').textContent()).trim();
     await p2.page.locator('.v-fsheet-show').click(); await p2.page.waitForTimeout(450);
-    const after = await p2.page.locator('.pj-card, .v-table tbody tr').count();
+    const after = await p2.page.locator('.pj-card, .pj-bcard, .v-table tbody tr').count();
     ok(after <= all && (after ? showP === `Show ${after} projects` : showP === 'No projects match') && /Filter, 1/.test(await p2.page.locator('.pj-bar .v-lbar-filter').getAttribute('aria-label')), `Unpaid narrows the list, the sheet says how many and the button says one filter is on (${all} then ${after}, "${showP}")`);
     await p2.ctx.close();
   }

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
-  PageShell, ScrollArea, Section, Stack, Row, Card, ListBar, FilterSheet, filterCount, Pill, Menu, Button, Table, EmptyState, NoResults, ErrorState, Stagger, SkeletonBlock, useDelayedLoading, useMediaQuery, useRetry,
+  PageShell, ScrollArea, Section, Stack, Row, Card, ListBar, FilterSheet, filterCount, Pill, Menu, Button, Table, EmptyState, NoResults, ErrorState, Stagger, SkeletonBlock, SegmentedControl, LogoTile, useDelayedLoading, useMediaQuery, useRetry,
 } from '../ui';
 import { COPY } from '../shared/copy';
 import { PROJECT_STAGES, INVOICE_STATUSES } from '../shared/semantics';
@@ -17,6 +17,10 @@ import { invoicesOf, invoiceStatus, nextUnpaidInvoice, invoicesPastDue } from '.
 import { liveNextAction } from '../lib/nextAction';
 import { packageOf } from '../shared/pricing';
 import { segmentOf } from '../lib/segment';
+import { logoOf } from '../lib/clientLogo';
+import { owesOf, nextStepOf } from '../lib/clientStanding';
+import WorkBoard, { WorkCard, rememberBoard, workBoardStyles } from '../components/work/WorkBoard';
+import { stepWords } from '../components/work/words';
 
 /* Projects (CRM revamp, step 7): every project on one screen. A desktop
  * shows a table (Client, Package, Stage, Next action, Next invoice, Last
@@ -25,7 +29,13 @@ import { segmentOf } from '../lib/segment';
  * client record on its Projects fold.
  * Less Clutter: one meta line (open, due this week, past due), one segment (Open, Retainers, Done, each with its count) and a
  * Filter button; the stage, Unpaid, Overdue and Show archived live in the Filter sheet, never as a chip wall. A phone's rows
- * are flat and New project is the + beside the tabs. A search looks across the three views. */
+ * are flat and New project is the + beside the tabs. A search looks across the three views.
+ * Desktop job: from 1024px the open projects are a board by stage, Kickoff to Delivery (src/components/work/WorkBoard.jsx): the logo,
+ * the name, the job, the next step and what they owe. The table is its second view, remembered; Retainers, Done and a search are always
+ * the table. A card opens what a row opens; the stage changes on the record, not by a drag. */
+const BOARD_STAGES = PROJECT_STAGES.filter(s => s.id !== 'delivered');
+const BOARD_KEY = 'vz_projects_board'; const VIEW_KEY = 'vz_projects_view';
+const readView = () => { try { return localStorage.getItem(VIEW_KEY) === 'table' ? 'table' : 'board'; } catch { return 'board'; } };
 const SEGS = [{ id: 'open', label: 'Open' }, { id: 'retainer', label: 'Retainers' }, { id: 'done', label: 'Done' }];
 const inSeg = (r, id) => (id === 'retainer' ? r.p.kind === 'retainer' : id === 'done' ? r.p.kind !== 'retainer' && r.p.stage === 'delivered' : r.p.kind !== 'retainer' && r.p.stage !== 'delivered');
 const DAY = 864e5;
@@ -40,6 +50,8 @@ export default function AdminProjects({ projects = [], leads = [], loading = fal
   const showSkel = useDelayedLoading(loading);
   const desktop = useMediaQuery('(min-width: 1024px)');
   const phone = useMediaQuery('(max-width: 767px)');
+  const [view, setView] = useState(readView);
+  const pickView = (id) => { setView(id); try { localStorage.setItem(VIEW_KEY, id); } catch { /* the choice just does not survive a reload */ } };
   const [showArchived, setShowArchived] = useState(false);
   const [archived, setArchived] = useState(null); // loaded on demand
   const [q, setQ] = useState('');
@@ -100,7 +112,7 @@ export default function AdminProjects({ projects = [], leads = [], loading = fal
   const actionCell = (r) => (r.action && !r.action.doneAt ? <span className={`pj-action${r.overdue ? ' is-overdue' : ''}`}>{r.action.label}{r.action.dueAt ? `, ${fmtDate(r.action.dueAt)}` : ''}</span> : <span className="pj-muted">Nothing due</span>);
   const invoiceCell = (r) => (r.next ? <Row gap={2} align="center" wrap><span>{money(r.next.amount)}, {fmtDay(r.next.dueAt)}</span><Pill id={invoiceStatus(r.next, now)} list={INVOICE_STATUSES} size="sm" /></Row> : <span className="pj-muted">None</span>);
   const columns = [
-    { id: 'client', label: 'Client', sticky: true, always: true, render: (r) => <span className="pj-client lay-truncate">{r.lead?.business || 'Unknown client'}</span> },
+    { id: 'client', label: 'Client', sticky: true, always: true, render: (r) => <span className="pj-client pj-client--cell">{r.lead?.business || 'Unknown client'}</span> },
     { id: 'package', label: 'Package', render: (r) => packageOf(r.p.packageId)?.label || r.p.name || '' },
     { id: 'stage', label: 'Stage', width: 150, render: (r) => <Row gap={1} align="center">{stagePill(r.p)}{r.p.archived && <Pill tone="neutral" label="Archived" size="sm" icon={false} />}</Row> },
     { id: 'action', label: 'Next action', render: actionCell },
@@ -114,12 +126,21 @@ export default function AdminProjects({ projects = [], leads = [], loading = fal
     ...(shell?.openTasks ? [{ id: 'tasks', label: 'Tasks', icon: 'CheckDone01', disabled: !r.lead, onSelect: () => { if (r.lead) shell.openTasks(r.lead, r.p); } }] : []),
     ...(onPatch ? [{ id: 'task', label: isTask(r.action) && !r.action.doneAt ? 'Edit task' : 'Set task', icon: 'CheckCircle', onSelect: () => setTaskFor(r) }] : []),
   ];
+  const boardOn = desktop && view === 'board' && seg === 'open' && !searching;
+  const owesWords = (r) => { const o = owesOf(r.lead, [r.p], now); return o.amount ? { text: `${COPY.clients.owes} ${money(o.amount)}${o.late ? ', late' : ''}`, tone: o.late ? 'danger' : undefined } : { text: COPY.clients.owesNothing }; };
+  const board = boardOn ? BOARD_STAGES.map(st => ({ id: st.id, label: st.label, items: shown.filter(r => (BOARD_STAGES.some(x => x.id === r.p.stage) ? r.p.stage : 'kickoff') === st.id).map(r => (
+    <WorkCard key={r.p._id} id={r.lead?._id} name={r.lead?.business || 'Unknown client'} onOpen={() => open(r)} className="pj-bcard"
+      logo={<LogoTile size="sm" src={logoOf(r.lead)} name={r.lead?.business || ''} />} sub={`${r.p.name || packageOf(r.p.packageId)?.label || 'Project'}${r.p.archived ? ', archived' : ''}`}
+      next={stepWords(r.lead ? nextStepOf(r.lead, [r.p], now)?.action : r.action, now)} foot={owesWords(r)} action={<Menu label={`Actions for ${r.lead?.business || 'project'}`} items={rowMenu(r)} />} />
+  )) })) : null;
+  useEffect(() => { if (board && !loading && shown.length) rememberBoard(BOARD_KEY, board); });
   const E = COPY.empty['projects.none'];
   const strip = showSkel ? <p className="pj-strip" aria-hidden="true"><SkeletonBlock width={300} height={27} /></p> : (
     <p className="pj-strip" role="status">{summary.open} open, {money(summary.dueWeek)} due this week, {summary.pastDue} past due</p>
   );
   const body = showSkel ? (
-    desktop ? <div aria-busy="true"><Table.Skeleton rows={4} cols={5} /></div>
+    desktop && view === 'board' ? <WorkBoard.Skeleton storageKey={BOARD_KEY} fallback={[1, 1, 1, 1, 0]} logo />
+      : desktop ? <div aria-busy="true"><Table.Skeleton rows={4} cols={5} selectable={false} actions /></div>
       : <div className="pj-stack" aria-busy="true">{[1, 2, 3, 4].map(i => <div key={i} className="pj-card" style={{ height: 150, boxSizing: 'border-box', overflow: 'hidden' }}><Stack gap={2}><Row gap={2} justify="between" align="start"><SkeletonBlock width="55%" height={22} /><SkeletonBlock width={72} height={22} radius="var(--v-radius-pill)" /></Row><SkeletonBlock width="40%" height={18} /><SkeletonBlock width="70%" height={18} /><Row gap={2} align="center"><SkeletonBlock width={110} height={18} /><SkeletonBlock width={56} height={22} radius="var(--v-radius-pill)" /></Row><SkeletonBlock width="45%" height={14} /></Stack></div>)}</div>
   ) : error && !projects.length ? (
     <Card><ErrorState title={COPY.error.projects.title} description={COPY.error.projects.description} onRetry={retry} retrying={retrying} /></Card>
@@ -127,6 +148,8 @@ export default function AdminProjects({ projects = [], leads = [], loading = fal
     <NoResults noun="projects" query={q} filters={searching ? [] : [SEGS.find(c => c.id === seg)?.label, ...filters.only.map(id => (id === 'unpaid' ? 'Unpaid' : 'Overdue')), ...filters.stage.map(id => PROJECT_STAGES.find(x => x.id === id)?.label || id)].filter(Boolean)} onClear={clearAll} />
   ) : !shown.length ? (
     <Card><EmptyState icon="Folder" title={E.title} description={E.description} action={{ label: E.action, icon: 'Briefcase01', onClick: () => shell?.go('clients') }} /></Card>
+  ) : board ? (
+    <WorkBoard columns={board} emptyLabel={(name) => `${name}, no projects`} />
   ) : desktop ? (
     <Table aria-label="Projects" columns={columns} rows={shown} rowKey={(r) => String(r.p._id)} rowId={(r) => r.lead?._id} storageKey="vz_projects_cols" onRowClick={open} rowActions={(r) => <Menu label={`Actions for ${r.lead?.business || 'project'}`} items={rowMenu(r)} />} rowClassName={(r) => (r.overdue ? 'pj-row-overdue' : '')} />
   ) : (
@@ -155,8 +178,9 @@ export default function AdminProjects({ projects = [], leads = [], loading = fal
           action={onNew && <Button icon="Plus" onClick={onNew} className="pj-new">New project</Button>} />}
         {strip}
         {showSkel ? <div aria-busy="true" aria-hidden="true"><SkeletonBlock height={44} radius="var(--v-radius-md)" className="lsr-skel" /></div> : <ListSearch value={q} onChange={setQ} placeholder="Search client, project" label="Search projects" className="pj-search" />}
-        {showSkel ? <ListBar.Skeleton filter /> : allRows.length > 0 && (
-          <ListBar segments={SEGS.map(c => ({ ...c, count: segCounts[c.id] }))} value={searching ? '' : seg} onChange={(id) => { setQ(''); setPicked(id); setFilters(f => ({ ...f, stage: [] })); }} filter={{ count: fCount, onOpen: () => setFilterOpen(true) }} className="pj-bar" />
+        {showSkel ? <div className="pj-controls"><ListBar.Skeleton filter width={desktop ? 271 : 290} />{desktop && <SkeletonBlock width={139} height={50} radius="var(--v-radius-md)" />}</div> : allRows.length > 0 && (
+          <div className="pj-controls"><ListBar segments={SEGS.map(c => ({ ...c, count: segCounts[c.id] }))} value={searching ? '' : seg} onChange={(id) => { setQ(''); setPicked(id); setFilters(f => ({ ...f, stage: [] })); }} filter={{ count: fCount, onOpen: () => setFilterOpen(true) }} className="pj-bar" />
+            {desktop && seg === 'open' && !searching && <SegmentedControl label="Show as" options={[{ id: 'board', label: 'Board' }, { id: 'table', label: 'Table' }]} value={view} onChange={pickView} className="pj-view" />}</div>
         )}
         <FilterSheet open={filterOpen} onClose={() => setFilterOpen(false)} noun="projects" resultCount={shown.length} groups={groups} value={fValue} onChange={onFilter} onClear={() => { setFilters({ stage: [], only: [] }); setShowArchived(false); }} />
         {body}
@@ -167,10 +191,13 @@ export default function AdminProjects({ projects = [], leads = [], loading = fal
   );
 }
 
-const pjStyles = `
+const pjStyles = `${workBoardStyles}
   .pj-shell.aa-main { display: flex; flex-direction: column; }
   .pj-strip { margin: 0 0 var(--v-space-3); font-family: var(--v-font-display); font-size: var(--v-text-lg); font-weight: var(--v-weight-semibold); color: var(--v-text); font-variant-numeric: tabular-nums; }
   .pj-client { font-weight: var(--v-weight-semibold); color: var(--v-text); min-width: 0; }
+  .pj-client--cell { display: block; white-space: normal; overflow-wrap: break-word; }
+  .pj-controls { display: flex; align-items: center; justify-content: space-between; gap: var(--v-space-3); min-width: 0; }
+  .pj-controls > .v-lbar { flex: 1 1 auto; }
   .pj-pkg { font-size: var(--v-text-sm); color: var(--v-text-2); }
   .pj-line { font-size: var(--v-text-sm); color: var(--v-text-2); }
   .pj-muted { font-size: var(--v-text-xs); color: var(--v-text-3); }

@@ -3,6 +3,7 @@ import { statusOf as conceptStatusOf, reviewLine } from './concepts';
 import { invoicesOf, invoiceStatus, INVOICE_STATUS_LABELS } from './invoices';
 import { taskDueLabel, isOverdue } from './taskWrite';
 import { allTasks } from '../shared/taskRules';
+import { safeHref } from './safeUrl';
 
 /* Reference blocks (docs job): a doc can point at a record of the same client (a concept set, a project, a task, an invoice or a file) and
  * the chip shows what that record is right now. Nothing is copied into the doc but the kind, the id and a cached name; the name and the
@@ -87,6 +88,18 @@ export function refTarget(ref, ctx) {
   if (ref.kind === 'invoice') { const h = invoiceHome(ctx, ref.id); return h?.project ? { to: 'project', projectId: h.project._id } : { to: 'deal' }; }
   const h = fileHome(ctx, ref.id);
   return h?.href ? { to: 'link', href: h.href } : h?.project ? { to: 'project', projectId: h.project._id } : { to: 'profile' };
+}
+
+/** Opens what a reference points at, from the doc page or from the doc beside the list. */
+export function openRefTarget(ref, { ctx, lead, shell, openProject }) {
+  const t = refTarget(ref, ctx);
+  if (!t || !lead) return;
+  if (t.to === 'concepts') shell.openConcepts(lead, t.setId);
+  else if (t.to === 'project') openProject?.(t.projectId);
+  else if (t.to === 'tasks') shell.openTasks(lead, t.projectId ? ctx.projects.find(p => String(p._id) === String(t.projectId)) : undefined);
+  else if (t.to === 'deal') shell.openRecord(lead, 'payments');
+  else if (t.to === 'link') window.open(safeHref(t.href), '_blank', 'noopener');
+  else shell.openRecord(lead);
 }
 
 /** What the Reference sheet offers: [{ kind, label, items: [{ ref: { kind, id }, label, status }] }], only the kinds this client has something for. */

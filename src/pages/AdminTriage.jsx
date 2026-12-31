@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   PageShell, ScrollArea, Section, Stack, Row, Card, Button, IconButton, Menu, Sheet, Table, Pill, Chip, SegmentedControl, EmptyState, NoResults, ErrorState, Stagger,
-  SkeletonBlock, useDelayedLoading, useMediaQuery, useRetry, useToast, Icon, CollapsiblePane, FilterSheet,
+  SkeletonBlock, useDelayedLoading, useMediaQuery, useRetry, useToast, Icon, CollapsiblePane, FilterSheet, QuickLook,
 } from '../ui';
 import { COPY } from '../shared/copy';
 import { PRIORITIES, WINDOWS } from '../shared/semantics';
@@ -10,6 +10,9 @@ import { useSelection, useScreenOrigin, useRestore } from '../shell/nav-history'
 import LeadDetail from '../components/LeadDetail';
 import LeadCard from '../components/LeadCard';
 import ScoreBadge from '../components/record/ScoreBadge';
+import TriageLook, { TriageAnswers, triageLookStyles } from '../components/work/TriageLook';
+import { PaneRow, PaneRowsSkeleton, paneListStyles } from '../components/work/PaneList';
+import usePick from '../components/work/usePick';
 import ListSearch, { matchesList, matchLine } from '../components/ListSearch';
 import { industryFacets } from '../lib/leads';
 import { industryKey } from '../shared/semantics';
@@ -24,16 +27,19 @@ import { keepPatch, undoKeepPatch, laterPatch, undoLaterPatch, sourceOf, intelLi
  * peeking behind it: swipe right keeps it, swipe left bins it, swipe down
  * opens Later and Decline, and the three round buttons under the card do
  * the same. Keep opens a sheet for the priority, the best window and an
- * Add to list row, then writes stage lead. A desktop shows a table with one
+ * Add to list row, then writes stage lead. A tablet shows a table with one
  * row focused and the keys K, L, D, B and A, plus the same five in the row
  * menu. Every action gets a six second undo.
- * Look before you decide: a tap on the card (a click on the row) opens the
- * full record, everything editable, with the decision bar pinned under it
- * (src/components/LeadDetail.jsx, triage prop); a swipe still decides, a tap
- * never does. A computer keeps the split: the pile on the left with the
- * focused row, the record on the right, the keys still live. After a
- * decision the record closes and the next lead is up; Back returns to the
- * pile where it was (src/shell/nav-history.js). */
+ * A computer (1024 and up, desktop job) shows the pile on the left with
+ * whole names and the picked lead beside it (src/components/work/
+ * TriageLook.jsx), Keep, Later and Decline under it and the same keys; an
+ * answer opens the next lead. The writes are the same everywhere.
+ * Look before you decide: a tap on the card (Open the full page beside the
+ * pile) opens the full record, everything editable, with the decision bar
+ * pinned under it (src/components/LeadDetail.jsx, triage prop); a swipe
+ * still decides, a tap never does. After a decision the record closes and
+ * the next lead is up; Back returns to the pile where it was
+ * (src/shell/nav-history.js). */
 const KEYS = [['K', 'Keep'], ['L', 'Later'], ['D', 'Decline'], ['B', 'Bin'], ['A', 'Add to list'], ['Up and Down', 'Move focus']];
 const SOURCES = [['scraper', 'Scraper'], ['brief', 'Website'], ['import', 'Import'], ['hand', 'Added by hand']];
 function SocialRow({ lead, size = 13 }) {
@@ -148,7 +154,12 @@ export default function AdminTriage({ leads = [], submissions = [], loading = fa
   const decline = useDecline({ onPatch });
   const top = shown[0] || null;
   const sel = selId ? leads.find(l => String(l._id) === String(selId)) || null : null;
-  const focused = (selId && sel) || (focusId && shown.find(l => l._id === focusId)) || shown[0] || null;
+  /* A computer's picked lead (usePick) is the one the keys answer; under 1024 it is the focused row or the top card. */
+  const { pane, current, curId, isOn, pick, move } = usePick(shown, { ready: !loading, total: pile.length });
+  const focused = (selId && sel) || current || (focusId && shown.find(l => l._id === focusId)) || shown[0] || null;
+  const listRef = useRef(null);
+  useEffect(() => { if (pane && curId) listRef.current?.querySelector('.is-picked')?.scrollIntoView({ block: 'nearest' }); }, [pane, curId]);
+  const step = (id) => (pane && !selId ? move(id) : setFocusId(id));
   useEffect(() => { if (focusId && !pile.some(l => l._id === focusId)) setFocusId(pile[0]?._id || null); }, [pile, focusId]);
   /* A decision moves the lead out of the pile: the record closes and the stack or the table shows the next one. */
   useEffect(() => { if (selId && !loading && !pile.some(l => String(l._id) === String(selId))) close(); }, [selId, pile, loading, close]);
@@ -198,8 +209,8 @@ export default function AdminTriage({ leads = [], submissions = [], loading = fa
       const i = Math.max(0, shown.findIndex(l => l._id === (focused?._id)));
       const k = e.key.toLowerCase();
       if (!shown.length) return;
-      if (e.key === 'ArrowDown') { e.preventDefault(); setFocusId(shown[Math.min(shown.length - 1, i + 1)]._id); return; }
-      if (e.key === 'ArrowUp') { e.preventDefault(); setFocusId(shown[Math.max(0, i - 1)]._id); return; }
+      if (e.key === 'ArrowDown') { e.preventDefault(); step(shown[Math.min(shown.length - 1, i + 1)]._id); return; }
+      if (e.key === 'ArrowUp') { e.preventDefault(); step(shown[Math.max(0, i - 1)]._id); return; }
       const map = { k: 'keep', l: 'later', d: 'decline', b: 'bin', a: 'list' };
       if (map[k]) { e.preventDefault(); act(map[k], focused); }
     };
@@ -217,7 +228,7 @@ export default function AdminTriage({ leads = [], submissions = [], loading = fa
     { id: 'bin', label: 'Bin', icon: 'Trash01', danger: true, onSelect: () => act('bin', l) },
   ];
   const columns = [
-    { id: 'business', label: 'Business', sticky: true, always: true, render: (l) => <span className="tr-cell-name lay-truncate">{l.business || 'Unnamed'}</span> },
+    { id: 'business', label: 'Business', sticky: true, always: true, render: (l) => <span className="tr-cell-name">{l.business || 'Unnamed'}</span> },
     { id: 'industry', label: 'Industry', render: (l) => l.industry || '' },
     { id: 'area', label: 'Area', render: (l) => l.area || '' },
     { id: 'score', label: 'Score', align: 'end', render: (l) => <ScoreBadge score={scoreOf(l)} /> },
@@ -228,6 +239,7 @@ export default function AdminTriage({ leads = [], submissions = [], loading = fa
 
   const body = showSkel ? (
     phone ? <div className="tr-stack" aria-busy="true"><Row gap={2} wrap={false} className="tr-filters"><SkeletonBlock height={44} radius="var(--v-radius-md)" className="lsr-skel" /><SkeletonBlock width={96} height={44} radius="var(--v-radius-md)" /></Row><div className="tr-deck"><Card as="div" padding={4} className="tr-card" style={{ minHeight: 262, boxSizing: 'border-box' }}><Stack gap={3}><Row gap={3} justify="between" align="start"><Stack gap={1} style={{ flex: 1 }}><SkeletonBlock width={200} height={30} /><Row gap={2} align="center"><SkeletonBlock width={96} height={22} radius="var(--v-radius-pill)" /><SkeletonBlock width={90} height={14} /></Row></Stack><SkeletonBlock width={44} height={28} radius="var(--v-radius-pill)" /></Row><Row gap={2} align="center"><SkeletonBlock width={110} height={22} radius="var(--v-radius-pill)" /><SkeletonBlock width={84} height={14} /></Row><Stack gap={1}><SkeletonBlock width="70%" height={16} /><SkeletonBlock width="76%" height={16} /><SkeletonBlock width="64%" height={16} /></Stack></Stack></Card></div><Row gap={4} justify="center" className="tr-actions">{[1, 2, 3].map(i => <SkeletonBlock key={i} width={56} height={56} radius="var(--v-radius-pill)" />)}</Row><p className="tr-count"><SkeletonBlock width={200} height={14} style={{ margin: '0 auto' }} /></p></div>
+      : pane ? <><Row gap={2} wrap={false} className="tr-filters" aria-busy="true"><SkeletonBlock height={44} radius="var(--v-radius-md)" className="lsr-skel" /><SkeletonBlock width={96} height={44} radius="var(--v-radius-md)" /></Row><PaneRowsSkeleton rows={lastPileRows()} /></>
       : <Stack gap={4} aria-busy="true"><Row gap={2} wrap={false} className="tr-filters"><SkeletonBlock height={44} radius="var(--v-radius-md)" className="lsr-skel" /><SkeletonBlock width={96} height={44} radius="var(--v-radius-md)" /></Row><Row gap={3} wrap align="center" className="tr-keys"><SkeletonBlock width={183} height={44} radius="var(--v-radius-md)" style={{ marginLeft: 'auto' }} /></Row><Table.Skeleton rows={lastPileRows()} cols={5} selectable={false} actions widths={[200, 110, 120, 44, 96]} /></Stack>
   ) : error && !leads.length ? (
     <Card><ErrorState title={COPY.error.leads.title} description={COPY.error.leads.description} onRetry={retry} retrying={retrying} /></Card>
@@ -249,6 +261,10 @@ export default function AdminTriage({ leads = [], submissions = [], loading = fa
       </Row>
       <p className="tr-count" role="status">{shown.length === 1 ? 'Last one.' : `${shown.length - 1} more behind it.`} <button type="button" className="tr-link" onClick={() => openRecord(top)}>Open the record</button></p>
     </Stagger>
+  ) : pane ? (
+    <ul className="wp-list tr-list" aria-label="Triage" ref={listRef}>
+      {shown.map(l => <PaneRow key={l._id} id={l._id} name={l.business || 'Unnamed'} sub={[l.industry, l.area].filter(Boolean).join(', ') || srcOf(l).label} end={<ScoreBadge score={scoreOf(l)} />} on={isOn(l)} onPick={pick} menu={<Menu label={`${l.business} actions`} items={menuFor(l)} />} />)}
+    </ul>
   ) : (
     <Stack gap={3}>
       {/* The key legend sits above the table, so nothing under the table moves when the rows land. */}
@@ -295,7 +311,8 @@ export default function AdminTriage({ leads = [], submissions = [], loading = fa
   }
   return (
     <PageShell className="aa-main aa-main--wide tr-shell">
-      <ScrollArea>
+      <div className="v-split">
+      <ScrollArea wide>
         <Section title="Triage" loading={showSkel} description={showSkel ? undefined : filtersOn ? matchLine(pile.length, 'new', shown.length) : pile.length ? `${pile.length} waiting, best first.` : 'Nothing waiting.'}
           action={onCapture ? <Button icon="Zap" variant="secondary" onClick={onCapture}>Capture a lead</Button> : undefined} />
         {!showSkel && pile.length > 0 && (
@@ -315,13 +332,17 @@ export default function AdminTriage({ leads = [], submissions = [], loading = fa
         )}
         {body}
       </ScrollArea>
+      <QuickLook pane open={pane && (showSkel || pile.length > 0)} id={curId} label={current ? `${COPY.desk.triage.lead}: ${current.business || 'Unnamed'}` : COPY.desk.triage.lead} footer={current ? <TriageAnswers lead={current} onAnswer={(kind) => act(kind, current)} /> : showSkel ? <TriageAnswers.Skeleton /> : null}>
+        {showSkel ? <TriageLook.Skeleton /> : current ? <TriageLook lead={current} score={scoreOf(current)} source={srcOf(current)} ctx={ctx} onOpen={() => openRecord(current)} /> : <p className="wp-pick">{COPY.desk.pick('a lead')}</p>}
+      </QuickLook>
+      </div>
       {sheets}
       <style>{trStyles}</style>
     </PageShell>
   );
 }
 
-const trStyles = `
+const trStyles = `${paneListStyles}${triageLookStyles}
   .tr-stack { display: flex; flex-direction: column; gap: var(--v-space-4); }
   .tr-filters { margin-bottom: var(--v-space-3); align-items: center; }
   .tr-filters > .lsr, .tr-filters > :first-child { flex: 1 1 auto; min-width: 0; }
@@ -344,7 +365,7 @@ const trStyles = `
   .tr-link { display: inline-flex; align-items: center; min-height: var(--v-tap); padding: 0 var(--v-space-2); border: 0; background: transparent; color: var(--v-text-2); font: inherit; text-decoration: underline; cursor: pointer; }
   .tr-focused .v-td { background: var(--v-surface-2); }
   .tr-focused .v-td:first-child { box-shadow: inset 3px 0 0 var(--v-red); }
-  .tr-cell-name { font-weight: var(--v-weight-semibold); color: var(--v-text); }
+  .tr-cell-name { display: block; white-space: normal; overflow-wrap: break-word; font-weight: var(--v-weight-semibold); color: var(--v-text); }
   .tr-keys { font-size: var(--v-text-xs); color: var(--v-text-3); }
   .tr-key kbd { display: inline-block; min-width: 18px; padding: 0 var(--v-space-1); border: 1px solid var(--v-border); border-radius: var(--v-radius-sm); background: var(--v-surface-2); font-family: var(--v-font-body); font-size: var(--v-text-xs); color: var(--v-text-2); text-align: center; }
   .tr-listrow { display: flex; align-items: center; gap: var(--v-space-3); width: 100%; min-height: var(--v-tap); padding: var(--v-space-2) var(--v-space-3); border: 1px solid var(--v-border); border-radius: var(--v-radius-md); background: var(--v-surface-2); color: var(--v-text); font: inherit; font-weight: var(--v-weight-medium); text-align: left; cursor: pointer; }

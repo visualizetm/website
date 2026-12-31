@@ -54,7 +54,7 @@ export const filterBarStyles = `
   @media (hover: hover) { button.v-fbar-box:hover { background: var(--v-surface-2); } }
   .v-fbar-box:focus-visible { outline: 2px solid var(--v-border-focus); outline-offset: 2px; }
   .v-fbar-box.is-on { background: var(--v-surface-3); border-color: var(--v-text-2); }
-  .v-fbar-label { display: flex; align-items: center; justify-content: space-between; gap: var(--v-space-1); min-width: 0; font-size: var(--v-text-sm); line-height: var(--v-lh-sm); font-weight: var(--v-weight-semibold); color: var(--v-text-2); }
+  .v-fbar-label { display: flex; align-items: center; justify-content: space-between; gap: var(--v-space-1); min-width: 0; min-height: var(--v-lh-sm); font-size: var(--v-text-sm); line-height: var(--v-lh-sm); font-weight: var(--v-weight-semibold); color: var(--v-text-2); }
   .v-fbar-box.is-on .v-fbar-label { color: var(--v-text); }
   .v-fbar-check { flex-shrink: 0; }
   .v-fbar-value { font-size: var(--v-text-xl); line-height: var(--v-lh-xl); font-weight: var(--v-weight-bold); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }

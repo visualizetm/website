@@ -3,7 +3,7 @@ import Check from '@untitled-ui/icons-react/build/esm/Check';
 import Copy01 from '@untitled-ui/icons-react/build/esm/Copy01';
 import {
   PageShell, ScrollArea, Section, Stack, Row, Grid, Card, ListBar, FilterSheet, Pill, Avatar, Input, Select, Button, InlineEdit, Toggle, ListRow, Sheet, EmptyState, NoResults, ErrorState, Stagger, IconTile, SkeletonBlock, RecordSkeleton, useDelayedLoading, useToast, useRetry,
-  QrCode, useConfirm,
+  QrCode, useConfirm, QuickLook, LogoTile,
 } from '../ui';
 import { COPY } from '../shared/copy';
 import LinkSend from '../components/LinkSend';
@@ -17,11 +17,16 @@ import { matchesSearch } from '../lib/leads';
 import { today } from '../lib/projects';
 import { reviewsOf, asksOf, lastAsk, reviewDelta, REVIEW_FILTERS, REVIEW_SEGS, reviewSegOf, reviewPasses, askTexts, releasedProject, reviewAskDue, reviewUrl, visualizeOf, generateLinkPatch, markSentPatch, reviewMessage, submissionsOf, testimonialPatch } from '../lib/reviews';
 import { segmentOf } from '../lib/segment';
+import { logoOf } from '../lib/clientLogo';
+import { PaneRow, PaneRowsSkeleton, paneListStyles } from '../components/work/PaneList';
+import usePick from '../components/work/usePick';
 import { projectsOf, deliveryStepsAfter } from '../lib/projects';
 import { canApprove, quoteOf, REVIEW_PULL_MAX } from '../lib/reviewPublic';
 
 /* Reviews (Prompt 11): Google reviews per client, NFC cards, asks, and the
- * website review form submissions. */
+ * website review form submissions. From 1024px the picked client's reviews
+ * are beside the list, what they wrote about me first; under that they open
+ * in a Sheet. */
 
 const copyText = async (toast, text, what) => { try { await navigator.clipboard.writeText(text); toast.success(`${what} copied.`); } catch { toast.error(COPY.error.copy); } };
 const channelLabel = (id) => REVIEW_CHANNELS.find(c => c.id === id)?.label || id;
@@ -163,7 +168,7 @@ function SubmissionsCard({ lead, onPatch, onPatchRaw }) {
   );
 }
 
-function ReviewSheet({ lead, projects, onPatch, onPatchRaw, onPatchProject, preset, onClose }) {
+function ReviewBody({ lead, projects, onPatch, onPatchRaw, onPatchProject, preset, pane = false }) {
   const toast = useToast();
   const r = reviewsOf(lead);
   const [counts, setCounts] = useState({ count: r.latest?.count ?? '', rating: r.latest?.rating ?? '' });
@@ -184,42 +189,44 @@ function ReviewSheet({ lead, projects, onPatch, onPatchRaw, onPatchProject, pres
     setBusy(false);
     if (ok) { toast.success('Ask logged.'); setAsk(a => ({ ...a, note: '' })); }
   };
-  const rp = releasedProject(lead, projects);
+  const said = <SubmissionsCard lead={lead} onPatch={onPatch} onPatchRaw={onPatchRaw} />;
+  const saidFirst = pane && submissionsOf(lead).length > 0;
   return (
-    <Sheet open onClose={onClose} title={lead.business} description={rp ? `${rp.name} released ${fmtDate(rp.releasedAt)}` : undefined} tall width={520} className="rv-sheet">
-      <Stagger className="v-stack" style={{ gap: 'var(--v-space-4)' }}>
-        <div className="rv-half" data-half="theirs"><p className="rv-half-h">Their reviews</p><p className="rv-half-sub">{lead.business}'s own Google reviews: the link, the NFC card, the counts and every ask.</p></div>
-        <Card level={2} padding={3}>
-          <div className="v-field"><span className="v-field-label">Google link</span><InlineEdit value={r.googleLink || ''} onSave={(v) => writeRaw({ googleLink: v.trim() })} placeholder="Paste the review link" label="Google review link" className="rv-link-edit" /></div>
-          {r.googleLink && <Button variant="secondary" size="md" full icon="Star01" iconEnd="LinkExternal01" onClick={() => window.open(r.googleLink, '_blank', 'noopener')}>Open Google reviews</Button>}
-          <Toggle label="NFC card" description={r.nfcCard ? `Given ${fmtDate(r.nfcGivenAt) || 'a while ago'}.` : 'Tap to record that they have the card.'} checked={!!r.nfcCard} onChange={(v) => write({ nfcCard: v, nfcGivenAt: v ? (r.nfcGivenAt || today()) : r.nfcGivenAt })} className="rv-nfc" />
-          {r.nfcCard && <Grid minColumnWidth={140} gap={2}><Input label="Given on" type="date" value={(r.nfcGivenAt || '').slice(0, 10)} onChange={(e) => write({ nfcGivenAt: e.target.value })} /></Grid>}
-        </Card>
-        <Card level={2} padding={3}>
-          <p className="pb-card-h">Counts</p>
-          {r.baseline && <p className="dt-muted">Baseline {r.baseline.count} at {Number(r.baseline.rating).toFixed(1)}, {fmtDate(r.baseline.at)}.{r.latest ? ` Latest ${r.latest.count} at ${Number(r.latest.rating).toFixed(1)}, ${fmtDate(r.latest.at)}.` : ''}</p>}
-          <Grid minColumnWidth={120} gap={2}><Input label="Reviews" type="number" inputMode="numeric" min={0} value={counts.count} onChange={(e) => setCounts(c => ({ ...c, count: e.target.value }))} /><Input label="Rating" type="number" inputMode="decimal" min={0} max={5} step="0.1" value={counts.rating} onChange={(e) => setCounts(c => ({ ...c, rating: e.target.value }))} /></Grid>
-          <Row gap={2} justify="end"><Button size="md" icon={Check} loading={busy} onClick={saveCounts} className="rv-save-counts">{r.baseline ? 'Update counts' : 'Set baseline'}</Button></Row>
-        </Card>
-        <Card level={2} padding={3}>
-          <p className="pb-card-h">Log an ask</p>
-          <Grid minColumnWidth={140} gap={2}><Select label="Channel" value={ask.channel} onChange={(e) => setAsk(a => ({ ...a, channel: e.target.value }))} options={REVIEW_CHANNELS.map(c => ({ id: c.id, label: c.label }))} /><Select label="Result" value={ask.result} onChange={(e) => setAsk(a => ({ ...a, result: e.target.value }))} options={REVIEW_RESULTS.map(c => ({ id: c.id, label: c.label }))} /></Grid>
-          <Input label="Note (optional)" value={ask.note} onChange={(e) => setAsk(a => ({ ...a, note: e.target.value }))} placeholder="Handed the card at pickup" />
-          <Row gap={2} justify="end"><Button size="md" icon="Send01" loading={busy} onClick={logAsk} className="rv-log-ask">Log ask</Button></Row>
-          {asksOf(lead).length > 0 && <ul className="cw-rev-log">{asksOf(lead).slice(-5).reverse().map((a, i) => <li key={i}><span className="cw-rev-when">{fmtDateTime(a.at)}</span><Pill id={a.result} list={REVIEW_RESULTS} size="sm" /><span className="cw-rev-note">{channelLabel(a.channel)}{a.note ? `, ${a.note}` : ''}</span></li>)}</ul>}
-        </Card>
-        <Card level={2} padding={3}>
-          <p className="pb-card-h">Ask text</p>
-          {askTexts(lead).map(t => <div key={t.id} className="rv-text"><p className="rv-text-body">{t.text}</p><Button variant="secondary" size="md" icon={Copy01} onClick={() => copyText(toast, t.text, t.label)} className="rv-copy">Copy {t.label.toLowerCase()}</Button></div>)}
-          {!r.googleLink && <p className="dt-muted">Add the Google link above and it is appended to both texts.</p>}
-        </Card>
-        <div className="rv-half" data-half="visualize"><p className="rv-half-h">Review Visualize</p><p className="rv-half-sub">A link for {lead.business} to review me. What comes back lands below, pending until I approve it.</p></div>
-        <ReviewVisualizeCard lead={lead} projects={projects} onPatch={onPatch} onPatchProject={onPatchProject} preset={preset} />
-        <SubmissionsCard lead={lead} onPatch={onPatch} onPatchRaw={onPatchRaw} />
-      </Stagger>
-    </Sheet>
+    <Stagger className={`v-stack${pane ? ' rv-pane-body' : ''}`} style={{ gap: 'var(--v-space-4)' }}>
+      {pane && <div><h2 className="wp-title">{lead.business}</h2><p className="wp-under">{releasedLine(lead, projects) || (r.latest ? `${r.latest.count} review${r.latest.count === 1 ? '' : 's'}, ${Number(r.latest.rating).toFixed(1)}` : 'No reviews counted yet')}</p></div>}
+      {saidFirst && said}
+      <div className="rv-half" data-half="theirs"><p className="rv-half-h">Their reviews</p><p className="rv-half-sub">{lead.business}'s own Google reviews: the link, the NFC card, the counts and every ask.</p></div>
+      <Card level={2} padding={3}>
+        <div className="v-field"><span className="v-field-label">Google link</span><InlineEdit value={r.googleLink || ''} onSave={(v) => writeRaw({ googleLink: v.trim() })} placeholder="Paste the review link" label="Google review link" className="rv-link-edit" /></div>
+        {r.googleLink && <Button variant="secondary" size="md" full icon="Star01" iconEnd="LinkExternal01" onClick={() => window.open(r.googleLink, '_blank', 'noopener')}>Open Google reviews</Button>}
+        <Toggle label="NFC card" description={r.nfcCard ? `Given ${fmtDate(r.nfcGivenAt) || 'a while ago'}.` : 'Tap to record that they have the card.'} checked={!!r.nfcCard} onChange={(v) => write({ nfcCard: v, nfcGivenAt: v ? (r.nfcGivenAt || today()) : r.nfcGivenAt })} className="rv-nfc" />
+        {r.nfcCard && <Grid minColumnWidth={140} gap={2}><Input label="Given on" type="date" value={(r.nfcGivenAt || '').slice(0, 10)} onChange={(e) => write({ nfcGivenAt: e.target.value })} /></Grid>}
+      </Card>
+      <Card level={2} padding={3}>
+        <p className="pb-card-h">Counts</p>
+        {r.baseline && <p className="dt-muted">Baseline {r.baseline.count} at {Number(r.baseline.rating).toFixed(1)}, {fmtDate(r.baseline.at)}.{r.latest ? ` Latest ${r.latest.count} at ${Number(r.latest.rating).toFixed(1)}, ${fmtDate(r.latest.at)}.` : ''}</p>}
+        <Grid minColumnWidth={120} gap={2}><Input label="Reviews" type="number" inputMode="numeric" min={0} value={counts.count} onChange={(e) => setCounts(c => ({ ...c, count: e.target.value }))} /><Input label="Rating" type="number" inputMode="decimal" min={0} max={5} step="0.1" value={counts.rating} onChange={(e) => setCounts(c => ({ ...c, rating: e.target.value }))} /></Grid>
+        <Row gap={2} justify="end"><Button size="md" icon={Check} loading={busy} onClick={saveCounts} className="rv-save-counts">{r.baseline ? 'Update counts' : 'Set baseline'}</Button></Row>
+      </Card>
+      <Card level={2} padding={3}>
+        <p className="pb-card-h">Log an ask</p>
+        <Grid minColumnWidth={140} gap={2}><Select label="Channel" value={ask.channel} onChange={(e) => setAsk(a => ({ ...a, channel: e.target.value }))} options={REVIEW_CHANNELS.map(c => ({ id: c.id, label: c.label }))} /><Select label="Result" value={ask.result} onChange={(e) => setAsk(a => ({ ...a, result: e.target.value }))} options={REVIEW_RESULTS.map(c => ({ id: c.id, label: c.label }))} /></Grid>
+        <Input label="Note (optional)" value={ask.note} onChange={(e) => setAsk(a => ({ ...a, note: e.target.value }))} placeholder="Handed the card at pickup" />
+        <Row gap={2} justify="end"><Button size="md" icon="Send01" loading={busy} onClick={logAsk} className="rv-log-ask">Log ask</Button></Row>
+        {asksOf(lead).length > 0 && <ul className="cw-rev-log">{asksOf(lead).slice(-5).reverse().map((a, i) => <li key={i}><span className="cw-rev-when">{fmtDateTime(a.at)}</span><Pill id={a.result} list={REVIEW_RESULTS} size="sm" /><span className="cw-rev-note">{channelLabel(a.channel)}{a.note ? `, ${a.note}` : ''}</span></li>)}</ul>}
+      </Card>
+      <Card level={2} padding={3}>
+        <p className="pb-card-h">Ask text</p>
+        {askTexts(lead).map(t => <div key={t.id} className="rv-text"><p className="rv-text-body">{t.text}</p><Button variant="secondary" size="md" icon={Copy01} onClick={() => copyText(toast, t.text, t.label)} className="rv-copy">Copy {t.label.toLowerCase()}</Button></div>)}
+        {!r.googleLink && <p className="dt-muted">Add the Google link above and it is appended to both texts.</p>}
+      </Card>
+      <div className="rv-half" data-half="visualize"><p className="rv-half-h">Review Visualize</p><p className="rv-half-sub">A link for {lead.business} to review me. What comes back lands below, pending until I approve it.</p></div>
+      <ReviewVisualizeCard lead={lead} projects={projects} onPatch={onPatch} onPatchProject={onPatchProject} preset={preset} />
+      {!saidFirst && said}
+    </Stagger>
   );
 }
+const releasedLine = (lead, projects) => { const rp = releasedProject(lead, projects); return rp ? `${rp.name} released ${fmtDate(rp.releasedAt)}` : ''; };
 
 export default function AdminReviews({ leads = [], projects = [], submissions = [], loading, error, onRetry, onPatch, onPatchSubmission, onPatchProject, preset }) {
   const toast = useToast();
@@ -251,6 +258,7 @@ export default function AdminReviews({ leads = [], projects = [], submissions = 
   const searching = !!q.trim();
   const list = useMemo(() => clients.filter(l => (searching || reviewSegOf(l) === seg) && reviewPasses(l, projects, filter, now) && (!searching || matchesSearch(l, q))), [clients, projects, filter, q, now, seg, searching]);
   const sel = selId ? leads.find(l => String(l._id) === String(selId)) : null;
+  const { pane, current, curId, isOn, pick } = usePick(loading ? [] : list, { ready: !loading, total: clients.length, view: [seg, filter, q].join('|'), from: selId, find: (id) => leads.find(l => String(l._id) === id) });
   const forms = useMemo(() => submissions.filter(s => s.type === 'review' && !s.deleted), [submissions]);
   /* Published showcase slug -> the client it belongs to, for matching a
      review that came in through /review/<slug>. Published only: an
@@ -266,14 +274,29 @@ export default function AdminReviews({ leads = [], projects = [], submissions = 
     if (ok1 !== false && ok2) toast.success(`Linked to ${lead.business} and logged as left.`); else toast.error(COPY.error.save);
   };
 
+  const skel = pane ? (
+    <div className="rv-pane-body" aria-busy="true">
+      <div><SkeletonBlock width="55%" height={30} /><SkeletonBlock width="45%" height={18} style={{ margin: 'var(--v-space-1) 0 var(--v-space-6)' }} /><SkeletonBlock width={120} height={20} /><SkeletonBlock width="95%" height={16} style={{ margin: 'var(--v-space-1) 0' }} /><SkeletonBlock width="30%" height={16} style={{ marginBottom: 'var(--v-space-6)' }} /></div>
+      <Stack gap={4}>{[154, 190, 272].map(h => <SkeletonBlock key={h} height={h} radius="var(--v-radius-lg)" />)}</Stack>
+    </div>
+  ) : <RecordSkeleton cards={3} header={false} heights={[300, 220, 350]} />;
+  const clientRow = (l) => {
+    const r = reviewsOf(l); const la = lastAsk(l); const waiting = submissionsOf(l).filter(t => t.status === 'pending').length;
+    return (
+      <PaneRow key={l._id} id={String(l._id)} name={l.business} label={`Open reviews for ${l.business}`} on={isOn(l)} onPick={pick} logo={<LogoTile size="sm" src={logoOf(l)} name={l.business} />}
+        sub={[r.latest ? `${r.latest.count} review${r.latest.count === 1 ? '' : 's'}, ${Number(r.latest.rating).toFixed(1)}` : 'No counts yet', la ? `asked ${relativeTime(la.at)}, ${la.result}` : 'never asked'].join(', ')}
+        end={waiting ? <Pill tone="new" label={`${waiting} to read`} size="sm" icon={false} /> : reviewAskDue(l, projects, now) ? <Pill tone="new" label="Ask due" size="sm" icon="Bell01" /> : null} />
+    );
+  };
   return (
     <PageShell className="aa-main aa-main--wide cl-shell rv-shell">
+      <div className="v-split">
       <ScrollArea wide className="cl-page">
         {/* Less Clutter: one meta line, the search, one segment (To ask, Asked, Left one) and Filter (the NFC card, no Google link, asked this month, delivered not asked). */}
         <Section loading={loading} description={loading ? undefined : (searching || filter !== 'all') ? matchLine(clients.length, 'clients', list.length) : summary}>
           <Stack gap={3}>
             <ListSearch className="cl-search" placeholder="Search clients" value={q} onChange={setQ} label="Search clients" />
-            {loading && <ListBar.Skeleton filter width={276} />}
+            {loading && <ListBar.Skeleton filter width={pane ? 250 : 276} />}
             {clients.length > 0 && <ListBar segments={REVIEW_SEGS.map(c => ({ ...c, count: segCounts[c.id] }))} value={searching ? '' : seg} onChange={(id) => { setQ(''); setPicked(id); }} filter={{ count: filter !== 'all' ? 1 : 0, onOpen: () => setFilterOpen(true) }} className="rv-bar" />}
           </Stack>
         </Section>
@@ -281,14 +304,14 @@ export default function AdminReviews({ leads = [], projects = [], submissions = 
           groups={[{ id: 'show', label: 'Only', single: true, base: 'all', options: REVIEW_FILTERS.map(([id, label]) => ({ id, label: id === 'all' ? 'Everyone in this view' : label, count: clients.filter(l => reviewSegOf(l) === seg && reviewPasses(l, projects, id, now)).length })) }]}
           value={{ show: filter }} onChange={(_, id) => setFilter(id)} onClear={() => setFilter('all')} />
         {pending ? null : showSkel ? (
-          <div className="v-flat-cards" aria-busy="true">{[1, 2, 3].map(i => <ReviewCard.Skeleton key={i} />)}</div>
+          pane ? <PaneRowsSkeleton rows={5} logo /> : <div className="v-flat-cards" aria-busy="true">{[1, 2, 3].map(i => <ReviewCard.Skeleton key={i} />)}</div>
         ) : error && !leads.length ? (
           <Card><ErrorState title={COPY.error.leads.title} description={COPY.error.leads.description} onRetry={retry} retrying={retrying} /></Card>
         ) : !clients.length ? (
           <Card><EmptyState icon="Star01" title={E('reviews.none').title} description={E('reviews.none').description} action={{ label: E('reviews.none').action, onClick: () => shell?.go('clients') }} /></Card>
         ) : !list.length ? (
           <NoResults noun="clients" query={q} filters={[...(searching ? [] : [REVIEW_SEGS.find(c => c.id === seg)?.label]), ...(filter !== 'all' ? [(REVIEW_FILTERS.find(([id]) => id === filter) || [])[1]] : [])].filter(Boolean)} onClear={() => { setFilter('all'); setPicked(''); setQ(''); }} />
-        ) : (
+        ) : pane ? <ul className="wp-list rv-list">{list.map(clientRow)}</ul> : (
           <Stagger className="rv-grid v-flat-cards">{list.map(l => <ReviewCard key={l._id} lead={l} projects={projects} onOpen={() => openSel(l._id)} selected={sel && String(sel._id) === String(l._id)} />)}</Stagger>
         )}
         {!loading && (
@@ -305,10 +328,14 @@ export default function AdminReviews({ leads = [], projects = [], submissions = 
           </Section>
         )}
       </ScrollArea>
-      {pendingOpen && !sel && <Sheet open onClose={close} title={<SkeletonBlock width={140} height={22} />} tall width={520} className="rv-sheet">{showSkel && <RecordSkeleton cards={3} header={false} heights={[300, 220, 350]} />}</Sheet>}
-      {sel && <ReviewSheet lead={sel} projects={projects} onPatch={patch} onPatchRaw={onPatch} onPatchProject={onPatchProject} preset={preset} onClose={close} />}
+      <QuickLook pane open={pane && (showSkel || (!loading && clients.length > 0))} id={curId} label={current ? `Reviews: ${current.business}` : 'Their reviews'} className="rv-pane">
+        {showSkel ? skel : current ? <ReviewBody key={curId} pane lead={current} projects={projects} onPatch={patch} onPatchRaw={onPatch} onPatchProject={onPatchProject} preset={preset} /> : <p className="wp-pick">{COPY.desk.pick('a client')}</p>}
+      </QuickLook>
+      </div>
+      {!pane && pendingOpen && !sel && <Sheet open onClose={close} title={<SkeletonBlock width={140} height={22} />} tall width={520} className="rv-sheet">{showSkel && skel}</Sheet>}
+      {!pane && sel && <Sheet open onClose={close} title={sel.business} description={releasedLine(sel, projects) || undefined} tall width={520} className="rv-sheet"><ReviewBody key={sel._id} lead={sel} projects={projects} onPatch={patch} onPatchRaw={onPatch} onPatchProject={onPatchProject} preset={preset} /></Sheet>}
       {linkSub && <LeadPicker leads={leads} title="Link to client" description={`${linkSub.business || linkSub.name}: logs an ask with result left.`} filter={(l) => normalizeStage(l) === 'client'} onClose={() => setLinkSub(null)} onPick={(l) => linkForm(linkSub, l)} />}
-      <style>{rvStyles}</style>
+      <style>{`${rvStyles}${paneListStyles}`}</style>
     </PageShell>
   );
 }
@@ -323,10 +350,16 @@ const rvStyles = `
   .rv-card-name { flex: 1; min-width: 0; font-weight: var(--v-weight-bold); color: var(--v-text); }
   .rv-num { font-size: var(--v-text-md); font-weight: var(--v-weight-bold); font-variant-numeric: tabular-nums; }
   .rv-form-row .v-lrow-sub { white-space: normal; }
+  /* Beside a pane the row is narrow: the words take the line, the day and the link go under them. */
+  .v-split:has(> .v-quick--pane) .rv-form-row { flex-wrap: wrap; }
+  .v-split:has(> .v-quick--pane) .rv-form-row .v-lrow-main { flex: 1 1 200px; }
+  .v-split:has(> .v-quick--pane) .rv-form-row .v-lrow-title { white-space: normal; }
+  .v-split:has(> .v-quick--pane) .rv-form-row .v-lrow-side { flex: 1 1 100%; justify-content: space-between; }
   .rv-text { display: flex; flex-direction: column; gap: var(--v-space-2); padding: var(--v-space-3); background: var(--v-surface-3); border-radius: var(--v-radius-md); }
   .rv-text-body { margin: 0; font-size: var(--v-text-sm); line-height: var(--v-lh-sm); color: var(--v-text-2); overflow-wrap: anywhere; }
   .rv-link-edit .v-inline-text { overflow-wrap: anywhere; }
   /* The two halves of a client's sheet (review links job): Their reviews, then Review Visualize. */
+  .rv-pane-body { max-width: var(--v-content-w); }
   .rv-half { display: flex; flex-direction: column; gap: 2px; padding-top: var(--v-space-2); }
   .rv-half-h { margin: 0; font-family: var(--v-font-display); font-size: var(--v-text-lg); line-height: var(--v-lh-lg); font-weight: var(--v-weight-bold); color: var(--v-text); text-transform: var(--v-title-case, uppercase); letter-spacing: var(--v-ls-lg); }
   .rv-half-sub { margin: 0; font-size: var(--v-text-sm); line-height: var(--v-lh-sm); color: var(--v-text-3); }

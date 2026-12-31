@@ -135,14 +135,16 @@ for (const width of [390, 1280]) {
   console.log(`\n── All docs, ${width}px ──`);
   const S = await session(width);
   const { page } = S;
+  /* On a computer a row picks the doc it reads beside the list (desktop job, Part 5); a phone's rows and their swipes are as they were. */
+  const ROW = phone ? '.rc-docs-row' : '.ad-page [data-doc-id]';
   await page.goto(`${BASE}/admin/clients/L11/docs`, { waitUntil: 'networkidle' });
   await page.waitForSelector('.ad-group', { timeout: 8000 });
   const heads = await page.$$eval('.ad-group-h', e => e.map(x => x.textContent));
   ok(heads.length === 5 && heads[0].startsWith('Brief') && heads[1].startsWith('Call notes') && heads[4].startsWith('Brand notes'), `one client's docs are grouped by type in the type order (${heads.join(', ')})`);
-  ok(await page.$$eval('.rc-docs-row', e => e.length) === 5 && await page.$eval('.rc-docs-row .rc-docs-pin', e => !!e), 'every doc is a row, the pinned one marked');
+  ok(await page.$$eval(ROW, e => e.length) === 5 && await page.$eval(phone ? '.rc-docs-row .rc-docs-pin' : `${ROW}.is-pinned`, e => !e.querySelector('.wp-sub') || /^Pinned/.test(e.querySelector('.wp-sub').textContent)), 'every doc is a row, the pinned one marked');
   await page.locator('.ad-search input, input[aria-label="Search docs"]').first().fill('neighbourhood');
   await page.waitForTimeout(300);
-  ok(await page.$$eval('.rc-docs-row', e => e.map(x => x.dataset.docId).join()) === 'DOC1', 'search finds a doc by what is inside it (block text)');
+  ok(await page.$$eval(ROW, e => e.map(x => x.dataset.docId).join()) === 'DOC1', 'search finds a doc by what is inside it (block text)');
   await page.locator('input[aria-label="Search docs"]').fill('zzqqxx');
   await page.waitForTimeout(300);
   const nr = await page.$eval('[data-state]', e => ({ kind: e.dataset.state, title: e.querySelector('.v-empty-title').textContent }));
@@ -152,10 +154,10 @@ for (const width of [390, 1280]) {
   /* Less Clutter: Type, Client and Sort are the list's Filter sheet (they were three dropdowns above it). */
   const filterDocs = async (opt) => { await page.locator('.ad-bar .v-lbar-filter').click(); await page.waitForTimeout(450); await page.locator(`[data-opt="${opt}"]`).click(); await page.waitForTimeout(200); await page.locator('.v-fsheet-show, .v-fsheet .v-sheet-ok').first().click(); await page.waitForTimeout(450); };
   await filterDocs('type:contract');
-  ok(await page.$$eval('.ad-group', e => e.length) === 1 && await page.$$eval('.rc-docs-row', e => e.length) === 1, 'the type filter narrows to one group');
+  ok(await page.$$eval('.ad-group', e => e.length) === 1 && await page.$$eval(ROW, e => e.length) === 1, 'the type filter narrows to one group');
   await filterDocs('type:');
   await filterDocs('sort:created');
-  ok(await page.$eval('.ad-group:first-of-type .rc-docs-row', e => e.dataset.docId) === 'DOC1', 'sort by Created keeps the pinned doc first');
+  ok(await page.$eval(`.ad-group:first-of-type ${phone ? ROW : '[data-doc-id]'}`, e => e.dataset.docId) === 'DOC1', 'sort by Created keeps the pinned doc first');
 
   if (phone) {
     const box = await page.locator('.rc-docs-row[data-doc-id="DOC3"]').evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' })).then(() => page.waitForTimeout(500)).then(() => page.locator('.rc-docs-row[data-doc-id="DOC3"]').boundingBox());
@@ -182,20 +184,24 @@ for (const width of [390, 1280]) {
     await page.waitForTimeout(500);
     ok(S.reqs.some(r => r.method === 'PATCH' && r.body.id === 'DOC2' && r.body.set?.pinned === true), 'a swipe right pins the doc');
   } else {
-    await page.locator('.rc-docs-row[data-doc-id="DOC3"] [aria-haspopup]').click();
+    /* The first doc is read beside the list; another row reads that one, and Edit opens the page of its own. */
+    ok(await page.locator('.v-quick--pane .dr-article').count() === 1 && await page.locator(`${ROW}.is-picked`).count() === 1, 'the picked doc is read beside the list');
+    await page.locator('.ad-page [data-doc-id="DOC3"] .v-stretch').click(); await page.waitForTimeout(400);
+    ok(/look=DOC3/.test(page.url()) && await page.locator('.ad-page [data-doc-id="DOC3"].is-picked').count() === 1 && await page.locator('.v-quick--pane .dl-edit').count() === 1, 'a row reads that doc there, with Edit for its own page');
+    await page.locator('.ad-page [data-doc-id="DOC3"] [aria-haspopup]').click();
     const labels = await page.$$eval('[role="menuitem"]', e => e.map(x => x.textContent.trim()));
     ok(['Open', 'Pin to card', 'Duplicate', 'Copy as text', 'Move to Recently Deleted'].every(l => labels.includes(l)), `each row has a menu (${labels.join(', ')})`);
     await page.getByRole('menuitem', { name: 'Pin to card' }).click();
     await page.waitForTimeout(400);
     ok(S.reqs.some(r => r.method === 'PATCH' && r.body.id === 'DOC3' && r.body.set?.pinned === true), 'Pin from the menu pins the doc');
-    await page.locator('.rc-docs-row[data-doc-id="DOC4"] [aria-haspopup]').click();
+    await page.locator('.ad-page [data-doc-id="DOC4"] [aria-haspopup]').click();
     await page.getByRole('menuitem', { name: 'Duplicate' }).click();
     await page.waitForTimeout(600);
     ok(S.reqs.some(r => r.method === 'POST' && r.body.title === 'Copy of Delivery notes' && r.body.leadId === 'L11'), 'Duplicate makes "Copy of ..." for the same client');
-    await page.locator('.rc-docs-row[data-doc-id="DOC5"] [aria-haspopup]').click();
+    await page.locator('.ad-page [data-doc-id="DOC5"] [aria-haspopup]').click();
     await page.getByRole('menuitem', { name: 'Move to Recently Deleted' }).click();
     await page.waitForTimeout(500);
-    ok(S.reqs.some(r => r.method === 'DELETE' && r.body.id === 'DOC5') && await page.$('.rc-docs-row[data-doc-id="DOC5"]') === null, 'Move to Recently Deleted removes the row and offers Undo');
+    ok(S.reqs.some(r => r.method === 'DELETE' && r.body.id === 'DOC5') && await page.$('.ad-page [data-doc-id="DOC5"]') === null, 'Move to Recently Deleted removes the row and offers Undo');
     ok(await page.locator('.v-toast-action', { hasText: 'Undo' }).count() === 1, 'with an Undo');
   }
 
@@ -206,13 +212,13 @@ for (const width of [390, 1280]) {
     ok(await page.locator('.hm-row[data-nav="docs"]').count() === 1, 'Home has a Docs row');
     await page.locator('.hm-row[data-nav="docs"] .v-stretch').click();
   } else await page.goto(`${BASE}/admin/docs`, { waitUntil: 'networkidle' });
-  await page.waitForSelector('.rc-docs-row', { timeout: 8000 });
-  const all = await page.$$eval('.rc-docs-row', e => e.map(x => ({ id: x.dataset.docId, client: x.querySelector('.rc-docs-client')?.textContent || '' })));
-  ok(all.length >= 6 && all.every(r => r.client) && all.some(r => r.client === 'Lead Business 12'), `Docs across every client, each row naming its client (${all.length} rows)`);
+  await page.waitForSelector(ROW, { timeout: 8000 });
+  const all = await page.$$eval(ROW, e => e.map(x => ({ id: x.dataset.docId, client: x.querySelector('.rc-docs-client')?.textContent || (x.closest('.ad-group--client')?.querySelector('.ad-group-h').firstChild.textContent ?? '') })));
+  ok(all.length >= 6 && all.every(r => r.client) && all.some(r => r.client === 'Lead Business 12'), `Docs across every client, each row under or beside its client's name (${all.length} rows)`);
   /* Less Clutter: the client is a choice in the Filter sheet. */
   await page.locator('.ad-bar .v-lbar-filter').click(); await page.waitForTimeout(450); await page.locator('.v-fsheet [data-opt^="client:"]', { hasText: 'Lead Business 12' }).first().click(); await page.waitForTimeout(200); await page.locator('.v-fsheet-show').click();
   await page.waitForTimeout(300);
-  ok(await page.$$eval('.rc-docs-row', e => e.map(x => x.dataset.docId).join()) === 'DOC6', 'the client filter narrows to that client');
+  ok(await page.$$eval(ROW, e => e.map(x => x.dataset.docId).join()) === 'DOC6', 'the client filter narrows to that client');
 
   /* Global search. */
   /* On a phone search is Home's field (no page carries a search button of its own); on a computer it is the command bar. */

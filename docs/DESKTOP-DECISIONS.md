@@ -67,3 +67,15 @@ Every call made without asking, newest last. The job is docs/DESKTOP-PROMPT.md, 
 46. The breadcrumb shows only over a record or an editor. On a page of the sidebar the lit row already says where he is.
 47. `OverviewStrip` and `useOverview` are deleted: nothing draws them. gcal-test lost the one check of the Calendar's header chips with them.
 48. deals-test's sample plan started one month before today, and November has no 31st, so its bill day became the 30th and the test failed on every 31st. The sample now starts on a month that has today's day; what it checks did not change.
+
+## Part 5, the work and money pages
+
+49. Deals and Projects have no drag: a card's place comes from what was ticked or the stage set on the record, as before.
+50. The total that is on, pressed again, shows everything: every unpaid invoice, then what was paid in the last 30 days.
+51. A computer's deal card says "Here 41 days", red past 30, so the Quiet pill left it. A phone keeps the pill.
+52. The invoices' Sent column folds under what it is for below 1180px, so a name keeps its room.
+53. The lead beside the pile in Triage is read only, with Open the full page: editing has one home, the record.
+54. A tick in the doc beside the list saves, as it does on the doc's own page. A draft's buttons open the send sheet, except Open in Mail.
+55. An order or a client whose write moves it to another view stays beside the list until another is picked; a sent draft hands its place to the next.
+56. Back from a record opened off a quick look used to close the look and leave the record on the screen (src/shell/nav-history.js). Fixed.
+57. On a phone the rows of Projects, Deals and Invoices still cut a long name: the prompt keeps the phone's layout there.

@@ -179,8 +179,9 @@ export function useSelection(section) {
   const loc = useRef(location); loc.current = location;
   const open = useCallback((id, extra = {}) => {
     const cur = loc.current;
-    /* A record (clients, leads, deals) opens at its own path; every other open stays an entry on the screen's path. */
-    const to = RECORD_SECTIONS.includes(section) ? `${BASE}${recordPathOf(section, id)}` : cur.pathname + (cur.search || '');
+    /* A record (clients, leads, deals) opens at its own path; every other open stays an entry on the screen's path, without the quick look it
+       was opened from, so Back closes the record and lands on that look. */
+    const to = RECORD_SECTIONS.includes(section) ? `${BASE}${recordPathOf(section, id)}` : cur.pathname + withoutLook(cur.search || '');
     push(to, { open: { section, id: String(id), n: Date.now(), ...extra }, selectedId: id, replace: !!extra.replace });
   }, [push, section]);
   const navRef = useRef(nav); navRef.current = nav;

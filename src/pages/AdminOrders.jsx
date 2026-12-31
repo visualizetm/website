@@ -4,7 +4,7 @@ import Check from '@untitled-ui/icons-react/build/esm/Check';
 import XClose from '@untitled-ui/icons-react/build/esm/XClose';
 import Download01 from '@untitled-ui/icons-react/build/esm/Download01';
 import {
-  PageShell, ScrollArea, Section, Stack, Row, Grid, Card, ListBar, FilterSheet, Pill, Avatar, Input, Textarea, Select, Button, IconButton, Menu, InlineEdit, Toggle, Checkbox, ListRow, Sheet, Modal, Table, EmptyState, NoResults, ErrorState, Stagger, IconTile, SkeletonBlock, RecordSkeleton, useDelayedLoading, useMediaQuery, useToast, useConfirm, useRetry, durationMs,
+  PageShell, ScrollArea, Section, Stack, Row, Grid, Card, ListBar, FilterSheet, Pill, Avatar, Input, Textarea, Select, Button, IconButton, Menu, InlineEdit, Toggle, Checkbox, ListRow, Sheet, Modal, QuickLook, EmptyState, NoResults, ErrorState, Stagger, IconTile, SkeletonBlock, RecordSkeleton, useDelayedLoading, useMediaQuery, useToast, useConfirm, useRetry, durationMs,
 } from '../ui';
 import { COPY } from '../shared/copy';
 import ListSearch, { matchLine } from '../components/ListSearch';
@@ -21,10 +21,12 @@ import {
   STEPPER, nextOrderStatus, isOpenOrder, lineTotal, orderSubtotal, hasQuoteItems, itemSummary, hasStickerItems, PACKAGING_STEPS, dueDateFor, customerName, customerOf, lineFromProduct, PRINT_PRODUCTS, RUSH_FEE, ORDER_FILTERS, ORDER_SEGS, orderInSeg, orderPasses, matchesOrder,
 } from '../lib/orders';
 import { segmentOf } from '../lib/segment';
+import { PaneRow, PaneRowsSkeleton, paneListStyles } from '../components/work/PaneList';
+import usePick from '../components/work/usePick';
 
 /* Print Orders (Prompt 11): the orders collection on the kit. List with chips
- * and a Table on desktop; detail in a right panel on desktop and a Sheet on
- * mobile. Rules live in src/lib/orders.js. */
+ * and, from 1024px, the picked order beside it (the first one with nothing
+ * picked); under that the order opens in a Sheet. Rules live in src/lib/orders.js. */
 
 const fmtDay = (s) => { const d = localDate(s); return d ? d.toLocaleDateString([], { month: 'short', day: 'numeric' }) : ''; };
 const dueTone = (o, now = Date.now()) => { const t = localDate(o.dueAt)?.getTime(); if (!t || !isOpenOrder(o)) return 'neutral'; return t < now - 864e5 ? 'danger' : t <= now + 2 * 864e5 ? 'new' : 'neutral'; };
@@ -38,20 +40,18 @@ function Stepper({ status }) {
   );
 }
 
-export function OrderCard({ order: o, leads, onOpen, selected, compact = false }) {
+export function OrderCard({ order: o, leads, onOpen, selected }) {
   const c = customerOf(o, leads);
   return (
-    <Card padding={3} interactive onClick={onOpen} selected={selected} className={`po-card${compact ? ' po-card--compact' : ''}`} aria-label={`Open order for ${c.name}`} data-row-id={o._id}>
+    <Card padding={3} interactive onClick={onOpen} selected={selected} className="po-card" aria-label={`Open order for ${c.name}`} data-row-id={o._id}>
       <Row gap={2} align="center"><Avatar name={c.name} size="sm" /><span className="po-card-name lay-truncate">{c.name}</span><Pill id={o.source} list={ORDER_SOURCES} size="sm" variant="outline" /><Pill id={o.status} list={PRINT_ORDER_STATUSES} size="sm" /></Row>
-      {!compact && <>
-        <span className="po-card-items lay-truncate">{itemSummary(o)}</span>
-        <Row gap={2} wrap align="center">
-          <span className="po-card-sub">{money(orderSubtotal(o))}{hasQuoteItems(o) ? ' plus quote' : ''}</span>
-          {o.rush && <Pill tone="danger" label="Rush" size="sm" icon="Zap" />}
-          {o.dueAt && <Pill tone={dueTone(o)} label={`Due ${fmtDay(o.dueAt)}, ${countdownLabel(localDate(o.dueAt))}`} size="sm" icon={false} variant="outline" />}
-          {o.paid ? <Pill tone="booked" label="Paid" size="sm" icon="Check" /> : <Pill tone="neutral" label="Unpaid" size="sm" icon={false} variant="outline" />}
-        </Row>
-      </>}
+      <span className="po-card-items lay-truncate">{itemSummary(o)}</span>
+      <Row gap={2} wrap align="center">
+        <span className="po-card-sub">{money(orderSubtotal(o))}{hasQuoteItems(o) ? ' plus quote' : ''}</span>
+        {o.rush && <Pill tone="danger" label="Rush" size="sm" icon="Zap" />}
+        {o.dueAt && <Pill tone={dueTone(o)} label={`Due ${fmtDay(o.dueAt)}, ${countdownLabel(localDate(o.dueAt))}`} size="sm" icon={false} variant="outline" />}
+        {o.paid ? <Pill tone="booked" label="Paid" size="sm" icon="Check" /> : <Pill tone="neutral" label="Unpaid" size="sm" icon={false} variant="outline" />}
+      </Row>
     </Card>
   );
 }
@@ -118,7 +118,7 @@ function NewOrderSheet({ leads, onClose, onCreate, preset }) {
 }
 
 /* ── Order detail ──────────────────────────────────────────────── */
-function OrderDetail({ order: o, leads, projects, onPatch, onPatchRaw, onPatchLead, onCreateProject, onClose }) {
+function OrderDetail({ order: o, leads, projects, onPatch, onPatchRaw, onPatchLead, onCreateProject }) {
   const shell = useShell();
   const toast = useToast();
   const [paidPulse, setPaidPulse] = useState(false);
@@ -171,7 +171,6 @@ function OrderDetail({ order: o, leads, projects, onPatch, onPatchRaw, onPatchLe
             <Row gap={1} wrap><Pill id={o.source} list={ORDER_SOURCES} size="sm" variant="outline" /><Pill id={o.status} list={PRINT_ORDER_STATUSES} size="sm" />{o.rush && <Pill tone="danger" label="Rush" size="sm" icon="Zap" />}{o.paid ? <Pill tone="booked" label={`Paid ${fmtDay(o.paid.at)}`} size="sm" icon="Check" /> : <Pill tone="neutral" label="Unpaid" size="sm" icon={false} variant="outline" />}</Row>
             <span className="dt-muted">Created {fmtDateTime(o.createdAt)}{o.submissionId ? ', from the shop' : ''}</span>
           </Stack>
-          {onClose && <IconButton icon={XClose} label="Close" variant="ghost" onClick={onClose} />}
         </Row>
         <Row gap={1} wrap>
           <Button variant="secondary" size="md" icon="Phone" href={c.phone ? telHref(c.phone) : undefined} disabled={!c.phone}>{c.phone ? formatPhone(c.phone) : 'No phone'}</Button>
@@ -236,7 +235,6 @@ export default function AdminOrders({ orders = [], loading, error, onRetry, unim
   const E = (k) => COPY.empty[k];
   // AdminApp's onPatch is optimistic with rollback; this adds the failure toast for button and menu writes.
   const patch = async (id, set) => { const ok = await onPatch(id, set); if (!ok) toast.error(COPY.error.save); return ok; };
-  const desktop = useMediaQuery('(min-width: 1024px)');
   const phone = useMediaQuery('(max-width: 767px)');
   /* Back (done once): the open order rides on the history entry. */
   const { selId, open: openSel, close } = useSelection('orders');
@@ -261,30 +259,29 @@ export default function AdminOrders({ orders = [], loading, error, onRetry, unim
   const searching = !!q.trim();
   const list = useMemo(() => live.filter(o => (searching || orderInSeg(o, seg, now)) && orderPasses(o, filter, now) && matchesOrder(o, q, leads)).sort((a, b) => (a.status === 'new' ? 0 : 1) - (b.status === 'new' ? 0 : 1) || String(a.dueAt || '9').localeCompare(String(b.dueAt || '9'))), [live, filter, q, leads, now, seg, searching]);
   const sel = selId ? live.find(o => String(o._id) === String(selId)) : null;
+  const { pane, current, curId, isOn, pick } = usePick(loading ? [] : list, { ready: !loading, total: live.length, view: [seg, filter, q].join('|'), from: selId, find: (id) => live.find(o => String(o._id) === id) });
   const open = live.filter(isOpenOrder);
   const summary = `${live.length} order${live.length === 1 ? '' : 's'}, ${open.length} open, ${counts.rush} rush, ${money(open.reduce((n, o) => n + orderSubtotal(o), 0))} in progress`;
   const chipLabel = (id, label) => label || printOrderStatusOf(id).label;
 
   const runImport = async () => { setImporting(true); const n = await onImportSubmissions?.(); setImporting(false); if (n == null) toast.error('Import failed. Nothing was added.'); else toast.success(`${n} shop order${n === 1 ? '' : 's'} imported.`); };
-  const create = async (doc) => { const item = await onCreate?.(doc); if (item) { toast.success('Order created.'); setCreating(false); openSel(item._id); } else toast.error(COPY.error.create); };
-
-  const columns = [
-    { id: 'customer', label: 'Customer', always: true, render: (o) => <span className="cl-cell-biz"><Avatar name={customerName(o, leads)} size="sm" /><span className="lay-truncate">{customerName(o, leads)}</span></span> },
-    { id: 'source', label: 'Source', width: 110, render: (o) => <Pill id={o.source} list={ORDER_SOURCES} size="sm" variant="outline" /> },
-    { id: 'status', label: 'Status', width: 130, render: (o) => <Pill id={o.status} list={PRINT_ORDER_STATUSES} size="sm" /> },
-    { id: 'items', label: 'Items', render: (o) => itemSummary(o) },
-    { id: 'subtotal', label: 'Subtotal', align: 'end', render: (o) => `${money(orderSubtotal(o))}${hasQuoteItems(o) ? ' +' : ''}` },
-    { id: 'rush', label: 'Rush', width: 80, render: (o) => (o.rush ? <Pill tone="danger" label="Rush" size="sm" icon="Zap" /> : <span className="cl-muted-cell">No</span>) },
-    { id: 'due', label: 'Due', render: (o) => (o.dueAt ? `${fmtDay(o.dueAt)}, ${countdownLabel(localDate(o.dueAt))}` : <span className="cl-muted-cell">None</span>) },
-    { id: 'paid', label: 'Paid', width: 90, render: (o) => (o.paid ? <Pill tone="booked" label="Paid" size="sm" icon="Check" /> : <span className="cl-muted-cell">Unpaid</span>) },
-  ];
+  const create = async (doc) => { const item = await onCreate?.(doc); if (item) { toast.success('Order created.'); setCreating(false); if (pane) pick(item._id); else openSel(item._id); } else toast.error(COPY.error.create); };
 
   const pendingOpen = !!selId && loading && !sel; // deep link while the list resolves: the record shape, not the list skeleton
-  const detail = pendingOpen ? (showSkel && <RecordSkeleton cards={3} headerHeight={300} heights={[116, 300, 150]} />) : sel && <OrderDetail order={sel} leads={leads} projects={projects} onPatch={patch} onPatchRaw={onPatch} onPatchLead={onPatchLead} onCreateProject={onCreateProject} onClose={desktop ? close : undefined} />;
-  const panelOpen = !!sel || pendingOpen;
+  const shown = pane ? current : sel;
+  const skel = <RecordSkeleton cards={3} headerHeight={300} heights={[116, 300, 150]} />;
+  const detail = shown && <OrderDetail key={shown._id} order={shown} leads={leads} projects={projects} onPatch={patch} onPatchRaw={onPatch} onPatchLead={onPatchLead} onCreateProject={onCreateProject} />;
+  const orderRow = (o) => {
+    const name = customerName(o, leads); const tone = dueTone(o);
+    return (
+      <PaneRow key={o._id} id={String(o._id)} name={name} label={`Open order for ${name}`} on={isOn(o)} onPick={pick} logo={<Avatar name={name} size="sm" />}
+        sub={<>{itemSummary(o)}<br />{money(orderSubtotal(o))}{hasQuoteItems(o) ? ' plus quote' : ''}, {o.paid ? 'paid' : 'unpaid'}{o.dueAt && <>, <span className={tone === 'danger' ? 'po-late' : undefined}>due {fmtDay(o.dueAt)}{tone === 'danger' ? ', late' : ''}</span></>}</>}
+        end={<span className="po-row-pills"><Pill id={o.status} list={PRINT_ORDER_STATUSES} size="sm" />{o.rush && <Pill tone="danger" label="Rush" size="sm" icon="Zap" />}</span>} />
+    );
+  };
   return (
-    <PageShell className={`aa-main aa-main--wide po-shell${panelOpen && desktop ? ' has-panel' : ''}`}>
-      <div className="po-split">
+    <PageShell className="aa-main aa-main--wide po-shell">
+      <div className="v-split">
         <ScrollArea wide className="po-page">
           {/* Less Clutter: one meta line, the search, one segment (Open, This week, Done) and Filter (a status, Rush). New order is the + on a phone. */}
           <Section loading={loading} description={loading ? undefined : (searching || filter !== 'all') ? matchLine(live.length, 'orders', list.length) : summary} action={phone ? null : <Button icon={Plus} onClick={() => setCreating(true)} className="po-new">New order</Button>}>
@@ -302,32 +299,35 @@ export default function AdminOrders({ orders = [], loading, error, onRetry, unim
             </Card>
           )}
           {pending ? null : showSkel ? (
-            desktop && !panelOpen ? <Table.Skeleton rows={5} cols={8} selectable={false} /> : <div className="v-flat-cards" aria-busy="true">{[1, 2, 3].map(i => <OrderCard.Skeleton key={i} />)}</div>
+            pane ? <PaneRowsSkeleton rows={5} logo /> : <div className="v-flat-cards" aria-busy="true">{[1, 2, 3].map(i => <OrderCard.Skeleton key={i} />)}</div>
           ) : error && !orders.length ? (
             <Card><ErrorState title={COPY.error.orders.title} description={COPY.error.orders.description} onRetry={retry} retrying={retrying} /></Card>
           ) : !live.length ? (
             <Card><EmptyState icon="Package" title={E('orders.none').title} description={E('orders.none').description} action={{ label: E('orders.none').action, icon: Plus, onClick: () => setCreating(true) }} /></Card>
           ) : !list.length ? (
             <NoResults noun="orders" query={q} filters={[...(searching ? [] : [ORDER_SEGS.find(c => c.id === seg)?.label]), ...(filter !== 'all' ? [chipLabel(filter, (ORDER_FILTERS.find(([id]) => id === filter) || [])[1])] : [])].filter(Boolean)} onClear={() => { setFilter('all'); setPicked(''); setQ(''); }} />
-          ) : desktop && !sel ? (
-            <Table aria-label="Print orders" columns={columns} rows={list} rowKey={(o) => String(o._id)} onRowClick={(o) => openSel(o._id)} storageKey="vz_orders_cols" className="po-table" />
-          ) : (
-            <Stagger className="cl-stack v-flat-cards">{list.map(o => <OrderCard key={o._id} order={o} leads={leads} onOpen={() => openSel(o._id)} selected={sel && String(sel._id) === String(o._id)} compact={!!sel && desktop} />)}</Stagger>
+          ) : pane ? <ul className="wp-list po-list">{list.map(orderRow)}</ul> : (
+            <Stagger className="cl-stack v-flat-cards">{list.map(o => <OrderCard key={o._id} order={o} leads={leads} onOpen={() => openSel(o._id)} selected={sel && String(sel._id) === String(o._id)} />)}</Stagger>
           )}
           {!loading && <Row gap={2} justify="end"><Button variant="ghost" size="md" icon="RefreshCw01" onClick={onRefresh}>Refresh</Button></Row>}
         </ScrollArea>
-        {panelOpen && desktop && <aside className="po-panel" aria-label="Order"><ScrollArea bare className="po-panel-scroll">{detail}</ScrollArea></aside>}
+        <QuickLook pane open={pane && (showSkel || (!loading && live.length > 0))} id={curId} label={current ? `Order: ${customerName(current, leads)}` : 'The order'} className="po-pane">
+          {showSkel ? skel : detail || <p className="wp-pick">{COPY.desk.pick('an order')}</p>}
+        </QuickLook>
       </div>
-      {panelOpen && !desktop && <Sheet open onClose={close} title={sel ? customerName(sel, leads) : <SkeletonBlock width={140} height={22} />} description={sel ? itemSummary(sel) : <SkeletonBlock width={200} height={14} />} tall width={520} className="po-sheet">{detail}</Sheet>}
+      {(sel || pendingOpen) && !pane && <Sheet open onClose={close} title={sel ? customerName(sel, leads) : <SkeletonBlock width={140} height={22} />} description={sel ? itemSummary(sel) : <SkeletonBlock width={200} height={14} />} tall width={520} className="po-sheet">{pendingOpen ? showSkel && skel : detail}</Sheet>}
       {creating && <NewOrderSheet leads={leads} onClose={() => setCreating(false)} onCreate={create} preset={createPreset?.preset} />}
-      <style>{poStyles}</style>
+      <style>{`${poStyles}${paneListStyles}`}</style>
     </PageShell>
   );
 }
 
 const poStyles = `
   @media (max-width: 767px) { .po-skel { min-height: 120px; } .po-skel:nth-child(2) { min-height: 146px; } .po-skel:nth-child(3) { min-height: 125px; } }
-  /* The list plus panel split (.po-split, .po-panel) ships in uiStyles (src/ui/lead.styles.js). */
+  .po-row-pills { display: inline-flex; flex-direction: column; align-items: flex-end; gap: var(--v-space-1); }
+  .po-late { color: var(--v-status-danger-text); }
+  .po-pane .po-item-name { white-space: normal; overflow-wrap: anywhere; }
+  .po-pane .po-detail { max-width: var(--v-content-w-form); }
   .po-card { gap: var(--v-space-2); text-align: left; align-items: stretch; }
   .po-card-name { flex: 1; min-width: 0; font-weight: var(--v-weight-bold); color: var(--v-text); }
   .po-card-items { font-size: var(--v-text-sm); color: var(--v-text-2); }

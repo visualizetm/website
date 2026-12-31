@@ -35,16 +35,20 @@ for (const w of WIDTHS) {
 
   // 1. The Drafts screen.
   let t = await open(ctx, '/admin/drafts');
-  const rows = t.page.locator('.dr-row');
+  /* On a computer a row picks the draft beside the list and its Send opens the sheet (desktop job, Part 5); on a phone the row opens the sheet. */
+  const ROW = phone ? '.dr-row' : '.dr-rows .wp-row'; const look = t.page.locator('.v-quick--pane');
+  const rows = t.page.locator(ROW);
   ok(await rows.count() >= 3, `Drafts lists the waiting rows (${await rows.count()})`);
   const first = rows.first();
-  ok(await first.locator('.dr-to').count() === 1 && await first.locator('.dr-subject').count() === 1 && await first.locator('.dr-peek').count() === 1 && await first.locator('.dr-why').count() === 1, 'a row shows who, the subject, two lines and why');
+  if (phone) ok(await first.locator('.dr-to').count() === 1 && await first.locator('.dr-subject').count() === 1 && await first.locator('.dr-peek').count() === 1 && await first.locator('.dr-why').count() === 1, 'a row shows who, the subject, two lines and why');
+  else ok((await first.locator('.wp-name').innerText()).length > 3 && await first.locator('.wp-sub').count() === 1 && /To/.test(await look.innerText()) && /Subject/.test(await look.innerText()) && /Why/.test(await look.innerText()) && (await look.locator('.dl-draft-text').innerText()).length > 20, 'a row shows the subject and who, and beside it are To, Subject, why and the words');
   /* Less Clutter: rows only. A row is one control, with no button of its own; the row opens the send sheet, where preview, edit and Send now are. */
-  ok(await first.locator('button, a').count() === 1 && await first.locator('.v-stretch').count() === 1 && await t.page.locator('.dr-row .dr-send, .dr-row .dr-edit, .dr-row .v-btn').count() === 0, 'a row is one control: no Send and no Edit button on it');
+  ok(await first.locator('button, a').count() === 1 && await first.locator('.v-stretch').count() === 1 && await t.page.locator(`${ROW} .v-btn`).count() === 0, 'a row is one control: no Send and no Edit button on it');
   await first.locator('.v-stretch').click();
+  if (!phone) { await t.page.waitForTimeout(400); ok(await t.page.locator('.v-sheet').count() === 0 && sends(t.posts).length === 0, 'a click on a row only reads it'); await look.locator('.dl-draft-send').click(); }
   const sheet = t.page.locator('.v-sheet');
   await sheet.locator('.ss-text').waitFor({ timeout: 8000 }).catch(() => {});
-  ok(await sheet.count() === 1 && /\bTo\b/i.test(await sheet.innerText()) && /Subject/i.test(await sheet.innerText()) && await sheet.locator('.ss-text').count() === 1, 'the row opens the sheet with To, Subject and the body, not a send');
+  ok(await sheet.count() === 1 && /\bTo\b/i.test(await sheet.innerText()) && /Subject/i.test(await sheet.innerText()) && await sheet.locator('.ss-text').count() === 1, `${phone ? 'the row' : 'Send beside the list'} opens the sheet with To, Subject and the body, not a send`);
   ok(sends(t.posts).length === 0 && logSends(t.posts).length === 0 && approves(t.posts).length === 0, 'nothing was posted yet');
   ok(await sheet.locator('.ss-later').count() === 1 && await sheet.locator('.ss-mail').count() === 1 && await sheet.locator('.ss-send').count() === 1, 'the sheet offers Later, Open in Mail and Send now');
   const mail = await sheet.locator('.ss-mail').getAttribute('href');
@@ -64,10 +68,10 @@ for (const w of WIDTHS) {
   t = await open(ctx, '/admin/drafts');
   ok((await t.page.locator('.dr-page [role="radiogroup"] [role="radio"]').allInnerTexts()).map(x => x.replace(/\s*\d+$/, '').trim()).join() === 'All,Email,Text' && await t.page.locator('.dr-page .v-chip').count() === 0, 'one segment, All, Email, Text, and no chip wall');
   await t.page.locator('.dr-page [data-seg="text"]').click(); await t.page.waitForTimeout(400);
-  ok(await t.page.locator('.dr-row').count() >= 1 && await t.page.locator('.dr-row.is-text').count() === await t.page.locator('.dr-row').count(), 'Text shows the text rows alone');
-  const textRow = t.page.locator('.dr-row.is-text').first();
+  ok(await t.page.locator(ROW).count() >= 1 && await t.page.locator(`${ROW}.is-text`).count() === await t.page.locator(ROW).count(), 'Text shows the text rows alone');
+  const textRow = t.page.locator(`${ROW}.is-text`).first();
   ok(await textRow.locator('button, a').count() === 1, 'a text row is one control too');
-  await textRow.locator('.v-stretch').click(); await t.page.waitForTimeout(600);
+  await textRow.locator('.v-stretch').click(); if (!phone) await t.page.locator('.v-quick--pane .dl-draft-send', { hasText: 'Text it' }).click(); await t.page.waitForTimeout(600);
   const ts = t.page.locator('.v-sheet');
   ok(await ts.locator('.ss-text-it').count() === 1 && /phone/i.test(await ts.innerText()), 'the sheet for a text shows the phone and Text it');
   await t.page.keyboard.press('Escape'); await t.page.waitForTimeout(400);
@@ -75,7 +79,7 @@ for (const w of WIDTHS) {
   await t.page.locator('.dr-page .v-lbar-filter').click(); await t.page.waitForTimeout(450);
   await t.page.locator('[data-opt="show:sent"]').click(); await t.page.waitForTimeout(200);
   await t.page.locator('.v-fsheet-show').click(); await t.page.waitForTimeout(450);
-  ok(await t.page.locator('.dr-row').count() >= 1 && await t.page.locator('.dr-row .v-btn').count() === 0 && /Filter, 1/.test(await t.page.locator('.dr-page .v-lbar-filter').getAttribute('aria-label')), 'Sent (behind Filter) shows what went, with no button on a row, and the Filter button says one is on');
+  ok(await t.page.locator(ROW).count() >= 1 && await t.page.locator(`${ROW} .v-btn`).count() === 0 && (phone || await t.page.locator('.v-quick--pane .dl-draft-acts').count() === 0) && /Filter, 1/.test(await t.page.locator('.dr-page .v-lbar-filter').getAttribute('aria-label')), 'Sent (behind Filter) shows what went, with no button on a row, and the Filter button says one is on');
   await t.page.close();
 
   // 3. The Tasks row's Send icon opens the sheet.

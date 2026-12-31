@@ -104,14 +104,14 @@ for (const width of [390, 1280]) {
   ok(await lp.locator('.ad-tpl, .ad-tpl-b, .sh-content .v-chip, .ad-controls select').count() === 0, 'no templates row, no chip and no dropdown above the list');
   const segsD = (await lp.locator('.ad-bar [role="radio"]').allInnerTexts()).map(x => x.replace(/\s*\d+$/, '').trim());
   ok(segsD.join() === 'All,To sign,Pinned', `one segment, All, To sign, Pinned (${segsD.join()})`);
-  const groups = await lp.$$eval('.ad-group--client', els => els.map(e => ({ h: e.querySelector('.ad-group-h').textContent, n: e.querySelectorAll('.rc-docs-row').length })));
+  const groups = await lp.$$eval('.ad-group--client', els => els.map(e => ({ h: e.querySelector('.ad-group-h').textContent, n: e.querySelectorAll('[data-doc-id]').length })));
   ok(groups.length >= 2 && groups.every(g => g.h.endsWith(String(g.n))), `grouped by client with a count (${groups.map(g => g.h).join(' | ').slice(0, 90)})`);
   ok((await lp.$$('.rc-docs-status')).length >= 0, 'contract rows carry a status pill when there is one');
   await lp.locator('.ad-bar [data-seg="pinned"]').click(); await lp.waitForTimeout(250);
-  const pinnedRows = await lp.$$eval('.rc-docs-row', els => els.map(e => e.classList.contains('is-pinned')));
+  const pinnedRows = await lp.$$eval('.ad-page [data-doc-id]', els => els.map(e => e.classList.contains('is-pinned')));
   ok(pinnedRows.length > 0 && pinnedRows.every(Boolean), `Pinned keeps only pinned docs (${pinnedRows.length})`);
   await lp.locator('.ad-bar [data-seg="signing"]').click(); await lp.waitForTimeout(250);
-  const signRows = await lp.$$eval('.rc-docs-row', els => els.map(e => e.textContent));
+  const signRows = await lp.$$eval('.ad-page [data-doc-id]', els => els.map(e => e.textContent));
   ok(signRows.every(t => /Contract/.test(t)), `To sign keeps only contracts with no agreed stamp (${signRows.length})`);
   await lp.locator('.ad-bar [data-seg=""]').click(); await lp.waitForTimeout(250);
   await lp.locator('.ad-bar .v-lbar-filter').click(); await lp.waitForTimeout(450);
