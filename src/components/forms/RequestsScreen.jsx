@@ -6,6 +6,7 @@ import { useShell, useTopBar } from '../../shell/ShellContext';
 import { formsApi } from '../../lib/formsApi';
 import { completePatch } from '../../lib/taskWrite';
 import { segmentOf } from '../../lib/segment';
+import TestTag from '../TestTag';
 import { relativeTime } from '../../shared/dates';
 import { REQUEST_VIEWS, REQUEST_VIEW_IDS, REQUEST_TONE, REQUESTS_COPY, viewCounts, filterRequests, requestFilterGroups, filterNames, rowMeta, requestTitleOf,
   statusOfRequest, statusLabel, priorityLabel, priorityOfRequest, askName, hasAnswer, metaLine, withStatus, leadHasTask } from '../../lib/formRequests';
@@ -158,6 +159,7 @@ export default function RequestsScreen({ lead = null, forClient = false, leads =
                       <Pill tone={REQUEST_TONE[st]} label={statusLabel(r)} size="sm" icon={false} />
                       <span className={`rq-pri rq-pri--${pr}`}>{priorityLabel(r)}</span>
                       {hasAnswer(r) && st !== 'done' && <span className="rq-answered">{name} answered</span>}
+                      {!forClient && <TestTag row={leadOf(r)} />}
                       <span className="rq-when">{relativeTime(r.createdAt || r.submittedAt)}</span>
                     </span>
                   </Card>

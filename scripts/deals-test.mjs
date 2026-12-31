@@ -236,11 +236,11 @@ section('6. against the real handlers');
     q = await call(cronDaily, 'GET', { headers: { authorization: 'Bearer cron-test-secret' } });
     ok(_stores.projects.find(p => String(p._id) === RP).invoices.length === 2, 'with an amount the month is drafted as before');
     _stores.call_leads = _stores.call_leads.filter(l => String(l._id) !== RL); _stores.projects = _stores.projects.filter(p => String(p._id) !== RP);
-    q = await call(callLeads, 'PATCH', { body: { id: B, set: { runsSocial: true, isTest: 'yes' } } });
-    ok(q._status === 200 && lead(B).runsSocial === true && lead(B).isTest === false, 'I run their social is a yes or no, and anything but true is no');
+    q = await call(callLeads, 'PATCH', { body: { id: B, set: { runsSocial: true, isTest: true } } });
+    ok(q._status === 200 && lead(B).runsSocial === true && lead(B).isTest === undefined, 'I run their social is a yes or no, and a plain save never makes a test client (only its own action does)');
     q = await call(callLeads, 'PATCH', { body: { id: B, set: { runsSocial: false } } });
     ok(lead(B).runsSocial === false, 'and off again');
-    delete lead(B).runsSocial; delete lead(B).isTest;
+    delete lead(B).runsSocial;
   }
   lead(DL).checklists = (lead(DL).checklists || []).map(l => ({ ...l, items: (l.items || []).map(it => ({ ...it, done: true, doneAt: new Date().toISOString() })) }));
   const again = await call(cronDaily, 'GET', { headers: { authorization: 'Bearer cron-test-secret' } });

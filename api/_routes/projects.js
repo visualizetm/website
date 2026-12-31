@@ -8,6 +8,7 @@ import { sanitizeChecklists } from '../_lib/checklists.js';
 import { needsSync, syncTaskEvents } from '../_lib/taskGcal.js';
 import { sanitizeInvoices, legacyToInvoice, invoicesOf } from '../_lib/invoices.js';
 import { draftEmail } from '../_lib/email/drafts.js';
+import { testStamp } from '../_lib/testClient.js';
 
 /* Projects (Prompt 10): one client (a call_leads doc with stage 'client') has
  * many projects over time. Money lives on the lead's purchases[] ledger; a
@@ -90,7 +91,7 @@ export async function handler(req, res) {
     const doc = compact(sanitize(req.body || {}));
     if (!doc.leadId || !doc.name) return res.status(400).json({ error: 'leadId and name required' });
     const now = new Date();
-    const item = { stage: 'kickoff', invoices: [], deliverables: [], monthly: [], archived: false, ...doc, createdAt: now, updatedAt: now };
+    const item = { stage: 'kickoff', invoices: [], deliverables: [], monthly: [], archived: false, ...doc, ...await testStamp(db, doc.leadId), createdAt: now, updatedAt: now };
     const r = await col.insertOne(item);
     return res.status(200).json({ ok: true, item: { ...item, _id: r.insertedId } });
   }

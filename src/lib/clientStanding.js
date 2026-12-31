@@ -5,6 +5,7 @@ import { retainerOf } from '../shared/pricing.js';
 import { liveNextAction } from './nextAction.js';
 import { livePosts } from './posts.js';
 import { invoiceRows, isUnpaid } from './invoiceList.js';
+import { isTest } from './testClient.js';
 
 /* Who pays by the month, who I am working for now, who went quiet (desktop job, Part 3). Pure: nothing here reads the clock but `now`
  * and nothing writes. Every number and every section on the Clients page, the "Say hi to" list on Home and the last talked line on Today
@@ -137,7 +138,9 @@ export function inBox(f, id) {
     default: return true;
   }
 }
-export function clientBar(facts) {
+const real = (facts) => facts.filter(f => !isTest(f.lead)); // the test client is in no box and no section
+export function clientBar(all) {
+  const facts = real(all);
   const of = (id) => facts.filter(f => inBox(f, id)); const sum = (list, get) => list.reduce((n, f) => n + get(f), 0);
   const monthly = of('monthly'); const social = of('social'); const owes = of('owes');
   return {
@@ -150,7 +153,8 @@ export function clientBar(facts) {
 }
 const longestQuiet = (a, b) => (b.quiet.days ?? Infinity) - (a.quiet.days ?? Infinity) || 0;
 /** The three sections in the page's order. The first two keep the order they were given; the third is longest quiet first, never logged on top. */
-export function clientSections(facts) {
+export function clientSections(all) {
+  const facts = real(all);
   const none = facts.filter(f => f.standing === 'none');
   return { monthly: facts.filter(f => f.standing === 'monthly'), working: facts.filter(f => f.standing === 'active'), none: [...none.filter(f => f.quiet.days === null), ...none.filter(f => f.quiet.days !== null).sort(longestQuiet)] };
 }

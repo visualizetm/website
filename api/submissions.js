@@ -133,15 +133,16 @@ async function handler(req, res) {
      submission to it and leave its stage alone (a nurture or a declined
      record stays where Rob put it). No match: a new record in triage, with
      the submission linked, so the pile sorts it like any other. */
+  let fromTest = false; // it came from the test client: Rob's push says so
   if (doc.type === 'start' || doc.type === 'contact') {
     try {
       const leadsCol = db.collection('call_leads');
       const digits = String(doc.phone || '').replace(/\D/g, '');
       const last10 = digits.length === 11 && digits.startsWith('1') ? digits.slice(1) : digits.slice(-10);
       const emailRx = doc.email ? new RegExp(`^${doc.email.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i') : null;
-      let lead = emailRx ? await leadsCol.findOne({ deleted: { $ne: true }, $or: [{ email: emailRx }, { 'afterCall.email': emailRx }] }, { projection: { _id: 1 } }) : null;
+      let lead = emailRx ? await leadsCol.findOne({ deleted: { $ne: true }, $or: [{ email: emailRx }, { 'afterCall.email': emailRx }] }, { projection: { _id: 1, isTest: 1 } }) : null;
       if (!lead && last10.length === 10) {
-        const byPhone = await leadsCol.find({ deleted: { $ne: true }, phone: { $regex: last10.slice(-4) + '$' } }).project({ _id: 1, phone: 1 }).limit(50).toArray();
+        const byPhone = await leadsCol.find({ deleted: { $ne: true }, phone: { $regex: last10.slice(-4) + '$' } }).project({ _id: 1, phone: 1, isTest: 1 }).limit(50).toArray();
         lead = byPhone.find(l => { const d = String(l.phone || '').replace(/\D/g, ''); return (d.length === 11 && d.startsWith('1') ? d.slice(1) : d.slice(-10)) === last10; }) || null;
       }
       if (!lead) {
@@ -149,6 +150,7 @@ async function handler(req, res) {
         const r = await leadsCol.insertOne({ business: doc.business || doc.name, askFor: doc.name, email: doc.email, phone: doc.phone, stage: 'triage', callStatus: 'not-called', priority: 'warm', socials: {}, callLog: [], notes: '', createdAt: now, updatedAt: now });
         lead = { _id: r.insertedId };
       }
+      fromTest = lead.isTest === true;
       await db.collection('submissions').updateOne({ _id: insertedId }, { $set: { linkedLeadId: String(lead._id) } });
       /* Referred by lands on the lead too, new or matched, unless it already says who sent them; never on the referrer's own record. */
       if (doc.referredBy && String(doc.referredBy.leadId || '') !== String(lead._id)) await leadsCol.updateOne({ _id: lead._id, referredBy: { $exists: false } }, { $set: { referredBy: doc.referredBy } });
@@ -177,6 +179,7 @@ async function handler(req, res) {
         url: `${adminOrigin()}/?submission=${id}`,
         kind: 'event',
         category: doc.type === 'review' ? 'client' : 'leads',
+        test: fromTest,
       }),
       prefs.emailEnabled === false ? Promise.resolve() : sendEmail({
         subject: `New ${kind}: ${who}`,

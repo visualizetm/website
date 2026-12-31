@@ -2,6 +2,7 @@ import { ObjectId } from 'mongodb';
 import { getDb } from '../_lib/mongo.js';
 import { LIST_WINDOW_IDS, LIST_STATUS_IDS } from '../_semantics.js';
 import { syncCallbacksDue, CALLBACKS_DUE_NAME } from '../_lib/lists.js';
+import { testLeadIds } from '../_lib/testClient.js';
 
 /* Dial lists (CRM revamp, step 3): a named set of leads to call, built by
  * hand or from the Call Console's filters, run as a session.
@@ -39,6 +40,8 @@ function sanitize(b) {
     callerId: b.callerId !== undefined ? (b.callerId === 'billy' ? 'billy' : 'rob') : undefined,
   };
 }
+/* The test client is on no dial list, whoever asks. */
+const realIds = async (db, ids) => { if (!ids?.length) return ids; const tests = await testLeadIds(db); return ids.filter(x => !tests.includes(x)); };
 const compact = (o) => { for (const k of Object.keys(o)) if (o[k] === undefined) delete o[k]; return o; };
 
 export async function handler(req, res) {
@@ -57,6 +60,7 @@ export async function handler(req, res) {
     const doc = compact(sanitize(req.body || {}));
     if (!doc.name) return res.status(400).json({ error: 'name required' });
     if (doc.name.toLowerCase() === CALLBACKS_DUE_NAME.toLowerCase()) return res.status(400).json({ error: 'That name is the system list. Pick another.' });
+    if (doc.leadIds) doc.leadIds = await realIds(db, doc.leadIds);
     const now = new Date();
     const item = { target: 25, window: 'any', leadIds: [], status: 'open', scheduledFor: '', ...doc, system: false, createdAt: now, updatedAt: now };
     const r = await col.insertOne(item);
@@ -72,6 +76,7 @@ export async function handler(req, res) {
     const clean = sanitize(set);
     const allowed = {};
     for (const key of Object.keys(clean)) if (key in set && clean[key] !== undefined) allowed[key] = clean[key];
+    if (allowed.leadIds) allowed.leadIds = await realIds(db, allowed.leadIds);
     if (before.system) {
       /* The system list is what the callbacks say it is: no rename, no
          target, no status, and members only from a sync. */

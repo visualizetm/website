@@ -1,4 +1,5 @@
 import ScoreBadge from './ScoreBadge';
+import TestTag from '../TestTag';
 import { SOURCE_TONE } from '../../lib/triage';
 import { Avatar, Pill, Menu, LogoTile } from '../../ui';
 import { logoOf } from '../../lib/clientLogo';
@@ -35,7 +36,7 @@ export default function RecordHeader({ rec, primary = null, secondary = null, me
           {!phone && <h2 className="rc-name">{lead.business}</h2>}
           {rec.triage
             ? <span className="rc-pills"><Pill label={rec.triage.source.label} tone={SOURCE_TONE[rec.triage.source.id] || 'neutral'} icon={false} size="sm" /><ScoreBadge score={rec.triage.score} /></span>
-            : <span className="rc-pills">{status}{mode !== 'client' && <Pill id={lead.priority || 'warm'} list={PRIORITIES} size="sm" />}</span>}
+            : <span className="rc-pills">{status}<TestTag row={lead} full />{mode !== 'client' && <Pill id={lead.priority || 'warm'} list={PRIORITIES} size="sm" />}</span>}
         </div>
         {/* A client (workspace redesign): the contact, area and industry sit on the profile card, so the header does not say them twice. */}
         {mode === 'client' && (lead.clientSince || lead.bookedOutcome?.at) && <p className="rc-ctx rc-since">Client since {fmtDate(lead.clientSince || lead.bookedOutcome?.at)}</p>}

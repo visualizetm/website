@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { normalizeLeads } from '../lib/leads';
+import { realOnly } from '../lib/testClient';
 import Copy01 from '@untitled-ui/icons-react/build/esm/Copy01';
 import PhoneCall01 from '@untitled-ui/icons-react/build/esm/PhoneCall01';
 import Play from '@untitled-ui/icons-react/build/esm/Play';
@@ -472,7 +473,7 @@ export default function AdminCalls({ embedded = false, onDataChanged, builderPre
   const importNotepads = async () => { setImporting(true); try { const r = await apiFetch('/api/admin/call-leads', { method: 'POST', body: { leads: IMPORT_LEADS } }); if (!r.ok) toast.error('Import failed. Nothing was added.'); await load(); onDataChanged?.(); } finally { setImporting(false); } };
 
   /* ── Builder ── */
-  const pool = useMemo(() => leads.filter(l => effectiveStage(l) === 'lead'), [leads]);
+  const pool = useMemo(() => realOnly(leads).filter(l => effectiveStage(l) === 'lead'), [leads]);
   const win = currentWindow();
   const winSel = useMemo(() => (rightNow ? new Set([win]) : selWin), [rightNow, selWin, win]);
   const pass = (l, except) => (

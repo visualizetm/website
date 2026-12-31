@@ -7,6 +7,7 @@ import { hookFor, buildEmailPayload, samplePayload } from '../_lib/email.js';
 import { dealOf } from '../_lib/deal.js';
 import { invoicesOf } from '../_lib/invoices.js';
 import { attachPaymentLink } from '../_lib/stripe.js';
+import { isTest } from '../_lib/testClient.js';
 import { applySendStamps } from '../_lib/email/stamps.js';
 import { emailConnected } from '../_lib/email/transport.js';
 
@@ -72,7 +73,7 @@ export async function handler(req, res) {
       invoice = list.find(i => i.id === String(b.invoiceId || '')) || null;
       if (!invoice) return res.status(400).json({ error: 'invoiceId required' });
       /* Client portal (prompt 2 fix): the invoice's own Stripe link, made now so the email and the Pay card carry it. */
-      invoice = await attachPaymentLink(invoice, { leadId: String(lead._id), projectId: project ? String(project._id) : '' });
+      invoice = await attachPaymentLink(invoice, { leadId: String(lead._id), projectId: project ? String(project._id) : '', test: isTest(lead) });
     }
     payload = buildEmailPayload(kind, { lead, project, invoice });
   }

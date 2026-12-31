@@ -106,7 +106,7 @@ export function summaryLine(answers) {
 async function tellRob(db, set, answers, name) {
   let lead = null;
   try {
-    lead = await db.collection('call_leads').findOne({ _id: toId(set.leadId), deleted: { $ne: true } }, { projection: { business: 1, 'showcase.displayName': 1, checklists: 1 } });
+    lead = await db.collection('call_leads').findOne({ _id: toId(set.leadId), deleted: { $ne: true } }, { projection: { isTest: 1, business: 1, 'showcase.displayName': 1, checklists: 1 } });
     const due = new Date(Date.now() + 24 * HOUR).toISOString();
     if (lead) await writeLists(db.collection('call_leads'), lead._id, (doc) => {
       if (allTasks(doc).some(t => !t.done && String(t.text || '').toLowerCase().startsWith(TASK_TEXT.toLowerCase()))) return { stop: 'there' };
@@ -120,7 +120,7 @@ async function tellRob(db, set, answers, name) {
     if (notif?.reminders?.concepts !== false) {
       const base = adminOrigin();
       const who = lead?.showcase?.displayName || lead?.business || name || 'A client';
-      await sendPush(db, { title: `${who} sent their answers`, body: summaryLine(answers), url: `${base}/leads/${String(set.leadId)}/concepts?set=${String(set._id)}`, category: 'client' });
+      await sendPush(db, { title: `${who} sent their answers`, body: summaryLine(answers), url: `${base}/leads/${String(set.leadId)}/concepts?set=${String(set._id)}`, category: 'client', test: lead?.isTest === true });
     }
   } catch { /* a push that fails never fails their answers */ }
 }

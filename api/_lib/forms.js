@@ -19,6 +19,7 @@ import { accountLead, shownBusinesses } from './portalAccount.js';
 import { appBase, deviceLeadId } from './clientDevices.js';
 import { layoutOf, sanitizeMain } from './portalBlocks.js';
 import { writeLists, asRead, NOT_SAVED } from './listWrite.js';
+import { NOT_TEST, testStamp } from './testClient.js';
 
 /* Swappable so a test can watch every push; nothing else sends from here. */
 export const formSenders = { rob: sendPush, client: sendClientPush };
@@ -187,7 +188,7 @@ export async function saveDraft(db, lead, form, groups, now = Date.now()) {
   const col = db.collection('form_responses');
   const had = await col.findOne({ formId: String(form._id), leadId: String(lead._id), draft: true });
   if (had) await col.updateOne({ _id: had._id, draft: true }, { $set: { answers: clean, updatedAt: at } }); // never over answers sent a moment ago
-  else await col.insertOne({ formId: String(form._id), leadId: String(lead._id), formTitle: form.title, mode: form.mode, answers: clean, draft: true, submittedAt: '', roundUsed: null, requests: [], createdAt: at, updatedAt: at });
+  else await col.insertOne({ formId: String(form._id), leadId: String(lead._id), formTitle: form.title, mode: form.mode, answers: clean, draft: true, submittedAt: '', roundUsed: null, requests: [], ...await testStamp(db, lead._id), createdAt: at, updatedAt: at });
   return { groups: clean, savedAt: at };
 }
 
@@ -209,7 +210,7 @@ export async function submitForm(db, lead, form, groups, now = Date.now(), { res
     const had = await sentRow(db, form, lead);
     if (had) {
       await db.collection('form_responses').updateOne({ _id: had._id }, { $set: { answers: a.groups, editedAt: at, updatedAt: at } });
-      try { await formSenders.rob(db, { title: `${business(lead)} changed their answers`.slice(0, 120), body: 'Open the record to read them.', url: `${adminOrigin()}/clients/${encodeURIComponent(String(lead._id))}/responses`, category: 'client' }); } catch { /* the answers are stored */ }
+      try { await formSenders.rob(db, { title: `${business(lead)} changed their answers`.slice(0, 120), body: 'Open the record to read them.', url: `${adminOrigin()}/clients/${encodeURIComponent(String(lead._id))}/responses`, category: 'client', test: lead.isTest === true }); } catch { /* the answers are stored */ }
       return { ok: true, responseId: String(had._id), requests: [], extraRound: false, line: 'Thanks. I have your changes.' };
     }
   }
@@ -249,7 +250,7 @@ async function writeSend(db, lead, form, groups, now, at, leadId) {
     await db.collection('projects').updateOne({ _id: p._id }, { $set: { 'revisions.used': round.used + (extra ? 0 : 1), 'revisions.log': log, 'revisions.max': round.max, updatedAt: new Date(now) } });
   }
   const col = db.collection('form_responses');
-  const doc = { formId: String(form._id), leadId, formTitle: form.title, mode: form.mode, answers: groups, draft: false, submittedAt: at, roundUsed, extraRound: extra, requests, updatedAt: at };
+  const doc = { formId: String(form._id), leadId, formTitle: form.title, mode: form.mode, answers: groups, draft: false, submittedAt: at, roundUsed, extraRound: extra, requests, ...await testStamp(db, leadId), updatedAt: at };
   /* $set only: a saved draft becomes the sent row; with none, a new row. */
   const had = await col.findOne({ formId: String(form._id), leadId, draft: true });
   let responseId;
@@ -258,7 +259,7 @@ async function writeSend(db, lead, form, groups, now, at, leadId) {
   await db.collection('forms').updateOne({ _id: form._id }, { $set: { status: 'answered', answeredAt: at, updatedAt: at, ...(form.allowRepeat ? {} : { sendingAt: '' }) } });
   const n = requests.length;
   const title = form.mode === 'change' ? `${n} ${n === 1 ? 'change' : 'changes'} from ${business(lead)}` : `${business(lead)} answered ${form.title}`.slice(0, 120);
-  try { await formSenders.rob(db, { title, body: extra ? 'An extra round. Open the record to read them.' : 'Open the record to read them.', url: `${adminOrigin()}/clients/${encodeURIComponent(leadId)}/requests`, category: 'client' }); } catch { /* the answers are stored */ }
+  try { await formSenders.rob(db, { title, body: extra ? 'An extra round. Open the record to read them.' : 'Open the record to read them.', url: `${adminOrigin()}/clients/${encodeURIComponent(leadId)}/requests`, category: 'client', test: lead.isTest === true }); } catch { /* the answers are stored */ }
   return { ok: true, responseId, requests: requests.map(clientRequest), extraRound: extra, line: form.mode === 'change' ? "Got it. I'll start on your changes." : 'Thanks. I have what I need.' };
 }
 
@@ -301,7 +302,7 @@ export async function replyToRequest(db, lead, responseId, requestId, text, now 
   const next = requestReply(hit.request, text, now);
   if (!next) return { ok: false, status: 400, error: hit.request.status === 'need_info' ? 'say something' : 'that one is not waiting on you' };
   await writeRequest(db, hit.response, next);
-  try { await formSenders.rob(db, { title: `${business(lead)} answered your question`, body: 'Open the request to read it.', url: `${adminOrigin()}/clients/${encodeURIComponent(String(lead._id))}/requests`, category: 'client' }); } catch { /* the reply is stored */ }
+  try { await formSenders.rob(db, { title: `${business(lead)} answered your question`, body: 'Open the request to read it.', url: `${adminOrigin()}/clients/${encodeURIComponent(String(lead._id))}/requests`, category: 'client', test: lead.isTest === true }); } catch { /* the reply is stored */ }
   return { ok: true, request: clientRequest(next) };
 }
 
@@ -330,7 +331,7 @@ export async function syncRequestsFromTasks(db, leadId, checklists, now = Date.n
 export async function portalChangeRow(db, lead, { text, image, taskId }, now = Date.now()) {
   const at = new Date(now).toISOString();
   const req = { id: `r${now.toString(36)}${Math.random().toString(36).slice(2, 7)}`, title: String(text).replace(/\s+/g, ' ').trim().slice(0, 80), page: '', priority: 'normal', text: String(text).slice(0, 2000), files: image ? [image] : [], status: 'new', question: '', answer: '', taskId: String(taskId || ''), createdAt: at, updatedAt: at, askedAt: '', answeredAt: '', doneAt: '' };
-  await db.collection('form_responses').insertOne({ formId: '', leadId: String(lead._id), formTitle: 'Ask for a change', mode: 'change', source: 'portal', answers: [], draft: false, submittedAt: at, roundUsed: null, requests: [req], createdAt: at, updatedAt: at });
+  await db.collection('form_responses').insertOne({ formId: '', leadId: String(lead._id), formTitle: 'Ask for a change', mode: 'change', source: 'portal', answers: [], draft: false, submittedAt: at, roundUsed: null, requests: [req], ...await testStamp(db, lead._id), createdAt: at, updatedAt: at });
   return req;
 }
 
@@ -341,7 +342,7 @@ export async function formDueTick(db, now = Date.now()) {
   if (nyHour < 9) return 0;
   const tomorrow = zoneDayKey(now + 24 * 60 * 60 * 1000);
   /* Only forms due from now to two days out, soonest first: a past due form never crowds a new one out of the limit. */
-  const forms = await db.collection('forms').find({ status: 'sent', deleted: { $ne: true }, dueAt: { $gte: new Date(now).toISOString(), $lte: new Date(now + 2 * 24 * 60 * 60 * 1000).toISOString() }, dueRemindedAt: { $exists: false } }).sort({ dueAt: 1 }).limit(200).toArray();
+  const forms = await db.collection('forms').find({ ...NOT_TEST, status: 'sent', deleted: { $ne: true }, dueAt: { $gte: new Date(now).toISOString(), $lte: new Date(now + 2 * 24 * 60 * 60 * 1000).toISOString() }, dueRemindedAt: { $exists: false } }).sort({ dueAt: 1 }).limit(200).toArray();
   let sent = 0;
   for (const f of forms) {
     if (!f.dueAt || zoneDayKey(Date.parse(f.dueAt)) !== tomorrow) continue;

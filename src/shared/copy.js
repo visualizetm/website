@@ -736,11 +736,13 @@ export const COPY = {
   },
   /* The test client (desktop job, Part 7). */
   testClient: {
-    make: 'Make this my test client', title: 'Test client', note: 'Pretend data for trying things. It never counts anywhere.',
+    make: 'Make this my test client', title: 'Test client', tag: 'Test', note: 'Pretend data for trying things. It never counts anywhere.',
     open: 'Open it', app: 'See their app', fresh: 'Start fresh', only: 'You already have a test client. There can be one at a time.',
-    confirmMake: { title: 'Make this your test client?', body: 'I fill it with a pretend job, posts, forms and a monthly plan, and leave it out of every count.', ok: 'Make it the test client' },
+    confirmMake: { title: 'Make this your test client?', body: 'I fill it with a pretend job, posts, forms and a monthly plan, and leave it out of every count.', ok: 'Make it' },
     confirmFresh: { title: 'Start the test client fresh?', body: 'What was made for it is deleted and made again. Nothing else is touched.', ok: 'Start fresh' },
-    made: 'Your test client is ready.', again: 'The test client is fresh again.', failed: 'That did not work. Try again.',
+    off: 'Turn off the test client',
+    confirmOff: { title: 'Turn off the test client?', body: 'What was made for it is deleted and it goes back to a plain lead. Nothing else is touched.', ok: 'Turn it off' },
+    made: 'Your test client is ready.', again: 'The test client is fresh again.', offDone: 'It is a plain lead again.', failed: 'That did not work. Try again.',
   },
   /* Sticky notes (stickies job): Rob's private notes. Words for the composer, the page, the record and the meetings. */
   stickies: {

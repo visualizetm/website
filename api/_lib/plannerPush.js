@@ -26,6 +26,7 @@ import { inQuiet } from './pushCategories.js';
 import { CLIENT_APP_BASE, portalPath, portalStateOf } from './portalModules.js';
 import { appBase, deviceLeadId } from './clientDevices.js';
 import { stillWaiting } from './portalNeeds.js';
+import { NOT_TEST } from './testClient.js';
 
 /* The client app (client app job): a push opens the app host's own path, never a token; the app knows who is signed in. */
 export const SITE = CLIENT_APP_BASE;
@@ -48,7 +49,7 @@ const postsUrl = (lead, page = '') => (appBase(lead) || portalPath(lead)
   : `${SITE}/planner${page ? OLD[page] || `?post=${page}` : ''}`);
 const devicesOf = async (db, leadId) => (await db.collection('push_subscriptions').find({ role: 'client', leadId: String(leadId) }).project({ _id: 1 }).limit(50).toArray()).length;
 /* The portal's keys one by one: whose devices, whether the business is shown, whether its planner is, and which address it has. */
-const FIELDS = { business: 1, 'showcase.displayName': 1, planner: 1, 'portal.token': 1, 'portal.homeId': 1, 'portal.shown': 1, 'portal.modules.planner': 1 };
+const FIELDS = { isTest: 1, business: 1, 'showcase.displayName': 1, planner: 1, 'portal.token': 1, 'portal.homeId': 1, 'portal.shown': 1, 'portal.modules.planner': 1 };
 const PROJECTION = { projection: FIELDS };
 /** Whether a client can open this lead's planner: on, with its token, and not switched off on its portal, whose menu hides it then.
  *  A lead with no portal has no such switch. The planner's own door asks the same question (api/planner.js). */
@@ -119,7 +120,7 @@ export async function todayPushSweep(db, now = Date.now()) {
   const p = zoneParts(now);
   if (p.h < TODAY_HOUR) return { checked: 0, sent: 0 };
   const day = zoneDayKey(now);
-  const leads = await db.collection('call_leads').find({ deleted: { $ne: true }, 'planner.enabled': true, 'planner.todayPushedOn': { $ne: day } }).project(FIELDS).limit(500).toArray();
+  const leads = await db.collection('call_leads').find({ ...NOT_TEST, deleted: { $ne: true }, 'planner.enabled': true, 'planner.todayPushedOn': { $ne: day } }).project(FIELDS).limit(500).toArray();
   let sent = 0;
   for (const l of leads) { try { const r = await todayPushFor(db, l, now); if (r.sent) sent += 1; } catch { /* one client's failure never stops the sweep */ } }
   return { checked: leads.length, sent };
@@ -154,7 +155,7 @@ export async function monthApprovedPush(db, lead, month) {
   if (!first.matchedCount) return { sent: false, reason: 'already said' };
   const name = lead.showcase?.displayName || lead.business || 'A client';
   const base = adminOrigin();
-  const msg = { title: `${name} approved the whole month`, body: `Everything for ${MONTHS[Number(month.slice(5)) - 1]} is approved.`, url: `${base}/clients/${String(lead._id)}/planner`, category: 'client', tag: `planner-month-${String(lead._id)}-${month}` };
+  const msg = { title: `${name} approved the whole month`, body: `Everything for ${MONTHS[Number(month.slice(5)) - 1]} is approved.`, url: `${base}/clients/${String(lead._id)}/planner`, category: 'client', test: lead.isTest === true, tag: `planner-month-${String(lead._id)}-${month}` };
   try { await senders.rob(db, msg); } catch { /* best effort */ }
   return { sent: true, message: msg };
 }

@@ -3,6 +3,7 @@ import { adminOrigin } from './config.js';
 import { calendlyToken } from './calendly.js';
 import { invoicesOf, invoicesPastDue } from './invoices.js';
 import { zoneDayKey, ZONE } from './zone.js';
+import { NOT_TEST } from './testClient.js';
 
 /* The pushes the CRM promises beyond a reminder at its due time (finish notifications, milestone 3). Each one answers with the
  * counts it needs and never throws: a push is a convenience, and the work it reports on is already written.
@@ -40,7 +41,7 @@ export async function paymentPush(db, row, lead = null) {
     const identity = lead ? { matchedLeadId: String(lead._id) } : row.customerEmail ? { customerEmail: row.customerEmail } : {};
     const same = await col.findOne({ amount: row.amount, pushedAt: { $gte: new Date(Date.now() - PAYMENT_PUSH_WINDOW_MS) }, ...identity });
     if (same) return { pushed: false, why: 'same-payment' };
-    const res = await send(db, { title: `Paid: ${who} ${money(row.amount)}`, body: String(row.description || '').slice(0, 120), url: lead ? `${adminBase()}/clients?open=${encodeURIComponent(String(lead._id))}` : `${adminBase()}/settings`, category: 'payments' });
+    const res = await send(db, { title: `Paid: ${who} ${money(row.amount)}`, test: lead?.isTest === true, body: String(row.description || '').slice(0, 120), url: lead ? `${adminBase()}/clients?open=${encodeURIComponent(String(lead._id))}` : `${adminBase()}/settings`, category: 'payments' });
     if (handled(res)) await col.updateOne({ id: row.id }, { $set: { pushedAt: new Date() } });
     return { pushed: res.delivered > 0, why: handled(res) ? (res.skipped || '') : (res.errors[0] || 'not-delivered') };
   } catch { return { pushed: false, why: 'error' }; }
@@ -54,10 +55,10 @@ export const OVERDUE_AT = { h: 9, min: 0 }; // America/New_York: the daily job r
 /** Every invoice line past due, one entry per invoice id, from the projects and from the deals not yet converted. */
 export async function pastDueLines(db, nowMs) {
   const lines = new Map();
-  const owners = new Map((await db.collection('call_leads').find({ deleted: { $ne: true } }).project({ business: 1 }).toArray()).map(o => [String(o._id), o.business]));
-  const projects = await db.collection('projects').find({ archived: { $ne: true } }).project({ leadId: 1, name: 1, invoices: 1, schedule: 1 }).toArray();
+  const owners = new Map((await db.collection('call_leads').find({ ...NOT_TEST, deleted: { $ne: true } }).project({ business: 1 }).toArray()).map(o => [String(o._id), o.business]));
+  const projects = await db.collection('projects').find({ ...NOT_TEST, archived: { $ne: true } }).project({ leadId: 1, name: 1, invoices: 1, schedule: 1 }).toArray();
   for (const p of projects) for (const inv of invoicesPastDue(invoicesOf(p), nowMs)) if (inv?.id && !lines.has(inv.id)) lines.set(inv.id, { id: inv.id, label: inv.label || 'Invoice', amount: Number(inv.amount) || 0, dueAt: inv.dueAt, leadId: String(p.leadId), who: owners.get(String(p.leadId)) || p.name || 'A client' });
-  const deals = await db.collection('call_leads').find({ deleted: { $ne: true }, 'deal.invoices': { $exists: true } }).project({ business: 1, deal: 1 }).toArray();
+  const deals = await db.collection('call_leads').find({ ...NOT_TEST, deleted: { $ne: true }, 'deal.invoices': { $exists: true } }).project({ business: 1, deal: 1 }).toArray();
   for (const l of deals) for (const inv of invoicesPastDue(Array.isArray(l.deal?.invoices) ? l.deal.invoices : [], nowMs)) if (inv?.id && !lines.has(inv.id)) lines.set(inv.id, { id: inv.id, label: inv.label || 'Invoice', amount: Number(inv.amount) || 0, dueAt: inv.dueAt, leadId: String(l._id), who: l.business || 'A client' });
   return [...lines.values()];
 }
@@ -106,7 +107,7 @@ export async function runLeadSweep(db, nowMs, gate = {}) {
   try {
     if (!gate.leadSweepMark) { out.patch = { leadSweepAt: stamp, leadSweepMark: nowMs }; return out; }
     const since = Math.max(Number(gate.leadSweepMark) || 0, nowMs - LEAD_SWEEP_LOOKBACK_MS);
-    const fresh = await db.collection('call_leads').find({ deleted: { $ne: true }, sourceId: { $exists: true, $ne: '' }, createdAt: { $gt: new Date(since) } }).project({ business: 1, createdAt: 1 }).toArray();
+    const fresh = await db.collection('call_leads').find({ ...NOT_TEST, deleted: { $ne: true }, sourceId: { $exists: true, $ne: '' }, createdAt: { $gt: new Date(since) } }).project({ business: 1, createdAt: 1 }).toArray();
     out.found = fresh.length;
     out.patch = { leadSweepAt: stamp };
     if (!fresh.length) { out.patch.leadSweepMark = Math.max(since, Number(gate.leadSweepMark) || 0); return out; }

@@ -264,7 +264,7 @@ export default function AdminTasksHome({ leads, projects = [], posts = [], sets 
   useRestore((o) => { if (o.view) setPicked(o.view); if (o.filters) { setChip(o.filters.chip || 'all'); setQuery(o.filters.query || ''); } });
 
   const q = useMemo(() => nextUpItems(leads || [], projects, sets, now), [leads, projects, sets]); // eslint-disable-line react-hooks/exhaustive-deps
-  const calendlyEvents = shell?.calendly?.events; const shellPosts = shell?.posts; const shellLists = shell?.lists;
+  const calendlyEvents = shell?.calendly?.events; const shellPosts = posts; const shellLists = shell?.lists;
   const meetings = useMemo(() => { const start = new Date(now); start.setHours(0, 0, 0, 0); return buildEvents(leads || [], calendlyEvents || [], now, projects, shellPosts || []).filter(e => e.lead && (e.kind === 'meeting' || e.kind === 'calendly') && e.at >= start.getTime()); }, [leads, projects, calendlyEvents, shellPosts, now]);
   const listsReady = useMemo(() => openLists(shellLists || []).filter(isFull), [shellLists]);
 

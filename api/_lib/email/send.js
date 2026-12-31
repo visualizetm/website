@@ -8,6 +8,7 @@ import { randomBytes } from 'node:crypto';
 import { dealOf } from '../deal.js';
 import { invoicesOf } from '../invoices.js';
 import { attachPaymentLink } from '../stripe.js';
+import { isTest } from '../testClient.js';
 import { replaceInvoice } from '../invoices.js';
 import { paidInFull } from '../portalModules.js';
 import { allocateInvoiceNumber } from './invoiceNumber.js';
@@ -140,8 +141,8 @@ export async function prepareInvoice(db, ctx, base, { testToSelf = false } = {})
   const inv = ctx.invoice;
   if (!inv || !base || !INVOICE_TEMPLATES.includes(base.id)) return;
   let next = inv;
-  if (base.id === 'invoice' && !next.number && !testToSelf) next = { ...next, number: await allocateInvoiceNumber(db) };
-  if (!next.payUrl) { try { next = await attachPaymentLink(next, { leadId: String(ctx.lead._id), projectId: ctx.project ? String(ctx.project._id) : '' }); } catch { /* no Stripe: the other ways to pay still render */ } }
+  if (base.id === 'invoice' && !next.number && !testToSelf) next = { ...next, number: isTest(ctx.lead) ? 'TEST' : await allocateInvoiceNumber(db) }; // a pretend invoice takes no number out of the real run
+  if (!next.payUrl) { try { next = await attachPaymentLink(next, { leadId: String(ctx.lead._id), projectId: ctx.project ? String(ctx.project._id) : '', test: isTest(ctx.lead) }); } catch { /* no Stripe: the other ways to pay still render */ } }
   if (next !== inv) await persistInvoice(db, ctx, next, ['number', 'payUrl', 'paymentLinkId']);
 }
 /** The review request's link, minted on the first send when the record has none, the same shape the lead route mints (Generate review link). */
@@ -161,6 +162,13 @@ export function deliveryRefusal(ctx, opts = {}) {
   if (!/^https?:\/\//i.test(String(ctx.project.links?.drive || ''))) return 'Add the Drive folder link first.';
   if (opts.driveShared !== true) return 'Tick "The Drive folder is shared as Viewer" first.';
   return '';
+}
+/** The test client's emails go to the address on its record and nowhere else: a real client's address typed in by hand is refused. */
+export function testRefusal(lead, to) {
+  if (!isTest(lead)) return '';
+  const own = String(lead.email || '').trim().toLowerCase();
+  const other = to.find(x => String(x || '').trim().toLowerCase() !== own);
+  return other ? `This is your test client, so its emails only go to ${own || 'the email on its record, and it has none'}. Take ${other} out.` : '';
 }
 const addresses = (v) => (Array.isArray(v) ? v : v ? [v] : []).map(x => String(x || '').trim().toLowerCase()).filter(Boolean);
 
@@ -197,6 +205,7 @@ export async function sendComposed(db, ctx, args = {}, opts = {}) {
   if (!to.length) return { status: 400, body: { error: 'Add their email first.' } };
   const bad = [...to, ...cc].find(x => !isEmail(x));
   if (bad) return { status: 400, body: { error: `${bad} is not an email address.` } };
+  if (!testToSelf) { const why = testRefusal(lead, [...to, ...cc]); if (why) return { status: 400, body: { error: why } }; }
   if (marketing && !testToSelf && lead.emailOptOut) return { status: 403, body: { error: `${lead.business || 'They'} opted out of these emails.`, optedOut: true } };
   const headers = {};
   if (marketing && !testToSelf) {
@@ -250,6 +259,8 @@ export async function sendLogged(db, log) {
   const base = templateOf(log.templateId);
   const marketing = isMarketing(base);
   if (marketing && ctx.lead.emailOptOut) { await updateLog(db, log._id, { status: 'failed', error: 'opted out' }); await failedSendItem(db, { lead: ctx.lead, logId: log._id, templateId: log.templateId, error: 'They opted out of these emails.' }); return { ok: false, error: 'opted out' }; }
+  const why = testRefusal(ctx.lead, [...(log.to || []), ...(log.cc || [])]);
+  if (why) { await updateLog(db, log._id, { status: 'draft', sendAt: '', approvedAt: '', approvedBy: '', error: why }); return { ok: false, error: why }; }
   const headers = {};
   if (marketing) { const token = await ensureEmailToken(db, ctx.lead); headers['List-Unsubscribe'] = `<${unsubscribeApiFor(token)}>`; headers['List-Unsubscribe-Post'] = 'List-Unsubscribe=One-Click'; }
   const sender = senderOf(ctx.settings.sender);

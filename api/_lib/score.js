@@ -25,7 +25,7 @@ export const websiteDead = (lead) => gapsOf(lead).some(g => DEAD.test(g) && SITE
 /** The five industries that made the most clients (stage client or won), as lowercase keys. */
 export function topClientIndustries(leads, n = 5) {
   const c = new Map();
-  for (const l of leads || []) { if (l.deleted) continue; if (l.stage !== 'client' && l.stage !== 'won') continue; const k = key(l.industry); if (!k) continue; c.set(k, (c.get(k) || 0) + 1); }
+  for (const l of leads || []) { if (l.deleted || l.isTest === true) continue; if (l.stage !== 'client' && l.stage !== 'won') continue; const k = key(l.industry); if (!k) continue; c.set(k, (c.get(k) || 0) + 1); }
   return new Set([...c.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, n).map(([k]) => k));
 }
 /** The lead ids with a start or contact submission linked. */

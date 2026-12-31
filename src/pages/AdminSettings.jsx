@@ -7,6 +7,7 @@ import RefreshCw01 from '@untitled-ui/icons-react/build/esm/RefreshCw01';
 import {
   PageShell, ScrollArea, Collapsible, Section, Stack, Row, Grid, Card, Tabs, Pill, Avatar, Input, Button, IconButton, InlineEdit, Toggle, SegmentedControl, Table, Sheet, ListRow, EmptyState, ErrorState, IconTile, Stagger, SkeletonBlock, SkeletonText, useDelayedLoading, useMediaQuery, useToast, useConfirm, useRetry, Icon } from '../ui';
 import { COPY } from '../shared/copy';
+import TestTag from '../components/TestTag';
 import { RETAINERS } from '../shared/pricing';
 import { useTopBar, useShell } from '../shell/ShellContext';
 import { useSelection, usePushRel } from '../shell/nav-history';
@@ -466,7 +467,7 @@ export default function AdminSettings({ leads = [], projects = [], orders = [], 
         {deleted === null ? <Table.Skeleton rows={3} cols={4} selectable={false} /> : deleted.length ? (
           <Table aria-label="Recently deleted" density="sm" columnChooser={false} rows={deleted} rowKey={(r) => `${r._kind}:${r._id}`} className="st-deleted"
             columns={[
-              { id: 'name', label: 'Record', always: true, render: (r) => r.business || r.name || 'Untitled' },
+              { id: 'name', label: 'Record', always: true, render: (r) => <>{r.business || r.name || 'Untitled'} <TestTag row={r} /></> },
               { id: 'type', label: 'Type', render: (r) => (r._kind === 'doc' ? <Pill tone="neutral" label={`Doc, ${typeLabel(r.type)}`} size="sm" icon={false} variant="outline" /> : r._kind === 'lead' ? <Pill tone="neutral" label={r.industry || 'Lead'} size="sm" icon={false} variant="outline" /> : <Pill id={r.type} list={SUBMISSION_TYPES} size="sm" variant="outline" />) },
               { id: 'deleted', label: 'Deleted', render: (r) => fmtDateTime(r.deletedAt) },
             ]} rowActions={(r) => <Button variant="secondary" size="md" icon={FlipBackward} onClick={() => restore(r)} className="st-restore">Restore</Button>} />

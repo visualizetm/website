@@ -29,6 +29,7 @@ import { callbacksDueIds, sameIds, systemList, openLists, withLeads, withoutLead
 import ListPicker from '../components/ListPicker';
 import CaptureSheet from '../components/CaptureSheet';
 import { overdueProjects } from './AdminProjects';
+import { isTest, realOnly } from '../lib/testClient';
 import { withScore, topClientIndustries, briefedLeadIds } from '../lib/score';
 import { withDeal, dealAutoPatch, tickPatch, dealOf, isTicked, isStalled } from '../lib/deal';
 import { postsInReview } from '../lib/posts';
@@ -454,7 +455,14 @@ export default function AdminApp() {
     setCallLeads(before);
     return false;
   }, [loadCallLeads]);
-  const leadOps = useMemo(() => ({ applyLocal: applyLeadLocal, reload: () => loadCallLeads({ fresh: true }) }), [applyLeadLocal, loadCallLeads]);
+  /* The test client's one write (desktop job, Part 7): make it, start it fresh or turn it off; its record follows its stage, and everything it touched is read again. */
+  const afterResetRef = useRef(null);
+  const testReset = useCallback(async (id, opts = {}) => {
+    const r = await apiFetch('/api/admin/call-leads', { method: 'PATCH', body: { action: 'test-reset', id: String(id), ...opts } });
+    if (r.ok) await afterResetRef.current?.(normalizeLeads([r.data.item])[0], opts);
+    return r;
+  }, []);
+  const leadOps = useMemo(() => ({ applyLocal: applyLeadLocal, reload: () => loadCallLeads({ fresh: true }), testReset }), [applyLeadLocal, loadCallLeads, testReset]);
   const [pickerLeads, setPickerLeads] = useState(null);
   // Capture a lead (CRM revamp, step 4): the Quick add sheet and Triage's empty state open it.
   const [captureOpen, setCaptureOpen] = useState(false);
@@ -609,6 +617,13 @@ export default function AdminApp() {
   useEffect(() => { const to = formsRedirect(relPath); if (to) navigate(`${BASE}${to}`, { replace: true }); }, [relPath]); // eslint-disable-line react-hooks/exhaustive-deps
   const forceLoading = new URLSearchParams(location.search).get('loading') === '1'; // the audits' forced loading state: nothing has loaded yet
   const V = forceLoading ? { leads: [], items: [], projects: [], orders: [], posts: [], sets: [], lists: [] } : { leads: callLeads, items, projects, orders, posts, sets, lists };
+  /* The test client (Part 7, src/lib/testClient.js): V holds everyone, for what looks a record up by its id; R leaves the test client out,
+     for every number, badge, total, board, table, calendar and list. While its own record is open, L gives the list pages it back. */
+  const real = useMemo(() => ({ leads: realOnly(callLeads), projects: realOnly(projects), posts: realOnly(posts), sets: realOnly(sets), orders: realOnly(orders) }), [callLeads, projects, posts, sets, orders]);
+  const { leads: realLeads, projects: realProjects, posts: realPosts, sets: realSets, orders: realOrders } = real;
+  const R = forceLoading ? V : real;
+  const testClient = useMemo(() => callLeads.find(isTest) || null, [callLeads]);
+  const L = testClient && relPath.split('/').includes(String(testClient._id)) ? V.leads : R.leads;
   const activeNav = useMemo(() => navForPath(relPath, location.search), [relPath, location.search]);
 
   const rootOf = (sec) => `${BASE}${rootPathOf(sec)}`; // leads, lists and triage are /calls?section= (src/shell/backTree.js)
@@ -784,6 +799,7 @@ export default function AdminApp() {
     return r.ok;
   }, []);
   useEffect(() => { if (authed) loadSuggestions(); }, [authed, loadSuggestions]);
+  afterResetRef.current = (lead, { make, off }) => { applyLeadLocal(lead._id, lead); if (make || off) openLead(lead, null, { replace: true }); return Promise.all([loadCallLeads({ fresh: true }), loadProjects({ fresh: true }), loadPosts(), loadSets(), loadOrders(), loadLists(), loadSuggestions(), loadDrafts(), docsState.reload(), quotesState.reload()]); };
   useEffect(() => { if (authed) loadOrders(); }, [authed, loadOrders]);
 
   /* The deal sweep (CRM revamp, step 5): on load, a booked record past its
@@ -806,25 +822,25 @@ export default function AdminApp() {
 
   const stageCounts = useMemo(() => {
     const c = { triage: 0, lead: 0, booked: 0, deal: 0, won: 0, client: 0, nurture: 0, declined: 0, toCall: 0 };
-    for (const l of callLeads) {
+    for (const l of realLeads) {
       const s = effectiveStage(l);
       if (s in c) c[s]++;
       if (s === 'lead' && l.callStatus === 'not-called') c.toCall++;
     }
     return c;
-  }, [callLeads]);
+  }, [realLeads]);
   const bookedCount = stageCounts.booked;
   // Deals (CRM revamp, step 5): the badge counts stalled deals.
-  const stalledDeals = useMemo(() => callLeads.filter(l => ['booked', 'deal'].includes(effectiveStage(l)) && isStalled(l)).length, [callLeads]);
-  const funnel = useMemo(() => pipelineFunnel(callLeads), [callLeads]);
+  const stalledDeals = useMemo(() => realLeads.filter(l => ['booked', 'deal'].includes(effectiveStage(l)) && isStalled(l)).length, [realLeads]);
+  const funnel = useMemo(() => pipelineFunnel(realLeads), [realLeads]);
   // Projects (CRM revamp, step 7): the badge counts projects whose next action is overdue.
-  const openProjects = useMemo(() => overdueProjects(projects, { projects, sets }), [projects, sets]);
+  const openProjects = useMemo(() => overdueProjects(realProjects, { projects, sets }), [realProjects, projects, sets]);
   /* Home's Invoices row: how many invoices are past due (the Invoices screen's own rows and chip rule). */
-  const pastDue = useMemo(() => { const now = Date.now(); return chipCount(invoiceRows(callLeads, projects, now), 'past-due', now); }, [callLeads, projects]);
+  const pastDue = useMemo(() => { const now = Date.now(); return chipCount(invoiceRows(realLeads, realProjects, now), 'past-due', now); }, [realLeads, realProjects]);
   // Callbacks due: every open callback (the console stores no due date, so an
   // unfinished callback is due). Feeds the Call tab badge.
-  const callbacksDue = useMemo(() => callLeads.filter(l => l.callStatus === 'callback' && effectiveStage(l) !== 'lost').length, [callLeads]);
-  const calendarToday = useMemo(() => { const today = new Date(); const same = (d) => d && d.getFullYear() === today.getFullYear() && d.getMonth() === today.getMonth() && d.getDate() === today.getDate(); return callLeads.filter(l => { const st = effectiveStage(l); if (st === 'lost') return false; if (l.callStatus === 'callback' && (!l.callbackAt || same(new Date(l.callbackAt)) || new Date(l.callbackAt) < today)) return true; if ((st === 'booked' || st === 'won' || st === 'client') && l.meeting?.date) return same(new Date(`${l.meeting.date}T${l.meeting.time || '09:00'}`)); return false; }).length; }, [callLeads]);
+  const callbacksDue = useMemo(() => realLeads.filter(l => l.callStatus === 'callback' && effectiveStage(l) !== 'lost').length, [realLeads]);
+  const calendarToday = useMemo(() => { const today = new Date(); const same = (d) => d && d.getFullYear() === today.getFullYear() && d.getMonth() === today.getMonth() && d.getDate() === today.getDate(); return realLeads.filter(l => { const st = effectiveStage(l); if (st === 'lost') return false; if (l.callStatus === 'callback' && (!l.callbackAt || same(new Date(l.callbackAt)) || new Date(l.callbackAt) < today)) return true; if ((st === 'booked' || st === 'won' || st === 'client') && l.meeting?.date) return same(new Date(`${l.meeting.date}T${l.meeting.time || '09:00'}`)); return false; }).length; }, [realLeads]);
 
   // Lead create/delete for the Leads page (reuses the guarded endpoints).
   const createCallLead = useCallback(async (lead) => {
@@ -858,14 +874,14 @@ export default function AdminApp() {
 
   // Shop orders live in the orders collection (Prompt 11); the Dashboard feed reads briefs and contacts only.
   const subs = useMemo(() => items.filter(it => it.type !== 'shop-order' && it.type !== 'review'), [items]);
-  const unreadSubs = items.filter(s => !s.read && !s.deleted).length;
-  const newOrders = useMemo(() => orders.filter(o => o.status === 'new' && !o.archived).length, [orders]);
-  const reviewsDue = useMemo(() => reviewAsksDue(callLeads, projects), [callLeads, projects]);
+  const unreadSubs = items.filter(s => !s.read && !s.deleted && !(testClient && String(s.linkedLeadId) === String(testClient._id))).length;
+  const newOrders = useMemo(() => realOrders.filter(o => o.status === 'new' && !o.archived).length, [realOrders]);
+  const reviewsDue = useMemo(() => reviewAsksDue(realLeads, realProjects), [realLeads, realProjects]);
   // Posts sitting with clients right now, across every client: the Planner
   // badge, so Rob can see at a glance how many are waiting on somebody else.
-  const postsWithClients = useMemo(() => postsInReview(posts), [posts]);
+  const postsWithClients = useMemo(() => postsInReview(realPosts), [realPosts]);
   // Plus the ideas nobody has answered yet: the same badge, the same meaning (somebody is waiting on Rob).
-  const newIdeas = useMemo(() => suggestions.filter(x => x.status === 'new' && !x.deleted).length, [suggestions]);
+  const newIdeas = useMemo(() => realOnly(suggestions).filter(x => x.status === 'new' && !x.deleted).length, [suggestions]);
 
   useEffect(() => {
     document.title = unread > 0 ? `(${unread}) Visualize Admin` : 'Visualize Admin';
@@ -917,7 +933,7 @@ export default function AdminApp() {
   };
 
   /* The icon's badge follows the Tasks tab count (overdue plus today); signed out it is cleared. Above the early returns, hooks run every render. */
-  useAppBadge(authed ? nextUpBadge(callLeads, projects, sets) : 0);
+  useAppBadge(authed ? nextUpBadge(realLeads, realProjects, realSets) : 0);
 
   // While the session check is in flight the parser's boot frame stays up (index.html) and React renders the same frame over it.
   if (authed === null) return <BootFrame />;
@@ -941,26 +957,26 @@ export default function AdminApp() {
      already excludes deleted). It used to carry the planner's posts-in-review
      count, which is why it read 40 with six clients. Planner and Projects
      are their own entries now. */
-  const counts = { triage: stageCounts.triage, leads: stageCounts.lead, booked: bookedCount, deals: stalledDeals, calls: callbacksDue, orders: newOrders, submissions: unreadSubs, calendar: calendarToday, reviews: reviewsDue, clients: stageCounts.client + stageCounts.won, projects: openProjects, planner: postsWithClients + newIdeas, concepts: conceptsBadge(sets), tasks: nextUpBadge(callLeads, projects, sets), lists: listsBadge(lists), drafts: (drafts || []).filter(d => d.status === 'draft' || d.status === 'queued').length, pastDue };
+  const counts = { triage: stageCounts.triage, leads: stageCounts.lead, booked: bookedCount, deals: stalledDeals, calls: callbacksDue, orders: newOrders, submissions: unreadSubs, calendar: calendarToday, reviews: reviewsDue, clients: stageCounts.client + stageCounts.won, projects: openProjects, planner: postsWithClients + newIdeas, concepts: conceptsBadge(realSets), tasks: nextUpBadge(realLeads, realProjects, realSets), lists: listsBadge(lists), drafts: realOnly(drafts).filter(d => d.status === 'draft' || d.status === 'queued').length, pastDue };
   const createFor = (sec) => (createReq?.section === sec ? createReq : null);
   const presetFor = (sec) => (presetReq?.section === sec ? presetReq : null);
 
   return (
     <ToastProvider>
-    <AppShell focusTask={newTask === 'compose'} activeNavId={activeNav.id} counts={counts} funnel={funnel} countsLoading={callLeadsLoading || forceLoading} leads={V.leads} leadsLoading={callLeadsLoading || forceLoading} onRefetchLeads={loadCallLeads}
+    <AppShell focusTask={newTask === 'compose'} activeNavId={activeNav.id} counts={counts} funnel={funnel} countsLoading={callLeadsLoading || forceLoading} leads={V.leads} real={R} leadsLoading={callLeadsLoading || forceLoading} onRefetchLeads={loadCallLeads}
       leadsError={errors.leads} onRetryLeads={loadCallLeads} posts={V.posts} hasDetail={!!hasDetail} onGo={goNav} onOpenSendSheet={openSendSheet} drafts={drafts} draftsLoading={draftsLoading} onOpenLead={openLead} onOpenShowcase={openShowcase} onOpenPlanner={openPlanner} onOpenTasks={openTasks} onOpenPortalBuilder={openPortalBuilder} onOpenConcepts={openConcepts} onOpenQuote={openQuote} quotesApi={quotesApi} onGoPath={goPath} onOpenCompose={openCompose} docsApi={docsApi} stickiesApi={stickiesApi} overlay={<StickyLayer api={stickiesApi} leads={V.leads} />} onOpenProjectNew={openProjectNew} onOpenListFill={openListFill} sets={V.sets} lists={V.lists} onOpenListPicker={openListPicker} listOps={listOps} onNewLead={newLead} onNewTask={(how) => setNewTask(how === 'compose' ? 'compose' : 'pick')} onNewClient={newClient} onNewOrder={newOrder} onCapture={openCapture} onLogout={logout} projectOps={projectOps} leadOps={leadOps} onPatchLead={patchCallLead} projects={projects} styles={uiStyles + shellStyles + aaStyles}>
       {/* Section content: one boundary and one Suspense per screen, keyed so a new screen starts clean. */}
       <ErrorBoundary key={section} label={`the ${activeNav.label} screen`} reload>
       <Suspense fallback={<LogoSpinner tone="auto" layout="panel" />}>
-      {section === 'dashboard' && <AdminHome leads={V.leads} projects={V.projects} posts={V.posts} sets={V.sets} loading={callLeadsLoading || forceLoading} projectsLoading={projectsLoading} projectsError={!!errors.projects} error={errors.leads} onRetry={loadCallLeads} onRetryProjects={loadProjects} onPatchLead={patchCallLead} onPatchProject={patchProject} />}
-      {section === 'analytics' && <AdminAnalytics forceLoading={forceLoading} leads={V.leads} />}
+      {section === 'dashboard' && <AdminHome leads={R.leads} projects={R.projects} posts={R.posts} sets={R.sets} loading={callLeadsLoading || forceLoading} projectsLoading={projectsLoading} projectsError={!!errors.projects} error={errors.leads} onRetry={loadCallLeads} onRetryProjects={loadProjects} onPatchLead={patchCallLead} onPatchProject={patchProject} />}
+      {section === 'analytics' && <AdminAnalytics forceLoading={forceLoading} leads={R.leads} />}
       {section === 'notifications' && <AdminNotifications loading={callLeadsLoading || forceLoading} />}
       {section === 'tasksAll' && (
-        <AdminTasksHome leads={V.leads} projects={V.projects} posts={V.posts} sets={V.sets} loading={callLeadsLoading || projectsLoading || forceLoading} error={errors.leads} onRetry={loadCallLeads} onPatchLead={patchCallLead} onPatchProject={patchProject} onOpenLead={openLead} />
+        <AdminTasksHome leads={R.leads} projects={R.projects} posts={R.posts} sets={R.sets} loading={callLeadsLoading || projectsLoading || forceLoading} error={errors.leads} onRetry={loadCallLeads} onPatchLead={patchCallLead} onPatchProject={patchProject} onOpenLead={openLead} />
       )}
       {section === 'leads' && (
         <AdminLeads
-          leads={V.leads} submissions={V.items} loading={callLeadsLoading || forceLoading} error={errors.leads} onRetry={loadCallLeads}
+          leads={L} submissions={V.items} loading={callLeadsLoading || forceLoading} error={errors.leads} onRetry={loadCallLeads}
           onPatch={patchCallLead} onCreate={createCallLead} onDelete={deleteCallLead}
           onBulkDelete={bulkDeleteCallLeads} onRestore={restoreCallLeads}
           onRefresh={loadCallLeads} onLinkSubmission={linkSubmission}
@@ -969,7 +985,7 @@ export default function AdminApp() {
       )}
       {section === 'clients' && (
         <AdminClients
-          leads={V.leads} submissions={V.items} loading={callLeadsLoading || projectsLoading || forceLoading} error={errors.leads || errors.projects} onRetry={async () => { await Promise.all([loadCallLeads(), loadProjects()]); }}
+          leads={L} testClient={forceLoading ? null : testClient} submissions={V.items} loading={callLeadsLoading || projectsLoading || forceLoading} error={errors.leads || errors.projects} onRetry={async () => { await Promise.all([loadCallLeads(), loadProjects()]); }}
           projects={V.projects} posts={V.posts} onCreateProject={createProject} onPatchProject={patchProject} onRefreshProjects={loadProjects}
           onPatch={patchCallLead} onCreate={createCallLead} onDelete={deleteCallLead}
           onRefresh={loadCallLeads} onLinkSubmission={linkSubmission}
@@ -977,7 +993,7 @@ export default function AdminApp() {
         />
       )}
       {section === 'projects' && (
-        <AdminProjects projects={V.projects} leads={V.leads} loading={projectsLoading || callLeadsLoading || forceLoading} error={errors.projects} onRetry={loadProjects} onOpen={openLead} onNew={() => openProjectNew(null)} onPatch={patchProject} />
+        <AdminProjects projects={R.projects} leads={R.leads} loading={projectsLoading || callLeadsLoading || forceLoading} error={errors.projects} onRetry={loadProjects} onOpen={openLead} onNew={() => openProjectNew(null)} onPatch={patchProject} />
       )}
       {section === 'projectNew' && (
         <AdminProjectNew key={projectNewLeadId || 'pick'} lead={V.leads.find(l => String(l._id) === projectNewLeadId) || null} leads={V.leads} loading={callLeadsLoading || projectsLoading || forceLoading} error={errors.leads} onRetry={loadCallLeads}
@@ -985,7 +1001,7 @@ export default function AdminApp() {
           onPick={(l) => openProjectNew(l)} onCancel={() => navBack?.back()} onDone={(l, item, intent) => openLead(l, intent, { replace: true })} />
       )}
       {section === 'listFill' && (
-        <AdminListFill list={V.lists.find(l => String(l._id) === listFillId) || null} leads={V.leads} lists={V.lists} loading={listsLoading || callLeadsLoading || forceLoading} error={errors.lists || errors.leads} onRetry={loadLists} ops={listOps}
+        <AdminListFill list={V.lists.find(l => String(l._id) === listFillId) || null} leads={R.leads} lists={V.lists} loading={listsLoading || callLeadsLoading || forceLoading} error={errors.lists || errors.leads} onRetry={loadLists} ops={listOps}
           onDone={(l) => push(`${BASE}/calls?section=lists`, { open: { section: 'lists', id: String(l._id), n: Date.now() }, replace: true })} onCancel={() => navBack?.back()} />
       )}
       {section === 'planner' && (
@@ -1026,13 +1042,13 @@ export default function AdminApp() {
       )}
       {section === 'docs' && <AdminDocs leads={V.leads} projects={V.projects} sets={V.sets} docsApi={docsApi} loading={forceLoading} />}
       {section === 'stickies' && <AdminStickies leads={V.leads} stickiesApi={stickiesApi} onMakeTask={makeTaskFromSticky} loading={forceLoading} />}
-      {section === 'invoices' && <AdminInvoices leads={V.leads} projects={V.projects} loading={callLeadsLoading || projectsLoading || forceLoading} error={errors.leads} onRetry={loadCallLeads} onPatchLead={patchCallLead} onPatchProject={patchProject} />}
+      {section === 'invoices' && <AdminInvoices leads={R.leads} projects={R.projects} loading={callLeadsLoading || projectsLoading || forceLoading} error={errors.leads} onRetry={loadCallLeads} onPatchLead={patchCallLead} onPatchProject={patchProject} />}
       {section === 'drafts' && <AdminDrafts drafts={drafts} loading={draftsLoading || forceLoading} error={draftsError} onRetry={loadDrafts} leads={V.leads} />}
       {section === 'pipeline' && (
-        <AdminPipeline leads={V.leads} lists={V.lists} subs={subs} orders={orders} loading={callLeadsLoading || forceLoading} error={errors.leads} onRetry={loadCallLeads} onPatch={patchCallLead} />
+        <AdminPipeline leads={R.leads} lists={V.lists} subs={subs} orders={realOrders} loading={callLeadsLoading || forceLoading} error={errors.leads} onRetry={loadCallLeads} onPatch={patchCallLead} />
       )}
       {section === 'overview' && (
-        <AdminOverview leads={V.leads} projects={V.projects} posts={V.posts} sets={V.sets} loading={callLeadsLoading || forceLoading} error={errors.leads} onRetry={loadCallLeads} />
+        <AdminOverview leads={R.leads} projects={R.projects} posts={R.posts} sets={R.sets} loading={callLeadsLoading || forceLoading} error={errors.leads} onRetry={loadCallLeads} />
       )}
       {section === 'formBuilder' && (
         <AdminFormBuilder key={`${formLeadId}:${formId}`} formId={formId === 'new' ? '' : decodeURIComponent(formId)} templateId={new URLSearchParams(location.search).get('template') || ''}
@@ -1086,7 +1102,7 @@ export default function AdminApp() {
       {section === 'showcase' && (
         <AdminShowcase
           lead={V.leads.find(l => String(l._id) === showcaseId) || null}
-          leads={V.leads}
+          leads={R.leads}
           loading={callLeadsLoading || forceLoading}
           error={errors.leads} onRetry={loadCallLeads}
           submissions={V.items}
@@ -1103,20 +1119,20 @@ export default function AdminApp() {
           createPreset={createFor('orders')} />
       )}
       {section === 'concepts' && (
-        <AdminConcepts sets={V.sets} leads={V.leads} loading={setsLoading || callLeadsLoading || forceLoading} error={errors.sets} onRetry={loadSets} />
+        <AdminConcepts sets={R.sets} leads={R.leads} loading={setsLoading || callLeadsLoading || forceLoading} error={errors.sets} onRetry={loadSets} />
       )}
       {section === 'reviews' && (
-        <AdminReviews leads={V.leads} projects={V.projects} submissions={V.items} loading={callLeadsLoading || projectsLoading || forceLoading} error={errors.leads || errors.projects} onRetry={async () => { await Promise.all([loadCallLeads(), loadProjects()]); }} onPatch={patchCallLead} onPatchSubmission={patch} onPatchProject={patchProject} preset={presetFor('reviews')} />
+        <AdminReviews leads={R.leads} projects={R.projects} submissions={V.items} loading={callLeadsLoading || projectsLoading || forceLoading} error={errors.leads || errors.projects} onRetry={async () => { await Promise.all([loadCallLeads(), loadProjects()]); }} onPatch={patchCallLead} onPatchSubmission={patch} onPatchProject={patchProject} preset={presetFor('reviews')} />
       )}
       {section === 'landing' && (
-        <AdminLanding leads={V.leads} projects={V.projects} loading={callLeadsLoading || projectsLoading || forceLoading} error={errors.leads || errors.projects} onRetry={async () => { await Promise.all([loadCallLeads(), loadProjects()]); }} onPatchLead={patchCallLead} onOpenLead={openLead} />
+        <AdminLanding leads={R.leads} projects={R.projects} loading={callLeadsLoading || projectsLoading || forceLoading} error={errors.leads || errors.projects} onRetry={async () => { await Promise.all([loadCallLeads(), loadProjects()]); }} onPatchLead={patchCallLead} onOpenLead={openLead} />
       )}
       {section === 'calls' && (
         <div className="aa-embed">
           <AdminCallsHub hubSection={hubSection} counts={counts}
             onDataChanged={loadCallLeads} builderPreset={presetFor('calls')} forceLoading={forceLoading}
             lists={V.lists} listsLoading={listsLoading} listsError={errors.lists} onRetryLists={loadLists} listOps={listOps}
-            leads={V.leads} submissions={V.items} triageLoading={callLeadsLoading || forceLoading} triageError={errors.leads}
+            leads={L} submissions={V.items} triageLoading={callLeadsLoading || forceLoading} triageError={errors.leads}
             onRetryTriage={loadCallLeads} onPatchLead={patchCallLead} onBulkPatchLead={bulkPatchCallLeads} onDeleteLead={deleteCallLead} onRestoreLeads={restoreCallLeads} onCapture={openCapture}
             onOpenLead={openLead}
             onCreateLead={createCallLead} onBulkDeleteLeads={bulkDeleteCallLeads} onRefreshLeads={loadCallLeads} onLinkSubmission={linkSubmission}
@@ -1132,7 +1148,7 @@ export default function AdminApp() {
       {captureOpen && <CaptureSheet onClose={() => setCaptureOpen(false)} onCreate={createCallLead} />}
       {section === 'deals' && (
         <AdminDeals
-          leads={V.leads}
+          leads={L}
           submissions={V.items}
           loading={callLeadsLoading || forceLoading}
           error={errors.leads} onRetry={loadCallLeads}
@@ -1143,14 +1159,14 @@ export default function AdminApp() {
         />
       )}
       {section === 'calendar' && (
-        <AdminCalendar leads={V.leads} loading={callLeadsLoading || forceLoading} error={errors.leads} onRetry={loadCallLeads} onPatch={patchCallLead} onCreate={createCallLead} onRefresh={loadCallLeads} />
+        <AdminCalendar leads={R.leads} loading={callLeadsLoading || forceLoading} error={errors.leads} onRetry={loadCallLeads} onPatch={patchCallLead} onCreate={createCallLead} onRefresh={loadCallLeads} />
       )}
       {section === 'design' && (
         <AdminDesign onBack={navBack ? navBack.back : null} backLabel={navBack && (navBack.deep || /\/settings/.test(navBack.origin?.path || '')) ? 'Back to settings' : 'Back'} loading={forceLoading} />
       )}
       {section === 'teamDay' && <AdminTeamDay leads={callLeads} onBack={navBack ? navBack.back : null} onLeadsChanged={loadCallLeads} loading={forceLoading} />}
       {section === 'settings' && (
-        <AdminSettings leads={callLeads} projects={projects} orders={orders} submissions={items} initialTab={relPath.startsWith('/settings/deleted') ? 'data' : (relPath.match(/^\/settings\/([a-z]+)$/) || [])[1] || undefined} onCreateOrder={createOrder} onLeadsImported={loadCallLeads} onDataChanged={load} onRestoreLeads={loadCallLeads} onLogout={logout} loading={forceLoading} />
+        <AdminSettings leads={realLeads} projects={realProjects} orders={realOrders} submissions={items} initialTab={relPath.startsWith('/settings/deleted') ? 'data' : (relPath.match(/^\/settings\/([a-z]+)$/) || [])[1] || undefined} onCreateOrder={createOrder} onLeadsImported={loadCallLeads} onDataChanged={load} onRestoreLeads={loadCallLeads} onLogout={logout} loading={forceLoading} />
       )}
       </Suspense>
       </ErrorBoundary>

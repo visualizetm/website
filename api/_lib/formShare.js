@@ -24,6 +24,7 @@ import { lookOf } from './portalBlocks.js';
 import { CLIENT_APP_BASE } from './portalModules.js';
 import { appBase } from './clientDevices.js';
 import { clientQuiet, clock } from './plannerPush.js';
+import { testStamp } from './testClient.js';
 
 export const SHARE_COOKIE = 'vz_form';
 export const SHARE_MINUTES = 30;
@@ -148,7 +149,7 @@ export function shareOp(form, op, value, { who = 'rob', now = Date.now() } = {})
 }
 
 /* The public door's half (api/_routes/app-public.js: share_open, share_pin, share_submit). */
-const LEAD_PROJ = { projection: { business: 1, askFor: 1, deleted: 1, stage: 1, portal: 1, showcase: 1, brand: 1 } };
+const LEAD_PROJ = { projection: { isTest: 1, business: 1, askFor: 1, deleted: 1, stage: 1, portal: 1, showcase: 1, brand: 1 } };
 /** The form and its business behind a share token, or null for every token that is not open: unknown, rotated, off, closed,
  *  deleted, a change form, no consent question, or a business that is gone. */
 export async function shareTarget(db, token) {
@@ -195,12 +196,12 @@ export async function shareSubmit(db, req, target, body, now = clock.now()) {
   if (!consent) return { ok: false, status: 400, error: 'answer the questions marked required', missing: [{ group: 0, field: consentField(f)?.id || '', label: 'Consent' }] };
   if ((await linkCount(db, form)) >= LINK_RESPONSES) return { ok: false, status: 409, error: 'full' };
   const at = new Date(now).toISOString();
-  await db.collection('form_responses').insertOne({ formId: String(form._id), leadId: String(lead._id), formTitle: form.title, mode: 'collect', via: 'link', senderName, answers: a.groups, consent, draft: false, submittedAt: at, roundUsed: null, requests: [], seenAt: '', createdAt: at, updatedAt: at });
+  await db.collection('form_responses').insertOne({ formId: String(form._id), leadId: String(lead._id), formTitle: form.title, mode: 'collect', via: 'link', senderName, answers: a.groups, consent, draft: false, submittedAt: at, roundUsed: null, requests: [], seenAt: '', ...await testStamp(db, lead._id), createdAt: at, updatedAt: at });
   await db.collection('forms').updateOne({ _id: form._id }, { $set: { lastLinkAt: at } });
   const biz = String(lead.showcase?.displayName || lead.business || 'a client').slice(0, 80);
   const noun = /testimonial/i.test(String(form.title || '')) || form.templateId === 'testimonials' ? 'testimonial' : 'answer';
   /* No answer text and no name in either push: the title says what came in and for whom. */
-  try { await formSenders.rob(db, { title: `New ${noun} for ${biz}`, body: 'From a shared link. Open the form to read it.', url: `${adminOrigin()}/clients/${encodeURIComponent(String(lead._id))}/forms/${encodeURIComponent(String(form._id))}`, category: 'client', tag: `form-link-${String(form._id)}` }); } catch { /* stored */ }
+  try { await formSenders.rob(db, { title: `New ${noun} for ${biz}`, body: 'From a shared link. Open the form to read it.', url: `${adminOrigin()}/clients/${encodeURIComponent(String(lead._id))}/forms/${encodeURIComponent(String(form._id))}`, category: 'client', test: lead.isTest === true, tag: `form-link-${String(form._id)}` }); } catch { /* stored */ }
   /* The client: her devices are the account's (the home lead's), it opens the business the form is for, nothing goes while I hide that
    * business from her, and the client quiet hours hold, the planner's rule. */
   if (!clientQuiet(now)) {

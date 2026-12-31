@@ -12,6 +12,7 @@ import { runOverdueInvoices, runLeadSweep, runCalendlyPoll, OVERDUE_AT } from '.
 import { normalizeStage } from '../_semantics.js';
 import { runQueuedSends, QUEUE_MAX_AGE_MS } from '../_lib/email/queue.js';
 import { runEmailRules, emptyRun } from '../_lib/email/rules.js';
+import { NOT_TEST } from '../_lib/testClient.js';
 
 /* Vercel cron (vercel.json), minute mode: Pro plan crons can run once a
  * minute, so this fires every minute and pushes each thing (a task, a
@@ -145,7 +146,7 @@ export async function runReminders(db, nowMs = Date.now()) {
 
   /* Every place a callback or a meeting lives: a callbackAt (whatever callStatus says: the record's own picker writes it alone), a
      manual next action of kind callback (a snoozed callback row), the structured meeting and the outcome sheet's afterCall text. */
-  const leads = await db.collection('call_leads').find({ deleted: { $ne: true }, $or: [{ callbackAt: { $exists: true, $ne: '' } }, { 'nextAction.kind': 'callback', 'nextAction.auto': false }, { 'meeting.date': { $exists: true, $ne: '' } }, { 'afterCall.meeting': { $exists: true, $ne: '' } }] }).project({ business: 1, callbackAt: 1, callStatus: 1, callLog: 1, meeting: 1, afterCall: 1, stage: 1, phone: 1, nextAction: 1 }).toArray();
+  const leads = await db.collection('call_leads').find({ ...NOT_TEST, deleted: { $ne: true }, $or: [{ callbackAt: { $exists: true, $ne: '' } }, { 'nextAction.kind': 'callback', 'nextAction.auto': false }, { 'meeting.date': { $exists: true, $ne: '' } }, { 'afterCall.meeting': { $exists: true, $ne: '' } }] }).project({ business: 1, callbackAt: 1, callStatus: 1, callLog: 1, meeting: 1, afterCall: 1, stage: 1, phone: 1, nextAction: 1 }).toArray();
 
   /* Callbacks and meetings due this minute: each a push item, or stamped stale if more than PUSH_WINDOW_MS late. A meeting pushes
      twice, once MEETING_HEADS_UP_MS before it starts and once when it starts, each with its own key. */
@@ -181,12 +182,12 @@ export async function runReminders(db, nowMs = Date.now()) {
   if (prefs.tasks) {
     const isLegacy = (a) => a && typeof a === 'object' && a.kind === 'custom' && a.auto === false && !a.doneAt && a.label && !a.taskId;
     const fromLists = (coll, rec, business) => { for (const l of (rec.checklists || [])) for (const it of (l?.items || [])) if (it && !it.done && it.text) taskRows.push({ coll, _id: rec._id, leadId: coll === 'projects' ? rec.leadId : rec._id, business, action: { label: it.text, dueAt: it.due || '', remindAt: it.remindAt || '', notifiedAt: it.notifiedAt || '' }, taskId: it.id, listId: l.id }); };
-    const taskLeads = await db.collection('call_leads').find({ deleted: { $ne: true }, $or: [{ 'nextAction.kind': 'custom', 'nextAction.auto': false }, { 'checklists.items.remindAt': { $exists: true } }, { 'checklists.items.due': { $exists: true } }] }).project({ business: 1, nextAction: 1, checklists: 1 }).toArray();
+    const taskLeads = await db.collection('call_leads').find({ ...NOT_TEST, deleted: { $ne: true }, $or: [{ 'nextAction.kind': 'custom', 'nextAction.auto': false }, { 'checklists.items.remindAt': { $exists: true } }, { 'checklists.items.due': { $exists: true } }] }).project({ business: 1, nextAction: 1, checklists: 1 }).toArray();
     for (const l of taskLeads) { if (isLegacy(l.nextAction)) taskRows.push({ coll: 'call_leads', _id: l._id, leadId: l._id, business: l.business, action: l.nextAction }); fromLists('call_leads', l, l.business); }
-    const taskProjects = await db.collection('projects').find({ archived: { $ne: true }, $or: [{ 'nextAction.kind': 'custom', 'nextAction.auto': false }, { 'checklists.items.due': { $exists: true } }] }).project({ leadId: 1, name: 1, nextAction: 1, checklists: 1 }).toArray();
+    const taskProjects = await db.collection('projects').find({ ...NOT_TEST, archived: { $ne: true }, $or: [{ 'nextAction.kind': 'custom', 'nextAction.auto': false }, { 'checklists.items.due': { $exists: true } }] }).project({ leadId: 1, name: 1, nextAction: 1, checklists: 1 }).toArray();
     if (taskProjects.length) {
       const ids = [...new Set(taskProjects.map(p => String(p.leadId)))];
-      const owners = await db.collection('call_leads').find({ deleted: { $ne: true } }).project({ business: 1 }).toArray();
+      const owners = await db.collection('call_leads').find({ ...NOT_TEST, deleted: { $ne: true } }).project({ business: 1 }).toArray();
       const nameOf = new Map(owners.filter(o => ids.includes(String(o._id))).map(o => [String(o._id), o.business]));
       for (const p of taskProjects) { const who = nameOf.get(String(p.leadId)) || p.name || 'Project'; if (isLegacy(p.nextAction)) taskRows.push({ coll: 'projects', _id: p._id, leadId: p.leadId, business: who, action: p.nextAction }); fromLists('projects', p, who); }
     }
@@ -259,8 +260,8 @@ export async function runReminders(db, nowMs = Date.now()) {
     const bills = []; // due today
     const reviews = []; // due, until asked
     if (prefs.bills || prefs.reviews) {
-      const clients = await db.collection('call_leads').find({ deleted: { $ne: true }, stage: 'client' }).project({ business: 1, retainer: 1, reviews: 1 }).toArray();
-      const released = prefs.reviews ? await db.collection('projects').find({ archived: { $ne: true }, releasedAt: { $exists: true, $ne: '' } }).project({ leadId: 1, name: 1, releasedAt: 1 }).toArray() : [];
+      const clients = await db.collection('call_leads').find({ ...NOT_TEST, deleted: { $ne: true }, stage: 'client' }).project({ business: 1, retainer: 1, reviews: 1 }).toArray();
+      const released = prefs.reviews ? await db.collection('projects').find({ ...NOT_TEST, archived: { $ne: true }, releasedAt: { $exists: true, $ne: '' } }).project({ leadId: 1, name: 1, releasedAt: 1 }).toArray() : [];
       for (const l of clients) {
         const r = l.retainer;
         if (prefs.bills && r && Number(r.amount) > 0 && ['active', 'ending'].includes(r.status) && String(r.nextBillAt || '').slice(0, 10) === today) bills.push({ _id: l._id, business: l.business, amount: r.amount });

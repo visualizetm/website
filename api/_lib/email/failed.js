@@ -31,7 +31,7 @@ export async function failedSendItem(db, { lead, logId, templateId, error }, now
   let push = false;
   try {
     const base = adminOrigin();
-    await sendPush(db, { title: `Email failed: ${name}`, body: `${business}. ${said}`, url: `${base}/leads?open=${String(lead._id)}`, category: 'email' });
+    await sendPush(db, { title: `Email failed: ${name}`, body: `${business}. ${said}`, url: `${base}/leads?open=${String(lead._id)}`, category: 'email', test: lead.isTest === true });
     push = true;
   } catch { /* the task is written; a push failure must not undo that */ }
   return { task, push };

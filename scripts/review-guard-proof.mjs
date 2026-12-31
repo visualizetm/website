@@ -45,7 +45,7 @@ const CUTS = {
   'consent-gate': [[CL, "  const status = statusIn === 'approved' && !consent ? 'pending' : statusIn;", "  const status = statusIn;"]],
   'public-only': [[RL, "(hasStatus(t) ? (t.status === 'approved' && t.consent === true) : t.published === true)", "(hasStatus(t) ? t.status !== 'hidden' : t.published === true)"]],
   'featured-only': [[SC, "      if (!isFeaturedTestimonial(t)) continue;", "      if (!isPublicTestimonial(t)) continue;"]],
-  'landing-unpublished': [[SC, "  const rows = await db.collection('call_leads').find({ deleted: { $ne: true } }).toArray();\n  return rows.filter(l => Array.isArray(l.reviews?.testimonials) && l.reviews.testimonials.length);", "  const rows = await db.collection('call_leads').find({ deleted: { $ne: true }, 'showcase.published': true }).toArray();\n  return rows.filter(l => Array.isArray(l.reviews?.testimonials) && l.reviews.testimonials.length);"]],
+  'landing-unpublished': [[SC, "  const rows = await db.collection('call_leads').find({ ...NOT_TEST, deleted: { $ne: true } }).toArray();\n  return rows.filter(l => Array.isArray(l.reviews?.testimonials) && l.reviews.testimonials.length);", "  const rows = await db.collection('call_leads').find({ ...NOT_TEST, deleted: { $ne: true }, 'showcase.published': true }).toArray();\n  return rows.filter(l => Array.isArray(l.reviews?.testimonials) && l.reviews.testimonials.length);"]],
   'min-ratings': [[RL, "export const MIN_RATINGS_FOR_AVERAGE = 3;", "export const MIN_RATINGS_FOR_AVERAGE = 1;"]],
   'delivery-template': [[TR, "  { id: 'delivery', name: 'Delivery', tasks: [['Share the Drive folder', 0], ['Send the delivery email', 0], ['Send review link', 0], ['Retainer pitch', 3], ['Follow up', 6]] },\n", ""]],
 };

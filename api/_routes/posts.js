@@ -4,6 +4,7 @@ import { safeUrl } from '../_lib/url.js';
 import { reviewPushTick } from '../_lib/plannerPush.js';
 import { slidesOf, carouselAllowed, SLIDES_MAX, SLIDE_ALT_MAX } from '../_lib/slides.js';
 import { PLATFORM_IDS, POST_STATUS_IDS, POST_FORMAT_IDS, POST_KIND_IDS, AD_GOAL_IDS, AD_PLACEMENT_IDS, AD_ONLY_STATUS_IDS } from '../_semantics.js';
+import { testStamp } from '../_lib/testClient.js';
 
 /* Posts (Content Planner, prompt 1): one document per scheduled social post.
  * A post belongs to a client (call_leads _id) and to a month, and moves
@@ -209,7 +210,7 @@ export async function handler(req, res) {
       date: '', time: '', platform: 'instagram', platforms: ['instagram'], format: 'portrait',
       imageUrl: '', caption: '', hashtags: '', status: 'making',
       note: '', clientNote: '', clientNoteAt: '', approvedAt: '', postedAt: '', order: 0,
-      archived: false, ...doc, createdAt: now, updatedAt: now,
+      archived: false, ...doc, ...await testStamp(db, doc.leadId), createdAt: now, updatedAt: now,
     };
     if (item.status === 'review' && !item.reviewAt) item.reviewAt = now.toISOString();
     const r = await col.insertOne(item);

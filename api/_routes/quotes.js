@@ -2,6 +2,7 @@ import { ObjectId } from 'mongodb';
 import { getDb } from '../_lib/mongo.js';
 import { safeUrl } from '../_lib/url.js';
 import { cleanLines, listEntry, QUOTE_STATUS_IDS, QUOTE_CAPS, VALID_DAYS } from '../_lib/quoteLines.js';
+import { testStamp, testMoved } from '../_lib/testClient.js';
 
 /* Quotes (the Quotes page): one document per quote, any number per lead.
  *
@@ -120,7 +121,7 @@ export async function handler(req, res) {
     if (!who) return res.status(400).json({ error: 'That lead is not here any more.' });
     const now = new Date();
     const number = await allocateQuoteNumber(db);
-    const item = { leadId: '', lines: [], retainerPitch: true, note: '', privateNote: '', validDays: VALID_DAYS, ...compact(set), ...who, number, status: 'draft', emailLogId: '', by: { who: 'rob', at: now.toISOString() }, sentAt: '', decidedAt: '', deleted: false, createdAt: now, updatedAt: now };
+    const item = { leadId: '', lines: [], retainerPitch: true, note: '', privateNote: '', validDays: VALID_DAYS, ...compact(set), ...who, ...await testStamp(db, set.leadId), number, status: 'draft', emailLogId: '', by: { who: 'rob', at: now.toISOString() }, sentAt: '', decidedAt: '', deleted: false, createdAt: now, updatedAt: now };
     const r = await col.insertOne(item);
     return res.status(200).json({ ok: true, item: { ...item, _id: r.insertedId } });
   }
@@ -139,7 +140,7 @@ export async function handler(req, res) {
     if (allowed.leadId !== undefined && allowed.leadId !== String(before.leadId || '')) {
       const who = await whoFor(db, allowed.leadId);
       if (!who) return res.status(400).json({ error: 'That lead is not here any more.' });
-      Object.assign(allowed, who);
+      Object.assign(allowed, who, await testMoved(db, allowed.leadId));
     }
     const now = new Date();
     if (allowed.status && allowed.status !== before.status) {

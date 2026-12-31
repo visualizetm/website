@@ -12,11 +12,13 @@ import HoldRow from '../components/HoldRow';
 import { clientTileStatus, needsRobFirst } from '../lib/clientRowPill';
 import { clientBar, clientFacts, clientSections, inBox } from '../lib/clientStanding';
 import { logoOf } from '../lib/clientLogo';
+import { realOnly } from '../lib/testClient';
 import LeadDetail from '../components/LeadDetail';
 import LeadForm from '../components/LeadForm';
 import { MonthlyCard, WorkingCard, QuietRow } from '../components/clients/Cards';
 import ClientLook from '../components/clients/ClientLook';
 import DraftText from '../components/clients/DraftText';
+import TestClient from '../components/clients/TestClient';
 import useClientMoves from '../components/clients/useClientMoves';
 import { NextLine, OwesValue, PayLine, lastText } from '../components/clients/parts';
 import { clientPartStyles, clientsPageStyles } from '../components/clients/clients.styles';
@@ -43,7 +45,7 @@ const clStyles = clientPartStyles + clientsPageStyles;
 
 export default function AdminClients({
   leads, submissions = [], loading, error, onRetry, projects = [], posts = [], onCreateProject, onPatchProject, onRefreshProjects,
-  onPatch, onCreate, onDelete, onRefresh, onLinkSubmission, onGo, createPreset,
+  onPatch, onCreate, onDelete, onRefresh, onLinkSubmission, onGo, createPreset, testClient = null,
 }) {
   const shell = useShell();
   const toast = useToast();
@@ -74,7 +76,7 @@ export default function AdminClients({
   /* One pass over the clients: the facts every box, card and row reads, the ones who need Rob first, then the newest. */
   const facts = useMemo(() => {
     const status = new Map(); const at = (l) => new Date(l.clientSince || l.bookedOutcome?.at || l.updatedAt || 0).getTime();
-    const clients = leads.filter(isClientLead).sort((a, b) => at(b) - at(a));
+    const clients = realOnly(leads).filter(isClientLead).sort((a, b) => at(b) - at(a));
     for (const l of clients) status.set(l, clientTileStatus(l, projects, posts, now));
     return needsRobFirst(clients, (l) => status.get(l)).map(l => ({ ...clientFacts(l, projects, posts, now), tile: status.get(l) }));
   }, [leads, projects, posts]); // eslint-disable-line react-hooks/exhaustive-deps -- the clock is read once per change of the data
@@ -204,10 +206,10 @@ export default function AdminClients({
                 )))}</Stagger> : <Stagger className="cl-cards cl-cards--work" cap={6}>{sections.working.map(f => <WorkingCard {...rowProps(f)} />)}</Stagger>}</section>}
               {sections.none.length > 0 && <section className="cl-sec" data-sec="none" aria-labelledby="cl-sec-none"><Head id="none" n={sections.none.length} />
                 <Stagger className="cl-rows" cap={6}>{sections.none.map(f => hold(f, <QuietRow {...rowProps(f)} phone={phone} onDraft={setDraft} onTalked={(x) => moves.talked(x.lead)} />))}</Stagger></section>}
-              {/* The test client's box (Part 7) is the last section, here. */}
             </div>
           )}
           {loading ? null : <Row gap={2} justify="end"><Button variant="ghost" size="md" icon="RefreshCw01" onClick={() => { onRefresh?.(); onRefreshProjects?.(); }}>Refresh</Button></Row>}
+          {!loading && testClient && <TestClient lead={testClient} onOpen={openFull} />}
         </ScrollArea>
         <QuickLook open={!!lookId && (loading || !!picked)} id={lookId} onClose={closeLook} label={picked ? C.look(picked.lead.business) : C.title}
           footer={!picked ? <SkeletonBlock height={44} radius="var(--v-radius-md)" /> : <Button variant="secondary" full iconEnd="ArrowRight" onClick={() => openFull(picked.id)} className="cl-lk-full">{C.openFull}</Button>}>

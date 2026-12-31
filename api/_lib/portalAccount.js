@@ -25,6 +25,7 @@ import { portalModuleOf, portalStateOf, clientProjects, codeIsSet, stagesFor, ne
 import { invoicesOf } from './invoices.js';
 import { newYorkDay, orderNeeds, payOwed, postsToPutUp, postsWaiting } from './portalNeeds.js';
 import { answeredCount } from './formFields.js';
+import { isTest } from './testClient.js';
 
 /* file is read at call time: forms.js imports this file too (placedFormIds), so nothing here may touch its exports while modules load. */
 export const CHECK = { url: (v) => safeUrl(v, 600), file: (v) => ownUpload(v) };
@@ -236,7 +237,7 @@ export async function accountRead(db, home, businesses, perBusiness) {
 }
 
 /* ── My side: the builder's writes, on the call-leads PATCH ({ action: 'portal', op, ... }) behind route() ────────────────── */
-const LEAD_PROJ = { business: 1, askFor: 1, stage: 1, portal: 1, deleted: 1 };
+const LEAD_PROJ = { isTest: 1, business: 1, askFor: 1, stage: 1, portal: 1, deleted: 1 };
 const err = (res, status, error) => res.status(status).json({ error });
 async function find(col, id) { const k = idStr(id); return k ? col.findOne({ _id: leadKey(k), deleted: NOT_DELETED }, { projection: LEAD_PROJ }) : null; }
 
@@ -276,6 +277,7 @@ export async function portalBuilder(db, b, res) {
   if (lead.portal?.homeId) return err(res, 409, 'That business sits under another client. Open that client to add a business.');
   const ids = businessIds(lead);
   if (op === 'link') {
+    if (isTest(lead)) return err(res, 409, 'Your test client is one business. Nothing can be put under it.');
     let target = null;
     if (b.create && typeof b.create === 'object') {
       const business = str(b.create.business, 120); const name = str(b.create.name, 80);
@@ -291,6 +293,7 @@ export async function portalBuilder(db, b, res) {
       target = await find(col, b.leadId);
       if (!target) return err(res, 404, 'not found');
       if (String(target._id) === String(lead._id)) return err(res, 409, 'That is this client.');
+      if (isTest(target)) return err(res, 409, 'That is your test client. It stays on its own.');
       if (codeIsSet(target)) return err(res, 409, 'That business has its own code, so it signs in on its own.');
       if (target.portal?.homeId && target.portal.homeId !== String(lead._id)) return err(res, 409, 'That business is already under another client.');
       if (businessIds(target).length > 1) return err(res, 409, 'That client has businesses of its own.');

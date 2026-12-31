@@ -108,7 +108,7 @@ export async function startPortalServer({ dist = 'dist', api = 'api', port = 0, 
     let out = Buffer.isBuffer(body) ? body : Buffer.from(String(body ?? ''));
     if (type && !res.getHeader('Content-Type')) res.setHeader('Content-Type', type);
     if (cache && !res.getHeader('Cache-Control')) res.setHeader('Cache-Control', cache);
-    if (out.length > 200 && isText(String(res.getHeader('Content-Type') || '')) && /gzip/.test(req.headers['accept-encoding'] || '')) { const k = zipped.get(body) || gzipSync(out); if (Buffer.isBuffer(body)) zipped.set(body, k); out = k; res.setHeader('Content-Encoding', 'gzip'); res.setHeader('Vary', 'Accept-Encoding'); }
+    if (out.length > 200 && !res.getHeader('Content-Encoding') && isText(String(res.getHeader('Content-Type') || '')) && /gzip/.test(req.headers['accept-encoding'] || '')) { const k = zipped.get(body) || gzipSync(out); if (Buffer.isBuffer(body)) zipped.set(body, k); out = k; res.setHeader('Content-Encoding', 'gzip'); res.setHeader('Vary', 'Accept-Encoding'); }
     res.statusCode = status; res.setHeader('Content-Length', out.length); res.end(req.method === 'HEAD' ? undefined : out);
   };
 

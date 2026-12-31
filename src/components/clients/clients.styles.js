@@ -113,6 +113,15 @@ export const clientsPageStyles = `
   .cl-lk-name { margin: 0; font-size: var(--v-text-xl); line-height: var(--v-lh-xl); font-weight: var(--v-weight-bold); color: var(--v-text); overflow-wrap: anywhere; }
   .cl-lk-last { margin: 0; font-size: var(--v-text-sm); line-height: var(--v-lh-sm); color: var(--v-text-2); }
   .cl-lk-part { display: flex; flex-direction: column; gap: var(--v-space-2); min-width: 0; font-size: var(--v-text-sm); line-height: var(--v-lh-sm); }
+  /* The test client's box: the last thing on the page, dashed so it never reads as a client. */
+  .cl-test { display: flex; flex-wrap: wrap; align-items: center; gap: var(--v-space-3) var(--v-space-4); min-width: 0; padding: var(--v-space-4); border: 1px dashed var(--v-border-strong); border-radius: var(--v-radius-lg); }
+  .cl-test[data-v-enter] { animation: v-enter var(--v-dur-enter) var(--v-ease-out) both; }
+  @media (prefers-reduced-motion: reduce) { .cl-test[data-v-enter] { animation: none; } }
+  .cl-test-main { flex: 1 1 180px; min-width: 0; }
+  .cl-test-h { margin: 0; font-size: var(--v-text-md); line-height: var(--v-lh-md); font-weight: var(--v-weight-semibold); color: var(--v-text); }
+  .cl-test-name { margin: 0; font-size: var(--v-text-sm); line-height: var(--v-lh-sm); color: var(--v-text-2); overflow-wrap: anywhere; }
+  .cl-test-acts { display: flex; flex-wrap: wrap; gap: var(--v-space-2); }
+  @media (max-width: 767px) { .cl-test-acts { flex: 1 1 100%; } .cl-test-acts .v-btn { flex: 1 1 auto; } }
   .cl-main { display: flex; flex-direction: column; flex: 1; min-width: 0; min-height: 0; } /* min-height: 0 lets the scroller inside it scroll (the mobile scroll fix) */
   @media (max-width: 767px) { .aa-app.has-detail .aa-main.cl-main { display: flex; } }
 `;

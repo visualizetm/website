@@ -3,6 +3,7 @@ import { getDb } from '../_lib/mongo.js';
 import { safeUrl } from '../_lib/url.js';
 import { orderFromSubmission } from '../_lib/orders.js';
 import { PRINT_ORDER_STATUS_IDS, ORDER_SOURCE_IDS } from '../_semantics.js';
+import { testStamp, testMoved } from '../_lib/testClient.js';
 
 /* Print orders (Prompt 11).
  *   GET   /api/admin/orders?status=<id>        { items, unimported }
@@ -73,7 +74,7 @@ export async function handler(req, res) {
     const doc = compact(sanitize(b));
     if (!doc.customer?.name && !doc.leadId) return res.status(400).json({ error: 'customer name or leadId required' });
     const now = new Date();
-    const item = { source: 'walk-in', status: 'new', items: [], subtotal: 0, rush: false, notes: '', paid: null, ...doc, createdAt: now, updatedAt: now };
+    const item = { source: 'walk-in', status: 'new', items: [], subtotal: 0, rush: false, notes: '', paid: null, ...doc, ...await testStamp(db, doc.leadId), createdAt: now, updatedAt: now };
     const r = await col.insertOne(item);
     return res.status(200).json({ ok: true, item: { ...item, _id: r.insertedId } });
   }
@@ -86,6 +87,7 @@ export async function handler(req, res) {
     const allowed = {};
     for (const key of Object.keys(clean)) if (key in set && clean[key] !== undefined) allowed[key] = clean[key];
     delete allowed.submissionId;
+    if (allowed.leadId !== undefined) Object.assign(allowed, await testMoved(db, allowed.leadId));
     if (!Object.keys(allowed).length) return res.status(400).json({ error: 'nothing to update' });
     allowed.updatedAt = new Date();
     await col.updateOne({ _id }, { $set: allowed });

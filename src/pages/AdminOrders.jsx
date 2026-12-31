@@ -21,6 +21,7 @@ import {
   STEPPER, nextOrderStatus, isOpenOrder, lineTotal, orderSubtotal, hasQuoteItems, itemSummary, hasStickerItems, PACKAGING_STEPS, dueDateFor, customerName, customerOf, lineFromProduct, PRINT_PRODUCTS, RUSH_FEE, ORDER_FILTERS, ORDER_SEGS, orderInSeg, orderPasses, matchesOrder,
 } from '../lib/orders';
 import { segmentOf } from '../lib/segment';
+import { realOnly } from '../lib/testClient';
 import { PaneRow, PaneRowsSkeleton, paneListStyles } from '../components/work/PaneList';
 import usePick from '../components/work/usePick';
 
@@ -252,13 +253,13 @@ export default function AdminOrders({ orders = [], loading, error, onRetry, unim
   useScreenOrigin(() => ({ filters: { filter, q }, selectedId: selId }));
   useRestore((o) => { if (o.filters) { if (o.filters.filter) setFilter(o.filters.filter); setQ(o.filters.q || ''); } });
 
-  const live = useMemo(() => orders.filter(o => !o.archived), [orders]);
+  const live = useMemo(() => realOnly(orders).filter(o => !o.archived), [orders]);
   const counts = useMemo(() => Object.fromEntries(ORDER_FILTERS.map(([id]) => [id, live.filter(o => orderPasses(o, id, now)).length])), [live, now]);
   const segCounts = useMemo(() => Object.fromEntries(ORDER_SEGS.map(c => [c.id, live.filter(o => orderInSeg(o, c.id, now)).length])), [live, now]);
   const seg = segmentOf(picked, ORDER_SEGS.map(c => c.id), segCounts);
   const searching = !!q.trim();
   const list = useMemo(() => live.filter(o => (searching || orderInSeg(o, seg, now)) && orderPasses(o, filter, now) && matchesOrder(o, q, leads)).sort((a, b) => (a.status === 'new' ? 0 : 1) - (b.status === 'new' ? 0 : 1) || String(a.dueAt || '9').localeCompare(String(b.dueAt || '9'))), [live, filter, q, leads, now, seg, searching]);
-  const sel = selId ? live.find(o => String(o._id) === String(selId)) : null;
+  const sel = selId ? orders.find(o => !o.archived && String(o._id) === String(selId)) : null; // the test client's own opens from its push and its record, and is in no list here
   const { pane, current, curId, isOn, pick } = usePick(loading ? [] : list, { ready: !loading, total: live.length, view: [seg, filter, q].join('|'), from: selId, find: (id) => live.find(o => String(o._id) === id) });
   const open = live.filter(isOpenOrder);
   const summary = `${live.length} order${live.length === 1 ? '' : 's'}, ${open.length} open, ${counts.rush} rush, ${money(open.reduce((n, o) => n + orderSubtotal(o), 0))} in progress`;

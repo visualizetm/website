@@ -56,9 +56,10 @@ export async function createPaymentLink({ amount, label, invoiceId, leadId, proj
   if (!link.ok || !link.body?.url) return null;
   return { url: String(link.body.url).slice(0, 400), id: String(link.body.id || '').slice(0, 80) };
 }
-/** The invoice with its own link, made now if it has none. Never throws; an invoice without a link stays as it was. */
-export async function attachPaymentLink(invoice, { leadId, projectId = '' } = {}) {
-  if (!invoice || invoice.payUrl) return invoice;
+/** The invoice with its own link, made now if it has none. Never throws; an invoice without a link stays as it was. `test` is the lead's own
+ *  isTest: the test client's invoices are pretend, so Stripe is never asked about one. */
+export async function attachPaymentLink(invoice, { leadId, projectId = '', test = false } = {}) {
+  if (!invoice || invoice.payUrl || test) return invoice;
   const made = await createPaymentLink({ amount: invoice.amount, label: invoice.label, invoiceId: invoice.id, leadId, projectId });
   return made ? { ...invoice, payUrl: made.url, paymentLinkId: made.id } : invoice;
 }

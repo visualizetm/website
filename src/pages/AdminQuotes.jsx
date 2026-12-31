@@ -6,6 +6,7 @@ import { useTopBar } from '../shell/ShellContext';
 import ListSearch from '../components/ListSearch';
 import { quoteRows, quoteSums, quoteStatusOf, fmtMoney, QUOTE_STATUS, QUOTE_STATUS_IDS } from '../lib/quote';
 import { segmentOf } from '../lib/segment';
+import { realOnly } from '../lib/testClient';
 import { WhoCell, Lines, Amount, useSort, SENT_COLUMN, workTableStyles } from '../components/work/WorkTable';
 
 /* Quotes (/quotes): every quote in one list, reached from Home's list, the sidebar and New quote. The count line, a search over
@@ -30,7 +31,8 @@ export default function AdminQuotes({ quotesApi, leads = [], loading = false }) 
   const [filterOpen, setFilterOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   useTopBar(null);
-  const quotes = loading ? undefined : quotesApi?.quotes; // the audits' forced loading state shows nothing that has loaded
+  const all = loading ? undefined : quotesApi?.quotes; // the audits' forced loading state shows nothing that has loaded
+  const quotes = useMemo(() => all && realOnly(all), [all]); // the test client's quotes open from its record and are in no count or total
   const waiting = loading || !!quotesApi?.loading;
   const counts = useMemo(() => quoteRows(quotes || [], {}).counts, [quotes]);
   const chip = segmentOf(picked, SEGS, counts, ['declined', 'all']);

@@ -15,6 +15,7 @@ import { openTimes, slotBusyNow } from '../_lib/openTimes.js';
 import { bookMeeting } from '../_lib/meetings.js';
 import { meetingOf, bookingDeal, whenLine, confirmationOverride } from '../_lib/booking.js';
 import { draftEmail } from '../_lib/email/drafts.js';
+import { NOT_TEST } from '../_lib/testClient.js';
 
 /* Billy's Call Room (part 1): every caller endpoint, one route. The action
  * arrives as ?a= from the rewrite (/api/caller/<action>). `handler` sits
@@ -141,7 +142,7 @@ async function addToList(db, leads, list, ctx, now) {
   await db.collection('call_leads').updateMany({ _id: { $in: leads.map(l => l._id) } }, { $set: { callerStamp: { by: BILLY, at: new Date(now).toISOString() } } });
   return put;
 }
-const visibleLeads = async (db) => (await db.collection('call_leads').find({ deleted: { $ne: true }, stage: { $nin: BEYOND } }).sort({ createdAt: -1 }).limit(1000).toArray()).filter(callerMay);
+const visibleLeads = async (db) => (await db.collection('call_leads').find({ ...NOT_TEST, deleted: { $ne: true }, stage: { $nin: BEYOND } }).sort({ createdAt: -1 }).limit(1000).toArray()).filter(callerMay);
 const listView = async (db, list) => { const fresh = await db.collection('lists').findOne({ _id: list._id }); return callerList(fresh || list, null); };
 
 export async function handler(req, res) {
@@ -157,7 +158,7 @@ export async function handler(req, res) {
       const visible = new Set(leads.map(l => String(l._id)));
       await syncCallbacksDue(db, now);
       const lists = await db.collection('lists').find({ status: 'open' }).sort({ createdAt: -1 }).limit(200).toArray();
-      const booked = await db.collection('call_leads').find({ deleted: { $ne: true }, 'bookedBy.who': BILLY }).sort({ updatedAt: -1 }).limit(200).toArray();
+      const booked = await db.collection('call_leads').find({ ...NOT_TEST, deleted: { $ne: true }, 'bookedBy.who': BILLY }).sort({ updatedAt: -1 }).limit(200).toArray();
       const rows = await db.collection('team_activity').find({ who: BILLY, at: { $gte: new Date(zoneStartOfDay(now)).toISOString() } }).toArray();
       const calls = rows.filter(r => r.kind === 'call' || r.kind === 'booked');
       const today = { calls: calls.length, talked: calls.filter(r => r.kind === 'booked' || !['no-answer', 'wrong-number'].includes(r.detail?.outcome)).length, booked: rows.filter(r => r.kind === 'booked').length };
@@ -365,7 +366,7 @@ export async function handler(req, res) {
     await logActivity(db, { kind: 'booked', leadIds: [lead._id], business: lead.business, detail: { outcome: 'booked', at: slot, meeting: entry.meeting, note } }, now);
     let push = false;
     if (sanitizePrefs(team?.prefs).booked) {
-      try { const r = await sendPush(db, { title: `${req.caller.name} booked ${str(lead.business, 80) || 'a lead'}`, body: `${whenLine(atMs)}. ${onGoogle ? 'It is on your Google Calendar.' : 'Add it to your calendar.'}`, url: `${adminBase()}/leads/${lead._id}`, tag: `booked-${lead._id}`, kind: 'event', category: 'meetings' }, { now }); push = (r?.delivered || 0) > 0; } catch { /* the booking stands; the push is a courtesy */ }
+      try { const r = await sendPush(db, { title: `${req.caller.name} booked ${str(lead.business, 80) || 'a lead'}`, body: `${whenLine(atMs)}. ${onGoogle ? 'It is on your Google Calendar.' : 'Add it to your calendar.'}`, url: `${adminBase()}/leads/${lead._id}`, tag: `booked-${lead._id}`, test: lead.isTest === true, kind: 'event', category: 'meetings' }, { now }); push = (r?.delivered || 0) > 0; } catch { /* the booking stands; the push is a courtesy */ }
     }
     let draft = false;
     try {

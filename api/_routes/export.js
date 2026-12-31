@@ -1,4 +1,5 @@
 import { getDb } from '../_lib/mongo.js';
+import { testLeadIds } from '../_lib/testClient.js';
 
 // RFC 4180 escaping: always quote, double internal quotes. Handles commas,
 // quotes, and line breaks inside answers.
@@ -13,6 +14,9 @@ export async function handler(req, res) {
   // Same filter semantics as the list views, so "export respects the filter".
   const filter = { deleted: { $ne: true } };
   filter.type = type === 'orders' ? 'shop-order' : { $ne: 'shop-order' };
+  /* What came in from the test client is not in the file. */
+  const tests = await testLeadIds(db);
+  if (tests.length) filter.linkedLeadId = { $nin: tests };
   if (status && status !== 'all') filter.status = String(status);
   if (days && Number(days) > 0) filter.createdAt = { $gte: new Date(Date.now() - Number(days) * 86400000) };
   if (q) {

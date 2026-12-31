@@ -21,6 +21,8 @@ import { zoneMeetingMs } from '../_lib/zone.js';
 import { sanitizeChecklists } from '../_lib/checklists.js';
 import { syncRequestsFromTasks } from '../_lib/forms.js';
 import { needsSync, syncTaskEvents } from '../_lib/taskGcal.js';
+import { isTest } from '../_lib/testClient.js';
+import { otherTestClient, testReset } from '../_lib/testReset.js';
 import { normalizeHashtags } from './posts.js';
 
 /** Rob's hashtag sets on the planner (Planner v2): at most ten, each { id, name (40), tags (500) }; one with no tags is dropped. */
@@ -561,7 +563,7 @@ export async function handler(req, res) {
       .map(sanitize)
       .filter(d => d.business)
       .map(d => {
-        for (const k of Object.keys(d)) if (d[k] === undefined) delete d[k];
+        for (const k of Object.keys(d)) if (d[k] === undefined || k === 'isTest') delete d[k]; // the test client is only ever made by its own action below
         const now = new Date();
         // Created straight as a client (the Add client flow): clientSince is stamped here too.
         if ((d.stage === 'client' || d.stage === 'won') && !(typeof d.clientSince === 'string' && d.clientSince.trim())) d.clientSince = now.toISOString();
@@ -610,6 +612,9 @@ export async function handler(req, res) {
         .map(x => { try { return new ObjectId(String(x)); } catch { return null; } })
         .filter(Boolean);
       if (!ids.length) return res.status(400).json({ error: 'ids required' });
+      /* One test client at a time: a deleted one does not come back beside another. */
+      const test = (await col.find({ _id: { $in: ids } }).project({ isTest: 1 }).toArray()).find(isTest);
+      if (test && await otherTestClient(db, test._id)) return res.status(409).json({ error: 'You already have a test client. Turn that one off first, then restore this one.' });
       await col.updateMany({ _id: { $in: ids } }, { $set: { deleted: false }, $unset: { deletedAt: '' } });
       return res.status(200).json({ ok: true, restored: ids.length });
     }
@@ -623,6 +628,7 @@ export async function handler(req, res) {
       const set = req.body.set;
       if ('stage' in set || 'planner' in set || 'portal' in set || 'reviews' in set || 'meeting' in set) return res.status(400).json({ error: 'stage, planner, portal, reviews and meetings are edited one record at a time' });
       const clean = sanitize(set);
+      delete clean.isTest;
       const allowed = {};
       for (const key of Object.keys(clean)) if (key in set && clean[key] !== undefined) allowed[key] = clean[key];
       if (!ids.length || !Object.keys(allowed).length) return res.status(400).json({ error: 'ids and set required' });
@@ -651,6 +657,8 @@ export async function handler(req, res) {
     /* The portal builder (portal builder job): a business's layout and look, the Main portal, linking a business under this
        client, hiding one, the order and the templates, each through portalBlocks.js's sanitizers (api/_lib/portalAccount.js). */
     if (req.body?.action === 'portal') return portalBuilder(db, req.body, res);
+    /* The test client (desktop job, Part 7): made, started fresh or turned off, and nothing else ever writes isTest (api/_lib/testReset.js). */
+    if (req.body?.action === 'test-reset') return testReset(db, req.body, res);
     if (req.body?.action === 'gcal-task-retry') {
       const lid = oid(req.body.id);
       const rec = lid ? await col.findOne({ _id: lid, deleted: { $ne: true } }) : null;
@@ -672,6 +680,7 @@ export async function handler(req, res) {
     const oidOf = oid(id);
     if (!oidOf || !set || typeof set !== 'object') return res.status(400).json({ error: 'id and set required' });
     const clean = sanitize(set);
+    delete clean.isTest; // only { action: 'test-reset' } turns the test client on or off
     /* The pipeline guard (stage regression fix). stage is the one field that
        says whether a record is a lead, booked, or a client, and once it is
        client or won it may only move backwards by an explicit user action:

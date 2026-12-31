@@ -125,7 +125,7 @@ export default function AdminCalendar({ leads, loading, error, onRetry, onPatch,
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 60e3); return () => clearInterval(t); }, []);
 
   const calendly = shell?.calendly || { configured: null, events: [] };
-  const shellProjects = shell?.projects; const shellPosts = shell?.posts;
+  const shellProjects = shell?.real?.projects; const shellPosts = shell?.real?.posts; // the test client is on no calendar
   const projects = useMemo(() => shellProjects || [], [shellProjects]);
   const posts = useMemo(() => shellPosts || [], [shellPosts]);
   /* Rob's other Google events for the range on screen (a week either side of it), read live through the admin read. */

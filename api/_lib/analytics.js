@@ -72,7 +72,7 @@ export function computeAnalytics(leads = [], projects = [], { range = 'month', n
   const list = (v) => (Array.isArray(v) ? v : []);
   const tasksOf = (r) => { for (const c of list(r?.checklists)) for (const it of list(c?.items)) if (it?.done || it?.doneAt) task(whenMs(it.doneAt)); if (r?.nextAction?.doneAt) task(whenMs(r.nextAction.doneAt)); };
   for (const l of leads || []) {
-    if (!l || l.deleted) continue;
+    if (!l || l.deleted || l.isTest === true) continue; // the test client counts nowhere
     const stage = normalizeStage(l);
     /* A business linked under a client's account (portal.homeId) is never a lead (portal fixes, M2): it stays out of the funnel,
        the leads added and the clients gained; its money, tasks and meetings still count. */
@@ -108,7 +108,7 @@ export function computeAnalytics(leads = [], projects = [], { range = 'month', n
     }
   }
   for (const p of projects || []) {
-    if (!p || p.archived) continue;
+    if (!p || p.archived || p.isTest === true) continue;
     for (const inv of invoicesOfRecord(p)) if (invoiceOpen(inv)) k.outstanding += num(inv.amount);
     tasksOf(p);
   }

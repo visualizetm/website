@@ -3,13 +3,14 @@ import { COPY } from '../shared/copy';
 import { useShell } from '../shell/ShellContext';
 import { waiting, urgentDraft, recipientOf } from '../lib/sendTimes';
 import { templateName } from '../lib/compose';
+import { realOnly } from '../lib/testClient';
 import HomeBlock from './home/HomeBlock';
 
 /* Drafts on Home, on a computer (email safety, prompt 1 of 3): how many emails and texts wait for Rob's tap, one row into /drafts.
  * It reads the shell's list, the same one the Drafts count reads. It keeps its place in every state: loading, none, failed. */
 export default function DraftsCard() {
   const shell = useShell();
-  const all = shell?.drafts;
+  const all = shell?.drafts && realOnly(shell.drafts); // the test client's are on the Drafts page, never in this count
   const rows = (all || []).filter(waiting);
   const failed = !all && !shell?.draftsLoading;
   const top = urgentDraft(all || []);

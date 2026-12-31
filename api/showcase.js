@@ -23,6 +23,7 @@ import reviewPublic from './_routes/review-public.js';
 import portalPublic from './_routes/portal-public.js';
 import unsubscribePublic from './_routes/unsubscribe-public.js';
 import appPublic from './_routes/app-public.js';
+import { NOT_TEST } from './_lib/testClient.js';
 import { isPublicTestimonial, isFeaturedTestimonial, publicCard, newestFirst, averageRatingStat } from './_lib/reviewPublic.js';
 
 const strOrNull = (v) => (v ? String(v) : null);
@@ -142,15 +143,15 @@ function sortClients(leads) {
 /* Every record that holds a testimonial, published showcase or not: a review
  * from a client without a showcase still counts and still shows. */
 async function leadsWithTestimonials(db) {
-  const rows = await db.collection('call_leads').find({ deleted: { $ne: true } }).toArray();
+  const rows = await db.collection('call_leads').find({ ...NOT_TEST, deleted: { $ne: true } }).toArray();
   return rows.filter(l => Array.isArray(l.reviews?.testimonials) && l.reviews.testimonials.length);
 }
 async function computeStats(db, published, withTestimonials) {
   const [landingDoc, projectsDelivered] = await Promise.all([
     db.collection('settings').findOne({ _id: 'landing' }),
-    db.collection('projects').countDocuments({ stage: 'delivered' }),
+    db.collection('projects').countDocuments({ ...NOT_TEST, stage: 'delivered' }),
   ]);
-  const clientsServed = await db.collection('call_leads').countDocuments({ stage: 'client' });
+  const clientsServed = await db.collection('call_leads').countDocuments({ ...NOT_TEST, stage: 'client' });
   const clientSinceYears = published
     .map(l => l.clientSince && new Date(l.clientSince).getFullYear())
     .filter(y => Number.isFinite(y));
@@ -228,12 +229,12 @@ export default async function handler(req, res) {
 
     const slug = typeof req.query?.slug === 'string' ? req.query.slug : '';
     if (slug) {
-      const lead = await db.collection('call_leads').findOne({ 'showcase.published': true, 'showcase.slug': slug });
+      const lead = await db.collection('call_leads').findOne({ ...NOT_TEST, 'showcase.published': true, 'showcase.slug': slug });
       if (!lead) return res.status(404).json({ error: 'not found' });
       return res.status(200).json(publicClient(lead));
     }
 
-    const published = await db.collection('call_leads').find({ 'showcase.published': true }).toArray();
+    const published = await db.collection('call_leads').find({ ...NOT_TEST, 'showcase.published': true }).toArray();
     const sorted = sortClients(published);
     const [clients, landing] = await Promise.all([
       Promise.resolve(sorted.map(publicClient)),

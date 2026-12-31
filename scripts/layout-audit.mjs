@@ -1201,6 +1201,12 @@ for (const width of WIDTHS) {
   await check('clients list: the quick look');
   await goto('/admin/clients?look=L12'); await page.locator('.cl-treat').first().waitFor({ timeout: 6000 }).catch(() => {}); await page.waitForTimeout(400);
   await check('clients list: the quick look, monthly with the plans');
+  /* The test client (desktop job, part 7): its dashed box, last on the page, and Start fresh asking first. */
+  for (const sc of SCREENS.filter(x => /^clients-test/.test(x.id))) {
+    await sc.prep(page); await goto(sc.path); await sc.act(page, width); await page.waitForTimeout(400);
+    if (!(await page.locator(sc.needs).count())) { failures++; console.log(`  FAIL [${width}px] clients list: ${sc.label} did not open`); }
+    await check(`clients list: ${sc.label}`); await page.unroute('**/api/admin/call-leads');
+  }
   await goto('/admin/clients?loading=1');
   await check('clients skeleton');
   await openClient('Lead Business 11');

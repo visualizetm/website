@@ -13,6 +13,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import PhoneCall01 from '@untitled-ui/icons-react/build/esm/PhoneCall01';
+import Beaker02 from '@untitled-ui/icons-react/build/esm/Beaker02';
 import XClose from '@untitled-ui/icons-react/build/esm/XClose';
 import Trophy01 from '@untitled-ui/icons-react/build/esm/Trophy01';
 import {
@@ -47,6 +48,8 @@ import { durationMs } from '../ui/motion';
 import { RecordHeader, NextActionStrip, SocialsStrip, FactsGrid, AnglePara, SectionRows, SECTIONS, SECTIONS_BY_MODE, sectionsFor, checkpointAction, runKeyFor, tasksSummary, tasksBar, ProfileCard, ProfileSection, WorkspaceCards, ClientColumns, QuickActions, STICKY_ICON } from './record';
 import { clientRecordStyles } from './clients/clients.styles';
 import { stickiesOf } from '../lib/stickies';
+import { isTest } from '../lib/testClient';
+import useTestClient from './clients/useTestClient';
 import { plannerStatus, conceptsStatus } from '../lib/workspace';
 import { completePatch } from '../lib/taskWrite';
 import { socialLinks, openLinks, openAllMessage } from '../lib/socials';
@@ -87,6 +90,7 @@ export default function LeadDetail({ lead: rawLead, submissions = [], onPatch, o
   const ids = sectionsFor(mode, lead, stickiesOf(shell?.stickiesApi?.items, leadId).length);
   const deal = dealOf(lead);
   const [confirm, confirmDialog] = useConfirm();
+  const test = useTestClient(confirm);
   // Two write paths: `patch` toasts on failure (buttons, menus, checkboxes); `patchRaw` is for InlineEdit, which shows its own failure toast.
   const patchRaw = (set) => (readOnly ? Promise.resolve(false) : onPatch(leadId, set));
   const patch = async (set) => { const ok = await patchRaw(set); if (!ok && !readOnly) toast.error(COPY.error.save); return ok; };
@@ -242,6 +246,9 @@ export default function LeadDetail({ lead: rawLead, submissions = [], onPatch, o
   const conceptLabel = conceptsStatus(shell?.sets || [], leadId).label;
   /* Add a sticky (stickies job): the one composer, attached to this record; an item in the menu, never a fourth header control (law 5). */
   const stickyItem = shell?.stickiesApi?.openSticky ? [{ id: 'sticky', label: COPY.stickies.addSticky, icon: STICKY_ICON, onSelect: () => shell.stickiesApi.openSticky({ leadId }) }] : [];
+  /* The test client (desktop job, Part 7): make this record the one, or turn it off. A record with a job or a sale on it is real work, so it is not offered there. */
+  const testItem = !shell?.leadOps?.testReset ? [] : isTest(lead) ? [{ id: 'test-off', label: COPY.testClient.off, icon: Beaker02, disabled: test.busy, onSelect: () => test.off(lead) }]
+    : rec.projects.length || lead.purchases?.length ? [] : [{ id: 'test', label: COPY.testClient.make, icon: Beaker02, disabled: test.busy, onSelect: () => test.make(lead) }];
   /* A client (workspace redesign): the menu keeps Edit all, Priority and status, Add a sticky and Delete; everything else moved onto the page. */
   const menu = clientMode ? tidy([
     ...(!readOnly ? [
@@ -250,6 +257,7 @@ export default function LeadDetail({ lead: rawLead, submissions = [], onPatch, o
       ...stickyItem,
     ] : []),
     'divider',
+    ...(!readOnly ? testItem : []),
     ...(onDelete && !readOnly ? [{ id: 'del', label: 'Delete', icon: 'Trash01', danger: true, onSelect: del }] : []),
   ]) : tidy([
     ...(!readOnly ? [
@@ -283,6 +291,7 @@ export default function LeadDetail({ lead: rawLead, submissions = [], onPatch, o
     ...(clientMode && !readOnly ? [{ id: 'newproj', label: 'New project', icon: 'Plus', onSelect: cw.openNew }, ...(!cw.ret || cw.ret.status === 'cancelled' ? [{ id: 'ret', label: 'Start a retainer', icon: 'RefreshCw01', onSelect: cw.openRet }] : [])] : []),
     ...(stage === 'client' && !clientMode && shell?.openRecord ? [{ id: 'openclient', label: 'Open client record', icon: 'User01', onSelect: () => shell.openRecord(lead) }] : []),
     'divider',
+    ...(!readOnly ? testItem : []),
     ...(onDelete && !readOnly ? [{ id: 'del', label: 'Delete', icon: 'Trash01', danger: true, onSelect: del }] : []),
   ]);
 

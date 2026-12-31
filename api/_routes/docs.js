@@ -1,6 +1,7 @@
 import { ObjectId } from 'mongodb';
 import { getDb } from '../_lib/mongo.js';
 import { DOC_TYPE_IDS, sanitizeBlocks, sanitizeTitle, searchTextOf, refsOf } from '../_lib/docBlocks.js';
+import { testStamp } from '../_lib/testClient.js';
 
 /* Client docs (docs job): briefs, call notes, contracts, delivery notes and
  * brand notes kept per client. Admin only (route() guards it): there is no
@@ -128,7 +129,7 @@ export async function handler(req, res) {
     if (bad) return res.status(400).json({ error: bad });
     const item = {
       leadId, template, projectId: template ? '' : clean.projectId || '', type: clean.type || 'general', title: clean.title || (template ? 'Untitled template' : 'Untitled'),
-      pinned: template ? false : !!clean.pinned, ...withText(blocks), ...(template ? { order: Date.now() } : {}), deleted: false, createdAt: now, updatedAt: now,
+      pinned: template ? false : !!clean.pinned, ...withText(blocks), ...(template ? { order: Date.now() } : await testStamp(db, leadId)), deleted: false, createdAt: now, updatedAt: now,
     };
     const r = await col.insertOne(item);
     if (!template) await logOn(db, leadId, { action: 'created', docId: String(r.insertedId), title: item.title });

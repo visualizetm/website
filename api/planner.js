@@ -16,6 +16,7 @@ import { addTask, allTasks, setTaskDone } from './_lib/taskRules.js';
 import { writeLists } from './_lib/listWrite.js';
 import { sessionLead, signInFirst } from './_lib/clientSession.js';
 import { slidesOf } from './_lib/slides.js';
+import { testStamp } from './_lib/testClient.js';
 
 /* The Content Planner's public endpoint (planner prompt 1, part 3). The one
  * new function this feature adds, taking the count from 9 to 10.
@@ -112,7 +113,7 @@ const thisMonth = (now = Date.now()) => zoneMonthKey(now);
 /* The lead behind a token, or null. The projection is the second half of the
  * whitelist: the fields this file is allowed to see are the only ones it
  * ever loads, so a future edit cannot leak something by accident. */
-const PROJECTION = { deleted: 1, business: 1, askFor: 1, 'showcase.displayName': 1, 'showcase.brand.logo': 1, 'showcase.logoUrl': 1, 'planner.enabled': 1, 'planner.token': 1, 'planner.welcome': 1, 'planner.postsPerMonth': 1, 'planner.lastViewedAt': 1, 'planner.alerts': 1, 'planner.approvedMonths': 1, checklists: 1,
+const PROJECTION = { isTest: 1, deleted: 1, business: 1, askFor: 1, 'showcase.displayName': 1, 'showcase.brand.logo': 1, 'showcase.logoUrl': 1, 'planner.enabled': 1, 'planner.token': 1, 'planner.welcome': 1, 'planner.postsPerMonth': 1, 'planner.lastViewedAt': 1, 'planner.alerts': 1, 'planner.approvedMonths': 1, checklists: 1,
   /* Named one by one, never `portal`: a parent beside its own child is a path collision and the whole read fails. */
   'portal.token': 1, 'portal.homeId': 1, 'portal.shown': 1, 'portal.modules.planner': 1 };
 /** The business `biz` names on this account with its planner open to the client, or null (the one 404). Anything but a string is
@@ -343,7 +344,7 @@ async function handler(req, res) {
         link: safeUrl(b.link, 600),
         photos: (Array.isArray(b.photos) ? b.photos : []).map(ownPhoto).filter(Boolean).slice(0, 3),
         status: 'new', postId: '', note: '', seenAt: '',
-        createdAt: new Date(), updatedAt: new Date(),
+        ...await testStamp(db, lead._id), createdAt: new Date(), updatedAt: new Date(),
       };
       const r = await db.collection('suggestions').insertOne(doc);
       /* Rob's side of it, best effort: the "New idea" task (due in two working days, or the day before the preferred date) and the push. */
@@ -355,7 +356,7 @@ async function handler(req, res) {
         const notif = await db.collection('settings').findOne({ _id: 'notifications' });
         if (notif?.reminders?.ideas !== false) {
           const base = adminOrigin();
-          await sendPush(db, { title: `New idea from ${lead.showcase?.displayName || lead.business}`, body: `${doc.kind === 'ad' ? 'An ad' : doc.kind === 'video' ? 'A video' : 'A post'}: ${subject}`, url: `${base}/clients/${lead._id}/planner?ideas=1`, category: 'client' });
+          await sendPush(db, { title: `New idea from ${lead.showcase?.displayName || lead.business}`, body: `${doc.kind === 'ad' ? 'An ad' : doc.kind === 'video' ? 'A video' : 'A post'}: ${subject}`, url: `${base}/clients/${lead._id}/planner?ideas=1`, category: 'client', test: lead.isTest === true });
         }
       } catch { /* a push that fails never fails their idea */ }
       return res.status(200).json({ ok: true, suggestion: publicSuggestion({ ...doc, _id: r.insertedId }) });
@@ -404,7 +405,7 @@ async function handler(req, res) {
       /* Rob's push, best effort, category client (his switch in Settings decides). It names the date, never the caption. */
       try {
         const base = adminOrigin();
-        await sendPush(db, { title: `${lead.showcase?.displayName || lead.business} posted ${postedLabel(post.date)}`, body: 'Marked it posted from the planner.', url: `${base}/clients/${lead._id}/planner`, category: 'client', tag: `planner-posted-${String(_id)}` });
+        await sendPush(db, { title: `${lead.showcase?.displayName || lead.business} posted ${postedLabel(post.date)}`, body: 'Marked it posted from the planner.', url: `${base}/clients/${lead._id}/planner`, category: 'client', test: lead.isTest === true, tag: `planner-posted-${String(_id)}` });
       } catch { /* the post is marked; the push is a convenience */ }
       /* The loop into Next up (Planner v2, part 3): an open task written for this post (it carries the post's id) completes through the
          shared task rules. No task carries one today, and with none nothing is written. */

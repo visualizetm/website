@@ -9,6 +9,8 @@ import { serviceLabel } from '../lib/booked';
 import { searchAll } from './search';
 import { navById } from './nav';
 import { KEYS, readJSON, writeJSON } from './storage';
+import TestTag from '../components/TestTag';
+import { isTest } from '../lib/testClient';
 
 /**
  * Search (Less Clutter). One panel, two frames. A computer: the top bar's field (Ctrl K or /) with a popover of results.
@@ -38,19 +40,19 @@ function ResultRow({ item, active, onPick, onHover, q = '' }) {
   }
   if (item.type === 'client') {
     const pkg = l.servicesPlanned?.length ? l.servicesPlanned.slice(0, 2).map(serviceLabel).join(', ') + (l.servicesPlanned.length > 2 ? ` +${l.servicesPlanned.length - 2}` : '') : 'No package yet';
-    return <ListRow {...common} title={<Hit text={l.business} q={q} />} subtitle={pkg} trailing={<Pill id="client" size="sm" />} />;
+    return <ListRow {...common} title={<Hit text={l.business} q={q} />} subtitle={pkg} trailing={isTest(l) ? <TestTag row={l} full /> : <Pill id="client" size="sm" />} />;
   }
   if (item.type === 'doc') {
-    return <ListRow {...common} leading={<span className="sh-cmd-jumpicon"><Icon icon="File02" size="var(--v-icon-md)" /></span>} title={<Hit text={item.doc.title || 'Untitled'} q={q} />} subtitle={<span className="sh-cmd-sub">{[item.lead?.business || 'Client', item.snippet || item.label].join(' · ')}</span>} trailing={<Pill tone="neutral" label={item.label} size="sm" icon={false} variant="soft" />} />;
+    return <ListRow {...common} leading={<span className="sh-cmd-jumpicon"><Icon icon="File02" size="var(--v-icon-md)" /></span>} title={<Hit text={item.doc.title || 'Untitled'} q={q} />} subtitle={<span className="sh-cmd-sub">{[item.lead?.business || 'Client', item.snippet || item.label].join(' · ')}</span>} trailing={<span className="sh-cmd-trail"><TestTag row={l || item.doc} /><Pill tone="neutral" label={item.label} size="sm" icon={false} variant="soft" /></span>} />;
   }
   if (item.type === 'task') {
-    return <ListRow {...common} leading={<span className="sh-cmd-jumpicon"><Icon icon="CheckCircle" size="var(--v-icon-md)" /></span>} title={<Hit text={item.task.text} q={q} />} subtitle={<span className="sh-cmd-sub">{[l?.business, dueWord(item.task.due)].filter(Boolean).join(' · ')}</span>} />;
+    return <ListRow {...common} leading={<span className="sh-cmd-jumpicon"><Icon icon="CheckCircle" size="var(--v-icon-md)" /></span>} title={<Hit text={item.task.text} q={q} />} subtitle={<span className="sh-cmd-sub">{[l?.business, dueWord(item.task.due)].filter(Boolean).join(' · ')}</span>} trailing={<TestTag row={l} />} />;
   }
   if (item.type === 'showcase') {
-    return <ListRow {...common} leading={<span className="sh-cmd-jumpicon"><Icon icon="Image01" size="var(--v-icon-md)" /></span>} title={`Showcase: ${l.business}`} subtitle="Edit the public page" />;
+    return <ListRow {...common} leading={<span className="sh-cmd-jumpicon"><Icon icon="Image01" size="var(--v-icon-md)" /></span>} title={`Showcase: ${l.business}`} subtitle="Edit the public page" trailing={<TestTag row={l} />} />;
   }
   if (item.type === 'planner') {
-    return <ListRow {...common} leading={<span className="sh-cmd-jumpicon"><Icon icon="Calendar" size="var(--v-icon-md)" /></span>} title={`Planner: ${l.business}`} subtitle="Their scheduled posts" />;
+    return <ListRow {...common} leading={<span className="sh-cmd-jumpicon"><Icon icon="Calendar" size="var(--v-icon-md)" /></span>} title={`Planner: ${l.business}`} subtitle="Their scheduled posts" trailing={<TestTag row={l} />} />;
   }
   if (item.type === 'jump') {
     return <ListRow {...common} leading={<span className="sh-cmd-jumpicon"><Icon icon={item.nav.icon} size="var(--v-icon-md)" /></span>} title={item.nav.label} subtitle="Jump to" />;

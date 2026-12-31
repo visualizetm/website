@@ -90,3 +90,259 @@ Every call made without asking, newest last. The job is docs/DESKTOP-PROMPT.md, 
 63. A restore may carry `set { pinned, place }`, the two things Done and Delete took away, and nothing else.
 64. At 768px a fourth note with no place of its own overlaps the others by its body; every bar is still in reach.
 65. The layout audit had never looked at Stickies: it now walks every Stickies state (`AUDIT_ONLY=stickies`), a floating note and a phone's edge tab included. The stickies test opens More before it presses Deals, since Deals moved there.
+
+## Part 7, the test client (builder E)
+
+66. `isTest` is written by one door only, `PATCH call-leads { action: 'test-reset' }`. An ordinary save, an import or a new lead that carries it has it dropped, so nothing becomes the test client by accident.
+67. One at a time is a 409 that names the other one, on making it and on restoring a deleted one beside it. A lead with real work on it (a job, a sale, a quote, a doc, a form, a concept set, a Stripe subscription, a code or a second business) is refused too: filling it would mean taking real things away.
+68. The prompt asks for no way out, so there is one: Turn off the test client, in the same menu. It deletes what was made and leaves a plain lead.
+69. Start fresh keeps who it is (name, phone, email, notes, socials, brand, the devices that get its pushes) and sends the rest back to the start. A code set on it is cleared and its version moved on, the way Reset code does it, so the setup can be walked again.
+70. What is made on it afterwards through an ordinary screen is stamped `isTest` from the lead at the write, so it leaves the counts too and Start fresh takes it away.
+71. Everything on a timer skips it, the 9:00 post push included. Pushes that answer something it did, or that Rob did on it, work for real.
+72. Search, Docs, Requests, Drafts and Recently deleted still show it, with the word Test: Rob has to be able to find it, and none of them is a count.
+73. A pretend invoice reads TEST where the number goes, so the real numbers have no gap.
+74. Its email may only go to the address on its record, copies included. Typing in a real client's address is refused in words. A test to Rob's own address still works.
+75. A call booked on it still holds the time, so nobody else is offered it. The backup keeps it, and an import or a website form still matches it by phone, so no second record appears.
+76. Its twelve pictures are plain drawings in public/test-client, 100 KB in all, made for this.
+
+77. The box sits under Refresh, so it really is the last thing on Clients. Nothing links under the test client and it links under nobody: it is one business.
+78. The layout audit opens the test client's box and its confirm too, at every width.
+79. Two guard proofs of older jobs (forms, the walkthrough) had cut texts that Part 3 had moved. They follow the code again and every fault is caught.
+
+## Every read of call_leads, projects, posts and quotes: is the test client in it
+
+The server half is one filter, `NOT_TEST` (api/_lib/testClient.js). The browser half is `realOnly` (src/lib/testClient.js). Line numbers are as of Part 7. Every Out row on the server has a named check in scripts/test-client-lib.mjs and a cut in scripts/test-client-guard-proof.mjs. In the browser the leads, the projects, the Quotes page, the Clients rules, the mirrors and the link picker have a cut, and test-client-ui-test reads seventeen pages with it and without it.
+
+### On the server
+
+| file:line | what it reads | in or out | why |
+|---|---|---|---|
+| api/_lib/clientPush.js:61 | `call_leads.findOne` { _id: leadKey(id), deleted: { $ne: true } }, { projection: { 'portal.... | In | one record or one client's own, by its id |
+| api/_lib/clientPush.js:66 | `call_leads.findOne` { _id: leadId, deleted: { $ne: true } }, { projection: { business: 1,... | In | one record or one client's own, by its id |
+| api/_lib/clientPush.js:69 | `projects.find` { leadId: String(lead._id) } | In | one record or one client's own, by its id |
+| api/_lib/clientPush.js:89 | `call_leads.find` { ...NOT_TEST, deleted: { $ne: true }, 'portal.pushDevices': { $gt: 0... | Out | the client push sweep |
+| api/_lib/clientPush.js:90 | `call_leads.find` { ...NOT_TEST, deleted: { $ne: true }, 'portal.homeId': { $in: homes.m... | Out | the client push sweep |
+| api/_lib/clientSession.js:71 | `call_leads.findOne` { _id: leadKey(s.leadId) }, proj ? { projection: proj } : undefined | In | one record or one client's own, by its id |
+| api/_lib/coveragePush.js:58 | `call_leads.find` { ...NOT_TEST, deleted: { $ne: true } } | Out | past due and new lead pushes |
+| api/_lib/coveragePush.js:59 | `projects.find` { ...NOT_TEST, archived: { $ne: true } } | Out | past due and new lead pushes |
+| api/_lib/coveragePush.js:61 | `call_leads.find` { ...NOT_TEST, deleted: { $ne: true }, 'deal.invoices': { $exists: tru... | Out | past due and new lead pushes |
+| api/_lib/coveragePush.js:110 | `call_leads.find` { ...NOT_TEST, deleted: { $ne: true }, sourceId: { $exists: true, $ne:... | Out | past due and new lead pushes |
+| api/_lib/deal-tick.js:9 | `call_leads.findOne` { _id, deleted: { $ne: true } }, { projection: { stage: 1, callStatus:... | In | one record or one client's own, by its id |
+| api/_lib/email/drafts.js:62 | `call_leads.findOne` { _id: leadId }, { projection: { checklists: 1 } } | In | one record or one client's own, by its id |
+| api/_lib/email/rules.js:44 | `call_leads.find` { ...NOT_TEST, deleted: { $ne: true }, stage: { $nin: ['declined', 'lo... | Out | the email rules never draft for it |
+| api/_lib/email/rules.js:45 | `projects.find` { ...NOT_TEST, archived: { $ne: true } } | Out | the email rules never draft for it |
+| api/_lib/email/send.js:44 | `call_leads.findOne` { _id, deleted: { $ne: true } } | In | one record or one client's own, by its id |
+| api/_lib/email/send.js:49 | `projects.findOne` { _id: pid, leadId: String(lead._id) } | In | one record or one client's own, by its id |
+| api/_lib/email/send.js:61 | `projects.find` { leadId: String(lead._id), archived: { $ne: true } } | In | one record or one client's own, by its id |
+| api/_lib/email/send.js:65 | `call_leads.findOne` { _id: homeId, deleted: { $ne: true } }, { projection: { 'portal.token... | In | one record or one client's own, by its id |
+| api/_lib/email/stamps.js:23 | `call_leads.findOne` { _id: lead._id }, { projection: { deal: 1, contactLog: 1 } } | In | one record or one client's own, by its id |
+| api/_lib/email/stamps.js:60 | `projects.find` { leadId: String(lead._id), archived: { $ne: true } } | In | one record or one client's own, by its id |
+| api/_lib/formShare.js:161 | `call_leads.findOne` { _id: leadId }, LEAD_PROJ | In | one record or one client's own, by its id |
+| api/_lib/formShare.js:164 | `call_leads.findOne` { _id: homeId }, LEAD_PROJ | In | one record or one client's own, by its id |
+| api/_lib/forms.js:33 | `call_leads.findOne` { _id, deleted: { $ne: true } }, { projection: { _id: 1, 'portal.homeI... | In | one record or one client's own, by its id |
+| api/_lib/forms.js:64 | `call_leads.findOne` { _id: lead._id, deleted: { $ne: true } }, { projection: PLACE_PROJECT... | In | one record or one client's own, by its id |
+| api/_lib/forms.js:67 | `call_leads.findOne` { _id: idOf(homeId), deleted: { $ne: true } }, { projection: PLACE_PRO... | In | one record or one client's own, by its id |
+| api/_lib/forms.js:142 | `projects.find` { leadId: String(lead._id) } | In | one record or one client's own, by its id |
+| api/_lib/listWrite.js:25 | `call_leads.findOne` { _id }, { projection } | In | one record or one client's own, by its id |
+| api/_lib/lists.js:30 | `call_leads.find` { ...NOT_TEST, deleted: { $ne: true }, callStatus: 'callback' } | Out | the Callbacks due list |
+| api/_lib/lists.js:86 | `call_leads.find` { _id: { $in: askedOids }, 'portal.homeId': { $exists: true, $nin: [''... | In | which of the asked leads are linked; it is dropped on the next line (testLeadIds) |
+| api/_lib/meetings.js:126 | `call_leads.findOne` { _id: lead._id }, { projection: { checklists: 1, business: 1 } } | In | one record or one client's own, by its id |
+| api/_lib/meetings.js:149 | `call_leads.findOne` { _id: lead._id }, { projection: { checklists: 1 } } | In | one record or one client's own, by its id |
+| api/_lib/meetings.js:189 | `call_leads.findOne` { _id: lead._id }, { projection: { meeting: 1, email: 1 } } | In | one record or one client's own, by its id |
+| api/_lib/notify.js:42 | `call_leads.findOne` { _id: leadKey(id) }, { projection: { 'portal.homeId': 1 } } | In | one record or one client's own, by its id |
+| api/_lib/openTimes.js:82 | `call_leads.find` { deleted: { $ne: true }, 'meeting.date': { $gte: today } } | In | a call booked on the test client really holds the time, so nobody else is offered it |
+| api/_lib/plannerPush.js:62 | `call_leads.findOne` { _id, deleted: { $ne: true } }, PROJECTION | In | one record or one client's own, by its id |
+| api/_lib/plannerPush.js:74 | `call_leads.findOne` { _id: asId(holder) \|\| holder, deleted: { $ne: true } }, { projection:... | In | one record or one client's own, by its id |
+| api/_lib/plannerPush.js:86 | `posts.find` { leadId: String(lead._id), status: 'review', deleted: { $ne: true },... | In | one record or one client's own, by its id |
+| api/_lib/plannerPush.js:109 | `posts.find` { leadId: String(lead._id), status: 'approved', date: day, deleted: {... | In | one record or one client's own, by its id |
+| api/_lib/plannerPush.js:123 | `call_leads.find` { ...NOT_TEST, deleted: { $ne: true }, 'planner.enabled': true, 'plann... | Out | the 9:00 post push sweep |
+| api/_lib/plannerPush.js:152 | `posts.find` { leadId: String(lead._id), month, deleted: { $ne: true }, archived: {... | In | one record or one client's own, by its id |
+| api/_lib/portalAccount.js:46 | `call_leads.findOne` { _id: leadKey(id), deleted: NOT_DELETED }, projection ? { projection... | In | one record or one client's own, by its id |
+| api/_lib/portalAccount.js:54 | `call_leads.find` { _id: { $in: ids.slice(1).map(leadKey) }, deleted: NOT_DELETED } | In | one record or one client's own, by its id |
+| api/_lib/portalAccount.js:242 | `call_leads.findOne` { _id: leadKey(k), deleted: NOT_DELETED }, { projection: LEAD_PROJ } | In | one record or one client's own, by its id |
+| api/_lib/stripe.js:90 | `call_leads.find` { ...live, $or: [{ email: new RegExp(`^${e.replace(/[.*+?^${}()\|[\]\\]... | In | matching a payment that came in to who paid; the push says Test when it is the test client |
+| api/_lib/stripe.js:96 | `call_leads.find` { ...live, phone: { $exists: true, $ne: '' } } | In | matching a payment that came in to who paid; the push says Test when it is the test client |
+| api/_lib/stripe.js:98 | `call_leads.findOne` { _id: hit._id } | In | one record or one client's own, by its id |
+| api/_lib/stripe.js:102 | `call_leads.find` { ...live, stage: { $in: ['client', 'won'] } } | In | matching a payment that came in to who paid; the push says Test when it is the test client |
+| api/_lib/stripe.js:104 | `call_leads.findOne` { _id: hit._id } | In | one record or one client's own, by its id |
+| api/_lib/stripe.js:195 | `projects.find` { leadId: String(lead._id), archived: { $ne: true } } | In | one record or one client's own, by its id |
+| api/_lib/stripe.js:225 | `call_leads.findOne` { _id: lead._id } | In | one record or one client's own, by its id |
+| api/_lib/stripe.js:266 | `call_leads.findOne` { 'retainer.stripeSubscriptionId': row.subscriptionId } | In | one record by its Stripe subscription, which the test client never has |
+| api/_lib/stripe.js:269 | `projects.findOne` { 'plan.stripeSubscriptionId': row.subscriptionId } | In | one record by its Stripe subscription, which the test client never has |
+| api/_lib/testReset.js:46 | `each kind of work.countDocuments` { leadId, isTest: { $ne: true } } | In | is there real work on this lead (the refusal) |
+| api/_lib/testReset.js:119 | `projects.find` { leadId, isTest: true } | In | finds the test client itself |
+| api/_lib/testReset.js:129 | `call_leads.findOne` { _id: leadKey(id), deleted: { $ne: true } } | In | one record or one client's own, by its id |
+| api/_lib/testReset.js:151 | `call_leads.findOne` { _id: lead._id } | In | one record or one client's own, by its id |
+| api/_lib/testReset.js:156 | `call_leads.findOne` { isTest: true, deleted: { $ne: true }, _id: { $ne: exceptId } }, { pr... | In | finds the test client itself |
+| api/_routes/analytics.js:22 | `call_leads.find` { ...NOT_TEST, deleted: { $ne: true } } | Out | Analytics |
+| api/_routes/analytics.js:23 | `projects.find` { ...NOT_TEST } | Out | Analytics |
+| api/_routes/app-public.js:60 | `call_leads.findOne` { 'portal.token': token, deleted: { $ne: true } }, { projection: PROJE... | In | the setup link opens the app for real |
+| api/_routes/app-public.js:63 | `call_leads.findOne` { 'planner.token': token, deleted: { $ne: true } }, { projection: PROJ... | In | the old planner link opens the app for real |
+| api/_routes/app-public.js:71 | `call_leads.find` { deleted: { $ne: true }, 'portal.code.hash': { $exists: true } } | In | signing in by phone or email works for real |
+| api/_routes/app-public.js:191 | `call_leads.findOne` { _id: lead._id }, { projection: { 'portal.code': 1 } } | In | one record or one client's own, by its id |
+| api/_routes/calendly-events.js:40 | `call_leads.find` { deleted: { $ne: true }, 'meeting.gcal.eventId': { $exists: true } } | In | which Google events are the CRM's own, so none is drawn twice |
+| api/_routes/call-leads.js:529 | `call_leads.find` { deleted: { $ne: true }, stage } | In | every record the CRM opens; the browser takes the test client out once, in AdminApp |
+| api/_routes/call-leads.js:549 | `call_leads.find` { deleted: true } | In | Recently deleted, where its row says Test |
+| api/_routes/call-leads.js:577 | `call_leads.find` {}, { projection: { business: 1, phone: 1, stage: 1 } } | In | the duplicate check of a new lead or an import still matches it by phone |
+| api/_routes/call-leads.js:590 | `call_leads.findOne` { business: m.business, deleted: { $ne: true } } | In | the row a duplicate matched |
+| api/_routes/call-leads.js:616 | `call_leads.find` { _id: { $in: ids } } | In | one record or one client's own, by its id |
+| api/_routes/call-leads.js:639 | `projects.find` { archived: { $ne: true } } | In | looked up by the ids being edited |
+| api/_routes/call-leads.js:644 | `call_leads.find` { _id: { $in: ids }, deleted: { $ne: true } } | In | one record or one client's own, by its id |
+| api/_routes/call-leads.js:664 | `call_leads.findOne` { _id: lid, deleted: { $ne: true } } | In | one record or one client's own, by its id |
+| api/_routes/call-leads.js:673 | `call_leads.findOne` { _id: lid, deleted: { $ne: true } } | In | one record or one client's own, by its id |
+| api/_routes/call-leads.js:694 | `call_leads.findOne` { _id: oidOf }, { projection: { stage: 1, portal: 1 } } | In | one record or one client's own, by its id |
+| api/_routes/call-leads.js:698 | `call_leads.findOne` { _id: oidOf }, { projection: { stage: 1 } } | In | one record or one client's own, by its id |
+| api/_routes/call-leads.js:716 | `call_leads.findOne` { _id: oidOf }, { projection: { clientSince: 1 } } | In | one record or one client's own, by its id |
+| api/_routes/call-leads.js:732 | `call_leads.findOne` { _id: oidOf }, { projection: { portal: 1 } } | In | one record or one client's own, by its id |
+| api/_routes/call-leads.js:770 | `call_leads.findOne` { _id: oidOf }, { projection: { 'reviews.visualize': 1 } } | In | one record or one client's own, by its id |
+| api/_routes/call-leads.js:788 | `call_leads.findOne` { _id: oidOf }, { projection: { planner: 1 } } | In | one record or one client's own, by its id |
+| api/_routes/call-leads.js:816 | `call_leads.findOne` { _id: oid }, { projection: { business: 1, showcase: 1 } } | In | one record or one client's own, by its id |
+| api/_routes/call-leads.js:824 | `call_leads.findOne` { _id: { $ne: oid }, 'showcase.published': true, 'showcase.slug': cand... | In | one record or one client's own, by its id |
+| api/_routes/call-leads.js:838 | `call_leads.findOne` { _id: oidOf }, { projection: { checklists: 1, gcalTaskOwed: 1, stage:... | In | one record or one client's own, by its id |
+| api/_routes/call-leads.js:842 | `call_leads.findOne` { _id: oidOf }, { projection: { deal: 1 } } | In | one record or one client's own, by its id |
+| api/_routes/call-leads.js:847 | `call_leads.findOne` { _id: oidOf } | In | one record or one client's own, by its id |
+| api/_routes/caller.js:83 | `call_leads.findOne` { _id, deleted: { $ne: true } } | In | one lead, then callerMay says 404 for the test client |
+| api/_routes/caller.js:93 | `projects.find` { archived: { $ne: true } } | In | looked up by the id of a lead he may see, which it never is |
+| api/_routes/caller.js:145 | `call_leads.find` { ...NOT_TEST, deleted: { $ne: true }, stage: { $nin: BEYOND } } | Out | Billy's app |
+| api/_routes/caller.js:161 | `call_leads.find` { ...NOT_TEST, deleted: { $ne: true }, 'bookedBy.who': BILLY } | Out | Billy's app |
+| api/_routes/caller.js:376 | `call_leads.findOne` { _id: lead._id } | In | one record or one client's own, by its id |
+| api/_routes/client-app.js:59 | `call_leads.findOne` { _id: leadKey(id), deleted: { $ne: true } }, { projection: { 'portal.... | In | one record or one client's own, by its id |
+| api/_routes/concepts-public.js:81 | `call_leads.findOne` { _id: toId(set.leadId), deleted: { $ne: true } }, { projection: { bus... | In | one record or one client's own, by its id |
+| api/_routes/concepts-public.js:109 | `call_leads.findOne` { _id: toId(set.leadId), deleted: { $ne: true } }, { projection: { isT... | In | one record or one client's own, by its id |
+| api/_routes/cron-daily.js:60 | `call_leads.find` { ...NOT_TEST, deleted: { $ne: true }, 'retainer.status': { $in: ['act... | Out | the daily cron |
+| api/_routes/cron-daily.js:68 | `projects.findOne` { _id: pid } | In | the project of a retainer already read as real |
+| api/_routes/cron-daily.js:97 | `call_leads.find` { ...NOT_TEST, deleted: { $ne: true }, stage: { $nin: STAGE_IDS } } | Out | the daily cron |
+| api/_routes/cron-daily.js:101 | `projects.find` { leadId: { $in: wiped.map(l => String(l._id)) } } | In | of the wiped rows, already real |
+| api/_routes/cron-daily.js:111 | `projects.find` { leadId: String(l._id) } | In | of a lead already read as real |
+| api/_routes/cron-daily.js:119 | `call_leads.find` { ...NOT_TEST, deleted: { $ne: true }, 'portal.homeId': { $exists: tru... | Out | the daily cron |
+| api/_routes/cron-daily.js:123 | `call_leads.find` { _id: { $in: homeOids }, deleted: { $ne: true } } | In | the homes of linked rows; it links to nobody |
+| api/_routes/cron-daily.js:136 | `call_leads.find` { ...NOT_TEST, deleted: { $ne: true }, stage: { $in: ['client', 'won']... | Out | the daily cron |
+| api/_routes/cron-daily.js:140 | `projects.find` { leadId: String(l._id) } | In | of a lead already read as real |
+| api/_routes/cron-daily.js:156 | `call_leads.find` { ...NOT_TEST, deleted: { $ne: true }, $or: [{ stage: 'booked' }, { st... | Out | the daily cron |
+| api/_routes/cron-daily.js:164 | `projects.find` { ...NOT_TEST, archived: { $ne: true }, 'plan.months': { $gte: 1 } } | Out | the daily cron |
+| api/_routes/cron-daily.js:184 | `call_leads.find` { ...NOT_TEST, deleted: { $ne: true }, $or: [{ stage: { $in: ['lead',... | Out | the daily cron |
+| api/_routes/cron-daily.js:194 | `projects.find` { ...NOT_TEST, archived: { $ne: true } } | Out | the daily cron |
+| api/_routes/cron-daily.js:196 | `call_leads.find` { _id: { $in: ruleLeadIds.filter(ObjectId.isValid).map(id => new Objec... | In | the owners of projects already real |
+| api/_routes/cron-daily.js:198 | `posts.find` { ...NOT_TEST, deleted: { $ne: true }, archived: { $ne: true }, status... | Out | the daily cron |
+| api/_routes/cron-daily.js:209 | `call_leads.find` { ...NOT_TEST, deleted: { $ne: true } } | Out | the daily cron |
+| api/_routes/cron-daily.js:210 | `projects.find` { ...NOT_TEST, archived: { $ne: true } } | Out | the daily cron |
+| api/_routes/cron-daily.js:231 | `call_leads.find` { ...NOT_TEST, deleted: { $ne: true }, stage: 'nurture', 'nurture.unti... | Out | the daily cron |
+| api/_routes/cron-daily.js:243 | `call_leads.find` { ...NOT_TEST, deleted: { $ne: true } } | Out | the daily cron |
+| api/_routes/cron-daily.js:255 | `call_leads.find` { ...NOT_TEST, deleted: { $ne: true }, 'enrichment.lastScanAt': { $exi... | Out | the daily cron |
+| api/_routes/cron-daily.js:260 | `call_leads.find` { ...NOT_TEST, sourceId: { $exists: true, $ne: '' } } | Out | the daily cron |
+| api/_routes/cron-daily.js:261 | `call_leads.countDocuments` { ...NOT_TEST, sourceId: { $exists: true, $ne: '' }, createdAt: { $gte... | Out | the daily cron |
+| api/_routes/cron-daily.js:262 | `call_leads.countDocuments` { ...NOT_TEST, sourceId: { $exists: true, $ne: '' }, createdAt: { $gte... | Out | the daily cron |
+| api/_routes/cron-reminders.js:149 | `call_leads.find` { ...NOT_TEST, deleted: { $ne: true }, $or: [{ callbackAt: { $exists:... | Out | the reminders cron and its digests |
+| api/_routes/cron-reminders.js:185 | `call_leads.find` { ...NOT_TEST, deleted: { $ne: true }, $or: [{ 'nextAction.kind': 'cus... | Out | the reminders cron and its digests |
+| api/_routes/cron-reminders.js:187 | `projects.find` { ...NOT_TEST, archived: { $ne: true }, $or: [{ 'nextAction.kind': 'cu... | Out | the reminders cron and its digests |
+| api/_routes/cron-reminders.js:190 | `call_leads.find` { ...NOT_TEST, deleted: { $ne: true } } | Out | the reminders cron and its digests |
+| api/_routes/cron-reminders.js:245 | `call_leads or projects.findOne` { _id: t._id }, { projection: { checklists: 1 } } | In | the row a reminder just came from, already real |
+| api/_routes/cron-reminders.js:263 | `call_leads.find` { ...NOT_TEST, deleted: { $ne: true }, stage: 'client' } | Out | the reminders cron and its digests |
+| api/_routes/cron-reminders.js:264 | `projects.find` { ...NOT_TEST, archived: { $ne: true }, releasedAt: { $exists: true, $... | Out | the reminders cron and its digests |
+| api/_routes/docs.js:53 | `call_leads.findOne` { _id: oid(leadId) } | In | one record or one client's own, by its id |
+| api/_routes/docs.js:54 | `projects.find` { leadId: String(leadId) } | In | one record or one client's own, by its id |
+| api/_routes/docs.js:119 | `call_leads.findOne` { _id: oid(b.leadId) } | In | one record or one client's own, by its id |
+| api/_routes/docs.js:124 | `projects.findOne` { _id: oid(clean.projectId), leadId } | In | one record or one client's own, by its id |
+| api/_routes/docs.js:167 | `projects.findOne` { _id: oid(allowed.projectId), leadId: cur.leadId } | In | one record or one client's own, by its id |
+| api/_routes/forms.js:48 | `call_leads.findOne` { _id: homeId, deleted: { $ne: true } }, proj | In | one record or one client's own, by its id |
+| api/_routes/forms.js:51 | `call_leads.find` { _id: { $in: listed }, deleted: { $ne: true } } | In | one record or one client's own, by its id |
+| api/_routes/forms.js:86 | `call_leads.findOne` { _id, deleted: { $ne: true } }, { projection: { _id: 1, portal: 1 } } | In | one record or one client's own, by its id |
+| api/_routes/forms.js:115 | `call_leads.findOne` { _id: l, deleted: { $ne: true } }, { projection: { _id: 1, business:... | In | one record or one client's own, by its id |
+| api/_routes/forms.js:135 | `call_leads.find` { _id: { $in: leadIds } } | In | one record or one client's own, by its id |
+| api/_routes/forms.js:145 | `call_leads.findOne` { _id: idOf(form.leadId) } | In | one record or one client's own, by its id |
+| api/_routes/forms.js:176 | `call_leads.findOne` { _id: l, deleted: { $ne: true } }, { projection: { _id: 1, portal: 1... | In | one record or one client's own, by its id |
+| api/_routes/forms.js:189 | `call_leads.findOne` { _id: l, deleted: { $ne: true } }, { projection: { _id: 1 } } | In | one record or one client's own, by its id |
+| api/_routes/forms.js:232 | `call_leads.findOne` { _id: idOf(form.leadId), deleted: { $ne: true } }, { projection: { _i... | In | one record or one client's own, by its id |
+| api/_routes/forms.js:251 | `call_leads.findOne` { _id: idOf(form.leadId), deleted: { $ne: true } }, proj | In | one record or one client's own, by its id |
+| api/_routes/forms.js:252 | `call_leads.findOne` { _id: to, deleted: { $ne: true } }, proj | In | one record or one client's own, by its id |
+| api/_routes/forms.js:257 | `call_leads.findOne` { _id: idOf(homeId), deleted: { $ne: true } }, proj | In | one record or one client's own, by its id |
+| api/_routes/leads-import.js:117 | `call_leads.find` {}, { projection: { business: 1, phone: 1, deleted: 1, socials: 1, sta... | In | the import still matches it by phone, so no second record is made |
+| api/_routes/orders.js:51 | `orders.find` { submissionId: { $exists: true, $ne: '' } }, { projection: { submissi... | In | which shop orders are already on the board (orders, not a client) |
+| api/_routes/portal-public.js:97 | `posts.find` { leadId: String(lead._id), deleted: { $ne: true }, $or: [{ status: 'r... | In | one record or one client's own, by its id |
+| api/_routes/portal-public.js:115 | `projects.find` { leadId: String(lead._id) } | In | one record or one client's own, by its id |
+| api/_routes/portal-public.js:117 | `posts.find` { leadId: String(lead._id), status: { $ne: 'review' }, deleted: { $ne:... | In | one record or one client's own, by its id |
+| api/_routes/portal-public.js:167 | `projects.find` { leadId: { $in: businesses.map(b => String(b._id)) } } | In | one record or one client's own, by its id |
+| api/_routes/portal-public.js:183 | `projects.find` { leadId: String(b._id) } | In | one record or one client's own, by its id |
+| api/_routes/portal-public.js:207 | `projects.find` { leadId: String(lead._id) } | In | one record or one client's own, by its id |
+| api/_routes/portal-public.js:226 | `call_leads.findOne` { _id: lead._id }, { projection: FACTS_PROJECTION } | In | one record or one client's own, by its id |
+| api/_routes/portal-public.js:231 | `call_leads.findOne` { _id: id, deleted: { $ne: true } }, { projection: PROJECTION } | In | one record or one client's own, by its id |
+| api/_routes/portal-public.js:336 | `projects.find` { leadId: String(lead._id) } | In | one record or one client's own, by its id |
+| api/_routes/portal-public.js:338 | `call_leads.findOne` { _id: lead._id }, { projection: { email: 1, phone: 1, askFor: 1 } } | In | one record or one client's own, by its id |
+| api/_routes/portal-public.js:384 | `projects.find` { leadId: String(lead._id) } | In | one record or one client's own, by its id |
+| api/_routes/portal-public.js:556 | `call_leads.findOne` { _id: lead._id }, { projection: FACTS_PROJECTION } | In | one record or one client's own, by its id |
+| api/_routes/portal-public.js:604 | `call_leads.findOne` { _id: lead._id }, { projection: LEAD_TICK } | In | one record or one client's own, by its id |
+| api/_routes/portal-public.js:607 | `projects.find` { leadId: String(lead._id), archived: { $ne: true } } | In | one record or one client's own, by its id |
+| api/_routes/portal-public.js:648 | `call_leads.findOne` { _id: lead._id }, { projection: { checklists: 1, business: 1, askFor:... | In | one record or one client's own, by its id |
+| api/_routes/portal-public.js:691 | `call_leads.findOne` { _id: home._id }, { projection: { 'portal.tour': 1 } } | In | one record or one client's own, by its id |
+| api/_routes/posts.js:175 | `posts.find` q | In | the Planner screen shows it; Home, Calendar and the badge read the real list |
+| api/_routes/posts.js:188 | `posts.find` { _id: { $in: ids }, leadId, status: 'making', deleted: { $ne: true },... | In | one record or one client's own, by its id |
+| api/_routes/posts.js:233 | `posts.findOne` { _id, deleted: { $ne: true } }, { projection: { leadId: 1, kind: 1, f... | In | one record or one client's own, by its id |
+| api/_routes/projects.js:86 | `projects.find` q | In | every project the CRM opens; the browser takes its one out in AdminApp |
+| api/_routes/projects.js:103 | `projects.findOne` { _id: pid } | In | one record or one client's own, by its id |
+| api/_routes/projects.js:120 | `projects.findOne` { _id }, { projection: { leadId: 1, invoices: 1, schedule: 1 } } | In | one record or one client's own, by its id |
+| api/_routes/projects.js:125 | `projects.findOne` { _id }, { projection: { checklists: 1, gcalTaskOwed: 1, leadId: 1 } } | In | one record or one client's own, by its id |
+| api/_routes/projects.js:130 | `projects.findOne` { _id }, { projection: { leadId: 1 } } | In | one record or one client's own, by its id |
+| api/_routes/quotes.js:68 | `call_leads.findOne` { _id: oid(leadId) } | In | one record or one client's own, by its id |
+| api/_routes/quotes.js:99 | `quotes.findOne` { _id } | In | one record or one client's own, by its id |
+| api/_routes/quotes.js:106 | `quotes.find` filter | In | its quote opens from its record; the Quotes page and its totals leave it out |
+| api/_routes/quotes.js:114 | `quotes.findOne` { _id: oid(b.from) } | In | one record or one client's own, by its id |
+| api/_routes/quotes.js:133 | `quotes.findOne` { _id } | In | one record or one client's own, by its id |
+| api/_routes/quotes.js:154 | `quotes.findOne` { _id } | In | one record or one client's own, by its id |
+| api/_routes/quotes.js:160 | `quotes.findOne` { _id } | In | one record or one client's own, by its id |
+| api/_routes/review-public.js:49 | `call_leads.findOne` { 'reviews.visualize.token': token, deleted: { $ne: true } }, { projec... | In | one lead by its review link, so the link works; the site and the average leave its review out (showcase.js) |
+| api/_routes/send-email.js:62 | `call_leads.findOne` { _id, deleted: { $ne: true } } | In | one record or one client's own, by its id |
+| api/_routes/send-email.js:67 | `projects.findOne` { _id: pid, leadId: String(lead._id) } | In | one record or one client's own, by its id |
+| api/_routes/stickies.js:66 | `call_leads.findOne` { _id }, { projection: { meeting: 1 } } | In | one record or one client's own, by its id |
+| api/_routes/stickies.js:76 | `call_leads.findOne` { _id: oid(leadId) }, { projection: { meeting: 1 } } | In | one record or one client's own, by its id |
+| api/_routes/stickies.js:85 | `stickies.find` { deletedAt: null, doneAt: null, pinned: true } | In | notes, not a client |
+| api/_routes/stripe-reconcile.js:13 | `call_leads.findOne` { _id } | In | one record or one client's own, by its id |
+| api/_routes/team.js:90 | `call_leads.findOne` { _id, deleted: { $ne: true } } | In | one record or one client's own, by its id |
+| api/_routes/unsubscribe-public.js:28 | `call_leads.findOne` { emailToken: token, deleted: { $ne: true } }, { projection: { busines... | In | one lead by its own link |
+| api/planner.js:229 | `posts.find` { ...live, month, /* Every live post in the month, `making` included.... | In | its own Posts page (live carries the lead's id) |
+| api/planner.js:238 | `posts.find` { ...live, status: 'review' } | In | its own Posts page (live carries the lead's id) |
+| api/planner.js:239 | `posts.find` { ...live, $or: [{ date: { $gte: from, $lte: to } }, { kind: 'ad', 'ad... | In | its own Posts page (live carries the lead's id) |
+| api/planner.js:261 | `posts.find` { _id: { $in: madeIds }, leadId: String(lead._id), deleted: { $ne: tru... | In | one record or one client's own, by its id |
+| api/planner.js:270 | `call_leads.findOne` { _id: id, deleted: { $ne: true } }, { projection: PROJECTION } | In | one record or one client's own, by its id |
+| api/planner.js:278 | `posts.findOne` { _id: new ObjectId(query.post), leadId: String(lead._id), deleted: {... | In | one record or one client's own, by its id |
+| api/planner.js:371 | `posts.findOne` { _id, leadId: String(lead._id), deleted: { $ne: true }, archived: { $... | In | one record or one client's own, by its id |
+| api/showcase.js:146 | `call_leads.find` { ...NOT_TEST, deleted: { $ne: true } } | Out | the public site |
+| api/showcase.js:152 | `projects.countDocuments` { ...NOT_TEST, stage: 'delivered' } | Out | the public site |
+| api/showcase.js:154 | `call_leads.countDocuments` { ...NOT_TEST, stage: 'client' } | Out | the public site |
+| api/showcase.js:232 | `call_leads.findOne` { ...NOT_TEST, 'showcase.published': true, 'showcase.slug': slug } | Out | the public site |
+| api/showcase.js:237 | `call_leads.find` { ...NOT_TEST, 'showcase.published': true } | Out | the public site |
+| api/submissions.js:28 | `call_leads.findOne` { deleted: { $ne: true }, 'showcase.published': true, 'showcase.slug':... | In | who referred them, one lead by its code |
+| api/submissions.js:29 | `call_leads.findOne` { deleted: { $ne: true }, 'portal.token': { $regex: `^${esc}` } }, { p... | In | who referred them, one lead by its code |
+| api/submissions.js:143 | `call_leads.findOne` { deleted: { $ne: true }, $or: [{ email: emailRx }, { 'afterCall.email... | In | a website form is still matched to it; its push says Test and the export leaves it out |
+| api/submissions.js:145 | `call_leads.find` { deleted: { $ne: true }, phone: { $regex: last10.slice(-4) + '$' } } | In | a website form is still matched to it by phone |
+| api/_routes/export.js:18 | `submissions` by `linkedLeadId` | Out | the export leaves out what came in from it |
+| api/_routes/lists.js:44 | the lead ids a dial list is given | Out | it is on no dial list |
+| api/_routes/backup.js:28 | every collection, whole | In | the backup keeps it |
+| api/_lib/forms.js:345 | `forms` due tomorrow | Out | the reminders cron |
+| api/_routes/cron-daily.js:149 | `concept_sets` | Out | the daily cron |
+
+### In the browser
+
+| file:line | what it reads | in or out | why |
+|---|---|---|---|
+| src/pages/AdminApp.jsx:622 | leads, projects, posts, concept sets and print orders | Out | the one place the lists are made: Clients, Home, Today, Invoices, Deals, Projects, the badges, the counts, the title and the pickers read these |
+| src/pages/AdminApp.jsx:626 | the leads a record page is given | In only on its own pages | its record and everything under it open; any other page gets the real list |
+| src/pages/AdminApp.jsx:884 | suggestions | Out | the badge |
+| src/pages/AdminApp.jsx:877 | submissions | Out | the badge |
+| src/shell/AppShell.jsx:48 | the bell, the notifications and the calendar feed | Out | they read the shell's real lists |
+| src/lib/clientStanding.js:141 | the Clients boxes, sections and Say hi to | Out | counted nowhere, whoever calls it |
+| src/pages/AdminClients.jsx:79 | the Clients page | Out, then its own box last | Part 7 |
+| src/pages/AdminQuotes.jsx:35 | quotes | Out | the list, the chips and the totals |
+| src/pages/AdminOrders.jsx:256 | print orders | Out | the board; one opened by its link still opens |
+| src/pages/AdminCalls.jsx:476 | the dial pool | Out | no dial list |
+| src/components/DraftsCard.jsx:13 | drafts | Out | Home's count |
+| src/pages/AdminCalendar.jsx:128 | projects and posts | Out | the calendar |
+| src/pages/AdminTasksHome.jsx:267 | posts | Out | Today |
+| src/lib/lists.js:30 | callbacks due | Out | dial lists |
+| src/lib/analytics.js:97 | leads and projects | Out | the mirror of the server's rules |
+| src/lib/score.js:29 | client industries | Out | the mirror |
+| src/lib/portalBuilder.js:49 | Link another client | Out | it is one business |
+| src/shell/CommandBar.jsx:12 | search | In | labelled Test client, its pages Test |
+| src/pages/AdminDocs.jsx:89 | docs | In | the row says Test |
+| src/components/forms/RequestsScreen.jsx:9 | requests | In | the row says Test |
+| src/pages/AdminDrafts.jsx:5 | drafts | In | the row says Test |
+| src/pages/AdminSettings.jsx:10 | Recently deleted | In | the row says Test |

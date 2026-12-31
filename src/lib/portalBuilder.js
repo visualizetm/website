@@ -46,7 +46,7 @@ export function tourOfAccount(leads, lead, projects) {
 /** Records Rob can put under this client: not the client, not deleted, not under someone else, no code of their own, no businesses of their own. */
 export function linkable(leads, home) {
   const hid = sid(home?._id);
-  return (Array.isArray(leads) ? leads : []).filter(l => l && !l.deleted && sid(l._id) !== hid
+  return (Array.isArray(leads) ? leads : []).filter(l => l && !l.deleted && l.isTest !== true && sid(l._id) !== hid
     && !(l.portal?.homeId && l.portal.homeId !== hid) && !(l.portal?.homeId === hid)
     && !codeIsSet(l) && !(Array.isArray(l.portal?.businesses) && l.portal.businesses.length > 1));
 }

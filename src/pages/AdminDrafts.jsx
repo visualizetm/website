@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react';
 import { PageShell, ScrollArea, Section, Stack, Row, Card, ListBar, FilterSheet, Pill, IconTile, ListRow, EmptyState, NoResults, ErrorState, Stagger, QuickLook, useMediaQuery } from '../ui';
 import { COPY } from '../shared/copy';
+import { isTest } from '../lib/testClient';
+import TestTag from '../components/TestTag';
 import { fmtDateTime } from '../shared/dates';
 import { useShell, useTopBar } from '../shell/ShellContext';
 import { templateName, statusOf } from '../lib/compose';
@@ -44,7 +46,7 @@ export default function AdminDrafts({ drafts, loading = false, error = false, on
         return (
           <PaneRow key={r._id} id={String(r._id)} name={title} label={`Read ${title}, to ${recipientOf(r)}`} on={isOn(r)} onPick={pick} className={isText ? 'is-text' : ''}
             logo={<IconTile icon={isText ? 'MessageCircle01' : 'Mail01'} tone={r.status === 'failed' ? 'danger' : waiting(r) ? 'progress' : 'neutral'} size="sm" />}
-            sub={isText ? recipientOf(r) : who} end={<Pill tone={st.tone} label={st.label} size="sm" icon={false} />} />
+            sub={`${isTest(leadOf(r.recordId) || r) ? `${COPY.testClient.tag}, ` : ''}${isText ? recipientOf(r) : who}`} end={<Pill tone={st.tone} label={st.label} size="sm" icon={false} />} />
         );
       })}
     </ul>
@@ -66,6 +68,7 @@ export default function AdminDrafts({ drafts, loading = false, error = false, on
                 <span className="dr-peek">{firstLines(r.text)}</span>
                 <Row gap={2} align="center" wrap>
                   <Pill tone={st.tone} label={r.status === 'queued' && r.sendAt ? `Queued, ${fmtDateTime(r.sendAt)}` : st.label} size="sm" icon={false} />
+                  <TestTag row={l || r} />
                   <span className="dr-why">{whyLine(r, templateName(r.templateId))}</span>
                   {r.gmailDraftId && <span className="dr-gmail">In Gmail</span>}
                 </Row>

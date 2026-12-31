@@ -18,6 +18,7 @@
  * Gmail draft mirrored when Draft into Gmail is on. Indexed on recordId
  * with createdAt and on status with createdAt. Every string is capped so a
  * runaway template cannot grow a document past what the screens show. */
+import { isTest, testStamp } from '../testClient.js';
 export const EMAIL_STATUS_IDS = ['draft', 'queued', 'sent', 'failed', 'test'];
 export const EMAIL_CLASS_IDS = ['marketing', 'transactional'];
 export const EMAIL_CHANNEL_IDS = ['email', 'text'];
@@ -65,7 +66,9 @@ export async function ensureEmailIndexes(db) {
 
 export async function writeLog(db, entry) {
   await ensureEmailIndexes(db);
-  const doc = logEntry(entry);
+  /* An email about the test client is marked like everything made for it, with the lead's id beside it, so Start fresh clears it too. */
+  const row = logEntry(entry); const stamp = await testStamp(db, row.recordId);
+  const doc = isTest(stamp) ? { ...row, ...stamp, leadId: row.recordId } : row;
   const r = await db.collection('email_log').insertOne(doc);
   return { ...doc, _id: r.insertedId };
 }

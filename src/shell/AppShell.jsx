@@ -32,7 +32,8 @@ import { COPY } from '../shared/copy';
  *  activeNavId     nav.js id for the current path
  *  counts          { leads, calls, booked, orders, submissions } for badges
  *  countsLoading   true while the counts' source is loading (skeleton badges)
- *  leads           call_leads list (command bar + notifications)
+ *  leads           call_leads list (the command bar and every lookup)
+ *  real            { leads, projects, posts, sets } without the test client: what the bell and the day's events are made of
  *  leadsLoading    true while it loads
  *  onRefetchLeads  async refetch used by the command bar when memory has no match
  *  hasDetail       a detail view is open (mobile shows main instead of panel)
@@ -44,7 +45,7 @@ import { COPY } from '../shared/copy';
  *  styles          the stylesheet string to inject once
  */
 export default function AppShell({
-  activeNavId, counts, countsLoading, leads, leadsLoading, leadsError, onRetryLeads, onRefetchLeads, hasDetail, focusTask = false,
+  activeNavId, counts, countsLoading, leads, real = {}, leadsLoading, leadsError, onRetryLeads, onRefetchLeads, hasDetail, focusTask = false,
   onOpenSendSheet = null, drafts = null, draftsLoading = false,
   onGo, onOpenLead, onOpenShowcase, onOpenPlanner, onOpenTasks, onOpenPortalBuilder, onOpenProjectNew, onOpenListFill, onNewLead, onNewClient, onNewOrder, onNewTask, onCapture, onLogout, projectOps = null, leadOps = null, onPatchLead, projects = [], posts = [], sets = [], lists = [], onOpenConcepts, onOpenQuote, onGoPath, onOpenCompose, onOpenListPicker, listOps = null, docsApi = null, stickiesApi = null, quotesApi = null, overlay = null, styles, children,
 }) {
@@ -136,8 +137,8 @@ export default function AppShell({
   const toggleCollapsed = () => setCollapsed(c => { writeJSON(KEYS.collapsed, !c); return !c; });
   const setTopBar = useCallback((v) => setTopBarState(v), []);
 
-  const notifications = useMemo(() => buildNotifications(leads || [], { calendly: calendly.events, projects, posts, sets, health, lastSeenAt: notifDoc.lastSeenAt, snoozedUntil: notifDoc.snoozedUntil }), [leads, calendly.events, projects, posts, sets, health, notifDoc.lastSeenAt, notifDoc.snoozedUntil]);
-  const events = useMemo(() => buildEvents(leads || [], calendly.events, Date.now(), projects), [leads, calendly.events, projects]);
+  const notifications = useMemo(() => buildNotifications(real.leads || [], { calendly: calendly.events, projects: real.projects, posts: real.posts, sets: real.sets, health, lastSeenAt: notifDoc.lastSeenAt, snoozedUntil: notifDoc.snoozedUntil }), [real.leads, calendly.events, real.projects, real.posts, real.sets, health, notifDoc.lastSeenAt, notifDoc.snoozedUntil]);
+  const events = useMemo(() => buildEvents(real.leads || [], calendly.events, Date.now(), real.projects), [real.leads, calendly.events, real.projects]);
   const todayUnread = notifications.filter(n => (n.group === 'today' || n.group === 'overdue') && !readIds.has(n.id)).length;
   const markRead = (ids) => { const next = [...new Set([...(notifDoc.readIds || []), ...ids])].slice(-500); saveNotif({ readIds: next, lastSeenAt: new Date().toISOString() }); };
   const snoozeUntil = (kind) => { const d = new Date(); if (kind === '1h') d.setTime(d.getTime() + 3600e3); else if (kind === 'tomorrow') { d.setDate(d.getDate() + 1); d.setHours(9, 0, 0, 0); } else { d.setDate(d.getDate() + ((8 - d.getDay()) % 7 || 7)); d.setHours(9, 0, 0, 0); } return d; };
@@ -200,9 +201,9 @@ export default function AppShell({
     newLead: onNewLead, newClient: onNewClient, newOrder: onNewOrder, capture: onCapture, projectOps, leadOps, emails, refreshLeads: leadOps?.reload || onRefetchLeads, setTopBar, events, calendly, projects, posts, sets, health, healthLoaded, pushInfo, refreshHealth, profile, setProfile, appearance, saveAppearance,
     openConcepts: onOpenConcepts, openQuote: onOpenQuote, goPath: onGoPath, openCompose: onOpenCompose, openProjectNew: onOpenProjectNew, openListFill: onOpenListFill,
     openSendSheet: onOpenSendSheet, drafts, draftsLoading,
-    leads, lists, openListPicker: onOpenListPicker, listOps, docsApi, stickiesApi, quotesApi,
+    leads, real, lists, openListPicker: onOpenListPicker, listOps, docsApi, stickiesApi, quotesApi,
     counts: countsNow, countsLoading, notifications, todayUnread, readIds, markRead: markReadRef,
-  }), [notifApi, countsNow, countsLoading, notifications, todayUnread, readIds, markReadRef, onOpenSendSheet, drafts, draftsLoading, docsApi, stickiesApi, quotesApi, go, openLead, onOpenShowcase, onOpenPlanner, onOpenTasks, onOpenPortalBuilder, onOpenConcepts, onOpenQuote, onGoPath, onOpenCompose, onOpenProjectNew, onOpenListFill, onOpenListPicker, listOps, leads, lists, onNewLead, onNewClient, onNewOrder, onCapture, projectOps, leadOps, emails, onRefetchLeads, setTopBar, events, calendly, projects, posts, sets, health, profile, appearance, saveAppearance, healthLoaded, pushInfo, refreshHealth]);
+  }), [notifApi, countsNow, countsLoading, notifications, todayUnread, readIds, markReadRef, onOpenSendSheet, drafts, draftsLoading, docsApi, stickiesApi, quotesApi, go, openLead, onOpenShowcase, onOpenPlanner, onOpenTasks, onOpenPortalBuilder, onOpenConcepts, onOpenQuote, onGoPath, onOpenCompose, onOpenProjectNew, onOpenListFill, onOpenListPicker, listOps, leads, real, lists, onNewLead, onNewClient, onNewOrder, onCapture, projectOps, leadOps, emails, onRefetchLeads, setTopBar, events, calendly, projects, posts, sets, health, profile, appearance, saveAppearance, healthLoaded, pushInfo, refreshHealth]);
 
   /* Chrome mode (src/shell/chrome.js): tabs on a section root, focused on a record, an editor, a setup page or the call room. */
   const location = useLocation();

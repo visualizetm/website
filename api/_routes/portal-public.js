@@ -23,6 +23,7 @@ import { layoutOf, lookOf } from '../_lib/portalBlocks.js';
 import { shareOp, shareView, shareable } from '../_lib/formShare.js';
 import { nextActionFor, resolveNextAction } from '../_lib/nextAction.js';
 import { writeLists, notSaved } from '../_lib/listWrite.js';
+import { testStamp } from '../_lib/testClient.js';
 
 /* The client portal's public endpoint (client portal, prompt 1), served by
  * route from the existing public function: vercel.json rewrites /api/portal
@@ -71,7 +72,7 @@ const TOUR_RATE = 120; // walkthrough steps an hour per client (rate:ptour)
 const notFound = (res) => res.status(404).json({ error: 'not found' });
 const tokenStr = (v) => { const t = String(v ?? '').trim(); return /^[A-Za-z0-9_-]{16,64}$/.test(t) ? t : ''; };
 /* The second half of the whitelist: what resolve may read at all (prompt 2 adds the money, project and brand fields). */
-const PROJECTION = { business: 1, askFor: 1, 'showcase.displayName': 1, 'showcase.logoUrl': 1, 'showcase.brand.logo': 1, 'showcase.published': 1, 'showcase.slug': 1, brand: 1, portal: 1, retainer: 1, checklists: 1, 'planner.enabled': 1, 'planner.token': 1, 'reviews.visualize.token': 1, 'reviews.nfcCard': 1, 'reviews.googleLink': 1, 'reviews.baseline': 1, 'reviews.latest': 1, 'reviews.testimonials.status': 1, 'reviews.testimonials.published': 1, 'links.website': 1, 'showcase.website.url': 1 };
+const PROJECTION = { business: 1, isTest: 1, askFor: 1, 'showcase.displayName': 1, 'showcase.logoUrl': 1, 'showcase.brand.logo': 1, 'showcase.published': 1, 'showcase.slug': 1, brand: 1, portal: 1, retainer: 1, checklists: 1, 'planner.enabled': 1, 'planner.token': 1, 'reviews.visualize.token': 1, 'reviews.nfcCard': 1, 'reviews.googleLink': 1, 'reviews.baseline': 1, 'reviews.latest': 1, 'reviews.testimonials.status': 1, 'reviews.testimonials.published': 1, 'links.website': 1, 'showcase.website.url': 1 };
 const POST_PROJECTION = { leadId: 1, date: 1, kind: 1, status: 1, deleted: 1, archived: 1, reviewAt: 1, 'ad.startDate': 1 };
 const NEED_FORM_PROJECTION = { title: 1, status: 1, sentAt: 1, dueAt: 1, estimateMin: 1, kind: 1, fields: 1 };
 const ORDER_PROJECTION = { leadId: 1, status: 1, items: 1 };
@@ -318,7 +319,7 @@ async function approve(db, lead, token, b, res) {
   if (!saved.ok) return notSaved(res);
   try {
     const base = adminOrigin();
-    await sendPush(db, { title: decision === 'approved' ? `${business} approved ${label}` : `${business} wants changes`, body: decision === 'approved' ? 'Signed off from their portal.' : `${label}: ${note}`.slice(0, 200), url: `${base}/clients?open=${String(lead._id)}`, category: 'client' });
+    await sendPush(db, { title: decision === 'approved' ? `${business} approved ${label}` : `${business} wants changes`, body: decision === 'approved' ? 'Signed off from their portal.' : `${label}: ${note}`.slice(0, 200), url: `${base}/clients?open=${String(lead._id)}`, category: 'client', test: lead.isTest === true });
   } catch { /* the answer is stored; a push failure must not undo that */ }
   return res.status(200).json({ ok: true, item: { id: next.id, label: String(next.label).slice(0, 120), status: next.status, note: next.note, respondedAt: next.respondedAt } });
 }
@@ -354,7 +355,7 @@ async function reorder(db, lead, token, b, res) {
   const now = new Date();
   const business = String(lead.showcase?.displayName || lead.business || 'A client').slice(0, 120);
   const subtotal = Math.round(items.reduce((n, i) => n + i.priceTotal, 0) * 100) / 100;
-  const order = { source: 'client', status: 'new', leadId: String(lead._id), projectId: '', customer: { name: String(who?.askFor || business).slice(0, 200), email: String(who?.email || '').slice(0, 200), phone: String(who?.phone || '').slice(0, 60) }, items, subtotal, rush: false, dueAt: '', notes: note ? `From their portal: ${note}` : 'From their portal.', paid: null, createdAt: now, updatedAt: now };
+  const order = { source: 'client', status: 'new', leadId: String(lead._id), ...await testStamp(db, lead._id), projectId: '', customer: { name: String(who?.askFor || business).slice(0, 200), email: String(who?.email || '').slice(0, 200), phone: String(who?.phone || '').slice(0, 60) }, items, subtotal, rush: false, dueAt: '', notes: note ? `From their portal: ${note}` : 'From their portal.', paid: null, createdAt: now, updatedAt: now };
   const summary = items.map(i => `${i.qty} x ${i.label}`).join(', ');
   /* The task first: when it does not save there is no order either, so trying again never makes two. */
   const saved = await writeLists(db.collection('call_leads'), lead._id, (doc) => ({ $set: { checklists: portalTask(doc, { text: `Print reorder from ${business}: ${summary}. Send the payment link` }), updatedAt: new Date() } }), { first: lead });
@@ -362,7 +363,7 @@ async function reorder(db, lead, token, b, res) {
   const r = await db.collection('orders').insertOne(order);
   try {
     const base = adminOrigin();
-    await sendPush(db, { title: `Print reorder from ${business}`, body: `${summary} (${money(subtotal)}). Send the payment link.`, url: `${base}/orders?open=${String(r.insertedId)}`, category: 'client' });
+    await sendPush(db, { title: `Print reorder from ${business}`, body: `${summary} (${money(subtotal)}). Send the payment link.`, url: `${base}/orders?open=${String(r.insertedId)}`, category: 'client', test: lead.isTest === true });
   } catch { /* the order is stored; a push failure must not undo that */ }
   return res.status(200).json({ ok: true, summary, subtotalText: money(subtotal), line: "Got it. I'll send you a payment link." });
 }
@@ -401,7 +402,7 @@ async function siteChange(db, lead, token, b, res) {
   if (!saved.ok) return notSaved(res);
   try {
     const base = adminOrigin();
-    await sendPush(db, { title: `Site change from ${business}`, body: `${text.slice(0, 160)}${image ? ' (with a picture)' : ''}`, url: `${base}/clients/${encodeURIComponent(String(lead._id))}/tasks`, category: 'client' });
+    await sendPush(db, { title: `Site change from ${business}`, body: `${text.slice(0, 160)}${image ? ' (with a picture)' : ''}`, url: `${base}/clients/${encodeURIComponent(String(lead._id))}/tasks`, category: 'client', test: lead.isTest === true });
   } catch { /* the ask is stored; a push failure must not undo that */ }
   try { await portalChangeRow(db, lead, { text, image, taskId }); } catch { /* the task is the ask; the request row follows it */ }
   const recent = siteChangesOf({ ...lead, checklists: saved.set.checklists, portal: { ...(lead.portal || {}), siteChanges: saved.set['portal.siteChanges'] } });
@@ -436,7 +437,7 @@ const plainText = (v) => String(v ?? '').replace(/<\/?[a-z!][^>]*>/gi, '').repla
 const todayFive = () => new Date(zoneDateAt(zoneDayKey(Date.now()), 17, 0)).toISOString();
 const portalTask = (lead, t) => addTask(Array.isArray(lead.checklists) ? lead.checklists : [], (lead.checklists || []).find(l => l.name === 'Portal')?.id || '', { ...t, due: todayFive(), source: 'manual', listName: 'Portal' });
 async function pushRob(db, lead, title, body) {
-  try { await sendPush(db, { title, body, url: `${adminOrigin()}/clients/${encodeURIComponent(String(lead._id))}/tasks`, category: 'client' }); } catch { /* the write stands; a push failure must not undo it */ }
+  try { await sendPush(db, { title, body, url: `${adminOrigin()}/clients/${encodeURIComponent(String(lead._id))}/tasks`, category: 'client', test: lead.isTest === true }); } catch { /* the write stands; a push failure must not undo it */ }
 }
 async function limited(db, name, token, max, windowMs, res, error) {
   const key = rateKey(name, token);

@@ -307,6 +307,37 @@ Rob keeps a client's briefs, call notes, contracts, delivery notes and brand not
 - **Templates** (`src/lib/docTemplates.js`): six built in (Blank, Project brief, Call notes, Contract, Delivery notes, Brand notes) plus the saved ones. Creating a doc fills the `[tokens]` this client can answer (name, contact person, package, price, payment plan, project start date, revision rounds, Rob's name) as plain text and leaves every other one as a visible placeholder. The contract's house rules (2 revision rounds, extra rounds $50 design and $75 web, the 50 percent deposit, files only at full payment) come from `src/shared/pricing.js` and are always filled. Make a task on a call note's follow up line writes through the task system (`addTask` and `checklistsPatch`); a doc's checklist never becomes a task by itself.
 - **Print and copy.** Export is Copy as text (`docPlainText`) and Print or save as PDF: a portal at the end of body holds the doc alone, a print stylesheet hides the app and sets black on white; the browser's print sheet does the rest.
 
+## The test client
+
+One lead Rob can try everything on (desktop job, part 7). It is a real record
+with `isTest: true`, and so is everything made for it.
+
+- **The three moves** are one write, `PATCH call-leads { action: 'test-reset', id }`
+  behind route(): `make: true` turns a plain lead into it and fills it (409 naming
+  the other one while one lives, 409 on a lead with real work), nothing more is
+  Start fresh (409 on any lead that is not it), `off: true` makes it a plain lead
+  again. api/_lib/testReset.js holds them; `isTest` is written nowhere else.
+- **What it makes**: a website project at Build with 250 paid and 250 unpaid,
+  twelve posts (eight approved, four waiting) with the pictures in
+  public/test-client/, a change form, a collect form, a doc, Site Care, social on,
+  the planner and the portal on, and no code yet.
+- **Start fresh** takes its events out of Rob's Google calendar, then deletes
+  `{ leadId, isTest: true }` over the fixed `TEST_COLLECTIONS`. A real document on
+  the same lead stays, and so do its name, phone, email, notes, brand and devices.
+- **It works for real**: the portal, the planner, forms, approvals and pushes to
+  its own devices. What it creates through an ordinary door is stamped from the
+  lead (`testStamp`). Rob's pushes about it start with "Test:" (`test` on
+  `sendPush`), an invoice of its takes no number and never reaches Stripe, and an
+  email of its goes only to the address on its record.
+- **It counts nowhere**: `NOT_TEST` (api/_lib/testClient.js) in every server read
+  that counts, lists, drafts or pushes, crons included; `realOnly`
+  (src/lib/testClient.js) in AdminApp, once, which hands every page the real
+  lists. Its rows in search, Docs, Requests, Drafts and Recently deleted say Test.
+  Every read, in or out and why, is the table in docs/DESKTOP-DECISIONS.md.
+- **On Clients** it sits last in its own dashed box (src/components/clients/TestClient.jsx):
+  Open it, See their app, Start fresh. scripts/test-client-test.mjs, its guard proof
+  and test-client-ui-test hold it.
+
 ## Stickies (stickies job)
 
 Rob's quick private notes: a thought before a call, a phone number, "ask about the Staples ZIP". Not a task, not a doc, not the record's Notes field. Only Rob ever sees them.
@@ -406,7 +437,7 @@ Every admin endpoint follows GET, POST, PATCH { id, set } with a sanitize() whit
 
 | Route | Methods | Callers |
 |---|---|---|
-| /api/admin/call-leads | GET (every client, won, deal and booked record first, then the rest newest first, 2,000 in all, `everyLead`; gzipped by `sendJson` in api/_lib/handler.js when the browser takes it, because Vercel refuses an answer over 4.5MB; it logs how many and how big, never what), GET ?deleted=1, POST (single or leads[]), PATCH ({id,set}, restore; a record whose stage is client or won only leaves it when the body carries `explicit: true`, otherwise 409 and untouched), DELETE (?id, ?ids, ?purgeDeleted=1) | AdminApp, AdminCalls, AdminLeads, AdminSettings, useOptimisticPatch |
+| /api/admin/call-leads | GET (every client, won, deal and booked record first, then the rest newest first, 2,000 in all, `everyLead`; gzipped by `sendJson` in api/_lib/handler.js when the browser takes it, because Vercel refuses an answer over 4.5MB; it logs how many and how big, never what), GET ?deleted=1, POST (single or leads[]), PATCH ({id,set}, restore; a record whose stage is client or won only leaves it when the body carries `explicit: true`, otherwise 409 and untouched), PATCH { action: 'test-reset', id, make or off } (the test client, below), DELETE (?id, ?ids, ?purgeDeleted=1) | AdminApp, AdminCalls, AdminLeads, AdminSettings, useOptimisticPatch |
 | /api/admin/leads/import | POST rows[] (a row matching a client or won record never resets its callStatus or priority; a row matching a declined record is skipped, 'declined, left alone'; nothing here writes stage or sourceId, which only the scraper writes) | LeadImport |
 | /api/admin/quotes | GET (every quote not deleted; ?id one; ?leadId a lead's; a draft whose email went out reads sent), POST (a new quote with the next number; `{ from }` copies one), PATCH ({id,set}: leadId, lines through cleanLines, retainerPitch, note, privateNote, validDays, status, emailLogId; one line off the price list refuses the save), DELETE (?id, soft) | useQuotes (AdminQuotes, AdminQuote) |
 | /api/admin/submissions | GET (?id, ?deleted=1, filters), PATCH (status, read, notes, socials, linkedLeadId, restore), DELETE (?ids) | AdminApp, AdminSettings |

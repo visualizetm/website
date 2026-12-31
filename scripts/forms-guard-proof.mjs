@@ -35,8 +35,8 @@ const CUTS = {
     "requests = requests.map(r => { const taskId = `fr${r.id.slice(1)}`.slice(0, 24); tasks.push({ id: taskId, text: requestTaskText(r, business(lead)), note: r.text.slice(0, 300), url: r.files[0] || '', due: today5(), source: 'manual', listName: REQUESTS_LIST }); return { ...r, taskId }; });",
     'requests = requests.map(r => ({ ...r }));']] },
   'task-not-written': { what: "the tasks made but the lead's checklists never written", edits: [[LIB,
-    '(doc) => ({ $set: { checklists: tasks.reduce(add, normalizeChecklists(doc.checklists || [])), updatedAt: new Date(now) } })',
-    '() => ({ $set: { updatedAt: new Date(now) } })']] },
+    '(doc) => ({ $set: { checklists: tasks.reduce(add, normalizeChecklists(doc.checklists || [])), \'portal.lastAnswerAt\': at, updatedAt: new Date(now) } })',
+    '() => ({ $set: { \'portal.lastAnswerAt\': at, updatedAt: new Date(now) } })']] },
   /* Two sends at once, and a list written over what landed in between. */
   'send-twice': { what: 'a form taken once not claimed before a send is written', flag: /sent from two phones at the same moment/, edits: [[LIB, "    if (!mine?.matchedCount) return { ok: false, status: 409, error: 'I already have your answers. Message me to change one.' };\n", '']] },
   'send-lost': { what: 'a send that was never saved keeping the form', flag: /a send whose task never saved is a 503/, edits: [[LIB, '    if (!r.ok) await giveBack();\n', '']] },

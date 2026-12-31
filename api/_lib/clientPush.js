@@ -14,6 +14,7 @@ import { sendClientPush } from './notify.js';
 import { appBase, deviceLeadId } from './clientDevices.js';
 import { leadKey } from './clientSession.js';
 import { clientQuiet } from './plannerPush.js';
+import { NOT_TEST } from './testClient.js';
 
 export const CLIENT_PUSH_GAP_MS = 6 * 60 * 60 * 1000;
 export const PUSH_SEEN_KEPT = 200;
@@ -85,8 +86,8 @@ export async function clientPushTick(db, leadId, { now = Date.now() } = {}) {
 export async function clientPushSweep(db, now = Date.now()) {
   if (clientQuiet(now)) return { checked: 0, sent: 0 };
   const col = db.collection('call_leads');
-  const homes = await col.find({ deleted: { $ne: true }, 'portal.pushDevices': { $gt: 0 } }).project({ _id: 1 }).limit(500).toArray();
-  const linked = homes.length ? await col.find({ deleted: { $ne: true }, 'portal.homeId': { $in: homes.map(l => String(l._id)) }, 'portal.shown': true }).project({ _id: 1 }).limit(500).toArray() : [];
+  const homes = await col.find({ ...NOT_TEST, deleted: { $ne: true }, 'portal.pushDevices': { $gt: 0 } }).project({ _id: 1 }).limit(500).toArray();
+  const linked = homes.length ? await col.find({ ...NOT_TEST, deleted: { $ne: true }, 'portal.homeId': { $in: homes.map(l => String(l._id)) }, 'portal.shown': true }).project({ _id: 1 }).limit(500).toArray() : [];
   const had = new Set(homes.map(l => String(l._id)));
   const leads = [...homes, ...linked.filter(l => !had.has(String(l._id)))];
   let sent = 0;

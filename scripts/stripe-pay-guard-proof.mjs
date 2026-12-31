@@ -10,8 +10,8 @@ const SE = '_routes/send-email.js';
 const CUTS = {
   'link-made': [[ST, "  if (!price.ok || !price.body?.id) return null;\n", ""], [ST, "  if (!link.ok || !link.body?.url) return null;\n  return { url: String(link.body.url).slice(0, 400), id: String(link.body.id || '').slice(0, 80) };", "  return { url: String(link.body?.url || 'https://buy.stripe.com/none').slice(0, 400), id: String(link.body?.id || '').slice(0, 80) };"]],
   'link-metadata': [[ST, "metadata: { invoiceId: String(invoiceId).slice(0, 40), leadId: String(leadId || '').slice(0, 40), projectId: String(projectId || '').slice(0, 40) }", "metadata: {}"]],
-  'link-keep': [[ST, "  if (!invoice || invoice.payUrl) return invoice;", "  if (!invoice) return invoice;"]],
-  'link-stored': [[SE, "      invoice = await attachPaymentLink(invoice, { leadId: String(lead._id), projectId: project ? String(project._id) : '' });\n", ""]],
+  'link-keep': [[ST, "  if (!invoice || invoice.payUrl || test) return invoice;", "  if (!invoice || test) return invoice;"]],
+  'link-stored': [[SE, "      invoice = await attachPaymentLink(invoice, { leadId: String(lead._id), projectId: project ? String(project._id) : '', test: isTest(lead) });\n", ""]],
   'link-match': [[ST, "  if (row.paymentLinkId) for (const p of mine) { const item = invoicesOf(p).find(s => open(s) && s.paymentLinkId === row.paymentLinkId); if (item) { pick = { p, item }; break; } }\n", ""]],
   'amount-match': [[ST, "  if (!pick) for (const p of mine) { const item = invoicesOf(p).find(s => open(s) && Math.abs(Number(s.amount) - row.amount) < 0.01 && String(s.dueAt) <= today); if (item) { pick = { p, item }; break; } }\n", ""]],
   'fallback-oldest': [[ST, "    if (sent[0]) pick = { ...sent[0], mismatch: `Paid $${row.amount} against $${Number(sent[0].item.amount) || 0} (${row.id})` };", "    if (sent[0] && false) pick = { ...sent[0], mismatch: `Paid $${row.amount} against $${Number(sent[0].item.amount) || 0} (${row.id})` };"]],

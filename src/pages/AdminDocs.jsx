@@ -11,6 +11,7 @@ import { useTopBar } from '../shell/ShellContext';
 import { DOC_TYPES, docPlainText } from '../shared/docBlocks';
 import { docsOf, groupByType, groupByClient, matchDoc, typeLabel, fetchDoc, contractStatus, needsSigning, editedLabel, CONTRACT_PILL } from '../lib/docs';
 import { COPY } from '../shared/copy';
+import { isTest } from '../lib/testClient';
 
 /* All docs (docs job, milestone 5), two doors into one screen:
  *   /clients/:id/docs   one client's docs, grouped by type, a focused screen (Back, the title, New doc)
@@ -85,11 +86,11 @@ export default function AdminDocs({ lead = null, forClient = false, leads = [], 
     const clientName = lead ? '' : (byLead.get(String(d.leadId))?.business || 'Client');
     if (pane) {
       const st = CONTRACT_PILL[contractStatus(d, lead || byLead.get(String(d.leadId)))]; const title = d.title || 'Untitled';
-      return <PaneRow key={d._id} id={String(d._id)} data-doc-id={d._id} name={title} label={`Read ${title}${clientName ? `, ${clientName}` : ''}`} on={isOn(d)} onPick={pick} className={d.pinned ? 'is-pinned' : ''} sub={<>{d.pinned && <><Icon icon="Pin01" size="var(--v-icon-sm)" /><span className="v-sr-only">Pinned. </span></>}{typeLabel(d.type)}, {editedLabel(d, now).toLowerCase()}</>} end={st && <Pill tone={st.tone} label={st.label} size="sm" icon={false} variant="soft" />} menu={<Menu label={`${title} actions`} items={itemsFor(d)} />} />;
+      return <PaneRow key={d._id} id={String(d._id)} data-doc-id={d._id} name={title} label={`Read ${title}${clientName ? `, ${clientName}` : ''}`} on={isOn(d)} onPick={pick} className={d.pinned ? 'is-pinned' : ''} sub={<>{d.pinned && <><Icon icon="Pin01" size="var(--v-icon-sm)" /><span className="v-sr-only">Pinned. </span></>}{isTest(d) && !lead ? `${COPY.testClient.tag}, ` : ''}{typeLabel(d.type)}, {editedLabel(d, now).toLowerCase()}</>} end={st && <Pill tone={st.tone} label={st.label} size="sm" icon={false} variant="soft" />} menu={<Menu label={`${title} actions`} items={itemsFor(d)} />} />;
     }
     return (
       <SwipeRow key={d._id} enabled={phone} right={{ label: d.pinned ? 'Unpin' : 'Pin', icon: 'Pin01', tone: 'primary', onCommit: () => pin(d) }} left={{ label: 'Delete', icon: 'Trash01', tone: 'danger', onCommit: () => del(d) }} onHold={(el) => setHeld({ el, d })}>
-        <ul className="ad-one"><DocRow doc={d} client={clientName} status={contractStatus(d, lead || byLead.get(String(d.leadId)))} now={now} onOpen={docsApi.openDoc} controls={!phone ? <Menu label={`${d.title || 'Untitled'} actions`} items={itemsFor(d)} /> : undefined} /></ul>
+        <ul className="ad-one"><DocRow doc={d} client={clientName} test={!lead} status={contractStatus(d, lead || byLead.get(String(d.leadId)))} now={now} onOpen={docsApi.openDoc} controls={!phone ? <Menu label={`${d.title || 'Untitled'} actions`} items={itemsFor(d)} /> : undefined} /></ul>
       </SwipeRow>
     );
   };

@@ -46,12 +46,14 @@ export const clientSubs = async (db, leadId) => {
 const nothing = (code) => ({ attempted: 0, delivered: 0, removed: 0, errors: [code] });
 
 // Send a web push to every one of Rob's devices; prune subscriptions that are gone. Answers the counts.
-// message: { title, body, url, tag (a repeat with the same tag replaces the banner), kind: 'reminder' | 'digest' | 'event' (default), category }. opts.now: the instant quiet hours are judged at (the cron's clock).
+// message: { title, body, url, tag (a repeat with the same tag replaces the banner), kind: 'reminder' | 'digest' | 'event' (default), category, test }.
+// test: the push is about the test client (every call about one lead passes `test: lead.isTest === true`), so its title says "Test:" first. Said here and nowhere else.
+// opts.now: the instant quiet hours are judged at (the cron's clock).
 export async function sendPush(db, message, opts = {}) {
   const skipped = await pushSkipReason(db, message.category, opts.now);
   if (skipped) return { attempted: 0, delivered: 0, removed: 0, errors: [], skipped };
   if (!initVapid()) return nothing(vapidProblem || 'no-vapid');
-  const res = await sendTo(db, await ownerSubs(db), message);
+  const res = await sendTo(db, await ownerSubs(db), message.test === true ? { ...message, title: `Test: ${message.title}` } : message);
   if (res.removed) await flagIfNoDevices(db);
   return res;
 }

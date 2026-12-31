@@ -13,7 +13,7 @@ import { websiteDead } from './score.js';
 
 export const CALLER_STAGES = ['triage', 'lead', 'nurture'];
 /** Is this lead on Billy's side of the line? */
-export const callerMay = (lead) => !!lead && typeof lead === 'object' && lead.deleted !== true && CALLER_STAGES.includes(normalizeStage(lead));
+export const callerMay = (lead) => !!lead && typeof lead === 'object' && lead.deleted !== true && lead.isTest !== true && CALLER_STAGES.includes(normalizeStage(lead));
 
 export const CALLER_LEAD_KEYS = ['id', 'business', 'type', 'city', 'phone', 'owner', 'score', 'rating', 'reviews', 'website', 'instagram', 'hours', 'stage', 'found', 'script', 'intel', 'objections', 'listId', 'callbackAt', 'callStatus', 'callLog', 'note', 'triageSnoozedAt'];
 

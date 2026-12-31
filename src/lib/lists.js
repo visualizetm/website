@@ -4,6 +4,7 @@
  * write as the call log. api/_lib/lists.js mirrors callbacksDueIds. */
 import { normalizeStage } from '../shared/semantics.js';
 import { dayKey } from '../shared/dates.js';
+import { isTest } from './testClient.js';
 
 export const CALLBACKS_DUE_NAME = 'Callbacks due';
 export const MAX_LIST_LEADS = 500;
@@ -26,7 +27,7 @@ export const onAnyOpenList = (lists) => new Set(openLists(lists).flatMap(l => (l
 export function callbacksDueIds(leads, now = Date.now()) {
   const today = dayKey(new Date(now));
   return (leads || [])
-    .filter(l => !l.deleted && !(l.portal && l.portal.homeId) && normalizeStage(l) === 'lead' && l.callStatus === 'callback' && l.callbackAt) // a linked business is never dialled (portal fixes, M2)
+    .filter(l => !l.deleted && !isTest(l) && !(l.portal && l.portal.homeId) && normalizeStage(l) === 'lead' && l.callStatus === 'callback' && l.callbackAt) // a linked business is never dialled (portal fixes, M2)
     .map(l => ({ id: String(l._id), at: new Date(l.callbackAt).getTime() || 0 }))
     .filter(x => x.at && dayKey(new Date(x.at)) <= today)
     .sort((a, b) => a.at - b.at)

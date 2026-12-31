@@ -3,6 +3,7 @@ import { sanitizeForm, formFromTemplate, formTemplateOf, FORM_TEMPLATES, answere
 import { idOf, formView, setRequestStatus, firstNameOf, ensureFormIndexes, formSenders, tellClient, placedFormIds, formOpenToClient } from '../_lib/forms.js';
 import { CLIENT_APP_BASE } from '../_lib/portalModules.js';
 import { adminForm, shareOp, shareView } from '../_lib/formShare.js';
+import { testStamp } from '../_lib/testClient.js';
 
 /* Custom forms, Rob's side (custom forms job; docs/FORMS-CONTRACT.md). Admin only (route() guards it).
  *
@@ -176,7 +177,7 @@ export async function handler(req, res) {
     if (!lead) return res.status(404).json({ error: 'not found' });
     const at = isoNow();
     const base = sanitizeForm({ kind: 'ask', title: question.slice(0, 80), intro: '', mode: 'collect', usesRound: false, allowRepeat: false, fields: [{ id: 'a1', type: 'long', label: question.slice(0, FORM_CAPS.label), required: false }] });
-    const doc = { leadId: String(lead._id), projectId: '', templateId: '', ...base, status: 'sent', sentAt: at, sentVia: 'app', createdAt: at, updatedAt: at, deleted: false };
+    const doc = { leadId: String(lead._id), projectId: '', templateId: '', ...base, status: 'sent', sentAt: at, sentVia: 'app', ...await testStamp(db, lead._id), createdAt: at, updatedAt: at, deleted: false };
     const ins = await forms.insertOne(doc);
     const id = String(ins.insertedId);
     try { await tellClient(db, lead._id, `/forms/${encodeURIComponent(id)}`, { title: 'Rob asked you something', body: 'Open the app to answer it.' }); } catch { /* the ask is stored; her Home shows it */ }
@@ -190,7 +191,7 @@ export async function handler(req, res) {
     if (b.templateId && !formTemplateOf(String(b.templateId))) return res.status(400).json({ error: 'unknown template' });
     const base = formFromTemplate(b.templateId ? String(b.templateId) : '');
     const at = isoNow();
-    const doc = { leadId: String(lead._id), projectId: String(b.projectId || '').replace(/[^A-Za-z0-9]/g, '').slice(0, 24), templateId: b.templateId ? String(b.templateId) : '', ...base, status: 'draft', sentAt: '', sentVia: '', createdAt: at, updatedAt: at, deleted: false };
+    const doc = { leadId: String(lead._id), projectId: String(b.projectId || '').replace(/[^A-Za-z0-9]/g, '').slice(0, 24), templateId: b.templateId ? String(b.templateId) : '', ...base, status: 'draft', sentAt: '', sentVia: '', ...await testStamp(db, lead._id), createdAt: at, updatedAt: at, deleted: false };
     const ins = await forms.insertOne(doc);
     return res.status(200).json({ form: { ...doc, _id: ins.insertedId, id: String(ins.insertedId) } });
   }

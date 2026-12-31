@@ -13,6 +13,7 @@ import { LEAD_RULES, PROJECT_RULES, dueRules, RULE_IDS } from '../_lib/rules.js'
 import { zoneDayKey, keyAddMonths, ZONE } from '../_lib/zone.js';
 import { sendPush } from '../_lib/notify.js';
 import { invoicesOf, newInvoice, hasMonthLine, monthLineLabel, addMonthsKey } from '../_lib/invoices.js';
+import { NOT_TEST } from '../_lib/testClient.js';
 
 /* Vercel cron, once a day at 06:00 UTC (vercel.json). CRON_SECRET guarded.
  *  1. Retainers: roll retainer.nextBillAt forward once a bill date passes,
@@ -56,7 +57,7 @@ export async function handler(req, res) {
   let rolled = 0; let cancelled = 0; let extended = 0;
 
   // 1. Retainers.
-  const clients = await leads.find({ deleted: { $ne: true }, 'retainer.status': { $in: ['active', 'ending', 'paused'] } }).toArray();
+  const clients = await leads.find({ ...NOT_TEST, deleted: { $ne: true }, 'retainer.status': { $in: ['active', 'ending', 'paused'] } }).toArray();
   for (const l of clients) {
     const r = l.retainer;
     if (r.status === 'ending' && r.cancelAt && new Date(r.cancelAt).getTime() <= Date.now()) {
@@ -93,7 +94,7 @@ export async function handler(req, res) {
      heal is counted on the record (stageHeals, additive) and listed in the
      health document so the notifications drawer can name it; a record
      healed more than twice means something upstream is still wiping it. */
-  const wiped = await leads.find({ deleted: { $ne: true }, stage: { $nin: STAGE_IDS } })
+  const wiped = await leads.find({ ...NOT_TEST, deleted: { $ne: true }, stage: { $nin: STAGE_IDS } })
     .project({ business: 1, stage: 1, clientSince: 1, bookedOutcome: 1, showcase: 1, purchases: 1, planner: 1, reviews: 1, stageHeals: 1, updatedAt: 1 }).toArray();
   const projectCounts = new Map();
   if (wiped.length) {
@@ -115,7 +116,7 @@ export async function handler(req, res) {
   }
   /* 1b2. A business linked under a client's account is a client (portal fixes, M2): portal.homeId pointing at a client or won
      record that lists it makes it one, named in the drawer like any heal. Nothing without portal.homeId is touched. */
-  const linkedRows = await leads.find({ deleted: { $ne: true }, 'portal.homeId': { $exists: true, $nin: ['', null] }, stage: { $nin: ['client', 'won'] } })
+  const linkedRows = await leads.find({ ...NOT_TEST, deleted: { $ne: true }, 'portal.homeId': { $exists: true, $nin: ['', null] }, stage: { $nin: ['client', 'won'] } })
     .project({ business: 1, stage: 1, clientSince: 1, clientStatus: 1, stageHeals: 1, portal: 1 }).toArray();
   if (linkedRows.length) {
     const homeOids = [...new Set(linkedRows.map(l => String(l.portal.homeId)))].map(x => { try { return new ObjectId(x); } catch { return null; } }).filter(Boolean);
@@ -132,7 +133,7 @@ export async function handler(req, res) {
   /* 1c. A client without clientSince should not exist (every path that makes
      a client stamps it now); records from before that rule get the earliest
      of their first purchase, first project, or updatedAt. */
-  const unstamped = await leads.find({ deleted: { $ne: true }, stage: { $in: ['client', 'won'] }, $or: [{ clientSince: { $exists: false } }, { clientSince: '' }, { clientSince: null }] })
+  const unstamped = await leads.find({ ...NOT_TEST, deleted: { $ne: true }, stage: { $in: ['client', 'won'] }, $or: [{ clientSince: { $exists: false } }, { clientSince: '' }, { clientSince: null }] })
     .project({ purchases: 1, updatedAt: 1 }).toArray();
   let stamped = 0;
   for (const l of unstamped) {
@@ -145,14 +146,14 @@ export async function handler(req, res) {
      the server mirror of the rules (api/_lib/nextAction.js). A manual
      action (auto false) and a done one for the same due are kept. */
   let nextActions = 0;
-  const liveSets = await db.collection('concept_sets').find({ deleted: { $ne: true }, archived: { $ne: true } }).project({ leadId: 1 }).toArray();
+  const liveSets = await db.collection('concept_sets').find({ ...NOT_TEST, deleted: { $ne: true }, archived: { $ne: true } }).project({ leadId: 1 }).toArray();
 
   /* 1d0. The deal (CRM revamp, step 5), before the next action reads it: a
      booked record an hour past its meeting becomes a deal, Concepts ticks
      when a set exists, Call done when a linked Calendly call is past, and
      stalledSince is set after seven quiet days or cleared by a move. */
   let dealsMoved = 0;
-  const inPlay = await leads.find({ deleted: { $ne: true }, $or: [{ stage: 'booked' }, { stage: 'deal' }] }).project({ stage: 1, callStatus: 1, meeting: 1, deal: 1, calendlyEventUri: 1, updatedAt: 1 }).toArray();
+  const inPlay = await leads.find({ ...NOT_TEST, deleted: { $ne: true }, $or: [{ stage: 'booked' }, { stage: 'deal' }] }).project({ stage: 1, callStatus: 1, meeting: 1, deal: 1, calendlyEventUri: 1, updatedAt: 1 }).toArray();
   for (const l of inPlay) {
     const auto = dealAutoPatch(l, { sets: liveSets }, Date.now());
     if (!auto) continue;
@@ -160,7 +161,7 @@ export async function handler(req, res) {
   }
   /* 1d1. Plan invoices: on a plan project's bill day the next month is drafted as "Month N of M" when no line exists for it. */
   let drafted = 0;
-  const planProjects = await projects.find({ archived: { $ne: true }, 'plan.months': { $gte: 1 } }).project({ leadId: 1, plan: 1, invoices: 1, schedule: 1, createdAt: 1 }).toArray();
+  const planProjects = await projects.find({ ...NOT_TEST, archived: { $ne: true }, 'plan.months': { $gte: 1 } }).project({ leadId: 1, plan: 1, invoices: 1, schedule: 1, createdAt: 1 }).toArray();
   for (const p of planProjects) {
     const lines = invoicesOf(p); const months = lines.filter(s => !s.extra);
     const first = months[0]; if (!first?.dueAt) continue;
@@ -180,7 +181,7 @@ export async function handler(req, res) {
      is counted in health.crons.daily.rules. They run before the next
      action recompute so a rule that moved a record is read by it. */
   const ruleCounts = Object.fromEntries(RULE_IDS.map(id => [id, 0]));
-  const ruleLeads = await leads.find({ deleted: { $ne: true }, $or: [{ stage: { $in: ['lead', 'booked', 'deal'] } }, { stage: { $exists: false } }, { stage: '' }] }).toArray();
+  const ruleLeads = await leads.find({ ...NOT_TEST, deleted: { $ne: true }, $or: [{ stage: { $in: ['lead', 'booked', 'deal'] } }, { stage: { $exists: false } }, { stage: '' }] }).toArray();
   const listsCol = db.collection('lists');
   for (const l of ruleLeads) {
     const fired = dueRules(LEAD_RULES, l, {}, Date.now());
@@ -190,11 +191,11 @@ export async function handler(req, res) {
     set.cronRules = keys;
     await leads.updateOne({ _id: l._id }, { $set: set });
   }
-  const ruleProjects = await projects.find({ archived: { $ne: true } }).toArray();
+  const ruleProjects = await projects.find({ ...NOT_TEST, archived: { $ne: true } }).toArray();
   const ruleLeadIds = [...new Set(ruleProjects.map(p => String(p.leadId)))];
   const ruleOwners = ruleLeadIds.length ? await leads.find({ _id: { $in: ruleLeadIds.filter(ObjectId.isValid).map(id => new ObjectId(id)) } }).project({ retainer: 1, planner: 1 }).toArray() : [];
   const ownerOf = (p) => ruleOwners.find(o => String(o._id) === String(p.leadId)) || null;
-  const rulePosts = ruleProjects.some(p => p.kind === 'retainer') ? await db.collection('posts').find({ deleted: { $ne: true }, archived: { $ne: true }, status: { $in: ['approved', 'posted'] } }).project({ leadId: 1, month: 1, status: 1 }).toArray() : [];
+  const rulePosts = ruleProjects.some(p => p.kind === 'retainer') ? await db.collection('posts').find({ ...NOT_TEST, deleted: { $ne: true }, archived: { $ne: true }, status: { $in: ['approved', 'posted'] } }).project({ leadId: 1, month: 1, status: 1 }).toArray() : [];
   for (const p of ruleProjects) {
     const fired = dueRules(PROJECT_RULES, p, { lead: ownerOf(p), posts: rulePosts }, Date.now());
     if (!fired.length) continue;
@@ -205,8 +206,8 @@ export async function handler(req, res) {
   }
   const rules = RULE_IDS.map(id => ({ name: id, count: ruleCounts[id] }));
 
-  const liveLeads = await leads.find({ deleted: { $ne: true } }).project({ business: 1, stage: 1, callStatus: 1, callbackAt: 1, meeting: 1, bookedOutcome: 1, reviews: 1, nextAction: 1, deal: 1, calendlyEventUri: 1, checklists: 1 }).toArray();
-  const liveProjects = await projects.find({ archived: { $ne: true } }).project({ leadId: 1, stage: 1, schedule: 1, invoices: 1, delivery: 1, releasedAt: 1, deliveredAt: 1, revisions: 1, addonIds: 1, updatedAt: 1, archived: 1, nextAction: 1, checklists: 1 }).toArray();
+  const liveLeads = await leads.find({ ...NOT_TEST, deleted: { $ne: true } }).project({ business: 1, stage: 1, callStatus: 1, callbackAt: 1, meeting: 1, bookedOutcome: 1, reviews: 1, nextAction: 1, deal: 1, calendlyEventUri: 1, checklists: 1 }).toArray();
+  const liveProjects = await projects.find({ ...NOT_TEST, archived: { $ne: true } }).project({ leadId: 1, stage: 1, schedule: 1, invoices: 1, delivery: 1, releasedAt: 1, deliveredAt: 1, revisions: 1, addonIds: 1, updatedAt: 1, archived: 1, nextAction: 1, checklists: 1 }).toArray();
   const ctx = { projects: liveProjects, sets: liveSets };
   for (const l of liveLeads) {
     const next = resolveNextAction(l, nextActionFor(l, ctx, Date.now()));
@@ -227,7 +228,7 @@ export async function handler(req, res) {
      goes back to triage to be sorted again, the parking is cleared, and
      the notes say where it came from. */
   let resurfaced = 0;
-  const parked = await leads.find({ deleted: { $ne: true }, stage: 'nurture', 'nurture.until': { $lte: today } }).project({ nurture: 1, notes: 1 }).toArray();
+  const parked = await leads.find({ ...NOT_TEST, deleted: { $ne: true }, stage: 'nurture', 'nurture.until': { $lte: today } }).project({ nurture: 1, notes: 1 }).toArray();
   for (const l of parked) {
     const reason = String(l.nurture?.reason || '').trim();
     const line = `Back from nurture${reason ? ` (${reason})` : ''}`;
@@ -239,7 +240,7 @@ export async function handler(req, res) {
      the one set of rules in api/_lib/score.js, so the pile in Triage sorts
      on what the scan found overnight. */
   let scored = 0;
-  const scoreRows = await leads.find({ deleted: { $ne: true } }).project({ phone: 1, socials: 1, intel: 1, industry: 1, stage: 1, score: 1, portal: 1 }).toArray();
+  const scoreRows = await leads.find({ ...NOT_TEST, deleted: { $ne: true } }).project({ phone: 1, socials: 1, intel: 1, industry: 1, stage: 1, score: 1, portal: 1 }).toArray();
   const briefs = await db.collection('submissions').find({ deleted: { $ne: true }, type: { $in: ['start', 'contact'] }, linkedLeadId: { $exists: true, $ne: '' } }).project({ type: 1, linkedLeadId: 1 }).toArray();
   const scoreCtx = { topIndustries: topClientIndustries(scoreRows), briefed: briefedLeadIds(briefs) };
   for (const l of scoreRows) {
@@ -251,14 +252,14 @@ export async function handler(req, res) {
 
   // 2. Health.
   const since24 = new Date(Date.now() - 24 * 3600e3); const since7 = new Date(Date.now() - 7 * 864e5);
-  const scanned = await leads.find({ deleted: { $ne: true }, 'enrichment.lastScanAt': { $exists: true, $ne: '' } }).project({ enrichment: 1, descriptor: 1, industry: 1, phone: 1, email: 1, socials: 1, intel: 1 }).toArray();
+  const scanned = await leads.find({ ...NOT_TEST, deleted: { $ne: true }, 'enrichment.lastScanAt': { $exists: true, $ne: '' } }).project({ enrichment: 1, descriptor: 1, industry: 1, phone: 1, email: 1, socials: 1, intel: 1 }).toArray();
   const lastScan = scanned.reduce((m, l) => { const t = new Date(l.enrichment.lastScanAt).getTime(); return t > m ? t : m; }, 0);
   const scanned24 = scanned.filter(l => new Date(l.enrichment.lastScanAt) >= since24);
   const fields24 = scanned24.reduce((n, l) => n + ['descriptor', 'industry', 'phone', 'email', 'socials', 'intel'].filter(k => l[k] && (typeof l[k] !== 'object' || Object.values(l[k]).some(Boolean))).length, 0);
   const [lastInsert, inserted24, inserted7] = await Promise.all([
-    leads.find({ sourceId: { $exists: true, $ne: '' } }).sort({ createdAt: -1 }).limit(1).project({ createdAt: 1 }).toArray(),
-    leads.countDocuments({ sourceId: { $exists: true, $ne: '' }, createdAt: { $gte: since24 } }),
-    leads.countDocuments({ sourceId: { $exists: true, $ne: '' }, createdAt: { $gte: since7 } }),
+    leads.find({ ...NOT_TEST, sourceId: { $exists: true, $ne: '' } }).sort({ createdAt: -1 }).limit(1).project({ createdAt: 1 }).toArray(),
+    leads.countDocuments({ ...NOT_TEST, sourceId: { $exists: true, $ne: '' }, createdAt: { $gte: since24 } }),
+    leads.countDocuments({ ...NOT_TEST, sourceId: { $exists: true, $ne: '' }, createdAt: { $gte: since7 } }),
   ]);
   const prev = (await settings.findOne({ _id: 'health' })) || {};
   const stripe = await stripeHealth(db);

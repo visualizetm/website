@@ -41,9 +41,9 @@ const HOUR = 60 * 60 * 1000;
 const TRIES_PER_HOUR = 20;
 const CODE_TURNS = 8; // more than a lock needs: every turn lost is a try somebody else had counted
 const tokenStr = (v) => { const t = String(v ?? '').trim(); return /^[A-Za-z0-9_-]{16,64}$/.test(t) ? t : ''; };
-const PROJECTION = { business: 1, askFor: 1, phone: 1, email: 1, 'showcase.displayName': 1, 'portal.token': 1, 'portal.code': 1, 'portal.homeId': 1, 'planner.token': 1, 'planner.enabled': 1 };
+const PROJECTION = { business: 1, isTest: 1, askFor: 1, phone: 1, email: 1, 'showcase.displayName': 1, 'portal.token': 1, 'portal.code': 1, 'portal.homeId': 1, 'planner.token': 1, 'planner.enabled': 1 };
 /* The phone and email lookup reads whole top level fields, so the shape is the same under every driver. */
-const LOOKUP_PROJECTION = { business: 1, askFor: 1, phone: 1, email: 1, showcase: 1, portal: 1, planner: 1 };
+const LOOKUP_PROJECTION = { isTest: 1, business: 1, askFor: 1, phone: 1, email: 1, showcase: 1, portal: 1, planner: 1 };
 const notFound = (res) => res.status(404).json({ error: 'not found' });
 const noMatch = (res) => res.status(401).json({ error: 'did not match' });
 const notOpen = (res) => res.status(404).json({ error: NOT_OPEN });
@@ -203,7 +203,7 @@ export async function handler(req, res) {
         try {
           const base = adminOrigin();
           const name = String(lead.showcase?.displayName || lead.business || 'A client').slice(0, 120);
-          await sendPush(db, { title: `${name}: their code is locked`, body: '10 wrong tries in a row. Reset the code from their record when they ask.', url: `${base}/clients/${encodeURIComponent(String(lead._id))}`, category: 'client', tag: `client-code-locked-${String(lead._id)}` });
+          await sendPush(db, { title: `${name}: their code is locked`, body: '10 wrong tries in a row. Reset the code from their record when they ask.', url: `${base}/clients/${encodeURIComponent(String(lead._id))}`, category: 'client', test: lead.isTest === true, tag: `client-code-locked-${String(lead._id)}` });
         } catch { /* the lock holds; the push is a convenience */ }
       }
       return viaToken && (hard || soft) ? lockedAnswer(res, hard ? { hard: true, minutes: 0 } : { hard: false, minutes: Math.round(SOFT_LOCK_MS / 60000) }) : noMatch(res);

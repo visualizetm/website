@@ -24,6 +24,7 @@ import { templateOf } from './templates.js';
 import { readEmailSettings, automationModeOf } from './settings.js';
 import { isMarketing } from './send.js';
 import { draftEmail } from './drafts.js';
+import { NOT_TEST } from '../testClient.js';
 
 const DAY_MS = 864e5;
 const stageOf = (r) => r.stage || (r.callStatus === 'booked' ? 'booked' : '');
@@ -40,8 +41,8 @@ export async function runEmailRules(db, now = Date.now()) {
   const out = emptyRun();
   if (!live.length) return out;
   const todayKey = zoneDayKey(now);
-  const leads = await db.collection('call_leads').find({ deleted: { $ne: true }, stage: { $nin: ['declined', 'lost'] } }).toArray();
-  const projects = live.some(x => x.rule.scope === 'project') ? await db.collection('projects').find({ archived: { $ne: true } }).toArray() : [];
+  const leads = await db.collection('call_leads').find({ ...NOT_TEST, deleted: { $ne: true }, stage: { $nin: ['declined', 'lost'] } }).toArray();
+  const projects = live.some(x => x.rule.scope === 'project') ? await db.collection('projects').find({ ...NOT_TEST, archived: { $ne: true } }).toArray() : [];
   const logRows = await db.collection('email_log').find({ status: { $in: ['sent', 'test', 'queued'] }, toSelf: { $ne: true } }).project({ recordId: 1, templateId: 1, invoiceId: 1, status: 1, sentAt: 1, createdAt: 1, toSelf: 1 }).toArray();
   const byRecord = new Map();
   for (const e of logRows) { const k = String(e.recordId); if (!byRecord.has(k)) byRecord.set(k, []); byRecord.get(k).push(e); }

@@ -4,6 +4,7 @@ import { getDb } from '../_lib/mongo.js';
 import { tickCheckpoint } from '../_lib/deal-tick.js';
 import { safeUrl } from '../_lib/url.js';
 import { CONCEPT_SET_STATUS_IDS, CONCEPT_ITEM_KIND_IDS, CONCEPT_FEEDBACK_ACTION_IDS } from '../_semantics.js';
+import { testStamp, testMoved } from '../_lib/testClient.js';
 
 /* Concept sets: one document per presentation Rob sends a client
  * (docs/CONCEPTS-AUDIT.md). A set belongs to a lead at any stage, holds
@@ -120,7 +121,7 @@ export async function handler(req, res) {
     const now = new Date();
     const item = {
       title: 'Brand directions', round: 1, intro: '', directions: [], projectId: '', archived: false, approvalMode: 'pick', allowPass: false,
-      ...doc,
+      ...doc, ...await testStamp(db, doc.leadId),
       status: 'draft', feedback: [], approvedDirectionId: '', approvedAt: '', submissions: [], submittedAt: '',
       token: mint(), tokenCreatedAt: now.toISOString(), lastViewedAt: '', sentAt: '',
       createdAt: now, updatedAt: now,
@@ -138,6 +139,7 @@ export async function handler(req, res) {
     const clean = sanitize(set);
     const allowed = {};
     for (const key of Object.keys(clean)) if (key in set && clean[key] !== undefined) allowed[key] = clean[key];
+    if (allowed.leadId !== undefined) Object.assign(allowed, await testMoved(db, allowed.leadId));
     const regenerate = set.regenerate === true;
     if (!Object.keys(allowed).length && !regenerate && set.reopen !== true) return res.status(400).json({ error: 'nothing to update' });
     const before = await col.findOne({ _id, deleted: { $ne: true } }, { projection: { status: 1, sentAt: 1, approvalMode: 1, allowPass: 1, submittedAt: 1, directions: 1 } });

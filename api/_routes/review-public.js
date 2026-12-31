@@ -38,7 +38,7 @@ const tokenStr = (v) => { const t = String(v ?? '').trim(); return /^[A-Za-z0-9_
 const plain = (v, max) => String(v ?? '').replace(/<\/?[a-z!][^>]*>/gi, '').replace(/\s+/g, ' ').trim().slice(0, max);
 const hexOf = (v) => { const m = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(String(v ?? '').trim()); return m ? `#${(m[1].length === 3 ? m[1].split('').map(c => c + c).join('') : m[1]).toLowerCase()}` : ''; };
 const brandHexOf = (lead) => { const b = lead?.brand || {}; for (const c of [b.primary, ...(Array.isArray(b.colors) ? b.colors : [])]) { const h = hexOf(c && typeof c === 'object' ? c.hex : c); if (h) return h; } return ''; };
-const PROJECTION = { 'portal.token': 1, business: 1, askFor: 1, 'showcase.displayName': 1, 'showcase.logoUrl': 1, 'showcase.brand.logo': 1, 'brand.primary': 1, 'brand.colors': 1, 'reviews.visualize': 1, 'reviews.testimonials': 1, checklists: 1 };
+const PROJECTION = { 'portal.token': 1, business: 1, isTest: 1, askFor: 1, 'showcase.displayName': 1, 'showcase.logoUrl': 1, 'showcase.brand.logo': 1, 'brand.primary': 1, 'brand.colors': 1, 'reviews.visualize': 1, 'reviews.testimonials': 1, checklists: 1 };
 const TEXT_MIN = 20;
 const TEXT_MAX = 800;
 const uid = () => Math.random().toString(36).slice(2, 10) + Math.random().toString(36).slice(2, 6);
@@ -116,7 +116,7 @@ export async function submitReview(db, lead, token, b, res) {
   if (!saved.ok) { await rateClear(db, k10); return notSaved(res); }
   try {
     const base = adminOrigin();
-    await sendPush(db, { title: `New review from ${business}`, body: `${rating} stars from ${name}. Approve or hide it on Reviews.`, url: `${base}/reviews?open=${String(lead._id)}`, category: 'client' });
+    await sendPush(db, { title: `New review from ${business}`, body: `${rating} stars from ${name}. Approve or hide it on Reviews.`, url: `${base}/reviews?open=${String(lead._id)}`, category: 'client', test: lead.isTest === true });
   } catch { /* the review is stored; a push failure must not undo that */ }
   return res.status(200).json({ ok: true });
 }

@@ -57,7 +57,7 @@ const GUARDS = [
   { name: 'silenced-retried', what: 'a reminder Settings silenced is treated as a failed push and tried again', test: 'push-prefs-test.mjs',
     edits: [[CRON, "      if (res && res.skipped) { silenced.push(it); outcomes.push(outcome(nowIso, it.key, it.kind, 'skipped', res.skipped)); delete tries[it.key]; continue; }\n", '']] },
   { name: 'call-without-category', what: 'a push call site forgets its category', test: 'push-prefs-test.mjs',
-    edits: [['api/planner.js', ", category: 'client' });", " });"]] },
+    edits: [['api/planner.js', ", category: 'client', test: lead.isTest === true });", ", test: lead.isTest === true });"]] },
   { name: 'sw-tap-swallowed', what: 'a tap that cannot drive any window opens nothing', test: 'sw-test.mjs',
     edits: [['public/sw.js', "    try { await self.clients.openWindow(url); } catch { /* nothing more can be done from here */ }\n", '']] },
   { name: 'sw-tag-dropped', what: 'a repeat of the same reminder stacks instead of replacing the banner', test: 'sw-test.mjs',

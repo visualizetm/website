@@ -1,5 +1,6 @@
 import { getDb } from '../_lib/mongo.js';
 import { computeAnalytics, rangeOf } from '../_lib/analytics.js';
+import { NOT_TEST } from '../_lib/testClient.js';
 
 /* Analytics (the nav revamp, milestone 6): the numbers on the Analytics
  * home, computed on the server from the records already stored, so the
@@ -18,8 +19,8 @@ export async function handler(req, res) {
   const db = await getDb();
   const range = rangeOf(req.query?.range);
   const [leads, projects] = await Promise.all([
-    db.collection('call_leads').find({ deleted: { $ne: true } }).project(LEAD_FIELDS).toArray(),
-    db.collection('projects').find({}).project(PROJECT_FIELDS).toArray(),
+    db.collection('call_leads').find({ ...NOT_TEST, deleted: { $ne: true } }).project(LEAD_FIELDS).toArray(),
+    db.collection('projects').find({ ...NOT_TEST }).project(PROJECT_FIELDS).toArray(),
   ]);
   res.setHeader('Cache-Control', 'private, max-age=60');
   return res.status(200).json(computeAnalytics(leads, projects, { range, now: Date.now() }));
