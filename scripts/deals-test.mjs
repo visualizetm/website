@@ -220,6 +220,25 @@ section('6. against the real handlers');
   ok(lead(DL).nextAction?.kind === 'custom' && /^Email ready: /.test(lead(DL).nextAction?.label || '') && !!lead(DL).nextAction?.taskId && (lead(DL).checklists || []).some(l => l.items.some(it => /^Email ready: Invoice for/.test(it.text))), `a drafted email is the next step, the month's invoice among them (${lead(DL).nextAction?.kind}: ${lead(DL).nextAction?.label})`);
   const pj = _stores.projects.find(p => String(p._id) === PJ);
   ok(r._json.drafted === 1 && pj.invoices.length === 2 && pj.invoices[1].status === 'draft' && pj.invoices[1].label === 'Month 2 of 6' && pj.invoices[1].dueAt === todayKey, `on the bill day the next plan month is drafted (${JSON.stringify(pj.invoices[1])})`);
+  /* Desktop job, Part 3: a retainer with no amount is "Set what they pay": its bill day drafts nothing, rolls nothing and writes no email, until there is one. */
+  {
+    const RL = '507f1f77bcf86cd799439081', RP = '507f1f77bcf86cd799439082';
+    _stores.call_leads.push({ _id: RL, business: 'No Amount Co', stage: 'client', clientSince: '2026-01-01T00:00:00Z', socials: {}, callLog: [], purchases: [], retainer: { projectId: RP, planId: 'site-social', amount: 0, status: 'active', billDay: Number(todayKey.slice(8, 10)), nextBillAt: I.addMonthsKey(todayKey, -1) } });
+    _stores.projects.push({ _id: RP, leadId: RL, name: 'Monthly', kind: 'retainer', stage: 'kickoff', invoices: [{ id: 'r1', label: 'Month 1', amount: 300, dueAt: I.addMonthsKey(todayKey, -1), status: 'paid' }], archived: false });
+    const before = JSON.stringify([lead(RL), _stores.projects.find(p => String(p._id) === RP)]);
+    let q = await call(cronDaily, 'GET', { headers: { authorization: 'Bearer cron-test-secret' } });
+    const after = [lead(RL), _stores.projects.find(p => String(p._id) === RP)];
+    ok(q._status === 200 && after[1].invoices.length === 1 && after[0].retainer.nextBillAt === JSON.parse(before)[0].retainer.nextBillAt && !(after[0].checklists || []).length, `no amount: no month drafted, no day rolled, no email (${after[1].invoices.length} lines)`);
+    lead(RL).retainer.amount = 300;
+    q = await call(cronDaily, 'GET', { headers: { authorization: 'Bearer cron-test-secret' } });
+    ok(_stores.projects.find(p => String(p._id) === RP).invoices.length === 2, 'with an amount the month is drafted as before');
+    _stores.call_leads = _stores.call_leads.filter(l => String(l._id) !== RL); _stores.projects = _stores.projects.filter(p => String(p._id) !== RP);
+    q = await call(callLeads, 'PATCH', { body: { id: B, set: { runsSocial: true, isTest: 'yes' } } });
+    ok(q._status === 200 && lead(B).runsSocial === true && lead(B).isTest === false, 'I run their social is a yes or no, and anything but true is no');
+    q = await call(callLeads, 'PATCH', { body: { id: B, set: { runsSocial: false } } });
+    ok(lead(B).runsSocial === false, 'and off again');
+    delete lead(B).runsSocial; delete lead(B).isTest;
+  }
   lead(DL).checklists = (lead(DL).checklists || []).map(l => ({ ...l, items: (l.items || []).map(it => ({ ...it, done: true, doneAt: new Date().toISOString() })) }));
   const again = await call(cronDaily, 'GET', { headers: { authorization: 'Bearer cron-test-secret' } });
   ok(again._json.drafted === 0 && again._json.dealsMoved === 0, `a second run drafts and moves nothing (drafted ${again._json.drafted}, moved ${again._json.dealsMoved}; B stage ${lead(B).stage}, stall ${lead(B).deal?.stalledSince || '-'}, DL stall ${lead(DL).deal?.stalledSince || '-'})`);

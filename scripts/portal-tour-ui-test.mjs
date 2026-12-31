@@ -89,7 +89,7 @@ const built = (layout) => (st) => { leadIn(st, D.lead).portal.layout = structure
 const leadIn = (st, id) => st.call_leads.find(l => String(l._id) === id);
 const SEVEN = ['code', 'needs', 'task', 'approve', 'idea', 'find', 'message'];
 const CLIENTS = {
-  plain: { as: 'damian', back: '4 more things', steps: SEVEN, pay: 'Pay $200', files: 'Files', money: '/money', filesAt: '/files' },
+  plain: { as: 'damian', back: '5 more things', steps: SEVEN, pay: 'Pay $200', files: 'Files', money: '/money', filesAt: '/files' },
   pages: { as: 'damian', change: built(PAGES), steps: SEVEN, pay: 'Pay $200', files: 'Files', money: '/money', filesAt: '/t/files' },
   handy: { as: 'damian', change: built(HANDY), steps: SEVEN, pay: 'Pay $200', files: 'Downloads', money: '/t/paying', filesAt: '/t/gets' },
   noplanner: { as: 'damian', change: (st) => { leadIn(st, D.lead).planner.enabled = false; }, back: '3 more things', steps: ['code', 'needs', 'task', 'find', 'message'], pay: 'Pay $200', files: 'Files', money: '/money', filesAt: '/files' },

@@ -21,3 +21,16 @@ Every call made without asking, newest last. The job is docs/DESKTOP-PROMPT.md, 
 12. The gzip is `sendJson` in api/_lib/handler.js, used by this one answer. The other lists are small, and Vercel compresses what it caches or serves from its edge, not what counts against a function's 4.5 MB.
 13. The test's records are shaped like the live ones, measured by size and count only (nothing was read): about 8.6 KB each, most of it the call script that nearly nine neighbours in ten share word for word. Records with nothing in common would not fit 1,200 under 2 MB, and are not what the CRM holds.
 14. The live size is a log line on the function ("n records, n KB gzipped"), so it is read from Vercel's logs after Rob opens the CRM, without signing in as him.
+
+## Part 3
+
+15. One client is in one place: monthly first, then a live job, then none. A monthly client with a live job counts under Pay monthly, not under Working on now, so the boxes and the sections always say the same number.
+16. On hold is the client status Paused, the only hold the CRM has. A client on hold has no job right now, so they can go quiet.
+17. Quiet is counted in calendar days, so 30 days is 30 days whatever the hour, the time zone or a clock change between.
+18. A meeting counts once its time has passed and it was not a no show. A call counts when somebody picked up: a no answer, a wrong number or a call with no outcome does not.
+19. A form answer lives in its own collection, which the CRM does not load with the leads. Sending a form now also stamps `portal.lastAnswerAt` on the client in the same write as its task. Answers from before today still show through the tasks and the Responses page, and do not move "last talked".
+20. What they owe is every sent, unpaid invoice, the same rows Invoices calls Unpaid, so the box and that screen never disagree.
+21. "Other amount" is a plan of its own ("Monthly plan"), so the client's Money page can name it. The two new plans carry no number of posts, because none was given.
+22. A client on Site + Social or Site, Social + Ads can ask for a site change from their app, the same as Site Care, because both include it.
+23. With no amount yet the client's Money page says nothing about a plan. It used to fall back to the list price, which would have told them a price Rob never set.
+24. Turning monthly on writes the plan on the client only. It makes no project and no invoice line; the bill day shows on the Calendar. The record's Start a retainer still makes the project with its lines, as before.

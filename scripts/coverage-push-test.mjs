@@ -209,8 +209,11 @@ section('6. the morning digest');
     /* A callback Billy set is his: the digest neither counts it nor names it. */
     { _id: id(), business: 'Billy Digest Co', stage: 'lead', callStatus: 'callback', callLog: [{ at: iso(at(8, 0) - 864e5), outcome: 'callback', by: 'billy' }], callbackAt: iso(at(10, 0)), socials: {} },
   ];
+  /* Desktop job, Part 3: two monthly clients billed today, one with no amount yet ("Set what they pay"): only the other is a bill. */
+  for (const [business, amount] of [['Billed Digest Co', 300], ['Unset Digest Co', 0]]) _stores.call_leads.push({ _id: id(), business, stage: 'client', callStatus: 'booked', callLog: [], socials: {}, retainer: { planId: 'site-social', amount, status: 'active', billDay: 5, nextBillAt: DAY } });
   await runReminders(db, at(8, 31));
   const d = _pushes.find(p => /^Today:/.test(p.title));
+  ok(/Billed Digest Co/.test(d?.body || '') && !_pushes.some(p => /Unset Digest Co/.test(`${p.title} ${p.body || ''}`)), `a bill day with no amount is in no push (${(d?.body || '').slice(0, 120)})`);
   ok(!!d && /2 meetings/.test(d.title) && /1 callback/.test(d.title), `the digest counts both meetings and the picker callback (${d?.title})`);
   ok(!!d && !/Billy Digest Co/.test(`${d.title} ${d.body || ''}`), 'and a callback Billy set is in neither its count nor its names');
   ok(/Deal Digest Co at 2:00 PM/.test(d?.body || '') && /After Digest Co at 4:30 PM/.test(d?.body || '') && /Picker Digest Co/.test(d?.body || ''), 'and names them');

@@ -42,7 +42,7 @@ if (process.env.LEADS_FAULT) {
   if (!src.includes(from)) { console.log(`the fault found nothing to change in ${file}`); process.exit(2); }
   fs.writeFileSync(p, src.replace(from, to));
 }
-process.env.SESSION_SECRET = 'test-secret-not-real'; process.env.ADMIN_PASSWORD = `made-up-${Math.random()}`; delete process.env.VERCEL;
+process.env.SESSION_SECRET = 'test-secret-not-real'; delete process.env.VERCEL;
 const load = (rel) => import(pathToFileURL(path.join(apiDst, rel)).href);
 const { _stores, _reset } = await load('_lib/mongo.js');
 const { route, takesGzip } = await load('_lib/handler.js');

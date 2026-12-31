@@ -31,7 +31,7 @@ export default function RetainerSection({ rec }) {
   const nx = retProject ? nextUnpaid(retProject) : null;
   return (
     <Card className={`cw-retainer${cw.retPulse ? ' v-pulse-won' : ''}`}>
-      <Row gap={2} wrap align="center"><Pill id={ret.status} list={RETAINER_STATUSES} size="sm" /><span className="cw-project-name">{retPlan?.label || ret.planId}</span><span className="dt-opt-n cw-ret-price">{money(ret.amount)}<small>/mo</small></span></Row>
+      <Row gap={2} wrap align="center"><Pill id={ret.status} list={RETAINER_STATUSES} size="sm" /><span className="cw-project-name">{retPlan?.label || ret.planId}</span>{Number(ret.amount) > 0 ? <span className="dt-opt-n cw-ret-price">{money(ret.amount)}<small>/mo</small></span> : <span className="rc-muted">{COPY.clients.setPay}</span>}</Row>
       <Grid minColumnWidth={140} gap={2}>
         <div className="cw-kv"><span className="rc-fact-label">Started</span><span>{fmtDay(ret.startedAt) || fmtDate(ret.startedAt) || 'Unknown'}</span></div>
         <div className="cw-kv"><span className="rc-fact-label">Next bill</span><span>{ret.status === 'paused' ? 'Paused' : fmtDay(ret.nextBillAt) || 'Not set'}</span></div>

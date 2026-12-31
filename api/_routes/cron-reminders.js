@@ -263,7 +263,7 @@ export async function runReminders(db, nowMs = Date.now()) {
       const released = prefs.reviews ? await db.collection('projects').find({ archived: { $ne: true }, releasedAt: { $exists: true, $ne: '' } }).project({ leadId: 1, name: 1, releasedAt: 1 }).toArray() : [];
       for (const l of clients) {
         const r = l.retainer;
-        if (prefs.bills && r && ['active', 'ending'].includes(r.status) && String(r.nextBillAt || '').slice(0, 10) === today) bills.push({ _id: l._id, business: l.business, amount: r.amount });
+        if (prefs.bills && r && Number(r.amount) > 0 && ['active', 'ending'].includes(r.status) && String(r.nextBillAt || '').slice(0, 10) === today) bills.push({ _id: l._id, business: l.business, amount: r.amount });
         if (prefs.reviews && !(l.reviews?.asks || []).length) {
           const rel = released.filter(p => String(p.leadId) === String(l._id)).sort((a, b) => new Date(b.releasedAt) - new Date(a.releasedAt))[0];
           if (rel && nowMs - new Date(rel.releasedAt).getTime() >= REVIEW_ASK_DELAY_MS) reviews.push({ _id: l._id, business: l.business, releasedAt: rel.releasedAt, project: rel.name });

@@ -222,7 +222,7 @@ export function reorderPicks(client, projects, orders) {
  * their Portal list ("Site change: <first 60 characters>", the whole text in the note, the image as the link) and a line in
  * portal.siteChanges (the last ten, written only by the public door). The card shows the last three with the task's state. */
 export const SITE_CHANGE_MAX = 600;
-export const SITE_CHANGE_PLANS = ['site-care', 'growth'];
+export const SITE_CHANGE_PLANS = ['site-care', 'growth', 'site-social', 'site-social-ads'];
 export const SITE_CHANGES_KEPT = 10;
 export const isWebProject = (p) => p?.kind === 'website' || p?.kind === 'web' || p?.kind === 'combined';
 export function siteChangesOf(client) {
@@ -391,8 +391,9 @@ export const PORTAL_MODULES = [
       const active = activeRetainer(client);
       if (active) {
         const { plan, r } = active;
+        if (!(Number(r.amount) > 0)) return null; // no amount yet ("Set what they pay" on my side): nothing to tell them
         const next = dateOf(r.nextBillAt);
-        return { mode: 'active', name: plan.label, priceText: `${money(r.amount || plan.price)} a month`, renews: next ? `Renews ${next}` : `Renews on the ${ordinal(Number(r.billDay) || 1)} each month`, notice: '30 day cancel notice', sms: digits ? `sms:${digits}` : '', mailto: email ? `mailto:${email}` : '' };
+        return { mode: 'active', name: plan.label, priceText: `${money(r.amount)} a month`, renews: next ? `Renews ${next}` : `Renews on the ${ordinal(Number(r.billDay) || 1)} each month`, notice: '30 day cancel notice', sms: digits ? `sms:${digits}` : '', mailto: email ? `mailto:${email}` : '' };
       }
       const paused = pausedRetainer(client);
       if (paused) return { mode: 'paused', name: paused.label };

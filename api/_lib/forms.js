@@ -242,7 +242,7 @@ async function writeSend(db, lead, form, groups, now, at, leadId) {
     tasks.push({ text: `Read ${form.title} answers`.slice(0, 300), due: today5(), source: 'manual', listName: 'Portal' });
   }
   const add = (lists, t) => addTask(lists, lists.find(l => l.name === t.listName)?.id || '', t);
-  const saved = await writeLists(db.collection('call_leads'), lead._id, (doc) => ({ $set: { checklists: tasks.reduce(add, normalizeChecklists(doc.checklists || [])), updatedAt: new Date(now) } }));
+  const saved = await writeLists(db.collection('call_leads'), lead._id, (doc) => ({ $set: { checklists: tasks.reduce(add, normalizeChecklists(doc.checklists || [])), 'portal.lastAnswerAt': at, updatedAt: new Date(now) } }));
   if (!saved.ok) return { ok: false, status: 503, error: NOT_SAVED };
   if (round) {
     const log = [...(Array.isArray(p.revisions?.log) ? p.revisions.log : []), { at, note: `Form: ${form.title}`.slice(0, 600), extra }].slice(-50);

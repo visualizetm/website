@@ -68,6 +68,15 @@ export const RETAINERS = [
   { id: 'growth', label: 'Growth', price: 500, included: ['Everything in Content Kit and Site Care', 'Ad creatives', 'Quarterly strategy call'], monthly: { count: 10, unit: 'creatives', label: '10 creatives a month plus Site Care and Google Business', extras: ['Site Care', 'Google Business'] } },
 ];
 
+/* What Rob sells by the month now, for the "Pays me every month" switch on a client and nothing else: the public site, the quotes and the
+ * price presenter read RETAINERS above. An amount of 0 on a client means "Set what they pay". `other` is any other amount. */
+export const MONTHLY_PLANS = [
+  RETAINERS[0],
+  { id: 'site-social', label: 'Site + Social', price: 300, included: ['Everything in Site Care', 'Their social posts'], monthly: { count: 0, unit: 'posts', label: 'Site Care and their social posts' } },
+  { id: 'site-social-ads', label: 'Site, Social + Ads', price: 600, included: ['Everything in Site Care', 'Their social posts', 'Their ads'], monthly: { count: 0, unit: 'posts', label: 'Site Care, their social posts and their ads' } },
+];
+export const OTHER_PLAN = { id: 'other', label: 'Monthly plan', price: 0, included: [], monthly: { count: 0, unit: 'items', label: 'What we agreed' } };
+
 /* freeWith: package ids that include the add-on at no charge. 'any' = any package. */
 export const ADDONS = [
   { id: 'card-design', label: 'Business card design', price: 30, freeWith: ['any'] },
@@ -97,7 +106,7 @@ export const TURNAROUND_DAYS = { standard: 7, rush: 3 };
 export const printProductOf = (id) => PRINT_PRODUCTS.find(p => p.id === id) || null;
 
 export const packageOf = (id) => PACKAGES.find(p => p.id === id) || null;
-export const retainerOf = (id) => RETAINERS.find(r => r.id === id) || null;
+export const retainerOf = (id) => [...RETAINERS, ...MONTHLY_PLANS, OTHER_PLAN].find(r => r.id === id) || null;
 export const addonOf = (id) => ADDONS.find(a => a.id === id) || null;
 
 /** Default retainer for a package: Site Care for web packages, Content Kit otherwise. */

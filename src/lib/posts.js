@@ -93,7 +93,7 @@ export const monthOf = (date) => String(date || '').slice(0, 7);
  * toward Ad Creatives, and Growth counts both (src/shared/pricing.js names the plans). */
 export const DONE_STATUSES = ['approved', 'posted', 'live', 'finished'];
 export const isDone = (post) => DONE_STATUSES.includes(post?.status);
-export const PLAN_COUNTS = { 'content-kit': ['post'], 'ad-creatives': ['ad'], growth: ['post', 'ad'] };
+export const PLAN_COUNTS = { 'content-kit': ['post'], 'ad-creatives': ['ad'], growth: ['post', 'ad'], 'site-social': ['post'], 'site-social-ads': ['post', 'ad'] };
 export function deliveredFor(posts = [], leadId, month, planId) {
   const kinds = PLAN_COUNTS[planId] || ['post', 'ad'];
   const mine = postsOf(posts, leadId).filter(p => p.month === month && isDone(p));

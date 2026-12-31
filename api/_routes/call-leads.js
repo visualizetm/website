@@ -423,6 +423,9 @@ function sanitize(b) {
       // Prompt 12 additive: the Stripe subscription behind this retainer, and when Stripe reported it cancelled.
       stripeSubscriptionId: str(b.retainer.stripeSubscriptionId, 80), stripeCancelledAt: str(b.retainer.stripeCancelledAt, 40),
     } : b.retainer === null ? null : undefined,
+    /* Desktop job, Part 3: "I run their social", and the one test client (Part 7). Whether they pay by the month is the retainer above and nothing else. */
+    runsSocial: b.runsSocial !== undefined ? b.runsSocial === true : undefined,
+    isTest: b.isTest !== undefined ? b.isTest === true : undefined,
     clientStatus: b.clientStatus !== undefined ? (CLIENT_STATUS_IDS.includes(b.clientStatus) ? b.clientStatus : '') : undefined,
     /* Client portal (prompt 1): what the CRM may set. The token, the counts and the stamps are resolved in the PATCH handler below;
      * the PIN arrives as digits here and is stored as a hash there; documents are capped, every url through safeUrl. */
@@ -744,7 +747,7 @@ export async function handler(req, res) {
         pushDevices: Number(had.pushDevices) || 0, pushAt: had.pushAt || '', pushSeen: Array.isArray(had.pushSeen) ? had.pushSeen : [], lastClientPushAt: had.lastClientPushAt || '', // the client's devices and what they were pushed: the public door and clientPush.js write these
         ...(had.code && typeof had.code === 'object' ? { code: had.code } : {}), // the client's own code (client app job): written only by the code door and Reset code, never by a request
         /* The portal builder: written only by its own op (action: 'portal'), never by this merge; carried forward so a portal save here keeps them. */
-        ...Object.fromEntries(['layout', 'look', 'main', 'businesses', 'homeId', 'shown', 'tour'].filter(k => had[k] !== undefined).map(k => [k, had[k]])),
+        ...Object.fromEntries(['layout', 'look', 'main', 'businesses', 'homeId', 'shown', 'tour', 'lastAnswerAt'].filter(k => had[k] !== undefined).map(k => [k, had[k]])),
       };
       if (asked.template && PORTAL_TEMPLATES[asked.template]) allowed.portal.modules = { ...PORTAL_TEMPLATES[asked.template], ...(asked.modules || {}) };
     }

@@ -202,6 +202,13 @@ export async function runPortal(apiSrc = path.join(repoRoot, 'api')) {
   rm = await pub('GET', { token: tR }); ret = card(rm, 'retainer');
   ok(ret?.mode === 'active' && ret?.name === 'Site Care' && ret?.priceText === '$100 a month' && ret?.renews === 'Renews 2026-11-15' && ret?.notice === '30 day cancel notice' && ret?.sms === 'sms:5550100' && !ret?.url, `an active retainer: plan, price, renewal, notice, Message Rob (${JSON.stringify(ret)})`, 'retainer-active');
   ok(!JSON.stringify(ret).includes('sub_123'), 'the Stripe subscription id never leaves', 'card-fields');
+  lead().retainer.amount = 0;
+  rm = await pub('GET', { token: tR });
+  ok(!card(rm, 'retainer'), 'no amount yet ("Set what they pay"): nothing is said to them, never the list price', 'retainer-unset');
+  lead().retainer.planId = 'site-social'; lead().retainer.amount = 300;
+  rm = await pub('GET', { token: tR }); ret = card(rm, 'retainer');
+  ok(ret?.name === 'Site + Social' && ret?.priceText === '$300 a month', `a plan from the monthly picker reads by its name (${ret?.name}, ${ret?.priceText})`, 'retainer-active');
+  lead().retainer.planId = 'site-care'; lead().retainer.amount = 100;
   lead().retainer.status = 'paused';
   rm = await pub('GET', { token: tR }); ret = card(rm, 'retainer');
   ok(ret?.mode === 'paused' && ret?.name === 'Site Care' && Object.keys(ret).sort().join(',') === 'id,mode,name,sensitive,title', `a paused retainer says so with its name and nothing to buy (${JSON.stringify(ret)})`, 'retainer-paused');

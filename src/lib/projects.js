@@ -172,12 +172,13 @@ export const deliveryStepsAtDelivery = (now = Date.now()) => ({ driveShared: { d
 
 /* ── Retainers ──────────────────────────────────────────────────── */
 export const retainerMonthly = (planId) => retainerOf(planId)?.monthly || { count: 0, unit: 'items', label: '' };
+/** Pays Rob every month: this and nothing else, never a second flag. */
 export const isOnRetainer = (lead) => ['active', 'ending'].includes(lead?.retainer?.status);
 export const cancelAtFor = (now = Date.now()) => new Date(now + CANCEL_NOTICE_DAYS * DAY).toISOString();
 /** Upcoming bill dates for a retainer: the next bill and `count` monthly ones after it. */
 export function retainerBills(lead, count = 3, now = Date.now()) {
   const r = lead?.retainer;
-  if (!r || !isOnRetainer(lead) || !r.nextBillAt) return [];
+  if (!r || !isOnRetainer(lead) || !r.nextBillAt || !(Number(r.amount) > 0)) return []; // amount 0 is "Set what they pay": no bill until there is one
   const out = [];
   for (let i = 0; i < count; i++) {
     const dueAt = i === 0 ? dayKey(localDate(r.nextBillAt) || new Date(now)) : addMonths(dayKey(localDate(r.nextBillAt) || new Date(now)), i, r.billDay);

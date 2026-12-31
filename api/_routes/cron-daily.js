@@ -62,7 +62,7 @@ export async function handler(req, res) {
     if (r.status === 'ending' && r.cancelAt && new Date(r.cancelAt).getTime() <= Date.now()) {
       await leads.updateOne({ _id: l._id }, { $set: { 'retainer.status': 'cancelled', 'retainer.nextBillAt': '', updatedAt: new Date() } }); cancelled++; continue;
     }
-    if (r.status === 'paused') continue;
+    if (r.status === 'paused' || !(Number(r.amount) > 0)) continue; // amount 0 is "Set what they pay": no month is drafted and no bill day rolls until there is one
     const pid = r.projectId && ObjectId.isValid(r.projectId) ? new ObjectId(r.projectId) : null;
     const p = pid ? await projects.findOne({ _id: pid }) : null;
     if (p) {
@@ -71,7 +71,7 @@ export async function handler(req, res) {
       const last = invoices[invoices.length - 1];
       const billDay = Number(r.billDay) || Number(String(last?.dueAt || '').slice(8, 10)) || 1;
       if (invoices.length && addMonthsKey(last.dueAt, 1, billDay) === today && !hasMonthLine(invoices, invoices.length + 1)) {
-        const amount = Number(r.amount) || Number(last.amount) || 0;
+        const amount = Number(r.amount);
         invoices = [...invoices, { ...newInvoice({ label: monthLineLabel(invoices.length + 1), amount, dueAt: today, status: 'draft' }), ledgerId: '' }];
         await projects.updateOne({ _id: p._id }, { $set: { invoices, updatedAt: new Date() } }); extended++;
       }
