@@ -224,7 +224,7 @@ and in the per screen notes):
   the migration script has run on live data.
 - The admin and the marketing site share one bundle and one host split;
   a rebuild can separate them cleanly (two apps, one API).
-- Auth is one shared password in a config constant with an env override,
+- Auth is one shared password in an environment variable,
   a signed cookie and no user table. Fine for one person; add a user
   document and passkeys or magic links if a second person ever joins.
 - Ten of twelve serverless functions are used, with a dispatcher on
@@ -1218,11 +1218,11 @@ Adding an admin endpoint = new file in `api/_routes/`, one line in `index.js`'s 
 
 ### Environment variables (names only)
 
-`MONGODB_URI` (everything), `SESSION_SECRET` (signs the cookie; required when `VERCEL` is set, otherwise a dev-only constant `visualize-admin-local-dev-only` is used), `ADMIN_PASSWORD` (overrides the constant), `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` (web push), `WEB3FORMS_NOTIFY_KEY` (email), `CALENDLY_TOKEN` or `CALENDLY_PAT`, `CRON_SECRET`, `STRIPE_SECRET_KEY` (read), `STRIPE_WEBHOOK_SECRET`, `ADMIN_URL` (deep link base for push, default `https://admin.visualizeclients.com`), `VERCEL` (platform set). Build time, public by design: `VITE_MAINTENANCE_MODE`, `VITE_WEB3FORMS_KEY`, `VITE_CLOUDINARY_CLOUD_NAME`, `VITE_CLOUDINARY_UPLOAD_PRESET`. Scripts: `PRERENDER_SHOWCASE_URL`, `OLD_MONGODB_URI`, `NEW_MONGODB_URI`.
+`MONGODB_URI` (everything), `SESSION_SECRET` (signs the cookie; required when `VERCEL` is set, otherwise a dev-only constant `visualize-admin-local-dev-only` is used), `ADMIN_PASSWORD` (the admin password; required), `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` (web push), `WEB3FORMS_NOTIFY_KEY` (email), `CALENDLY_TOKEN` or `CALENDLY_PAT`, `CRON_SECRET`, `STRIPE_SECRET_KEY` (read), `STRIPE_WEBHOOK_SECRET`, `ADMIN_URL` (deep link base for push, default `https://admin.visualizeclients.com`), `VERCEL` (platform set). Build time, public by design: `VITE_MAINTENANCE_MODE`, `VITE_WEB3FORMS_KEY`, `VITE_CLOUDINARY_CLOUD_NAME`, `VITE_CLOUDINARY_UPLOAD_PRESET`. Scripts: `PRERENDER_SHOWCASE_URL`, `OLD_MONGODB_URI`, `NEW_MONGODB_URI`.
 
 ### Auth model
 
-- Single admin password. `api/_lib/config.js`: `export const ADMIN_PASSWORD = 'VISLIVE'`; `adminPassword()` returns `process.env.ADMIN_PASSWORD || ADMIN_PASSWORD`. Nothing in the database holds a password. (Security audit finding 15 leaves the 7-letter constant open by design, recommending the env override.)
+- Single admin password. `adminPassword()` in `api/_lib/config.js` returns the `ADMIN_PASSWORD` environment variable and throws without it (no file holds the password since the desktop job). Nothing in the database holds a password. (Security audit finding 15 leaves the 7-letter constant open by design, recommending the env override.)
 - Login (`api/admin/login.js`): POST `{ password }`, body cap 4KB (checked via Content-Length and again while streaming). Compare is `timingSafeEqual(sha256(given), sha256(expected))`. Rate limit: key `rate:login:<sha256(ip)>`, 10 failures per 15 minutes, checked BEFORE the body is read; 429 with `Retry-After` seconds; a correct password calls `rateClear`. Success sets the cookie and answers `{ ok: true }`; mismatch 401 `{ error: 'wrong password' }`. A thrown `SESSION_SECRET` error answers 500 `{ error: 'SESSION_SECRET is not set' }`.
 - Cookie (`api/_lib/auth.js`): name `vz_admin`, value `${expiresAt}.${hmac}` where `expiresAt` is `Date.now() + 30 days` in ms and hmac is HMAC-SHA256(expiresAt, SESSION_SECRET) base64url. Attributes `Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=2592000`. `verifySession` parses the cookie (decodeURIComponent wrapped in try; a cookie that fails to decode is no cookie), requires expiry in the future, and compares the hmac with a length check plus `timingSafeEqual`. No database lookup, no renewal, no session generation number: the only way to sign everyone out is rotating `SESSION_SECRET`. `SESSION_DAYS = 30`.
 - Logout: sets the cookie with `Max-Age=0`. Session: GET answers `{ ok: true, authed: true }` or 401 `{ ok: false, authed: false, error: 'unauthorized' }`.

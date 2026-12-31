@@ -37,7 +37,7 @@ Status is one of: fixed <commit>, open (with why). The guard is scripts/security
 | 12 | low | Crons compare CRON_SECRET with `!==` | fixed 0f4d111 |
 | 13 | low | The backup carries the rate limiter documents (planner token keys) and the client error log | fixed 0f4d111 |
 | 14 | low | ARCHITECTURE.md and RUNBOOK.md describe auth features that no longer exist | fixed 43fca01 |
-| 15 | low | The admin password constant is seven uppercase letters | open, by design, see below |
+| 15 | high | The admin password was a seven letter constant in a file anyone can read | fixed in the desktop job, see below |
 | 16 | info | HSTS is not declared in vercel.json | fixed 30781de (declared explicitly) |
 | 17 | info | Marketing index.html carries the admin chunk's URL in a meta tag | open, harmless |
 
@@ -307,17 +307,17 @@ the missing rate limit as accepted.
 
 Fix: both documents rewritten to match the code after this audit.
 
-### 15. The admin password is seven uppercase letters (low, open)
+### 15. The admin password was seven uppercase letters in a public file (fixed)
 
-api/_lib/config.js:10 `export const ADMIN_PASSWORD = 'VISLIVE'`.
+api/_lib/config.js:10 a seven letter constant (its value is not written here).
 
-This is the house rule (CLAUDE.md: "The admin password is the constant in
-api/_lib/config.js") and it is not changed here. With the rate limit in
-place a 7 character all-caps word costs an attacker 10 guesses per 15
-minutes per IP, which puts a dictionary out of reach, and the constant is
-not in the client bundle. The recommendation stands: set ADMIN_PASSWORD in
-Vercel to a long random value (it overrides the constant), so the repo
-holds nothing that opens the admin.
+It stood in the repository, which GitHub lists as public, so anyone could
+read it and the limiter did not matter. Fixed in the desktop job: no file, doc or
+test holds the password. `adminPassword()` reads ADMIN_PASSWORD and throws
+without it, so sign in is refused (500 `ADMIN_PASSWORD is not set`) and an
+empty value never matches; security-test signs in with a password it makes
+up on each run and fails if a tracked file ever sets one again. The old
+value is still in the git history: never use it again.
 
 ### 16. HSTS not declared (info)
 
@@ -347,7 +347,7 @@ Things the audit set out to break and could not, with what was checked.
   (api/admin/login.js:21, :31), so the compare is constant time whatever
   the lengths.
 - Nothing secret in the bundle: `npm run build`, then grep of dist/ for
-  every env var name the code reads, for the password constant, the old
+  every env var name the code reads, for the password, the old
   fallback secret, `api_secret`, `sk_live`, `whsec_`, `mongodb://`, PEM
   headers and JWT shapes. The only hits are the env var NAMES inside
   AdminSettings' help copy ("Add STRIPE_SECRET_KEY for read access"). No

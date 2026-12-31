@@ -107,8 +107,8 @@ Variables (Production), then redeploy.
 2. **MONGODB_URI**: that connection string. Unlocks every screen.
 3. **SESSION_SECRET**: 32 or more random characters. Unlocks sign in.
    Rotating it signs every device out.
-4. **ADMIN_PASSWORD**: the first password. After you change it from
-   Settings, Profile, the hash in the database wins and this variable can stay.
+4. **ADMIN_PASSWORD**: the password, and the only place it lives. Unlocks
+   sign in.
 5. **VAPID_PUBLIC_KEY** and **VAPID_PRIVATE_KEY**: `npx web-push generate-vapid-keys`
    once, paste both. Unlocks push on the phone (Settings, Notifications,
    This device). On iPhone the app must be installed to the Home Screen first.

@@ -121,12 +121,12 @@ function ClientLogCard() {
   );
 }
 
-/* Auth rebuild: the password is set in the code, not from here. */
+/* Auth rebuild: the password is set in Vercel, not from here. */
 function PasswordCard() {
   return (
     <Card className="st-card">
       <p className="pb-card-h">Password</p>
-      <p className="dt-muted">One password for the whole admin. It lives in api/_lib/config.js (an ADMIN_PASSWORD variable in Vercel overrides it); change it there and redeploy. Sessions are a signed cookie that lasts 30 days.</p>
+      <p className="dt-muted">One password for the whole admin. It is the ADMIN_PASSWORD variable in Vercel and nothing else; change it there and redeploy. Sessions are a signed cookie that lasts 30 days.</p>
     </Card>
   );
 }

@@ -1,7 +1,8 @@
 /* POST /api/admin/login (auth rebuild, rate limited in the security audit):
  * its own Vercel function, no shared wrapper, no dynamic segment. Body
- * { password }; the password comes from api/_lib/config.js (or the
- * ADMIN_PASSWORD env var when set). A match sets the signed vz_admin cookie
+ * { password }; the password is the ADMIN_PASSWORD environment variable and
+ * nothing else (without it every sign in is refused, 500 "ADMIN_PASSWORD is
+ * not set"). A match sets the signed vz_admin cookie
  * for 30 days and answers 200 { ok: true }; a mismatch answers 401
  * { error: 'wrong password' }.
  *
@@ -41,6 +42,7 @@ export default async function handler(req, res) {
   }
   try {
     if (Number(req.headers['content-length'] || 0) > MAX_BODY) return res.status(413).json({ error: 'request too large' });
+    const expected = adminPassword(); // throws when ADMIN_PASSWORD is not set, before anything else is asked
     const db = await getDb();
     const key = rateKey('login', clientIp(req));
     const limit = await rateState(db, key, { max: FAILS_MAX, windowMs: FAILS_WINDOW_MS });
@@ -50,7 +52,7 @@ export default async function handler(req, res) {
     }
     const body = await readBody(req);
     const given = typeof body?.password === 'string' ? body.password : '';
-    const ok = crypto.timingSafeEqual(sha(given), sha(adminPassword()));
+    const ok = crypto.timingSafeEqual(sha(given), sha(expected));
     if (!ok) { await rateHit(db, key, limit.hits); return res.status(401).json({ error: 'wrong password' }); }
     await rateClear(db, key);
     res.setHeader('Set-Cookie', sessionCookie(signSession(SESSION_DAYS), SESSION_DAYS));
@@ -60,6 +62,7 @@ export default async function handler(req, res) {
     if (res.headersSent) return undefined;
     // A deployment without SESSION_SECRET must say so, not sign in with a constant.
     if (/SESSION_SECRET/.test(String(err?.message))) return res.status(500).json({ error: 'SESSION_SECRET is not set' });
+    if (/ADMIN_PASSWORD/.test(String(err?.message))) return res.status(500).json({ error: 'ADMIN_PASSWORD is not set' });
     return res.status(500).json({ error: 'server error' });
   }
 }

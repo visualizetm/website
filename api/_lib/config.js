@@ -1,8 +1,8 @@
 /* Admin auth configuration (auth rebuild, tightened in the security audit).
- * The repo is private and this file is the single source of truth for the
- * admin password: nothing else in api/ reads a password. An ADMIN_PASSWORD
- * environment variable, when set in Vercel, overrides the constant;
- * otherwise the constant is the password.
+ * The admin password is the ADMIN_PASSWORD environment variable and nothing
+ * else: no file in this repository holds it, and a deployment (or a test)
+ * without the variable refuses every sign in (500, "ADMIN_PASSWORD is not
+ * set"). scripts/security-test.mjs holds both. Nothing here prints it.
  *
  * SESSION_SECRET signs the session cookie, and on Vercel it is required:
  * a deployment without it refuses every sign in (500, "SESSION_SECRET is
@@ -12,14 +12,18 @@
  * SESSION_SECRET (and redeploying) signs every device out; see
  * docs/RUNBOOK.md, "Rotate SESSION_SECRET". */
 
-export const ADMIN_PASSWORD = 'VISLIVE';
 // The studio meeting link the emails carry (CRM revamp, step 6); CALENDLY_MEETING_LINK in Vercel overrides it. Mirrors src/marketing/links.js CALENDLY_URL.
 export const MEETING_LINK = 'https://calendly.com/contactvisualize/studio-meeting';
 export const meetingLink = () => process.env.CALENDLY_MEETING_LINK || MEETING_LINK;
 export const SESSION_DAYS = 30;
 const DEV_ONLY_SESSION_SECRET = 'visualize-admin-local-dev-only';
 
-export const adminPassword = () => process.env.ADMIN_PASSWORD || ADMIN_PASSWORD;
+/** The admin password, from the environment only. An empty or missing one throws, so nothing can ever match it. */
+export const adminPassword = () => {
+  const p = process.env.ADMIN_PASSWORD;
+  if (!p || !p.trim()) throw new Error('ADMIN_PASSWORD is not set');
+  return p;
+};
 export const sessionSecret = () => {
   const s = process.env.SESSION_SECRET;
   if (s) return s;

@@ -33,6 +33,7 @@ import { clientSignIn } from './client-signin.mjs';
 import fs from 'fs';
 import path from 'path';
 import crypto from 'crypto';
+import { spawnSync } from 'child_process';
 import { pathToFileURL } from 'url';
 
 const repoRoot = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
@@ -51,6 +52,8 @@ const FAKE = fs.readFileSync(path.join(repoRoot, 'scripts', 'fake-mongo.js'), 'u
 fs.writeFileSync(path.join(apiDst, '_lib', 'mongo.js'), FAKE);
 
 process.env.SESSION_SECRET = 'test-secret-not-real';
+const TEST_PASSWORD = crypto.randomBytes(12).toString('hex'); // made up on each run: no file holds a password (docs/SECURITY-AUDIT.md, 15)
+process.env.ADMIN_PASSWORD = TEST_PASSWORD;
 process.env.WEB3FORMS_NOTIFY_KEY = 'w3f-test-key';
 delete process.env.VERCEL;
 delete process.env.VAPID_PUBLIC_KEY; delete process.env.VAPID_PRIVATE_KEY;
@@ -572,22 +575,32 @@ section('5. the admin guard and the login limiter');
   ok(attempts.slice(0, 10).every(s => s === 401) && attempts[10] === 429, `ten wrong passwords are 401, the eleventh is 429 (${attempts.join(',')})`);
   const otherIp = await call(login, 'POST', { body: { password: 'wrong' }, headers: { ip: '198.51.100.8' } });
   ok(otherIp._status === 401, `another IP is not locked out (${otherIp._status})`);
-  const rightButLocked = await call(login, 'POST', { body: { password: 'VISLIVE' }, headers: { ip: '198.51.100.7' } });
+  const rightButLocked = await call(login, 'POST', { body: { password: TEST_PASSWORD }, headers: { ip: '198.51.100.7' } });
   ok(rightButLocked._status === 429, `the right password is refused while locked (${rightButLocked._status})`);
   ok(_stores.settings.every(s => !String(s._id).includes('198.51.100.7')), 'the limiter key never carries the address');
   // the window passes
   for (const s of _stores.settings) if (String(s._id).startsWith('rate:login:')) s.hits = s.hits.map(t => t - 16 * 60e3);
-  const afterWindow = await call(login, 'POST', { body: { password: 'VISLIVE' }, headers: { ip: '198.51.100.7' } });
+  const afterWindow = await call(login, 'POST', { body: { password: TEST_PASSWORD }, headers: { ip: '198.51.100.7' } });
   ok(afterWindow._status === 200 && /^vz_admin=\d+\.[A-Za-z0-9_-]+; Path=\/; HttpOnly; Secure; SameSite=Lax; Max-Age=2592000$/.test(String(afterWindow._headers['Set-Cookie'])), `after the window the right password signs in with an HttpOnly, Secure, SameSite=Lax cookie (${afterWindow._status} ${afterWindow._headers['Set-Cookie']})`);
   ok(!_stores.settings.some(s => s._id === rateKey('login', '198.51.100.7')), 'a successful sign in clears that address\'s count');
   const big = await call(login, 'POST', { body: { password: 'x' }, headers: { 'content-length': String(5 * 1024) } });
   ok(big._status === 413, `a body over 4KB is 413 (${big._status})`);
   // production refuses to sign without SESSION_SECRET
   process.env.VERCEL = '1'; const saved = process.env.SESSION_SECRET; delete process.env.SESSION_SECRET;
-  const noSecret = await call(login, 'POST', { body: { password: 'VISLIVE' }, headers: { ip: '198.51.100.9' } });
+  const noSecret = await call(login, 'POST', { body: { password: TEST_PASSWORD }, headers: { ip: '198.51.100.9' } });
   ok(noSecret._status === 500 && /SESSION_SECRET/.test(noSecret._json?.error || ''), `on Vercel without SESSION_SECRET the right password is a 500 that names the variable, not a cookie (${bytes(noSecret)})`);
   ok(!noSecret._headers['Set-Cookie'], 'and no cookie is set');
   process.env.SESSION_SECRET = saved; delete process.env.VERCEL;
+  // no ADMIN_PASSWORD, no way in: not with an empty password, not with any other, and no file holds one to fall back to
+  for (const [name, value] of [['missing', undefined], ['empty', ''], ['blank', '   ']]) {
+    if (value === undefined) delete process.env.ADMIN_PASSWORD; else process.env.ADMIN_PASSWORD = value;
+    const tries = [];
+    for (const password of ['', '   ', 'undefined', TEST_PASSWORD]) tries.push(await call(login, 'POST', { body: { password }, headers: { ip: '198.51.100.10' } }));
+    ok(tries.every(r => r._status === 500 && r._json?.error === 'ADMIN_PASSWORD is not set' && !r._headers['Set-Cookie']), `with ADMIN_PASSWORD ${name} every sign in is refused and no cookie is set (${tries.map(r => r._status).join(',')})`);
+  }
+  process.env.ADMIN_PASSWORD = TEST_PASSWORD;
+  const holders = spawnSync('git', ['grep', '-lIE', "ADMIN_PASSWORD['\"]?\\s*[:=]\\s*['\"`][^'\"`]+['\"`]"], { cwd: repoRoot, encoding: 'utf8', }).stdout.trim();
+  ok(!holders, `no file in the repository sets a password (${holders})`);
 }
 
 /* ── 6. The form limiter and the field normaliser ───────────────────── */

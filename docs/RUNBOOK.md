@@ -21,7 +21,7 @@ Local: `npm install`, `npm run dev` (marketing and admin at /admin/*), or
 |---|---|---|
 | MONGODB_URI | Every api/ route | Every endpoint throws; nothing loads |
 | SESSION_SECRET | Signs the admin cookie. Required on Vercel (security audit, finding 1) | Every sign in and session check answers 500 `SESSION_SECRET is not set`; the admin cannot be entered until it is set. Local development and the node tests use a dev-only fallback that never signs anything on the internet |
-| ADMIN_PASSWORD | Overrides the admin password | The ADMIN_PASSWORD constant in api/_lib/config.js is the password |
+| ADMIN_PASSWORD | The admin password, and the only place it lives. Required | Every sign in is refused with 500 `ADMIN_PASSWORD is not set`; devices already signed in stay signed in |
 | VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY | Web push (device enable, reminders, test push) | Push is off; Settings shows push unsupported |
 | WEB3FORMS_NOTIFY_KEY | Email backup of new submissions | No emails; submissions still store |
 | RESEND_API_KEY | The CRM's own emails through Resend (the email system; the one new variable it added). Setup: in Resend add the domain visualizeclients.com and put its DNS records (SPF, DKIM) where the domain is hosted, wait for Verified, make an API key with sending permission, add it here as RESEND_API_KEY and redeploy; Settings, Emails then reads Connected, sending as Rob at Visualize, and Send test to me is the proof | Test mode: every send answers ok with test: true, nothing leaves the server, the log keeps the email with status test, every stamp and rule still runs; Settings, Emails says Not connected yet |
@@ -45,11 +45,12 @@ Rotating the password does not sign anyone out (the cookie does not carry it); r
 
 ## Change the admin password
 
-The password is the ADMIN_PASSWORD constant in api/_lib/config.js (the repo
-is private; that file is the single source of truth). An ADMIN_PASSWORD
-environment variable in Vercel overrides it when set. Change one of the two
-and redeploy; nothing in the database holds a password, and the Settings
-screen no longer changes it.
+The password is the ADMIN_PASSWORD environment variable in Vercel and
+nothing else: no file, doc or test holds it. Change it there (production and
+preview) and redeploy; nothing in the database holds a password, and the
+Settings screen does not change it. An older version of this repository held
+a password in api/_lib/config.js, so that old value is in the git history:
+never use it again.
 
 ## Register the Stripe webhook
 
@@ -187,7 +188,7 @@ the other two public endpoints, are the rest).
 
 - Every non public route sits behind the admin cookie. Public: /api/submissions (POST), /api/push-key, /api/admin/session, /api/admin/login, /api/admin/logout. The Stripe webhook and both crons verify their own secret instead.
 - Method allow lists per route (405 with Allow), a body size cap per route (413; 512KB default, 1MB call-leads and the webhook, 2MB the spreadsheet import, small caps on settings, push, reconcile).
-- Password: the ADMIN_PASSWORD constant in api/_lib/config.js, or the ADMIN_PASSWORD environment variable when set. Nothing else reads a password; the compare is constant time (sha256 of both sides, timingSafeEqual). Ten wrong passwords from one IP inside fifteen minutes lock that IP out with 429 and a Retry-After (settings document `rate:login:<sha256(ip)>`, cleared by a correct password); the body is capped at 4KB.
+- Password: the ADMIN_PASSWORD environment variable. Nothing else reads a password, and without the variable every sign in is refused; the compare is constant time (sha256 of both sides, timingSafeEqual). Ten wrong passwords from one IP inside fifteen minutes lock that IP out with 429 and a Retry-After (settings document `rate:login:<sha256(ip)>`, cleared by a correct password); the body is capped at 4KB.
 - Session cookie: `vz_admin`, HttpOnly, Secure, SameSite=Lax, Path=/, 30 days, `${expiresAt}.${hmac}` signed with SESSION_SECRET (required on Vercel, no fallback), compared in constant time. No database lookup and no renewal: a session ends 30 days after sign in, or when SESSION_SECRET is rotated. A cookie that does not decode is treated as no cookie.
 - No CSRF header. SameSite=Lax on the cookie is the cross site guard: the browser does not send it on a cross site POST, PATCH or DELETE, every admin write is one of those, and no admin GET changes anything worth changing (the audit checked each one). apiFetch sends plain JSON with no custom header.
 - Input: every write goes through the route's sanitize() whitelist and `$set` only; ids are cast with ObjectId (a bad id is a 400, never a query operator); search strings are escaped before they become a regular expression; nothing from the request reaches a Mongo operator name. Every stored link and image field goes through api/_lib/url.js safeUrl(): http, https or a root relative path, anything else (javascript:, data:, //host, whitespace) stores as empty, and the public pages and the admin link buttons apply the same rule again at the render (src/lib/safeUrl.js). scripts/security-test.mjs proves all of this against the real handlers on every run.
@@ -424,7 +425,7 @@ stack; the client only ever sees `{ error: 'server error' }`.
   6. Last, the run itself: `reminderOutcomes` on the notifications document says per reminder sent, skipped (stale, off, quiet) or failed with the reason, and `health.crons.reminders` has the counts and the last push error.
 - Calendar has no Calendly events: CALENDLY_TOKEN missing or expired; the Calendly card says which.
 - Payments do not appear on a client: Settings, Integrations, Stripe, Reconcile; unmatched events wait there. Matching is by email, then phone, then business name.
-- Sign in says Wrong password: the password is the ADMIN_PASSWORD constant in api/_lib/config.js unless an ADMIN_PASSWORD environment variable is set in Vercel, in which case the variable wins (check it for stray whitespace).
+- Sign in says Wrong password: the password is the ADMIN_PASSWORD environment variable in Vercel (check it for stray whitespace). Sign in says ADMIN_PASSWORD is not set: the variable is missing from that deployment.
 - Sign in says Server error 404 or 405: the deployment is not serving api/admin/login.js as its own function; check the Functions tab of the deployment lists admin/login, admin/logout, admin/session, and admin/index.
 - Every list answers 401 right after sign in: the cookie did not verify. SESSION_SECRET changed between the sign in and the request (a deploy that rotated it), or the browser dropped a Secure cookie on a plain http origin.
 - The admin is blank after a change to index.html's pre-paint script: the CSP hash moved. `npm run build` rewrites it in vercel.json; commit that file with the change.
