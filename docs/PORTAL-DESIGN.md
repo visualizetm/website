@@ -310,6 +310,13 @@ with `data-v-type="crm"`.
   soonest due, then posts and approvals, then the rest, the review last. Posts
   are one row a business. Under it Your tasks, their own list, with Add a task,
   and the tasks Rob shares, read only.
+- A post they put up today (approved, not an ad, its day today in New
+  York) is one item, `putup`: "Put up today's post" opens that post, two or
+  more open Posts, and the menu's Posts number counts it with the ones that
+  wait for a yes.
+- **Your tasks** is a small row at the foot of Home's one large thing while
+  something on their own list is open. Its number is `tasksOpen` on GET (no
+  key at 0), so Home reads nothing more for it.
 - **Project**: where we are (each stage opens its line), Your requests, what
   you get, the website, then Things you approved and Your answers, closed.
   **Money**: what is owed and Pay once, the plan, what is paid, what renews.

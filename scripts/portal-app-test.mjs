@@ -302,6 +302,7 @@ console.log('14. What a row says: an ask, posts, an approval, a task, the review
   eq(row({ kind: 'ask', label: 'Do you want your MC number on the site?' }), ['Do you want your MC number on the site?', '', 'Answer it', false], 'with no day, no line');
   eq(row({ kind: 'posts', count: 3 }), ['Review 3 posts', 'Nothing goes out without your yes', 'Review 3 posts', false], 'three posts');
   eq(row({ kind: 'posts', count: 1 }), ['Review 1 post', 'Nothing goes out without your yes', 'Review it', false], 'one post');
+  eq([row({ kind: 'putup', count: 1, due: TODAY }), row({ kind: 'putup', count: 2, due: TODAY })], [["Put up today's post", 'It takes 4 taps', 'Open it', false], ['Put up 2 posts today', 'Each one takes 4 taps', 'Open them', false]], 'a post to put up today, and two');
   eq(row({ kind: 'approval', label: 'Business card', why: 'Then I print it' }), ['Approve your business card', 'Then I print it', 'Take a look', false], 'an approval with its reason');
   eq(row({ kind: 'approval', label: 'Home page', why: 'Then I build it' }, { ...T, place: 'Legacy Therapy' }), ['Approve your home page', 'Legacy Therapy · Then I build it', 'Take a look', false], "Sharon's home page");
   eq(row({ kind: 'approval', label: 'Logo' }), ['Approve your logo', '', 'Take a look', false], 'no reason sent, none made up');
@@ -330,6 +331,15 @@ console.log("15. Posts: the counts the planner's own rule gives, and the week.")
   const posts = [p({ id: 1 }), p({ id: 2, date: '2027-02-02' }), p({ id: 3, date: '2026-12-01' }), p({ id: 4, kind: 'ad' }), p({ id: 5, deleted: true }), p({ id: 6, archived: true }), p({ id: 7, status: 'making' }),
     p({ id: 8, status: 'approved', date: '2026-12-28' }), p({ id: 9, status: 'approved', date: '2027-01-03' }), p({ id: 10, status: 'approved', date: '2027-01-04' }), p({ id: 11, status: 'approved', date: '2026-12-27' }),
     p({ id: 12, status: 'approved', kind: 'ad' }), p({ id: 13, status: 'approved', deleted: true }), p({ id: 14, status: 'approved', date: '2026-12-31', archived: true }), p({ id: 15, status: 'posted' }), p({ id: 16, status: 'approved', kind: undefined }), null];
+  /* A week past its day a post still waiting leaves with everything else of it (N.STALE_DAYS). */
+  const gone = [p({ id: 20, date: '2026-12-23' }), p({ id: 21, date: '2026-12-22' }), p({ id: 22, date: '' }), p({ id: 23, kind: 'ad', date: '2027-02-01', ad: { startDate: '2026-12-22' } }), p({ id: 24, kind: 'ad', date: '2026-01-01', ad: { startDate: '2027-01-05' } })];
+  eq(gone.map(x => N.stillWaiting(x, '2026-12-30')), [true, false, true, false, true], 'seven days past its day it waits, eight it does not, one with no day waits, an ad goes by the day it starts');
+  eq(gone.map(x => N.staleReview(x, '2026-12-30')), [false, true, false, true, false], 'and the other way round for what leaves');
+  eq([N.staleReview(p({ status: 'approved', date: '2026-01-01' }), '2026-12-30'), N.staleReview(p({ status: 'making', date: '2026-01-01' }), '2026-12-30'), N.staleReview(null, '2026-12-30')], [false, false, false], 'only one still waiting for a yes can be stale');
+  eq([N.postsWaiting(gone, '2026-12-30'), N.postsWaiting(gone, '2026-12-31'), N.postsWaiting(gone)], [3, 2, 5], 'the count goes by the day it is, and with no day given everything waits');
+  const up = [p({ id: 30, status: 'approved' }), p({ id: 31, status: 'approved', date: '2026-12-31' }), p({ id: 32, status: 'approved', kind: 'ad' }), p({ id: 33, status: 'posted' }), p({ id: 34, status: 'approved', deleted: true }), p({ id: 35, status: 'approved', archived: true }), p({ id: 36 }), null];
+  eq(N.postsToPutUp(up, '2026-12-30').map(x => x.id), [30], 'to put up today: approved, dated today, a post and not an ad, nothing deleted, archived or already up');
+  eq([N.postsToPutUp(up, ''), N.postsToPutUp(null, '2026-12-30')], [[], []], 'no day or no posts, none');
   eq(N.postsWaiting(posts), 4, 'waiting: status review, any month, a day gone by and an ad included');
   eq(N.postsWaiting(posts), reviewQueue(posts.filter(x => x && !x.deleted && !x.archived)).length, 'exactly what the review queue holds, over what the planner door sends');
   const week = N.weekOf(TODAY);
@@ -466,6 +476,7 @@ console.log('20. What opens over Home: the icon and the path of each thing, the 
   eq(KINDS.map(k => L.needPath(item(k))), ['', '/forms/r1', '/ask/r1', '/posts/review', '/approve/r1', '/task/t1', '/review'], 'each opens on its own screen, a payment where they stand');
   eq(KINDS.map(k => L.needPath({ ...item(k), biz: 'b1' })), ['', '/b/b1/forms/r1', '/b/b1/ask/r1', '/b/b1/posts/review', '/b/b1/approve/r1', '/b/b1/task/t1', '/b/b1/review'], 'inside its business on All businesses');
   eq([L.needPath({ kind: 'approval' }), L.needPath({ kind: 'task', itemId: '../../you' }), L.needPath({ kind: 'form', ref: 'a/b' }), L.needPath({ kind: 'review', biz: 'b/../..' }), L.needPath(null)], ['/needs', '/needs', '/needs', '/review', '/needs'], 'an id a path cannot hold is the list, never a broken link');
+  eq([L.needPath({ kind: 'putup', ref: '68a1b2c3d4e5f60718293a4b', biz: 'b1' }), L.needPath({ kind: 'putup' }), L.needPath({ kind: 'putup', ref: '../../you' }), matchPortal(L.needPath({ kind: 'putup', ref: '68a1b2c3d4e5f60718293a4b' })).screen, L.needIcon ? L.needIcon({ kind: 'putup' }) : 'Calendar'], ['/b/b1/posts/68a1b2c3d4e5f60718293a4b', '/posts', '/posts', 'post', 'Calendar'], 'a post to put up opens on that post, two or a bad id on Posts');
   eq(KINDS.filter(k => k !== 'pay').map(k => matchPortal(L.needPath({ ...item(k), ref: '68a1b2c3d4e5f60718293a4b' })).screen), ['form', 'ask', 'posts-review', 'approve', 'task', 'review'], "every path opens a screen the app's own table has");
 
   const next = (it) => { const v = L.nextVerb(it, words(it)); said.push(v); return v; };

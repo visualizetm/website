@@ -162,9 +162,12 @@ await part('links', async () => {
 
 await part('review', async () => {
   const p = await open('damian'); await go(p, '/app/posts'); await ready(p, 'posts');
-  ok(await menuSays(p) === COPY.clientApp.side.postsWaiting(3) && await text(p, '.pa-page-line') === P.posts.needLine(3) && await text(p, '.pl-review-now') === P.home.reviewN(3), 'three wait: the menu, the line and the button agree', [await menuSays(p), await text(p, '.pa-page-line')]);
+  ok(await menuSays(p) === COPY.clientApp.side.postsNeed(4) && await text(p, '.pa-page-line') === P.posts.needLine(3) && await text(p, '.pl-review-now') === P.home.reviewN(3), 'three wait and one goes up today: the menu says four, the line and the button say three', [await menuSays(p), await text(p, '.pa-page-line')]);
   await tap(p, '.pl-review-now'); await ready(p, 'posts-review');
   ok(await text(p, '.pa-top-title') === '1 of 3' && at(p) === '/app/posts/review' && await count(p, '.sh-tabs:not(.is-hidden)') === 0, 'Review opens on 1 of 3 with no menu', await text(p, '.pa-top-title'));
+  const first = postOf(WAIT[0]); const cap = await box(p, '.pl-rcaption .pl-words'); const pic = await box(p, '.pl-review .pl-rpost-media'); const bar = await box(p, '.pa-bar .pa-bar-note'); const yes = await box(p, '.pa-bar .pl-approve');
+  ok(await text(p, '.pl-rcaption .pl-words') === first.caption && !/#\w/.test(await text(p, '.pl-review')) && pic && cap && cap.y >= pic.y + pic.height - 1, 'the whole caption is under the picture, and no hashtag', await text(p, '.pl-rcaption'));
+  ok(await text(p, '.pa-bar .pa-bar-note') === 'Check every name, number and spelling before you say yes.' && bar && yes && bar.y + bar.height <= yes.y, 'over the two answers, what to check before a yes', [await text(p, '.pa-bar .pa-bar-note'), bar, yes]);
   await tap(p, '.pl-ask'); await sees(p, '.po-sheet .pl-reason');
   ok(await p.locator('.pl-send-change').isDisabled(), 'Send to Rob waits for a reason or a line');
   await p.locator('.pl-reason').filter({ hasText: P.change.rows.words }).click(); await p.fill('.po-sheet textarea', 'Say wash, not clean.'); await tap(p, '.pl-send-change');
@@ -184,12 +187,12 @@ await part('review', async () => {
   ok(postOf(WAIT[1]).status === 'approved' && !!postOf(WAIT[1]).approvedAt && await text(p, '.pl-approved-title') === P.approved.setFor('Fri, Jan 1 at 5:30 PM'), 'Approve is on the post, and it says when it goes out', await text(p, '.pl-approved-title'));
   ok(s.pushes().every(x => !/wash|clean|paint/i.test(`${x.title} ${x.body}`)), 'no push carries a caption or their words', s.pushes());
   await p.goBack(); await ready(p, 'posts');
-  ok(await until(() => menuSays(p), v => v === COPY.clientApp.side.postsWaiting(1)) === COPY.clientApp.side.postsWaiting(1) && await text(p, '.pl-review-now') === P.home.reviewN(1), 'Back is Posts, and the menu and the button both say 1', await menuSays(p));
+  ok(await until(() => menuSays(p), v => v === COPY.clientApp.side.postsNeed(2)) === COPY.clientApp.side.postsNeed(2) && await text(p, '.pl-review-now') === P.home.reviewN(1), 'Back is Posts, the button says 1, and the menu 2 with the one to put up today', await menuSays(p));
   await tap(p, '.pl-review-now'); await ready(p, 'posts-review'); await tap(p, '.pl-approve'); await sees(p, '.pl-approved[data-approved]');
   ok(await text(p, '.pl-next') === P.approved.done, 'the last one says Finish'); await tap(p, '.pl-next'); await sees(p, '[data-done]');
   ok(await text(p, '[data-done] h2') === R.doneTitle && await text(p, '[data-done] .lead') === R.doneLine(1, 0) && (await look(p)).filled.length === 1 && await count(p, '.pl-review-done') === 0, "then the portal's own Done screen: how this review went, one way on", await text(p, '[data-done]'));
   await tap(p, '[data-action="home"]');
-  ok(await lands(p, '/app') && await until(() => menuSays(p), v => v === 'Posts') === 'Posts', 'Back to Home, and the menu has no number left', [at(p), await menuSays(p)]);
+  ok(await lands(p, '/app') && await until(() => menuSays(p), v => v === COPY.clientApp.side.postsNeed(1)) === COPY.clientApp.side.postsNeed(1), "Back to Home, and the menu is left with the one to put up today", [at(p), await menuSays(p)]);
   await go(p, '/app/posts/review');
   ok(await lands(p, '/app/posts') && await until(() => text(p, '.pa-page-line'), v => v === P.posts.todayLine(1)) === P.posts.todayLine(1) && await count(p, '.pl-review-now') === 0, 'a review link with nothing waiting is Posts, and it says so', [at(p), await text(p, '.pa-page-line')]);
   await p.done();

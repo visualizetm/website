@@ -29,6 +29,12 @@ Tapping "Approve your business card" on All businesses opens that screen right t
 **Ask twice only when it cannot be taken back.**
 Approving a design asks once more, because I go ahead with it. An order for prints asks too. Approving a post does not, and neither does sending a form or a message.
 
+**A yes is a yes to every word.**
+A post shows its whole caption under the picture, and over the two buttons of every approval one line says "Check every name, number and spelling before you say yes." Nothing else is added there.
+
+**What nobody can answer any more goes away.**
+A post still waiting for a yes more than a week after its day leaves Home, the count, the alerts and Review at the same time, never one of them alone. I still see it on my board.
+
 **Ask for alerts once, at the right moment.**
 After the first real approve, payment or send, the Done screen offers alerts. The walkthrough's last screen offers it too. Never when the app opens, and never a second time after that. You, Alerts always has the switch.
 
@@ -62,7 +68,7 @@ The walkthrough does not describe the task list. It opens it, puts a ring on Add
 
 | Say | It means | Do not say |
 |---|---|---|
-| Needs you | Anything I need from them: a payment, a form, a question, posts, an approval, a task, the review | To do, Action items, Rob needs, Waiting on you |
+| Needs you | Anything I need from them: a payment, a form, a question, posts to review, a post to put up today, an approval, a task, the review | To do, Action items, Rob needs, Waiting on you |
 | Your tasks | Their own list. Only they tick it | Your list, Checklist, To do |
 | What I'm working on | My tasks that I chose to show them | What Rob is on |
 | Latest from me | Updates, newest first | From Rob, Activity, Feed, News |

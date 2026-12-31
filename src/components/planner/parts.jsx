@@ -29,11 +29,11 @@ const C = () => COPY.planner;
  * actions are the planner's own (below). Inside the portal src/clientapp/posts/ gives the portal's: the kit's sheet and the
  * shell's ScreenBar, so there is one of each on the screen. */
 export const PlaceCtx = createContext({});
-/** The bar at the bottom of a focused screen: the place's own, else the planner's, fixed to the screen. */
-export function ActionBar({ label, children }) {
+/** The bar at the bottom of a focused screen: the place's own, else the planner's, fixed to the screen. note is one line over the buttons. */
+export function ActionBar({ label, note = '', children }) {
   const Bar = useContext(PlaceCtx).Bar;
-  if (Bar) return <Bar label={label}>{children}</Bar>;
-  return <Layer><div className="pl-actionbar" role="group" aria-label={label}>{children}</div></Layer>;
+  if (Bar) return <Bar label={label} note={note}>{children}</Bar>;
+  return <Layer><div className="pl-actionbar" role="group" aria-label={label}>{note && <p className="pl-actionbar-note">{note}</p>}{children}</div></Layer>;
 }
 
 /* Every layer that means "the screen" (the tab bar, a sheet, the toast) is portaled to the body, inside its own .lay-root so it keeps the

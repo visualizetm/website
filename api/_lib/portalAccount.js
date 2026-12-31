@@ -23,7 +23,7 @@ import { setTaskDone, normalizeChecklists } from './taskRules.js';
 import { sanitizeLayout, sanitizeLook, sanitizeMain, sanitizeTemplates, defaultMain, lookOf, layoutOf } from './portalBlocks.js';
 import { portalModuleOf, portalStateOf, clientProjects, codeIsSet, stagesFor, newestActiveProject, projectStagesOf, approvalsOf, plannerLink, stampDay } from './portalModules.js';
 import { invoicesOf } from './invoices.js';
-import { newYorkDay, orderNeeds, payOwed, postsWaiting } from './portalNeeds.js';
+import { newYorkDay, orderNeeds, payOwed, postsToPutUp, postsWaiting } from './portalNeeds.js';
 import { answeredCount } from './formFields.js';
 
 /* file is read at call time: forms.js imports this file too (placedFormIds), so nothing here may touch its exports while modules load. */
@@ -115,13 +115,16 @@ export function needsOf(lead, { projects = [], settings = {}, forms = [], drafts
     take(lead, '');
     for (const p of clientProjects(lead, projects).filter(p => p.stage !== 'delivered')) take(p, str(p.name, 80));
   }
-  /* Posts (portal next): one item for the business with every post the review queue holds, in any month, since the first of them came up. */
+  /* Posts (portal next): one item for the business with every post the review queue holds, in any month, since the first of them came up,
+     and one for the posts that go up today, which they put up themselves (one opens on that post, more on Posts). */
   const waiting = on('planner') && plannerLink(lead) ? (Array.isArray(posts) ? posts : []).filter(p => p && String(p.leadId) === String(lead._id)) : [];
-  const count = postsWaiting(waiting);
+  const count = postsWaiting(waiting, today);
   if (count) {
-    const sent = waiting.filter(p => postsWaiting([p]) && !Number.isNaN(Date.parse(p.reviewAt || ''))).map(p => new Date(p.reviewAt).toISOString()).sort()[0] || '';
+    const sent = waiting.filter(p => postsWaiting([p], today) && !Number.isNaN(Date.parse(p.reviewAt || ''))).map(p => new Date(p.reviewAt).toISOString()).sort()[0] || '';
     add({ id: 'posts', kind: 'posts', title: `Review ${count} post${count === 1 ? '' : 's'}`, verb: 'Review', due: '', pastDue: false, sentAt: sent, count });
   }
+  const up = postsToPutUp(waiting, today);
+  if (up.length) add({ id: 'putup', kind: 'putup', title: up.length === 1 ? "Put up today's post" : `Put up ${up.length} posts today`, verb: 'Open', due: today, pastDue: false, sentAt: '', count: up.length, ...(up.length === 1 ? { ref: String(up[0]._id) } : {}) });
   /* Preview exact job: each form and ask says how far she is ("n of m answered", her draft). */
   const draftOf = new Map((Array.isArray(drafts) ? drafts : []).map(d => [String(d.formId), d.answers]));
   /* Inline forms job: the forms come in through openFormsOf (a placed draft reads sent), and each says where it sits on this
@@ -164,6 +167,12 @@ export function tasksOf(lead, projects, { showRob = true } = {}) {
   take(lead, '', '');
   for (const p of clientProjects(lead, projects).filter(p => p.stage !== 'delivered')) take(p, str(p.name, 80), String(p._id));
   return { mine: mine.slice(0, 50), rob: rob.slice(0, 30), showRob: !!showRob };
+}
+/** How many are open on the list they keep themselves: what they wrote, and one of mine that is not on Needs you. The small row on
+ *  Home, so it says a number without reading the tasks (ownTasks in src/lib/portalApp.js is the same rule over that read). */
+export function ownTasksOpen(lead, projects, needs = []) {
+  const above = new Set(needs.filter(n => n?.kind === 'task').map(n => String(n.itemId)));
+  return tasksOf(lead, projects, { showRob: false }).mine.filter(t => !t.done && (t.addedBy === 'client' || !above.has(t.itemId))).length;
 }
 /** Each project and where it stands, for a Projects block: the name, the stage, how far along. Never an amount. */
 export function projectsOf(lead, projects) {

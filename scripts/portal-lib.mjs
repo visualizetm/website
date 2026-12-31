@@ -1070,7 +1070,9 @@ export async function runPortal(apiSrc = path.join(repoRoot, 'api')) {
     lead().portal.approvals = [{ id: 'aa', label: 'Homepage', url: 'https://img.example/home.png', back: 'javascript:alert(1)', status: 'pending', requestedAt: '2026-12-01T00:00:00.000Z' }];
     lead().planner = { enabled: true, token: 'myPLANNERtoken0123456789abcdefgh' };
     _stores.posts = [
-      { _id: 'n1', leadId: LEAD, date: day(-70), kind: 'post', status: 'review', reviewAt: '2026-12-20T15:00:00.000Z' },
+      { _id: 'n1', leadId: LEAD, date: day(-7), kind: 'post', status: 'review', reviewAt: '2026-12-20T15:00:00.000Z' },
+      { _id: 'n0', leadId: LEAD, date: day(-8), kind: 'post', status: 'review', reviewAt: '2026-12-01T15:00:00.000Z' },
+      { _id: 'n9', leadId: LEAD, date: day(3), kind: 'ad', status: 'review', ad: { startDate: day(-8) } },
       { _id: 'n2', leadId: LEAD, date: day(40), kind: 'ad', status: 'review', reviewAt: '2026-12-03T15:00:00.000Z' },
       { _id: 'n3', leadId: LEAD, date: day(0), kind: 'post', status: 'review' },
       { _id: 'n4', leadId: LEAD, date: day(0), kind: 'post', status: 'review', archived: true },
@@ -1095,7 +1097,7 @@ export async function runPortal(apiSrc = path.join(repoRoot, 'api')) {
       { id: 'fromclient', name: 'From Dan', items: [{ id: 'ctabc', text: 'Buy a tripod', client: true, addedBy: 'client' }] },
     ];
     let n = await read(); let list = n._json?.needs || [];
-    ok(kinds(n) === 'pay,task,task,ask,approval,posts,form,task,task', `one list in one order: the overdue payment, then by day, then the approval and the posts, then the rest (${kinds(n)})`, 'needs-one-order');
+    ok(kinds(n) === 'pay,task,task,putup,ask,approval,posts,form,task,task', `one list in one order: the overdue payment, then by day, then the approval and the posts, then the rest (${kinds(n)})`, 'needs-one-order');
     ok(list.findIndex(x => x.kind === 'pay') < list.findIndex(x => x.kind === 'approval') && list[0].pastDue === true, 'an approval never comes before an overdue payment', 'needs-late-first');
     const pay1 = it(n, 'pay');
     ok(pay1 && pay1.label === 'Balance' && pay1.amountText === '$350' && pay1.due === day(-8) && pay1.sentAt === '2026-10-01T00:00:00.000Z' && Array.isArray(pay1.methods) && !('n' in pay1), `a payment carries Rob's own label, the amount, its day and when he sent it (${JSON.stringify({ ...pay1, methods: 0 })})`, 'needs-facts');
@@ -1107,7 +1109,17 @@ const notes = ['The site opens with your van.', 'their own words', 'slow to pay'
     ok(list.filter(x => x.kind === 'task').every(x => (x.href || '') === (card(n, 'needs_you')?.items || []).find(y => `t-${y.id}` === x.id)?.url) && !('href' in it(n, 't-tk4')), 'a task has the link its card already has and no other, never a javascript: one', 'needs-facts');
     ok(!it(n, 't-ctabc') && !JSON.stringify(n._json?.needs).includes('tripod'), 'a task they wrote down for themselves is not something I need', 'needs-own-task');
     const posts = it(n, 'posts');
-    ok(posts && posts.count === 3 && posts.sentAt === '2026-12-03T15:00:00.000Z' && list.filter(x => x.kind === 'posts').length === 1, `posts are one item with every post the review queue holds, two months back and an ad included, since the first came up (${JSON.stringify(posts)})`, 'needs-posts');
+    ok(posts && posts.count === 3 && posts.sentAt === '2026-12-03T15:00:00.000Z' && list.filter(x => x.kind === 'posts').length === 1, `posts are one item with every post the review queue holds, seven days back and an ad included, eight days back never, since the first came up (${JSON.stringify(posts)})`, 'needs-posts');
+    const up = it(n, 'putup');
+    ok(JSON.stringify(up) === JSON.stringify({ id: 'putup', kind: 'putup', title: "Put up today's post", verb: 'Open', due: today, pastDue: false, sentAt: '', count: 1, ref: 'n6' }), `a post they put up today is one thing that needs them, its own post, never an ad and never tomorrow's (${JSON.stringify(up)})`, 'needs-putup');
+    _stores.posts.push({ _id: 'n10', leadId: LEAD, date: today, kind: 'post', status: 'approved' }, { _id: 'n11', leadId: LEAD, date: today, kind: 'post', status: 'approved', deleted: true });
+    const up2 = it(await read(), 'putup');
+    ok(up2?.count === 2 && up2.title === 'Put up 2 posts today' && !('ref' in up2), `two on one day are still one thing, with no one post to open (${JSON.stringify(up2)})`, 'needs-putup');
+    _stores.posts = _stores.posts.filter(p => p._id !== 'n10' && p._id !== 'n11');
+    ok(n._json?.tasksOpen === 1, `the number on their own list comes with Home: theirs that are open, none of what Rob asked for (${n._json?.tasksOpen})`, 'own-tasks-open');
+    lead().checklists[1].items[0].done = true;
+    ok(!('tasksOpen' in ((await read())._json || {})), 'with nothing open there is no number', 'own-tasks-open');
+    delete lead().checklists[1].items[0].done;
     const ask = it(n, 'f-fk'); const form = it(n, 'f-fq');
     ok(ask && ask.kind === 'ask' && ask.label === 'Which van do you want on the homepage?' && ask.due === day(2) && ask.answered === 0 && ask.total === 1 && ask.ref === 'fk', `an ask is its question (${JSON.stringify(ask)})`, 'needs-facts');
     ok(form && form.kind === 'form' && form.label === 'Brand intake' && form.answered === 1 && form.total === 2 && form.estimateMin === 5 && form.sentAt === '2026-12-05T00:00:00.000Z', `a form is its title, how far they are and about how long (${JSON.stringify(form)})`, 'needs-facts');
@@ -1176,11 +1188,11 @@ const notes = ['The site opens with your van.', 'their own words', 'slow to pay'
     const TWO = '507f1f77bcf86cd799439071';
     lead().portal.approvals = []; lead().portal.businesses = [LEAD, TWO]; lead().checklists = [];
     _stores.call_leads.push({ _id: TWO, business: 'Second Shop', stage: 'client', askFor: 'Dan', portal: { homeId: LEAD, shown: true }, checklists: [{ id: 'big', name: 'Big', items: Array.from({ length: 55 }, (_, i) => ({ id: `b${i}`, text: `Thing ${i}`, client: true })) }] });
-    _stores.posts = [{ _id: 'old', leadId: LEAD, date: '2024-01-01', kind: 'post', status: 'review' }, ...Array.from({ length: 420 }, (_, i) => ({ _id: `f${i}`, leadId: LEAD, date: day(-(i % 90)), kind: 'post', status: 'posted' }))];
+    _stores.posts = [{ _id: 'old', leadId: LEAD, date: day(-7), kind: 'post', status: 'review' }, { _id: 'gone', leadId: LEAD, date: '2024-01-01', kind: 'post', status: 'review' }, ...Array.from({ length: 420 }, (_, i) => ({ _id: `f${i}`, leadId: LEAD, date: day(-(i % 6)), kind: 'post', status: 'posted' }))];
     const counts = async () => { const main = await pub('GET', { token: tL }); const out = []; for (const b of main._json?.account?.businesses || []) { const own = await pub('GET', { token: tL, biz: b.id }); out.push({ biz: b.id, count: b.needsCount, own: own._json?.needs?.length, share: main._json.account.needs.filter(x => x.biz === b.id).length, json: own }); } return { main, out }; };
     const c = await counts();
     ok(c.out.length === 2 && c.out.every(x => x.count > 0 && x.count === x.own && x.count === x.share) && c.out[1].count === 40 && c.main._json.account.needs.length === c.out[0].count + 40, `a business's own list, its count and its share of the pool are one number, at most forty a business (${JSON.stringify(c.out.map(x => [x.count, x.own, x.share]))})`, 'needs-count');
-    ok(c.out[0].json._json.needs.find(x => x.id === 'posts')?.count === 1 && c.main._json.account.needs.find(x => x.id === 'posts')?.count === 1 && card(c.out[0].json, 'planner')?.waiting === 1, 'an old post still waiting is counted the same on Main, on the business and on its posts card, however many posts came after it', 'needs-old-post');
+    ok(c.out[0].json._json.needs.find(x => x.id === 'posts')?.count === 1 && c.main._json.account.needs.find(x => x.id === 'posts')?.count === 1 && card(c.out[0].json, 'planner')?.waiting === 1, 'the oldest post still waiting is counted the same on Main, on the business and on its posts card, however many posts came after it, and one long past its day on none', 'needs-old-post');
     seed();
   }
 
@@ -1241,7 +1253,7 @@ const notes = ['The site opens with your van.', 'their own words', 'slow to pay'
     ok(acc && plain(acc.needs.filter(n => n.biz === TRUCK)) === JSON.stringify(nTruck._json?.needs) && plain(acc.needs.filter(n => n.biz === LEAD)) === JSON.stringify(nHome._json?.needs) && acc.businesses.every(b => b.needsCount === acc.needs.filter(n => n.biz === b.id).length), 'Main holds the very items each business reads on its own Home, and the counts are of the same list', 'needs-pool');
     ok(JSON.stringify(acc?.businesses?.[0]?.project) === JSON.stringify({ name: 'Website', stage: 'design', label: 'Design', n: 2, of: 6 }) && !('project' in (acc?.businesses?.[1] || {})), `a business's card says its project, the step it is on and its place, and nothing with no project (${JSON.stringify(acc?.businesses?.map(b => b.project || null))})`, 'fact-biz-project');
     L(TRUCK).planner = { enabled: true, token: 'truckPLANNERabcdefghijklmn' };
-    _stores.posts.push(...['2026-09-01', '2027-02-01'].map((date, i) => ({ _id: `tp${i}`, leadId: TRUCK, date, kind: 'post', status: 'review', reviewAt: `2026-12-1${i}T15:00:00.000Z` })));
+    _stores.posts.push(...[new Date(Date.now() - 5 * 864e5).toISOString().slice(0, 10), '2027-02-01'].map((date, i) => ({ _id: `tp${i}`, leadId: TRUCK, date, kind: 'post', status: 'review', reviewAt: `2026-12-1${i}T15:00:00.000Z` })));
     const withPosts = await pub('GET', { token: tH }); const held = (withPosts._json?.account?.needs || []).filter(n => n.kind === 'posts');
     ok(held.length === 1 && held[0].biz === TRUCK && held[0].count === 2 && held[0].sentAt === '2026-12-10T15:00:00.000Z' && held[0].initials === 'TT', `posts waiting on a linked business are one item on Main with that business's badge (${JSON.stringify(held)})`, 'needs-pool');
     delete L(TRUCK).planner; _stores.posts = _stores.posts.filter(p => p.leadId !== TRUCK);

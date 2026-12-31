@@ -74,7 +74,9 @@ const posts = [
   { _id: '607f1f77bcf86cd799439002', leadId: enabledClient._id, month: THIS_MONTH, date: `${THIS_MONTH}-02`, time: '17:30', platform: 'tiktok', imageUrl: '', caption: 'Behind the counter', status: 'approved', note: '', clientNote: '', clientNoteAt: '', approvedAt: '2026-09-01T10:00:00Z', postedAt: '', order: 0, archived: false },
   { _id: '607f1f77bcf86cd799439003', leadId: enabledClient._id, month: THIS_MONTH, date: `${THIS_MONTH}-10`, time: '', platform: 'instagram', imageUrl: '', caption: '', status: 'making', note: '', clientNote: '', clientNoteAt: '', approvedAt: '', postedAt: '', order: 0, archived: false },
   { _id: '607f1f77bcf86cd799439004', leadId: enabledClient._id, month: THIS_MONTH, date: `${THIS_MONTH}-11`, time: '', platform: 'instagram', imageUrl: '', caption: 'Deleted one', status: 'review', note: '', clientNote: '', clientNoteAt: '', approvedAt: '', postedAt: '', order: 0, archived: false, deleted: true },
-  { _id: '607f1f77bcf86cd799439005', leadId: enabledClient._id, month: '2026-01', date: '2026-01-05', time: '', platform: 'instagram', imageUrl: '', caption: 'Another month', status: 'review', note: '', clientNote: '', clientNoteAt: '', approvedAt: '', postedAt: '', order: 0, archived: false },
+  { _id: '607f1f77bcf86cd799439005', leadId: enabledClient._id, month: '2026-01', date: '2026-01-05', time: '', platform: 'instagram', imageUrl: '', caption: 'Another month', status: 'posted', note: '', clientNote: '', clientNoteAt: '', approvedAt: '', postedAt: '', order: 0, archived: false },
+  // One that waited for a yes more than a week past its day: it is in no list of theirs, and it is still a real post on Rob's board.
+  { _id: '607f1f77bcf86cd799439020', leadId: enabledClient._id, month: '2026-01', date: '2026-01-05', time: '', platform: 'instagram', imageUrl: '', caption: 'Waited too long', status: 'review', note: '', clientNote: '', clientNoteAt: '', approvedAt: '', postedAt: '', order: 0, archived: false },
   /* An ad (the planner dashboard): the budget is hidden until Rob shows it, the results only once entered. And a planned video with no file. */
   { _id: '607f1f77bcf86cd799439009', leadId: enabledClient._id, month: THIS_MONTH, date: `${THIS_MONTH}-12`, time: '', kind: 'ad', platforms: ['instagram', 'facebook'], platform: 'instagram', format: 'portrait', hashtags: '', imageUrl: 'https://img.example/ad.jpg', caption: 'Half off ceramic coating this month', status: 'live', note: '', clientNote: '', clientNoteAt: '', approvedAt: '', postedAt: '', order: 0, archived: false, allowDownload: false,
     ad: { name: 'Coating offer', goal: 'offer', audience: 'People within 10 miles of Oxford, 25 to 55', placements: ['feed', 'reels'], buttonText: 'Book now', link: 'https://example.com/book', startDate: `${THIS_MONTH}-12`, endDate: `${THIS_MONTH}-26`, budget: 300, showBudget: false, results: { reach: 1240, clicks: 38, messages: '', spend: 120 } } },
@@ -266,6 +268,7 @@ async function call(method, query = {}, body = undefined, { bare = false } = {})
 {
   const jan = await call('GET', { token: ON_TOKEN, month: '2026-01' });
   ok(jan._status === 200 && jan._json.posts.length === 1 && jan._json.month === '2026-01', 'an explicit month returns that month');
+  ok(jan._json.posts[0].id === '607f1f77bcf86cd799439005' && !JSON.stringify(jan._json).includes('607f1f77bcf86cd799439020'), 'a post still waiting more than a week past its day is not in its month nor in what waits [stale]');
   const empty = await call('GET', { token: ON_TOKEN, month: '2030-07' });
   ok(empty._status === 200 && empty._json.posts.length === 0, 'a month with nothing in it is an empty array, not a 404');
   const junk = await call('GET', { token: ON_TOKEN, month: 'not-a-month' });
@@ -702,15 +705,16 @@ const REFUSED = [['a business that is not shown', HIDDEN], ["another client's bu
   store(_stores.postsStore, [
     post(50, HOME, '2026-12-27'), post(51, HOME, '2026-12-28', { time: '18:00' }), post(52, HOME, '2026-12-28', { order: 1, time: '09:00', status: 'making' }), post(53, HOME, '2027-01-01'), post(54, HOME, '2027-01-03'), post(55, HOME, '2027-02-11'), post(56, HOME, '2027-02-12'),
     ad(57, '2027-03-20', '2027-01-02'), ad(58, '2027-01-02', '2027-03-20'), ad(59, '2027-01-04', ''),
-    post(60, HOME, '2026-10-05', { status: 'review', time: '10:00' }), post(61, HOME, '2027-04-02', { status: 'review' }), post(62, HOME, '2026-10-05', { status: 'review', time: '08:00', order: 3 }), post(63, HOME, '2026-12-01', { status: 'review', date: '' }), ad(64, '2027-05-01', '2026-11-11', { status: 'review' }),
+    post(60, HOME, '2026-12-21', { status: 'review', time: '10:00' }), post(61, HOME, '2027-04-02', { status: 'review' }), post(62, HOME, '2026-12-21', { status: 'review', time: '08:00', order: 3 }), post(63, HOME, '2026-12-01', { status: 'review', date: '' }), ad(64, '2027-05-01', '2026-12-22', { status: 'review' }), post(68, HOME, '2026-12-20', { status: 'review' }), ad(69, '2027-05-01', '2026-12-20', { status: 'review' }), post(49, HOME, '2026-12-20', { status: 'approved' }),
     post(65, HOME, '2026-12-30', { status: 'review', deleted: true }), post(66, HOME, '2026-12-30', { status: 'review', archived: true }), post(67, TRUCK, '2026-12-30', { status: 'review' }),
   ]);
   const r = (await get())._json; const ids = (l) => l.map(p => Number(p.id.slice(-2))).join();
   ok(r.month === '2026-12' && !r.posts.some(p => p.date.startsWith('2027')), "posts is still the month's own");
-  ok(ids(r.near) === '50,51,52,53,57,54,59,55', `near on a Monday is the week before it through 45 days on, an ad by the day it starts, soonest first (got ${ids(r.near)})`);
+  ok(ids(r.near) === '60,62,64,50,51,52,53,57,54,59,55', `near on a Monday is the week before it through 45 days on, an ad by the day it starts, soonest first (got ${ids(r.near)})`);
   const week = r.near.filter(p => { const d = pv.whenOf(p); return d >= '2026-12-28' && d <= '2027-01-03'; });
   ok(ids(week) === '51,52,53,57,54', `so this week, December 28 to January 3, is whole (got ${ids(week)})`);
-  ok(ids(r.waiting) === '62,60,64,61,63', `waiting is every post in review in any month, oldest first, one with no day last (got ${ids(r.waiting)})`);
+  ok(ids(r.waiting) === '62,60,64,61,63', `waiting is every post in review whose day is not more than a week gone, in any month, oldest first, one with no day last (got ${ids(r.waiting)})`);
+  ok(!r.posts.some(p => /68$/.test(p.id)) && r.posts.some(p => /49$/.test(p.id)) && !r.near.some(p => /6[89]$/.test(p.id)), 'eight days past its day a post still in review is out of the month and the days near by too, an ad by the day it starts, and an approved one stays [stale]');
   ok(ids(r.waiting) === ids(pv.reviewQueue(r.waiting)) && ids(r.waiting) === ids(pv.reviewQueue([...r.waiting].reverse().sort((a, b) => a.id.localeCompare(b.id)))), "that is the review queue's own order (src/lib/plannerView.js)");
   ok(!JSON.stringify([r.waiting, r.near]).includes('budget') && !JSON.stringify(r).includes('leadId'), 'a hidden budget stays hidden in both lists');
   at('2026-12-28T05:30:00Z'); // half past midnight on Monday in New York, 9:30 PM on Sunday December 27 in California

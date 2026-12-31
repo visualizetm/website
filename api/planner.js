@@ -11,7 +11,7 @@ import { zoneDayKey, zoneMonthKey, zoneDateAt, keyAddDays } from './_lib/zone.js
 import { toggleClientPush, appBase } from './_lib/clientDevices.js';
 import { monthApprovedPush, plannerOpen } from './_lib/plannerPush.js';
 import { accountLead } from './_lib/portalAccount.js';
-import { weekOf } from './_lib/portalNeeds.js';
+import { staleReview, weekOf } from './_lib/portalNeeds.js';
 import { addTask, allTasks, setTaskDone } from './_lib/taskRules.js';
 import { writeLists } from './_lib/listWrite.js';
 import { sessionLead, signInFirst } from './_lib/clientSession.js';
@@ -225,7 +225,7 @@ export async function plannerRead(db, lead, month, { preview = false } = {}) {
     const today = zoneDayKey(Date.now());
     /* The week yesterday was in: this week's Monday on every day but a Monday, when it is still Sunday west of New York. */
     const from = weekOf(keyAddDays(today, -1)).fromKey; const to = keyAddDays(today, NEAR_DAYS);
-    const [posts, review, around] = await Promise.all([db.collection('posts').find({
+    const [inMonth, review, around] = await Promise.all([db.collection('posts').find({
       ...live,
       month,
       /* Every live post in the month, `making` included. Hiding those would
@@ -236,8 +236,11 @@ export async function plannerRead(db, lead, month, { preview = false } = {}) {
     }).sort(oldestFirst).limit(200).toArray(),
     db.collection('posts').find({ ...live, status: 'review' }).sort(oldestFirst).limit(200).toArray(),
     db.collection('posts').find({ ...live, $or: [{ date: { $gte: from, $lte: to } }, { kind: 'ad', 'ad.startDate': { $gte: from, $lte: to } }] }).sort(oldestFirst).limit(200).toArray()]);
-    const waiting = review.sort(byWhen);
-    const near = around.filter(p => whenOf(p) >= from && whenOf(p) <= to).sort((a, b) => whenOf(a).localeCompare(whenOf(b)));
+    /* A post that waited more than a week past its day leaves their app as one (staleReview): the month, the queue and the days near by. */
+    const here = (p) => !staleReview(p, today);
+    const posts = inMonth.filter(here);
+    const waiting = review.filter(here).sort(byWhen);
+    const near = around.filter(p => here(p) && whenOf(p) >= from && whenOf(p) <= to).sort((a, b) => whenOf(a).localeCompare(whenOf(b)));
 
     /* Stamp that they looked, at most once an hour, so a refresh does not
      * write on every load and the value still answers "have they seen this

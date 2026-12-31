@@ -184,7 +184,7 @@ const suggestions = (await load('_routes/suggestions.js')).handler;
 const clear = () => { _sent.rob.length = 0; _sent.client.length = 0; };
 const PID = (n) => `607f1f77bcf86cd7994391${String(n).padStart(2, '0')}`;
 const CAPTION = 'Secret caption words that must never ride in a push';
-const mk = (n, over = {}) => ({ _id: PID(n), leadId: LEAD, month: '2026-12', date: `2026-12-${String(n).padStart(2, '0')}`, kind: 'post', status: 'making', imageUrl: 'https://img.example/a.jpg', caption: CAPTION, ...over });
+const mk = (n, over = {}) => ({ _id: PID(n), leadId: LEAD, month: '2026-12', date: `2026-12-${n < 10 ? 10 + n : n}`, /* inside the week a post waits after its day */ kind: 'post', status: 'making', imageUrl: 'https://img.example/a.jpg', caption: CAPTION, ...over });
 function seedPush() {
   seed();
   _stores.push_subscriptions = [{ _id: 'dev1', role: 'client', leadId: LEAD, subscription: { endpoint: sub(1).endpoint, keys: sub(1).keys } }];
@@ -228,6 +228,13 @@ seedPush();
   clear();
   const day = await push.reviewPushTick(db, LEAD, { now: DAY_NY });
   ok(day.sent === true && _sent.client[0]?.title === 'Rob sent you 1 post to review', 'the next send in the day carries what quiet hours held');
+  /* More than a week past its day a post has left their Review, so nobody is asked about it; on the seventh day it still waits. */
+  _stores.posts = [mk(7, { status: 'review', date: '2026-12-08' }), mk(8, { status: 'review', kind: 'ad', date: '2026-12-20', ad: { startDate: '2026-12-01' } })]; clear();
+  const gone = await push.reviewPushTick(db, LEAD, { now: DAY_NY });
+  ok(gone.sent === false && !_sent.client.length && !(lead().planner.pushSeen || []).some(k => k === `rev:${PID(7)}` || k === `rev:${PID(8)}`), `eight days past its day, an ad by the day it starts, nothing pushes and nothing is stamped (got ${JSON.stringify(gone)}) [push-stale]`);
+  _stores.posts.push(mk(9, { status: 'review', date: '2026-12-09' })); clear();
+  const seventh = await push.reviewPushTick(db, LEAD, { now: DAY_NY });
+  ok(seventh.sent === true && _sent.client[0]?.title === 'Rob sent you 1 post to review', 'seven days past it still waits, and is the only one counted [push-stale]');
   const off = await push.reviewPushTick(db, '507f1f77bcf86cd799439099', { now: DAY_NY });
   ok(off.sent === false, 'a lead with no planner gets nothing');
 }
@@ -307,7 +314,7 @@ seedPush();
   await P({ postId: PID(4), action: 'approve' });
   ok(_sent.rob.length === 1, 'a month with one still waiting says nothing');
   const posted = await P({ postId: PID(1), action: 'posted' });
-  ok(posted._status === 200 && _sent.rob.at(-1).category === 'client' && /posted the Dec 1 post$/.test(_sent.rob.at(-1).title), 'the posted push carries the client category (his switch decides)');
+  ok(posted._status === 200 && _sent.rob.at(-1).category === 'client' && /posted the Dec 11 post$/.test(_sent.rob.at(-1).title), 'the posted push carries the client category (his switch decides)');
   ok(noCaption(), "none of Rob's pushes carries a caption");
 }
 

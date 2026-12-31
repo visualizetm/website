@@ -215,6 +215,7 @@ export const portalStyles = `
   .pa-bar-slot:not(:empty) { background: var(--v-ground); border-top: 1px solid var(--v-border); }
   .pa-bar { display: flex; flex-wrap: wrap; gap: var(--v-space-2); max-width: var(--pa-col); margin: 0 auto; padding: var(--v-space-3) var(--v-space-4) calc(var(--v-inset-bottom) + 22px); box-sizing: border-box; }
   /* Buttons that do not fit side by side (a narrow phone with the largest text) each take a line of their own, never a cut name. */
+  .pa-bar-note { flex: 1 0 100%; margin: 0; font-size: var(--v-text-sm); line-height: var(--v-lh-sm); color: var(--v-text-2); text-align: center; text-wrap: balance; }
   .pa-root .pa-bar .v-btn { flex: 1 1 auto; min-width: 0; padding: 0 var(--v-space-3); }
   .pa-root .pa-bar .v-btn--primary { flex: 1.4 1 auto; }
 

@@ -210,6 +210,8 @@ const CUTS = {
   'needs-facts': [[PA, "label: pay.label, due: pay.due,", "label: '', due: pay.due,"]],
   'needs-why': [[PA, "sentAt: '', ...(href ? { href } : {}),", "sentAt: '', ...(it.note ? { why: str(it.note, 300) } : {}), ...(href ? { href } : {}),"]], // the note Rob wrote for himself, sent as the reason
   'needs-own-task': [[PA, "it.done || it.addedBy === 'client' || !str(it.text, 300)", "it.done || !str(it.text, 300)"]],
+  'needs-putup': [[PA, "if (up.length) add({ id: 'putup'", "if (up.length > 9) add({ id: 'putup'"]],
+  'own-tasks-open': [[PP, "own ? ownTasksOpen(lead, projects, needs) : 0", '0']],
   'needs-posts': [[PA, "on('planner') && plannerLink(lead) ?", "on('planner') ?"]],
   'needs-placeless': [[PA, ".map(({ biz, initials, color, short, ...n }) => n);", ";"]],
   'needs-off': [[PA, "  if (on('approvals')) for (const a of approvalsOf(lead, now))", "  for (const a of approvalsOf(lead, now))"]],
@@ -220,7 +222,7 @@ const CUTS = {
   'needs-old-post': [[PP, "      waitingPosts(db, lead),\n", "      [],\n"], [PP, "status: { $ne: 'review' }, deleted", "deleted"], [PP, "needsFor(db, lead, { projects, settings, waiting })", "needsFor(db, lead, { projects, settings, waiting: others })"]], // the newest four hundred of every post, so an old waiting one drops out of the business's own count
   'needs-review': [[PA, "  if (review) add({ id: 'review', kind: 'review',", "  if (review) add({ id: 'review', kind: 'review', url: review.url,"]],
   'needs-pool': [[PP, "    return { needs: await needsFor(db, b, { projects, settings }),", "    return { needs: (await needsFor(db, b, { projects, settings })).filter(n => n.kind !== 'task'),"]],
-  'fact-posts': [[PM, "waiting: postsWaiting(mine), goingOut:", "waiting: c.needYou, goingOut:"]],
+  'fact-posts': [[PM, "waiting: postsWaiting(mine, ctx.todayKey), goingOut:", "waiting: c.needYou, goingOut:"]],
   'fact-paid': [[PM, "{ paidAt: stampDay(l.paidAt) }", "{ paidAt: str(l.paidAt, 10) }"]],
   'fact-doc-day': [[PM, "{ addedAt: stampDay(d.addedAt) }", "{ addedAt: str(d.addedAt, 10) }"]],
   'fact-next': [[PM, "const after = at >= 0 ? stages[at + 1] : null;", "const after = at >= 0 ? stages[at] : null;"]],

@@ -5,7 +5,7 @@
  * Pure: no imports and no clock. Today is handed in as a New York day key ('YYYY-MM-DD'), so the server and the phone agree.
  *
  * One item is { kind, due, pastDue, sentAt, ...facts }:
- *   kind     'pay', 'form', 'ask', 'posts', 'approval', 'task' or 'review'
+ *   kind     'pay', 'form', 'ask', 'posts', 'putup', 'approval', 'task' or 'review'
  *   due      a New York day key, or ''. A stamp with a time is read as the day it falls on in New York, so 10 PM is still today
  *   pastDue  that day is behind them
  *   sentAt   the ISO stamp it was sent, or '' when nobody stamped it (no task has one)
@@ -14,6 +14,7 @@
  *   pay      amountText "$200"; n and of on a payment plan
  *   form     answered, total, estimateMin
  *   posts    count
+ *   putup    count: approved posts whose day is today, for them to put up
  *   why      an approval's or a task's reason, when there is one
  *   review   site (their site is live) or delivered (their project is done) */
 
@@ -245,6 +246,10 @@ export function needWords(item, { todayKey = '', place = '' } = {}) {
       const n = count(it.count);
       return out(n ? `Review ${n} post${n === 1 ? '' : 's'}` : 'Review your posts', 'Nothing goes out without your yes', n === 1 ? 'Review it' : n ? `Review ${n} posts` : 'Review them', false);
     }
+    case 'putup': {
+      const n = count(it.count);
+      return n > 1 ? out(`Put up ${n} posts today`, 'Each one takes 4 taps', 'Open them', false) : out("Put up today's post", 'It takes 4 taps', 'Open it', false);
+    }
     case 'approval': {
       const t = tidy(it.label).replace(/^(for\s+)?(approve|approval)(\s?:|\s[\u2013\u2014-]\s)\s*/i, ''); // "Approve: logo" says it already
       return out(!t ? 'Approve what I made' : speaks(t) ? cap(t) : `Approve ${theirs(t)}`, late ? when : why || when, 'Take a look');
@@ -259,12 +264,26 @@ export const needsLine = (n) => { const c = count(n); return c === 0 ? "Here's w
 /** The way into the list from the next thing, for the rows that are left: "4 more things", "1 more thing", '' with none. */
 export const moreLine = (n) => { const c = count(n); return c === 0 ? '' : c === 1 ? '1 more thing' : `${c} more things`; };
 
-/* ── Posts ── The two counts behind "Review 3 posts" and "3 going out". */
+/* ── Posts ── The counts behind "Review 3 posts", "Put up today's post" and "3 going out". */
 const live = (posts) => (Array.isArray(posts) ? posts : []).filter(p => p && !p.deleted && !p.archived);
+/** How long a post waits for a yes after its own day. Past that it is no use to them any more, so it leaves their app: Home, the
+ *  counts, the pushes and Review, all together. Rob still sees it on his board. */
+export const STALE_DAYS = 7;
+/** Whether a post still waits for their yes on this New York day: status review, and its day (an ad's is the day it starts) is not
+ *  more than seven days behind. One with no day, or with no today to compare to, waits for as long as it takes. */
+export function stillWaiting(post, todayKey = '') {
+  if (!post || post.status !== 'review') return false;
+  const day = dayOf(post.kind === 'ad' ? post.ad?.startDate || post.date : post.date); const today = dayOf(todayKey);
+  return !day || !today || noonOf(today) - noonOf(day) <= STALE_DAYS * DAY_MS;
+}
+/** The other half of the same rule, for the door: a post that waited too long and is in nothing the client reads. */
+export const staleReview = (post, todayKey) => post?.status === 'review' && !stillWaiting(post, todayKey);
 /** How many wait for their yes: exactly what the review queue holds (reviewQueue in src/lib/plannerView.js, over what the planner's
- *  door sends), so the number and the screen it opens agree. Status review and nothing else: any month, a day that has passed
- *  included, and an ad too, because Review shows all of those. */
-export const postsWaiting = (posts) => live(posts).filter(p => p.status === 'review').length;
+ *  door sends), so the number and the screen it opens agree. Any month, a day up to a week behind them included, and an ad too,
+ *  because Review shows all of those. */
+export const postsWaiting = (posts, todayKey = '') => live(posts).filter(p => stillWaiting(p, todayKey)).length;
+/** The posts they put up today: approved, never an ad (I run those), its day is today and nobody has said it is up. */
+export const postsToPutUp = (posts, todayKey) => { const today = dayOf(todayKey); return today ? live(posts).filter(p => p.kind !== 'ad' && p.status === 'approved' && dayOf(p.date) === today) : []; };
 /** How many go out from one day to another, both included: approved posts, never an ad (I run those). */
 export const postsGoingOut = (posts, { fromKey = '', toKey = '' } = {}) => {
   const from = dayOf(fromKey); const to = dayOf(toKey);

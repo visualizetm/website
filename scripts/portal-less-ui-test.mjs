@@ -67,9 +67,9 @@ async function visit(who, at = '/', { width = 390, height = width < 768 ? 844 : 
   const ctx = await browser.newContext({ viewport: { width, height }, hasTouch: width < 768, isMobile: width < 768, reducedMotion: 'reduce', serviceWorkers: 'block', timezoneId: 'America/New_York', locale: 'en-US', colorScheme: 'dark' });
   await ctx.addInitScript(clockInit); await ctx.addCookies([server.cookieFor(who)]);
   if (big) await ctx.addInitScript(() => { const put = () => { const s = document.createElement('style'); s.textContent = 'html{--v-text-scale:1.35 !important}'; document.documentElement.appendChild(s); }; if (document.documentElement) put(); else document.addEventListener('readystatechange', put, { once: true }); });
-  const page = await ctx.newPage(); page.setDefaultTimeout(3000); const errors = []; page.on('pageerror', e => errors.push(String(e))); page.on('popup', x => x.close().catch(() => {}));
+  const page = await ctx.newPage(); page.setDefaultTimeout(3000); const errors = []; const asked = []; page.on('request', r => asked.push(r.url())); page.on('pageerror', e => errors.push(String(e))); page.on('popup', x => x.close().catch(() => {}));
   await page.goto(`${server.base}/app${at === '/' ? '' : at}`, { waitUntil: 'load' }); await calm(page);
-  return { page, ctx, errors, close: () => ctx.close() };
+  return { page, ctx, errors, asked, close: () => ctx.close() };
 }
 /** The reads are in and the words have stopped changing. */
 async function calm(page) {
@@ -89,13 +89,14 @@ const NOW = '2026-12-28T16:00:00.000Z';
 const mine = (l) => (l || []).filter(x => String(x.leadId) === damian.lead); const lead = (s) => s.call_leads.find(l => String(l._id) === damian.lead);
 const GONE = {
   pay: (s) => { for (const p of mine(s.projects)) for (const v of p.invoices) if (v.dueAt.slice(0, 10) <= '2026-12-28' && v.status !== 'paid') Object.assign(v, { status: 'paid', paidAt: NOW }); lead(s).portal.lastPaidSeenAt = NOW; },
+  putup: (s) => { for (const p of mine(s.posts)) if (p.status === 'approved' && p.date === '2026-12-28') Object.assign(p, { status: 'posted', postedAt: NOW }); },
   form: (s) => { for (const f of mine(s.forms)) if (f.mode === 'collect') f.status = 'answered'; for (const r of mine(s.form_responses)) if (r.draft) Object.assign(r, { draft: false, submittedAt: NOW }); },
   posts: (s) => { for (const p of mine(s.posts)) if (p.status === 'review') Object.assign(p, { status: 'approved', approvedAt: NOW, decidedAt: NOW }); },
   approval: (s) => { for (const a of lead(s).portal.approvals) if (a.status === 'pending') Object.assign(a, { status: 'approved', respondedAt: NOW }); },
   task: (s) => { for (const c of lead(s).checklists) if (c.id === 'photos') for (const t of c.items) Object.assign(t, { done: true, doneAt: NOW }); },
 };
 const without = (...ids) => (s) => ids.forEach(k => GONE[k](s));
-const LEADS = ['pay', 'form', 'posts', 'approval', 'task'];
+const LEADS = ['pay', 'putup', 'form', 'posts', 'approval', 'task'];
 
 /* ── Back lands where they were ── */
 if (doing('back')) {
@@ -117,11 +118,11 @@ if (doing('back')) {
     const v = await visit('damian', '/', { data: without(...LEADS.slice(0, i)) });
     const lead0 = await v.page.locator('[data-section="next"]').first().getAttribute('data-kind').catch(() => '');
     ok(lead0 === kind, `with ${LEADS.slice(0, i).join(', ')} done the next thing is ${kind} (${lead0}) [back]`);
-    await there(v.page, `the next thing, ${kind}`, 60, (p) => tap(p, `[data-section="next"] [data-action="${kind}"]`), i % 2 ? barBack : device, { form: /^\/forms\/\w+$/, posts: /^\/posts\/review$/, approval: /^\/approve\/\w+$/, task: /^\/task\/\w+$/ }[kind]);
+    await there(v.page, `the next thing, ${kind}`, 60, (p) => tap(p, `[data-section="next"] [data-action="${kind}"]`), i % 2 ? barBack : device, { putup: /^\/posts\/\w+$/, form: /^\/forms\/\w+$/, posts: /^\/posts\/review$/, approval: /^\/approve\/\w+$/, task: /^\/task\/\w+$/ }[kind]);
     ok(!v.errors.length, `no page errors (${v.errors.join('; ').slice(0, 100)}) [back]`); await v.close();
   }
   const v = await visit('damian'); const p = v.page;
-  await there(p, '4 more things', 40, (q) => tap(q, '[data-section="next"] [data-action="more"]'), barBack, /^\/needs$/);
+  await there(p, '5 more things', 40, (q) => tap(q, '[data-section="next"] [data-action="more"]'), barBack, /^\/needs$/);
   await there(p, 'Our call', 180, (q) => tap(q, '[data-card="call"]'), barBack, /^\/call$/);
   await there(p, 'See all', 260, (q) => tap(q, '[data-action="see-all"]'), device, /^\/updates$/);
   await there(p, 'You', 0, (q) => tap(q, named(q, /^(DA|You|Damian)\b/)), barBack, /^\/you$/);
@@ -146,7 +147,7 @@ if (doing('back')) {
   await named(s, /^Done for now$/).click().catch(() => {}); const said = await s.getByText(/^Saved\. Finish it any time from Home\.$/).first().waitFor({ timeout: 5000 }).then(() => true).catch(() => false);
   ok(/\/forms\//.test(inForm) && said && pathOf(s) === '/', `Done for now on a form opened from All businesses comes back there and says it saved (${inForm} then ${pathOf(s)}, ${said ? 'said' : 'not said'}) [back]`); if (!said) await fail(s, 'done-for-now'); await both.close();
   { /* An answer that saved itself while they typed counts as soon as they are back (Back, not Done for now, which reads the portal itself). */
-    const v = await visit('damian', '/', { data: without('pay') }); const p = v.page; const count = async () => (/\d+ of \d+ answered/.exec(await words(p, '[data-section="next"]')) || [''])[0]; const was = await count();
+    const v = await visit('damian', '/', { data: without('pay', 'putup') }); const p = v.page; const count = async () => (/\d+ of \d+ answered/.exec(await words(p, '[data-section="next"]')) || [''])[0]; const was = await count();
     await tap(p, '[data-section="next"] [data-action="form"]'); const boxes = p.locator('textarea, input[type="text"]').filter({ visible: true }); let typed = false;
     for (let i = 0, n = await boxes.count(); i < n && !typed; i++) if (!await boxes.nth(i).inputValue()) { await boxes.nth(i).fill('Every day but Sunday'); typed = true; }
     const saved = await p.locator('[data-forms="save-chip"]').filter({ hasText: /^Saved/ }).first().waitFor({ timeout: 6000 }).then(() => true).catch(() => false);
@@ -196,7 +197,8 @@ if (doing('map')) {
     await row(p, 'H27', /Project Revisions Step 3 of 6 · Website/.test(await words(p, '[data-card="project"]')), 'the project and its step are a small card on Home');
     await row(p, 'H13', /Our call Thu, 3:00 PM Dec 31/.test(await words(p, '[data-card="call"]')), 'a call within seven days is a small card on Home');
     await row(p, 'H33', (await words(p, '[data-section="feed"] .lt-t')).length > 8 && await p.locator('[data-section="feed"] .lt-t').count() === 1, `the newest line from me is on Home, and only that one ("${await words(p, '[data-section="feed"] .lt-t')}")`);
-    await row(p, 'H29', /3/.test(await words(p, 'nav')) && /3 going out/.test(await words(p, '[data-card="posts"]')), 'the menu counts the posts that wait, and the small card says what goes out');
+    await row(p, 'H20', /^Your tasks\s*1 on your own list$/.test(await words(p, '[data-portal="tasks-row"]')) && !v.asked.some(u => /view=tasks/.test(u)), `and their own list is a small row under the first thing while something on it is open, without a read of its own ("${await words(p, '[data-portal="tasks-row"]')}")`);
+    await row(p, 'H29', /4/.test(await words(p, 'nav')) && /3 going out/.test(await words(p, '[data-card="posts"]')), 'the menu counts the posts that wait and the one to put up today, and the small card says what goes out');
     await tap(p, '[data-card="project"]'); await row(p, 'H28', pathOf(p) === '/project', `that card opens Project (${pathOf(p)})`); await p.goBack(); await calm(p);
     await tap(p, '[data-card="posts"]'); await row(p, 'H30', pathOf(p) === '/posts', `the posts card opens Posts (${pathOf(p)})`); await p.goBack(); await calm(p);
     await tap(p, named(p, /^Files$/).or(named(p, /^Files$/, 'link'))); await row(p, 'H11', pathOf(p) === '/files', `Files is in the menu (${pathOf(p)})`); await p.goBack(); await calm(p);

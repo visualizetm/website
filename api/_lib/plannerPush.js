@@ -25,6 +25,7 @@ import { zoneParts, zoneDayKey } from './zone.js';
 import { inQuiet } from './pushCategories.js';
 import { CLIENT_APP_BASE, portalPath, portalStateOf } from './portalModules.js';
 import { appBase, deviceLeadId } from './clientDevices.js';
+import { stillWaiting } from './portalNeeds.js';
 
 /* The client app (client app job): a push opens the app host's own path, never a token; the app knows who is signed in. */
 export const SITE = CLIENT_APP_BASE;
@@ -76,12 +77,12 @@ async function blockedFor(db, lead, key, now) {
 /** Stamps these keys as pushed. False when another request has just stamped one of them. */
 const claim = async (db, lead, keys) => (await db.collection('call_leads').updateOne({ _id: lead._id, 'planner.pushSeen': { $nin: keys } }, { $push: { 'planner.pushSeen': { $each: keys, $slice: -SEEN_KEPT } } })).matchedCount > 0;
 
-/** Posts of this lead waiting for the client: one push for every one not pushed before. */
+/** Posts of this lead waiting for the client: one push for every one not pushed before, never for one more than a week past its day. */
 export async function reviewPushTick(db, leadId, { now = clock.now(), again = true } = {}) {
   const lead = await plannerLead(db, leadId);
   const why = await blockedFor(db, lead, 'review', now);
   if (why) return { sent: false, reason: why };
-  const waiting = await db.collection('posts').find({ leadId: String(lead._id), status: 'review', deleted: { $ne: true }, archived: { $ne: true } }).project({ _id: 1 }).limit(200).toArray();
+  const waiting = (await db.collection('posts').find({ leadId: String(lead._id), status: 'review', deleted: { $ne: true }, archived: { $ne: true } }).project({ _id: 1, kind: 1, date: 1, status: 1, 'ad.startDate': 1 }).limit(200).toArray()).filter(p => stillWaiting(p, zoneDayKey(now)));
   const seen = new Set(Array.isArray(lead.planner.pushSeen) ? lead.planner.pushSeen : []);
   const fresh = waiting.map(p => `rev:${String(p._id)}`).filter(k => !seen.has(k));
   if (!fresh.length) return { sent: false, reason: 'nothing new' };

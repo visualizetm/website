@@ -40,6 +40,7 @@ const nothingWaiting = (stores) => {
   for (const p of stores.projects) if (p.leadId === damian.lead) for (const v of p.invoices) if (v.dueAt.slice(0, 10) <= '2026-12-28' && v.status !== 'paid') Object.assign(v, { status: 'paid', paidAt: at });
   for (const f of stores.forms) if (f.leadId === damian.lead && f.mode === 'collect') f.status = 'answered'; for (const r of stores.form_responses) if (r.leadId === damian.lead && r.draft) Object.assign(r, { draft: false, submittedAt: at });
   for (const p of stores.posts) if (p.leadId === damian.lead && p.status === 'review') Object.assign(p, { status: 'approved', approvedAt: at, decidedAt: at });
+  for (const p of stores.posts) if (p.leadId === damian.lead && p.status === 'approved' && p.date === '2026-12-28') Object.assign(p, { status: 'posted', postedAt: at }); // the one that goes up today is up
   for (const l of stores.call_leads) if (l._id === damian.lead) { l.portal.lastPaidSeenAt = at; for (const a of l.portal.approvals) if (a.status === 'pending') Object.assign(a, { status: 'approved', respondedAt: at }); for (const c of l.checklists) if (c.id === 'photos') for (const t of c.items) Object.assign(t, { done: true, doneAt: at }); }
 };
 const ringing = (stores) => { for (const l of stores.call_leads) if (l._id === damian.lead) l.portal.pushDevices = 1; }; // a device with alerts on, as the push action counts it

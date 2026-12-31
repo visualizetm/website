@@ -16,7 +16,7 @@
  * only when resolve returns data, auto is the same as on. */
 import { invoicesOf, invoiceStatus } from '../lib/invoices.js';
 import { RETAINERS, retainerOf, money, extraRoundFee, EXTRA_ROUND, PRINT_PRODUCTS } from './pricing.js';
-import { newYorkDay, weekOf as newYorkWeek, postsWaiting, postsGoingOut } from './portalNeeds.js';
+import { newYorkDay, postsGoingOut, postsWaiting, stillWaiting, weekOf as newYorkWeek } from './portalNeeds.js';
 
 export const PORTAL_MODULE_IDS = ['home', 'contact', 'book', 'documents', 'showcase', 'pay', 'plan', 'retainer', 'progress', 'revisions', 'needs_you', 'files', 'brand_kit', 'planner', 'concepts', 'review', 'their_reviews', 'meetings', 'approvals', 'reorder', 'site_changes', 'referral', 'notifications', 'invoices'];
 export const PORTAL_STATE_IDS = ['off', 'on', 'auto'];
@@ -165,7 +165,7 @@ export function plannerCounts(client, posts, todayKey) {
   const wk = weekOf(todayKey);
   const mine = (Array.isArray(posts) ? posts : []).filter(p => p && String(p.leadId) === String(client?._id) && !p.deleted && !p.archived);
   const week = wk ? mine.filter(p => String(p.date || '').slice(0, 10) >= wk.start && String(p.date || '').slice(0, 10) <= wk.end) : [];
-  return { posts: week.filter(p => p.kind !== 'ad').length, needYou: week.filter(p => p.status === 'review').length, adsLive: mine.filter(p => p.kind === 'ad' && p.status === 'live').length };
+  return { posts: week.filter(p => p.kind !== 'ad').length, needYou: week.filter(p => stillWaiting(p, todayKey)).length, adsLive: mine.filter(p => p.kind === 'ad' && p.status === 'live').length };
 }
 /** The newest shared concept set: not archived, not a draft, with its token. */
 export const sharedConceptSet = (client, sets) => (Array.isArray(sets) ? sets : [])
@@ -488,7 +488,7 @@ export const PORTAL_MODULES = [
       const line = `This week: ${c.posts} post${c.posts === 1 ? '' : 's'}, ${c.needYou} need${c.needYou === 1 ? 's' : ''} you${c.adsLive ? `. ${c.adsLive} ad${c.adsLive === 1 ? '' : 's'} live` : ''}`;
       /* waiting: every post the review queue holds, in any month (postsWaiting, the same count Needs you says). goingOut: approved posts from Monday to Sunday of this New York week, never an ad. */
       const mine = (Array.isArray(ctx.posts) ? ctx.posts : []).filter(p => p && String(p.leadId) === String(client?._id));
-      return { url, posts: c.posts, needYou: c.needYou, adsLive: c.adsLive, line, waiting: postsWaiting(mine), goingOut: postsGoingOut(mine, newYorkWeek(ctx.todayKey) || {}) };
+      return { url, posts: c.posts, needYou: c.needYou, adsLive: c.adsLive, line, waiting: postsWaiting(mine, ctx.todayKey), goingOut: postsGoingOut(mine, newYorkWeek(ctx.todayKey) || {}) };
     },
   },
   {

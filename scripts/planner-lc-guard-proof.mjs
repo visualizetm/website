@@ -5,7 +5,8 @@
  *     ready-holds-waiting      Ready to post lists posts still waiting on the client        planner-view-test
  *     segment-loses-changes    Change asked holds every post being made                     planner-board-test
  *   built (one vite build per fault, served on a port of its own, one test run against it)
- *     caption-on-review        the caption is back on the Review page                       site-regression (step 13)
+ *     no-caption-on-review     the caption is off the Review page, so a yes is given blind   site-regression (step 13)
+ *     no-check-line            nothing over Approve says what to check                       site-regression (step 13)
  *     preview-has-plus         Rob's preview draws the round + (a write control)            client-app-ui-test
  *     preview-saves            the preview's Approved screen offers Save                     client-app-ui-test
  *     change-sheet-no-picture  the change sheet no longer names the picture on view          carousel-ui-test
@@ -29,8 +30,10 @@ const PURE = [
     edits: [['src/lib/plannerBoard.js', "seg === 'changes' ? changeAsked(p) : true", "seg === 'changes' ? columnOf(p) === 'making' : true"]] },
 ];
 const BUILT = [
-  { name: 'caption-on-review', test: 'site-regression.mjs', flag: /caption is on the Review page/,
-    edits: [['src/components/planner/Review.jsx', "      {carousel && <p className=\"pl-rpost-swipe\">{R.swipe(pics.length)}</p>}", "      {carousel && <p className=\"pl-rpost-swipe\">{R.swipe(pics.length)}</p>}\n      <p className=\"pl-ig-caption\">{item.caption}</p>"]] },
+  { name: 'no-check-line', test: 'site-regression.mjs', flag: /what to check is not over Approve/,
+    edits: [['src/components/planner/Review.jsx', ' note={COPY.clientApp.now.checkIt}', '']] },
+  { name: 'no-caption-on-review', test: 'site-regression.mjs', flag: /caption is not on the Review page/,
+    edits: [['src/components/planner/Review.jsx', " : kindOf(item) !== 'ad' && <Caption text={item.caption} />}", ' : null}']] },
   { name: 'preview-has-plus', test: 'client-app-ui-test.mjs', flag: /no gear and no \+/,
     edits: [['src/pages/Planner.jsx', "onAdd={readOnly ? null : () => setIdeaOpen(true)}", "onAdd={() => setIdeaOpen(true)}"]] },
   { name: 'preview-saves', test: 'client-app-ui-test.mjs', flag: /with no Save/,

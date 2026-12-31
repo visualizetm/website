@@ -503,12 +503,15 @@ await step('13. Planner: Home, Review (approve one into Approved, ask for a chan
   if (await page.locator('.pl-fab').count() !== 1) throw new Error('the round + for an idea is not beside the tabs');
   if (await page.locator('.pl-stat, .pl-progress-bar').count()) throw new Error('Home still carries a counter or a progress bar');
 
-  // Review: focused, one post at a time, the tab bar hidden, no caption on the post.
+  // Review: focused, one post at a time, the tab bar hidden, the caption whole under the picture and what to check over the two answers.
   await page.locator('.pl-review-now').click();
   await page.waitForSelector('.pl-review', { timeout: 4000 });
   if (!/1 of 2/.test(await page.locator('.pl-top-title').innerText())) throw new Error('the top bar does not say 1 of 2');
   if (!await page.locator('.pl-tabs.is-hidden, .pl-tabs-row.is-hidden').count()) throw new Error('the tab bar is still up in Review');
-  if (await page.locator('.pl-review .pl-ig-caption').count()) throw new Error('the caption is on the Review page (it belongs to Approved)');
+  if (!(await page.locator('.pl-review .pl-rcaption .pl-words').innerText().catch(() => '')).trim()) throw new Error('the caption is not on the Review page, under the picture');
+  if (await page.locator('.pl-review .pl-rcaption').evaluate(e => !!e.compareDocumentPosition(document.querySelector('.pl-approve')) && !(e.compareDocumentPosition(document.querySelector('.pl-approve')) & 4))) throw new Error('the caption comes after Approve');
+  if (/#\w/.test(await page.locator('.pl-review').innerText())) throw new Error('the hashtags are on the Review page (they belong to Approved)');
+  if ((await page.locator('.pl-actionbar .pl-actionbar-note').innerText().catch(() => '')) !== 'Check every name, number and spelling before you say yes.') throw new Error('the line that says what to check is not over Approve');
   await page.locator('.pl-approve').click();
   // After Approve: how it goes out, the caption to copy, then Next post.
   await page.waitForSelector('.pl-approved', { timeout: 4000 });

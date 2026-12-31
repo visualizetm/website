@@ -12,7 +12,8 @@ import { Gone } from './Gone';
 import '../../icons';
 
 /* One thing to approve (/approve/<id>, over Home; SPEC section 5): its name, the picture whole and as big as the screen allows, Front
- * and Back when there are two, and the two answers in the bar. A yes is final, so it asks once more; then Done. Ask for a change opens
+ * and Back when there are two, and the two answers in the bar, under the one line that says what to check. A yes is final, so it asks
+ * once more; then Done. Ask for a change opens
  * its sheet on this very thing, and what they wrote there stays until it is sent. Answered already, here or on another device, it says
  * how and leads back to Home. */
 const C = COPY.clientApp.now;
@@ -60,7 +61,7 @@ export default function Approve({ id }) {
       <div className="ap-h"><h2 className="big-t">{name}</h2></div>
       <Artwork key={side} url={back ? item.back : item.url || item.back} alt={C.artwork(name, two ? (back ? C.backSide : C.front) : '')} />
       {two && <SegmentedControl label={C.side} value={side} onChange={setSide} options={[{ id: 'front', label: C.front }, { id: 'back', label: C.backSide }]} full />}
-      <ScreenBar label={C.approveBar}>
+      <ScreenBar label={C.approveBar} note={C.checkIt}>
         <Button size="lg" variant="secondary" onClick={() => openSheet('change', { area: `ap:${id}`, onSent: () => setSaid('changes') })} data-action="ask-change">{C.askChange}</Button>
         <Button size="lg" icon="Check" onClick={() => setAsking(true)} data-action="approve">{C.approve}</Button>
       </ScreenBar>

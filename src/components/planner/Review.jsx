@@ -15,8 +15,9 @@ import { saveMedia, saveMany } from '../../lib/share';
 /* Review (Planner v2; Less Clutter; portal next, milestone 3): one waiting post after another, soonest first. The bar over the page
  * says "1 of 3" and the segments under it fill as they answer: red the one on screen, green a yes, violet one that went back. Only the
  * post shows: my note as one line above it, the account row, the picture full width at 4:5 (a carousel swipes and has its arrows at
- * every width). No caption and no hashtags here; they come once it is approved. A post I redid can be flipped to its first draft, and
- * an ad carries its facts under the picture. The bar: Ask for a change and Approve.
+ * every width), and its caption in full under it, because a yes is a yes to the words too. The hashtags come once it is approved. A
+ * post I redid can be flipped to its first draft, and an ad carries its facts under the picture. The bar: what to check before a yes,
+ * then Ask for a change and Approve.
  *
  * Approve, once the server answers ok, shows how it goes out: the day, the caption and the hashtags each with Copy, Save, Next. Ask
  * for a change is the sheet; once sent the same place says I am redoing it and what they asked for. After the last one: that's all of
@@ -102,6 +103,8 @@ export function DraftWords({ item, asked }) {
     </>
   );
 }
+/** The words that go out with it, whole, before they say yes. */
+const Caption = ({ text }) => (String(text || '').trim() ? <section className="pl-quiet pl-rcaption"><h2 className="pl-label">{COPY.planner.approved.caption}</h2><p className="pl-words">{String(text).trim()}</p></section> : null);
 /** My note on a post, one line. */
 export const NoteLine = ({ text }) => (text ? <p className="pl-robnote-line"><span className="pl-fromrob-who">{COPY.planner.review.fromRob}</span> {text}</p> : null);
 
@@ -322,11 +325,11 @@ export default function ReviewScreen({ items, client, decide, onDone, onEmpty, o
       <NoteLine text={item.note} />
       {prev && <Drafts value={draft} onChange={setDraft} />}
       <ReviewPost item={shown} client={client} onSlide={setSlide} />
-      {prev && <DraftWords item={shown} asked={prev.note} />}
+      {prev ? <DraftWords item={shown} asked={prev.note} /> : kindOf(item) !== 'ad' && <Caption text={item.caption} />}
       {kindOf(item) === 'ad' && <AdFacts item={item} />}
       <SendError text={error} onRetry={retry ? () => run(retry.action, retry.extra) : null} busy={busy} />
       {decide ? (
-        <ActionBar label={R.title}>
+        <ActionBar label={R.title} note={COPY.clientApp.now.checkIt}>
           <button type="button" className="pl-btn pl-btn--secondary pl-btn--lg pl-ask" onClick={() => setAsking(true)} disabled={busy}>{R.change}</button>
           <button type="button" className="pl-btn pl-btn--lg pl-approve" onClick={(e) => { if (e.timeStamp - nextAt.current > 400) run('approve'); }} disabled={busy} aria-busy={busy ? 'true' : undefined}><Check width={18} height={18} aria-hidden="true" />{R.approve}</button>
         </ActionBar>
@@ -368,7 +371,8 @@ export const reviewStyles = `
   .pl-review-err { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--v-space-3); padding: var(--v-space-3); border-radius: var(--v-radius-md); background: var(--v-status-danger-soft); color: var(--v-status-danger-text); border: 1px solid color-mix(in srgb, var(--v-status-danger-text) 35%, transparent); font-size: var(--v-text-sm); line-height: var(--v-lh-sm); }
   .pl-review-err p { margin: 0; flex: 1 1 200px; }
   /* The standalone page's bar; inside the portal the shell's own (ScreenBar) holds the same buttons. */
-  .pl-actionbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: var(--v-z-sticky); display: flex; gap: var(--v-space-2); justify-content: center; padding: var(--v-space-3) var(--v-gutter-r) calc(var(--v-space-3) + var(--v-inset-bottom)) var(--v-gutter-l); background: var(--v-ground); border-top: 1px solid var(--v-border); }
+  .pl-actionbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: var(--v-z-sticky); display: flex; flex-wrap: wrap; gap: var(--v-space-2); justify-content: center; padding: var(--v-space-3) var(--v-gutter-r) calc(var(--v-space-3) + var(--v-inset-bottom)) var(--v-gutter-l); background: var(--v-ground); border-top: 1px solid var(--v-border); }
+  .pl-actionbar-note { flex: 1 0 100%; margin: 0; font-size: var(--v-text-sm); line-height: var(--v-lh-sm); color: var(--v-text-2); text-align: center; text-wrap: balance; }
   .pl-actionbar .pl-btn { flex: 1 1 auto; max-width: 320px; padding: 0 var(--v-space-3); }
   .pl-actionbar .pl-btn:not(.pl-btn--secondary) { flex: 1.4 1 auto; }
   .pl-preview-note { display: flex; flex-direction: column; align-items: center; gap: var(--v-space-2); text-align: center; }

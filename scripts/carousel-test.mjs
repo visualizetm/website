@@ -50,7 +50,7 @@ const signIn = clientSignIn({ load, stores: _stores });
 
 const LEAD = '507f1f77bcf86cd799439071';
 const TOKEN = 'plnr_carousel_token_abcdefghij';
-const MONTH = '2026-12';
+const TODAY = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(Date.now()); const MONTH = TODAY.slice(0, 7); // today, so a post in review still waits (it leaves a week after its day)
 const img = (n) => `https://res.cloudinary.com/demo/image/upload/handy-${n}.jpg`;
 const seven = Array.from({ length: 7 }, (_, i) => ({ url: img(i + 1), alt: `Slide ${i + 1} alt` }));
 function seed() {
@@ -62,7 +62,7 @@ function seed() {
   _stores.push_subscriptions = [];
 }
 const P = (id) => _stores.posts.find(p => String(p._id) === String(id));
-const create = async (set) => { const r = await call(posts, 'POST', { body: { leadId: LEAD, month: MONTH, date: `${MONTH}-07`, caption: 'Before and after', ...set } }); return r._json?.item ? { res: r, id: String(r._json.item._id) } : { res: r, id: '' }; };
+const create = async (set) => { const r = await call(posts, 'POST', { body: { leadId: LEAD, month: MONTH, date: TODAY, caption: 'Before and after', ...set } }); return r._json?.item ? { res: r, id: String(r._json.item._id) } : { res: r, id: '' }; };
 const patch = (id, set) => call(posts, 'PATCH', { body: { id, set } });
 
 console.log('\n1. slidesOf and its mirror');

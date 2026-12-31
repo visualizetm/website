@@ -17,7 +17,7 @@ import { teamDoc } from '../_lib/team.js';
 import { whenLine } from '../_lib/booking.js';
 import { reviewLeadFor, submitReview } from './review-public.js';
 import { formView, formsHome, saveDraft, submitForm, sendIsOut, replyToRequest, portalChangeRow, firstNameOf, idOf as formIdOf, formOpenToClient, openFormsOf } from '../_lib/forms.js';
-import { accountLead, shownBusinesses, needsOf, ownNeeds, projectNow, accountRead, blockData, holdsClientItem, clientTick, CHECK, tasksOf, hidesRob, MAX_BUSINESSES } from '../_lib/portalAccount.js';
+import { accountLead, shownBusinesses, needsOf, ownTasksOpen, ownNeeds, projectNow, accountRead, blockData, holdsClientItem, clientTick, CHECK, tasksOf, hidesRob, MAX_BUSINESSES } from '../_lib/portalAccount.js';
 import { TOUR_STEPS, sanitizeTour, tourPlan, tourRead } from '../_lib/portalTour.js';
 import { layoutOf, lookOf } from '../_lib/portalBlocks.js';
 import { shareOp, shareView, shareable } from '../_lib/formShare.js';
@@ -72,7 +72,7 @@ const notFound = (res) => res.status(404).json({ error: 'not found' });
 const tokenStr = (v) => { const t = String(v ?? '').trim(); return /^[A-Za-z0-9_-]{16,64}$/.test(t) ? t : ''; };
 /* The second half of the whitelist: what resolve may read at all (prompt 2 adds the money, project and brand fields). */
 const PROJECTION = { business: 1, askFor: 1, 'showcase.displayName': 1, 'showcase.logoUrl': 1, 'showcase.brand.logo': 1, 'showcase.published': 1, 'showcase.slug': 1, brand: 1, portal: 1, retainer: 1, checklists: 1, 'planner.enabled': 1, 'planner.token': 1, 'reviews.visualize.token': 1, 'reviews.nfcCard': 1, 'reviews.googleLink': 1, 'reviews.baseline': 1, 'reviews.latest': 1, 'reviews.testimonials.status': 1, 'reviews.testimonials.published': 1, 'links.website': 1, 'showcase.website.url': 1 };
-const POST_PROJECTION = { leadId: 1, date: 1, kind: 1, status: 1, deleted: 1, archived: 1, reviewAt: 1 };
+const POST_PROJECTION = { leadId: 1, date: 1, kind: 1, status: 1, deleted: 1, archived: 1, reviewAt: 1, 'ad.startDate': 1 };
 const NEED_FORM_PROJECTION = { title: 1, status: 1, sentAt: 1, dueAt: 1, estimateMin: 1, kind: 1, fields: 1 };
 const ORDER_PROJECTION = { leadId: 1, status: 1, items: 1 };
 const SET_PROJECTION = { leadId: 1, title: 1, round: 1, status: 1, archived: 1, deleted: 1, token: 1, approvedDirectionId: 1, updatedAt: 1, directions: 1 };
@@ -90,10 +90,10 @@ async function clientFor(db, req) {
   return tokenStr(lead.portal?.token) && lead.deleted !== true ? lead : null;
 }
 
-/** Every post waiting for their yes in one business, whatever its month: the one read behind the list, Main's counts and the posts
- *  card, so a busy planner cannot push an old waiting post past a limit in one of them and not in the others. Whether the planner is on
- *  is needsOf's question and the card's. */
-const waitingPosts = (db, lead) => db.collection('posts').find({ leadId: String(lead._id), status: 'review', deleted: { $ne: true } }).project(POST_PROJECTION).limit(400).toArray();
+/** Every post that may need them in one business: waiting for their yes, whatever its month, or approved for today. The one read
+ *  behind the list, Main's counts and the posts card, so a busy planner cannot push an old waiting post past a limit in one of them and
+ *  not in the others. Whether the planner is on, and which of these still count, is needsOf's question and the card's. */
+const waitingPosts = (db, lead) => db.collection('posts').find({ leadId: String(lead._id), deleted: { $ne: true }, $or: [{ status: 'review' }, { status: 'approved', date: zoneDayKey(Date.now()) }] }).project(POST_PROJECTION).limit(400).toArray();
 /** What waits on them in one business (portal next): the open forms and asks with how far they are, their waiting posts, and
  *  everything needsOf reads off the record. One list for that business's Home, for Main and for the counts. waiting is
  *  waitingPosts, when the caller has it already. */
@@ -122,7 +122,7 @@ export async function portalRead(db, lead, { preview = false, token = lead.porta
     /* Portal fixes M1: the next meeting is one rule, nextMeetingOf (the CRM's own meeting, else Calendly by email, the sooner
      * wins); the Main portal passes the soonest across its businesses instead. */
     const meeting = given !== undefined ? given : await nextMeetingOf(db, lead);
-    const ctx = { posts: [...waiting, ...others], sets, orders, todayKey: zoneDayKey(Date.now()), meeting, devices: Number(home.portal?.pushDevices) || 0, bookLive: true }; // devices: the account's, on the home lead. bookLive: the app's Book a call sheet reads the open times through this door
+    const ctx = { posts: [...waiting.filter(p => p.status === 'review'), ...others], sets, orders, todayKey: zoneDayKey(Date.now()), meeting, devices: Number(home.portal?.pushDevices) || 0, bookLive: true }; // devices: the account's, on the home lead. bookLive: the app's Book a call sheet reads the open times through this door
     const key = rateKey('pview', lead.portal?.token ? lead.portal.token : `${token}:${String(lead._id)}`); // a linked business has no token of its own: the home's, with its id
     const st = preview ? { exceeded: true } : await rateState(db, key, { max: 1, windowMs: HOUR });
     if (!st.exceeded) {
@@ -137,13 +137,14 @@ export async function portalRead(db, lead, { preview = false, token = lead.porta
     /* The portal builder: a layout Rob saved rides along with what its live blocks read (forms, tasks, projects); a lead with no
      * layout answers exactly as before and draws today's four tabs. A business on an account also carries its look. */
     const needs = own ? ownNeeds(await needsFor(db, lead, { projects, settings, waiting })) : null; // Main has the pool instead (account.needs)
+    const tasksOpen = own ? ownTasksOpen(lead, projects, needs) : 0; // the small row on Home; no key when their list has nothing open
     /* Things they approved (portal next): every answer they gave, whatever its age, while Approvals is on for them. No key without one. */
     const answers = portalStateOf(lead, 'approvals') === 'off' ? [] : approvalsDone(lead);
     const lay = layoutOf(lead, { check: CHECK });
     const extra = lay.custom ? { layout: { tabs: lay.tabs }, ...(await blockData(db, lead, projects, lay)) } : {};
     if (look || lay.custom) extra.look = lookOf(lead); // a custom layout draws the business header, so it carries the look
     else if (lead.portal?.look?.tipsOn === false) extra.tipsOn = false; // inline forms job: Show tips off reaches today's four tabs too
-    return { client: portalClient(lead), cards: portalCards(lead, projects, settings, { unlocked, ctx }), pinned: !!lead.portal?.pin, unlocked, paid: !!paidAt, ...(needs ? { needs } : {}), ...(answers.length ? { approvalsDone: answers } : {}), ...extra };
+    return { client: portalClient(lead), cards: portalCards(lead, projects, settings, { unlocked, ctx }), pinned: !!lead.portal?.pin, unlocked, paid: !!paidAt, ...(needs ? { needs } : {}), ...(tasksOpen ? { tasksOpen } : {}), ...(answers.length ? { approvalsDone: answers } : {}), ...extra };
 }
 /** What GET answers, the client's door and Rob's preview alike: what answerFor reads, and the walkthrough while it is unfinished.
  *  Once it is finished there is no tour key at all, on any device, for any business of the account. */

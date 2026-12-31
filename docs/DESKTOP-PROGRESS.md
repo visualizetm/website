@@ -4,8 +4,8 @@ Read docs/DESKTOP-PROMPT.md (the job), docs/DESKTOP-DECISIONS.md (every call), t
 
 | Part | State | Commit |
 |---|---|---|
-| 1 Security: the git author, the password out of every file | done | this one |
-| 1 The portal fixes | not started | |
+| 1 Security: the git author, the password out of every file | done | 1343c19 |
+| 1 The portal fixes | done | the one after it |
 | 2 Every lead loads | not started | |
 | 3 Who is monthly, active, quiet | not started | |
 | The shared base | not started | |

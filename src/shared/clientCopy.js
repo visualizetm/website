@@ -36,6 +36,7 @@ export const CLIENT_COPY = {
       /* The Approve screen. */
       side: 'Which side', front: 'Front', backSide: 'Back', openArtwork: 'Open the artwork', newTab: 'Opens in a new tab', artwork: (name, side) => `${name}${side ? `, ${side}` : ''}`,
       askChange: 'Ask for a change', approve: 'Approve', approveBar: 'Your answer',
+      checkIt: 'Check every name, number and spelling before you say yes.',
       finalBody: 'This one is final: once it goes, I start on it.', yesApprove: 'Yes, approve it', notYet: 'Not yet',
       approved: "Approved. I'll take it from here.",
       changeSent: 'Sent. I make the change next.', changeSentLine: 'The new version comes back here for your yes.',
@@ -215,8 +216,8 @@ export const CLIENT_COPY = {
       message: 'Message Rob', you: 'You',
       /* The side menu of portal revamp 2: the pages, Needs you per business, the newest line From Rob. */
       places: 'Pages', needsYou: 'Needs you', alerts: 'Alerts', menu: 'Your app',
-      /* Posts in the menu (portal next): how many wait for a yes, said whole. */
-      postsWaiting: (n) => `Posts, ${n} need${n === 1 ? 's' : ''} your yes`,
+      /* Posts in the menu (portal next): how many wait for a yes, said whole, and with one to put up today, how many need them. */
+      postsWaiting: (n) => `Posts, ${n} need${n === 1 ? 's' : ''} your yes`, postsNeed: (n) => `Posts, ${n} need${n === 1 ? 's' : ''} you`,
     },
     /* The frame around every page (portal next, docs/portal-approved/SPEC.md sections 2, 5 and 10): Back with its word on a
        computer, and what a screen says when the one thing it was opened for is not there any more. */

@@ -331,7 +331,7 @@ export const pagesOfSteps = (steps) => { const has = (id) => Array.isArray(steps
 
 /* ── What opens over Home (portal next, SPEC sections 4 and 5) ── */
 
-const NEED_ICON = { pay: 'CreditCard01', form: 'File06', ask: 'MessageCircle01', posts: 'Calendar', approval: 'Image01', review: 'Star01', call: 'PhoneCall01' };
+const NEED_ICON = { pay: 'CreditCard01', form: 'File06', ask: 'MessageCircle01', posts: 'Calendar', putup: 'Calendar', approval: 'Image01', review: 'Star01', call: 'PhoneCall01' };
 /** The icon of one thing that needs them, the same on the next thing and in the list. Anything else is a task. */
 export const needIcon = (item) => NEED_ICON[item?.kind] || 'CheckCircle';
 
@@ -348,6 +348,7 @@ export function needPath(item) {
     case 'ask': path = at('/ask', item.ref); break;
     case 'task': path = at('/task', item.itemId); break;
     case 'posts': path = '/posts/review'; break;
+    case 'putup': path = PATH_ID.test(String(item.ref || '')) ? `/posts/${item.ref}` : '/posts'; break;
     case 'review': path = '/review'; break;
     default: break;
   }

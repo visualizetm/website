@@ -68,21 +68,23 @@ export function NeedRow({ item }) {
   );
 }
 
-/** Their own tasks from the foot of a card that has nothing else to lead to: "Your tasks" and "1 on your own list", or "Add one", which opens the sheet over the list (decision 20). Not on
- *  All businesses, whose tasks live in each business, and not on a portal whose own blocks already hold the list. This row asks
- *  for them, so only a Home with nothing waiting reads them; the count is there once they have landed. */
-function TasksRow() {
+/** Their own tasks, the small row at the foot of the card: "Your tasks" and "1 on your own list". Under the way to the rest it is there
+ *  only while something on their list is open (`only`), and its number comes with the portal's own answer (tasksOpen). Alone it stands
+ *  with nothing open too, as "Add one", which opens the sheet over the list (decision 20); then it asks for the tasks themselves. Not on
+ *  All businesses, whose tasks live in each business, and not on a portal whose own blocks already hold the list. */
+function TasksRow({ only = false }) {
   const { data, needs, go, openSheet, askTasks } = usePortal();
   const holds = (data?.layout?.tabs || []).some(t => (t.blocks || []).some(b => b?.type === 'tasks'));
   const off = !data || !!data.account || holds;
-  useEffect(() => { if (!off) askTasks?.(); }, [off, askTasks]);
+  useEffect(() => { if (!off && !only) askTasks?.(); }, [off, only, askTasks]);
   if (off) return null;
   const mine = Array.isArray(data.tasks?.mine) ? ownTasks(data.tasks.mine, needs) : null;
-  const left = mine ? mine.filter(t => !t.done).length : 0;
+  const left = mine ? mine.filter(t => !t.done).length : Number(data.tasksOpen) || 0;
+  if (only && !left) return null;
   return (
     <button type="button" className="pa-row nx-more" onClick={() => { go('/needs'); if (mine && !left) openSheet('task'); }} data-portal="tasks-row">
       <span className="pa-row-text"><span className="pa-row-title">{C.yourTasks}</span></span>
-      {mine && <span className="pa-row-line pa-num">{left ? C.ownLeft(left) : C.addOne}</span>}
+      {(mine || left > 0) && <span className="pa-row-line pa-num">{left ? C.ownLeft(left) : C.addOne}</span>}
       <Icon icon="ChevronRight" size="var(--v-icon-md)" className="pa-chev" />
     </button>
   );
@@ -136,9 +138,9 @@ export default function NextThing({ items }) {
           : w.join ? <Button size="lg" full variant={variant} href={w.join} target="_blank" rel="noreferrer" data-action="join">{w.verb}</Button>
             : <Button size="lg" full variant="secondary" onClick={toCall} data-action="call">{C.openCall}</Button>}
       </span>
-      {more > 0 ? (
-        <button type="button" className="pa-row nx-more" onClick={() => go('/needs')} data-action="more"><span className="pa-row-text"><span className="pa-row-title">{moreLine(more)}</span></span><Icon icon="ChevronRight" size="var(--v-icon-md)" className="pa-chev" /></button>
-      ) : <><TasksRow /><span className="nx-pad" aria-hidden="true" /></>}
+      {more > 0 && <button type="button" className="pa-row nx-more" onClick={() => go('/needs')} data-action="more"><span className="pa-row-text"><span className="pa-row-title">{moreLine(more)}</span></span><Icon icon="ChevronRight" size="var(--v-icon-md)" className="pa-chev" /></button>}
+      <TasksRow only={more > 0} />
+      {more < 1 && <span className="nx-pad" aria-hidden="true" />}
     </Card>
   );
 }

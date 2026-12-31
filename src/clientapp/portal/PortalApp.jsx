@@ -182,12 +182,14 @@ function Portal({ api = '/api/portal', base = '', root = base, hasMain = false, 
   /* Posts is a page while this business's planner is on (its card is in the read); never on All businesses. */
   const planner = (!data?.account && groups.byId.planner) || null;
   const waiting = Array.isArray(planner?.waiting) ? planner.waiting.length : Math.max(0, Number(planner?.waiting ?? planner?.needYou) || 0);
+  const putUp = (Array.isArray(data?.needs) ? data.needs : []).find(n => n?.kind === 'putup')?.count || 0; // up today, for them to post: they need them too
+  const postsN = planner ? waiting + putUp : 0;
   const bizId = (/\/b\/([A-Za-z0-9_-]{1,64})/.exec(base) || [])[1] || '';
   const tabs = useMemo(() => {
     if (!data) return bizId ? PORTAL_TABS.slice(0, 1) : keptTabs(frame);
     const own = layout ? layoutTabs(layout) : PORTAL_TABS;
-    return planner ? [own[0], { id: 'posts', label: 'Posts', icon: 'Calendar', path: '/posts', count: waiting, say: waiting ? SD.postsWaiting(waiting) : 'Posts' }, ...own.slice(1)] : own;
-  }, [data, bizId, frame, layout, planner, waiting]);
+    return planner ? [own[0], { id: 'posts', label: 'Posts', icon: 'Calendar', path: '/posts', count: postsN, say: putUp ? SD.postsNeed(postsN) : waiting ? SD.postsWaiting(waiting) : 'Posts' }, ...own.slice(1)] : own;
+  }, [data, bizId, frame, layout, planner, waiting, putUp, postsN]);
   /* The path, read against the table. A Posts path with no planner behind it shows the first page, like any path nobody has. */
   const asked = matchPortal(rel, { layout });
   const route = data && asked.page === 'posts' && !planner ? matchPortal('/', { layout }) : asked;
@@ -321,7 +323,7 @@ function Portal({ api = '/api/portal', base = '', root = base, hasMain = false, 
   /* What waits on them: the door's one list when it sends one (src/shared/portalNeeds.js), else counted from the cards. */
   const needs = data?.account ? data.account.needs : data?.needs;
   const needsN = Array.isArray(needs) ? needs.length : needsCountOf(data, groups.byId);
-  const counts = useMemo(() => ({ needs: needsN, posts: waiting }), [needsN, waiting]);
+  const counts = useMemo(() => ({ needs: needsN, posts: postsN }), [needsN, postsN]);
   const plannerApi = plannerApiOf(api, bizId, readOnly);
   const wide = useMediaQuery('(min-width: 1024px)');
   /* A screen says its own title ("1 of 3") and, where the page has one, its plain line: setTitle(title, line). Both go when the
