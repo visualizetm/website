@@ -40,7 +40,7 @@ const CUTS = [
   { name: 'more-page-back', file: T, check: /\/more is not a list screen/, from: "'landing', 'settings', 'leads', 'lists', 'triage', 'booked'];", to: "'landing', 'settings', 'more', 'leads', 'lists', 'triage', 'booked'];" },
   { name: 'section-has-no-back', file: T, check: /opened cold shows Back/, from: "  }\n  return parentOf(p, search);\n}", to: "  }\n  if (isRoot(p)) return null;\n  return parentOf(p, search);\n}" },
   { name: 'tab-root-backs-home', file: T, check: /has nothing above it/, from: "  if (isTabRoot(p)) return null;\n", to: "" },
-  { name: 'five-tabs', file: N, check: /the tab bar is four tabs/, from: "home: 'pipeline', homeOrder: 2, late: true },", to: "home: 'pipeline', homeOrder: 2, late: true, tab: true, tabOrder: 2 }," },
+  { name: 'five-tabs', file: N, check: /the tab bar is four tabs/, from: "home: 'pipeline', homeOrder: 2, late: true, side: 'more', sideOrder: 1 },", to: "home: 'pipeline', homeOrder: 2, late: true, side: 'more', sideOrder: 1, tab: true, tabOrder: 2 }," },
   { name: 'analytics-is-home', file: N, check: /it is called Home, not Analytics/, from: "{ id: 'dashboard',   label: 'Home',  ", to: "{ id: 'dashboard',   label: 'Analytics'," },
   { name: 'analytics-has-no-page', file: N, check: /Analytics is its own entry/, from: "path: '/analytics',", to: "path: '/'," },
   { name: 'calendar-backs-home', file: T, check: /calendar is one level in and backs to Today/, from: "  if (p === '/calendar') return '/tasks';\n", to: "" },
