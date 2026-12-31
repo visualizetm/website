@@ -105,7 +105,8 @@ export const clientsPageStyles = `
   .cl-table .cl-cell-biz { display: flex; align-items: center; gap: var(--v-space-3); max-width: none; min-width: 180px; }
   .cl-table .cl-line { min-width: 120px; overflow-wrap: break-word; }
   /* With the quick look beside it on a small computer the job and what they owe are read there, so the names keep their room. */
-  @container (max-width: 719px) { .cl-table :is(th, td):is(:nth-child(3), :nth-child(6)) { display: none; } .cl-table .cl-cell-biz { min-width: 172px; } .cl-table .cl-line { min-width: 90px; } }
+  @container (max-width: 899px) { .cl-table :is(th, td):is(:nth-child(3), :nth-child(6)) { display: none; } .cl-table .cl-cell-biz { min-width: 172px; } .cl-table .cl-line { min-width: 90px; } }
+  @container (max-width: 639px) { .cl-table .cl-cell-biz { min-width: 144px; gap: var(--v-space-2); } .cl-table .cl-line { min-width: 76px; } }
   /* The quick look */
   .cl-lk { --cl-logo: 96px; display: flex; flex-direction: column; gap: var(--v-space-5); min-width: 0; }
   .cl-lk-head { display: flex; flex-direction: column; align-items: flex-start; gap: var(--v-space-2); min-width: 0; }

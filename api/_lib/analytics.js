@@ -89,7 +89,7 @@ export function computeAnalytics(leads = [], projects = [], { range = 'month', n
     if (!linked) { if (inPeriod(P, created)) k.leadsAdded++; else if (inPrev(P, created)) k.leadsAddedPrev++; }
     const since = whenMs(l.clientSince);
     if (since && !linked && (stage === 'client' || stage === 'won')) { if (inPeriod(P, since)) { k.clientsGained++; addBucket('clients', since); } else if (inPrev(P, since)) k.clientsGainedPrev++; }
-    if (stage === 'client' && ['active', 'ending'].includes(l.retainer?.status)) k.mrr += num(l.retainer.amount);
+    if ((stage === 'client' || stage === 'won') && ['active', 'ending'].includes(l.retainer?.status)) k.mrr += num(l.retainer.amount);
     for (const pu of list(l.purchases)) {
       const amt = num(pu?.amount); const t = whenMs(pu?.at);
       if (inPeriod(P, t)) {

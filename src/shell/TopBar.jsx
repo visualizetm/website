@@ -50,7 +50,7 @@ export const topBarStyles = `
     padding-top: calc(var(--v-space-2) + var(--v-inset-top));
     background: var(--v-surface-1); border-bottom: 1px solid var(--v-border);
   }
-  @media (min-width: 768px) { .sh-top { grid-template-columns: minmax(180px, 1fr) minmax(0, 2fr) auto; padding-top: var(--v-space-2); } }
+  @media (min-width: 768px) { .sh-top { grid-template-columns: minmax(180px, auto) minmax(180px, 560px) max-content; padding-top: var(--v-space-2); } }
   /* The bar is one height on every page of a computer, with a breadcrumb over the title (a record) or without (a page of the sidebar). */
   @media (min-width: 768px) { .sh-top .v-ph-left { min-height: calc(var(--v-lh-xs) + var(--v-lh-2xl)); } }
   @keyframes sh-top-in { from { opacity: 0; transform: translateX(8px); } to { opacity: 1; transform: none; } }

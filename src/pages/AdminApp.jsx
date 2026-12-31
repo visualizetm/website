@@ -309,7 +309,7 @@ export default function AdminApp() {
   }, []);
   const patchProject = useCallback(async (id, set0) => {
     const curP = projectsRef.current.find(p => String(p._id) === String(id));
-    const set = curP ? withNextAction(curP, set0, { projects: projectsRef.current, sets: setsRef.current }) : set0;
+    const set = curP ? withNextAction(curP, set0, { projects: projectsRef.current, sets: setsRef.current, leads: callLeadsRef.current }) : set0;
     let prev;
     setProjects(ps => ps.map(p => { if (String(p._id) === String(id)) { prev = p; return { ...p, ...set }; } return p; }));
     const r = await apiFetch('/api/admin/projects', { method: 'PATCH', body: { id, set } });
@@ -834,7 +834,7 @@ export default function AdminApp() {
   const stalledDeals = useMemo(() => realLeads.filter(l => ['booked', 'deal'].includes(effectiveStage(l)) && isStalled(l)).length, [realLeads]);
   const funnel = useMemo(() => pipelineFunnel(realLeads), [realLeads]);
   // Projects (CRM revamp, step 7): the badge counts projects whose next action is overdue.
-  const openProjects = useMemo(() => overdueProjects(realProjects, { projects, sets }), [realProjects, projects, sets]);
+  const openProjects = useMemo(() => overdueProjects(realProjects, { projects, sets, leads: callLeads }), [realProjects, projects, sets, callLeads]);
   /* Home's Invoices row: how many invoices are past due (the Invoices screen's own rows and chip rule). */
   const pastDue = useMemo(() => { const now = Date.now(); return chipCount(invoiceRows(realLeads, realProjects, now), 'past-due', now); }, [realLeads, realProjects]);
   // Callbacks due: every open callback (the console stores no due date, so an

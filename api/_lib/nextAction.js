@@ -114,6 +114,8 @@ function leadAction(lead, ctx, now) {
   }
   return null;
 }
+/* Pays monthly, the same answer as isOnRetainer in src/lib/projects.js. */
+export const isOnRetainer = (lead) => ['active', 'ending'].includes(lead?.retainer?.status);
 function projectAction(p, ctx, now) {
   if (p.archived) return null;
   // Invoices (CRM revamp, step 5): a sent line past its day is late; a draft is not.
@@ -123,7 +125,8 @@ function projectAction(p, ctx, now) {
   /* The client side (CRM revamp, step 7): deliver once everything is paid, send the round back a week after it was logged (three more days on a rush job), pitch the retainer three days after delivery. */
   const allPaid = lines.length > 0 && lines.every(s => invoiceStatus(s, now) === 'paid');
   if (p.stage === 'delivery' && allPaid && !p.releasedAt) return act('deliver', now, 'Share the Drive folder and send the delivery email');
-  if (p.stage === 'delivered' && p.delivery && p.delivery.pitchSent === false) {
+  /* A client who already pays me every month is never pitched the retainer: ctx.leads holds the project's client. */
+  if (p.stage === 'delivered' && p.delivery && p.delivery.pitchSent === false && !isOnRetainer((ctx.leads || []).find(l => String(l._id) === String(p.leadId)))) {
     const base = parseDate(p.deliveredAt) || parseDate(p.releasedAt) || parseDate(p.updatedAt) || new Date(now);
     return act('retainer-pitch', base.getTime() + PITCH_AFTER_DAYS * DAY);
   }

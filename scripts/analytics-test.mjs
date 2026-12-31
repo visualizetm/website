@@ -67,6 +67,15 @@ const both = (label, range, check) => {
   return s;
 };
 
+section('1b. who pays monthly is one rule: a client or a won one, active or ending, the way the Clients page counts it');
+{
+  const { isOnRetainer } = await import(pathToFileURL(path.join(repoRoot, 'src', 'lib', 'projects.js')).href);
+  const one = (stage, status, amount) => ({ _id: `${stage}-${status}`, stage, createdAt: d(200), retainer: { status, amount } });
+  const list = [one('client', 'active', 100), one('won', 'active', 300), one('client', 'ending', 600), one('client', 'cancelled', 5000), one('won', 'cancelled', 7000), one('client', 'active', 0)];
+  const page = list.filter(isOnRetainer).reduce((n, l) => n + l.retainer.amount, 0);
+  for (const [name, mod] of [['client', client], ['server', server]]) { const got = mod.computeAnalytics(list, [], { range: 'month', now: NOW }).kpis.mrr.value; ok(got === 1000 && got === page, `${name}: a won client's plan counts, a cancelled one does not (${got}, the Clients page ${page})`); }
+}
+
 section('2. the month: income, outstanding, clients gained, tasks completed, leads added, MRR, with the previous 30 days');
 both('month', 'month', (g, n) => {
   ok(g.kpis.income.value === 575, `${n} income is the two ledger entries in the window, the day key one included (${g.kpis.income.value})`);

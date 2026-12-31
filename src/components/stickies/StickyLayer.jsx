@@ -64,8 +64,8 @@ export default function StickyLayer({ api, leads = [] }) {
     const before = sends.current.get(id) || Promise.resolve();
     const run = before.then(async () => {
       const r = await ops.patch(id, { place });
-      if (!r.ok) { toast.error(COPY.error.save); return; }
-      setLocal(l => (l[key] === place ? without(l, key) : l));
+      if (!r.ok) toast.error(COPY.error.save);
+      setLocal(l => (l[key] === place ? without(l, key) : l)); // saved, it is on the note now; not saved, it goes back to where it was
     });
     sends.current.set(id, run);
   }, [ops, toast]);

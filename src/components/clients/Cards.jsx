@@ -1,6 +1,7 @@
 import { Button, LogoTile, SkeletonBlock, StageBar } from '../../ui';
 import { COPY } from '../../shared/copy';
 import { logoOf } from '../../lib/clientLogo';
+import { once } from '../../lib/once';
 import { Fact, NextLine, OwesValue, PayLine, PostsLine, QuietMeter, SocialTag, lastText } from './parts';
 
 /* The three shapes a client takes on the Clients page (desktop job, Part 4), one per section. Each has one real control, the stretched button
@@ -83,8 +84,8 @@ export function QuietRow({ f, look, picked, phone, onDraft, onTalked }) {
       <div className="cl-card-main"><div className="cl-nameline"><h3 className="cl-name">{f.lead.business}</h3>{f.social && <SocialTag />}</div><p className="cl-job">{f.lastJob ? C.lastJob(f.lastJob) : C.noLastJob}</p></div>
       <div className="cl-row-quiet"><QuietMeter quiet={f.quiet} />{f.last && <span className="cl-sub">{f.last.text}</span>}</div>
       {!phone && <div className="cl-row-acts v-above">
-        <Button variant="secondary" icon="MessageCircle01" onClick={() => onDraft(f)} aria-label={`${C.draft}: ${f.lead.business}`}>{C.draft}</Button>
-        <Button variant="secondary" icon="Check" onClick={() => onTalked(f)} aria-label={`${C.talked}: ${f.lead.business}`}>{C.talked}</Button>
+        <Button variant="secondary" icon="MessageCircle01" onClick={once(() => onDraft(f))} aria-label={`${C.draft}: ${f.lead.business}`}>{C.draft}</Button>
+        <Button variant="secondary" icon="Check" onClick={once(() => onTalked(f))} aria-label={`${C.talked}: ${f.lead.business}`}>{C.talked}</Button>
       </div>}
     </Shell>
   );

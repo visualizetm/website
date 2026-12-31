@@ -266,6 +266,13 @@ await part('moves', async () => {
   await p.done();
   /* Escape on a computer: the sheet first, then Back, one each. A message sits over the bar. */
   const d = await open('damian', 1440); await go(d, '/app/posts'); await ready(d, 'posts'); await tap(d, '.pl-review-now'); await ready(d, 'posts-review');
+  /* What it says is read before a yes: on arrival the caption is on the screen over the answers, at a laptop's sizes too. */
+  for (const size of [{ width: 1440, height: 900 }, { width: 1280, height: 720 }, { width: 1024, height: 768 }]) {
+    await d.setViewportSize(size); await wait(d, 300);
+    const words = await box(d, '.pl-rcaption .pl-words'); const over = await box(d, '.pa-bar'); const pic = await box(d, '.pl-review .pl-rpost-media');
+    ok(words && over && pic && words.y > 0 && words.y + words.height <= over.y && pic.width >= 280 && (words.x >= pic.x + pic.width || words.y >= pic.y + pic.height), `${size.width} by ${size.height}: the caption shows whole before the answers, clear of the picture`, [words, over, pic]);
+  }
+  await d.setViewportSize({ width: 1440, height: 900 }); await wait(d, 300);
   await tap(d, '.pl-ask'); await sees(d, '.po-sheet'); await wait(d, 300); await d.keyboard.press('Escape'); await wait(d, 500);
   ok(await count(d, '.po-sheet') === 0 && at(d) === '/app/posts/review', 'Escape closes the sheet and nothing else', at(d));
   await d.keyboard.press('Escape'); ok(await lands(d, '/app/posts'), 'a second Escape is Back', at(d)); await wait(d, 400); await d.keyboard.press('Escape'); await wait(d, 300); ok(at(d) === '/app/posts', 'and on a page it does nothing', at(d));

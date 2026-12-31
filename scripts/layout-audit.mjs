@@ -363,6 +363,9 @@ for (const width of WIDTHS) {
   await page.addInitScript(([theme, motion]) => { try { localStorage.setItem('vz_theme', theme); localStorage.setItem('vz_boot', '1'); if (motion === 'reduce') localStorage.setItem('vz_motion', 'reduce'); } catch {} }, [THEME, MOTION]);
   await mockRoutes(page);
 
+  /* A press on a tel: or sms: link asks the browser to open another app, and the tab never gets a click again: every later step would
+     pass without its press. So each view on the walked page also proves the page still hears the mouse. */
+  let hears = true; let moved = 0;
   const check = async (label, targetPage = page) => {
     await targetPage.waitForTimeout(650);
     if (SHOTS) await targetPage.screenshot({ path: `${SHOTS}/${width}-${label.replace(/[^a-z0-9]+/gi, '_')}.png` }).catch(() => {});
@@ -390,6 +393,10 @@ for (const width of WIDTHS) {
       for (const o of stuck) console.log(`        ${o.why}: <${o.tag} class="${o.cls}"> bg=${o.bg} opacity=${o.opacity} z=${o.z} pointer-events=${o.pe}`);
     } else {
       console.log(`  ok   [${width}px${THEME === 'light' ? ' light' : ''}${MOTION === 'reduce' ? ' reduce' : ''}] ${label}`);
+    }
+    if (targetPage === page && hears) {
+      hears = await page.evaluate(() => { window.__heard = false; window.addEventListener('mousemove', () => { window.__heard = true; }, { capture: true, once: true }); return true; }).then(async () => { await page.mouse.move(2, 1 + (moved = (moved + 1) % 2)); await page.waitForTimeout(40); return page.evaluate(() => window.__heard); }).catch(() => true);
+      if (!hears) { failures++; console.log(`  FAIL [${width}px] ${label}: the page stopped hearing the mouse before this, so nothing after it is really pressed`); }
     }
   };
 
@@ -1059,7 +1066,7 @@ for (const width of WIDTHS) {
   await goto('/admin/calls');
   await page.locator('.cc-start').click({ timeout: 4000 }).catch(() => {});
   await check('call session queue');
-  if (width < 1024) { await page.locator('.cc-qcard .lc').first().click({ timeout: 4000 }).catch(() => {}); }
+  if (width < 1024) { await page.locator('.cc-qcard .lc .v-stretch').first().click({ timeout: 4000 }).catch(() => {}); }
   await check('call room (script)');
   for (const t of ['Objections', 'Close', 'Intel', 'Notes', 'History']) {
     const tab = page.getByRole('tab', { name: new RegExp('^' + t) });
@@ -1161,7 +1168,7 @@ for (const width of WIDTHS) {
 
   await page.evaluate(() => localStorage.setItem('vz_leads_view', JSON.stringify('kanban'))).catch(() => {});
   await goto('/admin/leads');
-  await page.locator('.lc').first().click({ timeout: 4000 }).catch(() => {});
+  await page.locator('.lc .v-stretch').first().click({ timeout: 4000 }).catch(() => {}); // the card's own button: its middle is the phone number
   await check('lead detail (playbook, long name)');
   for (const t of ['Playbook', 'Notes', 'History']) {
     await section(t);
@@ -1626,7 +1633,7 @@ for (const width of WIDTHS) {
   await check('new pack sheet');
   await page.keyboard.press('Escape').catch(() => {}); await page.waitForTimeout(300);
   await goto('/admin/booked');
-  await page.locator('.lc').first().click({ timeout: 4000 }).catch(() => {});
+  await page.locator('.lc .v-stretch').first().click({ timeout: 4000 }).catch(() => {}); // the card's own button: its middle is the phone number
   await page.getByRole('tab', { name: /^Meeting/ }).first().click({ timeout: 3000 }).catch(() => {});
   await page.getByRole('button', { name: 'Add the usual five' }).first().click({ timeout: 3000 }).catch(() => {});
   await page.locator('.dt-from-library').first().click({ timeout: 3000 }).catch(() => {});

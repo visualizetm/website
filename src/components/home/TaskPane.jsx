@@ -3,12 +3,11 @@ import { COPY } from '../../shared/copy';
 import { money } from '../../shared/format';
 import { logoOf } from '../../lib/clientLogo';
 import { jobOf } from '../../lib/clientStanding';
+import { once } from '../../lib/once';
 
 const D = COPY.desk.task;
 const C = COPY.clients;
 const Fact = ({ label, children }) => <div className="tk-fact"><dt>{label}</dt><dd>{children}</dd></div>;
-/* A double click is one press: the pane has moved to the next task by the second one, and that task was never meant. */
-const once = (fn) => (e) => { if (!(e?.detail > 1)) fn?.(e); };
 
 /**
  * The task beside Today's list on a computer: what it is, the same buttons its row has, then who it is for.

@@ -14,6 +14,7 @@ import { normalizeStage, nextActionKindOf } from '../shared/semantics.js';
 import { parseDate, dayKey } from '../shared/dates.js';
 import { invoicesOf, invoiceStatus, invoicesPastDue } from './invoices.js';
 import { dealOf } from './deal.js';
+import { isOnRetainer } from './projects.js';
 import { taskNextUp, taskAsAction } from '../shared/taskRules.js';
 
 // Mirror of src/lib/booked.js meetingDate(), kept here so this module has no untyped import chain.
@@ -135,7 +136,8 @@ function projectAction(p, ctx, now) {
   /* The client side (CRM revamp, step 7): deliver once everything is paid, send the round back a week after it was logged (three more days on a rush job), pitch the retainer three days after delivery. */
   const allPaid = lines.length > 0 && lines.every(s => invoiceStatus(s, now) === 'paid');
   if (p.stage === 'delivery' && allPaid && !p.releasedAt) return act('deliver', now, 'Share the Drive folder and send the delivery email');
-  if (p.stage === 'delivered' && p.delivery && p.delivery.pitchSent === false) {
+  /* A client who already pays me every month is never pitched the retainer: ctx.leads holds the project's client. */
+  if (p.stage === 'delivered' && p.delivery && p.delivery.pitchSent === false && !isOnRetainer((ctx.leads || []).find(l => String(l._id) === String(p.leadId)))) {
     const base = parseDate(p.deliveredAt) || parseDate(p.releasedAt) || parseDate(p.updatedAt) || new Date(now);
     return act('retainer-pitch', base.getTime() + PITCH_AFTER_DAYS * DAY);
   }
@@ -147,7 +149,7 @@ function projectAction(p, ctx, now) {
   return null;
 }
 
-/** The action a record should carry right now, or null. ctx is { projects, sets } or the projects array. */
+/** The action a record should carry right now, or null. ctx is { projects, sets, leads } or the projects array. */
 export function nextActionFor(record, ctx = {}, now = Date.now()) {
   if (!record || typeof record !== 'object') return null;
   const c = ctxOf(ctx);
@@ -190,7 +192,7 @@ export const NEXT_TONE = { call: 'progress', callback: 'callback', 'build-concep
 
 /** Every open action across leads and projects, bucketed: overdue, today, later (the next seven days), beyond (dated past that) and undated (a custom action with no date). `all` stays overdue, today and later, which is what the badge and the drawer read. */
 export function nextUpItems(leads = [], projects = [], sets = [], now = Date.now()) {
-  const ctx = { projects, sets };
+  const ctx = { projects, sets, leads };
   const byId = new Map((leads || []).map(l => [String(l._id), l]));
   const items = [];
   const push = (record, lead, action) => {

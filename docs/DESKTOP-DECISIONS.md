@@ -94,7 +94,7 @@ Every call made without asking, newest last. The job is docs/DESKTOP-PROMPT.md, 
 ## Part 7, the test client (builder E)
 
 66. `isTest` is written by one door only, `PATCH call-leads { action: 'test-reset' }`. An ordinary save, an import or a new lead that carries it has it dropped, so nothing becomes the test client by accident.
-67. One at a time is a 409 that names the other one, on making it and on restoring a deleted one beside it. A lead with real work on it (a job, a sale, a quote, a doc, a form, a concept set, a Stripe subscription, a code or a second business) is refused too: filling it would mean taking real things away.
+67. One at a time is a 409 that names the other one, on making it and on restoring a deleted one beside it. Only a new record with nothing on it can be made the test client: any job, sale, quote, post, doc, form, invoice, concept set, call or note logged, meeting, plan, planner, showcase, code or second business is refused, because filling it writes over what is there. The menu item is not shown on a record that has been worked.
 68. The prompt asks for no way out, so there is one: Turn off the test client, in the same menu. It deletes what was made and leaves a plain lead.
 69. Start fresh keeps who it is (name, phone, email, notes, socials, brand, the devices that get its pushes) and sends the rest back to the start. A code set on it is cleared and its version moved on, the way Reset code does it, so the setup can be walked again.
 70. What is made on it afterwards through an ordinary screen is stamped `isTest` from the lead at the write, so it leaves the counts too and Start fresh takes it away.
@@ -108,6 +108,21 @@ Every call made without asking, newest last. The job is docs/DESKTOP-PROMPT.md, 
 77. The box sits under Refresh, so it really is the last thing on Clients. Nothing links under the test client and it links under nobody: it is one business.
 78. The layout audit opens the test client's box and its confirm too, at every width.
 79. Two guard proofs of older jobs (forms, the walkthrough) had cut texts that Part 3 had moved. They follow the code again and every fault is caught.
+
+### What the checker found
+
+80. Making a client the test client could write over their posts, notes and plan. It now refuses every record that holds something real, not only the ones with a job or a sale (decision 67).
+81. A double click on Done or on I talked to them also pressed the button that slid into its place, so two tasks or two clients were marked. The second half of a double click is ignored there (src/lib/once.js).
+82. A client who already pays monthly is not asked to be pitched the monthly plan. Both copies of the next action rule read `isOnRetainer`.
+83. Analytics and Home's numbers counted a monthly plan on a client only, the Clients page on a client or a won one. They all count it the Clients page's way.
+84. On a laptop the caption of a post stands beside its picture, not under it. Under it, the answers covered the words at 1440 by 900, and a picture small enough to leave room is too small to check the spelling on. On a phone, a tablet and a tall window it stays under the picture.
+85. The clients table with the quick look open hides Working on and Owes up to 900px of room, since the quick look shows both.
+86. A sticky note whose move did not save goes back to where it was, and says so.
+87. A message stands beside an open quick look, not over its switches.
+88. The text to a client who went quiet says "our last project" and never the job by its CRM name.
+89. Site Care's two hours are not two posts, so a month planned for it starts with no number.
+90. The concepts page keeps its Approve without the line to check names and spelling. That line was asked for in the portal; there, Approve picks a direction and prints nothing.
+91. The layout audit pressed the middle of a lead card, which is its phone number. The test browser then tried to open a phone app and its tab never got a click again, so every later step passed without its press. That was so before this job. The audit now presses the card's own button and fails when its page stops hearing the mouse. Every later step was walked again at the five widths, clean.
 
 ## Every read of call_leads, projects, posts and quotes: is the test client in it
 

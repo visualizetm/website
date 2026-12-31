@@ -14,4 +14,4 @@ Read docs/DESKTOP-PROMPT.md (the job), docs/DESKTOP-DECISIONS.md (every call), t
 | 5 The computer: work and money pages (builder C) | done | the commit "Desktop job, Part 5, second half" |
 | 6 Sticky notes (builder D) | done | the commit "Desktop job, Part 6" |
 | 7 The test client (builder E) | done | the commit "Desktop job, Part 7" |
-| The checker and the gate | started | |
+| The checker, what it found, and the gate | done | the commit "Desktop job, what the checker found" |

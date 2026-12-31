@@ -39,8 +39,8 @@ export const socialPatch = (on) => ({ runsSocial: !!on });
 /** What puts back what a patch changed: the same keys as they were (a plan that was not there is null, a log an empty list). */
 export const undoOf = (lead, patch) => Object.fromEntries(Object.keys(patch).map(k => [k, lead?.[k] !== undefined ? lead[k] : k === 'retainer' ? null : k === 'contactLog' ? [] : k === 'runsSocial' ? false : '']));
 
-/** The words of "Draft a text": a hello in Rob's voice, by first name, about the last job when there is one. Nothing sends. */
+/** The words of "Draft a text": a hello in Rob's voice, by first name. It says there was a last project and never its name, which is Rob's own label ("Website") and not a way to talk. Nothing sends. */
 export function hiText(lead, lastJob = '') {
   const first = String(lead?.askFor || '').trim().split(/[\s,]+/)[0];
-  return `Hey${first ? ` ${first}` : ''}, it's Rob. ${lastJob ? `How is everything going since we did ${lastJob}?` : 'How is everything going?'} Is there anything you need from me?`;
+  return `Hey${first ? ` ${first}` : ''}, it's Rob. How is everything going${lastJob ? ' since our last project' : ''}? Is there anything you need from me?`;
 }

@@ -100,7 +100,7 @@ export const lastJobOf = (lead, projects = []) => activeProject(projects, lead?.
 /** The one next step across the client and their projects, soonest first; null is "No next step set". */
 export function nextStepOf(lead, projects = [], now = Date.now()) {
   const mine = projectsOf(projects, lead?._id);
-  const all = [lead, ...mine].map(r => ({ record: r, action: liveNextAction(r, { projects }, now) })).filter(x => x.action && !x.action.doneAt && x.action.label);
+  const all = [lead, ...mine].map(r => ({ record: r, action: liveNextAction(r, { projects, leads: [lead] }, now) })).filter(x => x.action && !x.action.doneAt && x.action.label);
   const due = (x) => ms(x.action.dueAt) || Infinity;
   const first = all.sort((a, b) => due(a) - due(b))[0];
   if (!first) return null;

@@ -314,7 +314,8 @@ with `isTest: true`, and so is everything made for it.
 
 - **The three moves** are one write, `PATCH call-leads { action: 'test-reset', id }`
   behind route(): `make: true` turns a plain lead into it and fills it (409 naming
-  the other one while one lives, 409 on a lead with real work), nothing more is
+  the other one while one lives, 409 on a record that holds anything real, since
+  filling it writes over what is there), nothing more is
   Start fresh (409 on any lead that is not it), `off: true` makes it a plain lead
   again. api/_lib/testReset.js holds them; `isTest` is written nowhere else.
 - **What it makes**: a website project at Build with 250 paid and 250 unpaid,

@@ -57,8 +57,8 @@ export function computeDashboard(leads, subs, orders, P = periods()) {
       const t = toMs(p.at);
       if (t && t >= P.monthStart) s.revenueMonth += amt;
     }
-    const onRetainer = stage === 'client' && ['active', 'ending'].includes(l.retainer?.status);
-    if (stage === 'client') { s.clients++; if (onRetainer) { s.retainerClients++; s.mrr += Number(l.retainer.amount) || 0; } }
+    const onRetainer = ['active', 'ending'].includes(l.retainer?.status);
+    if (stage === 'client' || stage === 'won') { s.clients++; if (onRetainer) { s.retainerClients++; s.mrr += Number(l.retainer.amount) || 0; } }
   }
   s.connectRate = s.logMonth ? Math.round((s.logMonthConnected / s.logMonth) * 100) : null;
   s.connectRateLast = s.logLastMonth ? Math.round((s.logLastMonthConnected / s.logLastMonth) * 100) : null;

@@ -167,7 +167,7 @@ export default function LeadDetail({ lead: rawLead, submissions = [], onPatch, o
   const [invoiceReq, setInvoiceReq] = useState(null); // { n, kind, inv } for the Money tab's card
   const wonClose = () => { setWonPulse(true); setTimeout(() => { setWonPulse(false); closeRecord(); }, durationMs('--v-dur-slow') * 2 + 60); };
 
-  const actionCtx = { projects: shell?.projects || [], sets: shell?.sets || [] };
+  const actionCtx = { projects: shell?.projects || [], sets: shell?.sets || [], leads: [lead] };
   const next = liveNextAction(lead, actionCtx);
   /* One runner for every action button on the record: the strip, the header's primary, the outcome bar and the Checkpoints rows. */
   const run = async (what) => {
@@ -246,9 +246,10 @@ export default function LeadDetail({ lead: rawLead, submissions = [], onPatch, o
   const conceptLabel = conceptsStatus(shell?.sets || [], leadId).label;
   /* Add a sticky (stickies job): the one composer, attached to this record; an item in the menu, never a fourth header control (law 5). */
   const stickyItem = shell?.stickiesApi?.openSticky ? [{ id: 'sticky', label: COPY.stickies.addSticky, icon: STICKY_ICON, onSelect: () => shell.stickiesApi.openSticky({ leadId }) }] : [];
-  /* The test client (desktop job, Part 7): make this record the one, or turn it off. A record with a job or a sale on it is real work, so it is not offered there. */
+  /* The test client (desktop job, Part 7): make this record the one, or turn it off. A record that plainly has real work on it is not offered it; the server refuses the rest (api/_lib/testReset.js). */
+  const worked = rec.projects.length || lead.retainer || lead.meeting?.date || ['purchases', 'contactLog', 'callLog'].some(k => lead[k]?.length);
   const testItem = !shell?.leadOps?.testReset ? [] : isTest(lead) ? [{ id: 'test-off', label: COPY.testClient.off, icon: Beaker02, disabled: test.busy, onSelect: () => test.off(lead) }]
-    : rec.projects.length || lead.purchases?.length ? [] : [{ id: 'test', label: COPY.testClient.make, icon: Beaker02, disabled: test.busy, onSelect: () => test.make(lead) }];
+    : worked ? [] : [{ id: 'test', label: COPY.testClient.make, icon: Beaker02, disabled: test.busy, onSelect: () => test.make(lead) }];
   /* A client (workspace redesign): the menu keeps Edit all, Priority and status, Add a sticky and Delete; everything else moved onto the page. */
   const menu = clientMode ? tidy([
     ...(!readOnly ? [

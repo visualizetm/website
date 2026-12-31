@@ -26,8 +26,6 @@ import { isTest } from './testClient.js';
 
 /** Everything that is made for a client and carries its leadId. */
 export const TEST_COLLECTIONS = ['projects', 'posts', 'quotes', 'docs', 'forms', 'form_responses', 'concept_sets', 'suggestions', 'orders', 'email_log'];
-/** The ones Rob makes himself: one of these without isTest is real work, and the lead is refused. */
-const REAL_WORK = ['projects', 'posts', 'quotes', 'docs', 'forms', 'concept_sets'];
 const DAY = 864e5;
 const POSTS = 12;
 const WAITING = [1, 4, 7, 10]; // four of the twelve wait for a yes, spread so Review is not one block
@@ -40,14 +38,24 @@ const nameOf = (lead) => String(lead?.business || lead?.askFor || 'that client')
 const list = (v) => (Array.isArray(v) ? v : []);
 const run = (t) => [{ t }];
 
-/** Why this lead cannot become the test client: real work of its own. '' when it can. */
+/** Does this hold anything at all? Empty text, 0, false, and a list or an object of nothing but those do not. */
+const holds = (v) => (Array.isArray(v) ? v.some(holds) : v && typeof v === 'object' ? (v instanceof Date || Object.values(v).some(holds)) : !!v);
+/** The fields a new record has before Rob does anything with it (who it is, where it stands, what the app works out by itself). */
+const NEW_RECORD = ['isTest', 'stage', 'clientStatus', 'clientSince', 'callStatus', 'listId', 'nextAction', 'cronRules', 'gcalTaskOwed'];
+
+/**
+ * Why this lead cannot become the test client: anything real on it. '' when it can. Filling it writes over every field of PLAIN() and
+ * there is no Undo, so a record that holds something in ONE of them is refused, and so is one with a document of any kind of its own.
+ */
 async function realWork(db, lead) {
   const leadId = String(lead._id);
-  for (const c of REAL_WORK) if (await db.collection(c).countDocuments({ leadId, isTest: { $ne: true } })) return c;
-  if (list(lead.purchases).length || list(lead.deal?.invoices).some(i => i?.status === 'paid' || i?.ledgerId)) return 'money';
-  if (lead.retainer?.stripeSubscriptionId) return 'stripe';
-  if (lead.portal?.code?.hash) return 'code';
-  if (lead.portal?.homeId || list(lead.portal?.businesses).some(x => String(x) !== leadId)) return 'account';
+  for (const c of TEST_COLLECTIONS) if (await db.collection(c).countDocuments({ leadId, isTest: { $ne: true } })) return c;
+  const { pushDevices, pushAt, pushSeen, ...portal } = lead.portal && typeof lead.portal === 'object' ? lead.portal : {}; // the phones that get its pushes are kept
+  const has = { ...lead, portal };
+  const field = Object.keys(PLAIN()).find(k => !NEW_RECORD.includes(k) && holds(has[k]));
+  if (field) return field;
+  if (lead.meeting?.date) return 'meeting';
+  if (lead.nextAction?.auto === false && !lead.nextAction.doneAt) return 'nextAction';
   return '';
 }
 
@@ -108,7 +116,7 @@ export function testFill(lead, now = Date.now()) {
 /** The fields that go back to the start, empty. */
 const PLAIN = () => ({
   isTest: false, stage: 'lead', clientStatus: '', clientSince: '', runsSocial: false, retainer: null, purchases: [], planner: {}, portal: {}, reviews: {}, showcase: {}, deal: null, checklists: [], gcalTaskOwed: [],
-  callStatus: 'not-called', callbackAt: '', listId: '', nurture: null, declined: null, bookedOutcome: {}, nextAction: null, contactLog: [], docLog: [], cronRules: {},
+  callStatus: 'not-called', callbackAt: '', callLog: [], listId: '', nurture: null, declined: null, bookedOutcome: {}, nextAction: null, contactLog: [], docLog: [], cronRules: {},
 });
 
 /** Takes what was made for it away, its events in Rob's Google calendar first. Answers the event ids Google still owes. */

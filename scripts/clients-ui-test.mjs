@@ -170,6 +170,7 @@ for (const W of widths) {
   let w = await writes(db, page, () => sw('social').click());
   same(w.map(x => [x.method, x.url, x.body]), [['PATCH', '/api/admin/call-leads', { id: 'D5', set: { runsSocial: true } }]], at('I run their social is one write'));
   ok(/You run Riverbend Auto Detailing's social/.test(await page.locator('.v-toast').last().innerText()), at('and says so'));
+  if (!phone) { const t = await page.locator('.v-toast').last().boundingBox(); const q = await page.locator('.v-quick').boundingBox(); ok(t.x + t.width <= q.x, at('the message stands beside the quick look, never over its switches'), [t, q]); }
   w = await writes(db, page, () => undo(page));
   same(w.map(x => x.body), [{ id: 'D5', set: { runsSocial: false } }], at('Undo turns it back'));
   w = await writes(db, page, () => sw('monthly').click());
@@ -221,12 +222,20 @@ for (const W of widths) {
   ok(await page.getByText("You run nobody's social yet.").count() === 1, at('a box with nobody in it says so'));
   await page.getByRole('button', { name: 'Show every client' }).click(); await settle(page); ok((await shown(page)).length === 12, at('and gives everyone back'));
 
+  /* ── A double click on a quiet row is one entry, on that client alone ── */
+  if (!phone) {
+    const D = await open(W, '/clients'); const n0 = D.db.writes.length;
+    await D.page.locator('[data-row-id="D11"]').getByRole('button', { name: 'I talked to them' }).dblclick(); await settle(D.page); await D.page.waitForTimeout(400);
+    const two = D.db.writes.slice(n0);
+    ok(two.length === 1 && two[0].body.id === 'D11' && two[0].body.set.contactLog?.filter(x => x.note === 'I talked to them').length === 1, at('I talked to them pressed twice in a hurry logs one client once'), two); await D.ctx.close();
+  }
+
   /* ── Draft a text ── */
   if (phone) await row(page, 'First Avenue Tailors').click(); else await page.locator('[data-row-id="D11"]').getByRole('button', { name: 'Draft a text' }).click();
   await settle(page); if (phone) { await btn('Draft a text').click(); await settle(page); }
   S.sent.length = 0;
   const area = page.locator('.cl-draft textarea'); const words = await area.inputValue();
-  ok(/^Hey Dana, it's Rob\./.test(words) && /Logo/.test(words), at('the words use their name and the last job'), words);
+  ok(/^Hey Dana, it's Rob\./.test(words) && /our last project/.test(words) && !/Logo/.test(words), at('the words use their name and never the job by its CRM name'), words);
   await area.fill(`${words} Thanks!`);
   const href = await page.locator('.cl-draft a[href^="sms:"]').getAttribute('href');
   ok(/^sms:/.test(href) && decodeURIComponent(href).includes(`${words} Thanks!`), at('Open in Messages carries the words'), href);
@@ -267,6 +276,12 @@ for (const W of widths) {
   await page.locator('.cl-tablebox tbody tr', { hasText: 'Oak Street Barbers' }).click({ position: { x: 90, y: 20 } }); await settle(page);
   ok(look(page) === 'D7' && await page.locator('.v-quick').count() === 1, at('a row opens the quick look'));
   same(await cutNames(page), [], at('nor with the quick look open'));
+  for (const wide of [W, 1280]) {
+    await page.setViewportSize({ width: wide, height: 900 }); await page.waitForTimeout(400);
+    const room = await page.evaluate(() => { const b = document.querySelector('.cl-tablebox'); return { table: Math.round(b.querySelector('table').getBoundingClientRect().width), box: b.clientWidth }; });
+    ok(room.table > 0 && room.table <= room.box + 1, `${wide}: the table fits beside the quick look, no column off its edge`, room);
+  }
+  await page.setViewportSize({ width: W, height: 900 }); await page.waitForTimeout(300);
   await page.reload(); await page.waitForSelector('.cl-tablebox .cl-name', { timeout: 15000 }); ok(true, at('Table is remembered'));
   await S.ctx.close();
 

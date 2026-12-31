@@ -155,6 +155,14 @@ if (part('today')) {
   await third.locator('.v-stretch').click(); await p.waitForTimeout(200);
   const c = await now();
   ok(c.title === wants && c.lit.length === 1 && S.path() === '/tasks', `another row opens in the same place (${c.title})`);
+  { /* Twice in a hurry: the second click lands where the next task's button now is, and finishes nothing. */
+    const H = await open(1440); await H.go('/tasks', '.tk-main'); await H.page.locator('.nu-row[data-task] .v-stretch').first().click(); await H.page.waitForTimeout(150);
+    const from = H.db.writes.length; const at = await H.page.locator('.tk-main').boundingBox(); const [x, y] = [at.x + at.width / 2, at.y + at.height / 2];
+    await H.page.mouse.click(x, y); await H.page.waitForTimeout(260); const under = await H.page.evaluate(([a, b]) => !!document.elementFromPoint(a, b)?.closest('.tk-main'), [x, y]); await H.page.mouse.down({ clickCount: 2 }); await H.page.mouse.up({ clickCount: 2 }); await H.page.waitForTimeout(800); // a person's double click, a quarter of a second apart
+    ok(under, "the next task's Done is under the pointer by then");
+    ok(H.db.writes.length === from + 1 && H.db.writes[from].body.id === 'D5' && H.path() === '/tasks' && await H.page.locator('.tk-main').count() === 1 && await H.page.locator('.v-sheet, .v-modal').count() === 0, `a double click on Done finishes one task and presses nothing on the next (${H.db.writes.length - from} writes, still on ${H.path()})`);
+    await H.close('a double click on Done');
+  }
   await p.locator('.nu-row[data-task] .v-stretch').first().click(); await p.waitForTimeout(150);
   const n = S.db.writes.length; const rowsNow = await p.locator('.nu-row[data-task]').count();
   await p.locator('.tk-main').click(); await p.waitForTimeout(600);

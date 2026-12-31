@@ -30,7 +30,7 @@ Tapping "Approve your business card" on All businesses opens that screen right t
 Approving a design asks once more, because I go ahead with it. An order for prints asks too. Approving a post does not, and neither does sending a form or a message.
 
 **A yes is a yes to every word.**
-A post shows its whole caption under the picture, and over the two buttons of every approval one line says "Check every name, number and spelling before you say yes." Nothing else is added there.
+A post shows its whole caption under the picture (beside it on a laptop, where the answers would cover it), and over the two buttons of every approval one line says "Check every name, number and spelling before you say yes." Nothing else is added there.
 
 **What nobody can answer any more goes away.**
 A post still waiting for a yes more than a week after its day leaves Home, the count, the alerts and Review at the same time, never one of them alone. I still see it on my board.

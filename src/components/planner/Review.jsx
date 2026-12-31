@@ -362,10 +362,18 @@ export const reviewStyles = `
   .pl-rpost-media:not(:has(.pl-car)) { overflow: hidden; border-radius: var(--v-radius-lg); }
   .pl-rpost-swipe { margin: 0; text-align: center; font-size: var(--v-text-sm); line-height: var(--v-lh-sm); color: var(--v-text-3); }
   /* On a computer the picture is 420 wide and the arrows stand beside it, off the design; on a phone they sit on it. */
-  @media (min-width: 768px) {
-    .pl-rpost { max-width: 420px; }
+  @media (min-width: 768px) { .pl-rpost { max-width: 420px; } }
+  @media (min-width: 768px) and (max-width: 1023px), (min-width: 768px) and (min-height: 1000px) {
     .pl-rpost .pl-car-prev { left: auto; right: calc(100% + var(--v-space-3)); }
     .pl-rpost .pl-car-next { right: auto; left: calc(100% + var(--v-space-3)); }
+  }
+  /* A laptop is too short for the picture with the words under it, and the bar would sit on the words: they stand beside the picture there,
+     so the whole post and what it says are read before a yes. A taller window keeps them under it. */
+  @media (min-width: 1024px) and (max-height: 999px) {
+    .pl-review:has(> .pl-rpost) { display: flow-root; min-height: calc(100dvh - 376px); } /* the bar keeps to the foot of the screen under a short post */
+    .pl-review > :not(:first-child) { margin-top: var(--v-space-4); }
+    .pl-review > .pl-rpost { float: left; width: clamp(280px, calc((100dvh - 462px) * 0.8), 430px); max-width: none; margin-right: var(--v-space-6); }
+    .pl-review > .pl-rpost + .pl-quiet { padding-top: 0; border-top: 0; }
   }
   .pl-robnote-line { margin: 0; font-size: var(--v-text-sm); line-height: var(--v-lh-sm); color: var(--v-text-2); overflow-wrap: anywhere; }
   .pl-review-err { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--v-space-3); padding: var(--v-space-3); border-radius: var(--v-radius-md); background: var(--v-status-danger-soft); color: var(--v-status-danger-text); border: 1px solid color-mix(in srgb, var(--v-status-danger-text) 35%, transparent); font-size: var(--v-text-sm); line-height: var(--v-lh-sm); }

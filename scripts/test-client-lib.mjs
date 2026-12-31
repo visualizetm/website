@@ -149,12 +149,27 @@ export async function runTestClient(root = repoRoot) {
     await section('real work', async () => {
       const bad = [];
       const tryOne = async (what, extra, coll) => { clear(); const id = lead('Busy Co', extra); if (coll) add(coll, { leadId: id, name: 'Real work', title: 'Real work' }); const r = await reset({ id, make: true }); if (r._status !== 409 || !/real work/.test(r._json.error) || get('call_leads', id).isTest || (coll && rows(coll).length !== 1)) bad.push(what); };
-      for (const c of ['projects', 'posts', 'quotes', 'docs', 'forms', 'concept_sets']) await tryOne(c, {}, c);
-      check('refuses-work', `a lead with a project, a post, a quote, a doc, a form or a concept set of its own is refused (${bad.join() || 'all six'})`, !bad.length);
+      for (const c of TEST_COLLECTIONS) await tryOne(c, {}, c);
+      check('refuses-work', `a lead with a project, a post, a quote, a doc, a form or its answers, a concept set, an idea, a print order or an email of its own is refused (${bad.join() || 'all ten'})`, !bad.length && TEST_COLLECTIONS.length === 10);
       bad.length = 0;
       await tryOne('a purchase', { purchases: [{ id: 'x', amount: 10 }] }); await tryOne('a paid invoice', { deal: { invoices: [{ id: 'i', amount: 10, status: 'paid' }] } });
       await tryOne('a Stripe id', { retainer: { amount: 0, stripeSubscriptionId: 'sub_x' } }); await tryOne('a code', { portal: { code: { hash: 'x', salt: 'y', version: 1 } } }); await tryOne('a second business', { portal: { businesses: ['507f1f77bcf86cd799430001'] } });
       check('refuses-money', `nor one with money, a Stripe id, a code or a second business (${bad.join() || 'all five'})`, !bad.length);
+      /* Making it writes over these with no Undo, so each one alone is enough to refuse. */
+      bad.length = 0;
+      const held = [
+        ['a monthly plan', { retainer: { planId: 'site-care', amount: 100, status: 'active' } }], ['social', { runsSocial: true }], ['an invoice sent', { deal: { invoices: [{ id: 'i', amount: 10, status: 'sent' }] } }],
+        ['a time we talked', { contactLog: [{ type: 'talk', at: iso(NOW - DAY) }] }], ['a call', { callLog: [{ outcome: 'answered', at: iso(NOW - DAY) }] }], ['a callback', { callbackAt: iso(NOW + DAY) }], ['a meeting', { meeting: { date: '2026-11-02', time: '10:00' } }],
+        ['a task', { checklists: [{ id: 'l', name: 'To do', items: [{ id: 't', text: 'Send the proof', done: false }] }] }], ['a next step I set', { nextAction: { kind: 'custom', label: 'Send the proof', auto: false } }],
+        ['the Clients page of the site', { showcase: { published: true } }], ['a review', { reviews: { testimonials: [{ id: 'r', text: 'Great work' }] } }], ['a declined record', { declined: { at: iso(NOW - DAY), reason: 'no-fit' } }],
+        ['a planner link', { planner: { token: 'tokenPLANtokenPLANtoken1' } }], ['a portal link', { portal: { token: 'tokenPORTtokenPORTtoken1' } }], ['a file on the portal', { portal: { documents: [{ id: 'd', name: 'Contract', url: 'https://example.com/a.pdf' }] } }], ['a message', { portal: { messages: [{ at: iso(NOW - DAY), text: 'Hello' }] } }],
+      ];
+      for (const [what, extra] of held) await tryOne(what, extra);
+      check('refuses-held', `nor one with anything it would write over: a plan, a talk, a call, a meeting, a task, a review, a link, a file (${bad.join() || `all ${held.length}`})`, !bad.length);
+      clear(); await admin('call-leads', 'POST', { body: { business: 'Brand New Co', stage: 'client' } }); const fresh = String(rows('call_leads')[0]?._id);
+      check('takes-a-new-one', 'a client just added by hand, with nothing on it yet, can be made the test client', (await reset({ id: fresh, make: true }))._status === 200 && get('call_leads', fresh).isTest === true);
+      get('call_leads', fresh).callLog = [{ outcome: 'answered', at: iso(NOW) }]; await reset({ id: fresh, off: true });
+      check('again-after-off', 'and one that was turned off can be made it again, the calls logged on it gone', get('call_leads', fresh).callLog.length === 0 && (await reset({ id: fresh, make: true }))._status === 200);
       clear(); const T = lead('Pretend Paint', { isTest: true, portal: { token: 'tokenTESTtokenTESTtoken1' } }); const O = lead('Northside Paint', { stage: 'client', portal: { token: 'tokenREALtokenREALtoken1' } });
       const link = (home, target) => admin('call-leads', 'PATCH', { body: { action: 'portal', id: home, op: 'link', leadId: target, businessId: target, target } });
       const a = await link(O, T); const b = await link(T, O);

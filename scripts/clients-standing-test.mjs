@@ -113,7 +113,7 @@ eq(M.undoOf(client({ retainer: on }), off), { retainer: on }, 'Undo is the plan 
 eq([M.undoOf(client(), { retainer: on }), M.undoOf(client(), M.socialPatch(true)), M.undoOf(client(), M.talkedPatch(client(), NOW))], [{ retainer: null }, { runsSocial: false }, { contactLog: [] }], 'Undo where there was nothing');
 const said = M.talkedPatch(client({ contactLog: [{ type: 'call', at: iso(80) }] }), NOW);
 eq([Object.keys(said).join(), said.contactLog.length, S.quietOf(client(said), [], [], NOW).text], ['contactLog', 2, 'Talked today'], 'I talked to them is one entry, and they are not quiet any more');
-eq(M.hiText(client(), 'the site'), "Hey Sam, it's Rob. How is everything going since we did the site? Is there anything you need from me?", 'the text by first name');
+eq(M.hiText(client(), 'the site'), "Hey Sam, it's Rob. How is everything going since our last project? Is there anything you need from me?", 'the text by first name');
 ok(!/\bwe're\b|undefined|\u2014/.test(M.hiText({})), 'and with nothing known');
 
 /* 7. No amount: no bill row, no next date. */

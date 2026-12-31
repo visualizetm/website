@@ -52,7 +52,7 @@ export const leadDetailStyles = `
   .rc-head-main { flex: 1 1 300px; min-width: 0; display: flex; flex-direction: column; gap: var(--v-space-1); }
   .rc-head-top { display: flex; align-items: center; gap: var(--v-space-1) var(--v-space-3); min-width: 0; min-height: var(--v-tap); flex-wrap: wrap; }
   /* The name wraps to two lines at every width (workspace redesign) instead of ending in an ellipsis; the profile card carries it whole. */
-  .rc-name { margin: 0; flex: 0 1 auto; min-width: 0; font-family: var(--v-font-display); font-size: var(--v-display-sm); line-height: var(--v-lh-display-sm); letter-spacing: var(--v-ls-display-sm); text-transform: var(--v-title-case, uppercase); font-weight: var(--v-weight-bold); color: var(--v-text); white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; flex: 1 1 240px; }
+  .rc-name { margin: 0; flex: 0 1 auto; min-width: 0; font-family: var(--v-font-display); font-size: var(--v-display-sm); line-height: var(--v-lh-3xl); letter-spacing: var(--v-ls-display-sm); text-transform: var(--v-title-case, uppercase); font-weight: var(--v-weight-bold); color: var(--v-text); white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; flex: 1 1 240px; }
   /* A phone: the pills wrap under the name and the name clamps to two lines instead of truncating. */
   @media (max-width: 767px) { .rc-head-top { flex-wrap: wrap; gap: var(--v-space-1) var(--v-space-3); } .rc-name { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow-wrap: anywhere; text-overflow: clip; } }
   .rc-pills { display: inline-flex; align-items: center; gap: var(--v-space-1); flex-shrink: 0; }
@@ -279,7 +279,7 @@ export const leadDetailStyles = `
   .rc-docs-empty .v-empty-title { font-size: var(--v-text-md); line-height: var(--v-lh-md); text-transform: none; font-family: inherit; letter-spacing: 0; }
   .rc-docs-empty .v-empty-desc { font-size: var(--v-text-sm); line-height: var(--v-lh-sm); }
   .rc-docs-empty .v-empty-actions { margin-top: var(--v-space-2); }
-  @media (min-width: 768px) { .rc-docs { --sk-a: 44px; --sk-b: 62px; } .rc-docs-row { flex-direction: row; align-items: center; justify-content: space-between; gap: var(--v-space-3); } .rc-docs-title { flex: 1; } }
+  @media (min-width: 768px) { .rc-docs { --sk-a: 44px; --sk-b: 62px; } .rc-docs-row { flex-direction: row; align-items: center; justify-content: space-between; gap: var(--v-space-3); } .rc-docs-title { flex: 1; } .rc-docs-row:has(.rc-docs-controls) .rc-docs-title { padding-right: 0; } .rc-docs-row:has(.rc-docs-controls) .rc-docs-meta { margin-right: var(--v-tap); } }
   /* Quick actions: one chip row; it scrolls sideways on a phone. */
   .rc-quick { display: flex; gap: var(--v-space-2); flex-wrap: wrap; min-width: 0; }
   @media (max-width: 767px) { .rc-quick { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding: 2px; margin: -2px; } .rc-quick::-webkit-scrollbar { display: none; } .rc-quick-chip { flex: 0 0 auto; } }

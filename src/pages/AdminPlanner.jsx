@@ -123,7 +123,7 @@ const samePlanner = (a, b) => JSON.stringify(a) === JSON.stringify(b);
  * page shows the same figure. Without a retainer it is typed on the page. */
 function planCountOf(lead) {
   const plan = lead && isOnRetainer(lead) ? RETAINERS.find(r => r.id === lead.retainer?.planId) : null;
-  return Number(plan?.monthly?.count) || 0;
+  return plan?.monthly?.unit === 'hours' ? 0 : Number(plan?.monthly?.count) || 0; // Site Care's two are hours, not posts
 }
 /** The text that goes with the planner link, in Rob's first person. In their app the page is called Posts, so the text says posts. */
 const plannerMessage = (lead, url, inApp) => { const first = String(lead?.askFor || '').trim().split(/[\s,]+/)[0]; return `Hey${first ? ` ${first}` : ''}, ${inApp ? 'here are your posts' : 'here is your content planner'}: ${url}`; };

@@ -111,6 +111,11 @@ both('a project with an unpaid line past its date', { _id: 'p2', leadId: 'd', st
 both('a project with a line due today', { _id: 'p2', leadId: 'd', stage: 'build', schedule: [{ id: 's1', amount: 300, dueAt: '2026-09-28', status: 'upcoming' }] }, {}, null);
 both('a project with a paid past line', { _id: 'p2', leadId: 'd', stage: 'build', schedule: [{ id: 's1', amount: 300, dueAt: '2026-09-20', status: 'paid' }] }, {}, null);
 both('a delivered project with the pitch not sent', { _id: 'p3', leadId: 'd', stage: 'delivered', releasedAt: iso(NOW - DAY), schedule: [], delivery: { pitchSent: false } }, {}, { kind: 'retainer-pitch', dueAt: iso(NOW + 2 * DAY) });
+{ const p3 = { _id: 'p3', leadId: 'd', stage: 'delivered', releasedAt: iso(NOW - DAY), schedule: [], delivery: { pitchSent: false } }; const who = (status) => ({ leads: [{ _id: 'other' }, { _id: 'd', stage: 'client', retainer: status ? { status, amount: 300 } : null }] });
+  both('a delivered project of a client who already pays monthly', p3, who('active'), null);
+  both('a delivered project of a client whose month is ending', p3, who('ending'), null);
+  both('a delivered project of a client who stopped paying monthly', p3, who('cancelled'), { kind: 'retainer-pitch' });
+  both('a delivered project of a client with no plan', p3, who(''), { kind: 'retainer-pitch' }); }
 both('a delivered project with the pitch sent', { _id: 'p3', leadId: 'd', stage: 'delivered', releasedAt: iso(NOW - DAY), schedule: [], delivery: { pitchSent: true } }, {}, null);
 both('a delivered project with a late line pitches after the chase', { _id: 'p3', leadId: 'd', stage: 'delivered', releasedAt: iso(NOW - DAY), schedule: [{ id: 's1', amount: 100, dueAt: '2026-09-01', status: 'upcoming' }], delivery: { pitchSent: false } }, {}, { kind: 'chase-invoice' });
 both('an archived project', { _id: 'p3', leadId: 'd', stage: 'delivered', archived: true, schedule: [{ id: 's1', amount: 100, dueAt: '2026-09-01', status: 'upcoming' }], delivery: { pitchSent: false } }, {}, null);

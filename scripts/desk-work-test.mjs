@@ -81,6 +81,10 @@ const PARTS = {
     ok(await pane.locator('.wp-title').innerText() === first && !/look=/.test(rel(page)), `the first lead is beside it by itself (${first})`);
     ok(await page.evaluate(() => !document.activeElement?.closest('.v-quick')), 'and the focus did not move');
     ok((await pane.locator('.tr-answers button').allInnerTexts()).map(words).join() === 'KeepK,LaterL,DeclineD', 'Keep, Later and Decline under it, each with its key');
+    /* The keys are for the pile, never for what he types. */
+    const field = page.locator('.sh-top-center input[aria-label="Search"]'); await field.click(); await page.keyboard.type('kld'); await page.waitForTimeout(400);
+    ok(await field.inputValue() === 'kld' && await page.locator('.v-sheet, .v-modal').count() === 0 && leadWrites(db).length === 0 && await rows.count() === 3, 'K, L and D typed in a field are letters: no sheet, no write');
+    await field.fill(''); await page.keyboard.press('Escape'); await page.waitForTimeout(300); await page.evaluate(() => document.activeElement?.blur());
     /* A key and its button make the same one write. */
     const shape = (x) => ({ ids: x.body.id, keys: Object.keys(x.body.set || {}).sort().join() });
     await rows.nth(1).locator('.v-stretch').click(); await page.waitForTimeout(250);

@@ -738,7 +738,7 @@ export const COPY = {
   testClient: {
     make: 'Make this my test client', title: 'Test client', tag: 'Test', note: 'Pretend data for trying things. It never counts anywhere.',
     open: 'Open it', app: 'See their app', fresh: 'Start fresh', only: 'You already have a test client. There can be one at a time.',
-    confirmMake: { title: 'Make this your test client?', body: 'I fill it with a pretend job, posts, forms and a monthly plan, and leave it out of every count.', ok: 'Make it' },
+    confirmMake: { title: 'Make this your test client?', body: 'I fill it with a pretend job, posts, forms and a monthly plan, and leave it out of every count. Only a new record with nothing on it can be one, so nothing real is lost.', ok: 'Make it' },
     confirmFresh: { title: 'Start the test client fresh?', body: 'What was made for it is deleted and made again. Nothing else is touched.', ok: 'Start fresh' },
     off: 'Turn off the test client',
     confirmOff: { title: 'Turn off the test client?', body: 'What was made for it is deleted and it goes back to a plain lead. Nothing else is touched.', ok: 'Turn it off' },

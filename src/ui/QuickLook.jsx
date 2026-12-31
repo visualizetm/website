@@ -87,5 +87,7 @@ export const quickLookStyles = `
   .v-quick-sk-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--v-space-2); }
   @keyframes v-quick-in { from { opacity: 0; transform: translateX(var(--v-space-4)); } to { opacity: 1; transform: none; } }
   @media (prefers-reduced-motion: reduce) { .v-quick { animation: none; } }
+  /* A message stands beside an open quick look, never over its switches and its last button. */
+  @media (min-width: 1024px) { body:has(.v-quick:not(.v-quick--pane), .v-quick-sheet) .v-toasts { right: calc(var(--v-quick-w) + var(--v-space-6)); } }
   [data-v-motion='reduce'] .v-quick { animation: none; }
 `;

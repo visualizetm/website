@@ -60,7 +60,7 @@ export default function AdminProjects({ projects = [], leads = [], loading = fal
   useScreenOrigin(() => ({ filters: { showArchived, q } }));
   useRestore((o) => { if (o.filters) { setShowArchived(!!o.filters.showArchived); setQ(o.filters.q || ''); } });
   const now = Date.now();
-  const ctx = useMemo(() => ({ projects, sets: shell?.sets || [] }), [projects, shell?.sets]);
+  const ctx = useMemo(() => ({ projects, sets: shell?.sets || [], leads: leads || [] }), [projects, shell?.sets, leads]);
   const byId = useMemo(() => new Map((leads || []).map(l => [String(l._id), l])), [leads]);
   useEffect(() => { if (showArchived && archived === null) apiFetch('/api/admin/projects?archived=1').then(r => setArchived(r.ok ? (r.data?.items || []) : [])); }, [showArchived, archived]);
   const rows = useMemo(() => {

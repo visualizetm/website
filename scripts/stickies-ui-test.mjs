@@ -411,6 +411,14 @@ for (const w of (ASKED.length ? ASKED : [390, 1440])) {
     await page.waitForTimeout(1100);
     ok(same(k1, { x: k0.x - 48, y: k0.y - 64 }) && during === 0 && writes.length === n2 + 1, `the arrow keys move it (${k1.x - k0.x}, ${k1.y - k0.y}) with one write after they rest (${during} during, ${writes.length - n2} in all)`);
     ok(await f.locator('[data-sticky="bar"]').evaluate(e => e === document.activeElement), 'and the bar keeps the focus');
+    /* A move that does not save: he is told, and the note goes back to where it is saved. */
+    const kept = await rect(f);
+    const refuse = r => (r.request().method() === 'PATCH' ? r.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"no"}' }) : r.fallback());
+    await page.route('**/api/admin/stickies**', refuse);
+    await f.locator('[data-sticky="bar"]').focus(); for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowLeft');
+    const moved = await rect(f); await page.waitForTimeout(1500);
+    ok(!same(moved, kept) && same(await rect(f), kept) && /Could not save/.test(await toastText(page)), `a move that does not save goes back and says so (${js(moved)}, then ${js(await rect(f))}: ${await toastText(page)})`);
+    await page.unroute('**/api/admin/stickies**', refuse);
     /* A double click. */
     const n3 = writes.length; const g = await grab(page, 0);
     await page.mouse.dblclick(g.x, g.y); await page.waitForTimeout(900);
