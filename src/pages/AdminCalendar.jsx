@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import ChevronLeft from '@untitled-ui/icons-react/build/esm/ChevronLeft';
 import ChevronRight from '@untitled-ui/icons-react/build/esm/ChevronRight';
 import Plus from '@untitled-ui/icons-react/build/esm/Plus';
@@ -6,7 +6,7 @@ import {
   PageShell, ScrollArea, Section, Stack, Row, Card, Button, IconButton, FilterSheet, Pill, ListRow, IconTile, Menu, Popover, Sheet, Input, Avatar, SegmentedControl, EmptyState, ErrorState, Stagger, SkeletonBlock, useDelayedLoading, useMediaQuery, useToast, useRetry,
 } from '../ui';
 import { COPY } from '../shared/copy';
-import { useShell, useTopBar, useOverview } from '../shell/ShellContext';
+import { useShell, useTopBar } from '../shell/ShellContext';
 import { useScreenOrigin, useRestore } from '../shell/nav-history';
 import CallbackPicker from '../components/CallbackPicker';
 import LeadForm from '../components/LeadForm';
@@ -19,27 +19,42 @@ import { toLocalInput } from '../lib/calls';
 import { apiFetch } from '../shared/api';
 import { InviteSheet, NewMeetingSheet } from '../components/MeetingGcal';
 import { gcalLine, firstNameOf, leadEmailOf } from '../lib/meetingGcal';
-import { CRM_LAYERS, readLayers, writeLayers, taskEvents, splitLayers, layerCounts, calendarChips } from '../lib/calendarLayers';
+import { CRM_LAYERS, readLayers, writeLayers, taskEvents, splitLayers, layerCounts } from '../lib/calendarLayers';
 import { meetingAtOf, stickiesOnMeeting, stickyCount } from '../lib/stickies';
 import { StickyRows, STICKY_ICON } from '../components/record/StickiesSection';
 
 /* Calendar (Prompt 9): Day, Week (desktop first), Month, Agenda. One event source: buildEvents in src/lib/events.js.
  * Google first (Calendar job, part A): the main view is Rob's Google Calendar (his Google events and the meetings the CRM booked,
  * src/lib/calendarLayers.js); callbacks, tasks and content posts wait behind the Filter's CRM layer, off by default, drawn apart
- * (their own section in Day and Agenda, muted in Week and Month). The header chips follow what is shown (useOverview).
+ * (their own section in Day and Agenda, muted in Week and Month).
  * A phone (Less Clutter) has two views and no more, Agenda and Month. Agenda is the week strip (seven day buttons, a swipe or the
  * arrows move a week) over the chosen day's list, each row its time, a dot in its kind's colour, the title and the kind; a day in
- * the month opens its agenda. The CRM layer is one Filter sheet at every width (the top bar's Filter on a phone), never a chip wall. */
+ * the month opens its agenda. The CRM layer is one Filter sheet at every width (the top bar's Filter on a phone), never a chip wall.
+ * On anything wider the week fills the page (the desk job): the day names stay put, the hours scroll under them and open on now.
+ * Google not connected is one slim line at every width (.cal-gline), never a card. */
 const VIEW_KEY = 'vz_cal_view';
 const HOUR_PX = 88; // a 30 minute block is 44px, the minimum target (Prompt 15)
 const START_H = 7;
 const END_H = 21;
 const readLS = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } };
+let lastGoogle = null; // connected or not, as last answered: coming back to this page never moves the week for the line above it
 const startOfDay = (d) => { const x = new Date(d); x.setHours(0, 0, 0, 0); return x; };
 const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
 const startOfWeek = (d) => addDays(startOfDay(d), -((d.getDay() + 6) % 7));
 const fmtTime = (t) => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 const DOW = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+/* Events at the same time share the column side by side. Each block is drawn half an hour tall or more, so that is what it takes up.
+ * In: a day's timed events in order. Out: id -> [its place, how many share]. */
+function lanesOf(list) {
+  const out = new Map(); let group = []; let ends = [];
+  const close = () => { for (const [id, i] of group) out.set(id, [i, ends.length]); group = []; ends = []; };
+  for (const e of list) {
+    if (ends.length && e.at >= Math.max(...ends)) close();
+    const free = ends.findIndex(t => t <= e.at); const i = free < 0 ? ends.length : free;
+    ends[i] = Math.max(e.end || 0, e.at + 30 * 60e3); group.push([e.id, i]);
+  }
+  close(); return out;
+}
 /* One word for each kind, for the agenda's second line (prompt 3 of 3). */
 const KIND_ONE = { meeting: 'Meeting', callback: 'Callback', calendly: 'Calendly', scraper: 'New leads', bill: 'Bill', planfinal: 'Final payment', post: 'Post', ad: 'Ad', google: 'Google Calendar', task: 'Task' };
 /* Stickies (stickies job): only a CRM meeting (a lead's own meeting) carries notes; the count is an icon and the number, its words for a reader. */
@@ -93,7 +108,7 @@ export default function AdminCalendar({ leads, loading, error, onRetry, onPatch,
   const [now, setNow] = useState(Date.now());
   /* The Google Calendar job: Rob's other Google events as quiet read only rows, the Invite sheet, New meeting. */
   const [gEvents, setGEvents] = useState([]);
-  const [gConnected, setGConnected] = useState(null); // null: not known yet
+  const [gConnected, setGConnected] = useState(lastGoogle); // null: not known yet
   const [inviteLead, setInviteLead] = useState(null);
   const [newMeeting, setNewMeeting] = useState(false);
   const showSkel = useDelayedLoading(loading);
@@ -119,7 +134,7 @@ export default function AdminCalendar({ leads, loading, error, onRetry, onPatch,
   const gKey = `${+gFrom}|${+gTo}`;
   useEffect(() => {
     let on = true;
-    apiFetch(`/api/admin/calendly/events?google=1&from=${encodeURIComponent(gFrom.toISOString())}&to=${encodeURIComponent(gTo.toISOString())}`, { silent: true }).then(r => { if (!on) return; setGEvents(r.ok && Array.isArray(r.data?.events) ? r.data.events : []); setGConnected(r.ok ? r.data?.connected !== false : null); });
+    apiFetch(`/api/admin/calendly/events?google=1&from=${encodeURIComponent(gFrom.toISOString())}&to=${encodeURIComponent(gTo.toISOString())}`, { silent: true }).then(r => { if (!on) return; setGEvents(r.ok && Array.isArray(r.data?.events) ? r.data.events : []); lastGoogle = r.ok ? r.data?.connected !== false : lastGoogle; setGConnected(lastGoogle); });
     return () => { on = false; };
   }, [gKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const googleAll = useMemo(() => gEvents.map(g => ({ id: `g:${g.id}`, kind: 'google', at: new Date(g.start).getTime(), end: new Date(g.end).getTime(), allDay: !!g.allDay, title: g.title, subtitle: 'Google Calendar', tone: 'neutral', link: g.link || '' })).filter(e => Number.isFinite(e.at)), [gEvents]);
@@ -143,8 +158,6 @@ export default function AdminCalendar({ leads, loading, error, onRetry, onPatch,
   /* The header chips follow what is shown: the range on screen, Google rows as meetings, due today and overdue only with the CRM layer on. */
   const rangeFrom = mode === 'day' ? startOfDay(cursor) : mode === 'month' ? new Date(cursor.getFullYear(), cursor.getMonth(), 1) : startOfWeek(cursor);
   const rangeTo = mode === 'day' ? addDays(rangeFrom, 1) : mode === 'month' ? new Date(cursor.getFullYear(), cursor.getMonth() + 1, 1) : addDays(rangeFrom, 7);
-  const chips = calendarChips({ main: split.main, crm: split.crm, layersOn: layers.size, from: +rangeFrom, to: +rangeTo, now });
-  useOverview({ ...chips, meetings: { ...chips.meetings, when: mode === 'day' ? 'on this day' : mode === 'month' ? 'this month' : 'this week' } });
 
   useEffect(() => {
     const onKey = (e) => {
@@ -180,10 +193,18 @@ export default function AdminCalendar({ leads, loading, error, onRetry, onPatch,
   const createFromEv = async (values) => { const ok = await onCreate(defaultLead(values)); if (ok) { toast.success(`Added ${values.business}.`); setCreateEv(null); onRefresh?.(); } else toast.error(COPY.error.create); };
   const searchLeads = (query) => leads.filter(l => !['lost', 'declined'].includes(normalizeStage(l)) && matchesSearch(l, query)).slice(0, 12);
 
-  /* The main view's one line: not connected (Connect), or nothing on Google in this range (New meeting). The CRM layer, when on,
-     is its own section under the main rows, muted, so a task or a callback is never mistaken for a Google event. */
-  const connectLine = <EmptyState size="sm" icon="Calendar" title="Google Calendar is not connected." action={{ label: 'Connect', onClick: () => (shell?.goPath ? shell.goPath('/settings/emails') : shell?.go('settings')) }} />;
-  const emptyLine = gConnected === false ? connectLine : <EmptyState size="sm" icon="Calendar" title="Nothing on your Google Calendar." action={{ label: COPY.meetingGcal.newTitle, onClick: () => setNewMeeting(true) }} />;
+  const rangeMain = split.main.filter(e => e.at >= +rangeFrom && e.at < +rangeTo);
+  /* One slim line above the view: Google not connected (Connect it), and in a week or a month with nothing in it, that it is empty.
+     Day and Agenda say nothing booked where their rows would be. The CRM layer, when on, is its own section under the main rows,
+     muted, so a task or a callback is never mistaken for a Google event. */
+  const G = COPY.desk.google;
+  const none = gConnected ? 'Nothing on your Google Calendar.' : `${COPY.empty['calendar.range'].title}.`;
+  const book = { label: COPY.meetingGcal.newTitle, onClick: () => setNewMeeting(true) };
+  const connect = { label: G.connect, onClick: () => (shell?.goPath ? shell.goPath('/settings/emails') : shell?.go('settings')) };
+  const bare = gConnected !== null && !loading && !error && (mode === 'week' || mode === 'month') && !rangeMain.length;
+  const googleLine = bare ? <EmptyState size="sm" className="cal-gline" title={none} description={gConnected ? '' : G.off} secondary={gConnected ? book : connect} />
+    : gConnected === false && <div className="cal-gline"><p>{G.off}</p><Button variant="ghost" size="md" onClick={connect.onClick}>{connect.label}</Button></div>;
+  const emptyLine = <EmptyState size="sm" icon="Calendar" title={none} action={book} />;
   /* Stickies (stickies job): the notes on a CRM meeting as it stands now, and Add a sticky attached to it (the one composer). */
   const stk = shell?.stickiesApi;
   const stickiesOf = (e) => (e?.kind === 'meeting' && e.lead ? stickiesOnMeeting(stk?.items, e.leadId, meetingAtOf(e.lead)) : []);
@@ -197,7 +218,6 @@ export default function AdminCalendar({ leads, loading, error, onRetry, onPatch,
   ) : null);
   const mainOf = (list) => list.filter(e => !e.crm);
   const crmOf = (list) => list.filter(e => e.crm);
-  const rangeMain = split.main.filter(e => e.at >= +rangeFrom && e.at < +rangeTo);
 
   /* Views */
   const dayStrip = (
@@ -257,26 +277,32 @@ export default function AdminCalendar({ leads, loading, error, onRetry, onPatch,
   );
   const hours = Array.from({ length: END_H - START_H + 1 }, (_, i) => START_H + i);
   const posOf = (t) => { const d = new Date(t); return ((d.getHours() + d.getMinutes() / 60) - START_H) * HOUR_PX; };
+  /* The day names and the hours scroll as one, so their columns always line up; the names stay at the top. Opens on now. */
+  const showNow = useCallback((el) => { el?.firstElementChild.scrollTo({ top: Math.max(0, posOf(Date.now()) - 1.25 * HOUR_PX), behavior: 'instant' }); }, []);
+  const hourCol = hours.map(h => <div key={h} className="cal-hour" style={{ top: (h - START_H) * HOUR_PX }}>{new Date(2000, 0, 1, h).toLocaleTimeString([], { hour: 'numeric' })}</div>);
+  const hourLines = hours.map(h => <div key={h} className="cal-line" style={{ top: (h - START_H) * HOUR_PX }} />);
   const weekView = (
-    <div className="cal-week" role="grid" aria-label={`Week of ${week[0].toLocaleDateString([], { month: 'long', day: 'numeric' })}`}>
-      <div className="cal-week-head" role="row">
-        <div className="cal-gutter" role="columnheader"><span className="v-sr-only">Time</span></div>
-        {week.map(d => <div key={+d} role="columnheader" className={`cal-week-day${sameDay(d, now) ? ' is-today' : ''}`}><button type="button" className="cal-week-daybtn" onClick={() => { setCursor(d); setMode('day'); }} aria-label={d.toDateString()}>{DOW[(d.getDay() + 6) % 7]} <strong>{d.getDate()}</strong></button><div className="cal-allday">{eventsFor(d).filter(e => e.allDay).map(e => <Pill key={e.id} tone={e.tone} label={e.title} size="sm" icon={false} className="cal-allday-pill" />)}</div></div>)}
-      </div>
+    <div ref={showNow} className="cal-week" role="grid" aria-label={`Week of ${week[0].toLocaleDateString([], { month: 'long', day: 'numeric' })}`}>
       <ScrollArea bare className="cal-week-scroll" role="rowgroup" tabIndex={0} aria-label="Hours of the week">
+        <div className="cal-week-head" role="row">
+          <div className="cal-gutter" role="columnheader"><span className="v-sr-only">Time</span></div>
+          {week.map(d => { const allDay = eventsFor(d).filter(e => e.allDay); const today = sameDay(d, now); return (
+            <div key={+d} role="columnheader" className={`cal-week-day${today ? ' is-today' : ''}`}>
+              <button type="button" className="cal-week-daybtn" onClick={() => { setCursor(d); setMode('day'); }} aria-label={`${d.toDateString()}${today ? ', today' : ''}`} aria-current={today ? 'date' : undefined}>{DOW[(d.getDay() + 6) % 7]} <strong>{d.getDate()}</strong></button>
+              <div className="cal-allday">{allDay.slice(0, 3).map(e => <Pill key={e.id} tone={e.tone} label={e.title} size="sm" icon={false} className="cal-allday-pill" />)}{allDay.length > 3 && <span className="cal-month-more">+{allDay.length - 3}</span>}</div>
+            </div>); })}
+        </div>
         <div className="cal-grid" style={{ height: hours.length * HOUR_PX }} role="row">
-          <div className="cal-gutter" role="rowheader" aria-label="Hours">{hours.map(h => <div key={h} className="cal-hour" style={{ top: (h - START_H) * HOUR_PX }}>{new Date(2000, 0, 1, h).toLocaleTimeString([], { hour: 'numeric' })}</div>)}</div>
-          {week.map(d => (
+          <div className="cal-gutter" role="rowheader" aria-label="Hours">{hourCol}</div>
+          {week.map(d => { const timed = eventsFor(d).filter(e => !e.allDay); const lanes = lanesOf(timed); return (
             <div key={+d} role="gridcell" aria-label={d.toDateString()} className={`cal-col${sameDay(d, now) ? ' is-today' : ''}`} onClick={(ev) => { if (ev.target !== ev.currentTarget) return; const rect = ev.currentTarget.getBoundingClientRect(); const h = START_H + Math.floor((ev.clientY - rect.top) / HOUR_PX); const slot = new Date(d); slot.setHours(h, 0, 0, 0); setAddSlot(slot); setAddLead(null); }}>
-              {hours.map(h => <div key={h} className="cal-line" style={{ top: (h - START_H) * HOUR_PX }} />)}
+              {hourLines}
               {sameDay(d, now) && <div className="cal-now" style={{ top: posOf(now) }} />}
-              {eventsFor(d).filter(e => !e.allDay).map((e, bi) => (
-                <button key={e.id} type="button" data-row-id={e.lead?._id} className={`cal-block cal-block--${e.tone}${e.crm ? ' cal-block--crm' : ''} v-reveal`} data-layer={e.crm ? 'crm' : 'main'} data-kind={e.kind} style={{ top: Math.max(0, posOf(e.at)), height: Math.max(44, posOf(e.end) - posOf(e.at)), animationDelay: `calc(${Math.min(bi, 8)} * var(--v-stagger))` }} onClick={(ev) => { ev.stopPropagation(); if (e.kind === 'google') { if (e.link) window.open(e.link, '_blank', 'noopener'); return; } popRef.current = ev.currentTarget; setPop({ e, anchor: ev.currentTarget }); }} aria-label={`${e.title}, ${fmtTime(e.at)}${e.kind === 'google' ? ', Google Calendar' : e.crm ? ', CRM item' : ''}${stickiesOf(e).length ? `, ${stickyCount(stickiesOf(e).length)}` : ''}`}>
+              {timed.map((e, bi) => { const [lane, n] = lanes.get(e.id); return (
+                <button key={e.id} type="button" data-row-id={e.lead?._id} className={`cal-block cal-block--${e.tone}${e.crm ? ' cal-block--crm' : ''} v-reveal`} data-layer={e.crm ? 'crm' : 'main'} data-kind={e.kind} style={{ top: Math.max(0, posOf(e.at)), height: Math.max(44, posOf(e.end) - posOf(e.at)), left: `min(${(lane / n) * 100}%, calc(100% - var(--v-tap)))`, width: `max(${100 / n}%, var(--v-tap))`, animationDelay: `calc(${Math.min(bi, 8)} * var(--v-stagger))` }} onClick={(ev) => { ev.stopPropagation(); if (e.kind === 'google') { if (e.link) window.open(e.link, '_blank', 'noopener'); return; } popRef.current = ev.currentTarget; setPop({ e, anchor: ev.currentTarget }); }} aria-label={`${e.title}, ${fmtTime(e.at)}${e.kind === 'google' ? ', Google Calendar' : e.crm ? ', CRM item' : ''}${stickiesOf(e).length ? `, ${stickyCount(stickiesOf(e).length)}` : ''}`}>
                   <span className="cal-block-t">{fmtTime(e.at)}<StickyCount n={stickiesOf(e).length} className="cal-stk cal-stk--block" /></span><span className="cal-block-title lay-truncate">{e.title.replace(/^(Meeting|Callback|Overdue callback|Calendly): /, '')}</span>
-                </button>
-              ))}
-            </div>
-          ))}
+                </button>); })}
+            </div>); })}
         </div>
       </ScrollArea>
     </div>
@@ -305,12 +331,12 @@ export default function AdminCalendar({ leads, loading, error, onRetry, onPatch,
   /* The agenda (a phone's default): the strip, then days, each a heading over flat rows of three lines, as the loaded agenda draws them. */
   const agendaSkeleton = <Stack gap={5} aria-busy="true">{dayStrip}{[2, 2].map((n, i) => <section key={i} className="cal-ag-day"><SkeletonBlock width={120} height={24} /><div className="v-flat cal-flat">{Array.from({ length: n }, (_, j) => <SkeletonBlock key={j} height={107} radius="var(--v-radius-md)" />)}</div></section>)}</Stack>;
   const weekSkeleton = (
-    <div className="cal-week" aria-busy="true">
-      <div className="cal-week-head"><div className="cal-gutter" />{week.map(d => <div key={+d} className="cal-week-day"><SkeletonBlock width={48} height={20} style={{ margin: '6px auto' }} /></div>)}</div>
-      <div className="cal-week-scroll lay-scroll" style={{ padding: 0 }}>
+    <div ref={showNow} className="cal-week" aria-busy="true">
+      <div className="cal-week-scroll lay-scroll">
+        <div className="cal-week-head"><div className="cal-gutter" />{week.map(d => <div key={+d} className={`cal-week-day${sameDay(d, now) ? ' is-today' : ''}`}><span className="cal-week-daybtn"><SkeletonBlock width={56} height={20} /></span><div className="cal-allday" /></div>)}</div>
         <div className="cal-grid" style={{ height: hours.length * HOUR_PX }}>
-          <div className="cal-gutter">{hours.map(h => <div key={h} className="cal-hour" style={{ top: (h - START_H) * HOUR_PX }}><SkeletonBlock width={28} height={10} /></div>)}</div>
-          {week.map((d, i) => <div key={+d} className="cal-col" style={{ cursor: 'default' }}>{hours.map(h => <div key={h} className="cal-line" style={{ top: (h - START_H) * HOUR_PX }} />)}{[0, 1].map(j => <SkeletonBlock key={j} width="auto" height={44} style={{ position: 'absolute', left: 2, right: 2, top: (((i * 3 + j * 6) % 11) + 1) * HOUR_PX + 4 }} />)}</div>)}
+          <div className="cal-gutter">{hours.map(h => <div key={h} className="cal-hour" style={{ top: (h - START_H) * HOUR_PX }}><SkeletonBlock width={36} height={12} /></div>)}</div>
+          {week.map((d, i) => <div key={+d} className={`cal-col${sameDay(d, now) ? ' is-today' : ''}`} style={{ cursor: 'default' }}>{hourLines}{[0, 1].map(j => <SkeletonBlock key={j} width="auto" height={44} style={{ position: 'absolute', left: 2, right: 2, top: (((i * 3 + j * 6) % 11) + 1) * HOUR_PX + 4 }} />)}</div>)}
         </div>
       </div>
     </div>
@@ -321,7 +347,6 @@ export default function AdminCalendar({ leads, loading, error, onRetry, onPatch,
       {Array.from({ length: 6 }, (_, w) => <div key={w} className="cal-month-row">{monthDays.slice(w * 7, w * 7 + 7).map((d, di) => <div key={+d} className="cal-month-cell"><div className="cal-month-day" style={{ cursor: 'default' }}><SkeletonBlock width={16} height={12} />{(w * 7 + di) % 3 === 0 && <SkeletonBlock height={14} radius={3} />}</div></div>)}</div>)}
     </div>
   );
-  const nothingAtAll = !loading && (gConnected === false || !rangeMain.length) && <Card>{emptyLine}</Card>;
 
   /* The popover reads its anchor in its own layout effect, which runs before this component's effects, so the block sets the ref in
      its click (stickies job: the effect alone left it empty and the week's popover never opened). */
@@ -330,7 +355,7 @@ export default function AdminCalendar({ leads, loading, error, onRetry, onPatch,
 
   return (
     <PageShell className="aa-main aa-main--wide cal-shell">
-      <ScrollArea wide className="cal-page">
+      <ScrollArea wide className={`cal-page${mode === 'week' ? ' cal-page--week' : ''}`}>
         {phone ? (
           <div className="cal-phead">
             <SegmentedControl full label="View" options={[{ id: 'agenda', label: 'Agenda' }, { id: 'month', label: 'Month' }]} value={mode} onChange={setMode} />
@@ -346,13 +371,13 @@ export default function AdminCalendar({ leads, loading, error, onRetry, onPatch,
             <Row gap={1}><IconButton icon={ChevronLeft} label="Previous" variant="secondary" onClick={prev} /><Button variant="secondary" onClick={() => setCursor(startOfDay(new Date()))}>Today</Button><IconButton icon={ChevronRight} label="Next" variant="secondary" onClick={next} /></Row>
             <SegmentedControl size="sm" label="View" options={desktop ? [{ id: 'day', label: 'Day' }, { id: 'week', label: 'Week' }, { id: 'month', label: 'Month' }, { id: 'agenda', label: 'Agenda' }] : [{ id: 'agenda', label: 'Agenda' }, { id: 'month', label: 'Month' }, { id: 'day', label: 'Day' }, { id: 'week', label: 'Week' }]} value={mode} onChange={setMode} />
             <Button variant="secondary" icon="FilterLines" onClick={() => setFilterOpen(true)} className="cal-filter" aria-label={layers.size ? `Filter, ${layers.size} on` : 'Filter'}>{layers.size ? `Filter, ${layers.size}` : 'Filter'}</Button>
-            <Button icon={Plus} onClick={addCallback} className="cal-add">Callback</Button>
-            <Menu label="More" items={[{ id: 'meeting', label: COPY.meetingGcal.newTitle, icon: 'CalendarCheck01', onSelect: () => setNewMeeting(true) }]} />
+            <Row gap={1}><Button icon={Plus} onClick={addCallback} className="cal-add">Callback</Button><Menu label="More" items={[{ id: 'meeting', label: COPY.meetingGcal.newTitle, icon: 'CalendarCheck01', onSelect: () => setNewMeeting(true) }]} /></Row>
           </Row>}>
           {calendly.configured === false && <span className="cal-hint">Calendly is not connected (Settings).</span>}
         </Section>
         )}
-        {pending ? null : showSkel ? (mode === 'agenda' ? agendaSkeleton : mode === 'day' ? daySkeleton : mode === 'week' ? weekSkeleton : monthSkeleton) : error && !leads.length ? <Card><ErrorState title={COPY.error.calendar.title} description={COPY.error.calendar.description} onRetry={retry} retrying={retrying} /></Card> : mode === 'agenda' ? (phone ? phoneAgenda : agendaView) : mode === 'day' ? dayView : <>{nothingAtAll}{mode === 'week' ? weekView : monthView}</>}
+        {googleLine}
+        {pending ? null : showSkel ? (mode === 'agenda' ? agendaSkeleton : mode === 'day' ? daySkeleton : mode === 'week' ? weekSkeleton : monthSkeleton) : error && !leads.length ? <Card><ErrorState title={COPY.error.calendar.title} description={COPY.error.calendar.description} onRetry={retry} retrying={retrying} /></Card> : mode === 'agenda' ? (phone ? phoneAgenda : agendaView) : mode === 'day' ? dayView : mode === 'week' ? weekView : monthView}
       </ScrollArea>
       <FilterSheet open={filterOpen} onClose={() => setFilterOpen(false)} title="Filter" noun="events"
         groups={[{ id: 'crm', label: 'CRM items', options: CRM_LAYERS.map(l => ({ id: l.id, label: l.label, count: counts[l.id] })) }]}
@@ -392,6 +417,17 @@ const calStyles = `
   .cal-shell.aa-main { display: flex; flex-direction: column; }
   .cal-page { --v-stack-gap: var(--v-space-4); }
   .cal-page .v-section-title { font-family: var(--v-font-display); font-size: var(--v-text-2xl); line-height: var(--v-lh-2xl); letter-spacing: var(--v-ls-2xl); color: var(--v-text); }
+  .cal-page .v-section-head { align-items: center; }
+  .cal-page .v-section-title { text-transform: none; }
+  .cal-gline { display: flex; align-items: center; justify-content: space-between; gap: var(--v-space-3); min-height: var(--v-tap); padding-left: var(--v-space-4); border: 1px solid var(--v-border); border-radius: var(--v-radius-md); background: var(--v-surface-1); }
+  .cal-gline p { margin: 0; padding: var(--v-space-2) 0; min-width: 0; font-size: var(--v-text-sm); line-height: var(--v-lh-sm); color: var(--v-text-2); }
+  .cal-gline .v-btn { flex: 0 0 auto; }
+  /* The same line when the week or the month is empty: the kit's empty state, laid flat, its title first. */
+  .cal-gline.v-empty { flex-direction: row; justify-content: flex-start; gap: var(--v-space-2); padding: 0 0 0 var(--v-space-4); text-align: left; }
+  @media (max-width: 767px) { .cal-gline.v-empty { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 var(--v-space-2); padding-block: var(--v-space-2); } .cal-gline .v-empty-title { grid-column: 1; } .cal-gline .v-empty-desc { grid-column: 1; } .cal-gline .v-empty-actions { grid-area: 1 / 2 / span 2; } }
+  .cal-gline.v-empty p { max-width: none; padding: 0; font-family: inherit; font-size: var(--v-text-sm); line-height: var(--v-lh-sm); letter-spacing: 0; text-transform: none; }
+  .cal-gline.v-empty .v-empty-title { flex: 0 0 auto; font-weight: var(--v-weight-semibold); color: var(--v-text); }
+  .cal-gline .v-empty-actions { margin: 0 0 0 auto; }
   .cal-hint { font-size: var(--v-text-sm); color: var(--v-text-3); }
   .cal-strip { display: grid; grid-template-columns: repeat(7, minmax(var(--v-tap), 1fr)); gap: var(--v-space-1); overflow-x: auto; scrollbar-width: none; }
   .cal-strip::-webkit-scrollbar { display: none; }
@@ -417,26 +453,29 @@ const calStyles = `
   .cal-row.cal-row--agenda.cal-row--neutral { border-left-color: var(--v-border-strong); }
   .cal-row--danger { border-color: color-mix(in srgb, var(--v-status-danger-text) 40%, transparent); }
   /* Week */
-  .cal-week { display: flex; flex-direction: column; min-width: 0; border: 1px solid var(--v-border); border-radius: var(--v-radius-lg); background: var(--v-surface-1); overflow: hidden auto; overflow-x: auto; }
-  .cal-week-head, .cal-grid { min-width: calc(40px + 7 * (var(--v-tap) + 1px)); }
-  .cal-week-head { display: grid; grid-template-columns: 40px repeat(7, minmax(var(--v-tap), 1fr)); border-bottom: 1px solid var(--v-border); }
+  .cal-page--week > .lay-content { height: 100%; min-height: calc(9 * var(--v-tap-lg)); }
+  .cal-week { flex: 1 1 0; display: flex; flex-direction: column; min-width: 0; min-height: 0; border: 1px solid var(--v-border); border-radius: var(--v-radius-lg); background: var(--v-surface-1); overflow: hidden; }
+  .cal-week-head, .cal-grid { display: grid; grid-template-columns: var(--v-tap-lg) repeat(7, minmax(0, 1fr)); }
+  .cal-week-head { position: sticky; top: 0; z-index: 3; background: var(--v-surface-1); border-bottom: 1px solid var(--v-border-strong); }
   .cal-week-day { display: flex; flex-direction: column; gap: 2px; padding: 0 0 var(--v-space-1); min-width: 0; border-left: 1px solid var(--v-border); }
-  .cal-week-day.is-today .cal-week-daybtn { color: var(--v-red-highlight); }
-  .cal-week-daybtn { border: 0; background: transparent; color: var(--v-text-2); cursor: pointer; font-family: var(--v-font-body); font-size: var(--v-text-xs); text-transform: uppercase; letter-spacing: var(--v-ls-xs); min-height: var(--v-tap); width: 100%; min-width: var(--v-tap); border-radius: var(--v-radius-sm); }
+  .cal-week-day.is-today { background: color-mix(in srgb, var(--v-red) 10%, var(--v-surface-1)); box-shadow: inset 0 2px 0 var(--v-red); }
+  .cal-week-day.is-today .cal-week-daybtn { color: var(--v-text); font-weight: var(--v-weight-bold); }
+  .cal-week-daybtn { border: 0; background: transparent; color: var(--v-text-2); cursor: pointer; font-family: var(--v-font-body); font-size: var(--v-text-xs); text-transform: uppercase; letter-spacing: var(--v-ls-xs); min-height: var(--v-tap); width: 100%; min-width: var(--v-tap); border-radius: var(--v-radius-sm); display: flex; align-items: center; justify-content: center; gap: var(--v-space-1); }
   .cal-week-daybtn:focus-visible { outline: 2px solid var(--v-border-focus); outline-offset: -2px; }
   .cal-week-daybtn strong { color: var(--v-text); font-size: var(--v-text-md); }
   .cal-allday { display: flex; flex-direction: column; gap: 2px; min-height: 4px; }
   .cal-allday-pill { max-width: 100%; }
-  .cal-week-scroll { max-height: 70vh; }
+  .cal-week-scroll.lay-scroll { padding: 0; scroll-padding-top: calc(var(--v-tap) + var(--v-space-3)); }
   .cal-week-scroll:focus-visible { outline: 2px solid var(--v-border-focus); outline-offset: -2px; }
-  .cal-grid { display: grid; grid-template-columns: 40px repeat(7, minmax(var(--v-tap), 1fr)); position: relative; }
+  .cal-grid { position: relative; }
   .cal-gutter { position: relative; }
-  .cal-hour { position: absolute; right: var(--v-space-2); transform: translateY(-50%); font-size: var(--v-text-xs); color: var(--v-text-3); }
+  .cal-hour { position: absolute; right: var(--v-space-2); transform: translateY(-50%); white-space: nowrap; font-size: var(--v-text-xs); color: var(--v-text-2); font-variant-numeric: tabular-nums; }
+  .cal-hour:first-child { transform: none; } /* 7 AM sits under the first line, never behind the day names */
   .cal-col { position: relative; border-left: 1px solid var(--v-border); min-width: 0; cursor: cell; }
-  .cal-col.is-today { background: color-mix(in srgb, var(--v-red) 4%, transparent); }
+  .cal-col.is-today { background: color-mix(in srgb, var(--v-red) 8%, transparent); }
   .cal-line { position: absolute; left: 0; right: 0; height: 1px; background: var(--v-border); pointer-events: none; }
   .cal-now { position: absolute; left: 0; right: 0; height: 2px; background: var(--v-red); z-index: 2; pointer-events: none; box-shadow: var(--v-glow-red); }
-  .cal-block { position: absolute; left: 0; right: 0; display: flex; flex-direction: column; gap: 1px; padding: 2px 6px; border-radius: var(--v-radius-sm); border: 0; border-left: 3px solid var(--v-status-neutral-solid); background: var(--v-status-neutral-soft); color: var(--v-status-neutral-text); text-align: left; cursor: pointer; overflow: hidden; font-family: var(--v-font-body); z-index: 1; }
+  .cal-block { position: absolute; left: 0; width: 100%; display: flex; flex-direction: column; gap: 1px; padding: 2px 6px; border-radius: var(--v-radius-sm); border: 0; border-left: 3px solid var(--v-status-neutral-solid); background: var(--v-status-neutral-soft); color: var(--v-status-neutral-text); text-align: left; cursor: pointer; overflow: hidden; font-family: var(--v-font-body); z-index: 1; }
   .cal-block:focus-visible { outline: 2px solid var(--v-border-focus); outline-offset: 1px; }
   .cal-block--booked { border-left-color: var(--v-status-booked-solid); background: var(--v-status-booked-soft); color: var(--v-status-booked-text); }
   .cal-block--callback { border-left-color: var(--v-status-callback-solid); background: var(--v-status-callback-soft); color: var(--v-status-callback-text); }

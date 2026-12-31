@@ -9,22 +9,29 @@ import useAnalytics from '../lib/useAnalytics';
 import NextUpHome, { nextUpHomeStyles } from '../components/NextUpHome';
 import CronAlarm, { cronAlarmStyles } from '../components/CronAlarm';
 import DraftsCard from '../components/DraftsCard';
+import { JobsMoving, MoneyCard, MonthlyCard, SayHiCard } from '../components/home/HomeCards';
+import { homeBlockStyles } from '../components/home/HomeBlock';
 import BillyToday from '../components/BillyToday';
 import { useBillyDay } from '../lib/useTeam';
 import { logoOf } from '../lib/clientLogo';
 import { greetingOf } from '../lib/greeting';
 import { readRecent, recentRecords } from '../lib/recents';
 import { effectiveStage } from '../lib/booked';
-import { isStalled } from '../lib/deal';
+import { isClientLead } from '../lib/projects';
+import { clientFacts } from '../lib/clientStanding';
+import { moneyOwed } from '../lib/homeRows';
+import { COPY } from '../shared/copy';
 
-/* Home (Less Clutter). The first tab, and the page that replaced More: everything that is not a tab is one row here.
- *   the top bar   the greeting is the page's title; its two actions are the bell and a short menu (Settings, the theme)
- *   one line      the date, the money in this month and the money owed (the analytics read, cached)
- *   Next up       what is due (src/components/NextUpHome.jsx, every one of its laws)
- *   Recent        one sideways row: the records opened last on this device (src/lib/recents.js), each a logo tile and a name
- *   Everything    Pipeline, Clients, Studio, then Settings: an icon, a name, one count or status on the right (a late one in red),
- *                 52px rows separated by hairlines, no cards in cards. The rows come from HOME_GROUPS in src/shell/nav.js.
- * The reminders alarm (CronAlarm) keeps its place at the top: it draws nothing until the job is stale. */
+/* Home. The first tab.
+ *   the top bar   the greeting is the page's title; on a phone its two actions are the bell and a short menu (Settings, the theme)
+ *   a computer    two columns (desktop job, Part 5). Left: Next up (Today, Coming up, Overdue) and Jobs moving. Right: Money, Pay me
+ *                 every month, Say hi to, Drafts. Then Recent, then Billy. The sidebar is the way everywhere else, so no list of
+ *                 screens is drawn here. The blocks are src/components/home/, their facts src/lib/clientStanding.js.
+ *   a phone       the brief (Less Clutter): one line of date and money, today's first three, Recent, then Everything: Pipeline,
+ *                 Clients, Studio, then Settings, from HOME_GROUPS in src/shell/nav.js, an icon, a name and one count or status, 52px
+ *                 rows separated by hairlines. Then Billy.
+ * The Billy today card is last at every width (Rob asked). The reminders alarm (CronAlarm) keeps its place at the top: it draws
+ * nothing until the job is stale. */
 const statusOf = (n, counts, billy) => {
   if (n.id === 'teamday') { const s = billy?.stats; return s && (s.calls || s.booked) ? { text: `${s.calls} ${s.calls === 1 ? 'call' : 'calls'}${s.booked ? `, ${s.booked} booked` : ''}`, late: false } : null; }
   const c = n.badge ? counts?.[n.badge] || 0 : 0;
@@ -34,14 +41,14 @@ const statusOf = (n, counts, billy) => {
   return { text: String(c), late: false };
 };
 
-export default function AdminHome({ leads = [], projects = [], sets = [], loading = false, projectsLoading = false, error = false, onRetry, onPatchLead, onPatchProject }) {
+export default function AdminHome({ leads = [], projects = [], posts = [], sets = [], loading = false, projectsLoading = false, error = false, projectsError = false, onRetry, onRetryProjects, onPatchLead, onPatchProject }) {
   const shell = useShell();
   const pushRel = usePushRel();
   const phone = useMediaQuery('(max-width: 767px)');
   const name = (shell?.profile?.name || 'Rob').split(' ')[0];
-  const { data } = useAnalytics('month');
+  const analytics = useAnalytics('month');
   const billy = useBillyDay('today').data;
-  const k = data?.kpis;
+  const k = analytics.data?.kpis;
   const nextMode = { dark: 'light', light: 'system', system: 'dark' }[shell?.appearance?.mode] || 'dark';
   const modeLabel = (m) => THEME_MODES.find(x => x.id === m)?.label || m;
   /* The bell and the short menu are the phone's two actions; a computer's top bar already has its own bell and account menu. */
@@ -57,36 +64,36 @@ export default function AdminHome({ leads = [], projects = [], sets = [], loadin
   });
   const dateLine = new Date().toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' });
   const counts = shell?.counts || {};
-  const deals = useMemo(() => { const inPlay = leads.filter(l => ['booked', 'deal'].includes(effectiveStage(l))); return { n: inPlay.length, quiet: inPlay.filter(isStalled).length }; }, [leads]);
+  /* The right column and Jobs moving wait for the leads and the projects both: a client's standing reads the two together. */
+  const waiting = (loading && !leads.length) || (projectsLoading && !projects.length);
+  const noLeads = error && !leads.length; const noProjects = projectsError && !projects.length;
+  const facts = useMemo(() => (phone || waiting || noProjects ? [] : leads.filter(isClientLead).map(l => clientFacts(l, projects, posts))), [phone, waiting, noProjects, leads, projects, posts]);
+  const owed = useMemo(() => (phone && !waiting && !noLeads && !noProjects ? moneyOwed(leads, projects).owed : null), [phone, waiting, noLeads, noProjects, leads, projects]);
   const recent = useMemo(() => recentRecords(leads, readRecent(), (l) => ['won', 'client'].includes(effectiveStage(l))), [leads]);
+  /* The phone's one line of money comes whole, once both reads are in; owed is what the Invoices page calls Unpaid. */
+  const moneyWaits = phone && ((!k && !analytics.error) || (waiting && !noLeads && !noProjects));
+  const moneyLine = phone && k && (owed !== null || noLeads || noProjects) ? ` · ${money(k.income.value)} in this month${owed !== null ? ` · ${money(owed)} owed` : ''}` : '';
+  const nextUp = <NextUpHome brief={phone} leads={leads} projects={projects} sets={sets} loading={loading} projectsLoading={projectsLoading} error={error} onRetry={onRetry} onPatchLead={onPatchLead} onPatchProject={onPatchProject} />;
   return (
     <PageShell className="aa-main aa-main--wide hm-shell">
       <ScrollArea wide className="hm-page">
-        <p className="hm-line" aria-live="polite">{dateLine}{k ? ` · ${money(k.income.value)} in this month · ${money(k.outstanding.value)} owed` : ''}</p>
+        <p className="hm-line" aria-live="polite">{dateLine}{moneyWaits ? <SkeletonBlock width={232} height={14} className="hm-line-wait" /> : moneyLine}</p>
         <button type="button" className="hm-search" onClick={() => shell?.openCommand?.()}><Icon icon="SearchMd" size="var(--v-icon-md)" /><span>Search clients, leads, docs, tasks</span></button>
         <CronAlarm actionLabel="Open Notifications" onOpen={() => pushRel('/settings/notifications')} />
-        <NextUpHome brief={phone} leads={leads} projects={projects} sets={sets} loading={loading} projectsLoading={projectsLoading} error={error} onRetry={onRetry} onPatchLead={onPatchLead} onPatchProject={onPatchProject} />
-        {/* A computer (Less Clutter): the page is a two way grid, Today's Next up wide on the left and a column of small cards on the
-            right (Money, Deals in play, Drafts); Billy today, Recent and the list run under both. On a phone each card is a row of the list. */}
-        {!phone && (
-          <aside className="hm-side" aria-label="At a glance">
-            <section className="hm-card" data-card="money" aria-label="Money">
-              <h2 className="hm-card-h">Money</h2>
-              {k ? <>
-                <button type="button" className="hm-big" onClick={() => shell?.goPath?.('/invoices?chip=paid30')}>{money(k.income.value)}<span className="hm-big-sub">in this month</span></button>
-                <button type="button" className={`hm-card-line${counts.pastDue ? ' is-late' : ''}`} onClick={() => shell?.goPath?.(counts.pastDue ? '/invoices?chip=past-due' : '/invoices')}>{money(k.outstanding.value)} owed{counts.pastDue ? `, ${counts.pastDue} past due` : ''}</button>
-              </> : <><SkeletonBlock width={120} height={36} /><SkeletonBlock width={160} height={20} /></>}
-            </section>
-            <section className="hm-card" data-card="deals" aria-label="Deals in play">
-              <h2 className="hm-card-h">Deals in play</h2>
-              <button type="button" className="hm-big" onClick={() => shell?.go?.('deals')}>{deals.n}<span className="hm-big-sub">{deals.n === 1 ? 'deal' : 'deals'}</span></button>
-              <span className={`hm-card-line${deals.quiet ? ' is-late' : ''}`}>{deals.quiet ? `${deals.quiet} quiet` : 'None quiet'}</span>
-            </section>
-            <DraftsCard />
-          </aside>
+        {phone ? nextUp : (
+          <div className="hm-cols">
+            <div className="hm-main">
+              {nextUp}
+              {!noLeads && <JobsMoving facts={facts} loading={waiting} error={noProjects ? { title: COPY.error.projects.title, onRetry: onRetryProjects } : null} />}
+            </div>
+            <aside className="hm-side" aria-label="At a glance">
+              <MoneyCard leads={leads} projects={projects} loading={waiting} failed={noLeads || noProjects} analytics={analytics} />
+              {!noLeads && !noProjects && <MonthlyCard facts={facts} loading={waiting} />}
+              {!noLeads && !noProjects && <SayHiCard facts={facts} loading={waiting} />}
+              <DraftsCard />
+            </aside>
+          </div>
         )}
-        {/* Billy today runs the full width under the grid: its states keep one height only at the width it was drawn for. */}
-        {!phone && <BillyToday />}
         {(loading || recent.length > 0) && (
           <section className="hm-recent" aria-label="Recent" data-card="recent">
             <h2 className="hm-h">Recent</h2>
@@ -104,7 +111,7 @@ export default function AdminHome({ leads = [], projects = [], sets = [], loadin
             </ul>
           </section>
         )}
-        <nav className="hm-all" aria-label="Everything">
+        {phone && <nav className="hm-all" aria-label="Everything">
           {HOME_GROUPS.map(g => (
             <section key={g.id} className="hm-group" aria-label={g.label || 'Settings'}>
               {g.label && <h2 className="hm-group-h">{g.label}</h2>}
@@ -122,31 +129,25 @@ export default function AdminHome({ leads = [], projects = [], sets = [], loadin
               </ul>
             </section>
           ))}
-        </nav>
+        </nav>}
+        <BillyToday />
       </ScrollArea>
-      <style>{hmStyles}{nextUpHomeStyles}{cronAlarmStyles}</style>
+      <style>{hmStyles}{homeBlockStyles}{nextUpHomeStyles}{cronAlarmStyles}</style>
     </PageShell>
   );
 }
 
 const hmStyles = `
-  /* A computer: Next up wide on the left, the small cards on the right; the line, Recent and the list span both. */
+  /* A computer: what is due and the jobs on the left, the small blocks on the right. Under 1024 they stack, the small ones in pairs. */
+  .hm-cols { display: flex; flex-direction: column; gap: var(--v-space-5); min-width: 0; }
+  .hm-main { display: flex; flex-direction: column; gap: var(--v-space-4); min-width: 0; }
+  .hm-side { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: var(--v-space-4); align-items: start; min-width: 0; }
   @media (min-width: 1024px) {
-    .hm-page .lay-content, .hm-page.lay-scroll > .lay-content { display: grid; grid-template-columns: minmax(0, 1fr) 320px; column-gap: var(--v-space-6); row-gap: var(--v-space-5); align-items: start; }
-    .hm-page .lay-content > * { grid-column: 1 / -1; }
-    .hm-page .lay-content > .nh { grid-column: 1; grid-row: span 2; }
-    .hm-page .lay-content > .hm-side { grid-column: 2; }
+    .hm-cols { display: grid; grid-template-columns: minmax(0, 1fr) clamp(300px, 36%, 380px); gap: var(--v-space-5); align-items: start; }
+    .hm-side { grid-template-columns: minmax(0, 1fr); }
   }
-  .hm-side { display: flex; flex-direction: column; gap: var(--v-space-4); min-width: 0; }
-  .hm-card { display: flex; flex-direction: column; gap: var(--v-space-1); padding: var(--v-space-4); border: 1px solid var(--v-border); border-radius: var(--v-radius-lg); background: var(--v-surface-1); }
-  .hm-card-h { margin: 0; font-size: var(--v-text-xs); line-height: var(--v-lh-xs); font-weight: var(--v-weight-semibold); color: var(--v-text-3); }
-  .hm-big { display: inline-flex; align-items: baseline; gap: var(--v-space-2); min-height: var(--v-tap); padding: 0; border: 0; background: transparent; color: var(--v-text); font-family: var(--v-font-display); font-size: var(--v-text-3xl); line-height: var(--v-lh-3xl); letter-spacing: var(--v-ls-3xl); font-weight: var(--v-weight-bold); font-variant-numeric: tabular-nums; cursor: pointer; text-align: left; }
-  .hm-big-sub { font-family: var(--v-font-body); font-size: var(--v-text-sm); line-height: var(--v-lh-sm); letter-spacing: 0; font-weight: var(--v-weight-regular); color: var(--v-text-2); }
-  .hm-card-line { align-self: flex-start; min-height: var(--v-tap); padding: 0; border: 0; background: transparent; color: var(--v-text-2); font: inherit; font-size: var(--v-text-sm); line-height: var(--v-lh-sm); text-align: left; display: inline-flex; align-items: center; }
-  button.hm-card-line { cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
-  .hm-card-line.is-late { color: var(--v-status-danger-text); font-weight: var(--v-weight-semibold); }
-  .hm-big:focus-visible, .hm-card-line:focus-visible { outline: 2px solid var(--v-border-focus); outline-offset: 2px; border-radius: var(--v-radius-sm); }
   .hm-line { margin: 0; min-height: var(--v-lh-sm); font-size: var(--v-text-sm); line-height: var(--v-lh-sm); color: var(--v-text-2); font-variant-numeric: tabular-nums; }
+  .hm-line .hm-line-wait { display: inline-block; margin-left: var(--v-space-2); vertical-align: middle; }
   .hm-search { display: flex; align-items: center; gap: var(--v-space-3); width: 100%; min-height: var(--v-row, 52px); padding: 0 var(--v-space-4); border: 1px solid var(--v-border); border-radius: var(--v-radius-lg); background: var(--v-surface-1); color: var(--v-text-3); font: inherit; font-size: var(--v-text-md); line-height: var(--v-lh-md); text-align: left; cursor: pointer; }
   .hm-search:focus-visible { outline: 2px solid var(--v-border-focus); outline-offset: 2px; }
   @media (min-width: 768px) { .hm-search { display: none; } }
@@ -158,7 +159,7 @@ const hmStyles = `
   .hm-recent-row > li { flex: 0 0 auto; scroll-snap-align: start; }
   .hm-recent-card { display: flex; flex-direction: column; align-items: center; gap: var(--v-space-2); width: 88px; min-height: var(--v-tap); padding: 0; border: 0; background: transparent; color: var(--v-text); font: inherit; cursor: pointer; border-radius: var(--v-radius-lg); }
   .hm-recent-card:focus-visible { outline: 2px solid var(--v-border-focus); outline-offset: 2px; }
-  .hm-recent-name { width: 100%; font-size: var(--v-text-xs); line-height: var(--v-lh-xs); color: var(--v-text-2); text-align: center; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+  .hm-recent-name { width: 100%; font-size: var(--v-text-xs); line-height: var(--v-lh-xs); color: var(--v-text-2); text-align: center; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
   .hm-all { display: flex; flex-direction: column; gap: var(--v-space-5); }
   .hm-group { display: flex; flex-direction: column; gap: var(--v-space-1); }
   .hm-group-h { margin: 0; font-size: var(--v-text-xs); line-height: var(--v-lh-xs); font-weight: var(--v-weight-semibold); color: var(--v-text-3); }

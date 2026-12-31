@@ -106,17 +106,19 @@ const tiny = (page) => page.evaluate(() => {
   await p.locator('.cal-filter').click(); await p.waitForTimeout(450);
   ok(await p.locator('.v-fsheet [data-opt^="crm:"]').count() === 3, 'which opens the same Filter sheet, the CRM layer');
   await p.keyboard.press('Escape'); await p.waitForTimeout(350);
-  /* The header chips follow what is shown: meetings only, until the CRM layer is on. */
-  const chipIds = async () => p.$$eval('.v-ov [data-ov]', els => els.map(e => e.getAttribute('data-ov')).join(','));
-  ok(await chipIds() === 'meetings', `with the CRM layer off the strip counts meetings only (${await chipIds()})`);
+  /* The top bar carries no count chips (desk job), so the layer's switch is read off the page: its section comes with it and goes with it. */
+  ok(await p.locator('.v-ov [data-ov]').count() === 0 && await p.locator('[data-layer="crm"]').count() === 0, 'with the CRM layer off, nothing of it shows and the top bar counts nothing');
   await p.locator('.cal-filter').click(); await p.waitForTimeout(450);
   await p.locator('[data-opt="crm:callbacks"]').click(); await p.waitForTimeout(150); await p.locator('.v-fsheet-show').click(); await p.waitForTimeout(450);
-  ok(await chipIds() === 'meetings,today,overdue', `with it on, due today and overdue come back (${await chipIds()})`);
+  ok(await p.locator('[data-layer="crm"]').count() >= 1 && /Filter, 1/.test(await p.locator('.cal-filter').innerText()), 'with it on, the callbacks come and the Filter button says one is on');
   await p.locator('.cal-filter').click(); await p.waitForTimeout(450); await p.locator('.v-fsheet-clear').click(); await p.waitForTimeout(150); await p.locator('.v-fsheet-show').click(); await p.waitForTimeout(450);
   /* A week with nothing on Google is one line with New meeting. */
   for (let i = 0; i < 8; i++) { await p.locator('[aria-label="Next"]').first().click(); await p.waitForTimeout(120); }
   const line = await p.locator('.cal-page .v-empty').first().innerText().catch(() => '');
   ok(/Nothing on your Google Calendar\./.test(line) && /New meeting/.test(line), `an empty main view is one line with New meeting (${line.replace(/\s+/g, ' ').slice(0, 80)})`);
+  await p.getByRole('radio', { name: 'Week', exact: true }).click(); await p.waitForSelector('.cal-week');
+  const slim = p.locator('.cal-gline'); const sb = await slim.boundingBox();
+  ok(/Nothing on your Google Calendar\./.test(await slim.innerText()) && await slim.getByRole('button', { name: 'New meeting' }).count() === 1 && sb.height <= 48 && await p.locator('.cal-page .v-empty:not(.cal-gline)').count() === 0, `over an empty week it is one slim line, never a card (${Math.round(sb.height)}px)`);
   await S.ctx.close();
 }
 {
@@ -127,8 +129,13 @@ const tiny = (page) => page.evaluate(() => {
   await mockRoutes(p, {});
   await p.goto(`${BASE}/admin/calendar`, { waitUntil: 'networkidle' }); await p.waitForTimeout(700);
   for (let i = 0; i < 8; i++) { await p.locator('[aria-label="Next"]').first().click(); await p.waitForTimeout(120); }
-  const line = await p.locator('.cal-page .v-empty').first().innerText().catch(() => '');
-  ok(/Google Calendar is not connected\./.test(line) && /Connect/.test(line), `Google not connected is one line with Connect (${line.replace(/\s+/g, ' ').slice(0, 80)})`);
+  const slim = p.locator('.cal-gline');
+  const seen = {};
+  for (const v of ['Agenda', 'Day', 'Week', 'Month']) { await p.getByRole('radio', { name: v, exact: true }).click(); await p.waitForTimeout(250); const b = await slim.boundingBox().catch(() => null); const says = `${/Week|Month/.test(v) ? 'Nothing on the calendar. ' : ''}Google Calendar is not connected, so only meetings from here show. Connect it`; seen[v] = await slim.count() === 1 && (await slim.innerText()).replace(/\s+/g, ' ').trim() === says && b.height <= 48; }
+  ok(Object.values(seen).every(Boolean), `Google not connected is one slim line with Connect it, in every view, and an empty week or month says so on it (${JSON.stringify(seen)})`);
+  ok(!/Nothing on your Google Calendar/.test(await p.locator('.cal-page').innerText()), 'and nothing claims to know what is on it');
+  await slim.getByRole('button', { name: 'Connect it' }).click(); await p.waitForTimeout(500);
+  ok(/\/settings\/emails$/.test(new URL(p.url()).pathname), `Connect it opens where it is connected (${new URL(p.url()).pathname})`);
   await ctx.close();
 }
 {

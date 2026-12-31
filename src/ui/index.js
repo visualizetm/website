@@ -28,7 +28,6 @@ import Button, { buttonStyles } from './Button';
 import IconButton, { iconButtonStyles } from './IconButton';
 import CollapsiblePane, { collapsiblePaneStyles } from './CollapsiblePane';
 import WorkspaceSwitcher, { workspaceSwitcherStyles } from './WorkspaceSwitcher';
-import OverviewStrip, { overviewStripStyles } from './OverviewStrip';
 import PageHeader, { pageHeaderStyles } from './PageHeader';
 import FunnelBar, { funnelBarStyles } from './FunnelBar';
 import BarChart, { chartStyles } from './BarChart';
@@ -90,14 +89,14 @@ export const uiStyles = [
   stackStyles, rowStyles, gridStyles, sectionStyles, dividerStyles,
   skeletonStyles, cardStyles, statCardStyles, iconTileStyles, pillStyles, badgeStyles, avatarStyles,
   emptyStateStyles, swipeRowStyles, taskRowStyles, errorStateStyles, errorBoundaryStyles, listRowStyles,
-  spinnerStyles, logoStyles, buttonStyles, iconButtonStyles, fabStyles, filterSheetStyles, holdMenuStyles, listBarStyles, logoTileStyles, filterBarStyles, stageBarStyles, collapsiblePaneStyles, workspaceSwitcherStyles, overviewStripStyles, pageHeaderStyles, funnelBarStyles, chartStyles, qrCodeStyles, chipStyles, fieldShellStyles, selectStyles, inlineEditStyles,
+  spinnerStyles, logoStyles, buttonStyles, iconButtonStyles, fabStyles, filterSheetStyles, holdMenuStyles, listBarStyles, logoTileStyles, filterBarStyles, stageBarStyles, collapsiblePaneStyles, workspaceSwitcherStyles, pageHeaderStyles, funnelBarStyles, chartStyles, qrCodeStyles, chipStyles, fieldShellStyles, selectStyles, inlineEditStyles,
   toggleStyles, checkboxStyles, roundCheckStyles, segmentedControlStyles, tabsStyles, tableStyles,
   sheetStyles, quickLookStyles, modalStyles, toastStyles, tooltipStyles, popoverStyles, menuStyles,
   staggerStyles, revealStyles, progressRingStyles, progressBarStyles, recordSkeletonStyles, leadCardStyles, leadHistoryStyles, leadNotesStyles, playbookStyles, leadFormStyles, leadDetailStyles, clientStyles, collapsibleStyles,
 ].join('\n');
 
 export {
-  PageShell, ScrollArea, StickyFooterBar, Stack, Row, Grid, Section, Divider, CollapsiblePane, WorkspaceSwitcher, OverviewStrip, PageHeader, FunnelBar, BarChart, LineChart, DonutChart, QrCode,
+  PageShell, ScrollArea, StickyFooterBar, Stack, Row, Grid, Section, Divider, CollapsiblePane, WorkspaceSwitcher, PageHeader, FunnelBar, BarChart, LineChart, DonutChart, QrCode,
   Card, StatCard, IconTile, Pill, Badge, Avatar, initialsOf, EmptyState, NoResults, SwipeRow, TaskRow, ErrorState, ErrorBoundary, ListRow,
   Button, IconButton, Fab, Chip, ChipGroup, FieldShell, Input, Textarea, Select, InlineEdit, Toggle, Checkbox, RoundCheck, SegmentedControl, Tabs, Table, Collapsible,
   Sheet, FilterSheet, filterCount, HoldMenu, ListBar, LogoTile, FilterBar, StageBar, QuickLook, LOOK_INLINE, PANE_INLINE, Modal, ConfirmDialog, useConfirm, ToastProvider, ToastHost, useToast, Tooltip, Popover, Menu,

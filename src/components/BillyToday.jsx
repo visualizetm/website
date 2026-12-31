@@ -62,6 +62,7 @@ export const billyTodayStyles = `
     .bt-state { min-height: 100px; }
     .bt-row { flex-direction: row; align-items: flex-end; justify-content: space-between; gap: var(--v-space-4); }
   }
+  @media (max-width: 767px) { .bt-open { margin-left: calc(-1 * var(--v-space-4)); } }
   .bt-title { margin: 0; font-family: var(--v-font-display); font-size: var(--v-text-lg); line-height: var(--v-lh-lg); font-weight: var(--v-weight-bold); color: var(--v-text); }
   .bt-stats { margin: 0; display: flex; gap: var(--v-space-5); min-width: 0; }
   .bt-stats > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }

@@ -6,7 +6,7 @@ import { smsHref } from '../../lib/linkSend';
 
 const C = COPY.clients;
 
-/** Draft a text (desktop job, Part 4): the words, to change, then Copy or Open in Messages (an sms: link with them filled in). Nothing sends. */
+/** Draft a text (desktop job, Parts 4 and 5: Clients, the record and Home's Say hi to): the words, to change, then Copy or Open in Messages (an sms: link with them filled in). Nothing sends. */
 export default function DraftText({ lead, lastJob, onClose }) {
   const toast = useToast();
   const [text, setText] = useState(() => hiText(lead, lastJob));

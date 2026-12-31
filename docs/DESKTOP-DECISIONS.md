@@ -54,3 +54,16 @@ Every call made without asking, newest last. The job is docs/DESKTOP-PROMPT.md, 
 36. On a computer the record's next step, job, posts and money are the short cards from `clientFacts`; the sections under them still hold the detail, so a number is said once in full. The Profile card there keeps who to ask for and the links, because the header already has the logo, the name and the ways to reach them.
 37. The side list that stayed open beside a client's record is gone from Clients: the quick look does that job. Leads keeps its own.
 38. A logo drawn in white is hard to see on its tile in the light theme. One ground for every client is Rob's rule from the logo job, so nothing changed; a light version of that logo is the way out.
+
+## Part 5, the sidebar, the top bar and the daily pages
+
+39. Coming up stays on Home between Today and Overdue, folded to one line. The prompt lists Today, Overdue, Jobs moving; Rob had asked before for Coming up above Overdue (MOBILE-DECISIONS, the home), so it keeps its place and takes one row until it is opened.
+40. A computer's Home has no Everything list and no Deals in play: the sidebar beside it is that list, and Deals is a page of its own. A phone keeps both.
+41. Pay me every month on Home puts clients with no amount yet first, because those are the ones asking for something.
+42. Owed on Home opens every unpaid invoice; Late opens the past due ones.
+43. The task open on Today is page state, not `?look=`: it opens by itself, so an address for it would put a Back step nobody made in the way.
+44. On a computer a row on Today carries its check and its menu, and the rest of its buttons are beside it in the pane. The check on a call opens Log outcome in the pane.
+45. The week opens on the hour it is. Things at the same time sit side by side at half width instead of over one another.
+46. The breadcrumb shows only over a record or an editor. On a page of the sidebar the lit row already says where he is.
+47. `OverviewStrip` and `useOverview` are deleted: nothing draws them. gcal-test lost the one check of the Calendar's header chips with them.
+48. deals-test's sample plan started one month before today, and November has no 31st, so its bill day became the 30th and the test failed on every 31st. The sample now starts on a month that has today's day; what it checks did not change.

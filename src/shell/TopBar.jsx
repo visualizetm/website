@@ -9,13 +9,13 @@ import { IconButton, Badge, Avatar, Menu, SkeletonBlock, PageHeader } from '../u
  * no search, no plus and no bell here. Search is the Home field and a swipe up on any list, the + is the round button beside the
  * tab bar, and the bell is one of Home's own two actions.
  *
- * On a computer the bar keeps the breadcrumb, the title, the overview strip, the command bar, quick add, the bell and the account
- * menu.
+ * On a computer the bar keeps the breadcrumb, the title, the search (Ctrl K), quick add, the bell and the account menu. It counts
+ * nothing: Today and the Calendar carry their counts in the sidebar.
  *
  * actions: [{ id, label, icon, onClick, disabled, badge }] or, for a menu, { id, label, icon, menu: [...Menu items] }
  */
 export const TOP_ACTIONS_MAX = 2;
-export default function TopBar({ title, crumbs = [], onBack, focused = false, actions = null, commandBar, overview = null, notifCount, notifLoading, onOpenNotifications, quickAdd = null, menuItems }) {
+export default function TopBar({ title, crumbs = [], onBack, focused = false, actions = null, commandBar, notifCount, notifLoading, onOpenNotifications, quickAdd = null, menuItems }) {
   const shown = (actions || []).slice(0, TOP_ACTIONS_MAX);
   return (
     <header className={`sh-top${focused ? ' is-focused' : ''}${onBack ? ' has-back' : ''}${shown.length ? ' has-actions' : ''}`}>
@@ -23,7 +23,7 @@ export default function TopBar({ title, crumbs = [], onBack, focused = false, ac
       <div className="sh-top-left" key={focused ? 'left-f' : 'left-t'}>
         <PageHeader crumbs={crumbs} title={title} onBack={onBack} />
       </div>
-      <div className="sh-top-center">{overview}{commandBar}</div>
+      <div className="sh-top-center">{commandBar}</div>
       <div className="sh-top-right" key={focused ? 'right-f' : 'right-t'}>
         {shown.map(a => (a.menu
           ? <Menu key={a.id} label={a.label} align="end" items={a.menu} trigger={<IconButton icon={a.icon} label={a.label} tooltip={false} className="sh-top-action" aria-haspopup="menu" data-action={a.id} />} />
@@ -51,6 +51,8 @@ export const topBarStyles = `
     background: var(--v-surface-1); border-bottom: 1px solid var(--v-border);
   }
   @media (min-width: 768px) { .sh-top { grid-template-columns: minmax(180px, 1fr) minmax(0, 2fr) auto; padding-top: var(--v-space-2); } }
+  /* The bar is one height on every page of a computer, with a breadcrumb over the title (a record) or without (a page of the sidebar). */
+  @media (min-width: 768px) { .sh-top .v-ph-left { min-height: calc(var(--v-lh-xs) + var(--v-lh-2xl)); } }
   @keyframes sh-top-in { from { opacity: 0; transform: translateX(8px); } to { opacity: 1; transform: none; } }
   .sh-top-left, .sh-top-right { animation: sh-top-in var(--v-dur-base) var(--v-ease-out) both; }
   /* A phone: the bar is the top of the page, not a toolbar. Back (when the screen is deeper than a tab root) and the title share the
@@ -67,13 +69,8 @@ export const topBarStyles = `
   .sh-top-back { margin-left: calc(-1 * var(--v-space-2)); }
   .sh-top-title { margin: 0; font-family: var(--v-font-display); font-size: var(--v-text-2xl); line-height: var(--v-lh-2xl); letter-spacing: var(--v-ls-2xl); text-transform: var(--v-title-case, uppercase); font-weight: var(--v-weight-bold); color: var(--v-text); min-width: 0; }
   .sh-top-center { display: none; min-width: 0; justify-content: center; }
-  @media (min-width: 768px) { .sh-top-center { display: flex; align-items: center; gap: var(--v-space-3); container-type: inline-size; container-name: topbar; } }
-  /* The search always keeps a usable width (180px) and the overview strip (the nav revamp), left of it, gives way first, by the room the
-     centre really has (the sidebar takes its share, so the viewport is the wrong ruler): under 700px it drops its labels, and when even the
-     three bare pills do not fit beside the search it wraps onto a second line. Never the search, never the title. */
-  .sh-top-center .sh-cmd { flex: 1 1 180px; min-width: 180px; }
-  .sh-top-center .v-ov { flex: 0 1 auto; min-width: 0; flex-wrap: wrap; justify-content: flex-end; }
-  @container topbar (max-width: 699px) { .sh-top-center .v-ov .v-ov-label, .sh-top-center .v-ov .v-ov-extra { display: none; } .sh-top-center .v-ov .v-ov-pill { padding: 0 var(--v-space-2); } }
+  @media (min-width: 768px) { .sh-top-center { display: flex; align-items: center; } }
+  .sh-top-center .sh-cmd { flex: 1 1 180px; min-width: 180px; } /* the search is never too narrow to type into */
   .sh-top-right { display: flex; align-items: center; gap: var(--v-space-1); flex-shrink: 0; }
   .sh-top-bell { position: relative; display: inline-flex; }
   .sh-bell-badge { top: 4px; right: 4px; pointer-events: none; }

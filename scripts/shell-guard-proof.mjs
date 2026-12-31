@@ -22,7 +22,7 @@ const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'
 const PORT = Number(process.env.PROOF_PORT || 4391);
 const ONLY = process.env.PROOF_ONLY || '';
 const CUTS = [
-  { name: 'account-card', state: 'home', flag: /account card/, edits: [['src/pages/AdminHome.jsx', "        </nav>\n      </ScrollArea>", "        </nav>\n        <div className=\"mo-user\"><strong>Rob</strong><span>Visualize Studio</span><button type=\"button\">Sign out</button></div>\n      </ScrollArea>"]] },
+  { name: 'account-card', state: 'home', flag: /account card/, edits: [['src/pages/AdminHome.jsx', "        <BillyToday />\n      </ScrollArea>", "        <BillyToday />\n        <div className=\"mo-user\"><strong>Rob</strong><span>Visualize Studio</span><button type=\"button\">Sign out</button></div>\n      </ScrollArea>"]] },
   { name: 'icon-only-tabs', state: 'home', flag: /each needs its visible label/, edits: [['src/shell/TabBar.jsx', "                <span className=\"sh-tab-label\" aria-hidden=\"true\">{label}</span>\n", '']] },
   { name: 'icon-only-room', state: 'room-today', flag: /the room's tabs show/, edits: [['src/shell/TabBar.jsx', "                <span className=\"sh-tab-label\" aria-hidden=\"true\">{label}</span>\n", '']] },
   { name: 'more-tab', state: 'home', flag: /there is a More tab/, edits: [['src/shell/TabBar.jsx', "        </div>\n        {fab && <div className=\"sh-tabs-fab\">{fab}</div>}", "          <button type=\"button\" className=\"sh-tab sh-tab--more\" aria-label=\"More\"><span className=\"sh-tab-label\">More</span></button>\n        </div>\n        {fab && <div className=\"sh-tabs-fab\">{fab}</div>}"]] },

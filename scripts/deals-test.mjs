@@ -211,7 +211,10 @@ section('6. against the real handlers');
   lead(B).deal.checkpoints = D.emptyDeal().checkpoints;
   lead(DL).deal.checkpoints.formReceived = { at: '2026-01-06T16:00:00.000Z', by: 'auto' }; // the brief above ticked it just now; for the stall it needs to be old
   const todayKey = `${new Date().getFullYear()}-${pad(new Date().getMonth() + 1)}-${pad(new Date().getDate())}`;
-  _stores.projects.push({ _id: PJ, leadId: DL, name: 'Plan', kind: 'web', stage: 'build', plan: { months: 6, monthly: 200 }, invoices: [{ id: 'm1', label: 'Month 1 of 6', amount: 200, dueAt: I.addMonthsKey(todayKey, -1), status: 'paid' }], archived: false, createdAt: new Date() });
+  // The plan's first month is on today's day of an earlier month that has that day (on a 31st, two months back), so today is always its bill day.
+  const back = I.addMonthsKey(todayKey, -1).slice(8) === todayKey.slice(8) ? 1 : 2;
+  const paidMonths = Array.from({ length: back }, (_, i) => ({ id: `m${i + 1}`, label: `Month ${i + 1} of 6`, amount: 200, dueAt: I.addMonthsKey(todayKey, i - back), status: 'paid' }));
+  _stores.projects.push({ _id: PJ, leadId: DL, name: 'Plan', kind: 'web', stage: 'build', plan: { months: 6, monthly: 200 }, invoices: paidMonths, archived: false, createdAt: new Date() });
   r = await call(cronDaily, 'GET', { headers: { authorization: 'Bearer cron-test-secret' } });
   ok(r._status === 200 && r._json.dealsMoved >= 2, `the cron moved the deals (${r._json?.dealsMoved})`);
   ok(lead(B).stage === 'deal', 'a booked record a day past its meeting is a deal in the morning');
@@ -219,7 +222,7 @@ section('6. against the real handlers');
   /* The email system (milestones 6 and 8): the bill day drafted the month's invoice email beside the line, and a lead's drafted email is its next step until it is sent or ticked; the checkpoint rule speaks again after. */
   ok(lead(DL).nextAction?.kind === 'custom' && /^Email ready: /.test(lead(DL).nextAction?.label || '') && !!lead(DL).nextAction?.taskId && (lead(DL).checklists || []).some(l => l.items.some(it => /^Email ready: Invoice for/.test(it.text))), `a drafted email is the next step, the month's invoice among them (${lead(DL).nextAction?.kind}: ${lead(DL).nextAction?.label})`);
   const pj = _stores.projects.find(p => String(p._id) === PJ);
-  ok(r._json.drafted === 1 && pj.invoices.length === 2 && pj.invoices[1].status === 'draft' && pj.invoices[1].label === 'Month 2 of 6' && pj.invoices[1].dueAt === todayKey, `on the bill day the next plan month is drafted (${JSON.stringify(pj.invoices[1])})`);
+  ok(r._json.drafted === 1 && pj.invoices.length === back + 1 && pj.invoices[back].status === 'draft' && pj.invoices[back].label === `Month ${back + 1} of 6` && pj.invoices[back].dueAt === todayKey, `on the bill day the next plan month is drafted (${JSON.stringify(pj.invoices[back])})`);
   /* Desktop job, Part 3: a retainer with no amount is "Set what they pay": its bill day drafts nothing, rolls nothing and writes no email, until there is one. */
   {
     const RL = '507f1f77bcf86cd799439081', RP = '507f1f77bcf86cd799439082';

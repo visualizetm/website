@@ -183,8 +183,8 @@ Use when: a list beside a record (Clients, Leads, Deals, Triage, the task queue)
 `options [{ id, label, icon }]`, `value`, `onChange(id)`, `collapsed`, `label`. The sidebar's Pipeline or Clients choice as one segmented control (radio semantics, arrow keys move, 44px targets); collapsed to the rail it is the same options stacked as icon buttons with tooltips. `data-ws` on each option for the audits.
 Use when: the sidebar's workspaces. Not when: views of one list (SegmentedControl).
 
-### OverviewStrip (the nav revamp)
-`meetings { count, next }`, `dueToday`, `overdue`, `onMeetings`, `onToday`, `onOverdue`, `compact`, `loading`. Three chips on one line, each a 44px button around a 36px pill: meetings in the next 7 days with the next one's day and time, tasks due today, overdue (red only above zero). `compact` drops the labels to icons plus counts. The shell computes the numbers once (the Calendar's events, nextUpItems) and renders the strip in the desktop top bar and hands `shell.overviewStrip(compact)` to the phone Home. `data-ov` on each chip for the audits.
+### TaskRow, `current` (desktop job, part 5)
+`current` marks the one row whose task is open beside the list: the lighter surface, the brand border and `aria-current="true"` on its one control. Today's list on a computer passes it; no other list does.
 
 ### FunnelBar (the nav revamp)
 `steps [{ id, label, n, onClick }]`, `label`. The pipeline as one bar: a segment per step sized by its count (never under a readable minimum) with the count, the label and the conversion from the step before written on it. The bar is decorative to a screen reader; a visually hidden table carries the same numbers, and a row of 44px pill buttons under the bar opens the steps that have a screen. Tokens only: the red for the first step, neutrals after it. The Pipeline dashboard draws it from `pipelineFunnel()` plus the triage and deal counts.

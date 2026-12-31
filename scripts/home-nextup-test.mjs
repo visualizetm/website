@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 /* Next up on the home page, in a browser against the audit fixtures (the home page job). Run at 390 and 1280 by default.
  *   npx vite preview --port 4330 &   AUDIT_BASE=http://127.0.0.1:4330 node scripts/home-nextup-test.mjs
- * Checks, per width: the three cards (Today, Coming up, Overdue, in that order) above the range control and the KPIs; the check on a task completes it (a PATCH of
- * the checklists, never a nextAction doneAt), the row stays, struck through, X of Y done counts it, the overview chip and the live region
- * follow, Undo takes it back; Tomorrow on a task and on a callback writes 9:00 AM New York tomorrow and the row leaves Overdue, Undo
+ * Checks, per width: the three cards (Today, Coming up, Overdue, in that order) down the left column; the check on a task completes it (a PATCH of
+ * the checklists, never a nextAction doneAt), the row stays, struck through, X of Y done counts it, the sidebar's count on Today and the live
+ * region follow (the top bar's count chips are gone, desk job), Undo takes it back; Tomorrow on a task and on a callback writes 9:00 AM New York tomorrow and the row leaves Overdue, Undo
  * brings it back; the check on a callback opens the Log outcome sheet and writes nothing until an outcome is saved; the check on a rule
- * action opens its record; Coming up is folded on a phone and open on a computer and the choice is remembered. */
+ * action opens its record; Coming up opens folded and the choice is remembered. */
 import { chromium } from 'playwright-core';
 import { mockRoutes, leads as FIXTURE_LEADS } from './audit-fixtures.mjs';
 import { tomorrowNineNY } from '../src/lib/nextAction.js';
@@ -35,7 +35,10 @@ for (const w of WIDTHS) {
   await page.waitForSelector('.nh-row', { timeout: 10000 });
   await page.waitForTimeout(900);
 
-  const chip = async (id) => Number((await page.locator(`[data-ov="${id}"] .v-ov-n`).first().textContent()).trim());
+  /* What is due, as the shell counts it: the sidebar's Today row is what is due today and what is late together, so today is the row less the
+     late count on the card. */
+  const chipOf = (pg) => async (id) => { const late = Number((await pg.locator('[data-card="next-overdue"] .nh-count').textContent().catch(() => '0')).trim()); return id === 'overdue' ? late : Number((await pg.locator('.sh-side [data-nav="tasks"] .sh-nav-count [aria-hidden]').textContent()).trim()) - late; };
+  const chip = chipOf(page);
   const today = page.locator('[data-card="next-today"]'); const overdue = page.locator('[data-card="next-overdue"]'); const coming = page.locator('[data-card="next-coming"]');
   const lastWrite = () => writes[writes.length - 1];
   const nine = new Date(tomorrowNineNY(Date.now())).toISOString();
@@ -77,19 +80,19 @@ for (const w of WIDTHS) {
     await ctx.close();
     continue;
   }
-  // Order on a computer: the date and money line, then Next up. The range and the KPIs are on Analytics now, not on Home.
-  const y = await page.evaluate(() => { const top = (s) => document.querySelector(s)?.getBoundingClientRect().top ?? -1; return { greet: top('.sh-top-title'), line: top('.hm-line'), today: top('[data-card="next-today"]'), all: top('.hm-all'), range: document.querySelectorAll('.an-rangebar, [data-card="kpis"]').length }; });
-  ok(y.greet >= 0 && y.greet < y.line && y.line < y.today && y.today < y.all && y.range === 0 && /^(Morning|Afternoon|Evening), /.test(await page.locator('.sh-top-title').textContent()), `the greeting, the line, Next up, then everything else; no range and no KPIs on Home (${JSON.stringify(y)})`);
+  // Order on a computer: the date and money line, then Next up, then Recent. The range and the KPIs are on Analytics now, and the sidebar is
+  // the list of everything else, so Home does not draw it a second time (desk job).
+  const y = await page.evaluate(() => { const top = (s) => document.querySelector(s)?.getBoundingClientRect().top ?? -1; return { greet: top('.sh-top-title'), line: top('.hm-line'), today: top('[data-card="next-today"]'), recent: top('[data-card="recent"]'), all: document.querySelectorAll('.hm-all').length, range: document.querySelectorAll('.an-rangebar, [data-card="kpis"]').length }; });
+  ok(y.greet >= 0 && y.greet < y.line && y.line < y.today && y.today < y.recent && y.all === 0 && y.range === 0 && /^(Morning|Afternoon|Evening), /.test(await page.locator('.sh-top-title').textContent()), `the greeting, the line, Next up, then Recent; no second list of the sidebar, no range and no KPIs on Home (${JSON.stringify(y)})`);
   ok(await page.locator('[data-card="open-tasks"]').count() === 0, 'the old Open tasks card is gone');
-  /* The fixtures are dated against the clock, so what is due today moves through the day: the rows must equal what the chips count. */
+  /* The fixtures are dated against the clock, so what is due today moves through the day: the rows must equal what the sidebar counts. */
   const nToday = await today.locator('.nh-row').count(); const nOver = await overdue.locator('.nh-row').count();
-  ok(nToday > 0 && nToday === await chip('today') && nOver > 0 && nOver === Math.min(5, await chip('overdue')), `Today shows every row the chip counts (${nToday}) and Overdue up to five (${nOver})`);
+  ok(nToday > 0 && nToday === await chip('today') && nOver > 0 && nOver === Math.min(5, await chip('overdue')), `Today shows every row the sidebar counts (${nToday}) and Overdue up to five (${nOver})`);
   /* Today, Coming up, Overdue: that order down the page at every width, and in the document, so the tab order and a screen reader follow it. */
   const box = await page.evaluate(() => { const r = (s) => { const b = document.querySelector(`[data-card="${s}"]`).getBoundingClientRect(); return { top: b.top, bottom: b.bottom, left: b.left, right: b.right }; }; const dom = [...document.querySelectorAll('[data-card="next-today"],[data-card="next-coming"],[data-card="next-overdue"]')].map((e) => e.dataset.card); return { t: r('next-today'), c: r('next-coming'), o: r('next-overdue'), dom }; });
   ok(box.dom.join() === 'next-today,next-coming,next-overdue', `the cards run Today, Coming up, Overdue in the document (${box.dom})`);
   ok(box.t.top <= box.c.top + 1 && box.c.top < box.o.top && box.c.bottom <= box.o.top + 1, 'Coming up sits above Overdue and no higher than Today');
-  if (phone) ok(Math.abs(box.t.left - box.c.left) < 2 && Math.abs(box.c.left - box.o.left) < 2 && box.t.bottom <= box.c.top + 1, 'the three cards stack on a phone');
-  else ok(Math.abs(box.t.top - box.c.top) < 4 && box.t.right <= box.c.left + 1 && box.o.top >= Math.max(box.t.bottom, box.c.bottom) - 1 && Math.abs(box.o.left - box.t.left) < 2 && Math.abs(box.o.right - box.c.right) < 2, 'from 768 up Today and Coming up share a row and Overdue takes the full row under them');
+  ok(Math.abs(box.t.left - box.c.left) < 2 && Math.abs(box.c.left - box.o.left) < 2 && Math.abs(box.t.right - box.o.right) < 2 && box.t.bottom <= box.c.top + 1, 'the three cards are one column, the left one of Home\'s two');
 
   // 1. The check on a task.
   const todayChip0 = await chip('today'); const overChip0 = await chip('overdue');
@@ -106,12 +109,12 @@ for (const w of WIDTHS) {
   ok(/line-through/.test(await doneRow.locator('.tr-title').evaluate(e => getComputedStyle(e).textDecorationLine)), 'the finished title is struck through');
   ok((await doneRow.locator('.tr-when').textContent()).trim() === 'Done', 'the finished row says Done');
   ok((await today.locator('.nh-prog-t').textContent()).trim() === `1 of ${nToday} done`, `X of Y reads 1 of ${nToday} done`);
-  ok(await chip('today') === todayChip0 - 1, `the due today chip dropped from ${todayChip0} to ${await chip('today')}`);
+  ok(await chip('today') === todayChip0 - 1, `the count of what is due today dropped from ${todayChip0} to ${await chip('today')}`);
   ok(/Marked done/.test(await page.locator('[role="status"][aria-live="polite"]').allTextContents().then(a => a.join(' '))), 'the polite live region says Marked done');
   ok(await page.getByText(/done for/).first().isVisible(), 'an Undo toast is up');
   await page.getByRole('button', { name: 'Undo' }).first().click();
   await page.waitForTimeout(500);
-  ok(await today.locator('.nh-row.is-done').count() === 0 && await chip('today') === todayChip0, 'Undo reopens the task and the chip counts back');
+  ok(await today.locator('.nh-row.is-done').count() === 0 && await chip('today') === todayChip0, 'Undo reopens the task and the count comes back');
   ok(lastWrite().body?.set?.checklists?.some(l => l.items.some(i => i.done === false)), 'the Undo patch carries the checklists again');
   void taskName;
 
@@ -125,7 +128,7 @@ for (const w of WIDTHS) {
   const w2 = writes[n0];
   const due = w2?.body?.set?.checklists?.flatMap(l => l.items).map(i => i.due) || [];
   ok(due.includes(nine), `Tomorrow on a task writes 9:00 AM New York tomorrow (${nine})`);
-  ok(await overdue.locator('.nh-row').count() === Math.min(5, overChip0 - 1) && Number((await overdue.locator('.nh-count').textContent()).trim()) === overChip0 - 1 && await chip('overdue') === overChip0 - 1, 'the row left Overdue, the count and the chip dropped');
+  ok(await overdue.locator('.nh-row').count() === Math.min(5, overChip0 - 1) && Number((await overdue.locator('.nh-count').textContent()).trim()) === overChip0 - 1 && await chip('overdue') === overChip0 - 1, 'the row left Overdue and the count dropped');
   ok(/moved to tomorrow/i.test(await page.locator('.v-toast, [role="status"]').allTextContents().then(a => a.join(' '))), 'a toast says it moved, with Undo');
   await page.getByRole('button', { name: 'Undo' }).first().click();
   await page.waitForTimeout(500);
@@ -164,12 +167,12 @@ for (const w of WIDTHS) {
   await page.waitForTimeout(900);
   ok(writes.length === n3 && !/\/admin\/?$/.test(page.url()), `the check on a rule action opens the record and writes nothing (${page.url().replace(BASE, '')})`);
 
-  // 5. Coming up: folded on a phone, open on a computer, remembered.
+  // 5. Coming up: folded until Rob opens it, and remembered (it is in the narrow column now, above what is late).
   await page.goto(`${BASE}/admin`, { waitUntil: 'networkidle' });
   await page.waitForSelector('.nh-row', { timeout: 8000 }).catch(async () => { console.log('   no rows after reload:', page.url(), (await page.evaluate(() => document.body.innerText)).slice(0, 160).replace(/\n/g, ' | ')); });
   const head = coming.locator('.nh-coming-head');
   const open0 = (await head.getAttribute('aria-expanded')) === 'true';
-  ok(open0 === !phone, `Coming up is ${phone ? 'folded on a phone' : 'open on a computer'}`);
+  ok(!open0, 'Coming up opens folded');
   await head.click();
   await page.waitForTimeout(500);
   ok((await head.getAttribute('aria-expanded')) === String(!open0) && await page.evaluate(() => localStorage.getItem('vz_home_coming')) === (open0 ? '0' : '1'), 'the toggle flips aria-expanded and is remembered');
@@ -191,7 +194,7 @@ for (const w of WIDTHS) {
   await page2.waitForSelector('.nh-row');
   await page2.waitForTimeout(800);
   const od = page2.locator('[data-card="next-overdue"]'); const td = page2.locator('[data-card="next-today"]');
-  const chip2 = async (id) => Number((await page2.locator(`[data-ov="${id}"] .v-ov-n`).first().textContent()).trim());
+  const chip2 = chipOf(page2);
   const totalOver = await chip2('overdue'); const totalToday = await chip2('today');
   ok(totalOver === overChip0 + 4 && totalOver > 5, `four more overdue make ${totalOver}`);
   ok(await od.locator('.nh-row').count() === 5, `${totalOver} overdue show five rows (${await od.locator('.nh-row').count()})`);
@@ -207,15 +210,15 @@ for (const w of WIDTHS) {
   await page2.waitForTimeout(300);
   ok(await od.locator('.nh-row').count() === 5, 'and folds back to five');
 
-  // 6b. The skeleton holds the place of the two cards that share the first row, whatever their length: Overdue starts where it started
+  // 6b. The skeleton holds the place of the two cards above Overdue, whatever their length: Overdue starts where it started
   // in the skeleton. The stored counts come from the load just above (Today past six rows, Coming up past four).
   const nLater = await page2.locator('[data-card="next-coming"] .nh-row--later').count();
   const page5 = await ctx.newPage();
   await mockRoutes(page5, { session: true });
   await page5.route('**/api/admin/call-leads**', async (r) => { if (r.request().method() !== 'GET' || r.request().url().includes('deleted=1')) return r.fallback(); await new Promise((res) => setTimeout(res, 1800)); return r.fulfill({ status: 200, contentType: 'application/json', body: bigBody }); });
   await page5.goto(`${BASE}/admin`, { waitUntil: 'commit' });
-  await page5.waitForSelector('.nh[aria-busy="true"] .nh-wide', { timeout: 8000 });
-  const skelTop = await page5.evaluate(() => document.querySelector('.nh[aria-busy="true"] .nh-wide').getBoundingClientRect().top);
+  await page5.waitForSelector('.nh[aria-busy="true"] .nh-card:nth-of-type(3)', { timeout: 8000 });
+  const skelTop = await page5.evaluate(() => document.querySelector('.nh[aria-busy="true"] .nh-card:nth-of-type(3)').getBoundingClientRect().top);
   await page5.waitForSelector('[data-card="next-overdue"]', { timeout: 12000 });
   await page5.waitForTimeout(500);
   const loadedTop = await page5.evaluate(() => document.querySelector('[data-card="next-overdue"]').getBoundingClientRect().top);

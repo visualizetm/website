@@ -1,11 +1,12 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  PageShell, ScrollArea, Stack, Row, Card, IconTile, TaskRow, Chip, FilterSheet, NoResults, SkeletonCircle, EmptyState, ErrorState, Button, Menu, Sheet, Input, Stagger, SkeletonBlock, ProgressBar, useDelayedLoading, useMediaQuery, useRetry, useToast, useConfirm, Icon, CollapsiblePane,
+  PageShell, ScrollArea, Stack, Row, Card, IconTile, TaskRow, Chip, FilterSheet, NoResults, SkeletonCircle, EmptyState, ErrorState, Button, Menu, Sheet, Input, Stagger, SkeletonBlock, ProgressBar, useDelayedLoading, useMediaQuery, useRetry, useToast, Icon, QuickLook,
 } from '../ui';
 import { COPY } from '../shared/copy';
 import { emailTaskOf } from '../lib/compose';
 import { useShell, useTopBar } from '../shell/ShellContext';
-import { useSelection, useScreenOrigin, useRestore } from '../shell/nav-history';
+import { useScreenOrigin, useRestore } from '../shell/nav-history';
+import { readJSON, writeJSON } from '../shell/storage';
 import { fmtDateTime, fmtWeekdayDateTime, dayKey } from '../shared/dates';
 import { telHref } from '../shared/phone';
 import { nextUpItems } from '../lib/nextAction';
@@ -14,7 +15,9 @@ import { completePatch, pinPatch, unpinPatch, checklistsPatch } from '../lib/tas
 import { patchTask } from '../shared/taskRules';
 import { buildEvents } from '../lib/events';
 import { openLists, isFull, listCount } from '../lib/lists';
-import LeadDetail from '../components/LeadDetail';
+import { clientFacts } from '../lib/clientStanding';
+import TaskPane, { taskPaneStyles } from '../components/home/TaskPane';
+import useOutcomeLog from '../components/home/useOutcomeLog';
 import { RescheduleSheet } from '../components/record/MeetingSection';
 import TaskSheet from '../components/TaskSheet';
 import ListSearch from '../components/ListSearch';
@@ -22,18 +25,12 @@ import { bookedTag } from '../lib/team';
 import { rowView, filterItems, TASK_CHIPS } from '../lib/taskRows';
 import { isTask, fmtTaskDue } from '../lib/tasks';
 
-/* Tasks (the nav revamp, milestone 6: the Next up list moved here from the
- * home, which is Analytics now; CRM revamp, step 2; flat since the no folds
- * pass): the one list of what to do. Every lead and project carries its next action
- * (src/lib/nextAction.js); this screen lays them out as six open sections
- * with no fold anywhere: Overdue, Today, This week (grouped by day), Later
- * (dated, then undated custom actions), Meetings (the Calendar's own event
- * source, src/lib/events.js) and Lists ready (open dial lists at target).
- * Each action row keeps its one control, its menu and the phone's swipes:
- * right is done, left snoozes a day, a long press picks the snooze. On a
- * desktop the queue is the left panel and the tapped record opens beside
- * it; the greeting and the stat tiles went to Analytics and the Pipeline
- * dashboard. */
+/* Today: the one list of what to do. Every lead and project carries its next action (src/lib/nextAction.js); this screen lays them
+ * out as open sections with no fold anywhere: Today, Coming up (grouped by day, then later or no date), Overdue, then Meetings (the
+ * Calendar's own event source, src/lib/events.js) and Lists ready (open dial lists at target). Each row keeps its one control, its
+ * menu and the phone's swipes: right is done, left snoozes a day, a long press picks the snooze.
+ * On a computer (1024px and up) the task itself is beside the list (src/components/home/TaskPane.jsx): the first one opens by itself,
+ * a tap on a row shows that one, and when it is done or snoozed the next one opens. The focus never moves there on its own. */
 
 const DAY = 864e5;
 
@@ -47,52 +44,77 @@ const SNOOZES = [
   { id: 'week', label: 'Next week', at: (now) => at9(now + 7 * DAY) },
 ];
 
-/* The row count follows the data, so the skeleton reads the last known
-   count from localStorage (written on every loaded render). */
-
-function NextRow({ item, phone, now, onOpen, onAct, onDone, onSnooze, onPick, onEditTask, onPin, onAuto, onTasks, onSendEmail, onEditEmail }) {
+/* What a row and the pane beside the list both draw from: the words, the check, the main button and the menu, one rule for the two. */
+function rowOf(item, act, now) {
   const { action, lead } = item;
-  /* The task system: a client or a project with checklists shows how far it is; a task action gets Pin or Auto and the way into its Tasks screen. */
-  const counts = item.record?.checklists?.length ? taskCounts(item.record) : null;
-  const isTaskItem = !!action.taskId;
   const v = rowView(item, now);
+  const does = (what, why) => () => act(what, item, why);
   /* The email system (milestone 8), under the Drafts rule: a task written for a drafted or failed email previews it. Its one control opens the send sheet, where
      Rob reads it and taps Send now; nothing on this row sends. */
-  const emailTask = v.email;
+  const email = !!v.email;
   const kind = action.kind;
-  const primary = emailTask ? { icon: 'Mail01', label: v.primary.label, text: undefined, onClick: onSendEmail, className: 'nu-send' }
+  const primary = email ? { icon: 'Mail01', label: v.primary.label, text: 'Preview the email', onClick: does('sendemail'), className: 'nu-send' }
     : kind === 'call' || kind === 'callback'
-    ? (lead.phone ? { icon: 'Phone', label: `Call ${lead.business}`, onClick: () => { window.location.href = telHref(lead.phone); } } : { icon: 'Phone', label: `Open ${lead.business}, no phone on file`, onClick: onAct })
-    : kind === 'log-outcome' ? { icon: 'CheckCircle', label: `Log the outcome for ${lead.business}`, onClick: onAct }
-    : kind === 'build-concepts' ? { icon: 'LayersThree01', label: `Build concepts for ${lead.business}`, onClick: onAct }
-    : kind === 'chase-invoice' ? { icon: 'CurrencyDollar', label: `Open payments for ${lead.business}`, onClick: onAct }
-    : kind === 'custom' && action.label === 'Move to nurture?' ? { icon: 'Clock', label: `Move ${lead.business} to nurture`, onClick: onAct }
-    : { icon: 'ArrowRight', label: `Open ${lead.business}`, onClick: onAct };
-  /* Less Clutter: on a phone a row is the check, the words and the menu. The row's own action moves to the top of the menu;
-     an email keeps its envelope, the one way to its send sheet that the Drafts rule's tests press. */
-  const flat = phone;
+    ? (lead.phone ? { icon: 'Phone', label: `Call ${lead.business}`, text: 'Call', onClick: () => { window.location.href = telHref(lead.phone); } } : { icon: 'Phone', label: `Open ${lead.business}, no phone on file`, text: COPY.clients.noPhone, none: true, onClick: does('act') })
+    : kind === 'log-outcome' ? { icon: 'CheckCircle', label: `Log the outcome for ${lead.business}`, text: 'Log the outcome', onClick: does('act') }
+    : kind === 'build-concepts' ? { icon: 'LayersThree01', label: `Build concepts for ${lead.business}`, text: 'Build concepts', onClick: does('act') }
+    : kind === 'chase-invoice' ? { icon: 'CurrencyDollar', label: `Open payments for ${lead.business}`, text: 'Open payments', onClick: does('act') }
+    : kind === 'custom' && action.label === 'Move to nurture?' ? { icon: 'Clock', label: `Move ${lead.business} to nurture`, text: 'Move to nurture', onClick: does('act') }
+    : { icon: 'ArrowRight', label: `Open ${lead.business}`, text: 'Open it', none: true, onClick: does('act') };
+  /* One rule per row (homeRowAction): a call or a callback never writes done, it logs its outcome; a rule action opens its record. */
+  const check = v.check === 'outcome' ? does('outcome') : v.check === 'open' ? does('act') : does('done');
+  return {
+    v, primary, email, check, does,
+    when: isTask(action) && action.dueAt ? fmtTaskDue(action.dueAt, now) : dueLabel(item, now),
+    counts: item.record?.checklists?.length ? taskCounts(item.record) : null, // how far a client or a project with checklists is
+    extra: [ // what only the menu holds
+      ...(email ? [{ id: 'edit-email', label: 'Edit email', icon: 'Edit02', onSelect: does('editemail') }] : []),
+      ...(isTask(action) && !action.taskId ? [{ id: 'edit', label: 'Edit task', icon: 'Edit02', onSelect: does('edittask') }] : []),
+      ...(action.taskId ? [action.auto === false ? { id: 'auto', label: 'Auto (unpin)', icon: 'Zap', onSelect: does('auto') } : { id: 'pin', label: 'Pin as Next up', icon: 'Pin01', onSelect: does('pin') }] : []),
+      ...(item.record?.checklists?.length || action.taskId ? [{ id: 'tasks', label: 'Open tasks', icon: 'CheckDone01', onSelect: does('tasks') }] : []),
+    ],
+  };
+}
+
+/** slim: the row is the check, the words and the menu, and its own action is at the top of the menu (a phone; and a computer, where the pane beside
+    the list holds the buttons, so a name has the room). An email keeps its envelope, the one way to its send sheet that the Drafts rule's tests press. */
+function NextRow({ item, phone, slim, current, now, act }) {
+  const { action, lead } = item;
+  const r = rowOf(item, act, now);
+  const { v, primary, does } = r;
   const menu = [
-    ...(flat && !emailTask ? [{ id: 'primary', label: primary.label, icon: primary.icon, onSelect: primary.onClick }, 'divider'] : []),
-    ...(emailTask ? [{ id: 'send-email', label: 'Preview the email', icon: 'Mail01', onSelect: onSendEmail }, { id: 'edit-email', label: 'Edit email', icon: 'Edit02', onSelect: onEditEmail }] : []),
-    { id: 'done', label: 'Done', icon: 'Check', onSelect: onDone },
-    { id: 'snooze', label: 'Snooze a day', icon: 'Clock', onSelect: onSnooze },
-    { id: 'pick', label: 'Snooze until', icon: 'Calendar', onSelect: onPick },
-    ...(isTask(action) && !isTaskItem && onEditTask ? [{ id: 'edit', label: 'Edit task', icon: 'Edit02', onSelect: onEditTask }] : []),
-    ...(isTaskItem ? [action.auto === false ? { id: 'auto', label: 'Auto (unpin)', icon: 'Zap', onSelect: onAuto } : { id: 'pin', label: 'Pin as Next up', icon: 'Pin01', onSelect: onPin }] : []),
-    ...((counts || isTaskItem) && onTasks ? [{ id: 'tasks', label: 'Open tasks', icon: 'CheckDone01', onSelect: onTasks }] : []),
+    ...(slim && !r.email ? [{ id: 'primary', label: primary.label, icon: primary.icon, onSelect: primary.onClick }, 'divider'] : []),
+    ...(r.email ? [{ id: 'send-email', label: 'Preview the email', icon: 'Mail01', onSelect: does('sendemail') }] : []),
+    { id: 'done', label: 'Done', icon: 'Check', onSelect: does('done') },
+    { id: 'snooze', label: 'Snooze a day', icon: 'Clock', onSelect: does('snooze') },
+    { id: 'pick', label: 'Snooze until', icon: 'Calendar', onSelect: does('pick') },
+    ...r.extra,
     'divider',
-    { id: 'open', label: 'Open the record', icon: 'ArrowRight', onSelect: onOpen },
+    { id: 'open', label: 'Open the record', icon: 'ArrowRight', onSelect: does('open') },
   ];
-  /* One rule per row (homeRowAction): a call or a callback never writes done, it opens the record at its outcome; a rule action opens its record. */
-  const check = v.check === 'outcome' ? () => onOpen('outcome') : v.check === 'open' ? onAct : onDone;
   return (
-    <TaskRow as="div" variant={flat ? 'list' : 'card'} data-row-id={item.lead?._id} className="nu-row" title={v.title} biz={bookedTag(lead) ? `${lead.business} · ${bookedTag(lead)}` : lead.business} data-booked-by={bookedTag(lead) ? 'billy' : undefined}
-      when={isTask(action) && action.dueAt ? fmtTaskDue(action.dueAt, now) : dueLabel(item, now)} whenTone={v.overdue ? 'late' : ''} overdue={v.overdue}
-      kind={v.kind} openLabel={`Open ${lead.business}, ${action.label}`} onOpen={() => onOpen()}
-      check={{ label: v.checkLabel, onClick: check }} actions={flat && !emailTask ? [] : [primary]} menu={menu}
-      swipe={{ done: check, snooze: onSnooze, hold: onPick }} swipeEnabled={phone}
-      extra={counts ? <ProgressBar value={counts.pct} size="sm" tone={counts.done === counts.total ? 'booked' : 'progress'} className="nu-bar" aria-label={`${counts.done} of ${counts.total} tasks done`} /> : (isTaskItem && v.pinned ? <span className="nu-pin" title="Pinned as Next up"><Icon icon="Pin01" size={12} /><span className="v-sr-only">Pinned.</span></span> : null)} />
+    <TaskRow as="div" variant={phone ? 'list' : 'card'} data-row-id={lead._id} data-task={item.id} className="nu-row" title={v.title} biz={bookedTag(lead) ? `${lead.business} · ${bookedTag(lead)}` : lead.business} data-booked-by={bookedTag(lead) ? 'billy' : undefined}
+      when={r.when} whenTone={v.overdue ? 'late' : ''} overdue={v.overdue} current={current}
+      kind={v.kind} openLabel={`${slim && !phone ? 'Show' : 'Open'} ${lead.business}, ${action.label}`} onOpen={does('show')}
+      check={{ label: v.checkLabel, onClick: r.check }} actions={slim && !r.email ? [] : [{ ...primary, text: undefined }]} menu={menu}
+      swipe={{ done: r.check, snooze: does('snooze'), hold: does('pick') }} swipeEnabled={phone}
+      extra={r.counts ? <ProgressBar value={r.counts.pct} size="sm" tone={r.counts.done === r.counts.total ? 'booked' : 'progress'} className="nu-bar" aria-label={`${r.counts.done} of ${r.counts.total} tasks done`} /> : (action.taskId && v.pinned ? <span className="nu-pin" title="Pinned as Next up"><Icon icon="Pin01" size={12} /><span className="v-sr-only">Pinned.</span></span> : null)} />
   );
+}
+
+/* The pane's buttons: the one that finishes it is filled, then what helps, then the two snoozes; the rest is the menu. */
+function paneOf(item, act, now) {
+  const r = rowOf(item, act, now);
+  const { v, primary, does } = r;
+  const done = { icon: 'Check', text: 'Done', onClick: does('done') };
+  const own = primary.none ? [] : [primary];
+  const finish = r.email ? [primary, done] : v.check === 'outcome' ? [{ icon: 'CheckCircle', text: 'Log the outcome', onClick: r.check }, ...own] : v.check === 'open' ? [primary] : [done, ...own];
+  const task = item.action.taskId ? (item.record.checklists || []).flatMap(l => l.items || []).find(x => x.id === item.action.taskId) : null;
+  return {
+    title: v.title, when: r.when, late: v.overdue, kind: v.kind, note: String(task?.note || item.action.note || ''),
+    main: finish[0], more: [...finish.slice(1), { icon: 'Clock', text: 'Snooze a day', onClick: does('snooze') }, { icon: 'Calendar', text: 'Snooze until', onClick: does('pick') }],
+    menu: [...(finish.includes(done) ? [] : [{ id: 'done', label: 'Done', icon: 'Check', onSelect: done.onClick }]), ...r.extra],
+  };
 }
 
 const DAY_LABEL = (t) => { const d = new Date(t); return `${['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d.getDay()]} ${d.toLocaleDateString([], { month: 'short', day: 'numeric' })}`; };
@@ -140,10 +162,19 @@ function ListReadyRow({ list, onStart, onOpen }) {
   );
 }
 
-/* The sections (prompt 3 of 3): Overdue, Today and Coming up with the same rows as Home, then the Meetings and the full lists. The chips (Calls, Emails, Money,
+/* The rows of the list in the order they are drawn: Today, Coming up (its days, then later or no date), Overdue. */
+function sectionsOf(q, chip, query) {
+  const f = (items) => filterItems(items, chip, query);
+  const today = f(q.today); const dated = f(q.later); const rest = f([...q.beyond, ...q.undated]); const overdue = f(q.overdue);
+  const days = [];
+  for (const it of dated) { const k = dayKey(new Date(it.due)); let d = days.find(x => x.key === k); if (!d) { d = { key: k, label: DAY_LABEL(it.due), items: [] }; days.push(d); } d.items.push(it); }
+  return { today, days, rest, overdue, order: [...today, ...dated, ...rest, ...overdue] };
+}
+
+/* The sections (prompt 3 of 3): Today, Coming up and Overdue with the same rows as Home, then the Meetings and the full lists. The chips (Calls, Emails, Money,
    Tasks) and the client search narrow the rows; a section with nothing is one line. */
-function NextUpList({ q, chip, query, meetings, lists, phone, now, act, onReschedule, onStartList, onOpenLists }) {
-  const rows = (items) => items.map(it => <NextRow key={it.id} item={it} phone={phone} now={now} onOpen={(why) => act('open', it, why)} onAct={() => act('act', it)} onDone={() => act('done', it)} onSnooze={() => act('snooze', it)} onPick={() => act('pick', it)} onEditTask={() => act('edittask', it)} onPin={() => act('pin', it)} onAuto={() => act('auto', it)} onTasks={() => act('tasks', it)} onSendEmail={() => act('sendemail', it)} onEditEmail={() => act('editemail', it)} />);
+function NextUpList({ S, total, chip, query, current, meetings, lists, phone, slim, now, act, onReschedule, onStartList, onOpenLists }) {
+  const rows = (items) => items.map(it => <NextRow key={it.id} item={it} phone={phone} slim={slim} current={current === it.id} now={now} act={act} />);
   const line = (text) => <p className="nu-clear" role="status">{text}</p>;
   const section = (id, label, tone, count, body) => (
     <section key={id} className="nu-sec" aria-label={label}>
@@ -151,64 +182,70 @@ function NextUpList({ q, chip, query, meetings, lists, phone, now, act, onResche
       {body}
     </section>
   );
-  const f = (items) => filterItems(items, chip, query);
-  const overdue = f(q.overdue); const today = f(q.today); const dated = f(q.later); const rest = f([...q.beyond, ...q.undated]);
-  const days = [];
-  for (const it of dated) { const k = dayKey(new Date(it.due)); let d = days.find(x => x.key === k); if (!d) { d = { key: k, label: DAY_LABEL(it.due), items: [] }; days.push(d); } d.items.push(it); }
-  const comingN = dated.length + rest.length;
+  const comingN = S.days.reduce((n, d) => n + d.items.length, 0) + S.rest.length;
   const filtered = chip !== 'all' || !!query.trim();
-  const total = q.all.length + q.beyond.length + q.undated.length;
   /* Nothing to do and nothing booked: one empty state instead of five clear lines; a full list still shows under it. */
   const nothing = !total && !meetings.length;
   const listsSec = section('lists', 'Lists ready', 'neutral', lists.length, lists.length ? <Stack gap={2}>{lists.map(l => <ListReadyRow key={l._id} list={l} onStart={() => onStartList(l)} onOpen={onOpenLists} />)}</Stack> : line('No list is full yet.'));
   if (nothing) return <Stack gap={5} className="nu-list"><Card className="nu-empty"><EmptyState size="sm" icon="CheckCircle" title={COPY.empty['dashboard.next'].title} description={COPY.empty['dashboard.next'].description} action={{ label: COPY.empty['dashboard.next'].action, onClick: () => act('calls') }} /></Card>{listsSec}</Stack>;
-  if (filtered && !overdue.length && !today.length && !comingN) return <Stack gap={5} className="nu-list"><Card><NoResults noun="tasks" query={query} filters={chip !== 'all' ? [TASK_CHIPS.find(c => c.id === chip)?.label] : []} onClear={() => act('clear')} /></Card></Stack>;
+  if (filtered && !S.order.length) return <Stack gap={5} className="nu-list"><Card><NoResults noun="tasks" query={query} filters={chip !== 'all' ? [TASK_CHIPS.find(c => c.id === chip)?.label] : []} onClear={() => act('clear')} /></Card></Stack>;
   return (
     <Stack gap={5} className="nu-list">
-      {section('today', 'Today', 'today', today.length, today.length ? <Stack gap={2}>{rows(today)}</Stack> : line('Nothing due today.'))}
-      {section('coming', 'Coming up', 'neutral', comingN, comingN ? <Stack gap={3}>{days.map(d => <Stack key={d.key} gap={2}><span className="nu-day">{d.label}</span>{rows(d.items)}</Stack>)}{rest.length > 0 && <Stack gap={2}><span className="nu-day">Later or no date</span>{rows(rest)}</Stack>}</Stack> : line('Nothing coming up.'))}
+      {section('today', 'Today', 'today', S.today.length, S.today.length ? <Stack gap={2}>{rows(S.today)}</Stack> : line('Nothing due today.'))}
+      {section('coming', 'Coming up', 'neutral', comingN, comingN ? <Stack gap={3}>{S.days.map(d => <Stack key={d.key} gap={2}><span className="nu-day">{d.label}</span>{rows(d.items)}</Stack>)}{S.rest.length > 0 && <Stack gap={2}><span className="nu-day">Later or no date</span>{rows(S.rest)}</Stack>}</Stack> : line('Nothing coming up.'))}
       {/* Less Clutter: Today, Coming up, Overdue, in that order (the same order as Home). */}
-      {section('overdue', 'Overdue', 'danger', overdue.length, overdue.length ? <Stack gap={2}>{rows(overdue)}</Stack> : line('Nothing overdue.'))}
+      {section('overdue', 'Overdue', 'danger', S.overdue.length, S.overdue.length ? <Stack gap={2}>{rows(S.overdue)}</Stack> : line('Nothing overdue.'))}
       {!filtered && section('meetings', 'Meetings', 'neutral', meetings.length, meetings.length ? <Stack gap={2}>{meetings.map(e => <MeetingRow key={e.id} e={e} onOpen={() => act('meeting', e)} onReschedule={() => onReschedule(e)} />)}</Stack> : line('No meetings coming up.'))}
       {!filtered && listsSec}
     </Stack>
   );
 }
 
-/* The six sections at fixed counts (5, 3, 1, 0, 2, 1): an action row at its real lines (the name 22, the action 21, then a pill 22 when overdue or the time 19,
-   and the 8px progress bar on a client's or a project's row, here the fourth overdue row, the first of today and the week's one), an empty section's one line,
-   a meeting row and a list row at theirs. */
-const SKEL_SECTIONS = [['Today', 3, 'act', [2]], ['Coming up', 1, 'act', [0]], ['Overdue', 5, 'act', [3]], ['Meetings', 2, 'meet'], ['Lists ready', 1, 'list']];
-function NextUpSkeleton({ phone = false }) {
-  const actRow = (i, overdue, bar) => <div key={i} className="tr-row tr-row--card"><div className="tr-inner"><SkeletonCircle size={26} /><div className="tr-body"><SkeletonBlock width="55%" height={24} /><SkeletonBlock width="40%" height={20} /><SkeletonBlock width="30%" height={22} />{bar && <SkeletonBlock width={220} height={4} radius="var(--v-radius-pill)" className="nu-bar" />}</div><SkeletonBlock width={44} height={44} radius="var(--v-radius-md)" /></div></div>;
-  const twoLine = (i, wide) => <Card key={i} as="div" padding={3}><Row gap={3} align="center"><SkeletonBlock width={32} height={32} radius="var(--v-radius-md)" /><Stack gap={0} style={{ flex: 1 }}><SkeletonBlock width="55%" height={22} /><SkeletonBlock width="45%" height={19} /></Stack><Row gap={1}>{wide ? <SkeletonBlock width={76} height={44} radius="var(--v-radius-md)" /> : <SkeletonBlock width={44} height={44} radius="var(--v-radius-md)" />}<SkeletonBlock width={44} height={44} radius="var(--v-radius-md)" /></Row></Row></Card>;
+/* The skeleton has the shape the list had last time on this layout (localStorage): each section's rows, [what, the gap over it, its
+   height], and the pane's two cards, so nothing moves when the rows land. The first time it is a guess at a normal day. */
+const SHAPE_KEY = 'vz_today_shape';
+const WHAT = [['.nu-day', 'day'], ['.nu-clear', 'line'], ['.nu-row--meet, .nu-row--list', 'two'], ['.nu-row', 'act']];
+const times = (n, what) => Array.from({ length: n }, () => [what, 8]);
+const FIRST = { secs: [[['act', 8, 99], ...times(2, 'act')], [['day', 8], ['act', 8, 99]], times(5, 'act'), times(2, 'two'), times(1, 'two')], pane: [] };
+const layoutOf = (phone, split) => (phone ? 'phone' : split ? 'split' : 'wide');
+const lastShape = (at) => { const o = readJSON(SHAPE_KEY, null)?.[at]; return Array.isArray(o?.secs) && o.secs.every(Array.isArray) && Array.isArray(o.pane) ? o : FIRST; };
+function shapeNow(list) {
+  const secs = [...list.querySelectorAll('.nu-sec')].map(sec => {
+    const head = sec.querySelector('.nu-sec-head'); let end = head.offsetTop + head.offsetHeight;
+    return [...sec.querySelectorAll('.nu-day, .nu-clear, .nu-row')].slice(0, 12).map(el => { const top = el.offsetTop - end; end = el.offsetTop + el.offsetHeight; return [WHAT.find(([is]) => el.matches(is))[1], top, el.offsetHeight]; });
+  });
+  return secs.length > 1 ? { secs, pane: [...list.closest('.db-page').querySelectorAll('.tk-card')].map(c => c.offsetHeight) } : null;
+}
+function NextUpSkeleton({ phone = false, split = false }) {
+  const draw = {
+    act: (height) => <div className="tr-row tr-row--card" style={{ height }}><div className="tr-inner"><SkeletonCircle size={26} /><div className="tr-body"><SkeletonBlock width="55%" height={24} /><SkeletonBlock width="40%" height={20} /><SkeletonBlock width="30%" height={22} /></div><SkeletonBlock width={44} height={44} radius="var(--v-radius-md)" /></div></div>,
+    two: (height) => <Card as="div" padding={3} style={{ height }}><Row gap={3} align="center"><SkeletonBlock width={32} height={32} radius="var(--v-radius-md)" /><Stack gap={0} style={{ flex: 1 }}><SkeletonBlock width="55%" height={22} /><SkeletonBlock width="45%" height={19} /></Stack><SkeletonBlock width={44} height={44} radius="var(--v-radius-md)" /></Row></Card>,
+    day: (height = 20) => <SkeletonBlock width={80} height={height} />,
+    line: (height = 20) => <SkeletonBlock width={128} height={height} />,
+  };
   return (
-    <Stack gap={5} aria-busy="true" aria-hidden="true">
+    <>
       {/* The search and the chips a computer opens with (prompt 3 of 3): same wrappers, same heights; a phone has neither (Less Clutter). */}
-      {!phone && <Stack gap={2} className="nu-filters"><SkeletonBlock height={44} radius="var(--v-radius-md)" /><Row gap={2} wrap>{TASK_CHIPS.map((c, i) => <SkeletonBlock key={c.id} width={[75, 72, 84, 86, 79][i] || c.label.length * 8 + 40} height={44} radius="var(--v-radius-pill)" />)}</Row></Stack>}
-      {SKEL_SECTIONS.map(([label, n, kind, bars0 = []], si) => { const bars = !phone && si === 0 ? [0] : bars0; return (
-        <Stack gap={2} key={label}>
-          <Row gap={2} align="center" className="nu-sec-head"><SkeletonBlock width={label.length * 8} height={14} />{n > 0 && <SkeletonBlock width={24} height={27} radius="var(--v-radius-pill)" />}</Row>
-          {kind === 'act' && label === 'Coming up' && <SkeletonBlock width={80} height={16} />}
-          {n === 0 && <p className="nu-clear"><SkeletonBlock width={96} height={14} style={{ margin: '3px 0' }} /></p>}
-          {Array.from({ length: n }, (_, i) => (kind === 'act' ? actRow(i, si === 0, bars.includes(i)) : twoLine(i, kind === 'list')))}
-        </Stack>
-      ); })}
-    </Stack>
+      {!phone && <Stack gap={2} className="nu-filters" aria-hidden="true"><SkeletonBlock height={44} radius="var(--v-radius-md)" /><Row gap={split ? 1 : 2} wrap={!split}>{TASK_CHIPS.map((c, i) => <SkeletonBlock key={c.id} width={(split ? [65, 62, 74, 76, 69] : [75, 72, 84, 86, 79])[i]} height={44} radius="var(--v-radius-pill)" className="nu-chip" />)}</Row></Stack>}
+      <Stack gap={5} className="nu-list" aria-busy="true" aria-hidden="true">{lastShape(layoutOf(phone, split)).secs.map((rows, si) => (
+        <div key={si}>
+          <Row gap={2} align="center" className="nu-sec-head"><SkeletonBlock width={88} height={split ? 24 : 14} />{rows[0]?.[0] !== 'line' && <SkeletonBlock width={24} height={split ? 24 : 27} radius="var(--v-radius-pill)" />}</Row>
+          {rows.map(([what, gap, height], i) => <div key={i} style={{ marginTop: gap }}>{draw[what]?.(height)}</div>)}
+        </div>
+      ))}</Stack>
+    </>
   );
 }
 
-export default function AdminTasksHome({ leads, projects = [], sets = [], loading, error, onRetry, onPatchLead, onPatchProject, onCreateProject, onOpenLead, submissions = [], onLinkSubmission }) {
+export default function AdminTasksHome({ leads, projects = [], posts = [], sets = [], loading, error, onRetry, onPatchLead, onPatchProject, onOpenLead }) {
   const shell = useShell();
   const toast = useToast();
-  const [, confirmEl] = useConfirm();
   const [retry, retrying] = useRetry(onRetry);
   const desktop = useMediaQuery('(min-width: 1024px)');
   const phone = useMediaQuery('(max-width: 767px)');
   const showSkel = useDelayedLoading(loading);
-  /* Back (done once): the record beside the queue rides on the history entry. */
-  const { selId, entry: openEntry, open: openSel, close } = useSelection('tasksAll');
-  const intent = openEntry?.intent || null;
+  const [picked, setPicked] = useState(null); // the row whose task is beside the list on a computer; none picked is the first one
+  const [said, setSaid] = useState(''); // what the pane shows now, for a screen reader
   const [resched, setResched] = useState(null); // the meeting event a reschedule sheet is open for
   const [pick, setPick] = useState(null); // the item a snooze picker is open for
   const [taskEdit, setTaskEdit] = useState(null); // the item an Edit task sheet is open for
@@ -216,49 +253,61 @@ export default function AdminTasksHome({ leads, projects = [], sets = [], loadin
   const [chip, setChip] = useState('all'); // Calls, Emails, Money, Tasks (src/lib/taskRows.js)
   const [query, setQuery] = useState(''); // a client's name
   const now = Date.now();
-  const sel = selId ? (leads || []).find(l => String(l._id) === String(selId)) || null : null;
   /* Less Clutter: Today's one top bar action on a phone is the calendar, which sits behind this tab. */
   const [filterOpen, setFilterOpen] = useState(false);
-  useTopBar(phone && !sel ? { actions: [
+  useTopBar(phone ? { actions: [
     { id: 'filter', label: chip !== 'all' ? 'Filter, 1 on' : 'Filter', icon: 'FilterLines', badge: chip !== 'all' ? 1 : 0, onClick: () => setFilterOpen(true) },
     { id: 'calendar', label: 'Calendar', icon: 'Calendar', onClick: () => shell?.go?.('calendar') },
   ] } : null);
-  useScreenOrigin(() => ({ selectedId: selId }));
-  useRestore(() => {});
+  /* Back from a client's page lands on the same task, with the same chip and search. */
+  useScreenOrigin(() => ({ view: picked, filters: { chip, query } }));
+  useRestore((o) => { if (o.view) setPicked(o.view); if (o.filters) { setChip(o.filters.chip || 'all'); setQuery(o.filters.query || ''); } });
 
   const q = useMemo(() => nextUpItems(leads || [], projects, sets, now), [leads, projects, sets]); // eslint-disable-line react-hooks/exhaustive-deps
   const calendlyEvents = shell?.calendly?.events; const shellPosts = shell?.posts; const shellLists = shell?.lists;
   const meetings = useMemo(() => { const start = new Date(now); start.setHours(0, 0, 0, 0); return buildEvents(leads || [], calendlyEvents || [], now, projects, shellPosts || []).filter(e => e.lead && (e.kind === 'meeting' || e.kind === 'calendly') && e.at >= start.getTime()); }, [leads, projects, calendlyEvents, shellPosts, now]);
   const listsReady = useMemo(() => openLists(shellLists || []).filter(isFull), [shellLists]);
 
-  /* The collapsed queue (CollapsiblePane): one avatar per record in the queue, in queue order, each once. */
-  const railItems = useMemo(() => { const seen = new Set(); const out = []; for (const it of [...q.overdue, ...q.today, ...q.later, ...q.beyond, ...q.undated]) { const id = String(it.lead._id); if (seen.has(id)) continue; seen.add(id); out.push({ id, name: it.lead.business, selected: String(selId) === id, onOpen: () => openRecord(it) }); } return out; }, [q, selId]); // eslint-disable-line react-hooks/exhaustive-deps
+  const S = sectionsOf(q, chip, query);
+  const total = q.all.length + q.beyond.length + q.undated.length;
+  /* The pane is never empty while there is a task: the picked row, else the first in the list, and a search that finds none keeps the one it had. */
+  const order = S.order.length ? S.order : sectionsOf(q, 'all', '').order;
+  const shown = desktop ? order.find(it => it.id === picked) || order[0] || null : null;
+  const facts = useMemo(() => (shown ? clientFacts(shown.lead, projects, posts, now) : null), [shown?.lead, projects, posts]); // eslint-disable-line react-hooks/exhaustive-deps
+  const show = (item) => { setPicked(item?.id || null); setSaid(item ? `${item.action.label}, ${item.lead.business}` : ''); };
+  /* Done, snoozed or logged: when it is the task beside the list, the next one down opens (the one above at the end of the list).
+     It moves as the write goes out, so the pane never shows the client's next step for a moment; a write that fails brings it back. */
+  const moveOn = (item) => { if (!desktop || shown?.id !== item.id) return () => {}; const i = order.findIndex(it => it.id === item.id); show(order[i + 1] || order[i - 1] || null); return () => show(item); };
+  const backs = useRef({});
+  const outcome = useOutcomeLog({ leads, onPatchLead, onStart: (item) => { backs.current[item.id] = moveOn(item); }, onBack: (item) => backs.current[item.id]?.() });
 
   /* The writes: done stamps doneAt, a snooze moves dueAt and makes the
      action manual so the recompute leaves it be. Both optimistic through
      the shell's helpers, with a toast on failure. */
-  const writeAction = async (item, next) => {
-    const ok = item.project ? await onPatchProject(item.project._id, { nextAction: next }) : await onPatchLead(item.lead._id, { nextAction: next });
-    if (!ok) toast.error(COPY.error.save);
-    return ok;
-  };
   /* The task system: a task action writes the task (the checklist), never the next action by hand; the rule recomputes from it. */
   const taskCtx = { projects, sets };
-  const writeRecord = async (item, set) => {
+  const writeRecord = async (item, set, back) => {
     const ok = item.project ? await onPatchProject(item.project._id, set) : await onPatchLead(item.lead._id, set);
-    if (!ok) toast.error(COPY.error.save);
+    if (!ok) { back?.(); toast.error(COPY.error.save); }
     return ok;
   };
-  const moveTask = (item, iso) => writeRecord(item, checklistsPatch(item.record, patchTask(item.record.checklists || [], item.action.taskId, { due: iso, notifiedAt: '' }), taskCtx));
+  const writeAction = (item, next, back) => writeRecord(item, { nextAction: next }, back);
+  const moveTask = (item, iso, back) => writeRecord(item, checklistsPatch(item.record, patchTask(item.record.checklists || [], item.action.taskId, { due: iso, notifiedAt: '' }), taskCtx), back);
   const taskDue = (item) => (item.record.checklists || []).flatMap(l => l.items || []).find(t => t.id === item.action.taskId)?.due || '';
-  const openRecord = (item, why) => {
-    if (desktop) openSel(item.lead._id, { intent: why ? { kind: why, n: Date.now() } : null });
-    else onOpenLead(item.lead, why);
-  };
+  const openRecord = (item, why) => onOpenLead(item.lead, why);
+  /* How the list came out, for the next time it loads. Not while a chip or a search narrows it. */
+  const listRef = useRef(null);
+  const drawn = loading || chip !== 'all' || query ? '' : S.order.map(it => it.id).join();
+  useEffect(() => {
+    const shape = drawn && listRef.current ? shapeNow(listRef.current) : null;
+    if (shape) writeJSON(SHAPE_KEY, { ...readJSON(SHAPE_KEY, {}), [layoutOf(phone, desktop)]: shape });
+  }, [drawn, phone, desktop]);
   const act = async (what, item, why) => {
     if (what === 'calls') { shell.go('calls'); return; }
     if (what === 'clear') { setChip('all'); setQuery(''); return; }
+    if (what === 'show') { if (desktop) show(item); else openRecord(item); return; }
     if (what === 'open') { openRecord(item, why); return; }
+    if (what === 'outcome') { if (desktop) outcome.ask(item); else openRecord(item, 'outcome'); return; }
     if (what === 'meeting') { openRecord({ lead: item.lead }, 'meeting'); return; }
     if (what === 'act') {
       const k = item.action.kind;
@@ -284,23 +333,23 @@ export default function AdminTasksHome({ leads, projects = [], sets = [], loadin
     if (what === 'pin' && item.action.taskId) { const ok = await writeRecord(item, pinPatch(item.record, item.action.taskId, taskCtx)); if (ok) toast.success(`${item.action.label} pinned as Next up.`); return; }
     if (what === 'auto' && item.action.taskId) { const ok = await writeRecord(item, unpinPatch(item.record, taskCtx)); if (ok) toast.success('Back to auto: the task due soonest is the Next up.'); return; }
     if (what === 'done' && item.action.taskId) {
-      const ok = await writeRecord(item, completePatch(item.record, item.action.taskId, true, taskCtx, now));
+      const ok = await writeRecord(item, completePatch(item.record, item.action.taskId, true, taskCtx, now), moveOn(item));
       if (ok) toast.undo(`${item.action.label} done for ${item.lead.business}.`, () => writeRecord(item, completePatch(item.record, item.action.taskId, false, taskCtx, now)), { seconds: 6 });
       return;
     }
     if (what === 'snooze' && item.action.taskId) {
       const before = taskDue(item);
-      const ok = await moveTask(item, new Date(Math.max(item.due, now) + DAY).toISOString());
+      const ok = await moveTask(item, new Date(Math.max(item.due, now) + DAY).toISOString(), moveOn(item));
       if (ok) toast.undo(`${item.lead.business} snoozed a day.`, () => moveTask(item, before), { seconds: 6 });
       return;
     }
     if (what === 'done') {
-      const ok = await writeAction(item, { ...item.action, doneAt: new Date().toISOString() });
+      const ok = await writeAction(item, { ...item.action, doneAt: new Date().toISOString() }, moveOn(item));
       if (ok) toast.undo(`${item.action.label} done for ${item.lead.business}.`, () => writeAction(item, { ...item.action, doneAt: '' }), { seconds: 6 });
       return;
     }
     if (what === 'snooze') {
-      const ok = await writeAction(item, { ...item.action, dueAt: new Date(Math.max(item.due, now) + DAY).toISOString(), auto: false });
+      const ok = await writeAction(item, { ...item.action, dueAt: new Date(Math.max(item.due, now) + DAY).toISOString(), auto: false }, moveOn(item));
       if (ok) toast.undo(`${item.lead.business} snoozed a day.`, () => writeAction(item, item.action), { seconds: 6 });
       return;
     }
@@ -311,36 +360,29 @@ export default function AdminTasksHome({ leads, projects = [], sets = [], loadin
     const item = pick; setPick(null);
     if (item.action.taskId) {
       const before = taskDue(item);
-      const ok = await moveTask(item, new Date(when).toISOString());
+      const ok = await moveTask(item, new Date(when).toISOString(), moveOn(item));
       if (ok) toast.undo(`${item.lead.business} snoozed until ${fmtDateTime(when)}.`, () => moveTask(item, before), { seconds: 6 });
       return;
     }
-    const ok = await writeAction(item, { ...item.action, dueAt: new Date(when).toISOString(), auto: false });
+    const ok = await writeAction(item, { ...item.action, dueAt: new Date(when).toISOString(), auto: false }, moveOn(item));
     if (ok) toast.undo(`${item.lead.business} snoozed until ${fmtDateTime(when)}.`, () => writeAction(item, item.action), { seconds: 6 });
   };
 
+  const styles = <style>{dbStyles + taskPaneStyles}</style>;
+  /* One shell for every state on a computer: the list, and the task beside it when there is one. */
+  const split = (list, pane) => (
+    <PageShell className="aa-main aa-main--wide db-page">
+      <div className="v-split db-split"><ScrollArea wide className="db-list">{list}</ScrollArea>{pane}</div>
+      {styles}
+    </PageShell>
+  );
   if (loading) {
-    const body = <Stack gap={5}>{!desktop && <div className="db-next"><NextUpSkeleton phone={phone} /></div>}</Stack>;
-    /* The same pane and shell the loaded screen uses, so the skeleton's rows and the hint sit where the loaded ones land. */
-    return desktop ? (
-      <>
-        <CollapsiblePane id="tasks" label="Tasks" className="db-panel" rail={[]} head={<div className="db-panel-head">{showSkel && <><SkeletonBlock width={60} height={14} /><SkeletonBlock width={24} height={21} radius="var(--v-radius-pill)" /></>}</div>}>
-          <ScrollArea bare className="db-panel-scroll">{showSkel && <NextUpSkeleton phone={phone} />}</ScrollArea>
-        </CollapsiblePane>
-        <PageShell className="aa-main aa-main--wide db-page" label="the record"><div className="db-hint" aria-busy="true">{showSkel && <SkeletonBlock width={452} height={240} radius="var(--v-radius-lg)" className="db-hint-box" />}</div><style>{dbStyles}</style></PageShell>
-      </>
-    ) : (
-      <div className="aa-main aa-main--wide lay-scroll db-page" aria-busy="true"><div className="lay-content lay-content--wide">{showSkel && body}</div><style>{dbStyles}</style></div>
-    );
+    if (desktop) return split(showSkel && <NextUpSkeleton split />, <QuickLook open pane label="The task">{showSkel && <TaskPane.Skeleton heights={lastShape('split').pane} />}</QuickLook>);
+    return <div className="aa-main aa-main--wide lay-scroll db-page" aria-busy="true"><div className="lay-content lay-content--wide">{showSkel && <div className="db-next nu-flat"><NextUpSkeleton phone={phone} /></div>}</div>{styles}</div>;
   }
   if (error && !(leads || []).length) {
     const err = <Card><ErrorState title={COPY.error.leads.title} description={COPY.error.leads.description} onRetry={retry} retrying={retrying} /></Card>;
-    return desktop ? (
-      <>
-        <aside className="aa-panel db-panel" aria-label="Tasks"><ScrollArea bare className="db-panel-scroll">{err}</ScrollArea></aside>
-        <div className="aa-main aa-main--wide lay-scroll db-page"><div className="lay-content lay-content--wide" /><style>{dbStyles}</style></div>
-      </>
-    ) : <div className="aa-main aa-main--wide lay-scroll db-page"><div className="lay-content lay-content--wide">{err}</div><style>{dbStyles}</style></div>;
+    return desktop ? split(err) : <div className="aa-main aa-main--wide lay-scroll db-page"><div className="lay-content lay-content--wide">{err}</div>{styles}</div>;
   }
 
   /* Less Clutter: on a phone the five chips are one Filter sheet behind the top bar's Filter button, and the client search is the
@@ -354,10 +396,10 @@ export default function AdminTasksHome({ leads, projects = [], sets = [], loadin
   const filters = phone ? null : (
     <Stack gap={2} className="nu-filters">
       <ListSearch value={query} onChange={setQuery} placeholder="Search clients" label="Search clients" />
-      <Row gap={2} wrap role="group" aria-label="Show">{TASK_CHIPS.map(c => <Chip key={c.id} label={c.label} selected={chip === c.id} onClick={() => setChip(c.id)} className={`nu-chip nu-chip--${c.id}`} />)}</Row>
+      <Row gap={desktop ? 1 : 2} wrap={!desktop} role="group" aria-label="Show">{TASK_CHIPS.map(c => <Chip key={c.id} label={c.label} selected={chip === c.id} onClick={() => setChip(c.id)} className={`nu-chip nu-chip--${c.id}`} />)}</Row>
     </Stack>
   );
-  const list = <NextUpList chip={chip} query={query} q={q} meetings={meetings} lists={listsReady} phone={phone} now={now} act={act} onReschedule={setResched} onStartList={(l) => shell.go('calls', { listId: String(l._id) })} onOpenLists={() => shell.go('lists')} />;
+  const list = <NextUpList S={S} total={total} chip={chip} query={query} current={shown?.id} meetings={meetings} lists={listsReady} phone={phone} slim={phone || desktop} now={now} act={act} onReschedule={setResched} onStartList={(l) => shell.go('calls', { listId: String(l._id) })} onOpenLists={() => shell.go('lists')} />;
   const taskSheet = taskEdit && <TaskSheet business={taskEdit.lead.business} task={taskEdit.action} onClose={() => setTaskEdit(null)} onSave={(na) => writeAction(taskEdit, na)} onDone={() => writeAction(taskEdit, { ...taskEdit.action, doneAt: new Date().toISOString() })} />;
   const reschedSheet = resched && <RescheduleSheet lead={resched.lead} onClose={() => setResched(null)} onSave={async (m) => { const l = resched.lead; const ok = await onPatchLead(l._id, { meeting: { date: '', time: '', type: 'call', location: '', ...(l.meeting || {}), ...m } }); if (ok) { setResched(null); toast.success('Meeting updated.'); } else toast.error(COPY.error.save); }} />;
   const picker = pick && (
@@ -370,26 +412,18 @@ export default function AdminTasksHome({ leads, projects = [], sets = [], loadin
     </Sheet>
   );
 
+  const sheets = <>{filterSheet}{picker}{outcome.sheets}{reschedSheet}{taskSheet}</>;
+
   if (desktop) {
-    const clientProps = onCreateProject ? { projects, onCreateProject, onPatchProject } : null;
     return (
       <>
-        <CollapsiblePane id="tasks" label="Tasks" className="db-panel" rail={railItems}
-          head={<div className="db-panel-head"><span className="pb-card-h" style={{ margin: 0 }}>Tasks</span><span className="nu-count">{q.overdue.length + q.today.length}</span></div>}>
-          <ScrollArea bare className="db-panel-scroll">{filters}{list}</ScrollArea>
-        </CollapsiblePane>
-        {sel ? (
-          <PageShell className="aa-main db-main" label="the record">
-            <LeadDetail key={sel._id} lead={sel} submissions={submissions} onPatch={onPatchLead} onLinkSubmission={onLinkSubmission} onClose={close} client={clientProps} intent={intent} />
-          </PageShell>
-        ) : (
-          <PageShell className="aa-main aa-main--wide db-page" label="the record">
-            <Stagger className="db-hint"><EmptyState icon="CheckDone01" title="Pick a task" description="The record opens here beside the list. Done, Snooze and the menu sit on every row." className="db-hint-box" /></Stagger>
-          </PageShell>
-        )}
-        {picker}{confirmEl}
-        {reschedSheet}{taskSheet}
-        <style>{dbStyles}</style>
+        {split(<>{total > 0 && filters}<div ref={listRef}>{list}</div></>, shown && (
+          <QuickLook open pane id={shown.id} label="The task">
+            <TaskPane t={paneOf(shown, act, now)} f={facts} project={shown.project} onFull={() => openRecord(shown)} />
+          </QuickLook>
+        ))}
+        <p className="v-sr-only" role="status">{said}</p>
+        {sheets}
       </>
     );
   }
@@ -397,31 +431,31 @@ export default function AdminTasksHome({ leads, projects = [], sets = [], loadin
     <div className="aa-main aa-main--wide lay-scroll db-page">
       <div className="lay-content lay-content--wide">
         <Stagger className="v-stack" style={{ gap: 'var(--v-space-5)' }}>
-          <div className="db-next nu-flat">{filters}{list}</div>
+          <div className="db-next nu-flat">{filters}<div ref={listRef}>{list}</div></div>
         </Stagger>
       </div>
-      {filterSheet}{picker}{confirmEl}
-      {reschedSheet}{taskSheet}
-      <style>{dbStyles}</style>
+      {sheets}
+      {styles}
     </div>
   );
 }
 
 const dbStyles = `
   .db-page { --v-stack-gap: var(--v-space-5); }
-  /* The queue keeps its own width: the shared panel token narrowed to 280 for the record's list panels (UI simplification, part A), and a queue row needs the room for its two controls. */
-  .db-panel { gap: var(--v-space-3); }
-  @media (min-width: 768px) { .aa-panel.db-panel { width: 380px; } }
-  .db-panel-head { display: flex; align-items: center; gap: var(--v-space-2); padding: 0 var(--v-space-1); }
-  .db-panel-scroll { padding: 2px; }
-  .db-hint { display: flex; align-items: center; justify-content: center; min-height: 60vh; padding: var(--v-space-5); }
-  .db-hint-box { min-height: 240px; height: 240px; box-sizing: border-box; }
+  /* The list beside the task: wide enough for a whole name, on two lines when it is long; the task has the rest. */
+  .db-split { --v-pane-list: clamp(400px, 32vw, 460px); }
+  .db-split .v-quick-scroll { padding: var(--v-gutter); }
+  /* The five chips are one row in the list's column, and its headings read like Home's. */
+  .db-split .nu-chip { flex: 1 1 auto; justify-content: center; padding: 0 var(--v-space-2); }
+  .db-split .nu-group { margin: 0; font-size: var(--v-text-lg); line-height: var(--v-lh-lg); letter-spacing: var(--v-ls-lg); text-transform: none; color: var(--v-text); }
+  .db-split .nu-group--danger { color: var(--v-status-danger-text); }
+  .db-split .nu-day { font-size: var(--v-text-sm); line-height: var(--v-lh-sm); letter-spacing: 0; text-transform: none; font-weight: var(--v-weight-semibold); color: var(--v-text-3); }
+  .db-split .tr-title, .db-split .tr-biz { white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
   /* Next up rows */
   .nu-group { font-size: var(--v-text-xs); line-height: var(--v-lh-xs); letter-spacing: var(--v-ls-xs); text-transform: uppercase; font-weight: var(--v-weight-bold); color: var(--v-text-3); }
   .nu-group--danger { color: var(--v-status-danger-text); }
   .nu-count { font-size: var(--v-text-xs); font-weight: var(--v-weight-bold); color: var(--v-text-3); background: var(--v-surface-3); border-radius: var(--v-radius-pill); padding: 1px 8px; }
   .nu-clear { margin: 0; font-size: var(--v-text-sm); color: var(--v-text-2); }
-  .db-tile-skel { display: inline-flex; background: none; border: 0; box-shadow: none; }
   .nu-bar { margin-top: var(--v-space-1); max-width: 220px; }
   .nu-pin { display: inline-flex; color: var(--v-status-progress-text); }
   .nu-row { text-align: left; }

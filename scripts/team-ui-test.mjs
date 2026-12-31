@@ -41,12 +41,14 @@ for (const width of [390, 1280]) {
   let box = null; // the card's box on a computer, for the one height check below
   await p.goto(`${ADMIN}/`, { waitUntil: 'networkidle' });
   if (phone) {
-    /* 1 and 2 on a phone (Less Clutter): Home has no cards. Billy's day is a row of the Everything list with his numbers on the right,
-       and a booking he made carries its tag on the Today tab, where Coming up lives. */
+    /* 1 and 2 on a phone: Billy's day is the last row of the last group above Settings, with his numbers on the right, and his card is the
+       last thing on Home (the desk job: he sits at the bottom, never near the top). A booking he made carries its tag on the Today tab,
+       where Coming up lives. */
     await p.waitForSelector('.hm-row[data-nav="teamday"] .hm-count', { timeout: 8000 });
     const rowText = (await p.locator('.hm-row[data-nav="teamday"]').innerText()).replace(/\n+/g, ' | ');
     ok(/Billy's day/.test(rowText) && /14 calls, 1 booked/.test(rowText), `Home's Billy's day row carries his calls and bookings (${rowText.slice(0, 60)})`);
-    ok(await p.locator('[data-card="billy"]').count() === 0, 'and there is no card for him on the phone\'s Home');
+    const last = await p.evaluate(() => { const rows = [...document.querySelectorAll('.hm-all .hm-row')].map(e => e.dataset.nav); const all = document.querySelector('.hm-all').getBoundingClientRect(); const c = document.querySelector('[data-card="billy"]')?.getBoundingClientRect(); return { rows: rows.slice(-2).join(), under: !!c && c.top >= all.bottom }; });
+    ok(last.rows === 'teamday,settings' && last.under, `his row is the last one above Settings, and his card is under the whole list (${JSON.stringify(last)})`);
     ok(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'Home fits the width with no sideways scroll');
     await p.locator('.hm-row[data-nav="teamday"] .v-stretch').click();
     await p.waitForSelector('.td-list, .td-page .v-empty', { timeout: 8000 }).catch(() => {});
@@ -65,8 +67,8 @@ for (const width of [390, 1280]) {
   const text = (await card.innerText()).replace(/\n+/g, ' | ');
   ok(/Billy today/.test(text) && /14 \| Calls/.test(text) && /6 \| Talked/.test(text) && /2 \| Callbacks/.test(text), `Billy today: Calls, Talked, Callbacks (${text.slice(0, 80)})`);
   ok(/1 booked/.test(await card.locator('.bt-booked').innerText()) && await card.getByRole('button', { name: "Open Billy's day" }).count() === 1, 'an "N booked" pill and Open Billy\'s day');
-  const order = await p.evaluate(() => { const a = document.querySelector('.nh-wrap, [data-card="today"], .nh-card'); const b = document.querySelector('[data-card="billy"]'); return a && b ? (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? 'after' : 'before') : 'missing'; });
-  ok(order !== 'before', `the card sits under Next up, never above it (${order})`);
+  const order = await p.evaluate(() => { const cards = [...document.querySelectorAll('.sh-content [data-card]')]; const b = document.querySelector('[data-card="billy"]').getBoundingClientRect(); return { last: cards[cards.length - 1].dataset.card, over: cards.filter(e => e.dataset.card !== 'billy' && e.getBoundingClientRect().bottom > b.top + 1).map(e => e.dataset.card) }; });
+  ok(order.last === 'billy' && !order.over.length, `the card is the last thing on Home, under everything else (${JSON.stringify(order)})`);
   box = await card.boundingBox();
   ok(box.width <= width && await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'it fits the width with no sideways scroll');
 
@@ -147,7 +149,7 @@ for (const width of [390, 1280]) {
 
   /* 5. Open Billy's day from the home */
   await p.goto(`${ADMIN}/`, { waitUntil: 'networkidle' });
-  /* Less Clutter: a phone reaches Billy's day by Home's row; a computer keeps the card and its Open button. */
+  /* A phone's row and a computer's card both open his day; each is walked at its own width. */
   const dayDoor = phone ? '.hm-row[data-nav="teamday"]' : '[data-card="billy"] .bt-open';
   await p.waitForSelector(dayDoor, { timeout: 8000 });
   await p.locator(dayDoor).click();

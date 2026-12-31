@@ -70,16 +70,3 @@ export function splitLayers(all = [], layers = new Set()) {
 
 /** Per layer counts for the Filter sheet. */
 export const layerCounts = (all = []) => Object.fromEntries(LAYER_IDS.map(id => [id, all.filter(e => layerOf(e) === id).length]));
-
-/** The header chips from what is shown: Google rows are meetings; due today and overdue only with the CRM layer on (null hides the chip). */
-export function calendarChips({ main = [], crm = [], layersOn = 0, from, to, now = Date.now() }) {
-  const inRange = main.filter(e => e.at >= from && e.at < to && !e.allDay).sort((a, b) => a.at - b.at);
-  const next = inRange.find(e => e.at >= now);
-  const day0 = new Date(now); day0.setHours(0, 0, 0, 0);
-  const day1 = day0.getTime() + 864e5;
-  return {
-    meetings: { count: inRange.length, next: next ? new Date(next.at).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' }).replace(',', '') : '' },
-    dueToday: layersOn ? crm.filter(e => !e.overdue && e.at >= day0.getTime() && e.at < day1).length : null,
-    overdue: layersOn ? crm.filter(e => e.overdue).length : null,
-  };
-}

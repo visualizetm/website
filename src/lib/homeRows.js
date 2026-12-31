@@ -5,10 +5,12 @@
  *   homeLists   the Today and Overdue rows, with the rows finished or moved this session kept in place until the page reloads
  *   checkWrite  what the check on a row writes: a task completes, a manual action stamps its doneAt, a call or a callback writes nothing
  *   tomorrowWrite  what Tomorrow writes (9:00 AM New York tomorrow) and the write that undoes it
+ *   movingJobs, moneyOwed  what Jobs moving and Money show (desktop job, Part 5): the same facts and rows as Clients and Invoices
  */
 import { homeRowAction, tomorrowNineNY } from './nextAction.js';
 import { completePatch, checklistsPatch } from './taskWrite.js';
 import { patchTask, allTasks, setTaskDone, setTaskPinned } from '../shared/taskRules.js';
+import { invoiceRows, owedTotal } from './invoiceList.js';
 
 /** Overdue shows this many rows before "Show N more". Today is never capped. */
 export const OVERDUE_CAP = 5;
@@ -90,4 +92,13 @@ export function tomorrowWrite(item, ctx = {}, now = Date.now()) {
   }
   if (plan.tomorrow === 'manual') return { set: { nextAction: { ...a, dueAt: at, auto: false } }, undo: () => ({ nextAction: a }), dueAt: at };
   return null;
+}
+
+/** Jobs moving: the clients with a job I am working on now, the one whose next step is due soonest on top, no date last. */
+export const movingJobs = (facts) => facts.filter(f => f.job && f.standing !== 'none').sort((a, b) => String(a.next?.dueAt || '9999').localeCompare(String(b.next?.dueAt || '9999')));
+
+/** What is owed and how much of it is late, from the rows the Invoices page calls Unpaid and Past due. { owed, late } */
+export function moneyOwed(leads, projects, now = Date.now()) {
+  const rows = invoiceRows(leads, projects, now);
+  return { owed: owedTotal(rows), late: owedTotal(rows.filter(r => r.st === 'past-due')) };
 }

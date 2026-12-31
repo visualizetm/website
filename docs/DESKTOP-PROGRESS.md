@@ -10,7 +10,7 @@ Read docs/DESKTOP-PROMPT.md (the job), docs/DESKTOP-DECISIONS.md (every call), t
 | 3 Who is monthly, active, quiet | done | 0dc76dc |
 | The shared base | done | 2de39aa |
 | 4 Clients (builder A) | done | the commit "Desktop job, Part 4" |
-| 5 The computer: shell and daily pages (builder B) | building on its own branch, not merged | |
+| 5 The computer: shell and daily pages (builder B) | done | the commit "Desktop job, Part 5, first half" |
 | 5 The computer: work and money pages (builder C) | building on its own branch, not merged | |
 | 6 Sticky notes (builder D) | building on its own branch, not merged | |
 | 7 The test client (builder E) | not started | |

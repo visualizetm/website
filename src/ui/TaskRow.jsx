@@ -26,16 +26,17 @@ import SwipeRow from './SwipeRow';
  * @param {string} [props.openLabel]
  * @param {import('react').ReactNode} [props.extra] under the time line (a progress bar)
  * @param {boolean} [props.done] [props.leaving] [props.overdue]
+ * @param {boolean} [props.current] the row whose task is open beside the list
  * @param {'list'|'card'|'compact'} [props.variant='list'] list: a line in a card's list; card: its own card; compact: a card at one tap's height (a client's task list)
  */
 export default function TaskRow({
   as: Tag = 'li', title, biz = '', when = null, whenTone = '', kind = null, check = null, actions = [], menu = null, swipe = null, swipeEnabled = false,
-  onOpen, openLabel, extra = null, done = false, leaving = false, overdue = false, variant = 'list', className = '', children, ...rest
+  onOpen, openLabel, extra = null, done = false, leaving = false, overdue = false, current = false, variant = 'list', className = '', children, ...rest
 }) {
-  const cls = `tr-row tr-row--${variant}${done ? ' is-done' : ''}${leaving ? ' is-leaving' : ''}${overdue ? ' is-overdue' : ''}${className ? ` ${className}` : ''}`;
+  const cls = `tr-row tr-row--${variant}${done ? ' is-done' : ''}${leaving ? ' is-leaving' : ''}${overdue ? ' is-overdue' : ''}${current ? ' is-current' : ''}${className ? ` ${className}` : ''}`;
   const body = (
     <div className="tr-inner">
-      {onOpen && <button type="button" className="v-stretch" onClick={onOpen} aria-label={openLabel || `Open ${biz || title}`}>{openLabel || `Open ${biz || title}`}</button>}
+      {onOpen && <button type="button" className="v-stretch" onClick={onOpen} aria-current={current ? 'true' : undefined} aria-label={openLabel || `Open ${biz || title}`}>{openLabel || `Open ${biz || title}`}</button>}
       {check && <RoundCheck className="v-above" label={done ? `Done: ${title}${biz ? `, ${biz}` : ''}` : check.label} done={done} tone={check.tone || (overdue ? 'danger' : 'neutral')} onClick={check.onClick} />}
       <div className="tr-body">
         <span className="tr-title lay-truncate">{title}</span>
@@ -75,6 +76,7 @@ export const taskRowStyles = `
   .tr-row { position: relative; min-width: 0; box-sizing: border-box; transition: opacity var(--v-dur-slow) var(--v-ease-out); }
   .tr-row--list { border-top: 1px solid var(--v-border); }
   .tr-row--card, .tr-row--compact { border: 1px solid var(--v-border); border-radius: var(--v-radius-lg); background: var(--v-surface-1); }
+  .tr-row--card.is-current { border-color: var(--v-red); background: var(--v-surface-2); }
   .tr-inner { position: relative; display: flex; align-items: center; gap: var(--v-space-2); min-height: calc(var(--v-task-row, 87px) + 1px); padding: var(--v-space-3) 0; box-sizing: border-box; min-width: 0; }
   .tr-row--list .tr-inner { min-height: var(--v-task-row, 87px); } /* the row's 1px top rule makes the round number */
   .tr-row--compact .tr-inner { min-height: 56px; padding: var(--v-space-2) var(--v-space-3); }

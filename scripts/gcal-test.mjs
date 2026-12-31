@@ -568,8 +568,6 @@ section('5b. the Calendar\'s layers (src/lib/calendarLayers.js)');
   const store = { v: null, getItem() { return this.v; }, setItem(k, v) { this.v = v; } };
   L.writeLayers(new Set(['callbacks', 'nonsense']), store);
   ok([...L.readLayers(store)].join() === 'callbacks' && L.readLayers({ getItem() { throw new Error('private'); } }).size === 0, 'the switches are remembered on the device, unknown ids dropped, an unreadable store reads as all off');
-  const chips = L.calendarChips({ main: [{ at: 10 }, { at: 20 }], crm: [{ at: 15, overdue: true }], layersOn: 0, from: 0, to: 100, now: 5 });
-  ok(chips.meetings.count === 2 && chips.dueToday === null && chips.overdue === null, 'with the layer off the chips are meetings only');
 }
 
 /* LATER SECTIONS */
