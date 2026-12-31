@@ -721,7 +721,7 @@ export const COPY = {
     postCounts: (waiting, approved) => `${waiting} waiting, ${approved} approved`, noPosts: 'No posts yet',
     look: (name) => `Quick look: ${name}`, text: 'Text', call: 'Call', email: 'Email', noPhone: 'No phone on file', noEmail: 'No email on file',
     draftTitle: (name) => `A text to ${name}`, copy: 'Copy', copied: 'Copied.', openMessages: 'Open in Messages',
-    treat: 'How you treat them', plan: 'What they pay for', amount: 'Amount a month', savePlan: 'Turn it on', undo: 'Undo', notSaved: 'That did not save. Try again.',
+    treat: 'How you treat them', plan: 'What they pay for', amount: 'Amount a month', undo: 'Undo', notSaved: 'That did not save. Try again.',
   },
   /* The computer revamp (desktop job, Part 5): the sidebar, Home, Today and the work pages. */
   desk: {

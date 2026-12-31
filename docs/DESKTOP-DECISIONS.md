@@ -43,3 +43,14 @@ Every call made without asking, newest last. The job is docs/DESKTOP-PROMPT.md, 
 28. Beside the list from 1280px, a drawer from 768 to 1279. The prompt names 1024 to 1279; a tablet held upright gets the same drawer instead of a full sheet.
 29. "The picked one beside it" on Docs, Drafts, Print orders, Reviews and Triage is the same kit piece as a pane: from 1024px it takes the room the list leaves, and under 1024 those pages keep the layout they have.
 30. `place` is `{ x, y, folded }` with 1 and 1 as the bottom right corner. Anything that is not a number from 0 to 1 is the corner, and a note that never moved has no place at all.
+
+## Part 4, Clients
+
+31. Turning Pays me every month on is one write with no plan picked, so the client says "Set what they pay" at once and the three plans, Other amount and the bill day open under the switch. Asking for the plan first would have made the switch a form.
+32. A search looks across every client, whatever box is on, and the boxes read as off while there are words in it. Clearing it brings everyone back.
+33. The older filters are one choice each in the Filter sheet ("Only"). On retainer is not in it: it is the Pay monthly box.
+34. In the quick look Call opens the phone's dialer; on the record it opens the Call Room, as it always did.
+35. The record's header keeps its three controls (law 3). Text, Call, Email and I talked to them are a row of their own under it, the same row the quick look has.
+36. On a computer the record's next step, job, posts and money are the short cards from `clientFacts`; the sections under them still hold the detail, so a number is said once in full. The Profile card there keeps who to ask for and the links, because the header already has the logo, the name and the ways to reach them.
+37. The side list that stayed open beside a client's record is gone from Clients: the quick look does that job. Leads keeps its own.
+38. A logo drawn in white is hard to see on its tile in the light theme. One ground for every client is Rob's rule from the logo job, so nothing changed; a light version of that logo is the way out.

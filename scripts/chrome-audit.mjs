@@ -147,8 +147,11 @@ await mockRoutes(page, { session: true });
 if (!ONLY) {
   const seq = [];
   await page.goto(`${BASE}/admin/clients`, { waitUntil: 'networkidle' }); await page.waitForTimeout(800); seq.push(['clients list', await page.evaluate(read)]);
-  await page.locator('.sh-content [data-row-id] .v-stretch').first().evaluate(el => el.click()); await page.waitForTimeout(900); seq.push(['client record', await page.evaluate(read)]);
-  await page.goBack(); await page.waitForTimeout(700); seq.push(['back to the list', await page.evaluate(read)]);
+  /* A tap is the quick look, a sheet over the list (desktop job, Part 4); Open the full page is the record, and Back comes down the same two steps. */
+  await page.locator('.sh-content [data-row-id] .v-stretch').first().evaluate(el => el.click()); await page.waitForTimeout(900); seq.push(['client quick look', await page.evaluate(read)]);
+  await page.locator('.cl-lk-full').click(); await page.locator('.rc-head').first().waitFor({ timeout: 8000 }); await page.waitForTimeout(500); seq.push(['client record', await page.evaluate(read)]);
+  await page.goBack(); await page.locator('.cl-treat').first().waitFor({ timeout: 8000 }); await page.waitForTimeout(500);
+  await page.goBack(); await page.locator('.cl-treat').first().waitFor({ state: 'detached', timeout: 8000 }); await page.waitForTimeout(500); seq.push(['back to the list', await page.evaluate(read)]);
   await page.locator('.sh-tab[data-tab="dashboard"]').click(); await page.waitForTimeout(700); seq.push(['home', await page.evaluate(read)]);
   await page.goto(`${BASE}/admin/clients/L11/showcase`, { waitUntil: 'networkidle' }); await page.waitForTimeout(900); seq.push(['showcase overview', await page.evaluate(read)]);
   await page.getByRole('button', { name: /^Website/ }).first().click().catch(() => {}); await page.waitForTimeout(800); seq.push(['showcase step', await page.evaluate(read)]);

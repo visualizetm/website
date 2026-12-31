@@ -33,11 +33,17 @@ for (const width of [390, 1280]) {
   await page.waitForSelector('.rc-docs', { timeout: 8000 });
 
   /* The Docs card. */
-  const card = await page.$eval('.rc-docs', e => { const r = e.getBoundingClientRect(); const g = e.closest('.rc-ws-grid').getBoundingClientRect(); return { left: Math.round(r.left), right: Math.round(r.right), gl: Math.round(g.left), gr: Math.round(g.right), top: r.top, prev: e.previousElementSibling.getBoundingClientRect().bottom }; });
-  ok(card.left === card.gl && card.right === card.gr, `the Docs card spans the whole grid exactly (${card.left}-${card.right} of ${card.gl}-${card.gr})`);
-  ok(card.top >= card.prev, 'it sits under the four workspace cards');
-  const underGrid = await page.evaluate(() => { const g = document.querySelector('.rc-ws'); const q = document.querySelector('.rc-quick'); const d = document.querySelector('.rc-docs'); return !!q && d.getBoundingClientRect().bottom <= q.getBoundingClientRect().top + 1 && g.contains(d); });
-  ok(underGrid, 'and above the Quick actions row');
+  const card = await page.$eval('.rc-docs', e => { const r = e.getBoundingClientRect(); const g = (e.closest('.rc-col') || e.closest('.rc-ws-grid')).getBoundingClientRect(); return { left: Math.round(r.left), right: Math.round(r.right), gl: Math.round(g.left), gr: Math.round(g.right), top: r.top, prev: e.previousElementSibling.getBoundingClientRect().bottom }; });
+  ok(card.left === card.gl && card.right === card.gr, `the Docs card spans ${phone ? 'the whole grid' : 'its column'} exactly (${card.left}-${card.right} of ${card.gl}-${card.gr})`);
+  ok(card.top >= card.prev, phone ? 'it sits under the four workspace cards' : 'it sits under the Showcase card');
+  if (phone) {
+    const underGrid = await page.evaluate(() => { const g = document.querySelector('.rc-ws'); const q = document.querySelector('.rc-quick'); const d = document.querySelector('.rc-docs'); return !!q && d.getBoundingClientRect().bottom <= q.getBoundingClientRect().top + 1 && g.contains(d); });
+    ok(underGrid, 'and above the Quick actions row');
+  } else {
+    /* The record on a computer is three columns (desktop job, Part 4): the docs close the right one, under when we last talked, the money and the showcase. */
+    const col = await page.$$eval('.rc-cols > .rc-col', cs => cs.map(c => [...c.querySelectorAll('.rc-ws-card')].map(x => x.dataset.col || (x.classList.contains('rc-docs') ? 'docs' : x.classList.contains('rc-ws-card--showcase') ? 'showcase' : '')).filter(Boolean).join()));
+    ok(col.length === 3 && col[2] === 'talked,money,showcase,docs', `and closes the right column of three (${col[2]})`);
+  }
   const rows = await page.$$eval('.rc-docs-row', rs => rs.map(r => ({ id: r.dataset.docId, title: r.querySelector('.rc-docs-title').textContent.trim(), pinned: r.classList.contains('is-pinned'), edited: r.querySelector('.rc-docs-edited').textContent, type: r.querySelector('.v-pill, [class*=pill]')?.textContent || '' })));
   ok(rows.length === 3 && rows[0].id === 'DOC1' && rows[0].pinned && rows.every(r => /^Edited /.test(r.edited)), `three rows, the pinned one first, each with "Edited ..." (${rows.map(r => r.id)})`);
   ok(await page.$eval('.rc-docs-count', e => e.textContent) === '5' && /All docs, 5/.test(await page.$eval('.rc-docs-all', e => e.textContent)), 'the header counts 5 and All docs says so');

@@ -27,6 +27,7 @@ export const LOOK_INLINE = '(min-width: 1280px)';
 export const PANE_INLINE = '(min-width: 1024px)';
 export default function QuickLook({ open, id = '', onClose, label = 'Quick look', pane = false, loading = false, footer = null, className = '', children }) {
   const inline = useMediaQuery(pane ? PANE_INLINE : LOOK_INLINE);
+  const drawer = useMediaQuery('(min-width: 768px)'); // the drawer has no grab bar, so it carries the same Close the panel does
   const ref = useRef(null); const scroller = useRef(null);
   const opener = useRef(null); const closeRef = useRef(onClose); closeRef.current = onClose;
   /* What the panel last showed, so the sheet does not empty while it slides away. */
@@ -44,7 +45,7 @@ export default function QuickLook({ open, id = '', onClose, label = 'Quick look'
   const body = loading && open ? <QuickLook.Skeleton /> : shown.children;
   if (!inline) {
     if (pane) return null;
-    return <Sheet open={open} onClose={() => closeRef.current?.()} label={shown.label} width={384} className={`v-quick-sheet ${className}`.trim()} footer={shown.footer}>{body}</Sheet>;
+    return <Sheet open={open} onClose={() => closeRef.current?.()} label={shown.label} width={384} className={`v-quick-sheet ${className}`.trim()} footer={shown.footer}>{drawer && onClose && <IconButton icon="XClose" label="Close the quick look" onClick={onClose} tooltip={false} className="v-quick-x" />}{body}</Sheet>;
   }
   if (!open) return null;
   return (
@@ -78,7 +79,7 @@ export const quickLookStyles = `
   .v-split > .lay-scroll { flex: 1 1 auto; min-width: 0; }
   .v-quick { position: relative; flex: 0 0 var(--v-quick-w); width: var(--v-quick-w); min-height: 0; min-width: 0; display: flex; flex-direction: column; background: var(--v-surface-1); border-left: 1px solid var(--v-border); outline: 0; animation: v-quick-in var(--v-dur-base) var(--v-ease-out) both; }
   .v-quick-scroll { flex: 1 1 auto; min-height: 0; padding: var(--v-space-5); }
-  .v-quick .v-quick-x { position: absolute; top: var(--v-space-2); right: var(--v-space-2); z-index: 1; }
+  :is(.v-quick, .v-quick-sheet) .v-quick-x { position: absolute; top: var(--v-space-2); right: var(--v-space-2); z-index: 1; }
   .v-quick-foot { flex-shrink: 0; padding: var(--v-space-3) var(--v-space-5); border-top: 1px solid var(--v-border); background: var(--v-surface-1); }
   .v-quick--pane { flex: 1 1 0; width: auto; background: var(--v-bg); animation: none; }
   .v-split:has(> .v-quick--pane) > .lay-scroll { flex: 0 0 var(--v-pane-list, 400px); width: var(--v-pane-list, 400px); }

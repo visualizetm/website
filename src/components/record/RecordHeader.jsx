@@ -11,7 +11,7 @@ import { formatPhone, telHref } from '../../shared/phone';
  * line, two pills (status and priority), one context line, and three
  * controls: the primary, the secondary and the overflow menu. On a phone
  * the name lives in the top bar, so the header starts at the pills. */
-export default function RecordHeader({ rec, primary = null, secondary = null, menu = [], phone = false, pulse = false }) {
+export default function RecordHeader({ rec, primary = null, secondary = null, menu = [], phone = false, cols = false, pulse = false }) {
   const { lead, stage, mode, deal } = rec;
   const tick = mode === 'deal' ? newestTick(deal) : null;
   const status = mode === 'client'
@@ -26,9 +26,9 @@ export default function RecordHeader({ rec, primary = null, secondary = null, me
     lead.industry ? displayIndustry(lead.industry) : null,
   ].filter(Boolean);
   return (
-    <header className={`rc-head${phone ? ' rc-head--phone' : ''}${pulse ? ' v-pulse-won' : ''}`}>
-      {/* A client (Less Clutter): their logo, 80px on a phone (their initials when there is none), and one pill. */}
-      {mode === 'client' ? <LogoTile src={logoOf(lead)} name={lead.business} size={phone ? 'lg' : 'md'} className="rc-logo" />
+    <header className={`rc-head${phone ? ' rc-head--phone' : ''}${cols ? ' rc-head--cols' : ''}${pulse ? ' v-pulse-won' : ''}`}>
+      {/* A client (Less Clutter): their logo, 80px on a phone and 96px over a computer's columns (their initials when there is none), and one pill. */}
+      {mode === 'client' ? <LogoTile src={logoOf(lead)} name={lead.business} size={phone ? 'lg' : 'md'} className={cols ? 'rc-logo rc-logo--big' : 'rc-logo'} />
         : !phone && <Avatar name={lead.business} size="md" className="rc-avatar" style={{ width: 'var(--v-tap)', height: 'var(--v-tap)' }} status={stage === 'client' ? 'booked' : undefined} />}
       <div className="rc-head-main">
         <div className="rc-head-top">

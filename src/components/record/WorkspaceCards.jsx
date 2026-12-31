@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { Button, Checkbox, EmptyState, Icon, LogoTile, Pill, ProgressBar, SkeletonBlock, useToast } from '../../ui';
 import { relativeTime, fmtWeekdayDateTime } from '../../shared/dates';
 import { showcaseStatus, plannerStatus, tasksStatus, conceptsStatus, docsStatus, portalStatus } from '../../lib/workspace';
@@ -147,7 +147,10 @@ function CardShell({ id, title, icon, open, openLabel, children, action }) {
   );
 }
 
-export default function WorkspaceCards({ rec }) {
+/* `only` picks cards and their order: the record's columns on a computer (desktop job) spread them out; everywhere else they are one grid. `pics` is
+ * their newest posts' pictures, drawn on the Planner card there. */
+const ALL_CARDS = ['showcase', 'planner', 'tasks', 'concepts', 'portal', 'docs'];
+export default function WorkspaceCards({ rec, only = ALL_CARDS, label = 'Workspace', pics = null }) {
   const { lead, shell, readOnly, patch } = rec;
   const sc = showcaseStatus(lead);
   const pl = plannerStatus(shell?.posts || [], lead);
@@ -166,8 +169,8 @@ export default function WorkspaceCards({ rec }) {
   const plannerLine = pl.total
     ? [pl.inReview ? `${pl.inReview} in review` : '', pl.approved ? `${pl.approved} approved` : '', pl.live ? `${pl.live} live` : ''].filter(Boolean).join(', ') || `${plural(pl.total, 'item')} this month`
     : 'Nothing this month yet';
-  return (
-    <div className="rc-ws-grid" role="group" aria-label="Workspace">
+  const cards = {
+    showcase: (
       <CardShell id="showcase" title="Showcase" icon="Image01" open={openShowcase} openLabel="Open showcase"
         action={<Button variant="secondary" size="md" full onClick={openShowcase} className="rc-ws-btn">Open showcase</Button>}>
         <div className="rc-ws-row">
@@ -177,7 +180,8 @@ export default function WorkspaceCards({ rec }) {
         </div>
         <p className="rc-ws-line">{sc.state === 'none' ? 'Nothing built yet.' : sc.empty ? 'Published, no images yet.' : sc.state === 'published' ? `${plural(sc.images, 'image')} on the page.` : `${sc.done} of ${sc.total} filled, ${plural(sc.images, 'image')}.`}</p>
       </CardShell>
-
+    ),
+    planner: (
       <CardShell id="planner" title="Planner" icon="Calendar" open={openPlanner} openLabel="Open planner"
         action={<Button variant="secondary" size="md" full onClick={openPlanner} className="rc-ws-btn">Open planner</Button>}>
         <div className="rc-ws-row">
@@ -185,9 +189,11 @@ export default function WorkspaceCards({ rec }) {
           {pl.inReview > 0 && <Pill tone="new" label={`${pl.inReview} in review`} size="sm" icon={false} variant="solid" />}
         </div>
         <p className="rc-ws-line">{plannerLine}</p>
+        {pics}
         {pl.total > 0 && <p className="rc-ws-sub">{plural(pl.posts, 'post')}, {plural(pl.ads, 'ad')}</p>}
       </CardShell>
-
+    ),
+    tasks: (
       <CardShell id="tasks" title="Tasks" icon="CheckDone01" open={openTasks} openLabel="All tasks"
         action={<Button variant="secondary" size="md" full onClick={openTasks} className="rc-ws-btn">All tasks</Button>}>
         {tk.total
@@ -209,7 +215,8 @@ export default function WorkspaceCards({ rec }) {
           </div>
         )}
       </CardShell>
-
+    ),
+    concepts: (
       <CardShell id="concepts" title="Concepts" icon="LayersThree01" open={openConcepts} openLabel={cc.set ? 'Open concepts' : 'Make a concept set'}
         action={<Button variant="secondary" size="md" full onClick={openConcepts} className="rc-ws-btn">{cc.set ? 'Open concepts' : 'Make a concept set'}</Button>}>
         <div className="rc-ws-row">
@@ -223,9 +230,9 @@ export default function WorkspaceCards({ rec }) {
         )}
         {cc.set && <p className="rc-ws-sub">{cc.answeredAt ? `Answers sent ${relativeTime(cc.answeredAt)}` : cc.lastViewedAt ? `Viewed ${relativeTime(cc.lastViewedAt)}` : cc.set.status === 'draft' ? 'Not sent yet' : 'Not opened yet'}</p>}
       </CardShell>
-
-      <PortalCard rec={rec} ctx={ctx} />
-      <DocsCard rec={rec} />
-    </div>
-  );
+    ),
+    portal: <PortalCard rec={rec} ctx={ctx} />,
+    docs: <DocsCard rec={rec} />,
+  };
+  return <div className="rc-ws-grid" role="group" aria-label={label}>{only.map(id => <Fragment key={id}>{cards[id]}</Fragment>)}</div>;
 }

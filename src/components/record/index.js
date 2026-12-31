@@ -22,6 +22,7 @@ export { tasksSummary, tasksBar } from './TasksSection';
 export { default as ProfileCard } from './ProfileCard';
 export { default as ProfileSection } from './ProfileSection';
 export { default as WorkspaceCards } from './WorkspaceCards';
+export { default as ClientColumns } from './ClientColumns';
 export { default as QuickActions } from './QuickActions';
 export { StickyRows, meetingLine, STICKY_ICON } from './StickiesSection';
 

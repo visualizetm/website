@@ -69,6 +69,7 @@ export const callSheetStyles = `
   .csh-fact { display: grid; gap: 2px; min-width: 0; }
   .csh-label { font-size: var(--v-text-xs); line-height: var(--v-lh-xs); letter-spacing: var(--v-ls-xs); text-transform: uppercase; color: var(--v-text-3); font-weight: var(--v-weight-semibold); }
   .csh-value { font-size: var(--v-text-sm); line-height: var(--v-lh-sm); overflow-wrap: anywhere; }
+  .csh-value a { display: inline-flex; align-items: center; min-width: var(--v-tap); min-height: var(--v-tap); }
   .csh-empty { font-size: var(--v-text-sm); color: var(--v-text-3); }
   .csh-drop { font-family: var(--v-font-display); font-size: var(--v-text-lg); line-height: var(--v-lh-lg); }
   .csh-prep--compact .csh-grid { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }

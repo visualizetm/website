@@ -44,7 +44,8 @@ import { money } from '../shared/pricing';
 import { fmtDate, fmtDateTime } from '../shared/dates';
 import { COPY } from '../shared/copy';
 import { durationMs } from '../ui/motion';
-import { RecordHeader, NextActionStrip, SocialsStrip, FactsGrid, AnglePara, SectionRows, SECTIONS, SECTIONS_BY_MODE, sectionsFor, checkpointAction, runKeyFor, tasksSummary, tasksBar, ProfileCard, ProfileSection, WorkspaceCards, QuickActions, STICKY_ICON } from './record';
+import { RecordHeader, NextActionStrip, SocialsStrip, FactsGrid, AnglePara, SectionRows, SECTIONS, SECTIONS_BY_MODE, sectionsFor, checkpointAction, runKeyFor, tasksSummary, tasksBar, ProfileCard, ProfileSection, WorkspaceCards, ClientColumns, QuickActions, STICKY_ICON } from './record';
+import { clientRecordStyles } from './clients/clients.styles';
 import { stickiesOf } from '../lib/stickies';
 import { plannerStatus, conceptsStatus } from '../lib/workspace';
 import { completePatch } from '../lib/taskWrite';
@@ -76,8 +77,10 @@ export default function LeadDetail({ lead: rawLead, submissions = [], onPatch, o
   const shell = useShell();
   const toast = useToast();
   const phone = useMediaQuery('(max-width: 767px)');
+  const computer = useMediaQuery('(min-width: 1024px)');
   const stage = normalizeStage(lead);
   const clientMode = !!client && (stage === 'client' || stage === 'won');
+  const cols = clientMode && computer; // a client on a computer (desktop job, Part 4): the three columns under the header
   const dealMode = !clientMode && (stage === 'booked' || stage === 'deal');
   const mode = clientMode ? 'client' : dealMode ? 'deal' : 'lead';
   /* Stickies (stickies job): the section is listed only while this record has a note (law 3). */
@@ -205,7 +208,7 @@ export default function LeadDetail({ lead: rawLead, submissions = [], onPatch, o
   const del = async () => { if (!onDelete) return; if (await confirm({ title: `Delete ${lead.business}?`, body: 'It moves to Recently deleted in Settings and can be restored for 30 days.', danger: true, confirmLabel: 'Delete' })) await onDelete(leadId); };
 
   const openProfile = (field = '') => { setProfileFocus(field); if (phone) openTab('profile'); else setProfileOpen(true); };
-  const rec = { lead, stage, mode, clientMode, dealMode, readOnly, deal, patch, patchRaw, onPatch, onLinkSubmission, submissions, shell, toast, email, confirm, cw, next, run, busy, has: (id) => ids.includes(id), openTab, wonClose, invoiceReq, triage, openTask, taskNow, openEditAll: readOnly ? null : () => setEditAll(true) };
+  const rec = { lead, stage, mode, clientMode, dealMode, projects: client?.projects || [], readOnly, deal, patch, patchRaw, onPatch, onLinkSubmission, submissions, shell, toast, email, confirm, cw, next, run, busy, has: (id) => ids.includes(id), openTab, wonClose, invoiceReq, triage, openTask, taskNow, openEditAll: readOnly ? null : () => setEditAll(true) };
 
   /* The header's three controls by mode (law 5). */
   const ca = dealMode ? checkpointAction(lead, { canBuild: !!shell?.openConcepts }) : null;
@@ -296,14 +299,16 @@ export default function LeadDetail({ lead: rawLead, submissions = [], onPatch, o
   const openRow = (id) => { if (id === 'tasks' && tasksLink) { shell.openTasks(lead); return; } openTab(id); };
   const quick = clientMode && !readOnly ? [
     { id: 'callback', label: lead.callbackAt ? `Callback, ${fmtDateTime(lead.callbackAt)}` : 'Set a callback', icon: 'PhoneIncoming01', onClick: () => setCbOpen(true) },
-    shell?.openCompose ? { id: 'email', label: 'Email', icon: 'Mail01', onClick: () => shell.openCompose(lead, { project: cw.current || null }) } : null,
+    shell?.openCompose && !cols ? { id: 'email', label: 'Email', icon: 'Mail01', onClick: () => shell.openCompose(lead, { project: cw.current || null }) } : null,
     { id: 'newproj', label: 'New project', icon: 'Plus', onClick: cw.openNew },
     (!cw.ret || cw.ret.status === 'cancelled') ? { id: 'ret', label: 'Start a retainer', icon: 'RefreshCw01', onClick: cw.openRet } : null,
     { id: 'task', label: taskNow ? 'Edit task' : 'Set task', icon: 'CheckCircle', onClick: openTask },
     { id: 'status', label: 'Priority and status', icon: 'Zap', onClick: () => setStatusOpen(true) },
   ] : [];
-  const header = <RecordHeader rec={rec} primary={primary} secondary={secondary} menu={menu} phone={phone} pulse={wonPulse} />;
-  const workspace = clientMode ? (
+  const header = <RecordHeader rec={rec} primary={primary} secondary={secondary} menu={menu} phone={phone} cols={cols} pulse={wonPulse} />;
+  /* The suggested email (the email system): one chip under the next action, from the shared rule; it opens Compose on that template. */
+  const suggestChip = suggested && shell?.openCompose ? <div className="rc-suggest"><Chip icon="Mail01" label={`Suggested email: ${templateName(suggested)}`} onClick={() => shell.openCompose(lead, { templateId: suggested, project: cw.current || null })} className="rc-suggest-chip" /></div> : null;
+  const workspace = cols ? <ClientColumns rec={rec} suggest={suggestChip} onOpenProfile={openProfile} /> : clientMode ? (
     <div className="rc-ws">
       <ProfileCard rec={rec} onOpenProfile={() => openProfile('')} onAdd={(field) => openProfile(field)} />
       <WorkspaceCards rec={rec} />
@@ -316,14 +321,13 @@ export default function LeadDetail({ lead: rawLead, submissions = [], onPatch, o
         {/* The entrance: the header, the strip and the sections step in once per record (Stagger, the kit's one entrance). */}
         <Stagger className={`rc-inner${clientMode ? ' rc-inner--ws' : ''}`} cap={5}>
           {!(phone && phoneTab) && header}
-          {!(phone && phoneTab) && next && !next.doneAt ? <NextActionStrip rec={rec} /> : null}
-          {/* The suggested email (the email system): one chip under the next action, from the shared rule; it opens Compose on that template. */}
-          {!(phone && phoneTab) && suggested && shell?.openCompose ? <div className="rc-suggest"><Chip icon="Mail01" label={`Suggested email: ${templateName(suggested)}`} onClick={() => shell.openCompose(lead, { templateId: suggested, project: cw.current || null })} className="rc-suggest-chip" /></div> : null}
+          {!cols && !(phone && phoneTab) && next && !next.doneAt ? <NextActionStrip rec={rec} /> : null}
+          {!cols && !(phone && phoneTab) ? suggestChip : null}
           {mode === 'lead' && !(phone && phoneTab) ? <SocialsStrip rec={rec} onAdd={() => setEditAll(true)} /> : null}
           {/* The call sheet and the prep card (prompt 2 of 3, milestone 5): every answer the steppers saved, and what to know before dialing. */}
           {!clientMode && !(phone && phoneTab) && <CallSheetCard lead={lead} next={next} onRun={mode === 'lead' && !readOnly && stage !== 'client' && stage !== 'won' ? () => setScriptOpen(true) : null} onCloser={mode === 'deal' && !readOnly ? () => setCloserOpen(true) : null} onQuote={!readOnly && shell?.openQuote ? () => shell.openQuote(lead) : null} />}
           {mode === 'lead' && !(phone && phoneTab) && <PrepCard lead={lead} />}
-          {/* A client (workspace redesign): the profile card and the four workspace cards, then the quick actions, under the strip at every width. */}
+          {/* A client (workspace redesign): the profile card and the workspace cards, then the quick actions, under the strip; on a computer the same pieces in three columns. */}
           {!(phone && phoneTab) && workspace}
           {!(phone && phoneTab) && quick.length > 0 && <QuickActions items={quick} />}
           {phone && !phoneTab && firstSection && <div className="rc-first" role="region" aria-label={firstSection.label}>{firstSection.body}</div>}
@@ -353,6 +357,7 @@ export default function LeadDetail({ lead: rawLead, submissions = [], onPatch, o
           </Row>
         </StickyFooterBar>
       )}
+      {cols && <style>{clientRecordStyles}</style>}
       {confirmDialog}
       {email.modal}
       {cw.modals}
@@ -387,6 +392,7 @@ const SKELETON_FACTS = { lead: 4, deal: 5, client: 8 };
 LeadDetail.Skeleton = function LeadDetailSkeleton({ mode = 'lead', deal = false, triage = false, sec = '' }) {
   const m = deal ? 'deal' : mode;
   const phone = useMediaQuery('(max-width: 767px)');
+  const cols = useMediaQuery('(min-width: 1024px)') && m === 'client';
   /* A refresh on a phone's Profile screen (a section is a history entry): the screen's own shape, not the record's first screen under it. */
   if (phone && m === 'client' && sec === 'profile') {
     return (
@@ -410,8 +416,8 @@ LeadDetail.Skeleton = function LeadDetailSkeleton({ mode = 'lead', deal = false,
   const btn = (w, k) => <SkeletonBlock key={k} width={w} height={44} radius="var(--v-radius-md)" />;
   const ctxH = phone ? (m === 'client' ? 0 : triage ? 42 : 36) : m === 'client' ? 10 : m === 'deal' ? 32 : 18;
   const head = (
-    <header className={`rc-head${phone ? ' rc-head--phone' : ''}`}>
-      {!phone && <span className="rc-avatar"><SkeletonCircle size={44} /></span>}
+    <header className={`rc-head${phone ? ' rc-head--phone' : ''}${cols ? ' rc-head--cols' : ''}`}>
+      {cols ? <SkeletonBlock width={96} height={96} radius="var(--v-radius-lg)" /> : !phone && <span className="rc-avatar"><SkeletonCircle size={44} /></span>}
       <div className="rc-head-main">
         <div className="rc-head-top">{!phone && <SkeletonBlock width="40%" height={34} />}<span className="rc-pills">{[72, 56].map((w, i) => <SkeletonBlock key={i} width={w} height={22} radius="var(--v-radius-pill)" />)}</span></div>
         {/* The context line: two lines on a phone's lead or deal, two on a computer's deal (the package and the stall), one short line on a client's computer header, none on a client's phone header. */}
@@ -439,7 +445,8 @@ LeadDetail.Skeleton = function LeadDetailSkeleton({ mode = 'lead', deal = false,
    * sideways row on a phone, two lines in the column), the three foot buttons (the last one right aligned), the four cards (the showcase and planner
    * bodies, then the taller tasks and concepts bodies), the portal card, the docs card, and six quick chips (the email system added Email). */
   const bodies = phone ? [120, 120, 192, 192] : [72, 72, 174, 174];
-  const workspace = m === 'client' ? (
+  const quickSk = <div className="rc-quick">{(cols ? [144, 131, 150, 106, 173] : [144, 91, 131, 150, 106, 173]).map((w, i) => <SkeletonBlock key={i} width={w} height={44} radius="var(--v-radius-pill)" />)}</div>;
+  const workspace = cols ? <><ClientColumns.Skeleton />{quickSk}<style>{clientRecordStyles}</style></> : m === 'client' ? (
     <>
       <div className="rc-ws">
         <div className="rc-pf"><div className="rc-pf-top"><SkeletonBlock width={64} height={64} radius="var(--v-radius-lg)" /><div className="rc-pf-id"><SkeletonBlock width="70%" height={phone ? 26 : 25} />{!phone && <SkeletonBlock width="45%" height={25} />}<SkeletonBlock width="50%" height={18} /><SkeletonBlock width="80%" height={phone ? 18 : 36} /><SkeletonBlock width="60%" height={18} /></div></div><div className="rc-pf-actions">{Array.from({ length: 7 }, (_, i) => <span key={i} className="v-ibtn v-ibtn--secondary v-ibtn--md rc-skel-ibtn" aria-hidden="true" />)}</div><div className="rc-pf-foot">{btn(132, 1)}{btn(129, 2)}<SkeletonBlock width={134} height={44} radius="var(--v-radius-md)" style={{ marginLeft: 'auto' }} /></div></div>
@@ -448,7 +455,7 @@ LeadDetail.Skeleton = function LeadDetailSkeleton({ mode = 'lead', deal = false,
           <div className="rc-ws-card rc-docs"><div className="rc-docs-head"><div className="rc-ws-head" style={{ minHeight: 21 }}><SkeletonBlock width={16} height={16} /><SkeletonBlock width={48} height={14} /></div><SkeletonBlock width={116} height={44} radius="var(--v-radius-md)" /></div><div className="rc-docs-rows">{['var(--sk-a)', 'var(--sk-b)', 'var(--sk-a)'].map((h, i) => <SkeletonBlock key={i} height={h} radius="var(--v-radius-md)" />)}</div><div className="rc-docs-foot"><SkeletonBlock width="100%" height={44} radius="var(--v-radius-md)" /></div></div>
         </div>
       </div>
-      <div className="rc-quick">{[144, 91, 131, 150, 106, 173].map((w, i) => <SkeletonBlock key={i} width={w} height={44} radius="var(--v-radius-pill)" />)}</div>
+      {quickSk}
     </>
   ) : null;
   const outbar = triage ? <StickyFooterBar className="dt-outbar dt-triagebar"><Row gap={2} wrap className="dt-outbar-row dt-triagebar-row">{[0, 1, 2, 3].map(k => <SkeletonBlock key={k} height={44} radius="var(--v-radius-md)" />)}</Row></StickyFooterBar> : m === 'deal' ? <StickyFooterBar className="dt-outbar"><Row gap={2} className="dt-outbar-row"><SkeletonBlock width="100%" height={44} radius="var(--v-radius-md)" /><SkeletonBlock width="100%" height={44} radius="var(--v-radius-md)" /></Row></StickyFooterBar> : null;
@@ -457,8 +464,8 @@ LeadDetail.Skeleton = function LeadDetailSkeleton({ mode = 'lead', deal = false,
       <ScrollArea bare className="dt-scroll">
         <div className={`rc-inner${m === 'client' ? ' rc-inner--ws' : ''}`} aria-busy="true" aria-hidden="true">
           {head}
-          {strip}
-          {suggest}
+          {!cols && strip}
+          {!cols && suggest}
           {socials}
           {workspace}
           {phone ? (

@@ -1164,14 +1164,16 @@ for (const width of WIDTHS) {
   // Clients module (Prompt 10).
   const openClient = async (name) => {
     await goto('/admin/clients');
-    if (width >= 1024) await page.locator('.v-tr', { hasText: name }).first().click({ timeout: 4000 }).catch(() => {});
-    else await page.getByRole('button', { name: `Open ${name}` }).first().click({ timeout: 4000 }).catch(() => {});
+    /* A tap is the quick look (desktop job, Part 4); Open the full page is the record. */
+    await page.getByRole('button', { name: `Open ${name}` }).first().click({ timeout: 4000 }).catch(() => {});
+    await page.locator('.cl-lk-full').first().click({ timeout: 4000 }).catch(() => {});
+    await page.locator('.rc-head').first().waitFor({ timeout: 6000 }).catch(() => {});
   };
   const clientTab = section;
   await goto('/admin/clients');
   await check('clients list');
-  /* Less Clutter: one segment (All, Needs you, Retainers) and the older filters in the Filter sheet; a phone shows the logo grid. */
-  for (const v of ['needs', 'retainer', 'all']) { await page.locator(`.cl-bar [data-seg="${v}"]`).first().click({ timeout: 3000 }).catch(() => {}); await check(`clients list: ${v}`); }
+  /* The five boxes on top, each a filter a second tap clears, and the older filters in the Filter sheet; a phone shows the logo grid. */
+  for (const v of ['monthly', 'social', 'working', 'quiet', 'owes']) { const b = page.locator(`.v-fbar-box[data-box="${v}"]`).first(); await b.click({ timeout: 3000 }).catch(() => {}); await check(`clients list: the ${v} box`); await b.click({ timeout: 3000 }).catch(() => {}); }
   await page.locator('.cl-bar .v-lbar-filter').first().click({ timeout: 3000 }).catch(() => {}); await page.waitForTimeout(400);
   await check('clients list: the filter sheet');
   await page.locator('[data-opt="only:owes"]').first().click({ timeout: 1500 }).catch(() => {});
@@ -1179,22 +1181,34 @@ for (const width of WIDTHS) {
   await check('clients list: owes a payment');
   await page.locator('.cl-bar .v-lbar-filter').first().click({ timeout: 3000 }).catch(() => {}); await page.waitForTimeout(400);
   await page.locator('.v-fsheet-clear').first().click({ timeout: 1500 }).catch(() => {}); await page.keyboard.press('Escape').catch(() => {}); await page.waitForTimeout(300);
+  if (width >= 1024) {
+    await page.locator('.cl-view').getByText('Table', { exact: true }).first().click({ timeout: 3000 }).catch(() => {}); await page.waitForTimeout(400);
+    await check('clients list: the table');
+    await page.locator('.cl-view').getByText('Cards', { exact: true }).first().click({ timeout: 3000 }).catch(() => {}); await page.waitForTimeout(300);
+  }
+  /* The quick look: beside the list, a drawer or a sheet by width; a client who pays every month has the plans open in it. */
+  await goto('/admin/clients?look=L11'); await page.locator('.cl-treat').first().waitFor({ timeout: 6000 }).catch(() => {}); await page.waitForTimeout(400);
+  await check('clients list: the quick look');
+  await goto('/admin/clients?look=L12'); await page.locator('.cl-treat').first().waitFor({ timeout: 6000 }).catch(() => {}); await page.waitForTimeout(400);
+  await check('clients list: the quick look, monthly with the plans');
   await goto('/admin/clients?loading=1');
   await check('clients skeleton');
   await openClient('Lead Business 11');
   await check('client detail (project, plan client)');
-  /* The nav revamp: the list pane collapses to a rail of avatars (CollapsiblePane), on its own and with the sidebar. */
+  /* The nav revamp: a list pane collapses to a rail of avatars (CollapsiblePane), on its own and with the sidebar. Leads keeps that pane;
+     the Clients page's side list is the quick look now. */
   if (width >= 1024) {
-    await page.locator('.v-pane-toggle').first().click({ timeout: 3000 }).catch(() => {});
+    await goto('/admin/leads?open=L0'); await page.locator('.v-pane-toggle').first().click({ timeout: 6000 }).catch(() => {});
     await page.waitForTimeout(400);
-    await check('client detail (list pane collapsed to the rail)');
+    await check('lead detail (list pane collapsed to the rail)');
     await page.locator('.sh-side-toggle').first().click({ timeout: 3000 }).catch(() => {});
     await page.waitForTimeout(400);
-    await check('client detail (list pane and sidebar collapsed)');
+    await check('lead detail (list pane and sidebar collapsed)');
     await page.locator('.sh-side-toggle').first().click({ timeout: 3000 }).catch(() => {});
     await page.locator('.v-pane-toggle').first().click({ timeout: 3000 }).catch(() => {});
     await page.waitForTimeout(400);
-    await page.evaluate(() => { try { localStorage.removeItem('vz_pane_clients'); localStorage.removeItem('vz_shell_collapsed'); } catch {} }).catch(() => {});
+    await page.evaluate(() => { try { localStorage.removeItem('vz_pane_leads'); localStorage.removeItem('vz_shell_collapsed'); } catch {} }).catch(() => {});
+    await openClient('Lead Business 11');
   }
   /* The workspace redesign: the full profile (a side panel on a computer, a pushed screen on a phone) and its Add a detail sheet. */
   await page.locator('.rc-pf-open').first().click({ timeout: 3000 }).catch(() => {});

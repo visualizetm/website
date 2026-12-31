@@ -50,6 +50,7 @@ export const filterBarStyles = `
   .v-fbar-box { position: relative; display: flex; flex-direction: column; gap: var(--v-space-1); min-width: 0; min-height: var(--v-tap-lg); margin: 0; padding: var(--v-space-3); padding-top: calc(var(--v-space-3) + 2px); text-align: left; font: inherit; color: var(--v-text); background: var(--v-surface-1); border: 1px solid var(--v-border); border-radius: var(--v-radius-md); overflow: hidden; cursor: pointer; transition: background var(--v-dur-fast) var(--v-ease-out), border-color var(--v-dur-fast) var(--v-ease-out); }
   .v-fbar-box::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px; background: var(--v-fbar-c, var(--v-border-strong)); }
   .v-fbar-box.is-skel { cursor: default; }
+  .v-fbar-box.is-skel .v-fbar-label { min-height: var(--v-lh-sm); }
   @media (hover: hover) { button.v-fbar-box:hover { background: var(--v-surface-2); } }
   .v-fbar-box:focus-visible { outline: 2px solid var(--v-border-focus); outline-offset: 2px; }
   .v-fbar-box.is-on { background: var(--v-surface-3); border-color: var(--v-text-2); }

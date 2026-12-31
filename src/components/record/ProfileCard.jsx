@@ -7,6 +7,7 @@ import { brandText } from '../../lib/projects';
 import { safeHref } from '../../lib/safeUrl';
 import { logoOf } from '../../lib/clientLogo';
 import { copyText } from '../ClientWorkspace';
+import { COPY } from '../../shared/copy';
 
 /* The profile card (client page workspace redesign, section 1): who the
  * client is and every way to reach them, one tap each. Logo, name (wraps,
@@ -14,7 +15,9 @@ import { copyText } from '../ClientWorkspace';
  * one row of seven icon buttons: Call, Text, Email, Instagram, Facebook,
  * Website, Maps. A channel with no value stays in the row, dimmed, and its
  * tap opens the field to add it, so the row never shifts. Copy phone, Copy
- * brand, and Open profile for the rest. */
+ * brand, and Open profile for the rest.
+ * `links` is the card in the record's left column on a computer (desktop job): the header there already has the logo, the name and
+ * the ways to reach them, so the card keeps who to ask for, the numbers, the four links and the foot. */
 
 export const PROFILE_ACTIONS = [
   { id: 'call', label: 'Call', icon: 'PhoneCall01', field: 'phone' },
@@ -34,7 +37,7 @@ export function actionValue(lead, id) {
   return safeHref(lead.socials?.[key]) || '';
 }
 
-export default function ProfileCard({ rec, onOpenProfile, onAdd }) {
+export default function ProfileCard({ rec, onOpenProfile, onAdd, links = false }) {
   const { lead, readOnly, run, toast } = rec;
   const actionsRef = useRef(null);
   useScrollFade(actionsRef);
@@ -52,17 +55,17 @@ export default function ProfileCard({ rec, onOpenProfile, onAdd }) {
   return (
     <section className="rc-pf" aria-label="Profile">
       <div className="rc-pf-top">
-        <LogoTile src={logoOf(lead)} name={lead.business} size="md" />
+        {!links && <LogoTile src={logoOf(lead)} name={lead.business} size="md" />}
         <div className="rc-pf-id">
-          <h2 className="rc-pf-name">{lead.business}</h2>
+          {links ? <h3 className="rc-ws-title">{COPY.clients.links}</h3> : <h2 className="rc-pf-name">{lead.business}</h2>}
           {lines.map((l, i) => <p key={i} className="rc-pf-line">{l}</p>)}
           {/* Plain text, not links: the Call and Email buttons below are the 44px targets for both. */}
           {lead.phone && <p className="rc-pf-line rc-pf-strong">{formatPhone(lead.phone)}</p>}
           {lead.email && <p className="rc-pf-line rc-pf-strong lay-truncate">{lead.email}</p>}
         </div>
       </div>
-      <div className="rc-pf-actions" role="group" aria-label="Reach them" ref={actionsRef}>
-        {PROFILE_ACTIONS.map(a => {
+      <div className="rc-pf-actions" role="group" aria-label={links ? COPY.clients.links : 'Reach them'} ref={actionsRef}>
+        {PROFILE_ACTIONS.filter(a => !links || !['phone', 'email'].includes(a.field)).map(a => {
           const value = actionValue(lead, a.id);
           if (value) return <IconButton key={a.id} icon={a.icon} label={a.label} variant="secondary" onClick={() => open(a.id, value)} className={`rc-pf-act rc-pf-act--${a.id}`} />;
           return <IconButton key={a.id} icon={a.icon} label={`Add ${a.label.toLowerCase()}`} variant="secondary" disabled={readOnly} onClick={() => onAdd?.(a.field)} className={`rc-pf-act rc-pf-act--${a.id} is-missing`} data-missing="true" />;

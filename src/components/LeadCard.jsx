@@ -5,8 +5,8 @@
  *   3. No avatar, no social glyphs, no scan dot, no "Touched 3d ago", no progress bar on a row.
  *   4. The row menu keeps every action it has today, so nothing is lost.
  *   5. Checkbox only in select mode; drag handle only inside a list; both sit outside the two lines.
- * The shell takes a `pill`, a `line` and a `trailing` control so ClientCard
- * and the Deals cards are the same row with their own pill and context. */
+ * The shell takes a `pill`, a `line` and a `trailing` control so the Deals
+ * cards are the same row with their own pill and context. */
 import Globe01 from '@untitled-ui/icons-react/build/esm/Globe01';
 import Camera01 from '@untitled-ui/icons-react/build/esm/Camera01';
 import ThumbsUp from '@untitled-ui/icons-react/build/esm/ThumbsUp';

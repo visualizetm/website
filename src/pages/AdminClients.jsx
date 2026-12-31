@@ -2,35 +2,44 @@ import { useEffect, useMemo, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import Plus from '@untitled-ui/icons-react/build/esm/Plus';
 import {
-  PageShell, ScrollArea, Section, Stack, Row, Card, Pill, Button, Menu, Table, Sheet, ListBar, FilterSheet, LogoTile, SkeletonBlock, EmptyState, NoResults, ErrorState, Stagger, CollapsiblePane, useDelayedLoading, useMediaQuery, useToast, useRetry,
+  PageShell, ScrollArea, Row, Card, Button, IconButton, Menu, Table, Sheet, FilterBar, FilterSheet, QuickLook, SegmentedControl, LogoTile, SkeletonBlock, EmptyState, NoResults, ErrorState, Stagger, useDelayedLoading, useMediaQuery, useToast, useRetry,
 } from '../ui';
 import { COPY } from '../shared/copy';
 import ListSearch, { matchLine } from '../components/ListSearch';
 import { useTopBar, useShell } from '../shell/ShellContext';
-import { useSelection, useScreenOrigin, useRestore } from '../shell/nav-history';
-import ClientCard, { clientLine } from '../components/ClientCard';
+import { useSelection, useScreenOrigin, useRestore, useLook } from '../shell/nav-history';
 import HoldRow from '../components/HoldRow';
-import { clientRowPill, clientTileStatus, needsRobFirst } from '../lib/clientRowPill';
+import { clientTileStatus, needsRobFirst } from '../lib/clientRowPill';
+import { clientBar, clientFacts, clientSections, inBox } from '../lib/clientStanding';
 import { logoOf } from '../lib/clientLogo';
 import LeadDetail from '../components/LeadDetail';
 import LeadForm from '../components/LeadForm';
+import { MonthlyCard, WorkingCard, QuietRow } from '../components/clients/Cards';
+import ClientLook from '../components/clients/ClientLook';
+import DraftText from '../components/clients/DraftText';
+import useClientMoves from '../components/clients/useClientMoves';
+import { NextLine, OwesValue, PayLine, lastText } from '../components/clients/parts';
+import { clientPartStyles, clientsPageStyles } from '../components/clients/clients.styles';
 import { defaultLead } from '../lib/defaultLead';
 import { money } from '../shared/format';
-import { fmtDate } from '../shared/dates';
 import { matchesSearch } from '../lib/leads';
-import { isClientLead, lifetimeValue, CLIENT_FILTERS, clientPasses, localDate } from '../lib/projects';
+import { isClientLead, CLIENT_FILTERS, clientPasses } from '../lib/projects';
 import { formatPhone, telHref } from '../shared/phone';
 
-/* Clients (Prompt 10): the paid side of the business. A client is a
- * call_leads document with stage 'client'; projects, payments, retainers and
- * deliverables render through LeadDetail's client mode. */
-
-const fmtDay = (s) => { const d = localDate(s); return d ? d.toLocaleDateString([], { month: 'short', day: 'numeric' }) : ''; };
-/* Less Clutter: one segment (All, Needs you, Retainers); every older filter (active project, posts to approve, delivered, paused, owes,
-   ready to deliver) is one choice in the Filter sheet. A phone shows the clients as a two column grid of logo tiles, the ones that need
-   Rob first; a computer keeps the table with a logo in each row. */
-const SEGS = [{ id: 'all', label: 'All' }, { id: 'needs', label: 'Needs you' }, { id: 'retainer', label: 'Retainers' }];
+/* Clients (desktop job, Part 4): who pays every month, who I am working for now and who went quiet, one place each (src/lib/clientStanding.js
+ * works every number and the order out). Five boxes on top, each a total and a filter; under them the three sections as cards, or one table on
+ * a computer. A tap opens the quick look beside the list (?look=); the full page is the record at /clients/:id. The older filters are one
+ * choice in the Filter sheet. A phone keeps the logo grid for the jobs open now. */
+const C = COPY.clients;
 const DOT = { red: 'var(--v-status-danger-solid)', yellow: 'var(--v-status-new-solid)', green: 'var(--v-status-booked-solid)', grey: 'var(--v-text-3)' };
+const BOX_TONE = { monthly: 'booked', social: 'progress', working: 'callback', quiet: 'new', owes: 'danger' };
+/* On retainer is the Pay monthly box now; the rest keep their place behind Filter. */
+const FILTERS = CLIENT_FILTERS.filter(([id]) => id !== 'retainer');
+const isFilter = (id) => FILTERS.some(([x]) => x === id);
+/* Cards or Table is the one thing this page remembers on the device. */
+const VIEW_KEY = 'vz_clients_view';
+const readView = () => { try { return JSON.parse(localStorage.getItem(VIEW_KEY)) === 'table' ? 'table' : 'cards'; } catch { return 'cards'; } };
+const clStyles = clientPartStyles + clientsPageStyles;
 
 export default function AdminClients({
   leads, submissions = [], loading, error, onRetry, projects = [], posts = [], onCreateProject, onPatchProject, onRefreshProjects,
@@ -41,41 +50,48 @@ export default function AdminClients({
   const [retry, retrying] = useRetry(onRetry);
   const E = (k) => COPY.empty[k];
   const desktop = useMediaQuery('(min-width: 1024px)');
-  const wide = useMediaQuery('(min-width: 1280px)');
-  /* Back (done once): the open record rides on the history entry; a row tap pushes, Back pops. */
+  const phone = useMediaQuery('(max-width: 767px)');
+  /* Back (done once): the open record rides on the history entry; Open the full page pushes, Back pops, and the quick look is still open. */
   const { selId, entry: openEntry, open: openSel, close } = useSelection('clients');
+  const { id: lookId, look, close: closeLook } = useLook();
   const [creating, setCreating] = useState(false);
-  /* The sidebar's Projects and Planner entries are this screen with a filter (?filter=active, ?filter=planner). */
+  /* The sidebar's Planner entry and Home's monthly number are this screen with a filter (?filter=planner, ?filter=retainer). */
   const location = useLocation();
   const urlFilter = new URLSearchParams(location.search).get('filter');
-  const [filter, setFilter] = useState(CLIENT_FILTERS.some(([id]) => id === urlFilter) ? urlFilter : 'all');
-  useEffect(() => { if (CLIENT_FILTERS.some(([id]) => id === urlFilter)) setFilter(urlFilter); else if (urlFilter === null) setFilter('all'); }, [urlFilter]);
+  const [filter, setFilter] = useState('all');
+  const [box, setBox] = useState(null);
+  useEffect(() => { setFilter(isFilter(urlFilter) ? urlFilter : 'all'); if (urlFilter) setBox(urlFilter === 'retainer' ? 'monthly' : null); }, [urlFilter]);
   const [q, setQ] = useState('');
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const [seg, setSeg] = useState('all');
-  const phone = useMediaQuery('(max-width: 767px)');
-  const showSkel = useDelayedLoading(loading); // projects load after leads, and the counts need both
+  const [view, setViewState] = useState(readView);
+  const setView = (v) => { setViewState(v); try { localStorage.setItem(VIEW_KEY, JSON.stringify(v)); } catch { /* private mode: it only forgets */ } };
+  const [draft, setDraft] = useState(null);
+  const moves = useClientMoves(onPatch);
+  const showSkel = useDelayedLoading(loading); // projects load after leads, and the numbers need both
   const pending = loading && !showSkel;
   const now = Date.now();
 
-  const clients = useMemo(() => leads.filter(isClientLead).sort((a, b) => new Date(b.clientSince || b.bookedOutcome?.at || b.updatedAt || 0) - new Date(a.clientSince || a.bookedOutcome?.at || a.updatedAt || 0)), [leads]);
-  const counts = useMemo(() => Object.fromEntries(CLIENT_FILTERS.map(([id]) => [id, clients.filter(l => clientPasses(l, projects, id, now, posts)).length])), [clients, projects, posts, now]);
-  const tileOf = useMemo(() => { const m = new Map(); return (l) => { const k = String(l._id); if (!m.has(k)) m.set(k, clientTileStatus(l, projects, posts, now)); return m.get(k); }; }, [projects, posts, now]);
-  const inSeg = (l, id) => (id === 'needs' ? tileOf(l).needs : id === 'retainer' ? clientPasses(l, projects, 'retainer', now, posts) : true);
-  const segCounts = Object.fromEntries(SEGS.map(c => [c.id, clients.filter(l => inSeg(l, c.id)).length]));
+  /* One pass over the clients: the facts every box, card and row reads, the ones who need Rob first, then the newest. */
+  const facts = useMemo(() => {
+    const status = new Map(); const at = (l) => new Date(l.clientSince || l.bookedOutcome?.at || l.updatedAt || 0).getTime();
+    const clients = leads.filter(isClientLead).sort((a, b) => at(b) - at(a));
+    for (const l of clients) status.set(l, clientTileStatus(l, projects, posts, now));
+    return needsRobFirst(clients, (l) => status.get(l)).map(l => ({ ...clientFacts(l, projects, posts, now), tile: status.get(l) }));
+  }, [leads, projects, posts]); // eslint-disable-line react-hooks/exhaustive-deps -- the clock is read once per change of the data
   const searching = !!q.trim();
-  const list = useMemo(() => needsRobFirst(clients.filter(l => (searching || inSeg(l, seg)) && clientPasses(l, projects, filter, now, posts) && (!searching || matchesSearch(l, q))), tileOf), [clients, projects, posts, filter, q, now, seg, searching, tileOf]); // eslint-disable-line react-hooks/exhaustive-deps
-  const collected = useMemo(() => clients.reduce((n, l) => n + lifetimeValue(l), 0), [clients]);
-  const onRet = counts.retainer;
-  // One line beside Add client at every width: the phone drops the retainer count (the sheet's chip carries it).
-  const summary = desktop ? `${clients.length} client${clients.length === 1 ? '' : 's'}, ${onRet} on retainer, ${money(collected)} collected` : `${clients.length} client${clients.length === 1 ? '' : 's'}, ${money(collected)} collected`;
+  const passes = (f, id) => clientPasses(f.lead, projects, id, now, posts);
+  const shown = facts.filter(f => (searching ? matchesSearch(f.lead, q) : !box || inBox(f, box)) && (filter === 'all' || passes(f, filter)));
+  const sections = clientSections(shown);
+  const bar = clientBar(facts);
+  const clear = () => { setFilter('all'); setBox(null); setQ(''); };
 
-  const sel = selId ? leads.find(l => l._id === selId) : null;
-  const pick = (id) => { setCreating(false); openSel(id); };
+  const sel = selId ? leads.find(l => String(l._id) === selId) : null;
+  const picked = lookId ? facts.find(f => f.id === lookId) || null : null;
+  const openFull = (id) => { setCreating(false); openSel(id); };
   const back = () => close();
   useEffect(() => { if (createPreset) { setCreating(true); } }, [createPreset]);
-  useScreenOrigin(() => ({ filters: { filter, q }, selectedId: selId }));
-  useRestore((o) => { if (o.filters) { if (o.filters.filter) setFilter(o.filters.filter); setQ(o.filters.q || ''); } });  
+  useScreenOrigin(() => ({ filters: { filter, q, box }, selectedId: selId }));
+  useRestore((o) => { if (o.filters) { if (o.filters.filter) setFilter(o.filters.filter); setBox(o.filters.box || null); setQ(o.filters.q || ''); } });
   useTopBar(sel ? undefined : null); // the open record owns the top bar (its own useTopBar); the list restores the nav label when it closes
   const clientProps = { projects, onCreateProject, onPatchProject };
 
@@ -89,120 +105,121 @@ export default function AdminClients({
     </Sheet>
   );
 
-  const pendingOpen = !!selId && loading && !sel;
-  if (pendingOpen) {
+  if (selId && (sel || loading)) {
     return (
       <>
-        <CollapsiblePane id="clients" label="Clients" className={`cl-panel${wide ? '' : ' cl-panel--rail'}`}><ScrollArea bare className="cl-panel-scroll"><Stack gap={2}>{showSkel && [1, 2, 3].map(i => <ClientCard.Skeleton key={i} />)}</Stack></ScrollArea></CollapsiblePane>
-        <div className="aa-main cl-main">{showSkel && <LeadDetail.Skeleton mode="client" sec={openEntry?.sec || ''} />}</div>
-        <style>{clStyles}</style>
-      </>
-    );
-  }
-
-  if (sel) {
-    return (
-      <>
-        <CollapsiblePane id="clients" label="Clients" className={`cl-panel${wide ? '' : ' cl-panel--rail'}`} rail={list.map(l => ({ id: l._id, name: l.business, selected: sel._id === l._id, onOpen: () => pick(l._id) }))}>
-          <ScrollArea bare className="cl-panel-scroll"><Stack gap={2}><p className="cl-muted">{list.length} shown</p><div className="cl-stack">{list.map(l => <ClientCard key={l._id} lead={l} projects={projects} onOpen={() => pick(l._id)} selected={sel._id === l._id} />)}</div></Stack></ScrollArea>
-        </CollapsiblePane>
         <div className="aa-main cl-main">
-          <LeadDetail lead={sel} submissions={submissions} onPatch={onPatch} onDelete={onDelete ? async (id) => { const ok = await onDelete(id); if (ok) back(); else toast.error(COPY.error.del); return ok; } : undefined} onLinkSubmission={onLinkSubmission} onClose={back} intent={openEntry?.intent || null} client={clientProps} />
+          {sel ? <LeadDetail lead={sel} submissions={submissions} onPatch={onPatch} onDelete={onDelete ? async (id) => { const ok = await onDelete(id); if (ok) back(); else toast.error(COPY.error.del); return ok; } : undefined} onLinkSubmission={onLinkSubmission} onClose={back} intent={openEntry?.intent || null} client={clientProps} />
+            : showSkel && <LeadDetail.Skeleton mode="client" sec={openEntry?.sec || ''} />}
         </div>
         {addSheet}
-        <style>{clStyles}</style>
+        <style>{clientsPageStyles}</style>
       </>
     );
   }
 
-  /* The desktop table (UI simplification, part B): business, the one pill (the card's rule), package, paid, next date, menu. Since stays in the chooser. */
-  const rowMenu = (l) => [
-    { id: 'open', label: 'Open', icon: 'ArrowRight', onSelect: () => pick(l._id) },
+  const email = (l) => (shell?.openCompose ? shell.openCompose(l) : (window.location.href = `mailto:${l.email}`));
+  /* The long press on a phone and the table's row menu: every way in, one tap each. */
+  const rowMenu = (f) => { const l = f.lead; return [
+    { id: 'open', label: C.openFull, icon: 'ArrowRight', onSelect: () => openFull(f.id) },
+    { id: 'talked', label: C.talked, icon: 'Check', onSelect: () => moves.talked(l) },
+    { id: 'draft', label: C.draft, icon: 'MessageCircle01', onSelect: () => setDraft(f) },
     ...(l.phone ? [{ id: 'call', label: `Call ${formatPhone(l.phone)}`, icon: 'Phone', onSelect: () => { window.location.href = telHref(l.phone); } }] : []),
-    ...(shell?.openCompose ? [{ id: 'email', label: 'Email', icon: 'Mail01', onSelect: () => shell.openCompose(l) }] : []),
+    ...(shell?.openCompose ? [{ id: 'email', label: 'Email', icon: 'Mail01', onSelect: () => email(l) }] : []),
     ...(shell?.openShowcase ? [{ id: 'showcase', label: 'Showcase', icon: 'Image01', onSelect: () => shell.openShowcase(l) }] : []),
     ...(shell?.openPlanner ? [{ id: 'planner', label: 'Planner', icon: 'Calendar', onSelect: () => shell.openPlanner(l) }] : []),
     ...(shell?.openTasks ? [{ id: 'tasks', label: 'Tasks', icon: 'CheckDone01', onSelect: () => shell.openTasks(l) }] : []),
-  ];
+  ]; };
+  const hold = (f, child) => (phone ? <HoldRow key={f.id} title={f.lead.business} items={rowMenu(f)}>{child}</HoldRow> : child);
+  const rowProps = (f) => ({ key: f.id, f, look, picked: f.id === lookId });
+  const none = (text) => <span className="cl-none">{text}</span>;
   const columns = [
-    { id: 'business', label: 'Business', always: true, sortable: false, render: (r) => <span className="cl-cell-biz"><LogoTile src={logoOf(r.lead)} name={r.lead.business} size="md" /><span className="lay-truncate">{r.lead.business}</span></span> },
-    { id: 'pill', label: 'Status', width: 170, render: (r) => <Pill tone={r.pill.tone} label={r.pill.label} size="sm" icon={false} /> },
-    { id: 'package', label: 'Package', width: 150, render: (r) => r.project?.name || <span className="cl-muted-cell">None</span> },
-    { id: 'paid', label: 'Paid', render: (r) => (r.project ? <span className="cl-cell-pay">{money(r.paid)} of {money(r.total)}</span> : <span className="cl-muted-cell">No project</span>) },
-    { id: 'next', label: 'Next date', render: (r) => (r.next ? `${r.next.kind === 'bill' ? 'Bill' : 'Payment'} ${fmtDay(r.next.dueAt)}` : <span className="cl-muted-cell">None</span>) },
-    { id: 'since', label: 'Since', hidden: true, render: (r) => fmtDate(r.lead.clientSince) || fmtDate(r.lead.bookedOutcome?.at) || <span className="cl-muted-cell">Unknown</span> },
+    { id: 'client', label: 'Client', always: true, render: ({ f }) => <span className="cl-cell-biz"><LogoTile src={logoOf(f.lead)} name={f.lead.business} size="sm" /><span className="cl-name">{f.lead.business}</span></span> },
+    { id: 'pays', label: 'Pays monthly', render: ({ f }) => (f.monthly ? <PayLine monthly={f.monthly} /> : none('No')) },
+    { id: 'working', label: C.working, render: ({ f }) => (f.job ? <>{f.job.name}<span className="cl-sub">{f.job.text}</span></> : none('Nothing')) },
+    { id: 'next', label: C.next, render: ({ f }) => (f.standing === 'none' && !f.next ? none('None') : <NextLine next={f.next} now={now} />) },
+    { id: 'talked', label: C.lastTalked, render: ({ f }) => <>{lastText(f)}{f.quiet.quiet && f.last && <span className="cl-sub">{f.quiet.text}</span>}</> },
+    { id: 'owes', label: C.owes, render: ({ f }) => <OwesValue owes={f.owes} /> },
   ];
-  const rows = list.map(l => ({ _id: l._id, lead: l, pill: clientRowPill(l, projects, now), ...clientLine(l, projects) }));
+  const boxes = [
+    { id: 'monthly', value: bar.monthly.count, note: `${C.aMonth(money(bar.monthly.total))}${bar.monthly.unset ? `, ${C.unset(bar.monthly.unset)}` : ''}` },
+    { id: 'social', value: bar.social.count, note: C.waiting(bar.social.waiting) },
+    { id: 'working', value: bar.working.count, note: `${bar.working.count === 1 ? 'job' : 'jobs'} open` },
+    { id: 'quiet', value: bar.quiet.count, note: bar.quiet.red ? `${bar.quiet.red} over 3 months or never` : 'over a month' },
+    { id: 'owes', value: money(bar.owes.amount), note: bar.owes.count ? `${bar.owes.count} ${bar.owes.count === 1 ? 'client' : 'clients'}${bar.owes.late ? `, ${bar.owes.late} late` : ''}` : '' },
+  ].map(b => ({ ...b, label: C.boxes[b.id], tone: BOX_TONE[b.id] }));
+  const nFilter = filter !== 'all' ? 1 : 0;
+  const filterLabel = nFilter ? `Filter, ${nFilter} on` : 'Filter';
+  const Head = ({ id, n }) => <h2 className="cl-sec-title" id={`cl-sec-${id}`}>{C.sections[id]} <span>{n}</span></h2>;
+  const tableRows = [...sections.monthly, ...sections.working, ...sections.none].map(f => ({ _id: f.id, f }));
 
   return (
     <PageShell className="aa-main aa-main--wide cl-shell">
-      <ScrollArea wide className="cl-page">
-        {/* One meta line, the search, one segment and Filter. On a phone New client is the + beside the tabs. */}
-        <Section loading={loading} description={loading ? undefined : (searching || filter !== 'all') ? matchLine(clients.length, 'clients', list.length) : summary} action={phone ? null : <Button icon={Plus} onClick={() => setCreating(true)} className="cl-add">Add client</Button>}>
-          <Stack gap={3}>
-            <ListSearch className="cl-search" placeholder="Search clients" value={q} onChange={setQ} label="Search clients" />
-            {loading ? <ListBar.Skeleton filter width={290} /> : clients.length > 0 && <ListBar segments={SEGS.map(c => ({ ...c, count: segCounts[c.id] }))} value={searching ? '' : seg} onChange={(id) => { setQ(''); setSeg(id); }} filter={{ count: filter !== 'all' ? 1 : 0, onOpen: () => setFiltersOpen(true) }} className="cl-bar" />}
-          </Stack>
-        </Section>
-        {pending ? null : showSkel ? (
-          desktop ? <Table.Skeleton rows={5} cols={6} selectable={false} /> : phone ? <div className="cl-grid" aria-busy="true">{[1, 2, 3, 4].map(i => <div key={i} className="cl-tile"><SkeletonBlock height="auto" radius="var(--v-radius-tile, 18px)" className="cl-tile-skel" /><SkeletonBlock width="70%" height={30} /><SkeletonBlock width="55%" height={18} /></div>)}</div> : <Stack gap={2} aria-busy="true">{[1, 2, 3, 4].map(i => <ClientCard.Skeleton key={i} />)}</Stack>
-        ) : error && !leads.length ? (
-          <Card><ErrorState title={COPY.error.leads.title} description={COPY.error.leads.description} onRetry={retry} retrying={retrying} /></Card>
-        ) : !clients.length ? (
-          <Card><EmptyState icon="Briefcase01" title={E('clients.none').title} description={E('clients.none').description} action={{ label: E('clients.none').action, onClick: () => (shell ? shell.go('deals') : onGo?.('deals')) }} /></Card>
-        ) : !list.length ? (
-          <NoResults noun="clients" query={q} filters={[...(searching || seg === 'all' ? [] : [SEGS.find(c => c.id === seg)?.label]), ...(filter !== 'all' ? [(CLIENT_FILTERS.find(([id]) => id === filter) || [])[1]] : [])].filter(Boolean)} onClear={() => { setFilter('all'); setSeg('all'); setQ(''); }} />
-        ) : desktop ? (
-          <Table aria-label="Clients" columns={columns} rows={rows} onRowClick={(r) => pick(r._id)} rowActions={(r) => <Menu label={`Actions for ${r.lead.business}`} items={rowMenu(r.lead)} />} storageKey="vz_clients_cols" density="md" className="cl-table" />
-        ) : phone ? (
-          <Stagger className="cl-grid" cap={6}>{list.map(l => { const st = tileOf(l); return (
-            <HoldRow key={l._id} title={l.business} items={rowMenu(l)}>
-              <article className="cl-tile" data-row-id={l._id} data-tone={st.tone}>
-                <button type="button" className="v-stretch" onClick={() => pick(l._id)} aria-label={`Open ${l.business}`} aria-describedby={`cl-st-${l._id}`}>{`Open ${l.business}`}</button>
-                <LogoTile src={logoOf(l)} name={l.business} fill hint="Add a logo" />
-                <span className="cl-tile-name">{l.business}</span>
-                <span className="cl-tile-status" id={`cl-st-${l._id}`}><span className="cl-tile-dot" style={{ background: DOT[st.tone] }} aria-hidden="true" />{st.text}</span>
-              </article>
-            </HoldRow>); })}</Stagger>
-        ) : (
-          <Stagger className="cl-stack">{list.map(l => <HoldRow key={l._id} title={l.business} items={rowMenu(l)} enabled={!desktop}><ClientCard lead={l} projects={projects} onOpen={() => pick(l._id)} /></HoldRow>)}</Stagger>
-        )}
-        {loading ? null : <Row gap={2} justify="end"><Button variant="ghost" size="md" icon="RefreshCw01" onClick={() => { onRefresh?.(); onRefreshProjects?.(); }}>Refresh</Button></Row>}
-      </ScrollArea>
+      <div className="v-split">
+        <ScrollArea wide className="cl-page">
+          {/* One row: the count, the search, Cards or Table, Filter, Add client. On a phone New client is the + beside the tabs. */}
+          <div className="cl-head cl-bar">
+            {loading ? <SkeletonBlock width={64} height={20} /> : <p className="cl-count" role="status">{searching || box || filter !== 'all' ? matchLine(facts.length, facts.length === 1 ? 'client' : 'clients', shown.length) : `${facts.length} ${facts.length === 1 ? 'client' : 'clients'}`}</p>}
+            <ListSearch className="cl-search" placeholder={C.search} value={q} onChange={setQ} label={C.search} />
+            <div className="cl-head-end">
+              {phone ? <IconButton icon="FilterLines" label={filterLabel} variant="secondary" onClick={() => setFiltersOpen(true)} badge={nFilter || undefined} tooltip={false} className="v-lbar-filter" />
+                : <Button variant="secondary" icon="FilterLines" onClick={() => setFiltersOpen(true)} className="v-lbar-filter" aria-label={filterLabel}>{nFilter ? `Filter, ${nFilter}` : 'Filter'}</Button>}
+              {desktop && <SegmentedControl label={C.view} options={[{ id: 'cards', label: C.cards }, { id: 'table', label: C.table }]} value={view} onChange={setView} className="cl-view" />}
+              {!phone && <Button icon={Plus} onClick={() => setCreating(true)} className="cl-add">{C.add}</Button>}
+            </div>
+          </div>
+          {loading ? <FilterBar.Skeleton count={5} /> : facts.length > 0 && <FilterBar label={C.bar} items={boxes} value={searching ? null : box} onChange={(id) => { setQ(''); setBox(id); }} />}
+          {pending ? null : showSkel ? (
+            desktop && view === 'table' ? <Table.Skeleton rows={8} cols={6} selectable={false} /> : (
+              <div className="cl-list" aria-busy="true">
+                <div className="cl-sec"><SkeletonBlock width={170} height={24} /><div className="cl-cards cl-cards--month"><MonthlyCard.Skeleton phone={phone} />{!phone && <MonthlyCard.Skeleton />}</div></div>
+                <div className="cl-sec"><SkeletonBlock width={150} height={24} />
+                  {phone ? <div className="cl-grid">{[1, 2].map(i => <div key={i} className="cl-tile"><SkeletonBlock height="auto" radius="var(--v-radius-tile, 18px)" className="cl-tile-skel" /><SkeletonBlock width="70%" height={24} /><SkeletonBlock width="55%" height={20} /></div>)}</div>
+                    : <div className="cl-cards cl-cards--work"><WorkingCard.Skeleton /><WorkingCard.Skeleton /><WorkingCard.Skeleton /></div>}</div>
+                <div className="cl-sec"><SkeletonBlock width={140} height={24} /><div className="cl-rows"><QuietRow.Skeleton phone={phone} /><QuietRow.Skeleton phone={phone} /></div></div>
+              </div>
+            )
+          ) : error && !leads.length ? (
+            <Card><ErrorState title={COPY.error.leads.title} description={COPY.error.leads.description} onRetry={retry} retrying={retrying} /></Card>
+          ) : !facts.length ? (
+            <Card><EmptyState icon="Briefcase01" title={E('clients.none').title} description={E('clients.none').description} action={{ label: E('clients.none').action, onClick: () => (shell ? shell.go('deals') : onGo?.('deals')) }} /></Card>
+          ) : !shown.length && !searching && filter === 'all' ? (
+            <Card><EmptyState size="sm" icon="Briefcase01" title={C.boxEmpty[box]} action={{ label: C.clearBox, onClick: clear }} /></Card>
+          ) : !shown.length ? (
+            <NoResults noun="clients" query={q} filters={[...(searching || !box ? [] : [C.boxes[box]]), ...(filter !== 'all' ? [FILTERS.find(([id]) => id === filter)?.[1]] : [])].filter(Boolean)} onClear={clear} />
+          ) : desktop && view === 'table' ? (
+            <div className="cl-tablebox"><Table aria-label="Clients" columns={columns} columnChooser={false} rows={tableRows} onRowClick={(r) => look(r._id)} selected={new Set([lookId])} rowActions={(r) => <Menu label={`Actions for ${r.f.lead.business}`} items={rowMenu(r.f)} />} className="cl-table" /></div>
+          ) : (
+            <div className="cl-list">
+              {sections.monthly.length > 0 && <section className="cl-sec" data-sec="monthly" aria-labelledby="cl-sec-monthly"><Head id="monthly" n={sections.monthly.length} />
+                <Stagger className="cl-cards cl-cards--month" cap={4}>{sections.monthly.map(f => hold(f, <MonthlyCard {...rowProps(f)} />))}</Stagger></section>}
+              {sections.working.length > 0 && <section className="cl-sec" data-sec="working" aria-labelledby="cl-sec-working"><Head id="working" n={sections.working.length} />
+                {phone ? <Stagger className="cl-grid" cap={6}>{sections.working.map(f => hold(f, (
+                  <article className="cl-tile" data-row-id={f.id} data-tone={f.tile.tone}>
+                    <button type="button" className="v-stretch" onClick={() => look(f.id)} aria-label={`Open ${f.lead.business}`} aria-describedby={`cl-st-${f.id}`}>{`Open ${f.lead.business}`}</button>
+                    <LogoTile src={logoOf(f.lead)} name={f.lead.business} fill hint="Add a logo" />
+                    <span className="cl-tile-name">{f.lead.business}</span>
+                    <span className="cl-tile-status" id={`cl-st-${f.id}`}><span className="cl-tile-dot" style={{ background: DOT[f.tile.tone] }} aria-hidden="true" />{f.tile.text}</span>
+                  </article>
+                )))}</Stagger> : <Stagger className="cl-cards cl-cards--work" cap={6}>{sections.working.map(f => <WorkingCard {...rowProps(f)} />)}</Stagger>}</section>}
+              {sections.none.length > 0 && <section className="cl-sec" data-sec="none" aria-labelledby="cl-sec-none"><Head id="none" n={sections.none.length} />
+                <Stagger className="cl-rows" cap={6}>{sections.none.map(f => hold(f, <QuietRow {...rowProps(f)} phone={phone} onDraft={setDraft} onTalked={(x) => moves.talked(x.lead)} />))}</Stagger></section>}
+              {/* The test client's box (Part 7) is the last section, here. */}
+            </div>
+          )}
+          {loading ? null : <Row gap={2} justify="end"><Button variant="ghost" size="md" icon="RefreshCw01" onClick={() => { onRefresh?.(); onRefreshProjects?.(); }}>Refresh</Button></Row>}
+        </ScrollArea>
+        <QuickLook open={!!lookId && (loading || !!picked)} id={lookId} onClose={closeLook} label={picked ? C.look(picked.lead.business) : C.title}
+          footer={!picked ? <SkeletonBlock height={44} radius="var(--v-radius-md)" /> : <Button variant="secondary" full iconEnd="ArrowRight" onClick={() => openFull(picked.id)} className="cl-lk-full">{C.openFull}</Button>}>
+          {picked ? <ClientLook f={picked} moves={moves} onDraft={setDraft} onEmail={email} /> : <ClientLook.Skeleton />}
+        </QuickLook>
+      </div>
+      {draft && <DraftText lead={draft.lead} lastJob={draft.lastJob} onClose={() => setDraft(null)} />}
       {addSheet}
-      <FilterSheet open={filtersOpen} onClose={() => setFiltersOpen(false)} noun="clients" resultCount={list.length}
-        groups={[{ id: 'only', label: 'Only', single: true, base: 'all', options: CLIENT_FILTERS.map(([id, label]) => ({ id, label: id === 'all' ? 'Every client' : label, count: counts[id] })) }]}
+      <FilterSheet open={filtersOpen} onClose={() => setFiltersOpen(false)} noun="clients" resultCount={shown.length}
+        groups={[{ id: 'only', label: 'Only', single: true, base: 'all', options: FILTERS.map(([id, label]) => ({ id, label: id === 'all' ? 'Every client' : label, count: facts.filter(f => passes(f, id)).length })) }]}
         value={{ only: filter }} onChange={(_, id) => setFilter(id)} onClear={() => setFilter('all')} />
       <style>{clStyles}</style>
     </PageShell>
   );
 }
-
-const clStyles = `
-  /* The list page rules (.cl-shell, .cl-page, .cl-search, .cl-clear, .cl-stack, .cl-muted, .cl-cell-biz) ship in uiStyles (src/ui/lead.styles.js). */
-  .cl-cell-pay { font-variant-numeric: tabular-nums; white-space: nowrap; }
-  /* The phone's grid (Less Clutter): two columns of logo tiles, the name under each, one status line with a coloured dot. */
-  .cl-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--v-space-5) var(--v-space-3); }
-  .cl-grid > .v-stagger-item, .cl-grid > .v-swipe { min-width: 0; }
-  .cl-tile { position: relative; display: flex; flex-direction: column; gap: var(--v-space-1); min-width: 0; }
-  .cl-tile .v-logo-tile { margin-bottom: var(--v-space-1); }
-  .cl-tile > :not(.v-stretch) { pointer-events: none; } /* the tile's one control is its stretched button */
-  .cl-tile-skel { aspect-ratio: 4 / 3; width: 100%; }
-  .cl-tile-name { font-size: var(--v-text-tile, var(--v-text-md)); line-height: var(--v-lh-md); font-weight: var(--v-weight-semibold); color: var(--v-text); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-  .cl-tile-status { display: flex; align-items: center; gap: var(--v-space-2); font-size: var(--v-text-sm); line-height: var(--v-lh-sm); color: var(--v-text-2); min-width: 0; }
-  .cl-tile-dot { flex: 0 0 auto; width: 8px; height: 8px; border-radius: 50%; }
-  .cl-tile:has(.v-stretch:focus-visible) { outline: 2px solid var(--v-border-focus); outline-offset: 4px; border-radius: var(--v-radius-tile, 18px); }
-  /* The logo and the name on one line, centered on each other, so a row is as tall with a logo as with initials. */
-  .cl-table .cl-cell-biz { display: flex; align-items: center; gap: var(--v-space-3); max-width: calc(200px + var(--v-space-3)); }
-  .cl-table .v-td { max-width: 260px; }
-  .cl-table .v-td .v-pill { max-width: none; }
-  .cl-panel { padding: var(--v-space-3); }
-  .cl-panel-scroll { padding: 0; }
-  @media (min-width: 1024px) and (max-width: 1279px) { .cl-panel--rail { width: 232px; } }
-  /* min-height: 0 is not optional on a flex item that holds a scroller:
-     without it the item's automatic minimum size is its content, so it
-     grows to the full height of the detail and the ScrollArea inside it
-     has nothing left to scroll (the mobile scroll fix). */
-  .cl-main { display: flex; flex-direction: column; flex: 1; min-width: 0; min-height: 0; }
-  @media (max-width: 767px) { .aa-app.has-detail .aa-main.cl-main { display: flex; } }
-`;

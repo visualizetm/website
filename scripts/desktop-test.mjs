@@ -39,7 +39,9 @@ const measure = (known) => {
     /* The element that does the cutting: this one, or the nearest parent that hides what runs over. */
     let c = e; while (c && c !== main && getComputedStyle(c).overflowX === 'visible') c = c.parentElement;
     const range = document.createRange(); range.selectNodeContents(e); const text = range.getBoundingClientRect(); const lines = new Set([...range.getClientRects()].map(x => Math.round(x.top))).size;
-    const isCut = c && c !== main && (c.scrollWidth > c.clientWidth + 1 || c.scrollHeight > c.clientHeight + 2) && (text.right > c.getBoundingClientRect().right + 1 || text.bottom > c.getBoundingClientRect().bottom + 2 || e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 2);
+    /* A name under the fold of the page's own scroller is not cut: it is scrolled to. What cuts sideways still counts there. */
+    const scrolls = c && c !== e && /auto|scroll/.test(getComputedStyle(c).overflowY);
+    const isCut = c && c !== main && (c.scrollWidth > c.clientWidth + 1 || c.scrollHeight > c.clientHeight + 2) && (text.right > c.getBoundingClientRect().right + 1 || (!scrolls && text.bottom > c.getBoundingClientRect().bottom + 2) || e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 2);
     if (!isCut) continue;
     const row = e.closest('tr, li, article, [role="row"], [role="listitem"], .v-card, .v-list-row') || e.parentElement; const rb = row.getBoundingClientRect(); const nb = (c.contains(row) ? e : c).getBoundingClientRect();
     const next = [...row.querySelectorAll('*')].filter(x => !x.contains(e) && !e.contains(x) && seen(x) && x.children.length === 0).map(x => x.getBoundingClientRect()).filter(b => b.left >= nb.right - 1 && b.top < nb.bottom && b.bottom > nb.top).map(b => b.left);

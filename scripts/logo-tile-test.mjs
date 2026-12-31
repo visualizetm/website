@@ -4,7 +4,7 @@
  * edges, a mark on its own #121212, a wide wordmark, a tall mark, an SVG (its only link is brand.logoLink), one that fails, and
  * none. Cloudinary is answered here: a trimmed link gets the file without its empty space, the plain one gets it whole, and one
  * trimmed link fails, so its original is used.
- *   the grid (320, 390, 430) and the table (1280)
+ *   the grid (320, 390, 430) and the Table view (1280)
  *     one tile        the same width, height, ground, border and radius for all nine, with a logo or without
  *     whole           every logo sits inside its tile, centered, with space on all four sides, at its own proportions
  *     one weight      every logo covers the same area, within 10%, unless it stops at a cap (76% wide, 66% high)
@@ -45,6 +45,8 @@ const LEADS = FILES.map((f, i) => ({
   showcase: { featured: { logoStrip: true, order: i }, ...(f.file && !f.onlyLink ? { logoUrl: `${CLOUD}v1/${f.file}` } : {}) },
   brand: f.onlyLink ? { logoLink: `${CLOUD}v1/${f.file}` } : {},
 }));
+/* A job open for each, so on a phone all nine are the logo grid (Working on now is the grid; a client with no job is a row). */
+const PROJECTS = LEADS.map((l, i) => ({ _id: `LTP${i}`, leadId: l._id, name: 'A job', kind: 'web', stage: 'design', stages: ['kickoff', 'design', 'revisions', 'build', 'delivery', 'delivered'], invoices: [], archived: false, createdAt: l.createdAt, updatedAt: l.updatedAt }));
 const svg = (f, [x, y, w, h]) => `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="${x} ${y} ${w} ${h}">${f.art}</svg>`;
 
 const browser = await chromium.launch({ executablePath: EXE, args: ['--no-sandbox'] });
@@ -53,8 +55,9 @@ async function fresh(w, theme = 'dark') {
   const ctx = await browser.newContext({ viewport: { width: w, height: phone ? 844 : 900 }, deviceScaleFactor: phone ? 2 : 1, hasTouch: phone, serviceWorkers: 'block' });
   await ctx.addInitScript(clockInit);
   const page = await ctx.newPage();
-  await page.addInitScript((t) => { try { localStorage.setItem('vz_theme', t); localStorage.setItem('vz_boot', '1'); } catch { /* private mode */ } }, theme);
+  await page.addInitScript((t) => { try { localStorage.setItem('vz_theme', t); localStorage.setItem('vz_boot', '1'); localStorage.setItem('vz_clients_view', '"table"'); } catch { /* private mode */ } }, theme);
   await mockRoutes(page, { session: true });
+  await page.route('**/api/admin/projects**', r => (r.request().method() === 'GET' ? r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: PROJECTS }) }) : r.fallback()));
   await page.route('**/api/admin/call-leads**', r => (r.request().method() === 'GET' ? r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: LEADS }) }) : r.fallback()));
   const asked = []; const gate = { open: null }; gate.wait = new Promise(res => { gate.open = res; });
   await page.route('https://res.cloudinary.com/**', async (r) => {
@@ -130,7 +133,8 @@ for (const w of [320, 390, 430, 1280]) {
 /* The other places a logo is drawn. */
 for (const w of [390, 1280]) {
   for (const [what, path, within, least] of [
-    ['Home, Recent', '/', '[data-card="recent"]', 4], ['the record, a wide wordmark', '/clients/LT4', '.dt', 3], ['the record, a mark on its own dark', '/clients/LT3', '.dt', 3], ['Landing, the logo strip', '/landing', '.sh-content', 9],
+    /* On a computer the record's header has the one large logo and the card under it is the links alone, so two tiles there, three on a phone. */
+    ['Home, Recent', '/', '[data-card="recent"]', 4], ['the record, a wide wordmark', '/clients/LT4', '.dt', w < 1024 ? 3 : 2], ['the record, a mark on its own dark', '/clients/LT3', '.dt', w < 1024 ? 3 : 2], ['Landing, the logo strip', '/landing', '.sh-content', 9],
   ]) {
     const { ctx, page, gate } = await fresh(w); gate.open();
     await go(page, path); await page.waitForTimeout(1200); await settle(page); await page.waitForTimeout(300);
