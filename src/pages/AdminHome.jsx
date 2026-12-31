@@ -130,7 +130,6 @@ export default function AdminHome({ leads = [], projects = [], sets = [], loadin
 }
 
 const hmStyles = `
-  .hm-page { --v-content-w-wide: 1160px; }
   /* A computer: Next up wide on the left, the small cards on the right; the line, Recent and the list span both. */
   @media (min-width: 1024px) {
     .hm-page .lay-content, .hm-page.lay-scroll > .lay-content { display: grid; grid-template-columns: minmax(0, 1fr) 320px; column-gap: var(--v-space-6); row-gap: var(--v-space-5); align-items: start; }

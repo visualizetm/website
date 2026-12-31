@@ -135,7 +135,9 @@ const baseTokens = `
     --v-inset-top: env(safe-area-inset-top, 0px);
     --v-inset-bottom: env(safe-area-inset-bottom, 0px);
     --v-content-w: 760px;                         /* detail / list content */
-    --v-content-w-wide: 900px;                    /* dashboard-style pages */
+    --v-content-w-wide: 900px;                    /* list, board and dashboard pages; 1400px on a computer, below */
+    --v-content-w-form: 900px;                    /* a wide form or a reading view: the same at every width */
+    --v-quick-w: 384px;                           /* the quick look beside a list (src/ui/QuickLook.jsx) */
     --v-panel-w: 280px;                           /* desktop contextual panel (UI simplification, part A: 280 beside the record) */
 
     /* ── Prompt-1 era names kept as aliases to --v- (existing screens only) ── */
@@ -155,6 +157,9 @@ const baseTokens = `
     overflow-x: clip;
     font-family: var(--v-font-body);
   }
+  /* The desktop job: at 1024px and up a list, a board or a dashboard fills the main column up to 1400px. This is the one place that
+     says so: a page passes wide to ScrollArea and never sets a width of its own. A form or a reading view passes wide="form". */
+  @media (min-width: 1024px) { .lay-root { --v-content-w-wide: 1400px; } }
   /* The CRM's type (Less Clutter): Inter for titles in sentence case and the 30/17/15/13 scale (body 17, details 15, labels 13, titles 30;
      nothing under 13 but a tab label, --v-text-tab). Scoped to the CRM and the Call Room (data-v-type='crm' on <html>, for sheets and
      other portals, and on their own roots), so the client app, the planner and the portal keep the compact scale they were built on

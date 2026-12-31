@@ -299,7 +299,7 @@ export default function AdminCompose({ lead, projects = [], sets = [], loading =
 
   return (
     <PageShell className="cp aa-main aa-main--wide">
-      <ScrollArea wide className="cp-scroll">
+      <ScrollArea wide="form" className="cp-scroll">
         {body}
         <style>{cpStyles + emailEditorStyles + emailPreviewStyles}</style>
       </ScrollArea>

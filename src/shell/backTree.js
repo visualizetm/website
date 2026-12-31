@@ -6,6 +6,7 @@
  *   Home > a section list (Invoices, Quotes, Docs, Stickies, Settings and the rest) > its record or editor; Today > Calendar; Home > Analytics, Notifications, Search
  *   Home > Quotes > a quote (/quotes/:id; the old /leads/:id/quote redirects there, quoteRedirect)
  *   Calls > Queue > Room; Summary backs to Calls
+ *   any list > its quick look (?look=<id>, the row open beside the list); a record opened from the quick look backs to it
  *   Settings > Design system, Recently Deleted, an emails or notifications tab
  *
  * A screen reached from inside the app carries an origin (nav-history.js) and Back pops the history entry. A
@@ -37,6 +38,12 @@ const norm = (rel) => { let p = String(rel || '/'); if (!p.startsWith('/')) p = 
 const enc = (s) => encodeURIComponent(String(s));
 const params = (search) => new URLSearchParams(String(search || '').replace(/^\?/, ''));
 
+/* The quick look (the desktop job): ?look=<id> on a list's own path is the row open beside it, one level over the list. */
+const searchOf = (q) => { const s = q.toString(); return s ? `?${s}` : ''; };
+export const lookOf = (search) => params(search).get('look') || '';
+export const withLook = (search, id) => { const q = params(search); q.set('look', String(id)); return searchOf(q); };
+export const withoutLook = (search) => { const q = params(search); q.delete('look'); return searchOf(q); };
+
 const oneOf = (rel, list) => { const p = norm(rel); if (p === '/') return list.includes(''); const segs = p.split('/').filter(Boolean); return segs.length === 1 && list.includes(segs[0]); };
 /** A list screen that keeps the tab bar: a tab root or a section. */
 export const isRoot = (rel) => oneOf(rel, ROOTS);
@@ -59,6 +66,8 @@ export const rootPathOf = (section) => (HUB_SECTIONS.includes(section) ? `/calls
 export function parentOf(rel, search = '') {
   const p = norm(rel);
   const q = params(search);
+  // A quick look is one level over its list, tab root or not.
+  if (q.get('look')) return `${p}${withoutLook(search)}`;
   if (p === '/') return null;
   if (isTabRoot(p)) return null;
   // The calendar sits behind Today (its top bar opens it); every other section's row is on Home.

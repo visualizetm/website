@@ -885,7 +885,7 @@ const ccStyles = `
   .cc-page--embedded { height: 100%; }
   .cc-shell { flex: 1; min-height: 0; }
   .cc-builder { --v-stack-gap: var(--v-space-5); }
-  .cc-builder .lay-content { max-width: var(--v-content-w-wide); }
+  .cc-builder .lay-content { max-width: var(--v-content-w-form); }
   .cc-kicker { margin: 0; font-size: var(--v-text-xs); line-height: var(--v-lh-xs); letter-spacing: var(--v-ls-xs); text-transform: uppercase; font-weight: var(--v-weight-bold); color: var(--v-red-highlight); }
   .cc-title { margin: 0; font-family: var(--v-font-display); font-size: var(--v-display-md); line-height: var(--v-lh-display-md); letter-spacing: var(--v-ls-display-md); text-transform: var(--v-title-case, uppercase); font-weight: var(--v-weight-bold); }
   @media (max-width: 767px) { .cc-title { font-size: var(--v-display-sm); line-height: var(--v-lh-display-sm); } }

@@ -2,7 +2,8 @@
  * ScrollArea: the only sanctioned scroll container. Gutter padding that
  * respects the notch, overflow-x clipped, content centered in .lay-content.
  * @param {object} props
- * @param {boolean} [props.wide] use the wide content width (dashboards)
+ * @param {boolean|'form'} [props.wide] true: a list, a board or a dashboard, the full main column up to 1400px on a computer.
+ *   'form': a wide form or a reading view, which keeps its 900px at every width.
  * @param {boolean} [props.bare] skip the centered .lay-content wrapper
  * @param {string} [props.className]
  * @param {string} [props.contentClassName]
@@ -11,7 +12,7 @@ export default function ScrollArea({ className = '', contentClassName = '', wide
   return (
     <div className={`lay-scroll ${className}`.trim()} {...rest}>
       {bare ? children : (
-        <div className={`lay-content${wide ? ' lay-content--wide' : ''} ${contentClassName}`.trim()}>
+        <div className={`lay-content${wide === 'form' ? ' lay-content--form' : wide ? ' lay-content--wide' : ''} ${contentClassName}`.trim()}>
           {children}
         </div>
       )}
@@ -37,6 +38,7 @@ export const scrollAreaStyles = `
     display: flex; flex-direction: column; gap: var(--v-stack-gap, var(--v-space-5));
   }
   .lay-content--wide { max-width: var(--v-content-w-wide); }
+  .lay-content--form { max-width: var(--v-content-w-form); }
   /* While a region is only skeleton (aria-busy) there is nothing to scroll to; the scroller waits (Prompt 15). */
   .lay-scroll[aria-busy='true'], .lay-scroll:has(> [aria-busy='true']:only-child), .lay-scroll:has(> .lay-content > [aria-busy='true']:only-child) { overflow-y: hidden; }
   @media (prefers-reduced-motion: reduce) { .lay-scroll { scroll-behavior: auto; } }

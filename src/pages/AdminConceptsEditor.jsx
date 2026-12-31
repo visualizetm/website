@@ -407,7 +407,7 @@ export default function AdminConceptsEditor({
   if (!lead) {
     return (
       <PageShell className="aa-main aa-main--wide">
-        <ScrollArea wide>
+        <ScrollArea wide="form">
           {loading
             ? <Section title="Concepts" description=" " loading><Stack gap={3}>{[1, 2, 3].map(i => <Card key={i}><SkeletonText lines={3} /></Card>)}</Stack></Section>
             : <EmptyState icon="LayersThree01" title="Record not found" description="That record is not in the list any more." action={<Button onClick={onBack}>Back</Button>} />}
@@ -611,7 +611,7 @@ export default function AdminConceptsEditor({
 
   return (
     <PageShell className="aa-main aa-main--wide pl-page sb-host">
-      <ScrollArea wide className="pl-scroll">
+      <ScrollArea wide="form" className="pl-scroll">
         <div className="pl-topbar">
           <Row gap={2} align="center" justify="between" wrap>
             <Row gap={2} align="center" wrap style={{ minWidth: 0 }}>

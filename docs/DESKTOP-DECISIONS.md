@@ -34,3 +34,12 @@ Every call made without asking, newest last. The job is docs/DESKTOP-PROMPT.md, 
 22. A client on Site + Social or Site, Social + Ads can ask for a site change from their app, the same as Site Care, because both include it.
 23. With no amount yet the client's Money page says nothing about a plan. It used to fall back to the list price, which would have told them a price Rob never set.
 24. Turning monthly on writes the plan on the client only. It makes no project and no invoice line; the bill day shows on the Calendar. The record's Start a retainer still makes the project with its lines, as before.
+
+## The shared base
+
+25. The width is one rule in tokens.js: from 1024px up `--v-content-w-wide` is 1400px. The four pages that set a width of their own (Home, Today, Calendar, Leads) lost it. Wide forms and reading views (a doc, compose, the form, quote, showcase, concepts and portal builders, the landing page, settings, the start of a call) say `wide="form"` and keep 900px.
+26. The sidebar's order is its own field in nav.js (`side`), read by the sidebar alone. The phone's Home list keeps its groups, with Billy's day moved to the last row of Studio, the last group above Settings.
+27. The quick look is an entry in the browser's history with the row in the address (`?look=`), so Back and Escape are the same Back as everywhere, and a reload keeps it. Picking another row replaces the entry, so Back never walks through every client that was looked at.
+28. Beside the list from 1280px, a drawer from 768 to 1279. The prompt names 1024 to 1279; a tablet held upright gets the same drawer instead of a full sheet.
+29. "The picked one beside it" on Docs, Drafts, Print orders, Reviews and Triage is the same kit piece as a pane: from 1024px it takes the room the list leaves, and under 1024 those pages keep the layout they have.
+30. `place` is `{ x, y, folded }` with 1 and 1 as the bottom right corner. Anything that is not a number from 0 to 1 is the corner, and a note that never moved has no place at all.

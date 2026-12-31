@@ -408,8 +408,7 @@ export default function AdminTasksHome({ leads, projects = [], sets = [], loadin
 }
 
 const dbStyles = `
-  .db-page { --v-stack-gap: var(--v-space-5); --v-content-w-wide: 1160px; }
-  .db-page .lay-content--wide { max-width: var(--v-content-w-wide); }
+  .db-page { --v-stack-gap: var(--v-space-5); }
   /* The queue keeps its own width: the shared panel token narrowed to 280 for the record's list panels (UI simplification, part A), and a queue row needs the room for its two controls. */
   .db-panel { gap: var(--v-space-3); }
   @media (min-width: 768px) { .aa-panel.db-panel { width: 380px; } }

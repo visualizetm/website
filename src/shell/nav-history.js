@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { captureSnapshot } from './snaps';
-import { isRoot, backTarget, recordOf, recordPathOf, RECORD_SECTIONS } from './backTree';
+import { isRoot, backTarget, recordOf, recordPathOf, RECORD_SECTIONS, lookOf, withLook, withoutLook } from './backTree';
 
 /* One navigation model for the admin (Back, done once).
  *
@@ -108,6 +108,7 @@ export function useNavHistory() {
   useEffect(() => {
     const from = prev.current; prev.current = location;
     if (!from || from.key === location.key) return;
+    if (from.state?.look && lookOf(from.search)) return; // a quick look closed: the list never left, so it stays where it was scrolled
     const fromIdx = from.state?.idx || 0; const toIdx = location.state?.idx || 0;
     const o = from.state?.origin;
     /* Back: the entry we leave sits deeper than the one we land on, and it points at the screen that comes back. */
@@ -140,14 +141,35 @@ export function useOpenEntry(section) {
 }
 export function useCreateEntry(section) { const { state } = useLocation(); const o = state?.create; return o && o.section === section ? o : null; }
 export function usePresetEntry(section) { const { state } = useLocation(); const o = state?.preset; return o && o.section === section ? o : null; }
-/** Back for the current entry: null at a section root with nothing open, else { back, deep, parent } (deep: no origin, Back goes one level up the tree, to parent). */
+/* The quick look (the desktop job): the row that is open beside its list, held in the URL as ?look=<id>. It is one level over the list,
+   so Back, the browser's Back and Escape close it before anything else, and a reload keeps it. Opening one pushes an entry; picking
+   another row while it is open replaces that entry, so Back never walks through every row that was looked at. */
+const closeLook = (navigate, cur) => { if (cur.state?.look) navigate(-1); else navigate(`${cur.pathname}${withoutLook(cur.search)}`, { replace: true, state: cur.state || null }); };
+/** { id, look(id), close() }: id is '' with nothing open. */
+export function useLook() {
+  const location = useLocation(); const navigate = useNavigate();
+  const loc = useRef(location); loc.current = location;
+  const id = lookOf(location.search);
+  const look = useCallback((next) => {
+    const cur = loc.current; const open = !!lookOf(cur.search); const idx = cur.state?.idx || 0;
+    if (open && lookOf(cur.search) === String(next)) return;
+    if (!open) captureSnapshot(idx);
+    const { open: _open, create: _create, preset: _preset, ...keep } = cur.state || {};
+    navigate(`${cur.pathname}${withLook(cur.search, next)}`, { replace: open, state: open ? cur.state : { ...keep, look: 1, idx: idx + 1 } });
+  }, [navigate]);
+  const close = useCallback(() => { if (lookOf(loc.current.search)) closeLook(navigate, loc.current); }, [navigate]);
+  return { id, look, close };
+}
+/** Back for the current entry: null at a section root with nothing open, else { back, deep, parent, arrow } (deep: no origin, Back goes one level up the tree, to parent; arrow false: only a quick look is over a root, so the top bar shows no Back while Escape and the edge swipe still close it). */
 export function useBack() {
   const location = useLocation(); const navigate = useNavigate();
+  const loc = useRef(location); loc.current = location;
   const origin = location.state?.origin || null;
-  const parent = backTarget(relOf(location.pathname), location.search, location.state);
-  const back = useCallback(() => { if (origin) navigate(-1); else if (parent) navigate(`${BASE}${parent}`, { replace: true }); }, [origin, navigate, parent]);
-  if (!origin && !parent) return null;
-  return { back, deep: !origin, origin, parent };
+  const look = !!lookOf(location.search);
+  const parent = backTarget(relOf(location.pathname), withoutLook(location.search), location.state);
+  const back = useCallback(() => { if (look) closeLook(navigate, loc.current); else if (origin) navigate(-1); else if (parent) navigate(`${BASE}${parent}`, { replace: true }); }, [look, origin, navigate, parent]);
+  if (!origin && !parent && !look) return null;
+  return { back, deep: !origin, origin, parent, arrow: !!(origin || parent) };
 }
 /** A screen's own record or mode: selId from the entry, open() pushes, close() goes back. */
 export function useSelection(section) {

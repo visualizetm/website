@@ -9,7 +9,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 /* BACK_ROOT names a copy of the repository with one guard cut out (scripts/back-guard-proof.mjs); the tree and the nav come from there. */
 const ROOT = process.env.BACK_ROOT ? path.resolve(process.env.BACK_ROOT) : path.resolve(new URL('..', import.meta.url).pathname);
-const { parentOf, backTarget, isRoot, isTabRoot, quoteRedirect, callsModeOf, callsPathOf, rootPathOf, roomParentOf, isRoomRoot, roomChromeOf, roomTabOf, portalParentOf, isPortalRoot, portalChromeOf, portalTabOf, formsRedirect } = await import(pathToFileURL(path.join(ROOT, 'src/shell/backTree.js')).href);
+const { parentOf, backTarget, isRoot, isTabRoot, quoteRedirect, callsModeOf, callsPathOf, rootPathOf, roomParentOf, isRoomRoot, roomChromeOf, roomTabOf, portalParentOf, isPortalRoot, portalChromeOf, portalTabOf, formsRedirect, lookOf, withLook, withoutLook } = await import(pathToFileURL(path.join(ROOT, 'src/shell/backTree.js')).href);
 const { matchPortal, PORTAL_SUBPATHS } = await import(pathToFileURL(path.join(ROOT, 'src/clientapp/portal/routes.js')).href);
 const { NAV, TAB_NAV, HOME_GROUPS, navForPath, navById, tabOf } = await import(pathToFileURL(path.join(ROOT, 'src/shell/nav.js')).href);
 
@@ -41,8 +41,14 @@ for (const n of NAV) {
 eq(['calls', 'triage', 'leads', 'lists', 'deals'].map(tabOf).join(), 'calls,calls,calls,calls,calls', 'the Pipeline tab is lit for the hub, its three sections and Deals');
 eq(['tasks', 'calendar'].map(tabOf).join(), 'tasks,tasks', 'Today is lit for the queue and the calendar');
 eq(['dashboard', 'analytics', 'invoices', 'quotes', 'docs', 'settings', 'orders', 'stickies'].map(tabOf).join(), 'dashboard,dashboard,dashboard,dashboard,dashboard,dashboard,dashboard,dashboard', 'Home is lit for itself and every list it holds');
-eq(HOME_GROUPS.map(g => `${g.label}:${g.items.map(n => n.id).join(' ')}`).join(' | '), 'Pipeline:analytics deals calendar stickies teamday | Clients:projects invoices quotes planner docs requests drafts | Studio:concepts orders reviews submissions landing | :settings', 'Home lists everything that is not a tab, grouped');
+eq(HOME_GROUPS.map(g => `${g.label}:${g.items.map(n => n.id).join(' ')}`).join(' | '), 'Pipeline:analytics deals calendar stickies | Clients:projects invoices quotes planner docs requests drafts | Studio:concepts orders reviews submissions landing teamday | :settings', 'Home lists everything that is not a tab, grouped');
 ok(HOME_GROUPS.flatMap(g => g.items).every(n => !n.tab), 'nothing a tab already holds is listed twice on Home');
+/* The quick look (the desktop job): ?look=<id> on a list is one level over it, a tab root included; the other parts of the search stay. */
+eq(parentOf('/clients', '?look=A1'), '/clients', 'a quick look backs to its list, on a tab root too');
+eq(parentOf('/clients', '?filter=active&look=A1'), '/clients?filter=active', 'closing a quick look keeps the list as it was filtered');
+eq(backTarget('/invoices', '?look=A1', null), '/invoices', 'a quick look opened cold backs to its list, not past it');
+eq(parentOf('/clients', '?filter=active'), null, 'with nothing open the list is a tab root again');
+eq(`${lookOf('?filter=active&look=A%201')}|${withLook('?filter=active', 'A 1')}|${withoutLook('?look=A1')}`, 'A 1|?filter=active&look=A+1|', 'the quick look is read, written and taken off the search');
 eq(rootPathOf('leads'), '/calls?section=leads', 'Leads lives in the Calls hub');
 eq(rootPathOf('lists'), '/calls?section=lists', 'Lists lives in the Calls hub');
 eq(rootPathOf('triage'), '/calls?section=triage', 'Triage lives in the Calls hub');

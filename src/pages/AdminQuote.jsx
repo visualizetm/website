@@ -376,7 +376,7 @@ export default function AdminQuote({ quoteId = '', quotesApi, leads = [], projec
 
   const shell_ = (inner) => (
     <PageShell className="aa-main aa-main--wide qb-page sb-host">
-      <ScrollArea wide className="qb-scroll">{inner}</ScrollArea>
+      <ScrollArea wide="form" className="qb-scroll">{inner}</ScrollArea>
       {draft && <SaveChip status={status} />}
       {confirmEl}
       <style>{saveBarStyles}{qbStyles}</style>

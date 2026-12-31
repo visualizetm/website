@@ -447,7 +447,7 @@ export default function AdminFormBuilder({ formId = '', templateId = '', lead = 
 
   const page = (inner) => (
     <PageShell className="aa-main aa-main--wide fb-page sb-host">
-      <ScrollArea wide className="fb-scroll"><div data-forms="builder" className="fb-root">{inner}</div></ScrollArea>
+      <ScrollArea wide="form" className="fb-scroll"><div data-forms="builder" className="fb-root">{inner}</div></ScrollArea>
       {ready && <SaveChip status={status} />}
       {confirmEl}
       <Sheet open={moveOpen} onClose={() => setMoveOpen(false)} title="Move to another business" description="Only a form that has not gone out moves. It keeps its questions.">

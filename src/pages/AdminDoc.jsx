@@ -284,7 +284,7 @@ export default function AdminDoc({ docId, leads, projects, sets, leadsLoading, d
 
   return (
     <PageShell className="aa-main aa-main--wide dd-page">
-      <ScrollArea wide className="dd-scroll">
+      <ScrollArea wide="form" className="dd-scroll">
         {!phone && (
           <div className="dd-topbar">
             <span className="dd-topspace" />

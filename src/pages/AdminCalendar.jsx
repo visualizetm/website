@@ -390,8 +390,7 @@ export default function AdminCalendar({ leads, loading, error, onRetry, onPatch,
 
 const calStyles = `
   .cal-shell.aa-main { display: flex; flex-direction: column; }
-  .cal-page { --v-stack-gap: var(--v-space-4); --v-content-w-wide: 1400px; }
-  .cal-page .lay-content--wide { max-width: var(--v-content-w-wide); }
+  .cal-page { --v-stack-gap: var(--v-space-4); }
   .cal-page .v-section-title { font-family: var(--v-font-display); font-size: var(--v-text-2xl); line-height: var(--v-lh-2xl); letter-spacing: var(--v-ls-2xl); color: var(--v-text); }
   .cal-hint { font-size: var(--v-text-sm); color: var(--v-text-3); }
   .cal-strip { display: grid; grid-template-columns: repeat(7, minmax(var(--v-tap), 1fr)); gap: var(--v-space-1); overflow-x: auto; scrollbar-width: none; }

@@ -212,7 +212,7 @@ A client's app follows the phone's own text size setting. What they read or tap 
 - `--v-gutter` `clamp(16px, 3vw, 24px)`; `--v-gutter-l/-r` = gutter floored by
   the side safe-area insets; `--v-inset-top/-bottom` = raw `env(safe-area-inset-*)`;
   `--v-tabbar-h` 58px; `--v-safe-bottom` = tab bar + `env(safe-area-inset-bottom)`.
-- `--v-content-w` 760, `--v-content-w-wide` 900, `--v-panel-w` 324 (Prompt 3).
+- `--v-content-w` 760, `--v-content-w-wide` 900 and 1400 from 1024px up (the desktop job: a list, a board or a dashboard fills the main column; one rule in tokens.js, never a page's own), `--v-content-w-form` 900 at every width (`ScrollArea wide="form"`: wide forms and reading views), `--v-quick-w` 384 (the quick look), `--v-panel-w` 280 (Prompt 3).
 - `--v-radius-sm` 6, `-md` 10, `-lg` 16, `-xl` 22, `-pill` 999.
 - `--v-tap` 44, `--v-tap-lg` 56, `--v-control-h` 44; `--v-icon-sm/md/lg`
   14/18/24; `--v-sidebar-w` 248 (the Home list on a computer, Less Clutter), `--v-sidebar-rail-w` 68.

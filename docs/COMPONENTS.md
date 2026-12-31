@@ -281,6 +281,22 @@ Use when: two to four views of the same data (Kanban / Table, Week / Day).
 The one row of controls above a list: `<ListBar segments={[{ id, label, count }]} value onChange filter={{ count, onOpen }} />`. A full width SegmentedControl of at most three views of the list, each with its count, and, when the list has more to narrow by, one Filter button that opens the list's FilterSheet. On a phone the button is the icon with the number of filters on as a badge (its label says "Filter, 2 on"); on a computer it reads "Filter, 2". `ListBar.Skeleton` (with `filter` when the list has one) holds its place while the list loads.
 States: a view chosen; no view chosen (a search looks across the views, so the segment shows none and its first option keeps the Tab stop); filters on; no Filter button. Replaces every chip wall. Used by: Quotes, Invoices, Drafts, Projects, Concepts, Print orders, Reviews, Submissions, Docs, Clients.
 
+### FilterBar (the desktop job)
+
+The bar of totals above a list where every total is a filter: `<FilterBar label="Clients by where they stand" items={[{ id, label, value, note, tone }]} value={id | null} onChange={(id | null) => ...} />`. Two to five boxes, each one button with a thin colour along its top (`--v-status-<tone>-solid`), its name, its number and one short line. A tap keeps only what that box counts, a tap on the one that is on clears it. It takes the place of the page's ListBar segment, never sits beside one; the older filters stay behind one Filter button. On a computer the boxes share a row, on a phone they sit two across and an odd last one takes the row.
+States: none on; one on (outlined, a check, `aria-pressed`, so the colour is never the only sign); a note missing (its line keeps its place); loading (`FilterBar.Skeleton`, `count`). Used by: Clients, Invoices, Quotes.
+
+### StageBar (the desktop job)
+
+Where a job stands: `<StageBar n={4} of={5} text="Build, step 4 of 5" tone="progress" />`, a bar cut into its steps (done, now, to come) with the words under it. `jobOf(lead, projects)` (src/lib/clientStanding.js) gives the three. `quiet` draws the bar alone, named for a screen reader, where the row already says the words.
+States: a step, the last step, loading (`StageBar.Skeleton`). Used by: Clients, the quick look, Home's Jobs moving, Projects.
+
+### QuickLook (the desktop job)
+
+The picked row beside its list: `<div className="v-split"><ScrollArea wide>the list</ScrollArea><QuickLook open={!!id} id={id} onClose={close} label="Quick look: Sharpless Tree">...</QuickLook></div>`, with `const { id, look, close } = useLook()` from `src/shell/nav-history.js`, which holds the row in the URL (`?look=<id>`): Back, the browser's Back and Escape close it first, picking another row replaces it, a reload keeps it, and the top bar shows no extra Back for it. The list makes room, it is never covered.
+The quick look is `--v-quick-w` (384px) beside the list from 1280px, a drawer from 768 to 1279 and a bottom sheet on a phone. `pane` is the working half of a list and detail page: beside the list from 1024px, taking the room the list leaves (`--v-pane-list`, 400px unless the page sets it), and nothing at all under 1024, where those pages keep their phone layout.
+States: closed, open, loading (`loading`, or `QuickLook.Skeleton`), switching rows (it starts at the top again), with a pinned `footer`. The quick look takes the focus when it opens and gives it back to the row; the pane never moves the focus. Reduce motion shows it in place. Used by: Clients; the pane by Triage, Docs, Drafts, Print orders, Reviews.
+
 ### Tabs
 `tabs [{id,label,count,icon,pulse}]`, `value`, `onChange`, `label`. One
 underline slides between tabs (`--v-dur-base`), scrolls sideways on narrow

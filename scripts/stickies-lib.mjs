@@ -142,6 +142,14 @@ export async function runStickies(apiSrc = path.join(repoRoot, 'api')) {
       check('color-enum', 'color-enum', 'a colour outside the five is yellow (POST and PATCH), and each of the five is kept', c1 === 'yellow' && c2 === 'yellow' && okColors.every(Boolean) && S(id).color === 'yellow');
       r = await st('POST', { text: 'p', pinned: 'yes' });
       check('pinned-bool', null, 'pinned is true only for true', S(r._json?.item?._id)?.pinned === false);
+      const places = [];
+      for (const v of [{ x: 0.25, y: 0.5, folded: true, z: 9, leadId: LEAD }, { x: 0, y: 1 }, { x: 1.2, y: 0.5 }, { x: '0.5', y: 0.5, folded: 'yes' }, { x: { $gt: 0 }, y: 0.5 }, { x: null, y: null, folded: true }, 'corner', null]) { const x = await st('POST', { text: 'p', place: v }); places.push(JSON.stringify(S(x._json?.item?._id)?.place)); }
+      const corner = '{"x":1,"y":1,"folded":false}';
+      check('place', 'place', `place keeps x and y from 0 to 1 and folded, nothing else, and anything it cannot read is the corner (${places.join(' ')})`, places.join('|') === ['{"x":0.25,"y":0.5,"folded":true}', '{"x":0,"y":1,"folded":false}', corner, corner, corner, '{"x":1,"y":1,"folded":true}', corner, corner].join('|'));
+      const pl = await st('POST', { text: 'no place' }); const plId = String(pl._json?.item?._id);
+      check('place-unset', null, 'a note made without a place carries none (older notes look the same)', !('place' in (S(plId) || { place: 1 })));
+      const pp = await st('PATCH', { id: plId, set: { place: { x: 0.123456, y: 0.9, folded: false } } });
+      check('place-patch', 'place', 'a PATCH writes place alone', pp._status === 200 && JSON.stringify(S(plId).place) === '{"x":0.1235,"y":0.9,"folded":false}' && S(plId).text === 'no place' && Object.keys(pp._json.set).sort().join() === 'place,updatedAt');
       r = await st('PATCH', { id: { $ne: '' }, set: { text: 'all of them' } });
       const r2 = await st('PATCH', { id: 'nope', set: { text: 'x' } });
       const r3 = await st('DELETE', { id: { $ne: '' } });

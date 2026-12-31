@@ -362,7 +362,7 @@ export default function AdminLanding({ leads = [], projects = [], loading, error
 
   return (
     <PageShell className="aa-main aa-main--wide ld-shell">
-      <ScrollArea wide className="ld-page">
+      <ScrollArea wide="form" className="ld-page">
         {/* No Section `loading` skeleton here: its injected placeholder line
             sits at a different position than a plain description paragraph,
             which shifts every row below it out of alignment with the real

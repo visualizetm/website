@@ -805,7 +805,7 @@ export default function AdminShowcase({ lead, leads = [], loading = false, error
   if (!lead) {
     return (
       <PageShell className="aa-main aa-main--wide">
-        <ScrollArea wide>
+        <ScrollArea wide="form">
           {error && !loading
             ? <Card><ErrorState title={COPY.error.leads.title} description={COPY.error.leads.description} onRetry={retry} retrying={retrying} /></Card>
             : loading
@@ -843,7 +843,7 @@ export default function AdminShowcase({ lead, leads = [], loading = false, error
 
   return (
     <PageShell className="aa-main aa-main--wide sc-page sb-host">
-      <ScrollArea wide className="sc-scroll">
+      <ScrollArea wide="form" className="sc-scroll">
       {phone ? (
         <div className="sc-page-body">
           {inStep ? (

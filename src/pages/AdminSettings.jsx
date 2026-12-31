@@ -509,7 +509,7 @@ export default function AdminSettings({ leads = [], projects = [], orders = [], 
 
   return (
     <PageShell className="aa-main aa-main--wide cl-shell st-shell">
-      <ScrollArea wide className="cl-page">
+      <ScrollArea wide="form" className="cl-page">
         {phone && !tab ? (
           <>
             <Section loading={fetching || loading} description={fetching || loading ? undefined : `${profile.name}, ${leads.length} leads loaded`} />

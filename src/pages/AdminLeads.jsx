@@ -537,8 +537,7 @@ const ldStyles = `
   .ld-parked { gap: 0; text-align: left; align-items: stretch; }
   .ld-parked:has(> .v-stretch:focus-visible) { outline: 2px solid var(--v-border-focus); outline-offset: 2px; }
   .ld-shell.aa-main { display: flex; flex-direction: column; }
-  .ld-page { --v-content-w-wide: 1400px; --v-stack-gap: var(--v-space-4); }
-  .ld-page .lay-content--wide { max-width: var(--v-content-w-wide); }
+  .ld-page { --v-stack-gap: var(--v-space-4); }
   .ld-search { max-width: 480px; flex: 1; }
   .ld-filters { display: flex; flex-direction: column; gap: var(--v-space-2); }
   .ld-filters-btn { flex-shrink: 0; }

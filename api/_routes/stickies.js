@@ -9,8 +9,8 @@ import { meetingStartMs } from '../_lib/meetings.js';
  *
  *   GET    ?view=all|attached|loose|done|deleted   (all: every note not deleted, done ones too; deleted: the last 30 days)
  *          &lead=<id>  &meeting=<ISO instant>      { items }, newest edit first
- *   POST   { text, color, leadId, meetingAt, pinned }   { ok, item }
- *   PATCH  { id, set: { text, color, leadId, meetingAt, pinned, done } }   $set only, sanitize() is the whitelist
+ *   POST   { text, color, leadId, meetingAt, pinned, place }   { ok, item }
+ *   PATCH  { id, set: { text, color, leadId, meetingAt, pinned, done, place } }   $set only, sanitize() is the whitelist
  *   PATCH  ?a=restore { id }                        brings a deleted note back
  *   DELETE { id }                                   Recently Deleted (deletedAt); nothing here removes a document
  *
@@ -18,7 +18,10 @@ import { meetingStartMs } from '../_lib/meetings.js';
  * start as an ISO instant (New York wall time through api/_lib/zone.js, the same rule bookMeeting writes by) and is only
  * taken while it matches that lead's meeting now; once stored it stays when the meeting passes, moves or is cancelled, so
  * the note reads "from the call on <date>" and is never re-attached by anything. A new leadId with no meetingAt clears the
- * meeting (it belonged to the other lead); leadId '' or null makes the note loose. */
+ * meeting (it belonged to the other lead); leadId '' or null makes the note loose.
+ *
+ * place is where a note floats on the screen (desktop job, part 6): { x, y, folded }, x and y from 0 to 1 of the free space, so it
+ * fits any window, 1 and 1 being the bottom right corner. Anything that is not a number from 0 to 1 is the corner. */
 export const STICKY_COLORS = ['yellow', 'pink', 'blue', 'green', 'gray'];
 export const MAX_TEXT = 2000;
 const MAX_LIVE = 3000;
@@ -29,6 +32,12 @@ const oid = (v) => { try { return /^[a-f\d]{24}$/i.test(String(v)) ? new ObjectI
 /** Plain text only: control characters other than a newline or a tab go, then trimmed and capped. */
 export const cleanText = (v) => String(v ?? '').replace(/\r\n?/g, '\n').replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, '').trim().slice(0, MAX_TEXT);
 export const cleanColor = (v) => (STICKY_COLORS.includes(v) ? v : 'yellow');
+/** { x, y, folded }: both numbers from 0 to 1, else the corner; folded only when it is true. Nothing else rides along. */
+export function cleanPlace(v) {
+  const ok = (n) => typeof n === 'number' && n >= 0 && n <= 1;
+  const at = v && ok(v.x) && ok(v.y) ? { x: Math.round(v.x * 1e4) / 1e4, y: Math.round(v.y * 1e4) / 1e4 } : { x: 1, y: 1 };
+  return { ...at, folded: v?.folded === true };
+}
 const isoOf = (v) => { const ms = Date.parse(String(v ?? '')); return Number.isFinite(ms) ? new Date(ms).toISOString() : null; };
 
 /** The whitelist: the fields a request may write, and nothing else. leadId and meetingAt are checked against the database
@@ -39,6 +48,7 @@ function sanitize(b) {
   if ('text' in b) out.text = cleanText(b.text);
   if ('color' in b) out.color = cleanColor(b.color);
   if ('pinned' in b) out.pinned = b.pinned === true;
+  if ('place' in b) out.place = cleanPlace(b.place);
   if ('done' in b) out.doneAt = b.done === true ? new Date() : null;
   if ('leadId' in b) out.leadId = b.leadId === null || b.leadId === '' ? null : String(b.leadId);
   if ('meetingAt' in b) out.meetingAt = b.meetingAt === null || b.meetingAt === '' ? null : String(b.meetingAt);
@@ -102,7 +112,7 @@ export async function handler(req, res) {
     const now = new Date();
     const item = {
       text: out.text || '', color: out.color || 'yellow', leadId: out.leadId || null, meetingAt: out.meetingAt || null,
-      pinned: !!out.pinned, doneAt: out.doneAt || null, deletedAt: null, createdAt: now, updatedAt: now,
+      pinned: !!out.pinned, ...(out.place ? { place: out.place } : {}), doneAt: out.doneAt || null, deletedAt: null, createdAt: now, updatedAt: now,
     };
     const r = await col.insertOne(item);
     return res.status(200).json({ ok: true, item: { ...item, _id: r.insertedId } });

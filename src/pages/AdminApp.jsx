@@ -952,11 +952,11 @@ export default function AdminApp() {
       {/* Section content: one boundary and one Suspense per screen, keyed so a new screen starts clean. */}
       <ErrorBoundary key={section} label={`the ${activeNav.label} screen`} reload>
       <Suspense fallback={<LogoSpinner tone="auto" layout="panel" />}>
-      {section === 'dashboard' && <AdminHome leads={V.leads} projects={V.projects} sets={V.sets} loading={callLeadsLoading || forceLoading} projectsLoading={projectsLoading} error={errors.leads} onRetry={loadCallLeads} onPatchLead={patchCallLead} onPatchProject={patchProject} />}
+      {section === 'dashboard' && <AdminHome leads={V.leads} projects={V.projects} posts={V.posts} sets={V.sets} loading={callLeadsLoading || forceLoading} projectsLoading={projectsLoading} error={errors.leads} onRetry={loadCallLeads} onPatchLead={patchCallLead} onPatchProject={patchProject} />}
       {section === 'analytics' && <AdminAnalytics forceLoading={forceLoading} leads={V.leads} />}
       {section === 'notifications' && <AdminNotifications loading={callLeadsLoading || forceLoading} />}
       {section === 'tasksAll' && (
-        <AdminTasksHome leads={V.leads} projects={V.projects} sets={V.sets} loading={callLeadsLoading || forceLoading} error={errors.leads} onRetry={loadCallLeads} onPatchLead={patchCallLead} onPatchProject={patchProject} onCreateProject={createProject} onOpenLead={openLead} submissions={V.items} onLinkSubmission={linkSubmission} />
+        <AdminTasksHome leads={V.leads} projects={V.projects} posts={V.posts} sets={V.sets} loading={callLeadsLoading || forceLoading} error={errors.leads} onRetry={loadCallLeads} onPatchLead={patchCallLead} onPatchProject={patchProject} onCreateProject={createProject} onOpenLead={openLead} submissions={V.items} onLinkSubmission={linkSubmission} />
       )}
       {section === 'leads' && (
         <AdminLeads
@@ -1062,7 +1062,7 @@ export default function AdminApp() {
         <AdminDoc key={docId} docId={docId} leads={V.leads} projects={V.projects} sets={V.sets} leadsLoading={callLeadsLoading || forceLoading} docsApi={docsApi} onPatchLead={patchCallLead}
           onBack={navBack ? navBack.back : null} />
       )}
-      {section === 'quotes' && <AdminQuotes quotesApi={quotesApi} loading={forceLoading} />}
+      {section === 'quotes' && <AdminQuotes leads={V.leads} projects={V.projects} quotesApi={quotesApi} loading={forceLoading} />}
       {(section === 'quoteEditor' || section === 'quote') && (
         <AdminQuote key={section === 'quote' ? 'new' : quoteId} quoteId={section === 'quote' ? 'new' : quoteId} quotesApi={quotesApi} leads={V.leads} projects={V.projects} loading={callLeadsLoading || forceLoading}
           onPatchLead={patchCallLead} onPatchProject={patchProject} onCreateLead={createQuoteLead} onBack={navBack ? navBack.back : null} />

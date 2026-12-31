@@ -688,7 +688,6 @@ export const COPY = {
     error: { title: 'Responses did not load', description: 'Nothing was lost. Try again.' },
     noClient: { title: 'This client is not here', description: 'It may have been deleted. Go back to the record.', action: 'Back' },
   },
-  /* Sticky notes (stickies job): Rob's private notes. Words for the composer, the page, the record and the meetings. */
   /* The Clients page and the quick look (desktop job, Parts 3 and 4). */
   clients: {
     setPay: 'Set what they pay',
@@ -713,7 +712,37 @@ export const COPY = {
     socialOn: (name) => `You run ${name}'s social.`,
     socialOff: (name) => `You don't run ${name}'s social.`,
     openFull: 'Open the full page',
+    title: 'Clients', add: 'Add client', view: 'How to show clients', cards: 'Cards', table: 'Table', bar: 'Clients by where they stand',
+    search: 'Search clients', aMonth: (money) => `${money} a month`,
+    boxEmpty: { monthly: 'Nobody pays you every month yet.', social: 'You run nobody\'s social yet.', working: 'No job is open right now.', quiet: 'Nobody has gone quiet.', owes: 'Nobody owes you anything.' },
+    clearBox: 'Show every client',
+    social: 'Social', lastJob: (name) => `Last job: ${name}`, noLastJob: 'No job yet',
+    next: 'Next step', working: 'Working on', posts: 'Posts', money: 'Money', owes: 'Owes', owesNothing: 'Owes nothing', links: 'Links',
+    postCounts: (waiting, approved) => `${waiting} waiting, ${approved} approved`, noPosts: 'No posts yet',
+    look: (name) => `Quick look: ${name}`, text: 'Text', call: 'Call', email: 'Email', noPhone: 'No phone on file', noEmail: 'No email on file',
+    draftTitle: (name) => `A text to ${name}`, copy: 'Copy', copied: 'Copied.', openMessages: 'Open in Messages',
+    treat: 'How you treat them', plan: 'What they pay for', amount: 'Amount a month', savePlan: 'Turn it on', undo: 'Undo', notSaved: 'That did not save. Try again.',
   },
+  /* The computer revamp (desktop job, Part 5): the sidebar, Home, Today and the work pages. */
+  desk: {
+    more: 'More', moreCount: (n) => `${n} waiting inside More`,
+    home: { moving: 'Jobs moving', money: 'Money', monthly: 'Pay me every month', hi: 'Say hi to', drafts: 'Drafts', recent: 'Recent', overdue: 'Overdue', noMoving: 'No job is open right now.', noMonthly: 'Nobody pays you every month yet.', noHi: 'You have talked to everyone this month.', noDrafts: 'No drafts waiting.' },
+    task: { label: 'The task', job: 'Working on', money: 'Money', lastTalked: 'Last talked', none: 'Nothing due. Pick a task to see it here.' },
+    deals: { emptyColumn: (name) => `${name}, no deals`, sat: (days) => (days < 1 ? 'Moved today' : `Here ${days} ${days === 1 ? 'day' : 'days'}`) },
+    triage: { keep: 'Keep', later: 'Later', decline: 'Decline', lead: 'The lead' },
+    totals: { invoices: 'Invoices by where they stand', quotes: 'Quotes by where they stand' },
+    google: { off: 'Google Calendar is not connected, so only meetings from here show.', connect: 'Connect it' },
+    pick: (noun) => `Pick ${noun} to see it here.`,
+  },
+  /* The test client (desktop job, Part 7). */
+  testClient: {
+    make: 'Make this my test client', title: 'Test client', note: 'Pretend data for trying things. It never counts anywhere.',
+    open: 'Open it', app: 'See their app', fresh: 'Start fresh', only: 'You already have a test client. There can be one at a time.',
+    confirmMake: { title: 'Make this your test client?', body: 'I fill it with a pretend job, posts, forms and a monthly plan, and leave it out of every count.', ok: 'Make it the test client' },
+    confirmFresh: { title: 'Start the test client fresh?', body: 'What was made for it is deleted and made again. Nothing else is touched.', ok: 'Start fresh' },
+    made: 'Your test client is ready.', again: 'The test client is fresh again.', failed: 'That did not work. Try again.',
+  },
+  /* Sticky notes (stickies job): Rob's private notes. Words for the composer, the page, the record and the meetings. */
   stickies: {
     title: 'Stickies',
     newNote: 'Sticky note', addSticky: 'Add a sticky',
@@ -743,6 +772,10 @@ export const COPY = {
     markedDone: 'Marked done.', markedOpen: 'Back to open.',
     actions: (title) => `${title} actions`,
     open: (title, line) => `Open note: ${title}${line ? `, ${line}` : ''}`,
+    /* Notes that float and stay put (desktop job, part 6). Pinned means it stays on the screen. */
+    keep: 'Keep on screen', letGo: 'Take off the screen', kept: 'It stays on your screen.', gone: 'Off your screen.',
+    full: 'Five is the most on screen', fold: 'Fold the note', unfold: 'Open the note', move: 'Move the note', moveHint: 'Drag it, or use the arrow keys. A double click puts it back in the corner.',
+    hideAll: 'Hide notes', showAll: 'Show notes', hidden: (n) => `${n} ${n === 1 ? 'note' : 'notes'} hidden`, tab: (title) => `Note: ${title}`,
   },
   /* Portal tasks (inline forms job, section 4): /clients/:id/portal-tasks, Rob's words; the client is named by first name, else they. */
   portalTasks: {

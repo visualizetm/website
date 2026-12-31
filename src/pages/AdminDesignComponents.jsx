@@ -13,7 +13,7 @@ import Settings01 from '@untitled-ui/icons-react/build/esm/Settings01';
 import Bell01 from '@untitled-ui/icons-react/build/esm/Bell01';
 import {
   Stack, Row, Grid, Section, Divider, Card, StatCard, IconTile, Pill, Badge, Avatar, EmptyState, ErrorState, ListRow,
-  Button, IconButton, Chip, ChipGroup, Input, Textarea, Select, InlineEdit, Toggle, Checkbox, SegmentedControl, Tabs,
+  FilterBar, StageBar, QuickLook, Button, IconButton, Chip, ChipGroup, Input, Textarea, Select, InlineEdit, Toggle, Checkbox, SegmentedControl, Tabs,
   Sheet, Modal, ConfirmDialog, useToast, Tooltip, Popover, Menu,
   SkeletonBlock, SkeletonText, SkeletonCircle, Stagger, Reveal, ProgressRing, ProgressBar, Spinner, Logo, LogoSpinner, useDelayedLoading,
   TONES,
@@ -85,6 +85,8 @@ export default function DesignComponents() {
   const [chips, setChips] = useState(new Set(['hot']));
   const [single, setSingle] = useState('warm');
   const [seg, setSeg] = useState('kanban');
+  const [fbox, setFbox] = useState(null);
+  const [qlook, setQlook] = useState(false);
   const [tab, setTab] = useState('leads');
   const [toggle, setToggle] = useState(true);
   const [check, setCheck] = useState(true);
@@ -308,6 +310,21 @@ export default function DesignComponents() {
               <Checkbox indeterminate label="Some selected" onChange={() => {}} checked={false} />
               <Checkbox checked={false} disabled label="Disabled" onChange={() => {}} />
             </Stack>
+          </Demo>
+          <Demo label="FilterBar" note="totals above a list, each one a filter; tap again to clear" wide>
+            <Stack gap={3}>
+              <FilterBar label="Sample totals" value={fbox} onChange={setFbox} items={[{ id: 'a', label: 'Pay monthly', value: 4, note: '$800 a month', tone: 'booked' }, { id: 'b', label: 'Working on now', value: 6, note: '', tone: 'progress' }, { id: 'c', label: 'Owe me', value: '$1,250', note: '2 are past due', tone: 'danger' }]} />
+              <FilterBar.Skeleton count={3} />
+            </Stack>
+          </Demo>
+          <Demo label="StageBar" note="where a job stands, always with its words">
+            <Stack gap={3}><StageBar n={4} of={5} text="Build, step 4 of 5" /><StageBar n={5} of={5} text="Review, step 5 of 5" tone="booked" /><StageBar.Skeleton /></Stack>
+          </Demo>
+          <Demo label="QuickLook" note="beside the list from 1280px, a drawer under it, a sheet on a phone" wide>
+            <div className="v-split" style={{ minHeight: 320 }}>
+              <div className="lay-scroll"><Button variant="secondary" onClick={() => setQlook(v => !v)}>{qlook ? 'Close the quick look' : 'Open the quick look'}</Button></div>
+              <QuickLook open={qlook} id="sample" label="Quick look: Garcia Landscaping" onClose={() => setQlook(false)}><QuickLook.Skeleton /></QuickLook>
+            </div>
           </Demo>
           <Demo label="SegmentedControl">
             <Stack gap={3}>

@@ -551,7 +551,7 @@ export default function AdminPortalBuilder({ leadId = '', leads = [], projects =
         </div>
       ) : (
         <div className="ptb-wrap">
-          <ScrollArea wide className="ptb-scroll"><div className="ptb-root" data-v-enter="">{inner}{mid}</div></ScrollArea>
+          <ScrollArea wide="form" className="ptb-scroll"><div className="ptb-root" data-v-enter="">{inner}{mid}</div></ScrollArea>
         </div>
       )}
       {ready && <SaveChip status={status} />}

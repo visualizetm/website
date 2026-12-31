@@ -17,7 +17,7 @@ import { registerHooks } from 'node:module';
 registerHooks({ resolve(specifier, context, next) { try { return next(specifier, context); } catch (e) { if (e?.code === 'ERR_MODULE_NOT_FOUND' && /^\.\.?\//.test(specifier)) { try { return next(`${specifier}.js`, context); } catch { /* fall through to the first error */ } } throw e; } } });
 const ROOT = process.env.LC_ROOT || path.resolve(new URL('..', import.meta.url).pathname);
 const load = (rel) => import(pathToFileURL(path.join(ROOT, rel)).href);
-const { TAB_NAV, TAB_IDS, tabOf, HOME_GROUPS, NAV } = await load('src/shell/nav.js');
+const { TAB_NAV, TAB_IDS, tabOf, HOME_GROUPS, NAV, SIDE_GROUPS, sideOf, sideCount } = await load('src/shell/nav.js');
 const { searchAll } = await load('src/shell/search.js');
 const { withRecent, recentRecords, RECENT_MAX } = await load('src/lib/recents.js');
 const { logoOf, logoSrc, logoFit } = await load('src/lib/clientLogo.js');
@@ -40,7 +40,13 @@ eq(TAB_IDS, ['dashboard', 'calls', 'clients', 'tasks'], 'their ids');
 for (const [id, tab] of [['triage', 'calls'], ['leads', 'calls'], ['lists', 'calls'], ['deals', 'calls'], ['calendar', 'tasks'], ['planner', 'clients'], ['invoices', 'dashboard'], ['settings', 'dashboard'], ['analytics', 'dashboard'], ['notifications', 'dashboard']]) eq(tabOf(id), tab, `${id} lights ${tab}`);
 const homeIds = HOME_GROUPS.flatMap(g => g.items.map(n => n.id));
 eq(HOME_GROUPS.map(g => g.label || 'Settings'), ['Pipeline', 'Clients', 'Studio', 'Settings'], 'Home groups: Pipeline, Clients, Studio, then Settings');
-eq(homeIds, ['analytics', 'deals', 'calendar', 'stickies', 'teamday', 'projects', 'invoices', 'quotes', 'planner', 'docs', 'requests', 'drafts', 'concepts', 'orders', 'reviews', 'submissions', 'landing', 'settings'], 'Home lists every section once, in the order of the page');
+eq(homeIds, ['analytics', 'deals', 'calendar', 'stickies', 'projects', 'invoices', 'quotes', 'planner', 'docs', 'requests', 'drafts', 'concepts', 'orders', 'reviews', 'submissions', 'landing', 'teamday', 'settings'], 'Home lists every section once, in the order of the page, Billy\'s day the last row above Settings');
+/* A computer's sidebar is its own order of the same entries (the desktop job). */
+eq(SIDE_GROUPS.map(g => `${g.id}: ${g.items.map(n => n.id).join(' ')}`), ['main: dashboard tasks clients calls calendar', 'work: projects planner docs', 'money: invoices quotes', 'more: deals drafts requests orders concepts reviews submissions landing analytics stickies teamday', 'system: settings'], 'the sidebar: the five, Work, Money, More with Billy\'s day last, Settings');
+eq([...new Set(SIDE_GROUPS.flatMap(g => g.items.map(n => n.id)))].sort(), [...TAB_IDS, ...homeIds].sort(), 'the sidebar holds every tab and every row of Home once');
+eq(['triage', 'leads', 'lists', 'deals', 'analytics', 'notifications', 'design', 'calendar'].map(sideOf), ['calls', 'calls', 'calls', 'deals', 'analytics', 'dashboard', 'settings', 'calendar'], 'the sidebar row that is lit for a screen');
+eq(sideCount(SIDE_GROUPS.find(g => g.folds).items, { drafts: 2, orders: 1, deals: 3, calls: 9 }), { count: 6, late: true }, 'More adds up what waits inside it and says when some of it is late');
+eq(sideCount(SIDE_GROUPS.find(g => g.folds).items, { calls: 9 }), { count: 0, late: false }, 'More says nothing when nothing waits inside it');
 ok(new Set(homeIds).size === homeIds.length && !homeIds.some(id => TAB_IDS.includes(id)), 'no row is listed twice and no tab is a row');
 ok(!NAV.some(n => n.id === 'more' || n.path === '/more' || n.path === '/search'), 'there is no More entry and Search is not a path');
 
